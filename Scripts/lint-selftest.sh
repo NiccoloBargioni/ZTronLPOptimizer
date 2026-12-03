@@ -123,4 +123,27 @@ reject "${BLOCKING}" Sources/X/V.swift 'func f() { _ = Darwin.sleep(1) }'
 reject "${BLOCKING}" Sources/X/V.swift 'func f() { let c = NSCondition(); c.lock(); c.wait(); c.unlock() }'
 reject "${BLOCKING}" Sources/X/V.swift 'func f() { DispatchQueue.global().sync { } }'
 reject "${BLOCKING}" Sources/X/V.swift 'func f() { let l = NSLock(); l.lock(); l.unlock() }'
-finish 33 12
+
+# The specification (D12): a tree that has Scripts/spec-lint.py must have the specification file.
+# Scripts/step.py is copied too, since lint.sh runs it with --check-order.
+SPEC_TREE="${WORK}/spec-tree"
+mkdir -p "${SPEC_TREE}/Sources/X" "${SPEC_TREE}/Scripts"
+printf '%s\n' 'struct Fine {}' > "${SPEC_TREE}/Sources/X/V.swift"
+cp "$(dirname "${LINT}")/spec-lint.py" "$(dirname "${LINT}")/step.py" "${SPEC_TREE}/Scripts/"
+SPEC_OUTPUT="$(bash "${LINT}" "${SPEC_TREE}" 2>&1)"
+if [ $? -eq 0 ] || ! printf '%s\n' "${SPEC_OUTPUT}" | grep -q -F -- 'SPECIFICATION-v0.2.md is missing'; then
+    echo "lint-selftest: FAILED  a missing specification is not rejected (Scripts/spec-lint.py present)" >&2
+    STATUS=1
+else
+    REJECTED=$((REJECTED + 1))
+fi
+cp "$(dirname "${LINT}")/../SPECIFICATION-v0.2.md" "${SPEC_TREE}/"
+SPEC_OUTPUT="$(bash "${LINT}" "${SPEC_TREE}" 2>&1)"
+if [ $? -ne 0 ]; then
+    echo "lint-selftest: FAILED  rejected (the specification is present and passes)" >&2
+    printf '%s\n' "${SPEC_OUTPUT}" | sed 's/^/    > /' >&2
+    STATUS=1
+else
+    ACCEPTED=$((ACCEPTED + 1))
+fi
+finish 34 13

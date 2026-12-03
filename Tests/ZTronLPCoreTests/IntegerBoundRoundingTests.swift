@@ -10,10 +10,12 @@ import ZTronLPCore
 struct IntegerBoundRoundingTests {
     /// The bounds presolve leaves on an integer column that starts as `[lower, upper]`. A free
     /// row over it and a continuous column keeps the column in the reduced problem in both modes.
+    /// The rules of v0.1: a later rule (redundant rows, P2) would take the free row, and with
+    /// it the columns.
     private static func rounded(_ lower: Double, _ upper: Double, mode: Presolve.Mode) -> [Double] {
         let lp = denseLP(
             rows: [[1, 1]], rl: [-inf], ru: [inf], c: [1, 0], xl: [lower, 0], xu: [upper, 1], integer: [0])
-        let pre = Presolve.run(lp, mode: mode)
+        let pre = Presolve.run(lp, mode: mode, options: .init(rules: .v01))
         guard pre.outcome == .reduced, pre.reduced.n == 2 else { return [] }
         return [pre.reduced.xl[0], pre.reduced.xu[0]]
     }

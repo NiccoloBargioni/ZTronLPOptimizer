@@ -195,7 +195,7 @@ let package = Package(
 
         .testTarget(
             name: "ZTronLPCoreTests",
-            dependencies: ["ZTronLPCore", "ZTronLPTestSupport"],
+            dependencies: ["ZTronLPCore", "ZTronLPNumerics", "ZTronLPTestSupport"],
             resources: [.copy("Golden")],
             swiftSettings: swiftSettings
         ),
@@ -247,7 +247,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ZTronLPTestSupportTests",
-            dependencies: ["ZTronLPTestSupport", "ZTronLPCore"],
+            dependencies: ["ZTronLPTestSupport", "ZTronLPCore", "ZTronLPSimplex", "ZTronLPBranchAndBound"],
             swiftSettings: swiftSettings
         ),
         // Netlib and MIPLIB corpora (§14.1): published optima and cross-engine agreement.

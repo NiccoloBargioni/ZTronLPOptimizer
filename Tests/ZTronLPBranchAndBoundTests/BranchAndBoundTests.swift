@@ -356,3 +356,80 @@ func isIntegralAndFeasible(_ lp: CompiledLP, _ x: [Double]) -> Bool {
         }
     }
 }
+
+@Suite struct CutOptionsTests {
+    @Test func cutOptionsHaveTheDocumentedDefaults() {
+        let cuts = Cuts.default
+        #expect(cuts.gomory && cuts.knapsackCover)
+        #expect(cuts.maxRounds == 10)
+        #expect(cuts.maxCutsPerRound == 100)
+        #expect(cuts.minEfficacy == 1e-5)
+        #expect(cuts.maxParallelism == 0.9)
+        #expect(Cuts() == .default)
+        #expect(!Cuts.none.gomory && !Cuts.none.knapsackCover)
+        #expect(Cuts.none.maxRounds == 10)
+    }
+
+    @Test func noneHasEveryFamilyOff() {
+        for family in CutFamily.allCases {
+            #expect(!Cuts.none.isOn(family))
+            #expect(Cuts.default.isOn(family))
+        }
+        #expect(!Cuts.none.anyFamilyOn && Cuts.default.anyFamilyOn)
+        #expect(Cuts(gomory: false, knapsackCover: false, maxRounds: 5) != .none)
+        #expect(!Cuts(gomory: false, knapsackCover: false, maxRounds: 5).anyFamilyOn)
+    }
+
+    @Test func secondsAreInEqualityAndWithoutTimeDropsThem() {
+        let a = CutSummary(rounds: 2, seconds: 1.5)
+        let b = CutSummary(rounds: 2, seconds: 2.5)
+        #expect(a != b)
+        #expect(a.withoutTime == b.withoutTime)
+    }
+
+    @Test func zeroCountsAreNeverStored() {
+        #expect(CutSummary(separated: [.gomory: 0]) == .empty)
+        var s = CutSummary.empty
+        s.count(.gomory, separated: 0)
+        #expect(s == .empty)
+        s.count(.gomory, separated: 3, applied: 2)
+        #expect(s.separated[.gomory, default: 0] == 3 && s.applied[.gomory, default: 0] == 2)
+        #expect(s.separated[.knapsackCover] == nil)
+    }
+
+    @Test func normalizedReadsOutOfRangeValues() {
+        let odd = Cuts(maxRounds: -1, maxCutsPerRound: -5, minEfficacy: .nan, maxParallelism: 2)
+        #expect(odd.maxRounds == -1)
+        let n = odd.normalized
+        #expect(n.maxRounds == 0 && n.maxCutsPerRound == 0 && n.minEfficacy == 0 && n.maxParallelism == 1)
+        #expect(Cuts(minEfficacy: -1, maxParallelism: .nan).normalized.minEfficacy == 0)
+        #expect(Cuts(maxParallelism: -0.5).normalized.maxParallelism == 0)
+        #expect(Cuts.default.normalized == .default)
+    }
+
+    @Test func theEmptyCutSummaryIsAllZero() {
+        let empty = CutSummary.empty
+        #expect(empty.rounds == 0 && empty.kept == 0 && empty.lpIterations == 0 && empty.seconds == 0)
+        for family in CutFamily.allCases {
+            #expect(empty.separated[family, default: 0] == 0)
+            #expect(empty.applied[family, default: 0] == 0)
+        }
+        #expect(empty.rootBoundBefore == nil && empty.rootBoundAfter == nil)
+    }
+
+    @Test func branchAndBoundDefaultsToNoCuts() {
+        #expect(BranchAndBound().cuts == .none)
+        #expect(BranchAndBound(engine: Simplex(.dual)).cuts == .none)
+        #expect(BranchAndBound(cuts: .default).cuts == .default)
+        #expect(BranchAndBound(engine: Simplex(.dual), cuts: .default).cuts == .default)
+    }
+
+    @Test func theAnalysisCarriesAnEmptyCutSummary() async throws {
+        let lp = denseMIP(
+            c: [5, 4, 3], rows: [[2, 3, 1], [4, 1, 2], [3, 4, 2]], rl: [-inf, -inf, -inf], ru: [5, 11, 8],
+            xu: [10, 10, 10], integer: [0, 1, 2], sense: .maximize)
+        let analysis = try await BranchAndBound().solve(lp)
+        #expect(analysis.status == .optimal)
+        #expect(analysis.cuts == .empty)
+    }
+}

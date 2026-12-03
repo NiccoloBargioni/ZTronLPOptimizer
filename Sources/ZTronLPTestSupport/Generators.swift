@@ -52,6 +52,87 @@ public struct ConstructedInstance: Sendable {
     public let seed: UInt64
 }
 
+/// The structure of a planted row: exactly what one presolve rule of specification v0.2 §7.2 removes.
+public enum PlantedRowKind: String, Sendable, CaseIterable {
+    /// A nonzero multiple of a row of the base instance, with the scaled bounds or looser ones (rule P7).
+    case duplicate
+    /// A row whose bounds enclose its whole activity range over the column bounds (rule P2).
+    case redundant
+    /// A row one of whose bounds equals its extreme activity over the column bounds, so that it
+    /// holds only with every column at the bound attaining it (rule P3).
+    case forcing
+}
+
+/// One row appended by `InstanceGenerator.planted(_:rows:seed:kinds:)`.
+public struct PlantedRow: Sendable, Equatable {
+    /// The row's index in the planted problem.
+    public let index: Int
+    /// The structure the row was planted with.
+    public let kind: PlantedRowKind
+    /// For a duplicate, the row of the base instance it is a multiple of; `nil` otherwise.
+    public let source: Int?
+    /// For a duplicate, the factor λ: the planted row is λ times the source row; `nil` otherwise.
+    public let factor: Double?
+}
+
+/// The structure of a planted column: exactly what one presolve rule of specification v0.2 §7.2 removes.
+public enum PlantedColumnKind: String, Sendable, CaseIterable {
+    /// A cost-free column with one entry: the slack of a row that became an equality (rule P5).
+    case slack
+    /// A free column with one entry, in a new equality row that defines it (rule P6).
+    case freeSingleton
+    /// A column that no row and no cost keeps off its lower bound (rule P4).
+    case dominated
+    /// A multiple of a column with the same multiple of its cost (rule P8, first case).
+    case duplicateProportional
+    /// A multiple of a column that costs more than that multiple (rule P8, second case).
+    case duplicateDominated
+}
+
+/// One column appended by `InstanceGenerator.planted(_:columns:seed:kinds:)`.
+public struct PlantedColumn: Sendable, Equatable {
+    /// The column's index in the planted problem.
+    public let index: Int
+    /// The structure the column was planted with.
+    public let kind: PlantedColumnKind
+    /// For a slack, the row it is the slack of; for a free singleton, the equality row that
+    /// defines it; `nil` otherwise.
+    public let row: Int?
+    /// For a duplicate, the column it is a multiple of; `nil` otherwise.
+    public let source: Int?
+    /// For a duplicate, the factor λ: the planted column is λ times the source column; `nil` otherwise.
+    public let factor: Double?
+}
+
+/// A constructed instance with planted structure appended. The known point, extended by the
+/// value of every planted column, is still feasible and, with `dual`, still an optimal pair
+/// with the same objective.
+public struct PlantedInstance: Sendable {
+    /// The planted problem.
+    public let lp: CompiledLP
+    /// An optimal primal solution: the base instance's, then the value of every planted column.
+    /// The source of a proportional duplicate shares its value with the copy.
+    public let primal: [Double]
+    /// Optimal row duals, minimization form: the base instance's, then one per appended row.
+    /// A planted row has the dual 0. The row a slack was planted on keeps its dual, which is
+    /// also the slack's reduced cost. The row of a free singleton with the cost γ and the
+    /// entry a has the dual γ/a, which makes the reduced cost of the singleton 0.
+    public let dual: [Double]
+    /// The optimal objective, in the model's own sense: the base instance's.
+    public let objective: Double
+    /// The seed of the last planting; the base instance's when nothing was planted.
+    public let seed: UInt64
+    /// The planted rows in ascending index order.
+    public let plantedRows: [PlantedRow]
+    /// The planted columns in ascending index order.
+    public let plantedColumns: [PlantedColumn]
+
+    /// The planted problem as a constructed instance, to plant further structure on it.
+    public var constructed: ConstructedInstance {
+        ConstructedInstance(lp: lp, primal: primal, dual: dual, objective: objective, seed: seed)
+    }
+}
+
 /// The shapes of `InstanceGenerator.hilbert(order:form:integer:)`.
 public enum HilbertForm: String, Sendable, CaseIterable {
     /// min cᵀx, H·x = b, x ≥ 0: one feasible point.
@@ -370,5 +451,663 @@ public enum InstanceGenerator {
             for _ in 0..<(-whole) { result /= 10 }
         }
         return result
+    }
+}
+
+// MARK: - Planted rows (specification v0.2 §10, oracle "Planted structure")
+
+extension InstanceGenerator {
+    /// The factors λ of a planted duplicate row.
+    private static let duplicateFactors: [Double] = [2, 0.5, 3, -7]
+
+    /// The least distance, in units of the source row, that a loosened end of a planted
+    /// duplicate keeps from the end of the row's activity range over the column bounds. It
+    /// protects the pair for rule P7: an end outside that range, or on it, is redundant on its
+    /// own, and rule P2 would relax it before the duplicate is looked for.
+    private static let loosenedEndMargin = 0.25
+
+    /// One planted row before it has an index.
+    private struct RowPlant {
+        var coefficients: [(col: Int, value: Double)]
+        var lower: Double
+        var upper: Double
+        var source: Int?
+        var factor: Double?
+    }
+
+    /// Appends `rows` rows to `base`, each with exactly the structure one presolve rule removes,
+    /// none of which cuts the known point off: the known point stays optimal, with the dual 0 on
+    /// every planted row. Everything is a function of `base` and `seed`. With `rows` 0 the
+    /// result is `base`, whatever `kinds`, with its problem, names and seed; otherwise the
+    /// problem is built anew, with default names.
+    ///
+    /// Only the kinds in `kinds` that `base` can carry are planted; it is a programming error
+    /// to ask for a row when it can carry none of them. The seed mixes them: it draws the kinds
+    /// without repetition while there are kinds left, so each occurs once when `rows` allows
+    /// it, the other rows draw their kind freely, and the rows are appended in a seeded order.
+    /// A row whose kind can no longer be planted at its turn (forcing rows use their columns
+    /// up) draws another. `plantedRows` lists each row with its index and kind.
+    ///
+    /// - `.duplicate`: λ times a row of `base`, λ one of 2, 0.5, 3 and −7, with the source's
+    ///   bounds times λ (ends swapped for −7). Each end is kept, moved outward by one unit in
+    ///   the last place where the product rounded inward, so that the end divided by λ is never
+    ///   tighter than the source's; or, one time in two and only where it then stays at least
+    ///   0.25·|λ| inside the row's activity range over the column bounds, it is loosened. The
+    ///   sources are distinct rows with at least two entries while such rows remain, so that a
+    ///   planted row is proportional to its source alone; after that they repeat. A base
+    ///   without a nonempty row cannot carry the kind.
+    /// - `.redundant`: a row over up to four columns with both bounds finite (two or more when
+    ///   the base has them), with the bounds `[L − δ, U + δ]`, L and U its minimum and maximum
+    ///   activity over the column bounds, δ ≥ 0 and δ = 0 for one row in four. A base without
+    ///   such a column cannot carry the kind.
+    /// - `.forcing`: a row over up to four columns that are not fixed and sit exactly on a
+    ///   bound in the known point (two or more when the base has them); no column is in two
+    ///   forcing rows, so the kind runs out with those columns. One time in two the row
+    ///   forces at its upper bound: the signs make those bounds attain the minimum activity L,
+    ///   and the row is `(−∞, L]`. Otherwise it forces at its lower bound: they attain the
+    ///   maximum activity U, and the row is `[U, +∞)`. The forcing side is the finite one.
+    public static func planted(
+        _ base: ConstructedInstance, rows: Int, seed: UInt64, kinds: [PlantedRowKind] = PlantedRowKind.allCases
+    ) -> PlantedInstance {
+        let lp = base.lp
+        precondition(rows >= 0, "the number of rows to plant is negative")
+        guard rows > 0 else {
+            return PlantedInstance(
+                lp: lp, primal: base.primal, dual: base.dual, objective: base.objective, seed: base.seed,
+                plantedRows: [], plantedColumns: [])
+        }
+        var rng = SeededGenerator(seed: seed)
+        let sources = duplicateSources(of: lp, using: &rng)
+        let boxed = (0..<lp.n).filter { lp.xl[$0].isFinite && lp.xu[$0].isFinite }
+        // The columns forcing rows may still use, taken from the end.
+        var resting = (0..<lp.n).filter {
+            lp.xl[$0] < lp.xu[$0] && (base.primal[$0] == lp.xl[$0] || base.primal[$0] == lp.xu[$0])
+        }.shuffled(using: &rng)
+        let forcingWidth = Swift.max(1, Swift.min(2, resting.count))
+        func plantable(resting count: Int) -> [PlantedRowKind] {
+            PlantedRowKind.allCases.filter { kind in
+                guard kinds.contains(kind) else { return false }
+                switch kind {
+                case .duplicate: return !sources.isEmpty
+                case .redundant: return !boxed.isEmpty
+                case .forcing: return count >= forcingWidth
+                }
+            }
+        }
+        let sample = plantable(resting: resting.count).shuffled(using: &rng)
+        precondition(!sample.isEmpty, "the base instance can carry none of the kinds asked for")
+        var order = (0..<rows).map { k in
+            k < sample.count ? sample[k] : sample[rng.integer(in: 0...(sample.count - 1))]
+        }
+        order.shuffle(using: &rng)
+
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        entries.reserveCapacity(lp.nnz)
+        for j in 0..<lp.n {
+            for q in lp.a.range(ofColumn: j) { entries.append((Int(lp.a.rowIndex[q]), j, lp.a.values[q])) }
+        }
+        var rl = lp.rl
+        var ru = lp.ru
+        var planted: [PlantedRow] = []
+        var duplicates = 0
+        for k in 0..<rows {
+            var kind = order[k]
+            let possible = plantable(resting: resting.count)
+            if !possible.contains(kind) {
+                precondition(!possible.isEmpty, "the base instance can carry no further row of the kinds asked for")
+                kind = possible[rng.integer(in: 0...(possible.count - 1))]
+            }
+            let plant: RowPlant
+            switch kind {
+            case .duplicate:
+                plant = duplicateRow(of: lp, source: sources[duplicates % sources.count], using: &rng)
+                duplicates += 1
+            case .redundant:
+                plant = redundantRow(of: lp, over: boxed, using: &rng)
+            case .forcing:
+                let count = rng.integer(in: forcingWidth...Swift.min(4, resting.count))
+                plant = forcingRow(of: lp, at: base.primal, over: resting.suffix(count).sorted(), using: &rng)
+                resting.removeLast(count)
+            }
+            let index = lp.m + k
+            for entry in plant.coefficients { entries.append((index, entry.col, entry.value)) }
+            rl.append(plant.lower)
+            ru.append(plant.upper)
+            planted.append(PlantedRow(index: index, kind: kind, source: plant.source, factor: plant.factor))
+        }
+        let problem = CompiledLP(
+            a: SparseCSC.fromTriplets(rows: lp.m + rows, cols: lp.n, entries), c: lp.c, c0: lp.c0,
+            sense: lp.sense, xl: lp.xl, xu: lp.xu, rl: rl, ru: ru, integerColumns: lp.integerColumns)
+        return PlantedInstance(
+            lp: problem, primal: base.primal, dual: base.dual + [Double](repeating: 0, count: rows),
+            objective: base.objective, seed: seed, plantedRows: planted, plantedColumns: [])
+    }
+
+    /// The rows a duplicate is copied from, in a seeded order: those with at least two entries
+    /// (two rows with one entry in the same column are already proportional), or those with one
+    /// entry when there is none. An empty row is never a source.
+    private static func duplicateSources(of lp: CompiledLP, using rng: inout SeededGenerator) -> [Int] {
+        let wide = (0..<lp.m).filter { lp.aT.count(inColumn: $0) >= 2 }
+        let narrow = (0..<lp.m).filter { lp.aT.count(inColumn: $0) == 1 }
+        return (wide.isEmpty ? narrow : wide).shuffled(using: &rng)
+    }
+
+    /// λ times row `source`, with the bounds `λ·[rl, ru]` (ends swapped for λ < 0).
+    ///
+    /// An end that is kept is moved outward by one unit in the last place when the product
+    /// rounded inward: the product is within half a unit of the true one, so the moved end is
+    /// on the loose side of it, and its quotient by λ, which rounds monotonically, is never
+    /// tighter than the source's end. One time in two an end is loosened instead, but only
+    /// when it stays `loosenedEndMargin·|λ|` inside the row's activity range over the column
+    /// bounds. An infinite end stays infinite.
+    private static func duplicateRow(
+        of lp: CompiledLP, source: Int, using rng: inout SeededGenerator
+    ) -> RowPlant {
+        let factor = duplicateFactors[rng.integer(in: 0...(duplicateFactors.count - 1))]
+        var coefficients: [(col: Int, value: Double)] = []
+        // The activity range of the planted row: an infinite column bound makes its side infinite.
+        var minimum = 0.0
+        var maximum = 0.0
+        for q in lp.aT.range(ofColumn: source) {
+            let j = Int(lp.aT.rowIndex[q])
+            let value = factor * lp.aT.values[q]
+            coefficients.append((j, value))
+            minimum += value * (value > 0 ? lp.xl[j] : lp.xu[j])
+            maximum += value * (value > 0 ? lp.xu[j] : lp.xl[j])
+        }
+        let lowerSource = factor > 0 ? lp.rl[source] : lp.ru[source]
+        let upperSource = factor > 0 ? lp.ru[source] : lp.rl[source]
+        var lower = factor * lowerSource
+        var upper = factor * upperSource
+        if factor > 0 ? lower / factor > lowerSource : lower / factor < lowerSource { lower = lower.nextDown }
+        if factor > 0 ? upper / factor < upperSource : upper / factor > upperSource { upper = upper.nextUp }
+        let margin = loosenedEndMargin * abs(factor)
+        if rng.chance(0.5) {
+            let loosened = lower - abs(factor) * rng.uniform(in: 0.5...3)
+            if loosened >= minimum + margin { lower = loosened }
+        }
+        if rng.chance(0.5) {
+            let loosened = upper + abs(factor) * rng.uniform(in: 0.5...3)
+            if loosened <= maximum - margin { upper = loosened }
+        }
+        return RowPlant(coefficients: coefficients, lower: lower, upper: upper, source: source, factor: factor)
+    }
+
+    /// A row over up to four of the columns `boxed` (both bounds finite) with the bounds
+    /// `[L − δ, U + δ]`: L and U are the row's minimum and maximum activity over the column
+    /// bounds, summed in ascending column order; δ is 0 one time in four.
+    private static func redundantRow(
+        of lp: CompiledLP, over boxed: [Int], using rng: inout SeededGenerator
+    ) -> RowPlant {
+        let count = rng.integer(in: Swift.min(2, boxed.count)...Swift.min(4, boxed.count))
+        var coefficients: [(col: Int, value: Double)] = []
+        var minimum = 0.0
+        var maximum = 0.0
+        for j in boxed.shuffled(using: &rng).prefix(count).sorted() {
+            let magnitude = rng.uniform(in: 0.5...4)
+            let value = rng.chance(0.5) ? magnitude : -magnitude
+            coefficients.append((j, value))
+            minimum += value * (value > 0 ? lp.xl[j] : lp.xu[j])
+            maximum += value * (value > 0 ? lp.xu[j] : lp.xl[j])
+        }
+        let slack = rng.chance(0.25) ? 0 : rng.uniform(in: 0.1...3)
+        return RowPlant(coefficients: coefficients, lower: minimum - slack, upper: maximum + slack, source: nil, factor: nil)
+    }
+
+    /// A row over `columns` (ascending; not fixed, exactly on a bound at `x`) whose forcing
+    /// side equals its extreme activity over the column bounds, summed in ascending column
+    /// order, with `x` attaining it: `(−∞, L]` with a positive coefficient on a column at its
+    /// lower bound and a negative one at its upper bound, or, one time in two, `[U, +∞)` with
+    /// the signs reversed.
+    private static func forcingRow(
+        of lp: CompiledLP, at x: [Double], over columns: [Int], using rng: inout SeededGenerator
+    ) -> RowPlant {
+        let atUpper = rng.chance(0.5)
+        var coefficients: [(col: Int, value: Double)] = []
+        var extreme = 0.0
+        for j in columns {
+            let magnitude = rng.uniform(in: 0.5...4)
+            let value = (x[j] == lp.xl[j]) == atUpper ? magnitude : -magnitude
+            coefficients.append((j, value))
+            extreme += value * x[j]
+        }
+        return RowPlant(
+            coefficients: coefficients, lower: atUpper ? -.infinity : extreme,
+            upper: atUpper ? extreme : .infinity, source: nil, factor: nil)
+    }
+}
+
+// MARK: - Planted columns (specification v0.2 §10, oracle "Planted structure")
+
+extension InstanceGenerator {
+    /// The factors λ of a planted duplicate column: positive, as the bounds of the pair need.
+    private static let columnFactors: [Double] = [2, 0.5, 3]
+
+    /// The problem and its optimal pair while columns are planted, by rows and in the
+    /// minimization form.
+    private struct ColumnPlanting {
+        /// The matrix by rows, each in ascending column order.
+        var rows: [[(col: Int, value: Double)]]
+        var c: [Double]
+        var c0: Double
+        var xl: [Double]
+        var xu: [Double]
+        var x: [Double]
+        var rl: [Double]
+        var ru: [Double]
+        var y: [Double]
+        /// Rows no planted column may enter: the planted rows and the sources of duplicate rows.
+        var closed: [Bool]
+        /// Rows that hold an entry of a planted dominated column: no slack is planted on them.
+        var touched: [Bool]
+        /// Columns that are not planted: a new row may use them and a duplicate may copy one.
+        var original: [Bool]
+        /// Per column, the duplicate planted from it: its index, its factor λ and what its
+        /// cost has above λ times the source's (0 for a proportional duplicate).
+        var copy: [(column: Int, factor: Double, surcharge: Double)?]
+        /// The integer columns: rule P8 leaves them alone, so no duplicate copies one.
+        var integer: [Bool]
+
+        /// The kinds that still wait for their one column of the mix. Slacks and dominated
+        /// columns compete for rows, the two duplicates for source columns: while a kind
+        /// waits, the other leaves it one. With one row or one source between the two, the
+        /// dominated column and the dominated duplicate have it.
+        var owed: [PlantedColumnKind] = []
+
+        /// The rows a slack can be planted on: with one finite bound at least (on a row free
+        /// on both sides it would be a free column singleton, rule P6's), not an equality (it
+        /// would be a fixed column, which another rule removes), not closed and not touched.
+        private var openSlackRows: [Int] {
+            rows.indices.filter {
+                !closed[$0] && !touched[$0] && rl[$0] < ru[$0] && (rl[$0] > -.infinity || ru[$0] < .infinity)
+            }
+        }
+
+        /// The rows a dominated column can enter: without a lower or without an upper bound,
+        /// and not closed.
+        private var openDominatedRows: [Int] {
+            rows.indices.filter { !closed[$0] && (rl[$0] == -.infinity || ru[$0] == .infinity) }
+        }
+
+        /// The row left to a dominated column that is owed: one no slack could take, when
+        /// there is one.
+        private var rowKeptForDominated: Int? {
+            guard owed.contains(.dominated) else { return nil }
+            let open = openDominatedRows
+            let slack = openSlackRows
+            return open.last { !slack.contains($0) } ?? open.last
+        }
+
+        /// The row left to a slack that is owed: not the one left to a dominated column.
+        private var rowKeptForSlack: Int? {
+            guard owed.contains(.slack) else { return nil }
+            let kept = rowKeptForDominated
+            return openSlackRows.first { $0 != kept }
+        }
+
+        /// The rows the next slack may take.
+        var slackRows: [Int] {
+            let kept = rowKeptForDominated
+            return openSlackRows.filter { $0 != kept }
+        }
+
+        /// The rows the next dominated column may enter.
+        var dominatedRows: [Int] {
+            let kept = rowKeptForSlack
+            return openDominatedRows.filter { $0 != kept }
+        }
+
+        /// The columns the next duplicate may copy: `openSources` without the one left to
+        /// the other duplicate kind while that one is owed.
+        func duplicateSources(unbounded: Bool) -> [Int] {
+            let forDominated = owed.contains(.duplicateDominated) ? openSources(unbounded: true).last : nil
+            if !unbounded { return openSources(unbounded: false).filter { $0 != forDominated } }
+            let forProportional = owed.contains(.duplicateProportional)
+                ? openSources(unbounded: false).first { $0 != forDominated } : nil
+            return openSources(unbounded: true).filter { $0 != forProportional }
+        }
+
+        /// The columns a duplicate can copy, so that the pair is rule P8's and no other rule's:
+        /// - not planted, continuous, not fixed, in no closed row, and not copied yet;
+        /// - with two entries at least: a column with one entry is proportional to every other
+        ///   column with one entry in the same row, and may be a slack or a free singleton;
+        /// - not what rule P4 fixes: lowering it can violate a row (a positive entry in a row
+        ///   with a lower bound, a negative one in a row with an upper bound) or its cost is
+        ///   negative, and raising it can violate a row or its cost is positive. Later plants
+        ///   only add such rows.
+        /// When `unbounded`, for a dominated duplicate: without an upper bound, and lowering it
+        /// can violate a row whatever its cost, because the copy's cost is higher.
+        private func openSources(unbounded: Bool) -> [Int] {
+            let n = c.count
+            var entries = [Int](repeating: 0, count: n)
+            var inClosedRow = [Bool](repeating: false, count: n)
+            var lockedDown = [Bool](repeating: false, count: n)
+            var lockedUp = [Bool](repeating: false, count: n)
+            for i in rows.indices {
+                for entry in rows[i] {
+                    entries[entry.col] += 1
+                    if closed[i] { inClosedRow[entry.col] = true }
+                    if entry.value > 0 ? rl[i] > -.infinity : ru[i] < .infinity { lockedDown[entry.col] = true }
+                    if entry.value > 0 ? ru[i] < .infinity : rl[i] > -.infinity { lockedUp[entry.col] = true }
+                }
+            }
+            return (0..<n).filter { j in
+                guard original[j] && copy[j] == nil && !integer[j] && !inClosedRow[j] else { return false }
+                guard xl[j] < xu[j] && entries[j] >= 2 && (lockedUp[j] || c[j] > 0) else { return false }
+                return unbounded ? xu[j] == .infinity && lockedDown[j] : lockedDown[j] || c[j] < 0
+            }
+        }
+
+        /// Whether a column of the kind can be planted now.
+        func canPlant(_ kind: PlantedColumnKind) -> Bool {
+            switch kind {
+            case .slack: return !slackRows.isEmpty
+            case .freeSingleton: return original.contains(true)
+            case .dominated: return !dominatedRows.isEmpty
+            case .duplicateProportional: return !duplicateSources(unbounded: false).isEmpty
+            case .duplicateDominated: return !duplicateSources(unbounded: true).isEmpty
+            }
+        }
+
+        /// Appends a column of the kind, which is then owed no longer. The kind is still owed
+        /// while its rows or sources are chosen: they are the ones `canPlant` saw.
+        mutating func plant(_ kind: PlantedColumnKind, using rng: inout SeededGenerator) -> PlantedColumn {
+            precondition(canPlant(kind), "a column of a kind that cannot be planted")
+            let column: PlantedColumn
+            switch kind {
+            case .slack: column = plantSlack(using: &rng)
+            case .freeSingleton: column = plantFreeSingleton(using: &rng)
+            case .dominated: column = plantDominated(using: &rng)
+            case .duplicateProportional: column = plantProportionalDuplicate(using: &rng)
+            case .duplicateDominated: column = plantDominatedDuplicate(using: &rng)
+            }
+            owed.removeAll { $0 == kind }
+            return column
+        }
+
+        /// A row `rl ≤ aᵀx ≤ ru` becomes `aᵀx − s = 0` with the new cost-free column s in
+        /// `[rl, ru]` at the row's activity. The row keeps its dual y, so s has the reduced
+        /// cost y: the sign the row's active bound asked of y is the sign s's bound asks.
+        private mutating func plantSlack(using rng: inout SeededGenerator) -> PlantedColumn {
+            let candidates = slackRows
+            let row = candidates[rng.integer(in: 0...(candidates.count - 1))]
+            var activity = 0.0
+            for entry in rows[row] { activity += entry.value * x[entry.col] }
+            let column = c.count
+            rows[row].append((column, -1))
+            c.append(0)
+            xl.append(rl[row])
+            xu.append(ru[row])
+            x.append(activity)
+            appendPlantedColumn()
+            rl[row] = 0
+            ru[row] = 0
+            return PlantedColumn(index: column, kind: .slack, row: row, source: nil, factor: nil)
+        }
+
+        /// A coefficient or a cost of either sign, away from zero.
+        private static func signed(using rng: inout SeededGenerator) -> Double {
+            let magnitude = rng.uniform(in: 0.5...4)
+            return rng.chance(0.5) ? magnitude : -magnitude
+        }
+
+        /// A new equality row `wᵀx + a·t = b` over up to four columns that are not planted,
+        /// with the new free column t of cost γ at a random value and b the row's activity
+        /// there. Because `γ·t = γ·b/a − (γ/a)·wᵀx` on the row, the costs `c_k += γ·w_k/a` and
+        /// the constant `c0 −= γ·b/a` (minimization form, like γ) leave the objective as it
+        /// was. The row has the dual γ/a: t has the reduced cost 0, and no other reduced cost
+        /// changes. A column that has a duplicate brings it into the row with λ times its
+        /// entry, and the duplicate's cost follows its source's: the pair stays one.
+        private mutating func plantFreeSingleton(using rng: inout SeededGenerator) -> PlantedColumn {
+            let candidates = original.indices.filter { original[$0] }
+            let count = rng.integer(in: Swift.min(2, candidates.count)...Swift.min(4, candidates.count))
+            let a = Self.signed(using: &rng)
+            let gamma = Self.signed(using: &rng)
+            let value = rng.uniform(in: -5...5)
+            var row: [(col: Int, value: Double)] = []
+            var activity = 0.0
+            for k in candidates.shuffled(using: &rng).prefix(count).sorted() {
+                let w = Self.signed(using: &rng)
+                row.append((k, w))
+                c[k] += gamma * w / a
+                guard let twin = copy[k] else { continue }
+                row.append((twin.column, twin.factor * w))
+                c[twin.column] = twin.factor * c[k] + twin.surcharge
+            }
+            row.sort { $0.col < $1.col }
+            for entry in row { activity += entry.value * x[entry.col] }
+            let column = c.count
+            row.append((column, a))
+            let b = activity + a * value
+            c0 -= gamma * b / a
+            rows.append(row)
+            rl.append(b)
+            ru.append(b)
+            y.append(gamma / a)
+            closed.append(false)
+            touched.append(false)
+            c.append(gamma)
+            xl.append(-.infinity)
+            xu.append(.infinity)
+            x.append(value)
+            appendPlantedColumn()
+            return PlantedColumn(index: column, kind: .freeSingleton, row: rows.count - 1, source: nil, factor: nil)
+        }
+
+        /// A new column at its lower bound 0 with a cost ≥ 0 and entries in up to three rows:
+        /// positive where the row has no lower bound, negative where it has no upper bound, so
+        /// lowering it violates no row. Its reduced cost `cost − Σ a_i·y_i` is ≥ 0, because
+        /// such a row's dual has the sign opposite to the entry's. The cost is positive when
+        /// the column has one entry: with the cost 0 it would be a slack.
+        private mutating func plantDominated(using rng: inout SeededGenerator) -> PlantedColumn {
+            let candidates = dominatedRows
+            let count = rng.integer(in: 1...Swift.min(3, candidates.count))
+            let column = c.count
+            for row in candidates.shuffled(using: &rng).prefix(count) {
+                let magnitude = rng.uniform(in: 0.5...4)
+                let positive = rl[row] == -.infinity && (ru[row] < .infinity || rng.chance(0.5))
+                rows[row].append((column, positive ? magnitude : -magnitude))
+                touched[row] = true
+            }
+            c.append(count > 1 && rng.chance(0.25) ? 0 : rng.uniform(in: 0.2...3))
+            xl.append(0)
+            xu.append(rng.chance(0.5) ? .infinity : rng.uniform(in: 1...8))
+            x.append(0)
+            appendPlantedColumn()
+            return PlantedColumn(index: column, kind: .dominated, row: nil, source: nil, factor: nil)
+        }
+
+        /// The flags of a column that was just appended: planted, continuous, not copied.
+        private mutating func appendPlantedColumn() {
+            original.append(false)
+            copy.append(nil)
+            integer.append(false)
+        }
+
+        /// Appends the entries and the cost of column `source` times `factor`, the cost with
+        /// `surcharge` on top, in every row that holds the source.
+        private mutating func appendCopy(of source: Int, times factor: Double, surcharge: Double) {
+            let column = c.count
+            for i in rows.indices {
+                if let entry = rows[i].first(where: { $0.col == source }) { rows[i].append((column, factor * entry.value)) }
+            }
+            c.append(factor * c[source] + surcharge)
+            copy[source] = (column, factor, surcharge)
+            appendPlantedColumn()
+        }
+
+        /// A copy k of a column j times λ > 0 with the cost `λ·c_j` and the bounds `[0, δ]`,
+        /// while the upper bound of j goes down by `λ·δ`: `z = x_j + λ·x_k` keeps the range
+        /// and the cost per unit that x_j had. The value of j is split so that z keeps it and
+        /// the pair stays optimal with `d_k = λ·d_j`: j on its lower bound leaves k at 0, j on
+        /// its upper bound puts k at δ and j on its new upper bound, and j strictly between its
+        /// bounds (reduced cost 0) puts both strictly between theirs. The rows of j keep their
+        /// activities up to the rounding of `x_j + λ·x_k`.
+        private mutating func plantProportionalDuplicate(using rng: inout SeededGenerator) -> PlantedColumn {
+            let candidates = duplicateSources(unbounded: false)
+            let j = candidates[rng.integer(in: 0...(candidates.count - 1))]
+            let factor = InstanceGenerator.columnFactors[rng.integer(in: 0...(InstanceGenerator.columnFactors.count - 1))]
+            let column = c.count
+            let width = xu[j] - xl[j]
+            let delta = width.isFinite ? rng.uniform(in: 0.2...0.6) * width / factor : rng.uniform(in: 0.5...4)
+            let value = x[j]
+            let share: Double
+            if value == xl[j] {
+                share = 0
+            } else if value == xu[j] {
+                share = delta
+                x[j] = xu[j] - factor * delta
+            } else {
+                let least = Swift.max(0, delta - (xu[j] - value) / factor)
+                let most = Swift.min(delta, (value - xl[j]) / factor)
+                share = least + rng.uniform(in: 0.25...0.75) * (most - least)
+                x[j] = Swift.min(Swift.max(value - factor * share, xl[j]), xu[j] - factor * delta)
+            }
+            xu[j] -= factor * delta
+            appendCopy(of: j, times: factor, surcharge: 0)
+            xl.append(0)
+            xu.append(delta)
+            x.append(share)
+            return PlantedColumn(index: column, kind: .duplicateProportional, row: nil, source: j, factor: factor)
+        }
+
+        /// A copy k of a column j without an upper bound times λ > 0, in `[0, δ]` at 0, with
+        /// the cost `λ·c_j + γ`, γ > 0 (minimization form): a unit of `z = x_j + λ·x_k` is
+        /// always cheaper through j, which can grow without limit. A column without an upper
+        /// bound has a reduced cost `d_j ≥ 0` in an optimal pair, so `d_k = λ·d_j + γ > 0`,
+        /// as a column at its lower bound needs. Column j keeps its bounds and its value.
+        private mutating func plantDominatedDuplicate(using rng: inout SeededGenerator) -> PlantedColumn {
+            let candidates = duplicateSources(unbounded: true)
+            let j = candidates[rng.integer(in: 0...(candidates.count - 1))]
+            let factor = InstanceGenerator.columnFactors[rng.integer(in: 0...(InstanceGenerator.columnFactors.count - 1))]
+            let column = c.count
+            appendCopy(of: j, times: factor, surcharge: rng.uniform(in: 0.2...3))
+            xl.append(0)
+            xu.append(rng.uniform(in: 0.5...4))
+            x.append(0)
+            return PlantedColumn(index: column, kind: .duplicateDominated, row: nil, source: j, factor: factor)
+        }
+    }
+
+    /// Appends `columns` columns to `base`, each with exactly the structure one presolve rule
+    /// removes and each with its value in the extended known point. The objective as a function
+    /// of the old columns does not change, and `(primal, dual)` stays an optimal pair with the
+    /// base's objective. Everything is a function of `base` and `seed`.
+    ///
+    /// Only the kinds in `kinds` that `base` can carry are planted, and planting never traps
+    /// for want of room: when no kind can be planted any more the planting stops, and
+    /// `plantedColumns` lists fewer than `columns` columns. A free singleton can always be
+    /// planted, so with that kind among `kinds` the count is the one asked for. When nothing is
+    /// planted (`columns` is 0, or no kind can be planted) the result is `base` itself, with its
+    /// problem, names and seed; otherwise the problem is built anew, with default names.
+    ///
+    /// The seed mixes the kinds: it draws them without repetition while there are kinds left,
+    /// the other columns draw their kind freely, and the columns are appended in a seeded
+    /// order. So each kind that `base` can carry occurs once when `columns` allows it, with
+    /// two exceptions, both decided the same way for every seed. Slacks and dominated columns
+    /// compete for rows: a kind that waits for its one column is left a row by the other, and
+    /// when there is one row for both, the dominated column has it and no slack is planted.
+    /// The two duplicates compete for source columns in the same way, and with one source for
+    /// both the dominated duplicate has it. A column whose kind cannot be planted at its turn
+    /// draws another by the seed. `plantedColumns` lists each column with its index and kind.
+    ///
+    /// - `.slack`: a row `rl ≤ aᵀx ≤ ru` with `rl < ru` becomes `aᵀx − s = 0`, s a new
+    ///   cost-free column in `[rl, ru]` (one end may be infinite) at the row's activity.
+    ///   The row keeps its dual, which is also the reduced cost of s. Each row takes at most
+    ///   one slack; an equality row takes none, and neither does a row free on both sides,
+    ///   whose slack would be a free column singleton.
+    /// - `.freeSingleton`: a new equality row `wᵀx + a·t = b` over up to four columns of
+    ///   `base` that are not planted themselves, with the new free column t of cost γ ≠ 0;
+    ///   the costs of those columns and the objective constant are compensated, so the
+    ///   objective as a function of the old columns keeps its values on the row. The new row
+    ///   has the dual γ/a. When one of its columns has a duplicate, the duplicate is in the
+    ///   row too, with λ times the entry and the cost that keeps the pair what it was.
+    /// - `.dominated`: a new column in `[0, u]`, u finite or not, at 0, with a cost ≥ 0
+    ///   (positive when it has one entry) and entries in up to three rows: positive in rows
+    ///   without a lower bound, negative in rows without an upper bound. No slack is planted
+    ///   on such a row afterwards, and a row with a slack takes no such entry. A base whose
+    ///   rows all have two finite bounds cannot carry the kind.
+    /// - `.duplicateProportional`: λ times a column j, λ one of 2, 0.5 and 3, with the cost
+    ///   `λ·c_j` and the bounds `[0, δ]`; the upper bound of j goes down by `λ·δ`, and the
+    ///   value of j is split between the two. The source is a continuous column of `base`,
+    ///   not fixed, in no planted row, with two entries or more (so that no other column is
+    ///   proportional to it), not one that rule P4 fixes (it has a row that keeps it from
+    ///   going down or a negative cost, and a row that keeps it from going up or a positive
+    ///   cost), and is copied once.
+    /// - `.duplicateDominated`: λ times such a column j that has no upper bound and a row
+    ///   that keeps it from going down, with the cost `λ·c_j + γ`, γ > 0 in the minimization
+    ///   form, and the bounds `[0, δ]`, at 0. Column j is not changed.
+    public static func planted(
+        _ base: ConstructedInstance, columns: Int, seed: UInt64,
+        kinds: [PlantedColumnKind] = PlantedColumnKind.allCases
+    ) -> PlantedInstance {
+        let unplanted = PlantedInstance(
+            lp: base.lp, primal: base.primal, dual: base.dual, objective: base.objective, seed: base.seed,
+            plantedRows: [], plantedColumns: [])
+        return planted(unplanted, columns: columns, seed: seed, kinds: kinds)
+    }
+
+    /// The same on an instance that already has planted structure, which is kept: the lists
+    /// of `base` are carried over, no column enters a planted row or the source of a planted
+    /// duplicate row, and no new row uses a planted column, except that a free singleton's
+    /// row takes the duplicate of a column it uses. Plant rows first, then columns.
+    public static func planted(
+        _ base: PlantedInstance, columns: Int, seed: UInt64,
+        kinds: [PlantedColumnKind] = PlantedColumnKind.allCases
+    ) -> PlantedInstance {
+        let lp = base.lp
+        precondition(columns >= 0, "the number of columns to plant is negative")
+        guard columns > 0 else { return base }
+        var rng = SeededGenerator(seed: seed)
+        var work = ColumnPlanting(
+            rows: (0..<lp.m).map { i in
+                lp.aT.range(ofColumn: i).map { (col: Int(lp.aT.rowIndex[$0]), value: lp.aT.values[$0]) }
+            },
+            c: lp.c, c0: lp.c0, xl: lp.xl, xu: lp.xu, x: base.primal, rl: lp.rl, ru: lp.ru, y: base.dual,
+            closed: [Bool](repeating: false, count: lp.m), touched: [Bool](repeating: false, count: lp.m),
+            original: [Bool](repeating: true, count: lp.n), copy: [(column: Int, factor: Double, surcharge: Double)?](repeating: nil, count: lp.n),
+            integer: lp.integerMask())
+        for column in base.plantedColumns {
+            work.original[column.index] = false
+            if let source = column.source, let factor = column.factor {
+                let surcharge = column.kind == .duplicateDominated ? lp.c[column.index] - factor * lp.c[source] : 0
+                work.copy[source] = (column.index, factor, surcharge)
+            }
+            guard column.kind == .dominated else { continue }
+            for i in 0..<lp.m where work.rows[i].contains(where: { $0.col == column.index }) { work.touched[i] = true }
+        }
+        for row in base.plantedRows {
+            work.closed[row.index] = true
+            if let source = row.source { work.closed[source] = true }
+        }
+        var planted = base.plantedColumns
+        let sample = PlantedColumnKind.allCases.filter { kinds.contains($0) && work.canPlant($0) }.shuffled(using: &rng)
+        guard !sample.isEmpty else { return base }
+        var order = (0..<columns).map { k in
+            k < sample.count ? sample[k] : sample[rng.integer(in: 0...(sample.count - 1))]
+        }
+        order.shuffle(using: &rng)
+        work.owed = Array(sample.prefix(columns))
+        for planned in order {
+            var kind = planned
+            if !work.canPlant(kind) {
+                let possible = PlantedColumnKind.allCases.filter { kinds.contains($0) && work.canPlant($0) }
+                guard !possible.isEmpty else { break }
+                kind = possible[rng.integer(in: 0...(possible.count - 1))]
+            }
+            planted.append(work.plant(kind, using: &rng))
+        }
+        guard planted.count > base.plantedColumns.count else { return base }
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        for (i, row) in work.rows.enumerated() {
+            for entry in row { entries.append((i, entry.col, entry.value)) }
+        }
+        let problem = CompiledLP(
+            a: SparseCSC.fromTriplets(rows: work.rows.count, cols: work.c.count, entries), c: work.c,
+            c0: work.c0, sense: lp.sense, xl: work.xl, xu: work.xu, rl: work.rl, ru: work.ru,
+            integerColumns: lp.integerColumns)
+        return PlantedInstance(
+            lp: problem, primal: work.x, dual: work.y, objective: base.objective, seed: seed,
+            plantedRows: base.plantedRows, plantedColumns: planted)
     }
 }

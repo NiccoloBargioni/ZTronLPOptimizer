@@ -243,6 +243,134 @@ public struct CompiledLP: Sendable, Equatable {
         }
         return withColumnBounds(xl: lower, xu: upper)
     }
+
+    /// The problem with rows appended below the existing ones (specification v0.2 §6.4).
+    ///
+    /// Row `i` of `rows` becomes row `m + i` of the result and reads
+    /// `lower ≤ Σₜ coefficients[t] · x[columns[t]] ≤ upper`; a side that does not bind is
+    /// `-.infinity` or `.infinity`. The receiver is not changed.
+    ///
+    /// - The columns of a row may come in any order, and a row may have none. A column listed
+    ///   more than once in a row gets the sum of its coefficients, added in the order given.
+    ///   A coefficient that is exactly zero, given or as such a sum, is not stored (the
+    ///   conventions of `SparseCSC.fromTriplets`), so `nnz` grows by the nonzero entries only.
+    /// - Carried over as they are: costs, objective constant and sense, column bounds, integer
+    ///   columns, column names, and the rows the receiver has, with their bounds and names.
+    /// - Row names: the receiver's, then `names`, or `cut1 … cutk` without them. Names are not
+    ///   made unique: the default ones start at `cut1` on every call and may repeat a name the
+    ///   receiver already has, and given names are taken as they are. A caller that appends
+    ///   more than once passes `names:`. Nothing in the package looks a row up by its name.
+    /// - Names stay lazy; appending materializes none. The result's names hold on to the
+    ///   receiver's, so a chain of appends keeps every earlier name table alive: one per
+    ///   append in the chain, and appending to the original problem again starts over.
+    /// - `scaling` is `nil` in the result, also when no row is given: the receiver's factors
+    ///   say nothing about the new rows, and the result is a problem of its own. Rows appended
+    ///   to a scaled working copy are taken to be in its scaled columns, and the result can no
+    ///   longer be unscaled; the cut loop appends to the problem as compiled.
+    /// - The transpose is rebuilt. The cost is O(z + m + n + entries given), with no sort.
+    ///
+    /// - Precondition: every index in a row's `columns` is in `0..<n`: an out-of-range column,
+    ///   `n` or above or negative, stops the process, since rows are appended and columns are
+    ///   not. `columns.count == coefficients.count` in every row. `names`, when given, has one
+    ///   name per row. Every coefficient is finite; no bound is NaN, no `lower` is `+∞` and no
+    ///   `upper` is `−∞` (what `compile()` requires of a constraint; `lower > upper` is allowed
+    ///   and makes the problem infeasible). `m + rows.count` fits in `Int32`.
+    public func appendingRows(
+        _ rows: [(columns: [Int32], coefficients: [Double], lower: Double, upper: Double)],
+        names: [String]? = nil
+    ) -> CompiledLP {
+        precondition(names == nil || names?.count == rows.count, "appendingRows: one name per appended row")
+        if rows.isEmpty {
+            return CompiledLP(
+                a: a, c: c, c0: c0, sense: sense, xl: xl, xu: xu, rl: rl, ru: ru,
+                integerColumns: integerColumns, names: self.names, scaling: nil, transpose: aT)
+        }
+        precondition(m + rows.count <= Int(Int32.max), "appendingRows: the row count must fit in Int32")
+        for (i, row) in rows.enumerated() {
+            precondition(
+                row.columns.count == row.coefficients.count,
+                "appendingRows: row \(i) has \(row.columns.count) columns and \(row.coefficients.count) coefficients")
+            precondition(
+                row.columns.allSatisfy { $0 >= 0 && Int($0) < n },
+                "appendingRows: row \(i) names a column outside 0..<\(n)")
+            precondition(
+                row.coefficients.allSatisfy(\.isFinite), "appendingRows: row \(i) has a coefficient that is not finite")
+            precondition(
+                !row.lower.isNaN && !row.upper.isNaN && row.lower < .infinity && row.upper > -.infinity,
+                "appendingRows: row \(i) has a bound that is NaN, a lower bound +∞ or an upper bound −∞")
+        }
+        let matrix = appendingEntries(of: rows)
+        // Names stay lazy: the receiver's are read, and the default ones made, on first use.
+        let base = self.names
+        let count = rows.count
+        let extended = LPNames(
+            lazyColumns: { base.columns },
+            lazyRows: { base.rows + (names ?? (1...count).map { "cut\($0)" }) })
+        // The transpose is rebuilt from the new matrix (one counting pass), which also puts the
+        // entries of an appended row in ascending column order whatever order they came in.
+        return CompiledLP(
+            a: matrix, c: c, c0: c0, sense: sense, xl: xl, xu: xu, rl: rl + rows.map(\.lower),
+            ru: ru + rows.map(\.upper), integerColumns: integerColumns, names: extended,
+            scaling: nil, transpose: matrix.transposed())
+    }
+
+    /// `a` with the entries of `rows` as rows `m …`, in O(z + n + new entries).
+    ///
+    /// Every appended entry has a row index above the ones its column holds, so it goes to the
+    /// end of its column, and the entries are placed row by row: the columns stay sorted with
+    /// no sort at all.
+    private func appendingEntries(
+        of rows: [(columns: [Int32], coefficients: [Double], lower: Double, upper: Double)]
+    ) -> SparseCSC {
+        // The new entries in row order, a column listed twice in one row summed into one.
+        var entryColumn: [Int32] = []
+        var entryRow: [Int32] = []
+        var entryValue: [Double] = []
+        var lastRow = [Int](repeating: -1, count: n)    // the last appended row with column j
+        var slot = [Int](repeating: 0, count: n)        // where that row's entry of column j is
+        for (i, row) in rows.enumerated() {
+            for (t, column) in row.columns.enumerated() {
+                let j = Int(column)
+                if lastRow[j] == i {
+                    entryValue[slot[j]] += row.coefficients[t]
+                } else {
+                    lastRow[j] = i
+                    slot[j] = entryValue.count
+                    entryColumn.append(column)
+                    entryRow.append(Int32(m + i))
+                    entryValue.append(row.coefficients[t])
+                }
+            }
+        }
+        // Exact zeros are not stored (as in `SparseCSC.fromTriplets`): count what is.
+        var colStart = [Int](repeating: 0, count: n + 1)
+        for p in entryValue.indices where entryValue[p] != 0 { colStart[Int(entryColumn[p]) + 1] += 1 }
+        var added = 0
+        for j in 0..<n {
+            added += colStart[j + 1]
+            colStart[j + 1] = a.colStart[j + 1] + added
+        }
+        var rowIndex = [Int32](repeating: 0, count: a.nnz + added)
+        var values = [Double](repeating: 0, count: a.nnz + added)
+        for j in 0..<n {
+            var q = colStart[j]
+            for p in a.range(ofColumn: j) {
+                rowIndex[q] = a.rowIndex[p]
+                values[q] = a.values[p]
+                q += 1
+            }
+            slot[j] = q                                 // from here on: the next free place
+        }
+        for p in entryValue.indices where entryValue[p] != 0 {
+            let j = Int(entryColumn[p])
+            rowIndex[slot[j]] = entryRow[p]
+            values[slot[j]] = entryValue[p]
+            slot[j] += 1
+        }
+        return SparseCSC(
+            rows: Int32(m + rows.count), cols: Int32(n), colStart: colStart, rowIndex: rowIndex,
+            values: values)
+    }
 }
 
 /// The result of compiling an `LPModel<V>`: the problem plus the maps between variables and

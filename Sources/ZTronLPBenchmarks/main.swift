@@ -5,7 +5,7 @@
 //     swift run -c release ZTronLPBenchmarks            # every workload
 //     swift run -c release ZTronLPBenchmarks netlib mip # a selection
 //
-// Workloads: netlib, transport, mip, cpsat, metal, latency. The MIPLIB and CP-SAT rows need
+// Workloads: netlib, transport, transport-large, mip, cpsat, metal, latency. The MIPLIB and CP-SAT rows need
 // the corpus that Scripts/fetch-miplib.sh downloads; rows whose instance is missing say so.
 
 import Foundation
@@ -35,9 +35,9 @@ func peakMemoryMB() -> Double {
     return Double(usage.ru_maxrss) / (1024 * 1024)
 }
 
-func heading(_ title: String, acceptance: String) {
+func heading(_ title: String, acceptance: String, label: String = "acceptance for v1") {
     print("\n## \(title)")
-    print("acceptance for v1: \(acceptance)")
+    print("\(label): \(acceptance)")
 }
 
 func describe(_ status: SolveStatus) -> String {
@@ -129,6 +129,26 @@ func transport() async throws {
     print(
         pad("(interior point)", 23) + pad(describe(interior.status), 12) + pad("\(interior.iterations)", 12) + pad("-", 11)
             + pad(seconds(interior.seconds), 10) + (interior.objectiveValue.map { fixed($0) } ?? "-"))
+}
+
+func transportLarge() async throws {
+    heading("Random transport LP, large, 10,000 × 100,000", acceptance: "SparseLUBasis ≥ 3× faster than SparseQRBasis (specification §11.1; no SparseLUBasis row yet, baseline only)",
+        label: "acceptance for v0.2")
+    let lp = sparseTransport(sources: 5_000, sinks: 5_000, arcs: 100_000, seed: 3)
+    print("\(lp.m) x \(lp.n), nonzeros \(lp.nnz)")
+    print(pad("basis", 14) + pad("method", 9) + pad("status", 12) + pad("iterations", 12) + pad("refactors", 11) + pad("seconds", 10) + "objective")
+    let interior = try await InteriorPoint().solve(lp, context: SolveContext())
+    print(
+        pad("(interior point)", 23) + pad(describe(interior.status), 12) + pad("\(interior.iterations)", 12) + pad("-", 11)
+            + pad(seconds(interior.seconds), 10) + (interior.objectiveValue.map { fixed($0) } ?? "-"))
+    var limited = SolveContext()
+    limited.timeLimit = 180
+    let sparseQR = try await Simplex(.dual, factorization: .sparseQR).solve(lp, context: limited)
+    print(
+        pad("SparseQRBasis", 14) + pad("dual", 9) + pad(describe(sparseQR.status), 12) + pad("\(sparseQR.iterations)", 12)
+            + pad("\(sparseQR.refactorizations)", 11) + pad(seconds(sparseQR.seconds), 10)
+            + (sparseQR.objectiveValue.map { fixed($0) } ?? "-"))
+    print("SparseQRBasis dual: \(sparseQR.status == .optimal ? "optimal" : "not optimal") within the 180 s limit")
 }
 
 // MARK: - MIPLIB
@@ -306,7 +326,7 @@ func latency() async throws {
 // MARK: - Driver
 
 let workloads: [(String, () async throws -> Void)] = [
-    ("netlib", netlib), ("transport", transport), ("mip", mip), ("cpsat", cpsat), ("metal", metal),
+    ("netlib", netlib), ("transport", transport), ("transport-large", transportLarge), ("mip", mip), ("cpsat", cpsat), ("metal", metal),
     ("latency", latency),
 ]
 let requested = Array(CommandLine.arguments.dropFirst())

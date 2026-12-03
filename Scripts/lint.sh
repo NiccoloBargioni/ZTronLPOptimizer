@@ -11,6 +11,9 @@
 #   C6  no blocking primitive (Sources/ and Tests/): DispatchSemaphore, DispatchGroup,
 #       NSCondition, a lock, a blocking `sleep`, a blocking command-buffer wait, or a
 #       synchronous dispatch onto a queue
+#   D12 the specification file passes Scripts/spec-lint.py, and the step order written in
+#       Scripts/step.py is the one that §12.2 gives (skipped only for a tree without
+#       Scripts/spec-lint.py; with it, a missing specification fails)
 set -uo pipefail
 
 # Usage: Scripts/lint.sh [package-root]; by default the package this script belongs to.
@@ -165,6 +168,20 @@ for PATTERN in \
         echo "${HITS}" >&2
     fi
 done
+
+# --- D12: the specification file ----------------------------------------------------------------
+# A tree without Scripts/spec-lint.py (the scratch trees of lint-selftest.sh) has no specification
+# to check. A tree with it must have SPECIFICATION-v0.2.md: a deleted or renamed file fails.
+if [ -f "${ROOT}/Scripts/spec-lint.py" ]; then
+    if [ ! -f "${ROOT}/SPECIFICATION-v0.2.md" ]; then
+        fail "SPECIFICATION-v0.2.md is missing, Scripts/spec-lint.py has nothing to check (DEF-12)"
+    else
+        SPEC_OUT="$(python3 -I "${ROOT}/Scripts/spec-lint.py" "${ROOT}/SPECIFICATION-v0.2.md" 2>&1)" ||
+            { fail "SPECIFICATION-v0.2.md does not pass Scripts/spec-lint.py (DEF-12):"; echo "${SPEC_OUT}" >&2; }
+        ORDER_OUT="$(python3 -I "${ROOT}/Scripts/step.py" --spec "${ROOT}/SPECIFICATION-v0.2.md" --check-order 2>&1)" ||
+            { fail "the step order of Scripts/step.py is not §12.2's (DEF-12):"; echo "${ORDER_OUT}" >&2; }
+    fi
+fi
 
 if [ "${STATUS}" -eq 0 ]; then
     echo "lint: all rules hold"

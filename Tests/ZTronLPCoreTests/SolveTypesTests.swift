@@ -515,6 +515,267 @@ struct SolveTypesTests {
         #expect(violation.bounds == 1 && violation.rows == 3)
     }
 
+    // MARK: Appended rows (specification v0.2 §6.4)
+
+    @Test func appendingNoRowsKeepsTheProblem() {
+        let lp = CompiledLP(
+            a: SparseCSC.fromTriplets(rows: 2, cols: 3, [(0, 0, 1), (0, 2, 3), (1, 1, -2)]),
+            c: [1, -2, 3], c0: 4, sense: .maximize, xl: [0, -inf, 0], xu: [5, 5, inf], rl: [1, -inf],
+            ru: [9, 0], integerColumns: [1], names: LPNames(columns: ["u", "v", "w"], rows: ["first", "second"]),
+            scaling: Scaling(rows: [2, 1], columns: [1, 0.5, 1]))
+        let same = lp.appendingRows([])
+        #expect(same.m == lp.m && same.n == lp.n && same.nnz == lp.nnz)
+        #expect(same.a == lp.a && same.aT == lp.aT)
+        #expect(same.xl == lp.xl && same.xu == lp.xu && same.rl == lp.rl && same.ru == lp.ru)
+        #expect(same.c == lp.c && same.c0 == lp.c0 && same.sense == lp.sense)
+        #expect(same.names == lp.names && same.names.rows == ["first", "second"])
+        #expect(same.integerColumns == lp.integerColumns)
+        // The result is a problem of its own, not the scaled copy of another one (§6.4).
+        #expect(same.scaling == nil && lp.scaling != nil)
+        #expect(lp.appendingRows([], names: []).names == lp.names)
+    }
+
+    @Test func appendingOneRowAddsItsEntries() {
+        let lp = denseLP(
+            rows: [[1, 0, 3, 0], [0, -2, 0, 0]], rl: [1, -inf], ru: [9, 0], c: [1, -2, 3, 0],
+            xl: [0, 0, 0, 0], xu: [5, 5, 5, 5])
+        // Columns in any order; column 2 twice (summed to 1.5); a zero on column 1 (not stored).
+        let grown = lp.appendingRows([(columns: [2, 0, 1, 2], coefficients: [4, -7, 0, -2.5], lower: -inf, upper: 6)])
+        #expect(grown.m == lp.m + 1 && grown.n == lp.n && grown.a.rows == 3 && grown.a.cols == 4)
+        #expect(grown.a[2, 0] == -7 && grown.a[2, 1] == 0 && grown.a[2, 2] == 1.5 && grown.a[2, 3] == 0)
+        #expect(grown.nnz == lp.nnz + 2)
+        for i in 0..<lp.m {
+            for j in 0..<lp.n { #expect(grown.a[i, j] == lp.a[i, j], "entry (\(i), \(j))") }
+        }
+        #expect(grown.a.colStart == [0, 2, 3, 5, 5])
+        #expect(grown.a.rowIndex == [0, 2, 1, 0, 2] && grown.a.values == [1, -7, -2, 3, 1.5])
+        #expect(grown.rl == [1, -inf, -inf] && grown.ru == [9, 0, 6])
+        #expect(grown.rowActivity([1, 1, 2, 1]) == [7, -2, -4])
+        // The receiver is a value of its own.
+        #expect(lp.m == 2 && lp.nnz == 3 && lp.rl == [1, -inf] && lp.a.rows == 2)
+
+        // A column whose entries cancel in the row leaves nothing behind; a row may be empty.
+        let cancelled = lp.appendingRows([(columns: [3, 3], coefficients: [2, -2], lower: 0, upper: inf)])
+        #expect(cancelled.m == 3 && cancelled.nnz == lp.nnz && cancelled.a.count(inColumn: 3) == 0)
+        let empty = lp.appendingRows([(columns: [], coefficients: [], lower: -1, upper: 1)])
+        #expect(empty.m == 3 && empty.nnz == lp.nnz && empty.rl[2] == -1 && empty.ru[2] == 1)
+        #expect(empty.a.colStart == lp.a.colStart && empty.a.rowIndex == lp.a.rowIndex)
+    }
+
+    @Test func appendingFiftyRowsMatchesADenseReference() {
+        // SplitMix64, written out so that the rows depend on nothing but this test.
+        var state: UInt64 = 0x00C0_FFEE_2026_1203
+        func next(_ bound: Int) -> Int {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return Int((z ^ (z >> 31)) % UInt64(bound))
+        }
+        func coefficient() -> Double { Double(next(17) - 8) / 4 }       // multiples of ¼, zero included
+
+        let m = 7, n = 12, k = 50
+        var reference = [[Double]](repeating: [Double](repeating: 0, count: n), count: m + k)
+        for i in 0..<m {
+            for j in 0..<n where next(3) == 0 { reference[i][j] = coefficient() }
+        }
+        let lp = denseLP(
+            rows: Array(reference[..<m]), rl: (0..<m).map { -Double($0) }, ru: (0..<m).map { Double($0) },
+            c: (0..<n).map { Double($0) - 5 }, xl: [Double](repeating: -1, count: n),
+            xu: (0..<n).map { $0 % 4 == 0 ? inf : Double($0) }, c0: 2.5, sense: .maximize, integer: [0, 3, 11])
+
+        // Rows of 0 to 9 entries on columns drawn with repetition, in the order drawn.
+        var rows: [(columns: [Int32], coefficients: [Double], lower: Double, upper: Double)] = []
+        for i in 0..<k {
+            var columns: [Int32] = []
+            var coefficients: [Double] = []
+            for _ in 0..<next(10) {
+                let j = next(n)
+                let value = coefficient()
+                columns.append(Int32(j))
+                coefficients.append(value)
+                reference[m + i][j] += value
+            }
+            let lower = next(4) == 0 ? -inf : Double(next(9) - 4)
+            rows.append((columns, coefficients, lower, next(4) == 0 ? inf : lower.isFinite ? lower + 3 : 1))
+        }
+        #expect(rows.contains { $0.columns.isEmpty } && rows.contains { Set($0.columns).count < $0.columns.count })
+
+        let grown = lp.appendingRows(rows)
+        #expect(grown.m == m + k && grown.n == n && grown.a.rows == Int32(m + k) && grown.aT.cols == Int32(m + k))
+        var stored = 0
+        for i in 0..<(m + k) {
+            for j in 0..<n {
+                #expect(grown.a[i, j] == reference[i][j], "A(\(i), \(j))")
+                #expect(grown.aT[j, i] == reference[i][j], "Aᵀ(\(j), \(i))")
+                if reference[i][j] != 0 { stored += 1 }
+            }
+        }
+        // No explicit zero, no position stored twice, and both views sorted within a column.
+        #expect(grown.nnz == stored && grown.aT.nnz == stored && !grown.a.values.contains(0))
+        for (matrix, count) in [(grown.a, n), (grown.aT, m + k)] {
+            for j in 0..<count {
+                let indices = matrix.rowIndex[matrix.range(ofColumn: j)]
+                #expect(zip(indices, indices.dropFirst()).allSatisfy { $0 < $1 }, "column \(j)")
+            }
+        }
+        #expect(grown.aT == grown.a.transposed())
+        #expect(grown.rl == lp.rl + rows.map(\.lower) && grown.ru == lp.ru + rows.map(\.upper))
+        #expect(grown.rl.contains(-inf) && grown.ru.contains(inf))
+        // Everything about the columns and the objective is the receiver's.
+        #expect(grown.c == lp.c && grown.c0 == lp.c0 && grown.sense == .maximize)
+        #expect(grown.xl == lp.xl && grown.xu == lp.xu && grown.integerColumns == [0, 3, 11])
+        #expect(grown.scaling == nil)
+        // Appending in two calls gives the same problem as appending in one.
+        let twice = lp.appendingRows(Array(rows[..<20])).appendingRows(Array(rows[20...]))
+        #expect(twice.a == grown.a && twice.aT == grown.aT && twice.rl == grown.rl && twice.ru == grown.ru)
+    }
+
+    @Test func appendedRowsAreNamed() {
+        let lp = denseLP(
+            rows: [[1, 2, 3], [0, 1, 0]], rl: [0, 0], ru: [4, 1], c: [1, 1, 1], xl: [0, 0, 0], xu: [1, 1, 1],
+            integer: [0, 2], names: LPNames(columns: ["u", "v", "w"], rows: ["first", "second"]))
+        let row: (columns: [Int32], coefficients: [Double], lower: Double, upper: Double) = ([0, 2], [1, 1], 1, inf)
+        let none = lp.appendingRows([])
+        let one = lp.appendingRows([row])
+        let fifty = lp.appendingRows([_](repeating: row, count: 50))
+        #expect(none.names.rows == ["first", "second"])
+        #expect(one.names.rows == ["first", "second", "cut1"] && one.names.row(2) == "cut1")
+        #expect(fifty.names.rows == ["first", "second"] + (1...50).map { "cut\($0)" })
+        #expect(fifty.names.rows.count == fifty.m && fifty.names.row(51) == "cut50")
+        for grown in [none, one, fifty] {
+            #expect(grown.names.columns == ["u", "v", "w"])
+            #expect(grown.integerColumns == lp.integerColumns && grown.integerMask() == [true, false, true])
+        }
+        // Given names are used as they are, after the receiver's.
+        let named = lp.appendingRows([row, row], names: ["gomory7", "cover8"])
+        #expect(named.names.rows == ["first", "second", "gomory7", "cover8"] && named.names.columns == ["u", "v", "w"])
+        // A second append numbers its default names from 1 again: a caller that appends in
+        // rounds passes its own names.
+        #expect(one.appendingRows([row]).names.rows == ["first", "second", "cut1", "cut1"])
+        #expect(lp.names.rows == ["first", "second"])                    // the receiver is untouched
+
+        // Appending does not materialize lazy names: nothing here reads one.
+        let lazy = CompiledLP(
+            a: lp.a, c: lp.c, xl: lp.xl, xu: lp.xu, rl: lp.rl, ru: lp.ru,
+            names: LPNames(
+                lazyColumns: { Issue.record("column names were materialized"); return ["u", "v", "w"] },
+                lazyRows: { Issue.record("row names were materialized"); return ["first", "second"] }))
+        #expect(lazy.appendingRows([row]).appendingRows([row, row], names: ["a", "b"]).m == 5)
+        // A problem without names of its own gets the default ones, then the cuts'.
+        let plain = CompiledLP(a: lp.a, c: lp.c, xl: lp.xl, xu: lp.xu, rl: lp.rl, ru: lp.ru)
+        #expect(plain.appendingRows([row]).names == LPNames(columns: ["x1", "x2", "x3"], rows: ["c1", "c2", "cut1"]))
+    }
+
+    @Test func appendedRowsAcceptTheLastColumn() {
+        let lp = denseLP(
+            rows: [[1, 0, 3], [0, -2, 0]], rl: [1, -inf], ru: [9, 0], c: [1, -2, 3], xl: [0, 0, 0], xu: [5, 5, 5])
+        let last = Int32(lp.n - 1)
+        let grown = lp.appendingRows([(columns: [last], coefficients: [2.5], lower: 1, upper: inf)], names: ["only"])
+        #expect(grown.m == 3 && grown.nnz == lp.nnz + 1)
+        #expect(grown.a[2, 2] == 2.5 && grown.a[2, 0] == 0 && grown.a[2, 1] == 0)
+        #expect(grown.a.range(ofColumn: 2) == 2..<4 && grown.a.rowIndex[3] == 2 && grown.a.colStart.last == 4)
+        #expect(grown.aT.range(ofColumn: 2) == 3..<4 && grown.aT.rowIndex[3] == last && grown.aT.values[3] == 2.5)
+        #expect(grown.rl[2] == 1 && grown.ru[2] == inf && grown.names.row(2) == "only")
+        // The first column and an inverted pair of bounds are as acceptable.
+        let first = lp.appendingRows([(columns: [0], coefficients: [-1], lower: 2, upper: 1)])
+        #expect(first.a[2, 0] == -1 && first.rl[2] == 2 && first.ru[2] == 1)
+    }
+
+    /// The precondition on columns: column n does not exist, and nothing is appended.
+    @Test func anAppendedRowOnColumnNStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            let lp = denseLP(rows: [[1, 1]], rl: [0], ru: [1], c: [1, 1], xl: [0, 0], xu: [1, 1])
+            _ = lp.appendingRows([(columns: [0, 2], coefficients: [1, 1], lower: 0, upper: 1)])
+        }
+    }
+
+    /// A coefficient that is not a number never reaches the matrix.
+    @Test func anAppendedRowWithANaNCoefficientStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            let lp = denseLP(rows: [[1, 1]], rl: [0], ru: [1], c: [1, 1], xl: [0, 0], xu: [1, 1])
+            _ = lp.appendingRows([(columns: [1], coefficients: [.nan], lower: 0, upper: 1)])
+        }
+    }
+
+    @Test func appendingRowsToEmptyShapes() {
+        typealias Row = (columns: [Int32], coefficients: [Double], lower: Double, upper: Double)
+        let two: [Row] = [([2, 0], [4, -1], 0, inf), ([2], [0.5], -inf, 3)]
+
+        // A column without entries gets its first ones (column 1 of three), from two rows.
+        let gap = denseLP(rows: [[1, 0, 3], [2, 0, 0]], rl: [0, 0], ru: [1, 1], c: [0, 0, 0], xl: [0, 0, 0], xu: [1, 1, 1])
+        #expect(gap.a.count(inColumn: 1) == 0)
+        let filled = gap.appendingRows([([1], [7], 1, 2), ([0], [5], -inf, 0), ([1, 2], [-3, 9], 4, inf)])
+        #expect(filled.m == 5 && filled.n == 3 && filled.nnz == gap.nnz + 4)
+        #expect(filled.a.colStart == [0, 3, 5, 7] && filled.a.rowIndex == [0, 1, 3, 2, 4, 0, 4])
+        #expect(filled.a.values == [1, 2, 5, 7, -3, 3, 9])
+        #expect(filled.a[2, 1] == 7 && filled.a[4, 1] == -3 && filled.a[3, 1] == 0 && filled.a[0, 1] == 0)
+        #expect(filled.aT[1, 2] == 7 && filled.aT[1, 4] == -3 && filled.aT[2, 4] == 9 && filled.aT[0, 3] == 5)
+        #expect(filled.aT == filled.a.transposed() && filled.aT.count(inColumn: 2) == 1)
+        #expect(filled.rl == [0, 0, 1, -inf, 4] && filled.ru == [1, 1, 2, 0, inf])
+
+        // No rows yet: the appended ones are all there is.
+        let rowless = CompiledLP(a: SparseCSC(rows: 0, cols: 3), c: [1, 2, 3], xl: [0, 0, 0], xu: [1, 1, 1], rl: [], ru: [])
+        let fromNothing = rowless.appendingRows(two)
+        #expect(fromNothing.m == 2 && fromNothing.n == 3 && fromNothing.nnz == 3)
+        #expect(fromNothing.a.colStart == [0, 1, 1, 3] && fromNothing.a.rowIndex == [0, 0, 1])
+        #expect(fromNothing.a[0, 0] == -1 && fromNothing.a[0, 2] == 4 && fromNothing.a[1, 2] == 0.5 && fromNothing.a[1, 0] == 0)
+        #expect(fromNothing.aT[0, 0] == -1 && fromNothing.aT[2, 0] == 4 && fromNothing.aT[2, 1] == 0.5)
+        #expect(fromNothing.aT.rows == 3 && fromNothing.aT.cols == 2 && fromNothing.aT.colStart == [0, 2, 3])
+        #expect(fromNothing.rl == [0, -inf] && fromNothing.ru == [inf, 3] && fromNothing.c == [1, 2, 3])
+        #expect(fromNothing.names.rows == ["cut1", "cut2"] && rowless.m == 0)
+
+        // Rows but no stored entry.
+        let blank = CompiledLP(a: SparseCSC(rows: 2, cols: 3), c: [0, 0, 0], xl: [0, 0, 0], xu: [1, 1, 1], rl: [-1, -2], ru: [1, 2])
+        let written = blank.appendingRows(two)
+        #expect(written.m == 4 && written.n == 3 && written.nnz == 3)
+        #expect(written.a.colStart == [0, 1, 1, 3] && written.a.rowIndex == [2, 2, 3])
+        #expect(written.a[2, 0] == -1 && written.a[2, 2] == 4 && written.a[3, 2] == 0.5 && written.a[0, 0] == 0)
+        #expect(written.aT[0, 2] == -1 && written.aT[2, 2] == 4 && written.aT[2, 3] == 0.5 && written.aT[2, 0] == 0)
+        #expect(written.aT.colStart == [0, 0, 0, 2, 3])
+        #expect(written.rl == [-1, -2, 0, -inf] && written.ru == [1, 2, inf, 3])
+
+        // No columns: only rows without entries can be appended, and they are.
+        let columnless = CompiledLP(a: SparseCSC(rows: 2, cols: 0), c: [], xl: [], xu: [], rl: [0, 0], ru: [0, 0])
+        let taller = columnless.appendingRows([([], [], -1, 1), ([], [], 2, inf)])
+        #expect(taller.m == 4 && taller.n == 0 && taller.nnz == 0)
+        #expect(taller.a.rows == 4 && taller.a.cols == 0 && taller.a.colStart == [0])
+        #expect(taller.aT.rows == 0 && taller.aT.cols == 4 && taller.aT.colStart == [0, 0, 0, 0, 0])
+        #expect(taller.rl == [0, 0, -1, 2] && taller.ru == [0, 0, 1, inf])
+        #expect(taller.names.rows == ["c1", "c2", "cut1", "cut2"] && taller.names.columns.isEmpty)
+    }
+
+    /// Without its precondition the surplus coefficient would be dropped without a word.
+    @Test func anAppendedRowWithMoreCoefficientsThanColumnsStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            let lp = denseLP(rows: [[1, 1]], rl: [0], ru: [1], c: [1, 1], xl: [0, 0], xu: [1, 1])
+            _ = lp.appendingRows([(columns: [0], coefficients: [1, 2], lower: 0, upper: 1)])
+        }
+    }
+
+    /// One name per appended row: a shorter or longer list would misname every later row.
+    @Test func appendedRowNamesOfTheWrongCountStopTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            let lp = denseLP(rows: [[1, 1]], rl: [0], ru: [1], c: [1, 1], xl: [0, 0], xu: [1, 1])
+            _ = lp.appendingRows([(columns: [0], coefficients: [1], lower: 0, upper: 1)], names: ["a", "b"])
+        }
+    }
+
+    @Test func anAppendedRowWithANaNBoundStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            let lp = denseLP(rows: [[1, 1]], rl: [0], ru: [1], c: [1, 1], xl: [0, 0], xu: [1, 1])
+            _ = lp.appendingRows([(columns: [0], coefficients: [1], lower: 0, upper: .nan)])
+        }
+    }
+
+    /// A lower bound of +∞ is no bound an engine can stand a logical on.
+    @Test func anAppendedRowWithAnInfiniteLowerBoundStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            let lp = denseLP(rows: [[1, 1]], rl: [0], ru: [1], c: [1, 1], xl: [0, 0], xu: [1, 1])
+            _ = lp.appendingRows([(columns: [0], coefficients: [1], lower: .infinity, upper: .infinity)])
+        }
+    }
+
     // MARK: Sparse storage and names
 
     @Test func sparseMatrixFromTriplets() {

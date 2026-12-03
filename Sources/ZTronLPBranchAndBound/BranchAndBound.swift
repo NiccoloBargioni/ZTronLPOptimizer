@@ -108,10 +108,12 @@ public struct BranchAndBoundAnalysis<RootAnalysis: SolutionAnalysis>: AnalysisDe
     public let incumbents: Int
     /// Objective, node, seconds, source.
     public let incumbentHistory: [IncumbentEvent]
+    /// What the cutting planes did; `.empty` when none ran.
+    public let cuts: CutSummary
 
     public init(
         base: SolveRecord, root: RootAnalysis, gap: Double?, nodesProcessed: Int, nodesOpen: Int,
-        lpIterations: Int, incumbents: Int, incumbentHistory: [IncumbentEvent]
+        lpIterations: Int, incumbents: Int, incumbentHistory: [IncumbentEvent], cuts: CutSummary = .empty
     ) {
         self.base = base
         self.root = root
@@ -121,6 +123,7 @@ public struct BranchAndBoundAnalysis<RootAnalysis: SolutionAnalysis>: AnalysisDe
         self.lpIterations = lpIterations
         self.incumbents = incumbents
         self.incumbentHistory = incumbentHistory
+        self.cuts = cuts
     }
 
     /// The root LP's basis, when the engine's analysis has one.
@@ -142,6 +145,8 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
     public let branching: BranchingRule
     public let nodeSelection: NodeSelection
     public let heuristics: Heuristics
+    /// The cutting planes (§6.9); `.none` by default. The search does not read it yet. Ask `cuts.anyFamilyOn`, not `== .none`, whether cuts can run.
+    public let cuts: Cuts
     public let gap: Gap
     /// The most nodes the search processes; the root always counts as one. Reaching the limit
     /// stops the search (`stoppedBy: .nodeLimit`), unless the node that reaches it also ends
@@ -160,6 +165,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
         branching: BranchingRule = .pseudocost(reliability: 4),
         nodeSelection: NodeSelection = .bestBoundWithPlunging(maxDepth: 32),
         heuristics: Heuristics = .default,
+        cuts: Cuts = .none,
         gap: Gap = Gap(relative: 1e-4, absolute: 1e-6),
         nodeLimit: Int? = nil,
         deterministic: Bool = false,
@@ -169,6 +175,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
         self.branching = branching
         self.nodeSelection = nodeSelection
         self.heuristics = heuristics
+        self.cuts = cuts
         self.gap = gap
         self.nodeLimit = nodeLimit
         self.deterministic = deterministic
@@ -228,7 +235,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
                 root: root, gap: gap, nodesProcessed: summary?.nodesProcessed ?? 0,
                 nodesOpen: summary?.nodesOpen ?? 0, lpIterations: summary?.lpIterations ?? 0,
                 incumbents: summary?.incumbentHistory.count ?? 0,
-                incumbentHistory: summary?.incumbentHistory ?? [])
+                incumbentHistory: summary?.incumbentHistory ?? [], cuts: .empty)
         }
 
         // MARK: Root LP
@@ -441,6 +448,7 @@ extension BranchAndBound where Engine == Simplex {
         branching: BranchingRule = .pseudocost(reliability: 4),
         nodeSelection: NodeSelection = .bestBoundWithPlunging(maxDepth: 32),
         heuristics: Heuristics = .default,
+        cuts: Cuts = .none,
         gap: Gap = Gap(relative: 1e-4, absolute: 1e-6),
         nodeLimit: Int? = nil,
         deterministic: Bool = false,
@@ -448,7 +456,7 @@ extension BranchAndBound where Engine == Simplex {
     ) {
         self.init(
             engine: Simplex(.primal), branching: branching, nodeSelection: nodeSelection, heuristics: heuristics,
-            gap: gap, nodeLimit: nodeLimit, deterministic: deterministic, seed: seed)
+            cuts: cuts, gap: gap, nodeLimit: nodeLimit, deterministic: deterministic, seed: seed)
     }
 }
 
