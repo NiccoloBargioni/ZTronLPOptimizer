@@ -1,0 +1,137 @@
+#!/bin/bash
+# Lint greps of the specification's concurrency rules (§12.1). CI runs this; it exits non-zero
+# on the first rule that is broken.
+#
+#   C2  no global mutable variables in library code
+#   C2  `nonisolated(unsafe)` is banned
+#   C3  every `@unchecked Sendable` is listed and must carry an `// INVARIANT:` comment
+#   C6  no DispatchSemaphore, Thread.sleep, blocking command-buffer wait or DispatchGroup wait
+set -uo pipefail
+
+# Usage: Scripts/lint.sh [package-root]; by default the package this script belongs to.
+ROOT="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
+cd "${ROOT}" || exit 2
+if [ ! -d Sources ] && [ ! -d Tests ]; then
+    echo "lint: neither Sources/ nor Tests/ under ${ROOT}" >&2
+    exit 2
+fi
+STATUS=0
+
+fail() {
+    echo "lint: $1" >&2
+    STATUS=1
+}
+
+# code <pattern> [directory…]: the lines of the Swift sources under the directories (Sources/
+# when none is given) that match the pattern, as file:line:text. Comment-only lines are not
+# code. A directory that the tree does not have is skipped.
+code() {
+    local PATTERN="$1"
+    shift
+    [ $# -gt 0 ] || set -- Sources
+    grep -rn --include='*.swift' -E "${PATTERN}" "$@" 2>/dev/null | grep -v -E '^[^:]+:[0-9]+:[[:space:]]*//' || true
+}
+
+# --- C2: nonisolated(unsafe) ------------------------------------------------------------------
+HITS="$(grep -rn --include='*.swift' -F 'nonisolated(unsafe)' Sources Tests 2>/dev/null || true)"
+if [ -n "${HITS}" ]; then
+    fail "nonisolated(unsafe) is banned (rule C2):"
+    echo "${HITS}" >&2
+fi
+
+# --- C2: global mutable variables --------------------------------------------------------------
+# A `var` declared at file scope is a global. File scope is brace depth 0, counted over the
+# code of each file with block comments, multi-line string literals, string literals and line
+# comments removed, so that a global is found behind any attribute (`@MainActor var`), any
+# modifier (`public private(set) var`) and any indentation (inside `#if`), and a member of a
+# type never is. (The Swift 6 language mode rejects a global that is not isolated to a global
+# actor; it accepts one that is, and that one is global mutable state all the same.)
+file_scope_vars() {
+    find Sources -name '*.swift' 2>/dev/null | sort | while IFS= read -r FILE; do
+        awk -v FILE="${FILE}" '
+            {
+                line = $0
+                # A multi-line string literal: its lines are text, not code.
+                if (inText) {
+                    at = index(line, "\"\"\"")
+                    if (at == 0) next
+                    line = substr(line, at + 3)
+                    inText = 0
+                }
+                # Block comments.
+                while (1) {
+                    if (inComment) {
+                        at = index(line, "*/")
+                        if (at == 0) { line = ""; break }
+                        line = substr(line, at + 2)
+                        inComment = 0
+                    }
+                    at = index(line, "/*")
+                    if (at == 0) break
+                    rest = substr(line, at + 2)
+                    stop = index(rest, "*/")
+                    if (stop == 0) { line = substr(line, 1, at - 1); inComment = 1; break }
+                    line = substr(line, 1, at - 1) " " substr(rest, stop + 2)
+                }
+                at = index(line, "\"\"\"")
+                if (at > 0) { line = substr(line, 1, at - 1); inText = 1 }
+                gsub(/"([^"\\]|\\.)*"/, "\"\"", line)
+                sub(/\/\/.*$/, "", line)
+                if (depth == 0 && line ~ /^[[:space:]]*((@[A-Za-z_][A-Za-z0-9_.]*(\([^)]*\))?|public|package|internal|fileprivate|private|nonisolated|weak|unowned)(\([a-z]+\))?[[:space:]]+)*var[[:space:]]+[A-Za-z_`]/) {
+                    print FILE ":" FNR ":" $0
+                }
+                depth += gsub(/\{/, "{", line) - gsub(/\}/, "}", line)
+                if (depth < 0) depth = 0
+            }
+        ' "${FILE}"
+    done
+}
+# The column-0 pattern stays as a second net: it does not depend on the brace count.
+COLUMN0_VAR='^((@[A-Za-z_][A-Za-z0-9_.]*(\([^)]*\))?|public|package|internal|fileprivate|private|nonisolated|weak|unowned)(\([a-z]+\))?[[:space:]]+)*var[[:space:]]+[A-Za-z_`]'
+HITS="$( { file_scope_vars; code "${COLUMN0_VAR}"; } | sort -u)"
+if [ -n "${HITS}" ]; then
+    fail "global mutable variables are not allowed (rule C2):"
+    echo "${HITS}" >&2
+fi
+# A stored `static var` is a global too. A computed one has its `{` on the line of its name and
+# no `=` before it; a stored one has an initializer (`=` before any `{`) or no `{` on that line
+# at all (`static var x: Int?`, or an initializer on the next line).
+STATIC_VAR='static[[:space:]]+var[[:space:]]+[A-Za-z_`][A-Za-z0-9_`]*[[:space:]]*((:[^={]*)?=[^=]|[^{]*$)'
+HITS="$(code "${STATIC_VAR}")"
+if [ -n "${HITS}" ]; then
+    fail "stored static variables are global mutable state (rule C2):"
+    echo "${HITS}" >&2
+fi
+
+# --- C3: @unchecked Sendable -------------------------------------------------------------------
+echo "@unchecked Sendable occurrences (rule C3):"
+COUNT=0
+while IFS= read -r HIT; do
+    [ -z "${HIT}" ] && continue
+    FILE="${HIT%%:*}"
+    REST="${HIT#*:}"
+    LINE="${REST%%:*}"
+    COUNT=$((COUNT + 1))
+    echo "  ${FILE}:${LINE}"
+    START=$((LINE > 8 ? LINE - 8 : 1))
+    if ! sed -n "${START},${LINE}p" "${FILE}" | grep -q '// INVARIANT:'; then
+        fail "${FILE}:${LINE}: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)"
+    fi
+done <<EOF
+$(code '@unchecked[[:space:]]+Sendable')
+EOF
+echo "  ${COUNT} in total"
+
+# --- C6: blocking primitives -------------------------------------------------------------------
+for PATTERN in 'DispatchSemaphore' 'Thread\.sleep' 'waitUntilCompleted' 'DispatchGroup' 'usleep\(' '[^A-Za-z_.]sleep\('; do
+    HITS="$(grep -rn --include='*.swift' --include='*.metal' -E "${PATTERN}" Sources 2>/dev/null || true)"
+    if [ -n "${HITS}" ]; then
+        fail "blocking primitive matching /${PATTERN}/ (rule C6):"
+        echo "${HITS}" >&2
+    fi
+done
+
+if [ "${STATUS}" -eq 0 ]; then
+    echo "lint: all rules hold"
+fi
+exit "${STATUS}"

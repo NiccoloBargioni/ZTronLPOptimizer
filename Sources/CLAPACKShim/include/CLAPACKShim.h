@@ -50,6 +50,10 @@ void ztlp_dsyrk(int32_t upper, int32_t transpose, int32_t n, int32_t k, double a
 /// Solves op(A)·x = b in place for a triangular n × n matrix A.
 void ztlp_dtrsv(int32_t upper, int32_t transpose, int32_t unitDiagonal, int32_t n, const double *a,
                 int32_t lda, double *x, int32_t incx);
+/// Solves op(A)·X = α·B (right == 0) or X·op(A) = α·B (right != 0) in place for a triangular A;
+/// B is m × n.
+void ztlp_dtrsm(int32_t right, int32_t upper, int32_t transpose, int32_t unitDiagonal, int32_t m,
+                int32_t n, double alpha, const double *a, int32_t lda, double *b, int32_t ldb);
 
 // MARK: LAPACK — LU with partial pivoting
 

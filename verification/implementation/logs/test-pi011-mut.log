@@ -1,0 +1,31 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite MIPLIBCorpusTests started.
+◇ Test theSplitIsTheOneTheHandbookStates() started.
+✘ Test theSplitIsTheOneTheHandbookStates() recorded an issue at CorpusTests.swift:141:13: Expectation failed: cases.slowOnly.map(\.name).sorted() == slow
+↳ cases.slowOnly.map(\.name).sorted() == slow → false
+↳   cases.slowOnly.map(\.name).sorted() → ["enigma", "lseu", "stein45"]
+↳   slow → ["enigma", "lseu", "mod008", "stein45"]
+✘ Test theSplitIsTheOneTheHandbookStates() recorded an issue at CorpusTests.swift:142:13: Expectation failed: Set(cases.everyBuild.map(\.name)).isDisjoint(with: slow)
+↳ Set(cases.everyBuild.map(\.name)).isDisjoint(with: slow) → false
+↳   Set(cases.everyBuild.map(\.name)) → ["mod008", "egout", "p0201", "misc03", "stein27", "flugpl", "p0033"]
+↳   slow → ["enigma", "lseu", "mod008", "stein45"]
+✘ Test theSplitIsTheOneTheHandbookStates() recorded an issue at CorpusTests.swift:141:13: Expectation failed: cases.slowOnly.map(\.name).sorted() == slow
+↳ cases.slowOnly.map(\.name).sorted() == slow → false
+↳   cases.slowOnly.map(\.name).sorted() → ["enigma", "lseu", "stein45"]
+↳   slow → ["enigma", "lseu", "mod008", "stein45"]
+✘ Test theSplitIsTheOneTheHandbookStates() recorded an issue at CorpusTests.swift:142:13: Expectation failed: Set(cases.everyBuild.map(\.name)).isDisjoint(with: slow)
+↳ Set(cases.everyBuild.map(\.name)).isDisjoint(with: slow) → false
+↳   Set(cases.everyBuild.map(\.name)) → ["p0033", "mod008", "stein27"]
+↳   slow → ["enigma", "lseu", "mod008", "stein45"]
+✘ Test theSplitIsTheOneTheHandbookStates() failed after 0.001 seconds with 4 issues.
+↳ /// The split, as HANDBOOK "Testing" states it: twelve of the 23 cases are slow. Every
+↳ /// instance is a case of exactly one half.
+✘ Suite MIPLIBCorpusTests failed after 0.001 seconds with 4 issues.
+↳ /// Oracles 2 and 3 on the MIPLIB 3 corpus: branch and bound with each node strategy, and
+↳ /// CP-SAT on the pure-integer instances, agree with the published optimum. The instances are fetched by `Scripts/fetch-miplib.sh`, not bundled; a
+↳ /// missing instance is reported as a known issue rather than a failure.
+✘ Test run with 1 test in 1 suite failed after 0.001 seconds with 4 issues.
+Note: Some test targets reported failures:
+  - ZTronLPIntegrationTests (Swift Testing)

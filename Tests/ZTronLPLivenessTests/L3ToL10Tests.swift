@@ -194,9 +194,26 @@ private func dense(
         // Generous, and wider still in an instrumented build: what is under test is the
         // budget, and a run that ends on the clock says nothing about it.
         context.timeLimit = 60 * LivenessHarness.instrumentationScale
-        let analysis = try await BranchAndBound(engine: Simplex(.dual), nodeSelection: .bestBound).solve(mip, context: context)
-        #expect(analysis.status == .optimal || analysis.status.stopReason == .memoryBudget, "\(analysis.status)")
-        #expect(analysis.status.hasSolution)
+        // Every warm-start state claims 1 MiB: sixteen open nodes with their states are over
+        // the budget, so the pool must drop states to go on. (A real basis of this model is
+        // about 1.5 kB; with it the budget is never reached and the test could not fail.)
+        let tightLog = WarmStartLog()
+        let tight = try await BranchAndBound(
+            engine: HeavyStateEngine(stateBytes: 1 << 20, log: tightLog), nodeSelection: .bestBound
+        ).solve(mip, context: context)
+        // Control: the same search under a budget that never binds.
+        context.memoryBudgetBytes = Int.max / 2
+        let looseLog = WarmStartLog()
+        let loose = try await BranchAndBound(
+            engine: HeavyStateEngine(stateBytes: 1 << 20, log: looseLog), nodeSelection: .bestBound
+        ).solve(mip, context: context)
+        #expect(loose.status == .optimal, "\(loose.status)")
+        #expect(await looseLog.fromRootState <= HeavyStateEngine.rootStartsWithoutDegrading)
+        // Enough: stripped of their states the open nodes fit, and the answer is the same.
+        #expect(tight.status == .optimal, "\(tight.status)")
+        #expect(abs((tight.objectiveValue ?? .nan) - (loose.objectiveValue ?? .nan)) <= 1e-6)
+        // Respected: nodes were solved from the root's state because theirs had been dropped.
+        #expect(await tightLog.fromRootState > HeavyStateEngine.rootStartsWithoutDegrading)
     }
 
     @Test func aBudgetTooSmallForTheTreeStopsWithTheIncumbent() async throws {

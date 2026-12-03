@@ -9,7 +9,9 @@
 //
 // Liveness (§12): the loop calls `gate.tick()` once per propagation round, and forces a full
 // check — cancellation, deadline, stop flag, the shared incumbent, a yield when one is due —
-// at every restart and every 10,000 propagations. Every restart is bounded by its conflict
+// at every restart and every 10,000 propagations, inside a propagation round too: `propagate`
+// hands control back after `propagationStride` bound changes, and the loop looks at the gate
+// and at the memory allowance before it goes on. Every restart is bounded by its conflict
 // limit, and the objective bound only ever decreases, so the search terminates (rule L3).
 
 import Atomics
@@ -110,7 +112,7 @@ extension CPWorker {
                 conflict = pending
                 pendingConflict = nil
             } else {
-                conflict = propagate()
+                conflict = propagate(stride: CPWorker.propagationStride)
             }
             if let conflict {
                 conflicts += 1
@@ -132,6 +134,24 @@ extension CPWorker {
                 // Rule L7: look at the memory allowance every few hundred learned clauses, so a
                 // burst of conflicts between two checkpoints cannot overshoot it by much.
                 if learnedTotal & 255 == 0, approximateBytes > options.memoryAllowance { restartRequested = true }
+                continue
+            }
+
+            // A propagation that used up its stride is not at a fixed point, so nothing below
+            // may act on the domains yet. The worker looks at the gate (cancellation, the
+            // deadline, the stop flag, a yield) and at its memory allowance, as it does at a
+            // checkpoint, and goes back to the propagation (rules L3, L7).
+            if propagationPaused {
+                try await gate.check()
+                if approximateBytes > options.memoryAllowance {
+                    // Forget clauses; when the propagation itself is what does not fit, stop.
+                    conflictsThisRestart = 0
+                    restartIndex += 1
+                    conflictLimit = options.restarts.conflictLimit(restart: restartIndex)
+                    if let outcome = try await restart(gate: &gate, shared: shared, exchange: exchange, cursor: &exchangeCursor) {
+                        return outcome
+                    }
+                }
                 continue
             }
 

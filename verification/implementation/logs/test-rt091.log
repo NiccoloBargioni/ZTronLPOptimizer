@@ -1,0 +1,26 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ScreenBeyondFloatRangeTests started.
+◇ Test aBoundBeyondSinglePrecisionNeverRejectsAFeasiblePoint() started.
+◇ Test ordinaryAndLargeButRepresentableRowsAreStillScreened() started.
+✔ Test ordinaryAndLargeButRepresentableRowsAreStillScreened() passed after 0.002 seconds.
+━ Test aBoundBeyondSinglePrecisionNeverRejectsAFeasiblePoint() recorded a known issue at ScreenDomainTests.swift:37:13: Expectation failed: finite == [true, true, true]
+↳ A6-09: a row bound beyond 3e38 is compared as 3e38 and rejects a feasible point
+↳ finite == [true, true, true] → false
+↳   finite → [false, true, true]
+━ Test aBoundBeyondSinglePrecisionNeverRejectsAFeasiblePoint() recorded a known issue at ScreenDomainTests.swift:38:13: Expectation failed: infinite == [true, true, true]
+↳ A6-09: a row bound beyond 3e38 is compared as 3e38 and rejects a feasible point
+↳ infinite == [true, true, true] → false
+↳   infinite → [false, true, true]
+━ Test aBoundBeyondSinglePrecisionNeverRejectsAFeasiblePoint() recorded a known issue at ScreenDomainTests.swift:39:13: Expectation failed: lower == [true, true, true]
+↳ A6-09: a row bound beyond 3e38 is compared as 3e38 and rejects a feasible point
+↳ lower == [true, true, true] → false
+↳   lower → [false, true, true]
+━ Test aBoundBeyondSinglePrecisionNeverRejectsAFeasiblePoint() recorded a known issue at ScreenDomainTests.swift:40:13: Expectation failed: both == [true, true, true]
+↳ A6-09: a row bound beyond 3e38 is compared as 3e38 and rejects a feasible point
+↳ both == [true, true, true] → false
+↳   both → [false, true, true]
+━ Test aBoundBeyondSinglePrecisionNeverRejectsAFeasiblePoint() passed after 0.003 seconds with 4 known issues.
+━ Suite ScreenBeyondFloatRangeTests passed after 0.003 seconds with 4 known issues.
+━ Test run with 2 tests in 1 suite passed after 0.003 seconds with 4 known issues.

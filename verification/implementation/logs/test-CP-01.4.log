@@ -1,0 +1,38 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite BoundConversionTests started.
+◇ Suite ScaledFloorTests started.
+◇ Test anOptimumLiesInsideLargeColumnBounds() started.
+◇ Test columnBoundsOfLargeMagnitudeAreExact() started.
+◇ Test sidesBeyondTwoToThe53() started.
+◇ Test integersStayAndFractionsRoundInward() started.
+◇ Test anOptimumSatisfiesLargeRowSides() started.
+◇ Test smallBoundsAndSidesRoundAsBefore() started.
+◇ Test rowSidesOfLargeMagnitudeAreExact() started.
+✔ Test sidesBeyondTwoToThe53() passed after 0.001 seconds.
+✔ Test integersStayAndFractionsRoundInward() passed after 0.001 seconds.
+✔ Suite ScaledFloorTests passed after 0.001 seconds.
+✔ Test columnBoundsOfLargeMagnitudeAreExact() passed after 0.001 seconds.
+✔ Test rowSidesOfLargeMagnitudeAreExact() passed after 0.001 seconds.
+✔ Test smallBoundsAndSidesRoundAsBefore() passed after 0.001 seconds.
+✘ Test anOptimumSatisfiesLargeRowSides() recorded an issue at BoundConversionTests.swift:90:9: Expectation failed: try await CPSAT(deterministic: true).solve(capped).primal == [p50 + 5]
+↳ try await CPSAT(deterministic: true).solve(capped).primal == [p50 + 5] → <not evaluated>
+✘ Test anOptimumLiesInsideLargeColumnBounds() recorded an issue at BoundConversionTests.swift:74:13: Expectation failed: high.primal == [upper]
+↳ high.primal == [upper] → false
+↳   high.primal → [4503599627370497.0]
+↳     some → [4503599627370497.0]
+↳   [upper] → [4503599627370506.0]
+↳     some → [4503599627370506.0]
+✘ Test anOptimumSatisfiesLargeRowSides() failed after 0.001 seconds with 1 issue.
+✘ Test anOptimumLiesInsideLargeColumnBounds() recorded an issue at BoundConversionTests.swift:74:13: Expectation failed: high.primal == [upper]
+↳ high.primal == [upper] → false
+↳   high.primal → [1125899906842627.0]
+↳     some → [1125899906842627.0]
+↳   [upper] → [1125899906842632.0]
+↳     some → [1125899906842632.0]
+✘ Test anOptimumLiesInsideLargeColumnBounds() failed after 0.001 seconds with 2 issues.
+✘ Suite BoundConversionTests failed after 0.001 seconds with 3 issues.
+✘ Test run with 7 tests in 2 suites failed after 0.001 seconds with 3 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCPSATTests (Swift Testing)

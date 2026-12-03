@@ -5,8 +5,11 @@ import ZTronLPTestSupport
 
 /// Whether the long-running corpus cases run. An optimized build runs everything; a debug
 /// build runs them only when ZTRONLP_SLOW_TESTS=1, because unoptimized code is an order of
-/// magnitude slower on the largest instances.
+/// magnitude slower on the largest instances. A test that does not run for this reason carries
+/// `.enabled(if: Slow.enabled, Slow.reason)`, so that the run reports it as skipped; it never
+/// returns early, which would count as a pass.
 enum Slow {
+    static let reason: Comment = "slow MIPLIB instances: they run in an optimized build (swift test -c release) or with ZTRONLP_SLOW_TESTS=1"
     static var enabled: Bool {
         #if DEBUG
         return ProcessInfo.processInfo.environment["ZTRONLP_SLOW_TESTS"] == "1"
@@ -110,6 +113,36 @@ enum Slow {
     /// instrumentation it grows with everything else (`ZTRONLP_LATENCY_SCALE`).
     static var generousLimit: Double { 240 * LivenessHarness.instrumentationScale }
 
+    /// The cases of one parameterized test, split in two: the instances that run in every
+    /// build, and the slow ones, which run only when `Slow.enabled` and are otherwise reported
+    /// as skipped. Together they are the whole list.
+    struct Cases: Sendable {
+        let everyBuild: [ReferenceInstance]
+        let slowOnly: [ReferenceInstance]
+        init(_ all: [ReferenceInstance], slow: Set<String>) {
+            everyBuild = all.filter { !slow.contains($0.name) }
+            slowOnly = all.filter { slow.contains($0.name) }
+        }
+    }
+    static let branchAndBoundCases = Cases(ReferenceValues.miplib3, slow: MIPLIBCorpusTests.slow)
+    static let cpSatCases = Cases(ReferenceValues.miplib3.filter(\.pureInteger), slow: MIPLIBCorpusTests.slowWithTheRelaxation)
+    static let cpSatWithoutTheLPPropagatorCases = Cases(ReferenceValues.miplib3.filter { MIPLIBCorpusTests.cpSat.contains($0.name) }, slow: MIPLIBCorpusTests.slow)
+
+    /// The split, as HANDBOOK "Testing" states it: twelve of the 23 cases are slow. Every
+    /// instance is a case of exactly one half.
+    @Test func theSplitIsTheOneTheHandbookStates() {
+        let expected: [(cases: Cases, total: Int, slow: [String])] = [
+            (Self.branchAndBoundCases, 10, ["enigma", "lseu", "mod008", "stein45"]),
+            (Self.cpSatCases, 7, ["lseu", "mod008", "p0201", "stein45"]),
+            (Self.cpSatWithoutTheLPPropagatorCases, 6, ["enigma", "lseu", "mod008", "stein45"]),
+        ]
+        for (cases, total, slow) in expected {
+            #expect(cases.everyBuild.count + cases.slowOnly.count == total)
+            #expect(cases.slowOnly.map(\.name).sorted() == slow)
+            #expect(Set(cases.everyBuild.map(\.name)).isDisjoint(with: slow))
+        }
+    }
+
     static func load(_ instance: ReferenceInstance) throws -> CompiledLP? {
         guard let lp = try Corpora.loadMIPLIB3(instance.name) else {
             withKnownIssue("\(instance.name) has not been fetched; run Scripts/fetch-miplib.sh") {
@@ -120,9 +153,17 @@ enum Slow {
         return lp
     }
 
-    @Test(arguments: ReferenceValues.miplib3)
+    @Test(arguments: MIPLIBCorpusTests.branchAndBoundCases.everyBuild)
     func branchAndBoundWithBothStrategies(_ instance: ReferenceInstance) async throws {
-        guard !Self.slow.contains(instance.name) || Slow.enabled else { return }
+        try await checkBranchAndBoundWithBothStrategies(instance)
+    }
+
+    @Test(.enabled(if: Slow.enabled, Slow.reason), arguments: MIPLIBCorpusTests.branchAndBoundCases.slowOnly)
+    func branchAndBoundWithBothStrategiesOnTheSlowInstances(_ instance: ReferenceInstance) async throws {
+        try await checkBranchAndBoundWithBothStrategies(instance)
+    }
+
+    func checkBranchAndBoundWithBothStrategies(_ instance: ReferenceInstance) async throws {
         guard let lp = try Self.load(instance) else { return }
         #expect(lp.m == instance.rows && lp.n == instance.columns)
         var context = SolveContext()
@@ -146,9 +187,17 @@ enum Slow {
     /// it lists for branch and bound only. The limit is the generous one of the tests around
     /// it, because the cases of this suite share the machine; the 60 s of §14.3 are measured
     /// by the benchmark executable, which runs one instance at a time.
-    @Test(arguments: ReferenceValues.miplib3.filter(\.pureInteger))
+    @Test(arguments: MIPLIBCorpusTests.cpSatCases.everyBuild)
     func cpSatClosesEveryPureIntegerInstance(_ instance: ReferenceInstance) async throws {
-        guard !Self.slowWithTheRelaxation.contains(instance.name) || Slow.enabled else { return }
+        try await checkCPSatClosesAPureIntegerInstance(instance)
+    }
+
+    @Test(.enabled(if: Slow.enabled, Slow.reason), arguments: MIPLIBCorpusTests.cpSatCases.slowOnly)
+    func cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_ instance: ReferenceInstance) async throws {
+        try await checkCPSatClosesAPureIntegerInstance(instance)
+    }
+
+    func checkCPSatClosesAPureIntegerInstance(_ instance: ReferenceInstance) async throws {
         guard let lp = try Self.load(instance) else { return }
         var context = SolveContext()
         context.timeLimit = Self.generousLimit
@@ -166,9 +215,17 @@ enum Slow {
 
     /// The subset of §10.2 on its own, `CPSAT(lpPropagator: false)`, on the instances §14.2
     /// lists for CP-SAT: five are proven optimal; `mod008` is not, and that is recorded.
-    @Test(arguments: ReferenceValues.miplib3.filter { MIPLIBCorpusTests.cpSat.contains($0.name) })
+    @Test(arguments: MIPLIBCorpusTests.cpSatWithoutTheLPPropagatorCases.everyBuild)
     func cpSatWithoutTheLPPropagator(_ instance: ReferenceInstance) async throws {
-        guard !Self.slow.contains(instance.name) || Slow.enabled else { return }
+        try await checkCPSatWithoutTheLPPropagator(instance)
+    }
+
+    @Test(.enabled(if: Slow.enabled, Slow.reason), arguments: MIPLIBCorpusTests.cpSatWithoutTheLPPropagatorCases.slowOnly)
+    func cpSatWithoutTheLPPropagatorOnTheSlowInstances(_ instance: ReferenceInstance) async throws {
+        try await checkCPSatWithoutTheLPPropagator(instance)
+    }
+
+    func checkCPSatWithoutTheLPPropagator(_ instance: ReferenceInstance) async throws {
         guard let lp = try Self.load(instance) else { return }
         let unproven = Self.unprovenWithoutTheRelaxation.contains(instance.name)
         var context = SolveContext()

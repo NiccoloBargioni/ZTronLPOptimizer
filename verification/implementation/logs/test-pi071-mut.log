@@ -1,0 +1,48 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite IllConditionedTests started.
+◇ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test case passing 1 argument order → 12 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test case passing 1 argument order → 10 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+✘ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) recorded an issue with 1 argument order → 10 at IllConditionedTests.swift:109:21: Expectation failed: analysis.warnings.contains(where: namesTheConditioning)
+↳ order 10, equality, InteriorPoint(): an answer this fragile must say that the problem is ill-conditioned; its warnings: ["10 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains(where: namesTheConditioning) → false
+↳   analysis.warnings → ["10 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+✘ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) recorded an issue with 1 argument order → 12 at IllConditionedTests.swift:109:21: Expectation failed: analysis.warnings.contains(where: namesTheConditioning)
+↳ order 12, equality, InteriorPoint(): an answer this fragile must say that the problem is ill-conditioned; its warnings: ["12 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains(where: namesTheConditioning) → false
+↳   analysis.warnings → ["12 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+✘ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) recorded an issue with 1 argument order → 10 at IllConditionedTests.swift:109:21: Expectation failed: analysis.warnings.contains(where: namesTheConditioning)
+↳ order 10, equalityFree, InteriorPoint(): an answer this fragile must say that the problem is ill-conditioned; its warnings: ["10 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains(where: namesTheConditioning) → false
+↳   analysis.warnings → ["10 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+✘ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) recorded an issue with 1 argument order → 12 at IllConditionedTests.swift:109:21: Expectation failed: analysis.warnings.contains(where: namesTheConditioning)
+↳ order 12, equalityFree, InteriorPoint(): an answer this fragile must say that the problem is ill-conditioned; its warnings: ["12 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains(where: namesTheConditioning) → false
+↳   analysis.warnings → ["12 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+✘ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) recorded an issue with 1 argument order → 10 at IllConditionedTests.swift:109:21: Expectation failed: analysis.warnings.contains(where: namesTheConditioning)
+↳ order 10, covering, InteriorPoint(): an answer this fragile must say that the problem is ill-conditioned; its warnings: ["10 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains(where: namesTheConditioning) → false
+↳   analysis.warnings → ["10 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+✘ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) recorded an issue with 1 argument order → 12 at IllConditionedTests.swift:109:21: Expectation failed: analysis.warnings.contains(where: namesTheConditioning)
+↳ order 12, covering, InteriorPoint(): an answer this fragile must say that the problem is ill-conditioned; its warnings: ["12 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains(where: namesTheConditioning) → false
+↳   analysis.warnings → ["12 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+✘ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) recorded an issue with 1 argument order → 10 at IllConditionedTests.swift:109:21: Expectation failed: analysis.warnings.contains(where: namesTheConditioning)
+↳ order 10, packing, InteriorPoint(): an answer this fragile must say that the problem is ill-conditioned; its warnings: ["10 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains(where: namesTheConditioning) → false
+↳   analysis.warnings → ["10 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+✘ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) recorded an issue with 1 argument order → 12 at IllConditionedTests.swift:109:21: Expectation failed: analysis.warnings.contains(where: namesTheConditioning)
+↳ order 12, packing, InteriorPoint(): an answer this fragile must say that the problem is ill-conditioned; its warnings: ["12 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains(where: namesTheConditioning) → false
+↳   analysis.warnings → ["12 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+✘ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) with 2 test cases failed after 0.097 seconds with 8 issues.
+↳ /// Orders 10 and 12 (condition numbers 1.6e13 and 1.7e16) are beyond what double
+↳ /// precision resolves. The objective is still right and the point returned is feasible,
+↳ /// but it need not be the solution — and the answer says so. What must never happen is
+↳ /// a verdict of infeasible or unbounded.
+✘ Suite IllConditionedTests failed after 0.098 seconds with 8 issues.
+✘ Test run with 1 test in 1 suite failed after 0.098 seconds with 8 issues.
+Note: Some test targets reported failures:
+  - ZTronLPIntegrationTests (Swift Testing)

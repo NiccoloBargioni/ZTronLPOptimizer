@@ -1,0 +1,81 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite FalseInfeasibilityTests started.
+◇ Test anIllConditionedEqualitySystemIsNotInfeasible() started.
+✔ Test anIllConditionedEqualitySystemIsNotInfeasible() passed after 0.009 seconds.
+✔ Suite FalseInfeasibilityTests passed after 0.009 seconds.
+✔ Test run with 1 test in 1 suite passed after 0.009 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "Basis factorization" started.
+◇ Test sparseQRTreatsANumericallySingularBasisAsSingularButKeepsIllConditionedOnes() started.
+✔ Test sparseQRTreatsANumericallySingularBasisAsSingularButKeepsIllConditionedOnes() passed after 0.001 seconds.
+✔ Suite "Basis factorization" passed after 0.001 seconds.
+✔ Test run with 1 test in 1 suite passed after 0.001 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite IllConditionedTests started.
+◇ Suite IllConditionedGenericObjectiveTests started.
+◇ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() started.
+◇ Test loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test case passing 1 argument order → 12 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test case passing 1 argument order → 6 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 5 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 4 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 10 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test anIllConditionedOptimalBasisIsReported() started.
+◇ Test everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 7 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 8 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument method → .dual to loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test case passing 1 argument method → .primal to loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test case passing 1 argument order → 9 to aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test case passing 1 argument order → 10 to aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test case passing 1 argument order → 3 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 4 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 5 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 6 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 7 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 8 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+✘ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded an issue with 1 argument order → 10 at IllConditionedTests.swift:196:33: Issue recorded
+↳ order 10, equalityFree, Simplex(.dual): .unbounded
+✘ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded an issue with 1 argument order → 10 at IllConditionedTests.swift:196:33: Issue recorded
+↳ order 10, equalityFree, Simplex(.primal): .unbounded
+✔ Test anIllConditionedOptimalBasisIsReported() passed after 0.020 seconds.
+✔ Test loweringOnlyTheFeasibilityTolerancesWorks(_:) with 2 test cases passed after 0.020 seconds.
+✘ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded an issue with 1 argument order → 10 at IllConditionedTests.swift:196:33: Issue recorded
+↳ order 10, equalityFree, Simplex(.dual, sparseQR): .unbounded
+✘ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded an issue with 1 argument order → 9 at IllConditionedTests.swift:196:33: Issue recorded
+↳ order 9, equalityFree, Simplex(.dual, no presolve, no scaling): .unbounded
+✘ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded an issue with 1 argument order → 9 at IllConditionedTests.swift:196:33: Issue recorded
+↳ order 9, equalityFree, Simplex(.primal, no presolve, no scaling): .unbounded
+✘ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded an issue with 1 argument order → 10 at IllConditionedTests.swift:196:33: Issue recorded
+↳ order 10, equalityFree, Simplex(.primal, sparseQR): .unbounded
+✘ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded an issue with 1 argument order → 10 at IllConditionedTests.swift:196:33: Issue recorded
+↳ order 10, equalityFree, Simplex(.dual, no presolve, no scaling): .unbounded
+✘ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded an issue with 1 argument order → 10 at IllConditionedTests.swift:196:33: Issue recorded
+↳ order 10, equalityFree, Simplex(.primal, no presolve, no scaling): .unbounded
+✘ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded an issue with 1 argument order → 10 at IllConditionedTests.swift:196:33: Issue recorded
+↳ order 10, equalityFree, Automatic(): .unbounded
+✘ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) with 2 test cases failed after 0.036 seconds with 9 issues.
+✘ Suite IllConditionedGenericObjectiveTests failed after 0.042 seconds with 9 issues.
+↳ // A2-04: the same matrices with an objective that is not Hᵀ·1. The family's own objective has
+↳ // optimal duals 1, so its objective value is right whatever point is returned; a generic
+↳ // objective has duals of the order of the condition number, and the objective of an answer
+↳ // that is feasible within the tolerances can be wrong in its leading digits (README §4,
+↳ // defect 9). So nothing here asserts the objective. What is promised: no verdict of
+↳ // infeasible or unbounded, a point that satisfies the problem as given, and a warning.
+✔ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() passed after 0.048 seconds.
+✔ Test branchAndBoundFindsTheIntegerPoint(_:) with 5 test cases passed after 0.077 seconds.
+✔ Test everyLPStrategyFindsTheOnlyOptimum(_:) with 6 test cases passed after 0.092 seconds.
+✔ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) with 2 test cases passed after 0.134 seconds.
+✔ Suite IllConditionedTests passed after 0.134 seconds.
+✘ Test run with 7 tests in 2 suites failed after 0.134 seconds with 9 issues.
+Note: Some test targets reported failures:
+  - ZTronLPIntegrationTests (Swift Testing)

@@ -1,0 +1,32 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite BranchAndBoundLimitsTests started.
+◇ Test timeLimitAndCancellationAreResults() started.
+◇ Test aLooseGapStopsEarlyAndReportsIt(_:) started.
+◇ Test memoryBudgetDegradesThenStops() started.
+◇ Test eventsAreOrderedAndFinishOnce() started.
+◇ Test nodeLimitIsAResult() started.
+◇ Test case passing 1 argument integralData → false to aLooseGapStopsEarlyAndReportsIt(_:) started.
+◇ Test case passing 1 argument integralData → true to aLooseGapStopsEarlyAndReportsIt(_:) started.
+✔ Test nodeLimitIsAResult() passed after 0.193 seconds.
+✔ Test timeLimitAndCancellationAreResults() passed after 2.291 seconds.
+✔ Test aLooseGapStopsEarlyAndReportsIt(_:) with 2 test cases passed after 2.580 seconds.
+✔ Test eventsAreOrderedAndFinishOnce() passed after 4.743 seconds.
+✘ Test memoryBudgetDegradesThenStops() recorded an issue at BranchAndBoundTests.swift:248:9: Expectation failed: analysis.status.stopReason == .memoryBudget
+↳ // Strictly: a search that ignores the budget ends `.optimal` here. Which nodes lose
+↳ // their state first is pinned by `NodePoolMemoryBudgetTests`.
+↳ .optimal
+↳ analysis.status.stopReason == .memoryBudget → false
+↳   analysis.status.stopReason → nil
+↳     some → .memoryBudget
+✘ Test memoryBudgetDegradesThenStops() recorded an issue at BranchAndBoundTests.swift:249:9: Expectation failed: analysis.nodesOpen > 0
+↳ analysis.nodesOpen > 0 → false
+↳   analysis.nodesOpen → 0
+✘ Test memoryBudgetDegradesThenStops() failed after 8.750 seconds with 2 issues.
+↳ /// Rule L7: with a tiny budget the pool first drops parent states, then stops with
+↳ /// `.memoryBudget`, keeping whatever incumbent exists.
+✘ Suite BranchAndBoundLimitsTests failed after 8.750 seconds with 2 issues.
+✘ Test run with 5 tests in 1 suite failed after 8.750 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

@@ -23,10 +23,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Toolchain
         run: swift --version
+      - name: Fetch-script self-test (where the corpus goes; no download)
+        run: bash Scripts/fetch-selftest.sh
       - name: Build, warnings as errors
         run: swift build --build-tests -Xswiftc -warnings-as-errors
       - name: Lint greps (rules C2, C3, C6)
         run: Scripts/lint.sh
+      - name: Lint self-test (the violations the lint must reject)
+        run: bash Scripts/lint-selftest.sh
       - name: Fetch the corpora that are not bundled
         run: |
           Scripts/fetch-miplib.sh
@@ -47,7 +51,10 @@ jobs:
       - name: Integration and liveness suites, optimized
         run: swift test -c release --filter 'ZTronLPIntegrationTests|ZTronLPLivenessTests'
 
-  # Rule C10: Thread Sanitizer is clean on the integration suite with threads = 8.
+  # Rule C10: Thread Sanitizer is clean on the integration suite. The job sets no thread count:
+  # the corpus tests leave `SolveContext.threads` unset, so their solves get one worker per
+  # core of the runner. Only a test that assigns a count gets that count (up to 8, in the
+  # branch-and-bound, CP-SAT and liveness suites of the filter below).
   thread-sanitizer:
     name: Thread Sanitizer
     runs-on: macos-latest
@@ -58,7 +65,9 @@ jobs:
           Scripts/fetch-miplib.sh
           Scripts/fetch-satlib.sh
       # The latency bounds of rule L1 and the time limits of the corpus tests are for
-      # uninstrumented code; this job is about races.
+      # uninstrumented code; this job is about races. It is a debug build: the twelve slow
+      # MIPLIB cases (MIPLIBCorpusTests, `…OnTheSlowInstances`) are reported as skipped here,
+      # as in the test job above; only the release `corpora` job runs them, uninstrumented.
       - name: Integration and liveness suites under TSAN
         env:
           ZTRONLP_LATENCY_SCALE: "20"

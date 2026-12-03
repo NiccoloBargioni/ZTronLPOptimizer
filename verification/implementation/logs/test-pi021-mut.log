@@ -1,0 +1,24 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite HilbertTableTests started.
+◇ Test oneDigitIsHowTheReadmePrintsANumber() started.
+◇ Test aRowCountsEveryAnswerWithAWarning() started.
+✔ Test oneDigitIsHowTheReadmePrintsANumber() passed after 0.001 seconds.
+✘ Test aRowCountsEveryAnswerWithAWarning() recorded an issue at HilbertTableTests.swift:41:9: Expectation failed: row.warnedByEngine == [0, 4, 4]
+↳ row.warnedByEngine == [0, 4, 4] → false
+↳   row.warnedByEngine → [0, 0, 0]
+✘ Test aRowCountsEveryAnswerWithAWarning() recorded an issue at HilbertTableTests.swift:42:9: Expectation failed: row.warned == 8
+↳ row.warned == 8 → false
+↳   row.warned → 0
+✘ Test aRowCountsEveryAnswerWithAWarning() recorded an issue at HilbertTableTests.swift:49:9: Expectation failed: row.markdown.hasPrefix("| 4 | ") && row.markdown.hasSuffix(" | 0 | 5e-1 | 0 | 5e-1 | 8 of 12 |")
+↳ row.markdown.hasPrefix("| 4 | ") && row.markdown.hasSuffix(" | 0 | 5e-1 | 0 | 5e-1 | 8 of 12 |") → false
+↳   row.markdown.hasPrefix("| 4 | ") → true
+↳   row.markdown.hasSuffix(" | 0 | 5e-1 | 0 | 5e-1 | 8 of 12 |") → false
+✘ Test aRowCountsEveryAnswerWithAWarning() failed after 0.001 seconds with 3 issues.
+↳ /// The last column counts the answers that carry a warning, whatever it says, and an
+↳ /// answer that is not optimal is named.
+✘ Suite HilbertTableTests failed after 0.001 seconds with 3 issues.
+✘ Test run with 2 tests in 1 suite failed after 0.001 seconds with 3 issues.
+Note: Some test targets reported failures:
+  - ZTronLPTestSupportTests (Swift Testing)

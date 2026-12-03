@@ -1,0 +1,154 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite AcceptanceTests started.
+◇ Suite BoundConversionTests started.
+◇ Suite ScaledFloorTests started.
+◇ Test infeasibilityFoundAtLoadIsAResult() started.
+◇ Test theLPPropagatorIsTheDefaultAndCanBeSwitchedOff() started.
+◇ Test rejectedModelsStillFinishTheirEventSequence() started.
+◇ Test dataThatNoPowerOfTenMakesIntegralIsRejected() started.
+◇ Test rowSidesBecomeLessEqualConstraints() started.
+◇ Test objectiveIsScaledAndKeepsItsConstantOutside() started.
+◇ Test fractionalRowBoundsRoundInward() started.
+◇ Test columnBoundsRoundInward() started.
+◇ Test continuousColumnsAreRejected() started.
+◇ Test largeButRepresentableDataIsAccepted() started.
+◇ Test scalingToleratesFloatingPointNoiseOnly() started.
+◇ Test activityOverflowIsRejected() started.
+◇ Test rowSidesOfLargeMagnitudeAreExact() started.
+◇ Test columnBoundsOfLargeMagnitudeAreExact() started.
+◇ Test anOptimumLiesInsideLargeColumnBounds() started.
+◇ Test clauseRowsAreDetected() started.
+◇ Test boundLiteralNegation() started.
+◇ Test anOptimumSatisfiesLargeRowSides() started.
+◇ Test sixDecimalsAreAccepted() started.
+◇ Test integersStayAndFractionsRoundInward() started.
+◇ Test smallBoundsAndSidesRoundAsBefore() started.
+◇ Test sidesBeyondTwoToThe53() started.
+◇ Test integerColumnsWithoutFiniteBoundsAreRejected() started.
+✘ Test columnBoundsOfLargeMagnitudeAreExact() recorded an issue at BoundConversionTests.swift:54:9: Expectation failed: model.lower == [4_503_599_627_370_497, 1_125_899_906_842_627, -4_503_599_627_370_506]
+↳ model.lower == [4_503_599_627_370_497, 1_125_899_906_842_627, -4_503_599_627_370_506] → false
+↳   model.lower → [4503599627370496, 1125899906842626, -4503599627370507]
+↳   [4_503_599_627_370_497, 1_125_899_906_842_627, -4_503_599_627_370_506] → [4503599627370497, 1125899906842627, -4503599627370506]
+✘ Test integersStayAndFractionsRoundInward() recorded an issue at BoundConversionTests.swift:124:9: Expectation failed: CPModel.scaledFloor(4_503_599_627_370_497, scale: 1) == 4_503_599_627_370_497
+↳ CPModel.scaledFloor(4_503_599_627_370_497, scale: 1) == 4_503_599_627_370_497 → false
+↳   CPModel.scaledFloor(4_503_599_627_370_497, scale: 1) → 4503599627370498
+↳   4_503_599_627_370_497 → 4503599627370497
+✘ Test integersStayAndFractionsRoundInward() recorded an issue at BoundConversionTests.swift:125:9: Expectation failed: CPModel.scaledFloor(-4_503_599_627_370_497, scale: 1) == -4_503_599_627_370_497
+↳ CPModel.scaledFloor(-4_503_599_627_370_497, scale: 1) == -4_503_599_627_370_497 → false
+↳   CPModel.scaledFloor(-4_503_599_627_370_497, scale: 1) → -4503599627370496
+↳   -4_503_599_627_370_497 → -4503599627370497
+✘ Test rowSidesOfLargeMagnitudeAreExact() recorded an issue at BoundConversionTests.swift:60:9: Expectation failed: upper.linRHS == [4_503_599_627_370_497]
+↳ upper.linRHS == [4_503_599_627_370_497] → false
+↳   upper.linRHS → [4503599627370498]
+↳   [4_503_599_627_370_497] → [4503599627370497]
+✘ Test columnBoundsOfLargeMagnitudeAreExact() recorded an issue at BoundConversionTests.swift:55:9: Expectation failed: model.upper == [4_503_599_627_370_506, 1_125_899_906_842_632, -4_503_599_627_370_497]
+↳ model.upper == [4_503_599_627_370_506, 1_125_899_906_842_632, -4_503_599_627_370_497] → false
+↳   model.upper → [4503599627370507, 1125899906842633, -4503599627370496]
+↳   [4_503_599_627_370_506, 1_125_899_906_842_632, -4_503_599_627_370_497] → [4503599627370506, 1125899906842632, -4503599627370497]
+✔ Test fractionalRowBoundsRoundInward() passed after 0.001 seconds.
+✘ Test integersStayAndFractionsRoundInward() recorded an issue at BoundConversionTests.swift:126:9: Expectation failed: CPModel.scaledFloor(9_007_199_254_740_991, scale: 1) == 9_007_199_254_740_991
+↳ CPModel.scaledFloor(9_007_199_254_740_991, scale: 1) == 9_007_199_254_740_991 → false
+↳   CPModel.scaledFloor(9_007_199_254_740_991, scale: 1) → 9007199254740992
+↳   9_007_199_254_740_991 → 9007199254740991
+✔ Test objectiveIsScaledAndKeepsItsConstantOutside() passed after 0.001 seconds.
+✔ Test continuousColumnsAreRejected() passed after 0.001 seconds.
+✘ Test columnBoundsRoundInward() recorded an issue at AcceptanceTests.swift:218:9: Expectation failed: large.lower == [4_503_599_627_370_497, -4_503_599_627_370_506]
+↳ large.lower == [4_503_599_627_370_497, -4_503_599_627_370_506] → false
+↳   large.lower → [4503599627370496, -4503599627370507]
+↳   [4_503_599_627_370_497, -4_503_599_627_370_506] → [4503599627370497, -4503599627370506]
+✔ Test rejectedModelsStillFinishTheirEventSequence() passed after 0.001 seconds.
+✔ Test infeasibilityFoundAtLoadIsAResult() passed after 0.001 seconds.
+✔ Test scalingToleratesFloatingPointNoiseOnly() passed after 0.001 seconds.
+✘ Test columnBoundsRoundInward() recorded an issue at AcceptanceTests.swift:219:9: Expectation failed: large.upper == [4_503_599_627_370_506, -4_503_599_627_370_497]
+↳ large.upper == [4_503_599_627_370_506, -4_503_599_627_370_497] → false
+↳   large.upper → [4503599627370507, -4503599627370496]
+↳   [4_503_599_627_370_506, -4_503_599_627_370_497] → [4503599627370506, -4503599627370497]
+✔ Test boundLiteralNegation() passed after 0.001 seconds.
+✔ Test dataThatNoPowerOfTenMakesIntegralIsRejected() passed after 0.001 seconds.
+✔ Test rowSidesBecomeLessEqualConstraints() passed after 0.001 seconds.
+✔ Test activityOverflowIsRejected() passed after 0.001 seconds.
+✔ Test integerColumnsWithoutFiniteBoundsAreRejected() passed after 0.001 seconds.
+✔ Test sidesBeyondTwoToThe53() passed after 0.001 seconds.
+✔ Test smallBoundsAndSidesRoundAsBefore() passed after 0.001 seconds.
+✘ Test integersStayAndFractionsRoundInward() failed after 0.001 seconds with 3 issues.
+✘ Test columnBoundsOfLargeMagnitudeAreExact() failed after 0.001 seconds with 2 issues.
+✔ Test clauseRowsAreDetected() passed after 0.001 seconds.
+✘ Test rowSidesOfLargeMagnitudeAreExact() recorded an issue at BoundConversionTests.swift:63:9: Expectation failed: equality.linRHS == [4_503_599_627_370_497, -4_503_599_627_370_497]
+↳ equality.linRHS == [4_503_599_627_370_497, -4_503_599_627_370_497] → false
+↳   equality.linRHS → [4503599627370498, -4503599627370496]
+↳   [4_503_599_627_370_497, -4_503_599_627_370_497] → [4503599627370497, -4503599627370497]
+✘ Test columnBoundsRoundInward() failed after 0.001 seconds with 2 issues.
+✘ Suite ScaledFloorTests failed after 0.001 seconds with 3 issues.
+✘ Test rowSidesOfLargeMagnitudeAreExact() failed after 0.001 seconds with 2 issues.
+✘ Test anOptimumLiesInsideLargeColumnBounds() recorded an issue at BoundConversionTests.swift:73:13: Expectation failed: low.primal == [lower]
+↳ low.primal == [lower] → false
+↳   low.primal → [4503599627370496.0]
+↳     some → [4503599627370496.0]
+↳   [lower] → [4503599627370497.0]
+↳     some → [4503599627370497.0]
+✔ Test sixDecimalsAreAccepted() passed after 0.001 seconds.
+✘ Test anOptimumLiesInsideLargeColumnBounds() recorded an issue at BoundConversionTests.swift:74:13: Expectation failed: low.objectiveValue == lower
+↳ low.objectiveValue == lower → false
+↳   low.objectiveValue → 4503599627370496.0
+↳     some → 4503599627370496.0
+↳   lower → 4503599627370497.0
+✔ Test theLPPropagatorIsTheDefaultAndCanBeSwitchedOff() passed after 0.002 seconds.
+✔ Test largeButRepresentableDataIsAccepted() passed after 0.002 seconds.
+✘ Test anOptimumSatisfiesLargeRowSides() recorded an issue at BoundConversionTests.swift:90:13: Expectation failed: analysis.primal == [p52 + 1, 0]
+↳ analysis.primal == [p52 + 1, 0] → false
+↳   analysis.primal → [4503599627370496.0, 2.0]
+↳     some → [4503599627370496.0, 2.0]
+↳   [p52 + 1, 0] → [4503599627370497.0, 0.0]
+↳     some → [4503599627370497.0, 0.0]
+✘ Test anOptimumLiesInsideLargeColumnBounds() recorded an issue at BoundConversionTests.swift:79:13: Expectation failed: high.primal == [upper]
+↳ high.primal == [upper] → false
+↳   high.primal → [4503599627370507.0]
+↳     some → [4503599627370507.0]
+↳   [upper] → [4503599627370506.0]
+↳     some → [4503599627370506.0]
+✘ Suite AcceptanceTests failed after 0.002 seconds with 2 issues.
+✘ Test anOptimumSatisfiesLargeRowSides() recorded an issue at BoundConversionTests.swift:91:13: Expectation failed: analysis.objectiveValue == 0
+↳ analysis.objectiveValue == 0 → false
+↳   analysis.objectiveValue → 2.0
+↳     some → 2.0
+↳   0 → 0.0
+↳     some → 0.0
+✘ Test anOptimumLiesInsideLargeColumnBounds() recorded an issue at BoundConversionTests.swift:73:13: Expectation failed: low.primal == [lower]
+↳ low.primal == [lower] → false
+↳   low.primal → [1125899906842626.0]
+↳     some → [1125899906842626.0]
+↳   [lower] → [1125899906842627.0]
+↳     some → [1125899906842627.0]
+✘ Test anOptimumSatisfiesLargeRowSides() recorded an issue at BoundConversionTests.swift:90:13: Expectation failed: analysis.primal == [p52 + 1, 0]
+↳ analysis.primal == [p52 + 1, 0] → false
+↳   analysis.primal → [4503599627370496.0, 2.0]
+↳     some → [4503599627370496.0, 2.0]
+↳   [p52 + 1, 0] → [4503599627370497.0, 0.0]
+↳     some → [4503599627370497.0, 0.0]
+✘ Test anOptimumLiesInsideLargeColumnBounds() recorded an issue at BoundConversionTests.swift:74:13: Expectation failed: low.objectiveValue == lower
+↳ low.objectiveValue == lower → false
+↳   low.objectiveValue → 1125899906842626.0
+↳     some → 1125899906842626.0
+↳   lower → 1125899906842627.0
+✘ Test anOptimumSatisfiesLargeRowSides() recorded an issue at BoundConversionTests.swift:91:13: Expectation failed: analysis.objectiveValue == 0
+↳ analysis.objectiveValue == 0 → false
+↳   analysis.objectiveValue → 2.0
+↳     some → 2.0
+↳   0 → 0.0
+↳     some → 0.0
+✘ Test anOptimumLiesInsideLargeColumnBounds() recorded an issue at BoundConversionTests.swift:79:13: Expectation failed: high.primal == [upper]
+↳ high.primal == [upper] → false
+↳   high.primal → [1125899906842633.0]
+↳     some → [1125899906842633.0]
+↳   [upper] → [1125899906842632.0]
+↳     some → [1125899906842632.0]
+✘ Test anOptimumLiesInsideLargeColumnBounds() failed after 0.002 seconds with 6 issues.
+✘ Test anOptimumSatisfiesLargeRowSides() recorded an issue at BoundConversionTests.swift:95:9: Expectation failed: try await CPSAT(deterministic: true).solve(capped).primal == [p50 + 5]
+↳ try await CPSAT(deterministic: true).solve(capped).primal == [p50 + 5] → <not evaluated>
+✘ Test anOptimumSatisfiesLargeRowSides() failed after 0.002 seconds with 5 issues.
+✘ Suite BoundConversionTests failed after 0.002 seconds with 15 issues.
+✘ Test run with 23 tests in 3 suites failed after 0.002 seconds with 20 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCPSATTests (Swift Testing)

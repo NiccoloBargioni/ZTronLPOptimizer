@@ -17,7 +17,12 @@ package struct IPMOutcome: Sendable {
     package enum Status: Sendable, Equatable {
         case converged
         case iterationLimit
+        /// Proven by the worker: no column of the standard form can move and b is not zero.
         case infeasibleOrUnbounded
+        /// The run ended without converging and proved nothing about the problem. An
+        /// infeasible model, an unbounded one and a feasible, bounded one with large
+        /// magnitudes or lost digits all end this way; the simplex can decide.
+        case notConverging
         /// Complementarity is closed but a residual is stuck above the tolerance, and not far
         /// above: the normal equations have reached the accuracy their conditioning allows.
         /// The problem is neither shown infeasible nor solved; the simplex can decide it.
@@ -260,27 +265,27 @@ package struct IPMWorker: ~Copyable {
     package var threads = 1
     package var budget: ConcurrencyBudget? = nil
     package var eventSink: EventSink? = nil
+    /// Asked when the residuals pass the relative test. `nil` accepts the iterate and the run
+    /// ends `.converged`; a reason refuses it and the iterations go on, at most
+    /// `acceptanceAttempts` times. Unset, the relative test decides alone.
+    package var acceptance: (@Sendable (IPMOutcome) -> String?)? = nil
     /// Forces this many Cholesky factorizations to fail, for the L6 tests.
     package var failingFactorizations = 0
     var warnings: [String] = []
 
-    /// Builds the standard form and analyses the pattern of AΘAᵀ once.
-    package init(lp: CompiledLP, config: InteriorPoint) throws {
-        self.lp = lp
-        self.config = config
+    /// Builds the standard form and analyses the pattern of AΘAᵀ once. The pattern costs
+    /// Σⱼ zⱼ²: with a `watch`, each of its rows first asks whether to stop, and the pending
+    /// `StopSignal` is thrown (rule L1).
+    package init(lp: CompiledLP, config: InteriorPoint, watch: WorkGate? = nil) throws {
+        // Everything that can throw runs before a stored property is set: a noncopyable value
+        // cannot be left initialized on one throwing path and uninitialized on another.
         let form = StandardForm(lp, primalRegularization: config.regularization.primal)
-        self.form = form
-        m = form.rows
-        n = form.columns
         var bounded: [Int32] = []
         var hasUpper = [Bool](repeating: false, count: form.columns)
         for k in 0..<form.columns where form.upper[k] < .infinity {
             bounded.append(Int32(k))
             hasUpper[k] = true
         }
-        self.bounded = bounded
-        self.hasUpper = hasUpper
-        dualRegularization = config.regularization.dual
 
         // Pattern of the lower triangle of A·Aᵀ, column by column.
         var start = [Int](repeating: 0, count: form.rows + 1)
@@ -289,6 +294,7 @@ package struct IPMWorker: ~Copyable {
         var mark = [Int32](repeating: -1, count: form.rows)
         var scratch: [Int32] = []
         for j in 0..<form.rows {
+            if let signal = watch?.pendingStop { throw signal }
             scratch.removeAll(keepingCapacity: true)
             mark[j] = Int32(j)
             scratch.append(Int32(j))   // the diagonal is always present (regularization)
@@ -307,22 +313,32 @@ package struct IPMWorker: ~Copyable {
             rows.append(contentsOf: scratch)
             start[j + 1] = rows.count
         }
-        patternStart = start
-        patternRows = rows
-        diagonalPosition = diagonal
 
         // Dense dpotrf instead of the sparse solver when m ≤ 300 or M is ≥ 25% dense (§8.2).
         let lowerEntries = Double(form.rows) * Double(form.rows + 1) / 2
-        useDense = form.rows <= 300 || Double(rows.count) >= 0.25 * lowerEntries
+        let useDense = form.rows <= 300 || Double(rows.count) >= 0.25 * lowerEntries
+        var sparse: SparseSymmetricSolver? = nil
         if !useDense && form.rows > 0 {
             do throws(NumericalError) {
                 sparse = try SparseSymmetricSolver(n: form.rows, lowerColStart: start, lowerRowIndex: rows, kind: .cholesky)
             } catch {
                 throw SolverError.internalInconsistency("the normal-equations pattern could not be analysed: \(error)")
             }
-        } else {
-            sparse = nil
         }
+
+        self.lp = lp
+        self.config = config
+        self.form = form
+        m = form.rows
+        n = form.columns
+        self.bounded = bounded
+        self.hasUpper = hasUpper
+        dualRegularization = config.regularization.dual
+        patternStart = start
+        patternRows = rows
+        diagonalPosition = diagonal
+        self.useDense = useDense
+        self.sparse = sparse
         denseCholesky = nil
         denseLU = nil
         x = [Double](repeating: 1, count: form.columns)
@@ -341,7 +357,10 @@ package struct IPMWorker: ~Copyable {
     /// Values of the lower triangle of AΘAᵀ + δ·I for the pattern, formed in parallel over
     /// row blocks: each child owns a block of rows of the lower triangle and returns its own
     /// slice, which is then merged into the shared storage (§8.2 step 1).
-    func normalMatrixValues(theta: [Double], delta: Double) async -> [Double] {
+    ///
+    /// Each block asks `watch` once per row whether to stop (rule L1) and ends where it is
+    /// when the answer is yes; the signal is then thrown instead of an incomplete matrix.
+    func normalMatrixValues(theta: [Double], delta: Double, watch: WorkGate) async throws(StopSignal) -> [Double] {
         let a = form.a
         let aT = form.aT
         let start = patternStart
@@ -353,6 +372,7 @@ package struct IPMWorker: ~Copyable {
             var accumulator = [Double](repeating: 0, count: size)
             let base = start[range.lowerBound]
             for j in range {
+                if watch.pendingStop != nil { break }
                 for p in aT.colStart[j]..<aT.colStart[j + 1] {
                     let k = Int(aT.rowIndex[p])
                     let weight = theta[k] * aT.values[p]
@@ -371,6 +391,10 @@ package struct IPMWorker: ~Copyable {
             }
             return values
         }
+        // A block that was told to stop is incomplete. A cancellation (a block's task is
+        // cancelled only with this one), a raised flag and a passed deadline all stay, so
+        // the question a block asked gets the same answer here.
+        if let signal = watch.pendingStop { throw signal }
         var merged: [Double] = []
         merged.reserveCapacity(rows.count)
         for part in parts { merged.append(contentsOf: part) }
@@ -380,15 +404,19 @@ package struct IPMWorker: ~Copyable {
     /// Factors M for the current Θ. A failed Cholesky retries once with δ × 100 and then
     /// switches to LDLᵀ for the remainder of the solve; if that fails as well the solve ends
     /// with a numerical failure (rule L6: at most two retries, never a loop).
-    mutating func factorNormalEquations() async throws {
+    ///
+    /// The gate is checked before the matrix is formed, while it is formed and, on the dense
+    /// path, inside the Cholesky (rule L1); a `StopSignal` leaves the previous factors in place.
+    mutating func factorNormalEquations(gate: inout WorkGate) async throws {
         if m == 0 { return }
         while true {
+            try await gate.check()
             // δ_d is scaled to M. Near the solution Θ spans twenty orders of magnitude and so
             // do the pivots of M, so one scalar δ·‖M‖ would swamp the small pivots and stall
             // the primal residual. Each diagonal entry is instead perturbed relative to itself
             // (the regularization of the Jacobi-scaled matrix), with a floor far below ‖M‖
             // that only matters for a row whose pivot has vanished.
-            var values = await normalMatrixValues(theta: theta, delta: 0)
+            var values = try await normalMatrixValues(theta: theta, delta: 0, watch: gate)
             var scale = 0.0
             for j in 0..<m { scale = Swift.max(scale, values[diagonalPosition[j]]) }
             let floor = dualRegularization * 1e-10 * Swift.max(scale, 1e-300)
@@ -410,14 +438,15 @@ package struct IPMWorker: ~Copyable {
                             if usingLDLT { dense.storage[i * m + j] = values[t] }
                         }
                     }
-                    do throws(NumericalError) {
+                    do {
                         if usingLDLT {
                             denseLU = try DenseLU(dense)
                             denseCholesky = nil
                         } else {
-                            denseCholesky = try DenseCholesky(lowerTriangleOf: dense)
+                            denseCholesky = try await DenseCholesky.interruptible(lowerTriangleOf: dense, gate: &gate)
                         }
-                    } catch {
+                    } catch is NumericalError {
+                        // A `StopSignal` is not a failed factorization: it leaves this function.
                         failed = true
                     }
                 } else {
@@ -554,12 +583,13 @@ package struct IPMWorker: ~Copyable {
     // MARK: - Starting point
 
     /// Mehrotra's least-squares heuristic through one extra factorization of AAᵀ (§8.2 step 6).
-    mutating func startingPoint() async throws {
+    mutating func startingPoint(gate: inout WorkGate) async throws {
         for k in 0..<n { theta[k] = 1 }
-        try await factorNormalEquations()
+        try await factorNormalEquations(gate: &gate)
         // x̂ = Aᵀ(AAᵀ)⁻¹b
         let v = solveNormalEquations(form.b)
         form.a.multiplyTranspose(v, into: &x)
+        try await gate.check()
         // ŷ = (AAᵀ)⁻¹Ac, ẑ = c − Aᵀŷ
         var ac = [Double](repeating: 0, count: m)
         form.a.multiply(form.c, into: &ac)
@@ -653,7 +683,7 @@ package struct IPMWorker: ~Copyable {
         }
 
         do {
-            try await startingPoint()
+            try await startingPoint(gate: &gate)
             let bNorm = 1 + Vec.maxAbs(form.b)
             let cNorm = 1 + Vec.maxAbs(form.c)
             var rp = [Double](repeating: 0, count: m)
@@ -667,10 +697,13 @@ package struct IPMWorker: ~Copyable {
             // the iterations since it last halved.
             var bestResidual = Double.infinity
             var stagnant = 0
+            // Iterates that passed the relative test and were refused by `acceptance`.
+            var refusals = 0
 
             while true {
-                // One interior-point iteration is a whole factorization, far more than the
-                // millisecond a tick stands for: check on every iteration (rule L1).
+                // One interior-point iteration is far more than the millisecond a tick stands
+                // for: the gate is checked here, before, during and after the factorization
+                // and between the two Newton solves (rule L1).
                 try await gate.check()
 
                 // Residuals.
@@ -701,9 +734,29 @@ package struct IPMWorker: ~Copyable {
                         .ipmIteration(iteration: iterations, mu: mu, primalResidual: primalResidual, dualResidual: dualResidual))
                 }
 
+                // Set when this iterate passed the relative test and was refused.
+                var refused = false
                 if primalResidual <= tolerance && dualResidual <= tolerance && gap <= tolerance {
-                    status = .converged
-                    break
+                    // The test is relative to the standard form. Whoever returns the iterate
+                    // with no engine behind it asks about the problem as given (finding B3-02).
+                    var reason: String? = nil
+                    if let accept = acceptance {
+                        reason = accept(
+                            makeOutcome(
+                                .converged, iterations: iterations, mu: mu, primalResidual: primalResidual,
+                                dualResidual: dualResidual, gap: gap))
+                    }
+                    if let reason {
+                        refusals += 1
+                        if refusals > Self.acceptanceAttempts {
+                            status = .numericalFailure(InteriorPoint.refusalMessage(reason))
+                            break
+                        }
+                        refused = true
+                    } else {
+                        status = .converged
+                        break
+                    }
                 }
                 if iterations >= config.maxIterations {
                     status = .iterationLimit
@@ -713,11 +766,15 @@ package struct IPMWorker: ~Copyable {
                 // from unbounded; it can only notice that it is not converging (§8.2).
                 let xNorm = Vec.maxAbs(x)
                 let yNorm = Vec.maxAbs(y)
-                if xNorm > 1e12 || yNorm > 1e12 || !mu.isFinite {
-                    status = .infeasibleOrUnbounded
+                // The size of an iterate is no evidence about the problem: the starting point
+                // already has the size of b, of c and of the finite bounds (finding B3-03).
+                if xNorm > Self.magnitudeLimit || yNorm > Self.magnitudeLimit || !mu.isFinite {
+                    status = .notConverging
                     break
                 }
-                if mu < 1e-10 {
+                // A refused iterate has residuals at the tolerance already; that they no
+                // longer halve is not a stall. `acceptanceAttempts` ends such a run.
+                if mu < 1e-10, !refused {
                     // Complementarity is spent, so the residuals will not come down by much any
                     // more. Far from feasible, that is how an infeasible or unbounded problem
                     // looks. Close to it — a residual of 1e-6 on an ill-conditioned matrix is
@@ -726,7 +783,9 @@ package struct IPMWorker: ~Copyable {
                     // would be wrong.
                     let worst = Swift.max(primalResidual, dualResidual)
                     if worst > Self.stallCeiling {
-                        status = .infeasibleOrUnbounded
+                        // Not a statement about the problem: feasible, bounded models end
+                        // here with a residual of 1.3e-4 (finding B3-04) and of 5e-2 (A3-03).
+                        status = .notConverging
                         break
                     }
                     if worst < 0.5 * bestResidual {
@@ -747,7 +806,8 @@ package struct IPMWorker: ~Copyable {
                     if hasUpper[k] { inverse += s[k] / w[k] }
                     theta[k] = 1 / inverse
                 }
-                try await factorNormalEquations()
+                try await factorNormalEquations(gate: &gate)
+                try await gate.check()
 
                 // 3. Predictor: the affine-scaling direction and its steps to the boundary.
                 for k in 0..<n {
@@ -768,6 +828,7 @@ package struct IPMWorker: ~Copyable {
                 }
                 let affineMu = affineComplementarity / pairs
 
+                try await gate.check()
                 // 4. Corrector: Mehrotra's centering σ = (μ_aff/μ)³, same factorization.
                 let ratio = mu > 0 ? affineMu / mu : 0
                 let sigma = Swift.min(1, ratio * ratio * ratio)
@@ -861,9 +922,17 @@ package struct IPMWorker: ~Copyable {
 }
 
 extension IPMWorker {
-    /// The relative residual above which a run whose complementarity is closed counts as
-    /// "infeasible or unbounded" rather than as stalled near a solution.
+    /// The relative residual above which a run whose complementarity is closed is reported as
+    /// "did not converge" (`.notConverging`) rather than as stalled near a solution. It
+    /// chooses the wording only: in both cases the simplex decides (`crossover: .lite`) or
+    /// the result is a numerical failure (`.none`).
     static var stallCeiling: Double { 1e-4 }
+
+    /// The largest |x| or |y| of the scaled standard form the iteration is trusted with.
+    /// Beyond it the run ends as `.notConverging`: a limit of the method, not evidence about
+    /// the problem (a feasible, bounded model with a right-hand side, a cost or a finite
+    /// bound of this size starts there).
+    static var magnitudeLimit: Double { 1e12 }
 }
 
 /// An internal failure that ends an interior-point solve with `.numericalFailure`.

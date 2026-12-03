@@ -35,18 +35,13 @@ private func expectStructurallyEqual(
     for i in 0..<original.m where original.rl[i] > -inf && original.ru[i] < inf && original.rl[i] != original.ru[i] {
         rangeRows += 1
     }
-    // A column with no cost, no row and default bounds leaves no trace in an LP file.
-    var invisible = [Bool](repeating: false, count: original.n)
-    for j in 0..<original.n {
-        invisible[j] = original.c[j] == 0 && original.a.count(inColumn: j) == 0
-            && original.xl[j] == 0 && original.xu[j] == inf && !originalInteger[j]
-    }
-    let visible = invisible.filter { !$0 }.count
-    check(read.n == visible + rangeRows, "column count \(read.n) vs \(visible) + \(rangeRows) range columns")
+    // Every column is in the file: one with no cost, no row and default bounds is declared by
+    // a zero term in the objective.
+    check(read.n == original.n + rangeRows, "column count \(read.n) vs \(original.n) + \(rangeRows) range columns")
 
     for j in 0..<original.n {
         guard let k = readColumn[columnNames[j]] else {
-            check(invisible[j], "column \(columnNames[j]) is missing")
+            check(false, "column \(columnNames[j]) is missing")
             continue
         }
         check(read.c[k] == original.c[j], "cost of \(columnNames[j]): \(flip * read.c[k]) vs \(flip * original.c[j])")

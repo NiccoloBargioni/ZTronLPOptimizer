@@ -1,0 +1,58 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "Reader structure: LP" started.
+◇ Suite "Reader structure: MPS" started.
+◇ Test theUsualLPFileIsReadAsBefore() started.
+◇ Test aSecondObjectiveSectionIsRefused() started.
+◇ Test anLPFileThatStopsEarlyIsRefused() started.
+◇ Test aSectionGivenTwiceAddsToWhatWasRead() started.
+◇ Test anMPSFileThatStopsEarlyIsRefused() started.
+◇ Test anEmptyMPSDocumentKeepsItsMessage() started.
+◇ Test aBoundsLineWithExtraFieldsIsRefused() started.
+◇ Test theUsualOrderIsReadAsBefore() started.
+◇ Test textAfterABoundIsRefused() started.
+◇ Test rhsRangesAndBoundsAreReadInAnyOrder() started.
+✔ Test anEmptyMPSDocumentKeepsItsMessage() passed after 0.001 seconds.
+✔ Test theUsualLPFileIsReadAsBefore() passed after 0.001 seconds.
+✔ Test theUsualOrderIsReadAsBefore() passed after 0.001 seconds.
+✔ Test aSectionGivenTwiceAddsToWhatWasRead() passed after 0.001 seconds.
+✔ Test rhsRangesAndBoundsAreReadInAnyOrder() passed after 0.001 seconds.
+━ Test textAfterABoundIsRefused() recorded a known issue at ReaderStructureTests.swift:162:13: Expectation failed: wrong.isEmpty
+↳  x <= 3 7 9: accepted;  x <= 3 y <= 4: accepted;  1 <= x <= 3 y: accepted;  1 <= x <= 3 4: accepted;  x = 2 3: accepted
+↳ B1-06: what follows a bound on its line is dropped
+↳ wrong.isEmpty → false
+↳   wrong → [" x <= 3 7 9: accepted", " x <= 3 y <= 4: accepted", " 1 <= x <= 3 y: accepted", " 1 <= x <= 3 4: accepted", " x = 2 3: accepted"]
+↳   isEmpty → false
+━ Test aBoundsLineWithExtraFieldsIsRefused() recorded a known issue at ReaderStructureTests.swift:115:13: Expectation failed: wrong.isEmpty
+↳  UP bnd x 9 extra 7: accepted;  UP bnd x 9 8: accepted;  FR bnd x 0 0: accepted;  MI bnd x 0 y 1: accepted
+↳ B1-06: fields after the fourth of a BOUNDS line are dropped
+↳ wrong.isEmpty → false
+↳   wrong → [" UP bnd x 9 extra 7: accepted", " UP bnd x 9 8: accepted", " FR bnd x 0 0: accepted", " MI bnd x 0 y 1: accepted"]
+↳   isEmpty → false
+━ Test aSecondObjectiveSectionIsRefused() recorded a known issue at ReaderStructureTests.swift:151:13: Expectation failed: wrong.isEmpty
+↳ ["accepted", "accepted", "accepted"]
+↳ B1-06: a second objective section is added to the first
+↳ wrong.isEmpty → false
+↳   wrong → ["accepted", "accepted", "accepted"]
+↳   isEmpty → false
+━ Test textAfterABoundIsRefused() passed after 0.001 seconds with 1 known issue.
+━ Test aSecondObjectiveSectionIsRefused() passed after 0.001 seconds with 1 known issue.
+━ Test aBoundsLineWithExtraFieldsIsRefused() passed after 0.001 seconds with 1 known issue.
+━ Test anLPFileThatStopsEarlyIsRefused() recorded a known issue at ReaderStructureTests.swift:172:13: Expectation failed: wrong.isEmpty
+↳ 62 defects, e.g. ["a prefix of 102 characters is read", "a prefix of 103 characters is read", "no End: accepted"]
+↳ B1-06: an LP file without End, or cut short, is read as a smaller problem
+↳ wrong.isEmpty → false
+↳   wrong → ["a prefix of 0 characters is read", "a prefix of 3 characters is read", "a prefix of 8 characters is read", "a prefix of 9 characters is read", "a prefix of 10 characters is read", "a prefix of 11 characters is read", "a prefix of 12 characters is read", "a prefix of 13 characters is read", "a prefix of 14 characters is read", "a prefix of 15 characters is read", "a prefix of 16 characters is read", "a prefix of 17 characters is read", "a prefix of 20 characters is read", "a prefix of 21 characters is read", "a prefix of 22 characters is read", "a prefix of 23 characters is read", "a prefix of 24 characters is read", "a prefix of 25 characters is read", "a prefix of 26 characters is read", "a prefix of 27 characters is read", "a prefix of 28 characters is read", "a prefix of 29 characters is read", "a prefix of 30 characters is read", "a prefix of 31 characters is read", "a prefix of 32 characters is read", "a prefix of 33 characters is read", "a prefix of 34 characters is read", "a prefix of 35 characters is read", "a prefix of 38 characters is read", "a prefix of 39 characters is read", "a prefix of 46 characters is read", "a prefix of 47 characters is read", "a prefix of 48 characters is read", "a prefix of 49 characters is read", "a prefix of 50 characters is read", "a prefix of 51 characters is read", "a prefix of 54 characters is read", "a prefix of 55 characters is read", "a prefix of 62 characters is read", "a prefix of 63 characters is read", "a prefix of 64 characters is read", "a prefix of 65 characters is read", "a prefix of 66 characters is read", "a prefix of 71 characters is read", "a prefix of 72 characters is read", "a prefix of 73 characters is read", "a prefix of 74 characters is read", "a prefix of 80 characters is read", "a prefix of 81 characters is read", "a prefix of 82 characters is read", "a prefix of 88 characters is read", "a prefix of 89 characters is read", "a prefix of 92 characters is read", "a prefix of 96 characters is read", "a prefix of 97 characters is read", "a prefix of 98 characters is read", "a prefix of 99 characters is read", "a prefix of 100 characters is read", "a prefix of 101 characters is read", "a prefix of 102 characters is read", "a prefix of 103 characters is read", "no End: accepted"]
+↳   isEmpty → false
+━ Test anLPFileThatStopsEarlyIsRefused() passed after 0.004 seconds with 1 known issue.
+━ Suite "Reader structure: LP" passed after 0.005 seconds with 3 known issues.
+━ Test anMPSFileThatStopsEarlyIsRefused() recorded a known issue at ReaderStructureTests.swift:90:13: Expectation failed: wrong.isEmpty
+↳ 53 defects, e.g. ["a prefix of 169 characters is read", "a prefix of 170 characters is read", "no ENDATA: accepted"]
+↳ B1-06: an MPS file without ENDATA, or cut short, is read as a smaller problem
+↳ wrong.isEmpty → false
+↳   wrong → ["a prefix of 23 characters is read", "a prefix of 24 characters is read", "a prefix of 25 characters is read", "a prefix of 26 characters is read", "a prefix of 27 characters is read", "a prefix of 30 characters is read", "a prefix of 31 characters is read", "a prefix of 32 characters is read", "a prefix of 33 characters is read", "a prefix of 34 characters is read", "a prefix of 35 characters is read", "a prefix of 38 characters is read", "a prefix of 39 characters is read", "a prefix of 40 characters is read", "a prefix of 41 characters is read", "a prefix of 48 characters is read", "a prefix of 49 characters is read", "a prefix of 50 characters is read", "a prefix of 58 characters is read", "a prefix of 59 characters is read", "a prefix of 64 characters is read", "a prefix of 65 characters is read", "a prefix of 66 characters is read", "a prefix of 74 characters is read", "a prefix of 75 characters is read", "a prefix of 80 characters is read", "a prefix of 81 characters is read", "a prefix of 84 characters is read", "a prefix of 85 characters is read", "a prefix of 86 characters is read", "a prefix of 95 characters is read", "a prefix of 96 characters is read", "a prefix of 102 characters is read", "a prefix of 103 characters is read", "a prefix of 104 characters is read", "a prefix of 113 characters is read", "a prefix of 114 characters is read", "a prefix of 120 characters is read", "a prefix of 121 characters is read", "a prefix of 122 characters is read", "a prefix of 131 characters is read", "a prefix of 132 characters is read", "a prefix of 138 characters is read", "a prefix of 139 characters is read", "a prefix of 140 characters is read", "a prefix of 150 characters is read", "a prefix of 151 characters is read", "a prefix of 157 characters is read", "a prefix of 158 characters is read", "a prefix of 159 characters is read", "a prefix of 169 characters is read", "a prefix of 170 characters is read", "no ENDATA: accepted"]
+↳   isEmpty → false
+━ Test anMPSFileThatStopsEarlyIsRefused() passed after 0.007 seconds with 1 known issue.
+━ Suite "Reader structure: MPS" passed after 0.007 seconds with 2 known issues.
+━ Test run with 10 tests in 2 suites passed after 0.007 seconds with 5 known issues.

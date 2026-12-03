@@ -16,6 +16,18 @@ public enum Scaler {
     /// With `A' = diag(rows)·A·diag(columns)`, the scaled problem's variables are
     /// `x' = x / columns` and its row activities are `rows · (A·x)`.
     public static func factors(for lp: CompiledLP, mode: ScalingMode) -> Scaling {
+        // A question that is never answered "stop" cannot end the computation.
+        guard let result = factors(for: lp, mode: mode, stop: { false }) else {
+            preconditionFailure("scaling stopped without being asked to")
+        }
+        return result
+    }
+
+    /// The same, asking `stop` on entry, before each geometric pass and before the
+    /// equilibration (rule L1): between two questions lie at most three sweeps over the stored
+    /// nonzeros. `nil` when the answer was yes.
+    public static func factors(for lp: CompiledLP, mode: ScalingMode, stop: () -> Bool) -> Scaling? {
+        if stop() { return nil }
         let m = lp.m
         let n = lp.n
         var rows = [Double](repeating: 1, count: m)
@@ -44,6 +56,7 @@ public enum Scaler {
             var rowMax = [Double](repeating: 0, count: m)
             var previous = ratio()
             for _ in 0..<20 {
+                if stop() { return nil }
                 if previous <= 1 { break }
                 let savedRows = rows
                 let savedColumns = columns
@@ -89,6 +102,7 @@ public enum Scaler {
             }
         }
 
+        if stop() { return nil }
         // Equilibration: rows to ‖·‖∞ = 1, then columns.
         var rowMax = [Double](repeating: 0, count: m)
         for j in 0..<n {
@@ -168,6 +182,14 @@ public enum Scaler {
     /// Computes the factors for `mode` and applies them.
     public static func scale(_ lp: CompiledLP, mode: ScalingMode) -> CompiledLP {
         apply(factors(for: lp, mode: mode), to: lp)
+    }
+
+    /// Computes the factors for `mode` and applies them, asking `stop` as
+    /// `factors(for:mode:stop:)` does and once more before the scaled copy is built. `nil`
+    /// when the answer was yes.
+    public static func scale(_ lp: CompiledLP, mode: ScalingMode, stop: () -> Bool) -> CompiledLP? {
+        guard let scaling = factors(for: lp, mode: mode, stop: stop), !stop() else { return nil }
+        return apply(scaling, to: lp)
     }
 }
 

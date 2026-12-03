@@ -1,0 +1,53 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite LPPropagatorTests started.
+◇ Test portfolioMatchesExhaustiveSearch() started.
+◇ Test configurationsAgreeOnLargerKnapsacks() started.
+◇ Test continuousColumnsAreStillRejected() started.
+◇ Test randomProgramsMatchExhaustiveSearch() started.
+◇ Test everyOtherWorkerPropagatesWithTheRelaxation() started.
+◇ Test dataNearTheLimitsOfInt64IsHandled() started.
+◇ Test restartsAndReductionsKeepAnLPWorkerSound() started.
+◇ Test theEnumerationRejectsAClauseThatCutsOffASolution() started.
+◇ Test learnedClausesHoldAtEveryFeasiblePoint() started.
+◇ Test deterministicRunsAreIdentical() started.
+◇ Test knapsacksMatchExhaustiveSearch() started.
+◇ Test anIntegralRelaxationIsSolvedWithoutSearch() started.
+◇ Test anInfeasibleRelaxationIsAProofWithoutSearch() started.
+◇ Test theRelaxationBoundsTheObjective() started.
+◇ Test aBudgetTooSmallForTheEngineRunsWithoutIt() started.
+◇ Test aModelOfClausesHasNoRelaxation() started.
+◇ Test limitsAndCancellationAreResults() started.
+◇ Test satisfiabilityIsUnchanged() started.
+✔ Test theEnumerationRejectsAClauseThatCutsOffASolution() passed after 0.003 seconds.
+✔ Test continuousColumnsAreStillRejected() passed after 0.003 seconds.
+✔ Test anInfeasibleRelaxationIsAProofWithoutSearch() passed after 0.101 seconds.
+✘ Test dataNearTheLimitsOfInt64IsHandled() recorded an issue at LPPropagatorTests.swift:415:13: Expectation failed: exact.objectiveValue == -(p52 + 5)
+↳ exact.objectiveValue == -(p52 + 5) → false
+↳   exact.objectiveValue → -4503599627370496.0
+↳     some → -4503599627370496.0
+↳   -(p52 + 5) → -4503599627370501.0
+✔ Test anIntegralRelaxationIsSolvedWithoutSearch() passed after 0.216 seconds.
+✔ Test limitsAndCancellationAreResults() passed after 0.625 seconds.
+✔ Test aModelOfClausesHasNoRelaxation() passed after 0.642 seconds.
+✔ Test aBudgetTooSmallForTheEngineRunsWithoutIt() passed after 0.727 seconds.
+✔ Test satisfiabilityIsUnchanged() passed after 0.989 seconds.
+✔ Test theRelaxationBoundsTheObjective() passed after 1.030 seconds.
+✔ Test everyOtherWorkerPropagatesWithTheRelaxation() passed after 1.067 seconds.
+✘ Test dataNearTheLimitsOfInt64IsHandled() failed after 1.643 seconds with 1 issue.
+↳ /// Large coefficients and a finely scaled objective push the integer combination towards
+↳ /// the limits of Int64. The multipliers are then scaled down, or the row is given up; the
+↳ /// answer does not change and nothing overflows.
+✔ Test deterministicRunsAreIdentical() passed after 1.667 seconds.
+✔ Test configurationsAgreeOnLargerKnapsacks() passed after 1.676 seconds.
+✔ Test randomProgramsMatchExhaustiveSearch() passed after 1.714 seconds.
+✔ Test portfolioMatchesExhaustiveSearch() passed after 1.789 seconds.
+✔ Test knapsacksMatchExhaustiveSearch() passed after 3.507 seconds.
+✔ Test restartsAndReductionsKeepAnLPWorkerSound() passed after 3.831 seconds.
+checked 457 learned clauses of 161 models against every feasible point; 651 derived rows took part
+✔ Test learnedClausesHoldAtEveryFeasiblePoint() passed after 19.333 seconds.
+✘ Suite LPPropagatorTests failed after 19.333 seconds with 1 issue.
+✘ Test run with 18 tests in 1 suite failed after 19.333 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ZTronLPCPSATTests (Swift Testing)

@@ -26,6 +26,10 @@ private struct ActivityParameters {
 /// a row's bounds. The comparison is widened by a bound on the single-precision rounding
 /// error, so the screen never rejects a point that is feasible in exact arithmetic; it can
 /// let through a point that is not, and the caller's Double re-evaluation removes those.
+/// The GPU's verdict is used only where single precision holds the computation
+/// (`screenIsTrusted`): a point or a matrix with magnitudes of 1e30 or more is let through
+/// unscreened, so a row bound beyond ±3e38, infinite or not, is never the reason for a
+/// rejection.
 /// Column bounds are checked on the CPU, exactly, while the batch is packed.
 ///
 /// Like the scan kernel this is an actor: the static copy of A is written once in `init`, and
@@ -52,6 +56,9 @@ public actor MetalBatchedActivity: BatchedActivityEvaluating {
     private let placeholder: any MTLBuffer
     /// The most scratch memory one GPU dispatch may use; larger batches are split.
     private let scratchByteLimit: Int
+    /// The matrix side of `screenIsTrusted`.
+    private let longestRow: Int
+    private let largestCoefficient: Double
 
     /// The buffers of one dispatch, sized for `capacity` points.
     private struct Scratch {
@@ -96,12 +103,51 @@ public actor MetalBatchedActivity: BatchedActivityEvaluating {
         self.upperBuffer = upperBuffer
         self.placeholder = placeholder
         self.scratchByteLimit = Swift.max(scratchByteLimit, 1)
+        let scale = MetalBatchedActivity.screenScale(of: aT)
+        longestRow = scale.longestRow
+        largestCoefficient = scale.largestCoefficient
     }
 
     /// Bytes of device memory the static copy of a problem needs.
     static func staticBytes(for lp: CompiledLP) -> Int {
         lp.nnz * (MemoryLayout<Float>.stride + MemoryLayout<UInt32>.stride)
             + (lp.m + 1) * MemoryLayout<UInt32>.stride + 2 * lp.m * MemoryLayout<Float>.stride
+    }
+
+    /// The size up to which single precision is trusted with a row: coefficients, coordinates,
+    /// the tolerance and Σ|a·x| all below it. Far above any model (10⁵ entries of 1e9 · 1e9
+    /// are 1e23) and a factor 3·10⁸ below the largest float, so that inside it no fp32
+    /// product, sum or widened bound of the shader can overflow or come near the ±3e38 that
+    /// stands for a missing bound.
+    static let screenDomainLimit = 1.0e30
+
+    /// Whether the GPU's verdict on a point may reject it. Outside this domain the shader's
+    /// error bound does not hold (overflow to ∞, ∞ − ∞, activities at the stand-in of an
+    /// infinite bound), and the point is let through to the caller's exact check. Any NaN
+    /// argument makes the answer false.
+    static func screenIsTrusted(
+        rowLength: Int, largestCoefficient: Double, largestComponent: Double, tolerance: Double
+    ) -> Bool {
+        let limit = screenDomainLimit
+        // 2²⁴: up to there the shader's `float(end - begin)` is exact and rounding cannot
+        // multiply a sum by more than e.
+        return rowLength < 1 << 24 && largestCoefficient < limit && largestComponent < limit
+            && tolerance.magnitude < limit
+            && Double(rowLength) * largestCoefficient * largestComponent < limit
+    }
+
+    /// The longest row and the largest |coefficient| of a matrix given as the CSR view of A
+    /// (`CompiledLP.aT`). A NaN coefficient counts as infinite.
+    static func screenScale(of csr: SparseCSC) -> (longestRow: Int, largestCoefficient: Double) {
+        var longest = 0
+        for i in 0..<(csr.colStart.count - 1) {
+            longest = Swift.max(longest, csr.colStart[i + 1] - csr.colStart[i])
+        }
+        var largest = 0.0
+        for value in csr.values {
+            largest = value.isNaN ? .infinity : Swift.max(largest, Swift.abs(value))
+        }
+        return (longest, largest)
     }
 
     /// True when `lp` has the matrix and bounds this kernel was built for.
@@ -115,24 +161,35 @@ public actor MetalBatchedActivity: BatchedActivityEvaluating {
         if count == 0 { return [] }
         // Column bounds, exactly, on the CPU.
         var feasible = [Bool](repeating: true, count: count)
+        // Where the GPU's verdict may reject (`screenIsTrusted`).
+        var trusted = [Bool](repeating: false, count: count)
+        let rowLength = longestRow
+        let coefficient = largestCoefficient
         let n = columns
         points.withUnsafeBufferPointer { x in
             for k in 0..<count {
                 let base = k * n
+                var largest = 0.0
                 for j in 0..<n {
                     let value = x[base + j]
+                    largest = Swift.max(largest, Swift.abs(value))
                     // The negated form also rejects NaN.
                     if !(value >= columnLower[j] - tolerance && value <= columnUpper[j] + tolerance) {
                         feasible[k] = false
                         break
                     }
                 }
+                // After a `break` the point is already rejected, exactly.
+                trusted[k] = MetalBatchedActivity.screenIsTrusted(
+                    rowLength: rowLength, largestCoefficient: coefficient, largestComponent: largest,
+                    tolerance: tolerance)
             }
         }
         guard let screened = await run(points: points, count: count, tolerance: tolerance, storeActivities: false) else {
             return nil
         }
-        for k in 0..<count where screened.violated[k] { feasible[k] = false }
+        // Outside the domain a flag proves nothing: the point goes on to the exact check.
+        for k in 0..<count where screened.violated[k] && trusted[k] { feasible[k] = false }
         return feasible
     }
 

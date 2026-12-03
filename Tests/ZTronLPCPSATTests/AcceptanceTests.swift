@@ -86,6 +86,12 @@ import ZTronLPTestSupport
     }
 
     @Test func largeButRepresentableDataIsAccepted() async throws {
+        // A row side near 2⁶⁰ under a coefficient above 2⁴⁰ is taken exactly (A5-03):
+        // (2⁴⁰ + 1)·x ≤ 989560464999299968 is x ≤ 899999; 900000 exceeds the side by 32.
+        let top = singleRow([1_099_511_627_777], upper: 989_560_464_999_299_968, xu: [1_000_000], cost: [-1])
+        let exact = try await CPSAT(deterministic: true).solve(top)
+        #expect(exact.status == .optimal)
+        #expect(exact.objectiveValue == -899_999)
         // 1e9 · 1e6 = 1e15 is far inside Int64.
         let lp = singleRow([1e9, 1], lower: 2e9, xu: [1_000_000, 1], cost: [1, 0])
         let analysis = try await CPSAT(deterministic: true).solve(lp)
@@ -205,6 +211,12 @@ import ZTronLPTestSupport
         let model = try CPModel(singleRow([1, 1], upper: 100, xl: [0.5, -2.5], xu: [3.7, 2.2]))
         #expect(model.lower == [1, -2])
         #expect(model.upper == [3, 2])
+        // Integer bounds stay what they are where a Double has no fractional bits left (A5-03).
+        let large = try CPModel(singleRow(
+            [1, 1], upper: 100, xl: [4_503_599_627_370_497, -4_503_599_627_370_506],
+            xu: [4_503_599_627_370_506, -4_503_599_627_370_497]))
+        #expect(large.lower == [4_503_599_627_370_497, -4_503_599_627_370_506])
+        #expect(large.upper == [4_503_599_627_370_506, -4_503_599_627_370_497])
         // No integer between the bounds: infeasible, which is a result, not an error.
         let empty = singleRow([1, 1], upper: 100, xl: [0.2, 0], xu: [0.8, 1])
         #expect(try CPModel(empty).infeasibleReason != nil)
@@ -258,6 +270,14 @@ import ZTronLPTestSupport
         #expect(CPModel.integralScale(for: [1.0 / 3.0]) == nil)
         // A large value that is not an integer is not mistaken for one.
         #expect(CPModel.integralScale(for: [123_456_789_012.5]) == 10)
+        // Nor where a Double has only a few fractional bits left (A5-03).
+        #expect(CPModel.integralScale(for: [1e15 + 0.5]) == nil)
+        #expect(CPModel.integralScale(for: [562_949_953_421_312.375]) == nil)     // 2⁴⁹ + 0.375
+        // A small value is not noise around zero, and ten decimals are not noise around one.
+        #expect(CPModel.integralScale(for: [1e-10]) == nil)
+        #expect(CPModel.integralScale(for: [1.0000000009]) == nil)
+        // Noise is a few units in the last place of a computed value.
+        #expect(CPModel.integralScale(for: [0.1 + 0.2]) == 10)
         #expect(CPModel.integralScale(for: []) == 1)
     }
 

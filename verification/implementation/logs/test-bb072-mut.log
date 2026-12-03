@@ -1,0 +1,41 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ClosedAtTheCutoffTests started.
+◇ Test whatIsClosedAtTheSlackCutoffIsHandedOver() started.
+✘ Test whatIsClosedAtTheSlackCutoffIsHandedOver() recorded an issue at SlackPrunedBoundTests.swift:128:13: Expectation failed: early.children.isEmpty && early.pruned == 2.3
+↳ early.children.isEmpty && early.pruned == 2.3 → false
+↳   early.children.isEmpty → true
+↳   early.pruned == 2.3 → false
+✘ Test whatIsClosedAtTheSlackCutoffIsHandedOver() recorded an issue at SlackPrunedBoundTests.swift:131:13: Expectation failed: solved.children.isEmpty && solved.pruned >= cut && solved.pruned <= 2 + 1e-9
+↳ solved.children.isEmpty && solved.pruned >= cut && solved.pruned <= 2 + 1e-9 → false
+↳   solved.children.isEmpty && solved.pruned >= cut → true
+↳   solved.pruned <= 2 + 1e-9 → false
+✘ Test whatIsClosedAtTheSlackCutoffIsHandedOver() recorded an issue at SlackPrunedBoundTests.swift:132:43: Expectation failed: abs(solved.pruned - 2) <= 1e-9
+↳ abs(solved.pruned - 2) <= 1e-9 → false
+↳   abs(solved.pruned - 2) → inf
+↳   1e-9 → 1e-09
+✘ Test whatIsClosedAtTheSlackCutoffIsHandedOver() recorded an issue at SlackPrunedBoundTests.swift:136:13: Expectation failed: fixed.children.count == 2 && fixed.pruned == cut
+↳ fixed.children.count == 2 && fixed.pruned == cut → false
+↳   fixed.children.count == 2 → true
+↳   fixed.pruned == cut → false
+✘ Test whatIsClosedAtTheSlackCutoffIsHandedOver() recorded an issue at SlackPrunedBoundTests.swift:128:13: Expectation failed: early.children.isEmpty && early.pruned == 2.3
+↳ early.children.isEmpty && early.pruned == 2.3 → false
+↳   early.children.isEmpty → true
+↳   early.pruned == 2.3 → false
+✘ Test whatIsClosedAtTheSlackCutoffIsHandedOver() recorded an issue at SlackPrunedBoundTests.swift:131:13: Expectation failed: solved.children.isEmpty && solved.pruned >= cut && solved.pruned <= 2 + 1e-9
+↳ solved.children.isEmpty && solved.pruned >= cut && solved.pruned <= 2 + 1e-9 → false
+↳   solved.children.isEmpty && solved.pruned >= cut → true
+↳   solved.pruned <= 2 + 1e-9 → false
+✘ Test whatIsClosedAtTheSlackCutoffIsHandedOver() recorded an issue at SlackPrunedBoundTests.swift:136:13: Expectation failed: fixed.children.count == 2 && fixed.pruned == cut
+↳ fixed.children.count == 2 && fixed.pruned == cut → false
+↳   fixed.children.count == 2 → true
+↳   fixed.pruned == cut → false
+✘ Test whatIsClosedAtTheSlackCutoffIsHandedOver() failed after 0.001 seconds with 7 issues.
+✘ Suite ClosedAtTheCutoffTests failed after 0.001 seconds with 7 issues.
+↳ /// min x + 2y, x + y ≥ 1.5, x and y integer in [0, 5]. Root LP by hand: (1.5, 0), objective
+↳ /// 1.5, x basic, reduced cost of y = 2 − 1 = 1. The incumbent 2.5 and an absolute gap of 0.6
+↳ /// put the slack cutoff at 1.9.
+✘ Test run with 1 test in 1 suite failed after 0.002 seconds with 7 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

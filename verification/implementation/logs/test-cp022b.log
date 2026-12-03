@@ -1,0 +1,63 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ScaledIntegerTests started.
+◇ Suite CoefficientReadingTests started.
+◇ Test readings() started.
+◇ Test theSolveReportsUnsupported() started.
+◇ Test aLargeDecimalIsReadExactly() started.
+◇ Test unreadableCoefficientsAreRejectedAtLoad() started.
+◇ Test integersDecimalsAndComputedValuesAreReadAsBefore() started.
+✔ Test readings() passed after 0.001 seconds.
+✔ Suite ScaledIntegerTests passed after 0.001 seconds.
+━ Test aLargeDecimalIsReadExactly() recorded a known issue at CoefficientReadingTests.swift:83:9: Expectation failed: CPModel.integralScale(for: [p48 + 0.1875]) == 10
+↳ // 281474976710656.2 is stored as 2⁴⁸ + 0.1875: the Double nearest to that decimal.
+↳ B5-02 M7b: 2^48 + 0.1875 is rounded to 2^48
+↳ CPModel.integralScale(for: [p48 + 0.1875]) == 10 → false
+↳   CPModel.integralScale(for: [p48 + 0.1875]) → 1.0
+↳     some → 1.0
+↳   10 → 10.0
+↳     some → 10.0
+━ Test unreadableCoefficientsAreRejectedAtLoad() recorded a known issue at CoefficientReadingTests.swift:55:9: Expectation failed: rejection(row([1e-10, 1], -inf, 1, xu: [1e9, 1]))?.contains("integral") == true
+↳ // A5-02 D3 and B5-02 M4: 1e-10 is not zero.
+↳ A5-02, B5-02: a coefficient within max(1e-9, 4 ulp) of an integer is rounded
+↳ rejection(row([1e-10, 1], -inf, 1, xu: [1e9, 1]))?.contains("integral") == true → false
+↳   rejection(row([1e-10, 1], -inf, 1, xu: [1e9, 1]))?.contains("integral") → nil
+↳     some → true
+━ Test unreadableCoefficientsAreRejectedAtLoad() recorded a known issue at CoefficientReadingTests.swift:56:9: Expectation failed: rejection(row([1e-10, 1e-10], 1e-10, inf, xu: [1, 1]))?.contains("integral") == true
+↳ A5-02, B5-02: a coefficient within max(1e-9, 4 ulp) of an integer is rounded
+↳ rejection(row([1e-10, 1e-10], 1e-10, inf, xu: [1, 1]))?.contains("integral") == true → false
+↳   rejection(row([1e-10, 1e-10], 1e-10, inf, xu: [1, 1]))?.contains("integral") → nil
+↳     some → true
+✔ Test integersDecimalsAndComputedValuesAreReadAsBefore() passed after 0.001 seconds.
+━ Test unreadableCoefficientsAreRejectedAtLoad() recorded a known issue at CoefficientReadingTests.swift:58:9: Expectation failed: rejection(row([1, -1.0000000009], 0, inf, xu: [1e6, 1e6]))?.contains("integral") == true
+↳ // B5-02 M7: ten decimals.
+↳ A5-02, B5-02: a coefficient within max(1e-9, 4 ulp) of an integer is rounded
+↳ rejection(row([1, -1.0000000009], 0, inf, xu: [1e6, 1e6]))?.contains("integral") == true → false
+↳   rejection(row([1, -1.0000000009], 0, inf, xu: [1e6, 1e6]))?.contains("integral") → nil
+↳     some → true
+━ Test unreadableCoefficientsAreRejectedAtLoad() recorded a known issue at CoefficientReadingTests.swift:61:9: Expectation failed: rejection(m3)?.contains("integral") == true
+↳ A5-02, B5-02: a coefficient within max(1e-9, 4 ulp) of an integer is rounded
+↳ rejection(m3)?.contains("integral") == true → false
+↳   rejection(m3)?.contains("integral") → nil
+↳     some → true
+━ Test unreadableCoefficientsAreRejectedAtLoad() recorded a known issue at CoefficientReadingTests.swift:63:9: Expectation failed: rejection(row([1e15 + 0.5, 1], 1e15 + 1, inf, xu: [1, 3]))?.contains("integral") == true
+↳ // A5-01 (b), probe D14.
+↳ A5-02, B5-02: a coefficient within max(1e-9, 4 ulp) of an integer is rounded
+↳ rejection(row([1e15 + 0.5, 1], 1e15 + 1, inf, xu: [1, 3]))?.contains("integral") == true → false
+↳   rejection(row([1e15 + 0.5, 1], 1e15 + 1, inf, xu: [1, 3]))?.contains("integral") → nil
+↳     some → true
+━ Test unreadableCoefficientsAreRejectedAtLoad() recorded a known issue at CoefficientReadingTests.swift:65:9: Expectation failed: rejection(row([1, 1], -inf, 1, xu: [1, 1], cost: [p49 + 0.375, 1]))?.contains("objective") == true
+↳ // The objective is read by the same rule.
+↳ A5-02, B5-02: a coefficient within max(1e-9, 4 ulp) of an integer is rounded
+↳ rejection(row([1, 1], -inf, 1, xu: [1, 1], cost: [p49 + 0.375, 1]))?.contains("objective") == true → false
+↳   rejection(row([1, 1], -inf, 1, xu: [1, 1], cost: [p49 + 0.375, 1]))?.contains("objective") → nil
+↳     some → true
+━ Test unreadableCoefficientsAreRejectedAtLoad() passed after 0.001 seconds with 6 known issues.
+━ Test theSolveReportsUnsupported() recorded a known issue at CoefficientReadingTests.swift:73:25: Issue recorded
+↳ the model was accepted
+↳ A5-02 D3: internalInconsistency instead of unsupported
+━ Test theSolveReportsUnsupported() passed after 0.001 seconds with 1 known issue.
+━ Test aLargeDecimalIsReadExactly() passed after 0.001 seconds with 1 known issue.
+━ Suite CoefficientReadingTests passed after 0.001 seconds with 8 known issues.
+━ Test run with 5 tests in 2 suites passed after 0.001 seconds with 8 known issues.

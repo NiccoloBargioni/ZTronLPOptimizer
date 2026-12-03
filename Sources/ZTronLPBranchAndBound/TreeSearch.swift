@@ -10,11 +10,16 @@ enum SearchFailure: Error {
     /// A node LP hit its iteration limit on the first attempt, with four times the budget,
     /// and cold from the root state.
     case iterationLimit(path: String)
+    /// A node LP point is integral within the integrality tolerance, the integral point next
+    /// to it is not admitted by `IncumbentRule`, and no integer column is left to branch on.
+    case unresolvedPoint(path: String)
 
     var message: String {
         switch self {
         case .iterationLimit(let path):
             return "a node LP hit its iteration limit three times, the last from the root basis; path: \(path)"
+        case .unresolvedPoint(let path):
+            return "a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: \(path)"
         }
     }
 }
@@ -24,6 +29,9 @@ struct Expansion<State: Sendable>: Sendable {
     var children: [NodeDraft<State>]
     /// LP iterations spent on the node, its probes and its heuristics.
     var iterations: Int
+    /// The smallest lower bound of what was closed at the slack cutoff inside the node's
+    /// subtree without being explored; `.infinity` when there is none (`SearchTree.finish`).
+    var pruned: Double = .infinity
 }
 
 /// Per-worker scratch state.
@@ -94,6 +102,19 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
         cutoff(for: Double(bitPattern: tree.incumbentBits.load(ordering: .acquiring)))
     }
 
+    /// The expansion of a node closed at the cutoff; `bound` is a lower bound on every point
+    /// of what is closed. Whatever leaves the search unexplored hands the tree such a bound.
+    func closed(bound: Double, iterations: Int) -> Expansion<State> {
+        Expansion(children: [], iterations: iterations, pruned: handedOver(bound))
+    }
+
+    /// What a part of the search space closed at the cutoff contributes to the proven bound.
+    /// Slack cutoff: its bound, since it may hold points better than the incumbent. Step
+    /// cutoff: nothing, since none of its integral points improves on the incumbent.
+    func handedOver(_ bound: Double) -> Double {
+        objectiveStep > 0 ? .infinity : bound
+    }
+
     // MARK: - Worker loop (§9.4)
 
     /// Takes nodes from the tree until it closes. Every node taken is handed back exactly
@@ -116,8 +137,9 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
             }
             do {
                 let expansion = try await process(node, worker: &worker, gate: &gate, scratch: &scratch)
-                next = await tree.finish(node, children: expansion.children, iterations: expansion.iterations)
-                for event in await tree.progressEvents(flip: flip) { await sink.emit(event) }
+                next = await tree.finish(
+                    node, children: expansion.children, iterations: expansion.iterations, pruned: expansion.pruned)
+                await tree.report(flip: flip, to: sink)
             } catch let signal as StopSignal {
                 // If the tree raised the flag itself the closing is a no-op: the first reason wins.
                 await tree.abandon(node, closing: signal == .deadline ? .timeLimit : .cancelled)
@@ -136,13 +158,27 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
     ) async throws -> Expansion<State> {
         try await gate.tick()
         let cut = currentCutoff()
-        if node.bound >= cut { return Expansion(children: [], iterations: 0) }
+        if node.bound >= cut { return closed(bound: node.bound, iterations: 0) }
 
         var changes = node.changes
+        var fixedAway = Double.infinity
         if cut < .infinity, let parent = node.parentState {
             applyReducedCostFixing(parent, into: &changes, cutoff: cut, skipping: node.branch?.column)
+            // Every point the fixing removed from the node has an LP value above the cutoff.
+            if changes != node.changes { fixedAway = handedOver(cut) }
         }
+        var expansion = try await solveAndExpand(
+            node, changes: changes, cut: cut, worker: &worker, gate: &gate, scratch: &scratch)
+        expansion.pruned = Swift.min(expansion.pruned, fixedAway)
+        return expansion
+    }
 
+    /// The node LP under the node's bounds as `process` tightened them, and what follows from
+    /// its outcome. `cut` is the cutoff `process` read.
+    func solveAndExpand(
+        _ node: Node<State>, changes: [BoundChange], cut: Double, worker: inout Engine.Worker,
+        gate: inout WorkGate, scratch: inout WorkerScratch
+    ) async throws -> Expansion<State> {
         // Rule L5: first attempt, then the budget × 4, then cold from the root state.
         let parentState = node.attempt >= 2 ? rootState.state : (node.parentState?.state ?? rootState.state)
         let limit = node.attempt >= 1 ? nodeIterationLimit * 4 : nodeIterationLimit
@@ -151,8 +187,12 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
             iterationLimit: limit, gate: &gate)
 
         switch result.outcome {
-        case .infeasible, .cutoff:
+        case .infeasible:
             return Expansion(children: [], iterations: result.iterations)
+
+        case .cutoff:
+            // The engine stopped when the node's LP bound reached the cutoff it was given.
+            return closed(bound: cut, iterations: result.iterations)
 
         case .unbounded:
             await tree.addWarning("a node LP was unbounded although the root LP was not; the node was dropped")
@@ -175,7 +215,7 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
                     gainPerUnit: Swift.max(0, objective - node.bound) / Swift.max(branch.fraction, 1e-9))
             }
             if objective >= currentCutoff() {
-                return Expansion(children: [], iterations: result.iterations)
+                return closed(bound: objective, iterations: result.iterations)
             }
             var expansion = try await expand(
                 node: node, changes: changes, objective: objective, x: x, reducedCosts: reducedCosts,
@@ -185,7 +225,8 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
         }
     }
 
-    /// What follows an optimal node LP: an integral solution becomes the incumbent; otherwise
+    /// What follows an optimal node LP: a solution that is integral within the tolerance is
+    /// rounded and becomes the incumbent if `IncumbentRule` admits the rounded point; otherwise
     /// the heuristics run, a branching variable is chosen and two children are created.
     func expand(
         node: Node<State>, changes: [BoundChange], objective: Double, x: [Double], reducedCosts: [Double],
@@ -200,8 +241,26 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
         if fractional.isEmpty {
             var solution = x
             for column in lp.integerColumns { solution[Int(column)] = solution[Int(column)].rounded() }
-            await offer(objective: objective, x: solution, node: node.id, source: "lp")
-            return Expansion(children: [], iterations: 0)
+            let admitted = IncumbentRule.admits(solution, on: lp, feasibility: feasibility)
+            var subtreeBound = objective
+            if admitted {
+                // The incumbent's objective is that of the stored point; the LP's differs by
+                // what the rounding moved. The node is then closed by the ordinary cutoff test.
+                let pointObjective = lp.internalObjective(at: solution)
+                await offer(objective: pointObjective, x: solution, node: node.id, source: "lp")
+                // The subtree's bound is the LP's; when the rounding moved nothing, the LP point is
+                // the stored point and its objective is the number the incumbent carries.
+                if solution == x { subtreeBound = pointObjective }
+                if objective >= currentCutoff() { return closed(bound: subtreeBound, iterations: 0) }
+            }
+            // The rounding moved the point out of the feasible set, or the engine's point was
+            // never in it: the node is not solved. Branch on a column that is off its integer.
+            fractional = offIntegerColumns(of: x, in: changes)
+            if fractional.isEmpty {
+                // Nothing is off its integer: the LP point is the admitted point.
+                if admitted { return closed(bound: subtreeBound, iterations: 0) }
+                throw SearchFailure.unresolvedPoint(path: describe(changes))
+            }
         }
 
         if heuristics.rounding {
@@ -212,7 +271,7 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
                 node: node, changes: changes, x: x, state: state, worker: &worker, gate: &gate)
         }
         if objective >= currentCutoff() {
-            return Expansion(children: [], iterations: iterations)
+            return closed(bound: objective, iterations: iterations)
         }
 
         guard let decision = try await chooseBranch(
@@ -252,6 +311,22 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
             children = [child(up: true)]
         }
         return Expansion(children: children, iterations: iterations)
+    }
+
+    /// The integer columns of a node LP point that are off their integers by any amount and
+    /// can be branched on: with d = ⌊v⌋, both [lower, d] and [d + 1, upper] are nonempty, so
+    /// each child is a strictly smaller domain that excludes v.
+    func offIntegerColumns(of x: [Double], in changes: [BoundChange]) -> [(column: Int32, value: Double)] {
+        var result: [(column: Int32, value: Double)] = []
+        for column in lp.integerColumns {
+            let v = x[Int(column)]
+            let down = v.rounded(.down)
+            let fraction = v - down
+            guard fraction > 0, fraction < 1 else { continue }
+            let (lower, upper) = bounds(of: Int(column), in: changes)
+            if lower <= down && down + 1 <= upper { result.append((column, v)) }
+        }
+        return result
     }
 
     // MARK: - Bound bookkeeping
@@ -315,28 +390,17 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
 
     /// Offers a solution to the tree and reports it when it is a new incumbent.
     func offer(objective: Double, x: [Double], node: Int, source: String) async {
-        guard let events = await tree.offerIncumbent(
-            objective: objective, x: x, node: node, source: source, reportedObjective: flip * objective)
+        // The tree queued the event when it accepted the solution (`SearchTree.deliver`).
+        guard await tree.offerIncumbent(
+            objective: objective, x: x, node: node, source: source, reportedObjective: flip * objective) != nil
         else { return }
-        for event in events { await sink.emit(event) }
+        await tree.deliver(to: sink)
     }
 
-    /// Whether a point satisfies every column and row bound, in Double.
+    /// Whether a point may become an incumbent: `IncumbentRule`, on the problem as given, in
+    /// Double. The same rule decides for the node LP's rounded point in `expand`.
     func isFeasible(_ point: [Double]) -> Bool {
-        for j in 0..<lp.n {
-            let v = point[j]
-            if v < lp.xl[j] - feasibility * (1 + Swift.abs(lp.xl[j])) || v > lp.xu[j] + feasibility * (1 + Swift.abs(lp.xu[j])) {
-                return false
-            }
-        }
-        let activity = lp.a.multiply(point)
-        for i in 0..<lp.m {
-            let s = activity[i]
-            if s < lp.rl[i] - feasibility * (1 + Swift.abs(lp.rl[i])) || s > lp.ru[i] + feasibility * (1 + Swift.abs(lp.ru[i])) {
-                return false
-            }
-        }
-        return true
+        IncumbentRule.admits(point, on: lp, feasibility: feasibility)
     }
 
     // MARK: - Heuristics (§9.5)
@@ -583,18 +647,25 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
         if candidates.count >= 4 {
             extra = await budget.borrow(upTo: Swift.min(candidates.count, 8) - 1)
         }
-        if extra == 0 {
+        // Deterministic mode (rule C9): where a probe runs must not depend on the thread count.
+        // A node with four or more candidates is probed on private engines whatever the budget
+        // grants — with no free slot, in one child task while this task waits — so that every
+        // probe starts from a fresh factorization of the parent basis and this worker's
+        // engine keeps the node's.
+        let onPrivateEngines = tree.deterministic && candidates.count >= 4
+        if extra == 0 && !onPrivateEngines {
             var results: [(down: Double?, up: Double?)] = []
             results.reserveCapacity(candidates.count)
+            var used = 0
             for candidate in candidates {
-                let down = try await engine.probe(
+                let down = try await engine.countedProbe(
                     &worker, changes: childChanges(candidate, up: false), parent: state, iterationLimit: limit, gate: &gate)
-                let up = try await engine.probe(
+                let up = try await engine.countedProbe(
                     &worker, changes: childChanges(candidate, up: true), parent: state, iterationLimit: limit, gate: &gate)
-                results.append((down, up))
+                results.append((down.bound, up.bound))
+                used += down.iterations + up.iterations
             }
-            // Probe iterations are bounded by the cap; count the cap's worth at most.
-            return (results, candidates.count * 2 * limit / 4)
+            return (results, used)
         }
 
         let tasks = extra + 1
@@ -604,26 +675,26 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
             }
         }
         let search = self
-        let gathered: [(Int, Double?, Double?)]
+        let gathered: [(Int, ProbeResult, ProbeResult)]
         do {
-            gathered = try await withThrowingTaskGroup(of: [(Int, Double?, Double?)].self) { group in
+            gathered = try await withThrowingTaskGroup(of: [(Int, ProbeResult, ProbeResult)].self) { group in
                 for plan in plans {
                     group.addTask {
                         var own = search.engine.makeWorker(lp: search.lp, context: search.context)
                         var ownGate = WorkGate(deadline: search.deadline)
                         ownGate.stopFlag = search.tree.stopFlag
-                        var part: [(Int, Double?, Double?)] = []
+                        var part: [(Int, ProbeResult, ProbeResult)] = []
                         for item in plan {
-                            let down = try await search.engine.probe(
+                            let down = try await search.engine.countedProbe(
                                 &own, changes: item.down, parent: state, iterationLimit: limit, gate: &ownGate)
-                            let up = try await search.engine.probe(
+                            let up = try await search.engine.countedProbe(
                                 &own, changes: item.up, parent: state, iterationLimit: limit, gate: &ownGate)
                             part.append((item.index, down, up))
                         }
                         return part
                     }
                 }
-                var all: [(Int, Double?, Double?)] = []
+                var all: [(Int, ProbeResult, ProbeResult)] = []
                 for try await part in group { all.append(contentsOf: part) }
                 return all
             }
@@ -633,7 +704,11 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
         }
         await budget.giveBack(extra)
         var results = [(down: Double?, up: Double?)](repeating: (nil, nil), count: candidates.count)
-        for (index, down, up) in gathered { results[index] = (down, up) }
-        return (results, candidates.count * 2 * limit / 4)
+        var used = 0
+        for (index, down, up) in gathered {
+            results[index] = (down.bound, up.bound)
+            used += down.iterations + up.iterations
+        }
+        return (results, used)
     }
 }

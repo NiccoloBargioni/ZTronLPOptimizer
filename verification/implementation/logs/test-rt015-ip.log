@@ -1,0 +1,205 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite InteriorIllConditionedTests started.
+◇ Suite StoppedCrossoverRecordTests started.
+◇ Suite StoppedCrossoverTests started.
+◇ Suite InteriorPointCheckTests started.
+◇ Suite PostsolvedCrossoverBasisTests started.
+◇ Suite InteriorPointVerdictSourceTests started.
+◇ Suite BadlyScaledWithoutCrossoverTests started.
+◇ Suite InfeasibleModelTests started.
+◇ Suite NonConvergenceTests started.
+◇ Suite BadlyScaledTests started.
+◇ Suite UnexplainedViolationTests started.
+◇ Suite NonConvergenceVerdictTests started.
+◇ Suite LargeMagnitudeTests started.
+◇ Suite NetlibInteriorPointTests started.
+◇ Suite InteriorPointStopTests started.
+◇ Suite InteriorPointTests started.
+◇ Suite StalledVerdictTests started.
+◇ Suite InteriorObjectiveTests started.
+◇ Suite InteriorFeasibilityTests started.
+◇ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() started.
+◇ Test aFeasibleStopRecordIsAnsweredAsNoSolutionWithTheSameReason() started.
+◇ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() started.
+◇ Test aFeasiblePointThatIsNotOptimalIsRefusedByItsGap() started.
+◇ Test theIterationLimitIsALimitWithEitherSetting() started.
+◇ Test everyOtherRecordIsAnsweredAsItIs() started.
+◇ Test theOptimumWithItsDualsIsAccepted() started.
+◇ Test aResidualAboveTheCeilingIsNotBlamedOnTheModel() started.
+◇ Test presolveDecidesWithoutACertificate() started.
+◇ Test aDualThatPushesOnAMissingBoundIsRefused() started.
+◇ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() started.
+◇ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() started.
+◇ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() started.
+◇ Test theSameDualsProveLessInsideALargerBox() started.
+◇ Test thePlantedOptimaAreTheReportedOnes() started.
+◇ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() started.
+◇ Test everyCaseIsInfeasibleByItsCertificate() started.
+◇ Test theModelsAreFeasible() started.
+◇ Test whatConvergesOrStallsIsUntouched() started.
+◇ Test aWellScaledInstanceIsUntouched() started.
+◇ Test theSimplexFinishesWhatTheIterationCouldNot() started.
+◇ Test theToleranceIsTheStrategysOwn() started.
+◇ Test theFeasibleTwinsAreSolvedAsBefore() started.
+◇ Test aFeasiblePointHasNone() started.
+◇ Test theDefaultFinishesWithTheSimplex() started.
+◇ Test aViolatedBoundOrRowIsReportedWithItsSize() started.
+◇ Test whatIsNotANumberOrDoesNotFitIsAViolation() started.
+◇ Test halfAUnitIsNotExplainedByRightHandSidesOfAHundredMillion() started.
+◇ Test anInfeasibleModelIsProvenInfeasible() started.
+◇ Test aLargeRowDoesNotHideAViolationInASmallOne() started.
+◇ Test ordinaryMagnitudesAreUntouched() started.
+◇ Test withoutCrossoverNothingIsClaimed() started.
+◇ Test convergesWithinFortyIterations(_:) started.
+◇ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() started.
+◇ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() started.
+◇ Test crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test anUnboundedModelGetsARay() started.
+◇ Test theDefaultReachesTheOptimum() started.
+◇ Test theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test eventsReportEveryIterationAndFinishOnce() started.
+◇ Test noMemberOfTheFamilyIsCalledInfeasible() started.
+◇ Test cancellationAndTimeLimitAreResults() started.
+◇ Test everyInstanceHasTheSolutionOne() started.
+◇ Test sparsePathAgreesWithTheSimplex() started.
+◇ Test theReportedInstanceIsSolved() started.
+◇ Test freeColumnsRangesAndUpperBounds() started.
+◇ Test textbookProblemWithDualsAndBounds() started.
+◇ Test aWellConditionedMemberConvergesAsBefore() started.
+◇ Test iterationCapIsAResult() started.
+◇ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() started.
+◇ Test constructedOptima() started.
+◇ Test aLargeBoxDoesNotChangeTheReportedOptimum() started.
+◇ Test denseColumnsAreDetectedAndWarnedAbout() started.
+◇ Test crossoverLeavesAnOptimalBasisOnADegenerateFace() started.
+◇ Test choleskyFailuresFallBackToLDLT() started.
+◇ Test anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test infeasibleAndUnboundedAreReportedWithoutLooping() started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+━ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() recorded a known issue at InteriorPointStopTests.swift:67:13: Expectation failed: !stopped.warnings.contains { $0.contains("30%") }
+↳ A6-02: scaling and the worker's set-up run after the limit has passed
+↳ !stopped.warnings.contains { $0.contains("30%") } → <not evaluated>
+↳   stopped.warnings.contains { $0.contains("30%") } → <not evaluated>
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument dense → true to theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument dense → false to theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument dense → true to aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+✔ Test aFeasibleStopRecordIsAnsweredAsNoSolutionWithTheSameReason() passed after 0.057 seconds.
+◇ Test case passing 1 argument dense → false to aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+✔ Test aFeasiblePointThatIsNotOptimalIsRefusedByItsGap() passed after 0.067 seconds.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+✔ Test everyOtherRecordIsAnsweredAsItIs() passed after 0.089 seconds.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+✔ Test presolveDecidesWithoutACertificate() passed after 0.094 seconds.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+✔ Test theOptimumWithItsDualsIsAccepted() passed after 0.101 seconds.
+✔ Test aDualThatPushesOnAMissingBoundIsRefused() passed after 0.101 seconds.
+✔ Test theSameDualsProveLessInsideALargerBox() passed after 0.109 seconds.
+✔ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() passed after 0.113 seconds.
+✔ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() passed after 0.141 seconds.
+✔ Test everyCaseIsInfeasibleByItsCertificate() passed after 0.140 seconds.
+✔ Test theIterationLimitIsALimitWithEitherSetting() passed after 0.141 seconds.
+✔ Test theModelsAreFeasible() passed after 0.146 seconds.
+✔ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() passed after 0.147 seconds.
+✔ Test whatConvergesOrStallsIsUntouched() passed after 0.149 seconds.
+✔ Test theToleranceIsTheStrategysOwn() passed after 0.149 seconds.
+✔ Test thePlantedOptimaAreTheReportedOnes() passed after 0.154 seconds.
+✔ Test aFeasiblePointHasNone() passed after 0.154 seconds.
+✔ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() passed after 0.154 seconds.
+✔ Test aViolatedBoundOrRowIsReportedWithItsSize() passed after 0.154 seconds.
+✔ Test whatIsNotANumberOrDoesNotFitIsAViolation() passed after 0.165 seconds.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+✔ Test halfAUnitIsNotExplainedByRightHandSidesOfAHundredMillion() passed after 0.221 seconds.
+✔ Test aLargeRowDoesNotHideAViolationInASmallOne() passed after 0.221 seconds.
+✔ Test anInfeasibleModelIsProvenInfeasible() passed after 0.221 seconds.
+✔ Test theFeasibleTwinsAreSolvedAsBefore() passed after 0.221 seconds.
+✔ Test withoutCrossoverNothingIsClaimed() passed after 0.221 seconds.
+✔ Test ordinaryMagnitudesAreUntouched() passed after 0.221 seconds.
+✔ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() passed after 0.221 seconds.
+━ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() passed after 0.221 seconds with 1 known issue.
+✔ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() passed after 0.221 seconds.
+✔ Test anUnboundedModelGetsARay() passed after 0.221 seconds.
+✔ Test theDefaultReachesTheOptimum() passed after 0.221 seconds.
+✔ Test everyInstanceHasTheSolutionOne() passed after 0.219 seconds.
+✔ Test freeColumnsRangesAndUpperBounds() passed after 0.220 seconds.
+✔ Test textbookProblemWithDualsAndBounds() passed after 0.220 seconds.
+✔ Test theReportedInstanceIsSolved() passed after 0.221 seconds.
+✔ Test aWellConditionedMemberConvergesAsBefore() passed after 0.220 seconds.
+✔ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() passed after 0.220 seconds.
+✔ Test denseColumnsAreDetectedAndWarnedAbout() passed after 0.212 seconds.
+✔ Test aLargeBoxDoesNotChangeTheReportedOptimum() passed after 0.213 seconds.
+✔ Suite StoppedCrossoverRecordTests passed after 0.267 seconds.
+✔ Suite InteriorPointCheckTests passed after 0.270 seconds.
+✔ Suite InteriorPointVerdictSourceTests passed after 0.282 seconds.
+✔ Suite InfeasibleModelTests passed after 0.288 seconds.
+✔ Suite PostsolvedCrossoverBasisTests passed after 0.293 seconds.
+✔ Test infeasibleAndUnboundedAreReportedWithoutLooping() passed after 0.279 seconds.
+✔ Suite UnexplainedViolationTests passed after 0.295 seconds.
+✔ Suite NonConvergenceVerdictTests passed after 0.319 seconds.
+✔ Suite LargeMagnitudeTests passed after 0.319 seconds.
+✔ Suite InteriorIllConditionedTests passed after 0.319 seconds.
+✔ Test theSimplexFinishesWhatTheIterationCouldNot() passed after 0.319 seconds.
+✔ Test eventsReportEveryIterationAndFinishOnce() passed after 0.318 seconds.
+✔ Suite InteriorObjectiveTests passed after 0.319 seconds.
+✔ Test crossoverLeavesAnOptimalBasisOnADegenerateFace() passed after 0.308 seconds.
+✔ Suite NonConvergenceTests passed after 0.397 seconds.
+✔ Test aWellScaledInstanceIsUntouched() passed after 0.538 seconds.
+✔ Test iterationCapIsAResult() passed after 0.610 seconds.
+✔ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) with 2 test cases passed after 0.933 seconds.
+✔ Test convergesWithinFortyIterations(_:) with 13 test cases passed after 1.285 seconds.
+✔ Test anOptimalInteriorPointSatisfiesTheModel(_:) with 13 test cases passed after 1.281 seconds.
+✔ Suite InteriorFeasibilityTests passed after 1.305 seconds.
+✔ Test cancellationAndTimeLimitAreResults() passed after 1.813 seconds.
+✔ Test aResidualAboveTheCeilingIsNotBlamedOnTheModel() passed after 2.103 seconds.
+✔ Suite BadlyScaledWithoutCrossoverTests passed after 2.107 seconds.
+✔ Test theDefaultFinishesWithTheSimplex() passed after 2.114 seconds.
+✔ Suite BadlyScaledTests passed after 2.115 seconds.
+✔ Test theGateIsAskedInsideEveryIteration(_:) with 2 test cases passed after 2.255 seconds.
+━ Suite InteriorPointStopTests passed after 2.255 seconds with 1 known issue.
+✔ Test constructedOptima() passed after 2.330 seconds.
+✔ Test choleskyFailuresFallBackToLDLT() passed after 2.450 seconds.
+✔ Test noMemberOfTheFamilyIsCalledInfeasible() passed after 4.801 seconds.
+✔ Suite StalledVerdictTests passed after 4.802 seconds.
+✔ Test sparsePathAgreesWithTheSimplex() passed after 4.868 seconds.
+✔ Suite InteriorPointTests passed after 4.870 seconds.
+✔ Test crossoverLiteReachesAVertexCheaply(_:) with 13 test cases passed after 5.865 seconds.
+✔ Suite NetlibInteriorPointTests passed after 5.865 seconds.
+✔ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() passed after 12.147 seconds.
+✔ Suite StoppedCrossoverTests passed after 12.147 seconds.
+━ Test run with 58 tests in 19 suites passed after 12.147 seconds with 1 known issue.

@@ -38,8 +38,8 @@ private func denseLP(
             "\(instance.name): \(objective) vs \(instance.optimalObjective)")
         #expect(analysis.primalResidual <= 1e-8 && analysis.dualResidual <= 1e-8)
         #expect(analysis.crossover == nil && analysis.finalBasis == nil)
-        let violation = lp.maxViolation(at: try #require(analysis.primal))
-        #expect(violation.bounds <= 1e-5 * (1 + abs(objective)) && violation.rows <= 1e-5 * (1 + abs(objective)))
+        // That the point satisfies the rows and bounds of the model as read, to the
+        // feasibility tolerance, is `InteriorFeasibilityTests`' question (finding A3-05).
     }
 
     @Test(arguments: ReferenceValues.netlib)
@@ -165,11 +165,16 @@ private func denseLP(
     @Test func infeasibleAndUnboundedAreReportedWithoutLooping() async throws {
         let infeasible = denseLP(c: [1, 1], rows: [[1, 1], [1, 1]], rl: [-inf, 3], ru: [1, inf])
         let first = try await InteriorPoint(presolve: false).solve(infeasible)
-        #expect(first.status == .infeasibleOrUnbounded || first.status == .noSolution(stoppedBy: .iterationLimit) || first.status == .infeasible)
-        #expect(first.iterations <= 200)
+        // The iterations notice that they do not converge, well before the cap, and the
+        // simplex decides (IP-03). The cap is not a verdict and is not accepted here.
+        let cap = InteriorPoint().maxIterations
+        #expect(first.status == .infeasible, "\(first.status)")
+        #expect(first.iterations < cap, "\(first.iterations) iterations")
         let unbounded = denseLP(c: [-1, -1], rows: [[1, -1], [-1, 1]], rl: [-inf, -inf], ru: [1, 2])
         let second = try await InteriorPoint(presolve: false).solve(unbounded)
-        #expect(second.status == .infeasibleOrUnbounded || second.status == .noSolution(stoppedBy: .iterationLimit))
+        // With crossover-lite the simplex decides a run that did not converge (IP-03).
+        #expect(second.status == .unbounded, "\(second.status)")
+        #expect(second.iterations < cap, "\(second.iterations) iterations")
         #expect(!second.status.hasSolution)
     }
 

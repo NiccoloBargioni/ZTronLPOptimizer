@@ -1,0 +1,104 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ScaledFloorTests started.
+◇ Suite BoundConversionTests started.
+◇ Test integersStayAndFractionsRoundInward() started.
+◇ Test rowSidesOfLargeMagnitudeAreExact() started.
+◇ Test smallBoundsAndSidesRoundAsBefore() started.
+◇ Test anOptimumLiesInsideLargeColumnBounds() started.
+◇ Test sidesBeyondTwoToThe53() started.
+◇ Test anOptimumSatisfiesLargeRowSides() started.
+◇ Test columnBoundsOfLargeMagnitudeAreExact() started.
+✔ Test sidesBeyondTwoToThe53() passed after 0.001 seconds.
+✔ Test integersStayAndFractionsRoundInward() passed after 0.001 seconds.
+✔ Suite ScaledFloorTests passed after 0.001 seconds.
+✔ Test smallBoundsAndSidesRoundAsBefore() passed after 0.001 seconds.
+━ Test columnBoundsOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:51:9: Expectation failed: model.lower == [4_503_599_627_370_497, 1_125_899_906_842_627, -4_503_599_627_370_506]
+↳ A5-01, B5-01: column bounds from 2^50 on are widened by the 4-ulp snap
+↳ model.lower == [4_503_599_627_370_497, 1_125_899_906_842_627, -4_503_599_627_370_506] → false
+↳   model.lower → [4503599627370493, 1125899906842626, -4503599627370510]
+↳   [4_503_599_627_370_497, 1_125_899_906_842_627, -4_503_599_627_370_506] → [4503599627370497, 1125899906842627, -4503599627370506]
+━ Test rowSidesOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:57:9: Expectation failed: upper.linRHS == [4_503_599_627_370_497]
+↳ A5-01, B5-01: row sides from 2^50 on are widened by the 4-ulp snap
+↳ upper.linRHS == [4_503_599_627_370_497] → false
+↳   upper.linRHS → [4503599627370501]
+↳   [4_503_599_627_370_497] → [4503599627370497]
+━ Test columnBoundsOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:52:9: Expectation failed: model.upper == [4_503_599_627_370_506, 1_125_899_906_842_632, -4_503_599_627_370_497]
+↳ A5-01, B5-01: column bounds from 2^50 on are widened by the 4-ulp snap
+↳ model.upper == [4_503_599_627_370_506, 1_125_899_906_842_632, -4_503_599_627_370_497] → false
+↳   model.upper → [4503599627370510, 1125899906842633, -4503599627370493]
+↳   [4_503_599_627_370_506, 1_125_899_906_842_632, -4_503_599_627_370_497] → [4503599627370506, 1125899906842632, -4503599627370497]
+━ Test columnBoundsOfLargeMagnitudeAreExact() passed after 0.001 seconds with 2 known issues.
+━ Test rowSidesOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:60:9: Expectation failed: equality.linRHS == [4_503_599_627_370_497, -4_503_599_627_370_497]
+↳ A5-01, B5-01: row sides from 2^50 on are widened by the 4-ulp snap
+↳ equality.linRHS == [4_503_599_627_370_497, -4_503_599_627_370_497] → false
+↳   equality.linRHS → [4503599627370501, -4503599627370493]
+↳   [4_503_599_627_370_497, -4_503_599_627_370_497] → [4503599627370497, -4503599627370497]
+━ Test rowSidesOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:63:9: Expectation failed: divided.linRHS == [899_999]
+↳ A5-01, B5-01: row sides from 2^50 on are widened by the 4-ulp snap
+↳ divided.linRHS == [899_999] → false
+↳   divided.linRHS → [900000]
+↳   [899_999] → [899999]
+━ Test rowSidesOfLargeMagnitudeAreExact() passed after 0.001 seconds with 3 known issues.
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:70:13: Expectation failed: low.primal == [lower]
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ low.primal == [lower] → false
+↳   low.primal → [4503599627370493.0]
+↳     some → [4503599627370493.0]
+↳   [lower] → [4503599627370497.0]
+↳     some → [4503599627370497.0]
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:71:13: Expectation failed: low.objectiveValue == lower
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ low.objectiveValue == lower → false
+↳   low.objectiveValue → 4503599627370493.0
+↳     some → 4503599627370493.0
+↳   lower → 4503599627370497.0
+━ Test anOptimumSatisfiesLargeRowSides() recorded a known issue at BoundConversionTests.swift:85:13: Expectation failed: analysis.primal == [p52 + 1, 0]
+↳ A5-01 D14c: .optimal at a point that violates the row
+↳ analysis.primal == [p52 + 1, 0] → false
+↳   analysis.primal → [4503599627370493.0, 0.0]
+↳     some → [4503599627370493.0, 0.0]
+↳   [p52 + 1, 0] → [4503599627370497.0, 0.0]
+↳     some → [4503599627370497.0, 0.0]
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:74:13: Expectation failed: high.primal == [upper]
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ high.primal == [upper] → false
+↳   high.primal → [4503599627370493.0]
+↳     some → [4503599627370493.0]
+↳   [upper] → [4503599627370506.0]
+↳     some → [4503599627370506.0]
+━ Test anOptimumSatisfiesLargeRowSides() recorded a known issue at BoundConversionTests.swift:85:13: Expectation failed: analysis.primal == [p52 + 1, 0]
+↳ A5-01 D14c: .optimal at a point that violates the row
+↳ analysis.primal == [p52 + 1, 0] → false
+↳   analysis.primal → [4503599627370493.0, 0.0]
+↳     some → [4503599627370493.0, 0.0]
+↳   [p52 + 1, 0] → [4503599627370497.0, 0.0]
+↳     some → [4503599627370497.0, 0.0]
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:70:13: Expectation failed: low.primal == [lower]
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ low.primal == [lower] → false
+↳   low.primal → [1125899906842626.0]
+↳     some → [1125899906842626.0]
+↳   [lower] → [1125899906842627.0]
+↳     some → [1125899906842627.0]
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:71:13: Expectation failed: low.objectiveValue == lower
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ low.objectiveValue == lower → false
+↳   low.objectiveValue → 1125899906842626.0
+↳     some → 1125899906842626.0
+↳   lower → 1125899906842627.0
+━ Test anOptimumSatisfiesLargeRowSides() recorded a known issue at BoundConversionTests.swift:90:9: Expectation failed: try await CPSAT(deterministic: true).solve(capped).primal == [p50 + 5]
+↳ A5-01 D14c: .optimal at a point that violates the row
+↳ try await CPSAT(deterministic: true).solve(capped).primal == [p50 + 5] → <not evaluated>
+━ Test anOptimumSatisfiesLargeRowSides() passed after 0.001 seconds with 3 known issues.
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:74:13: Expectation failed: high.primal == [upper]
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ high.primal == [upper] → false
+↳   high.primal → [1125899906842626.0]
+↳     some → [1125899906842626.0]
+↳   [upper] → [1125899906842632.0]
+↳     some → [1125899906842632.0]
+━ Test anOptimumLiesInsideLargeColumnBounds() passed after 0.001 seconds with 6 known issues.
+━ Suite BoundConversionTests passed after 0.001 seconds with 14 known issues.
+━ Test run with 7 tests in 2 suites passed after 0.001 seconds with 14 known issues.

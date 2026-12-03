@@ -1,0 +1,552 @@
+{
+ "B1-01": {
+  "title": "Presolve integer-bound rounding moves integral bounds outward by about 1e-9*|b| per pass once |b| >= \\~1e9; BranchAndBound and Automatic return .optimal points outside the bounds",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "B1-02": {
+  "title": "Geometric scaling, the default, makes Simplex(), Simplex(.primal) and Automatic() return .optimal at a non-optimal vertex with no warning when one row mixes coefficients >= 1e16 apart",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "B1-03": {
+  "title": "Crossed bounds (rl > ru from the LP reader, xl > xu in a CompiledLP) are solved to .optimal at infeasible points, even after presolve has proven infeasibility",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "A1-01": {
+  "title": "MPS and LP readers accept non-finite and out-of-range numbers; the engines then return success statuses with wrong answers",
+  "severity": "high",
+  "label": "pending"
+ },
+ "A1-02": {
+  "title": "Presolve.expandBasis returns an optimal-status basis that is dual infeasible and disagrees with the returned duals",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A1-03": {
+  "title": "CompiledLP.maxViolation(at:) reports zero violation for a point that contains NaN",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A1-04": {
+  "title": "An infeasible or tolerance-level conflicting one-variable constraint makes compile and solve throw invalidModel instead of returning .infeasible",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B1-04": {
+  "title": "MPS and LP readers accept NaN and infinities where no LP can have them; every engine then reports .optimal with a NaN or infinite objective, x = +-inf, or a row silently ignored",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B1-05": {
+  "title": "LP writer name-collision handling produces duplicate row and range-column names, so the file read back is a different LP (optimum 4 becomes 6)",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B1-06": {
+  "title": "Readers silently accept structurally malformed files: RANGES before RHS drops the ranges, MPS without ENDATA or truncated mid-COLUMNS loads as a smaller model, and a second LP objective is summed into the first",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B1-07": {
+  "title": "Solution.dual(ofConstraintNamed:) gives each lowered singleton constraint the whole reduced cost when several imply the same active bound, so the reported duals are not a dual solution",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B1-08": {
+  "title": "Contradictory one-variable constraints make compile() throw invalidModel instead of the model solving to .infeasible; the outcome depends on lowerSingletonConstraints",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A1-05": {
+  "title": "Solution.dual(ofConstraintNamed:) double counts when two named one-variable constraints imply the same bound",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A1-06": {
+  "title": "The free-format MPS round trip is not bit-exact for range rows",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A1-07": {
+  "title": "The MPS writer produces a file its own reader rejects when a constraint is named \"\"",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A1-08": {
+  "title": "LP export drops columns that have no cost, no row and default bounds, and renumbers columns; README describes only the Rg column",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A1-09": {
+  "title": ".unbounded Simplex results carry an objectiveValue although hasSolution is false",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A1-10": {
+  "title": "The LP writer can emit duplicate row labels, and the LP reader accepts duplicate row names",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B1-09": {
+  "title": "Free MPS write-then-read is not exact for range rows (49 of 3000 random models), contrary to the 'read(write(lp)) == lp' and 'bit-for-bit' claims; the round-trip tests use only representable pairs",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B1-10": {
+  "title": "CompiledLP.maxViolation(at:) ignores NaN: an all-NaN point, or NaN row bounds, report (0, 0)",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A2-01": {
+  "title": "Crossed bounds (xl > xu or rl > ru) are reported .optimal at an infeasible point, even after presolve has diagnosed infeasibility",
+  "severity": "critical",
+  "label": "confirmed 2/2"
+ },
+ "A2-02": {
+  "title": "Primal simplex declares a feasible LP with condition number 1.5e9 infeasible, without a warning and with a dual ray that does not certify",
+  "severity": "critical",
+  "label": "confirmed 2/2"
+ },
+ "B2-01": {
+  "title": "Refinement pass swaps the optimal basis for the all-slack basis (sparse QR) and reports that starting point as .optimal, infeasible by 3.4e7",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "B2-02": {
+  "title": "False .infeasible on feasible LPs, with a dualRay that certifies nothing (on Klee-Minty order 14, x = 0 is feasible)",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "A2-03": {
+  "title": "After a failed refinement pass, .optimal stands although the refactorized vertex violates feasibility by up to 8e3; the same badly scaled inputs also get false .infeasible verdicts",
+  "severity": "medium",
+  "label": "confirmed 1/1, escalated"
+ },
+ "A2-04": {
+  "title": "'Beyond a condition number of about 1e11 only the objective can be trusted' holds only for the Hilbert family's objective",
+  "severity": "medium",
+  "label": "confirmed 1/1"
+ },
+ "B2-03": {
+  "title": "Dual simplex stalls until the 50,000-pivot cap on a feasible 36x78 LP; .onStall never fires because its trigger measures primal degeneracy",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A2-05": {
+  "title": "README 5 ill-conditioned table under-counts the warned answers at orders 4 and 5",
+  "severity": "low",
+  "label": "confirmed 1/1"
+ },
+ "A2-06": {
+  "title": "SparseQRBasis doc comment says it is chosen when the basis density is below 2%; no code does that",
+  "severity": "low",
+  "label": "confirmed 1/1"
+ },
+ "A2-07": {
+  "title": "No simplex test checks returned duals or reduced costs beyond one textbook LP, and no test covers crossed bounds",
+  "severity": "low",
+  "label": "refuted 1/1"
+ },
+ "B2-04": {
+  "title": "SparseQRBasis doc comment describes a density rule for choosing it that no code applies",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A3-01": {
+  "title": "InteriorPoint returns .optimal on an infeasible LP (violation 0.5) and overrides its own crossover's .infeasible verdict",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "A3-02": {
+  "title": "Default InteriorPoint() answers .infeasible on feasible bounded LPs at condition 1e8..1e10, with a dual ray that is not a Farkas certificate",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "B3-01": {
+  "title": "InteriorPoint() reports .optimal on an infeasible LP and discards crossover's own .infeasible verdict",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "B3-02": {
+  "title": "InteriorPoint(crossover: .none) reports .optimal with a grossly wrong objective (up to \\~290x) when finite variable bounds are large",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "A3-03": {
+  "title": ".infeasibleOrUnbounded on feasible bounded ill-conditioned LPs (the defect-8 answer class, documented as fixed) when the absolute mu gate fires",
+  "severity": "high",
+  "label": "pending"
+ },
+ "B3-03": {
+  "title": "Feasible bounded LPs with large solution, dual or bound magnitudes get .infeasibleOrUnbounded at iteration 0 in every IPM configuration, including the default",
+  "severity": "high",
+  "label": "pending"
+ },
+ "A3-04": {
+  "title": "InteriorPoint returns .feasible(stoppedBy: .timeLimit) when a limit lands in the stalled path's crossover",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A3-05": {
+  "title": "InteriorPoint(crossover: .none) .optimal points violate rows by up to 2.6e-5 while reporting primalResidual 3.9e-12",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A3-06": {
+  "title": "Defect 10 described wrongly: InteriorPoint(crossover: .none) also returns .optimal far from the unique optimum at condition \\~1e6, with no warning",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A3-07": {
+  "title": "Presolved final bases (IPM crossover and simplex) are not optimal when a singleton row pins a column at its own bound",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A3-08": {
+  "title": "The interior-point tests cannot catch A3-01, A3-02, A3-03, A3-05 or A3-06",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B3-04": {
+  "title": "The 1e-4 stall ceiling makes the default InteriorPoint() answer .infeasibleOrUnbounded for feasible bounded badly scaled LPs instead of letting the simplex finish",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B3-05": {
+  "title": "Presolve basis expansion returns a non-optimal basis (a basic column with nonzero reduced cost) after a singleton row",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A3-09": {
+  "title": "Defect 7 understates: the interior point itself never returns .infeasible or .unbounded",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A3-10": {
+  "title": "README 5 'Answers with a warning' column omits the dense-column warning every InteriorPoint() answer carries from order 4",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B3-06": {
+  "title": "InteriorPoint() returns .feasible(stoppedBy: .timeLimit) when the time limit fires in the simplex that finishes a stall",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B3-07": {
+  "title": "README defect 7 understates how often the interior point leaves infeasible versus unbounded undecided: on its own it never decides",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A4-01": {
+  "title": "An LP-integral node solution is rounded and accepted as incumbent without re-checking feasibility or recomputing the objective: big-M model reported optimal at an infeasible point, objective off by a factor of 200",
+  "severity": "critical",
+  "label": "confirmed 2/2"
+ },
+ "A4-02": {
+  "title": "Heuristic incumbents are accepted by a feasibility test relative to the row bound (1e-7*(1+|bound|)): integer-data knapsack reported optimal at 10,000,000 when the optimum is 9,999,999",
+  "severity": "critical",
+  "label": "confirmed 2/2"
+ },
+ "A4-03": {
+  "title": "objectiveStep counts an integer column's cost of magnitude &lt;= 1e-9 as an integral 0, so pruning by a whole objective step discards better solutions: reported optimal 1, true optimum 0.75",
+  "severity": "critical",
+  "label": "confirmed 2/2"
+ },
+ "B4-01": {
+  "title": "Rounded near-integral LP solution becomes the incumbent without a feasibility check: .optimal at an infeasible point",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "B4-02": {
+  "title": "Incumbent keeps the inflated LP objective, so the objective-step cutoff prunes the true optimum: .optimal a full unit below it, even with Gap(0,0)",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "A4-04": {
+  "title": "A search that completes after pruning by the gap reports bound = incumbent and gap = 0: with Gap(relative: 0.05) a 3% suboptimal incumbent is reported with gap 0; with the default gap, 35 of 60 runs report a bound past the true optimum",
+  "severity": "high",
+  "label": "confirmed 2/2"
+ },
+ "A4-05": {
+  "title": "A time limit or cancellation that lands while the root is being expanded loses the root node: .feasible(timeLimit) reported with bound = incumbent and gap 0 when the incumbent is 14% below the optimum",
+  "severity": "high",
+  "label": "confirmed 2/2"
+ },
+ "B4-03": {
+  "title": "With objective step 0, the reported 'proven' bound lies below the true optimum and gap reads 0 (slack-pruned nodes never reach prunedBound; .complete overwrites the bound)",
+  "severity": "high",
+  "label": "pending"
+ },
+ "B4-04": {
+  "title": "Rounding and diving incumbents pass an unscaled 1e-7*(1+|rhs|) feasibility test: .optimal above the solver's own LP relaxation on badly scaled rows",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B4-05": {
+  "title": "aLooseGapStopsEarlyAndReportsIt cannot detect invalid bounds: its instance has integral costs, so the slack-cutoff path never runs",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A4-06": {
+  "title": "deterministic: true results depend on SolveContext.threads: threads 1 and threads >= 2 give different LP-iteration counts and, on one instance, a different event sequence and incumbent history",
+  "severity": "low",
+  "label": "confirmed 1/1"
+ },
+ "A4-07": {
+  "title": "BranchAndBoundAnalysis.lpIterations, published as 'LP pivots' in README §5, adds a fixed estimate of 25 pivots per strong-branched candidate instead of the probes' real pivots",
+  "severity": "low",
+  "label": "confirmed 1/1"
+ },
+ "A4-08": {
+  "title": "Test memoryBudgetDegradesThenStops cannot fail if the memory budget is ignored, and no test checks the 'degrades' step",
+  "severity": "low",
+  "label": "confirmed 1/1"
+ },
+ "A4-09": {
+  "title": ".boundImproved events of a parallel search can arrive out of order (a later event reports a weaker bound)",
+  "severity": "low",
+  "label": "confirmed 1/1"
+ },
+ "B4-06": {
+  "title": "deterministic: true gives a different search with threads = 1 than with threads >= 2",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B4-07": {
+  "title": "The SolutionAnalysis.bound doc says it 'equals objectiveValue when optimal', which is false for a MILP that is optimal by gap",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B4-08": {
+  "title": "A nodeLimit equal to the node count of the complete search reports .feasible(nodeLimit) although the search proved optimality",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B4-09": {
+  "title": "lpIterations counts each strong-branching probe as a fixed share of the probe cap rather than the pivots it took; the README §5 'LP pivots' columns inherit the synthetic count",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A4-10": {
+  "title": "Every unbounded relaxation is answered .infeasibleOrUnbounded, even for an evidently unbounded integer model; the status's doc comment attributes it to the interior point only",
+  "severity": "info",
+  "label": "n/a"
+ },
+ "A5-01": {
+  "title": "In-domain data of magnitude >= 2^49 is silently rounded by a 4-ulp snap tolerance: infeasible points and wrong optima labelled .optimal",
+  "severity": "critical",
+  "label": "confirmed 1/2"
+ },
+ "B5-01": {
+  "title": "Integer bounds and row bounds of magnitude >= 2^50 are widened by 1 to 4 units; CP-SAT returns .optimal at a point that violates them",
+  "severity": "critical",
+  "label": "confirmed 1/2"
+ },
+ "B5-02": {
+  "title": "Coefficients that no power of 10 up to 1e6 makes integral (or whose scaling passes 2^53) are silently rounded instead of rejected: false optimum, or SolverError.internalInconsistency",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "B5-03": {
+  "title": "With decimal costs and |objective| &lt; 1, CP-SAT stops up to 1e-4 (absolute) from the bound and reports .optimal: answers 2% to 50x off, where its API doc promises an exact proof",
+  "severity": "high",
+  "label": "pending"
+ },
+ "B5-04": {
+  "title": "Root propagation of two parallel rows over a wide domain runs about 1.7*U bound changes inside one propagate() call: time limit, cancellation and memory budget are ignored and RSS grows past 10 GB",
+  "severity": "high",
+  "label": "pending"
+ },
+ "A5-02": {
+  "title": "A coefficient that no power of 10 up to 1e6 makes integral (1e-10) is zeroed instead of rejected, and the solve ends in SolverError.internalInconsistency",
+  "severity": "medium",
+  "label": "confirmed 1/1, escalated"
+ },
+ "A5-03": {
+  "title": "Tests named for large-data handling and inward rounding never reach the magnitudes where A5-01 fails",
+  "severity": "medium",
+  "label": "confirmed 1/1"
+ },
+ "A5-04": {
+  "title": "winningWorker of a parallel feasibility solve can name a worker whose solution was not the one returned",
+  "severity": "low",
+  "label": "confirmed 1/1"
+ },
+ "A5-05": {
+  "title": "bound differs from objectiveValue on .optimal results, contrary to two doc comments",
+  "severity": "low",
+  "label": "confirmed 1/1"
+ },
+ "B5-05": {
+  "title": "Bounds of magnitude 2^53-4 to 2^53-1 are rejected although README rejects only magnitudes of 2^53 or more",
+  "severity": "low",
+  "label": "confirmed 1/1"
+ },
+ "B5-06": {
+  "title": "SATLIB corpus tests are disabled, not reported as a known issue, when the corpus is missing",
+  "severity": "low",
+  "label": "confirmed 1/1"
+ },
+ "A6-01": {
+  "title": "BranchAndBound stopped during the root's expansion reports bound = incumbent and gap 0 (false optimality certificate)",
+  "severity": "critical",
+  "label": "pending"
+ },
+ "A6-02": {
+  "title": "Cancellation and time limits wait for uninterruptible interior-point factorizations and presolve/scaling: latency grows with problem size",
+  "severity": "high",
+  "label": "pending"
+ },
+ "A6-03": {
+  "title": "Conditioned runs the full conditioning analysis after a cancelled or timed-out inner solve",
+  "severity": "high",
+  "label": "pending"
+ },
+ "B6-01": {
+  "title": "Conditioned keeps running its uncancellable conditioning analysis after cancellation or the time limit",
+  "severity": "high",
+  "label": "pending"
+ },
+ "A6-04": {
+  "title": "SolveContext.threads does not bound InteriorPoint (Accelerate threads) or a Portfolio with more members than threads",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A6-05": {
+  "title": "Portfolio returns the first inconclusive result to arrive, not the best: a worse incumbent than one of its members",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A6-06": {
+  "title": "LPModel convenience solve: a compile error exits with no .started/.finished, so a makeEventStream consumer never ends",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A6-07": {
+  "title": "Test sixteenMegabytesIsEnoughAndIsRespected never reaches its budget, so it cannot fail if memoryBudgetBytes is ignored",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B6-02": {
+  "title": "InteriorPoint checks cancellation and the deadline only once per iteration, so latency grows with problem size",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B6-03": {
+  "title": "Portfolio returns the first inconclusive result to arrive, even when another member returned a strictly better feasible objective",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B6-04": {
+  "title": "Portfolio invokes the progress callback concurrently from its members; chained listeners see different event orders",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B6-05": {
+  "title": "The Metal kernel tests pass, by skipping, when the shader library does not compile",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A6-08": {
+  "title": "Test timeLimitsAreHonouredPromptly cannot fail in release for an ignored time limit",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A6-09": {
+  "title": "Metal activity screen rejects a feasible point when a finite row bound exceeds 3e38",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B6-06": {
+  "title": "Portfolio uses more threads than SolveContext.threads when threads &lt; number of members",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A7-01": {
+  "title": "The memory-budget tests accept the result of a solve that ignores the budget",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "B7-01": {
+  "title": "Twelve MIPLIB corpus cases pass silently in every debug build, including CI's test job and its Thread Sanitizer job",
+  "severity": "medium",
+  "label": "pending"
+ },
+ "A7-02": {
+  "title": "README §5 Hilbert table: 'Answers with a warning' is wrong for orders 4 and 5",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A7-03": {
+  "title": "Scripts/lint.sh misses violations inside its own stated C2/C3/C6 scope",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A7-04": {
+  "title": "Debug and Thread-Sanitizer runs report skipped MIPLIB cases as passed",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A7-05": {
+  "title": "fetch-miplib.sh ignores ZTRONLP_CORPORA although the tests and its doc comment say the fetch scripts use it",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A7-06": {
+  "title": "FixtureTests.constructedInstancesAreFeasibleAndComplementary checks only the column half of the certificate",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A7-07": {
+  "title": "Manifest and HANDBOOK misstate the dependency and import graph",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B7-02": {
+  "title": "Scripts/lint.sh enforces less than rules C3 and C6 (and C2) state; C3 and C6 never scan Tests/",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B7-03": {
+  "title": "README §5 Hilbert table: the 'Answers with a warning' column is wrong at orders 4 and 5",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B7-04": {
+  "title": "IllConditionedTests' 'an answer this fragile must carry a warning' cannot fail for InteriorPoint()",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B7-05": {
+  "title": "HANDBOOK and SPEC v0.2 say each layer imports only the layers beneath it; ZTronLPInteriorPoint imports ZTronLPSimplex",
+  "severity": "low",
+  "label": "pending"
+ },
+ "B7-06": {
+  "title": "Test mixedModelsAgreeAcrossStrategiesAndWorkerCounts runs one strategy",
+  "severity": "low",
+  "label": "pending"
+ },
+ "A7-08": {
+  "title": "README 'no single full debug run of it was green' is stale",
+  "severity": "info",
+  "label": "n/a"
+ },
+ "A7-09": {
+  "title": "Cancellation-latency figures count solves that finished before the cancel as 0 ms",
+  "severity": "info",
+  "label": "n/a"
+ },
+ "B7-07": {
+  "title": "Package.swift declares Heap, OrderedCollections and BitCollections for ZTronLPCPSAT, which imports none of them",
+  "severity": "info",
+  "label": "n/a"
+ },
+ "B7-08": {
+  "title": "ci.yml's TSAN rule says threads = 8, but nothing sets it",
+  "severity": "info",
+  "label": "n/a"
+ }
+}

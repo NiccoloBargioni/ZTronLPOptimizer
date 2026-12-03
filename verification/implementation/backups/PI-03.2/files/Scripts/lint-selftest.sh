@@ -1,0 +1,106 @@
+#!/bin/bash
+# Self-test of Scripts/lint.sh. CI runs it next to the lint.
+#
+# Each case is a scratch tree holding one Swift file: a violation that the lint must reject,
+# for the stated reason, or a look-alike that it must accept. The trees are made in a
+# temporary directory and linted with `lint.sh <root>`; the package's own Sources/ and Tests/
+# are not touched. A new spelling of a violation belongs here first, then in lint.sh.
+set -uo pipefail
+
+LINT="$(cd "$(dirname "$0")" && pwd)/lint.sh"
+WORK="$(mktemp -d)"
+trap 'rm -rf "${WORK}"' EXIT
+STATUS=0
+REJECTED=0
+ACCEPTED=0
+CASE=0
+
+# lint_file <path inside the tree> <content>: lints a tree holding that one file; the output
+# is left in OUTPUT and the exit status in RC.
+lint_file() {
+    CASE=$((CASE + 1))
+    local ROOT="${WORK}/${CASE}"
+    mkdir -p "${ROOT}/$(dirname "$1")"
+    printf '%s\n' "$2" > "${ROOT}/$1"
+    OUTPUT="$(bash "${LINT}" "${ROOT}" 2>&1)"
+    RC=$?
+}
+
+# reject <message the lint must print> <path> <content>
+reject() {
+    lint_file "$2" "$3"
+    if [ "${RC}" -eq 0 ]; then
+        echo "lint-selftest: FAILED  not rejected ($1): $2" >&2
+        printf '%s\n' "$3" | sed 's/^/    | /' >&2
+        STATUS=1
+    elif ! printf '%s\n' "${OUTPUT}" | grep -q -F -- "$1"; then
+        echo "lint-selftest: FAILED  rejected, but not with \"$1\": $2" >&2
+        printf '%s\n' "$3" | sed 's/^/    | /' >&2
+        printf '%s\n' "${OUTPUT}" | sed 's/^/    > /' >&2
+        STATUS=1
+    else
+        REJECTED=$((REJECTED + 1))
+    fi
+}
+
+# accept <what the case shows> <path> <content>
+accept() {
+    lint_file "$2" "$3"
+    if [ "${RC}" -ne 0 ]; then
+        echo "lint-selftest: FAILED  rejected ($1): $2" >&2
+        printf '%s\n' "$3" | sed 's/^/    | /' >&2
+        printf '%s\n' "${OUTPUT}" | sed 's/^/    > /' >&2
+        STATUS=1
+    else
+        ACCEPTED=$((ACCEPTED + 1))
+    fi
+}
+
+# finish <violations> <look-alikes>: the summary; the numbers are how many cases there are of
+# each kind, so that a case cannot silently drop out.
+finish() {
+    echo "lint-selftest: ${REJECTED} violations rejected, ${ACCEPTED} look-alikes accepted"
+    if [ "${STATUS}" -ne 0 ] || [ "${REJECTED}" -ne "$1" ] || [ "${ACCEPTED}" -ne "$2" ]; then
+        echo "lint-selftest: FAILED ($1 rejections and $2 acceptances are expected)" >&2
+        exit 1
+    fi
+    echo "lint-selftest: all cases pass"
+}
+
+UNSAFE="nonisolated(unsafe) is banned (rule C2)"
+GLOBAL="global mutable variables are not allowed (rule C2)"
+STATIC="stored static variables are global mutable state (rule C2)"
+INVARIANT="@unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)"
+BLOCKING="(rule C6)"
+
+# --- Look-alikes that are not violations ----------------------------------------------------------
+accept "a computed static property" Sources/X/V.swift $'enum E {\n    static var limit: Int { 8 }\n    static var now: Bool {\n        limit == 8\n    }\n}'
+accept "a protocol requirement and a member" Sources/X/V.swift $'protocol P { static var name: String { get } }\nstruct T { var member = 0 }'
+accept "a member inside #if" Sources/X/V.swift $'struct T {\n    #if DEBUG\n    var debugOnly = 0\n    #endif\n}'
+accept "braces in strings and comments" Sources/X/V.swift $'struct T {\n    let closing = "}"  // }\n    /* } */\n    var member = 0\n}'
+accept "braces in a multi-line string" Sources/X/V.swift $'struct T {\n    let text = """\n        }}\n        var notCode = 0\n        """\n    var member = 0\n}'
+accept "a local variable and a global constant" Sources/X/V.swift $'let constant = 1\nfunc f() -> Int {\n    var local = constant\n    local += 1\n    return local\n}'
+accept "Task.sleep suspends" Sources/X/V.swift 'func f() async { try? await Task.sleep(nanoseconds: 1_000) }'
+accept "synchronize is not sync" Sources/X/V.swift 'func f(_ defaults: UserDefaults) { defaults.synchronize() }'
+accept "an invariant directly above" Sources/X/V.swift $'/// A box.\n// INVARIANT: immutable after init.\n@available(macOS 12, *)\nfinal class Box: @unchecked Sendable { let v = 0 }'
+accept "an invariant above a conformance written over two lines" Sources/X/V.swift $'// INVARIANT: immutable after init.\nfinal class Box:\n    @unchecked Sendable { let v = 0 }'
+accept "the rules written in a comment" Sources/X/V.swift $'// This type is not @unchecked Sendable and has no static var x = 0.\nstruct T {}'
+accept "rule C2 is about library code" Tests/XTests/V.swift $'enum Counter {\n    @MainActor static var hits = 0\n}'
+
+# --- Violations -----------------------------------------------------------------------------------
+reject "${UNSAFE}" Sources/X/V.swift 'nonisolated(unsafe) var cache = 0'
+reject "${UNSAFE}" Tests/XTests/V.swift 'nonisolated(unsafe) var cache = 0'
+reject "${GLOBAL}" Sources/X/V.swift 'var plainGlobal = 0'
+reject "${GLOBAL}" Sources/X/V.swift 'public var exportedGlobal = 0'
+reject "${GLOBAL}" Sources/X/V.swift $'@MainActor\nvar attributeOnTheLineAbove = 0'
+reject "${STATIC}" Sources/X/V.swift 'struct S1 { static var a = 0 }'
+reject "${STATIC}" Sources/X/V.swift $'enum S5 {\n    static var e: () -> Int = { 0 }\n}'
+reject "${INVARIANT}" Sources/X/V.swift 'final class U1: @unchecked Sendable { var v = 0 }'
+reject "${BLOCKING}" Sources/X/V.swift 'func f() { let s = DispatchSemaphore(value: 0); s.wait() }'
+reject "${BLOCKING}" Sources/X/V.swift 'func f() { let g = DispatchGroup(); g.wait() }'
+reject "${BLOCKING}" Sources/X/V.swift 'func f(_ b: any MTLCommandBuffer) { b.waitUntilCompleted() }'
+reject "${BLOCKING}" Sources/X/V.swift 'func f() { Thread.sleep(forTimeInterval: 1) }'
+reject "${BLOCKING}" Sources/X/V.swift 'func f() { usleep(10) }'
+
+# Cases are added above this line; the two numbers are how many there are of each kind.
+finish 13 12

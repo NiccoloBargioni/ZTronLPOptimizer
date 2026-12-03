@@ -168,8 +168,14 @@ actor SearchTree<State: Sendable> {
     private var lastBound = -Double.infinity
     private var lastNodeReport: UInt64
     private var nodesSinceRestart = 0
-    /// The bound of nodes that were pruned or dropped without being fully explored; the
-    /// proven bound can never exceed it.
+    /// Events wait here until the one task that is draining the queue delivers them, so that
+    /// they reach the listener in the order the tree produced them, whichever worker asked
+    /// (the arrangement of CP-SAT's `SolutionStore`).
+    private var pendingEvents: [SolverEvent] = []
+    private var draining = false
+    /// The smallest bound of everything that left the search unexplored: nodes pruned here
+    /// at the cutoff and what the workers closed at the slack cutoff or left unexplored (the
+    /// `pruned` of `finish` and `begin`). The proven bound can never exceed it.
     private var prunedBound = Double.infinity
 
     init(
@@ -208,19 +214,24 @@ actor SearchTree<State: Sendable> {
 
     /// Called exactly once per `next()` that returned a node. Pushes the children and returns
     /// the one the worker should dive into, if plunging applies; that child stays in flight.
-    func finish(_ node: Node<State>, children: [NodeDraft<State>], iterations: Int) -> Node<State>? {
+    func finish(
+        _ node: Node<State>, children: [NodeDraft<State>], iterations: Int, pruned: Double = .infinity
+    ) -> Node<State>? {
         inFlight -= 1
         inFlightBounds[node.id] = nil
-        return absorb(children: children, iterations: iterations)
+        return absorb(children: children, iterations: iterations, pruned: pruned)
     }
 
     /// Records the root (node 0), which is solved before any worker asks for a node, and
     /// queues its children. Returns the child a single worker should start with, in flight.
-    func begin(root: Node<State>, children: [NodeDraft<State>], iterations: Int) -> Node<State>? {
-        absorb(children: children, iterations: iterations)
+    func begin(
+        root: Node<State>, children: [NodeDraft<State>], iterations: Int, pruned: Double = .infinity
+    ) -> Node<State>? {
+        absorb(children: children, iterations: iterations, pruned: pruned)
     }
 
-    private func absorb(children: [NodeDraft<State>], iterations: Int) -> Node<State>? {
+    private func absorb(children: [NodeDraft<State>], iterations: Int, pruned: Double) -> Node<State>? {
+        prunedBound = Swift.min(prunedBound, pruned)
         nodesProcessed += 1
         nodesSinceRestart += 1
         lpIterations += iterations
@@ -246,8 +257,13 @@ actor SearchTree<State: Sendable> {
             inFlight += 1
             inFlightBounds[dive.id] = dive.bound
         }
-        if let limit = nodeLimit, nodesProcessed >= limit, !closed { close(.nodeLimit) }
-        if !closed { checkGapAndMemory() }
+        // What ends a search by itself comes first: a search that ends with the node that
+        // reaches the limit reports its end, not the limit.
+        if !closed { checkGap() }
+        if let limit = nodeLimit, nodesProcessed >= limit, !closed {
+            close(nothingLeftToProcess() ? .complete : .nodeLimit)
+        }
+        if !closed { checkMemory() }
         if closed, let abandoned = dive {
             // The tree closed while deciding: the dive never starts.
             inFlight -= 1
@@ -425,14 +441,43 @@ actor SearchTree<State: Sendable> {
         return Swift.max(0, incumbent.objective - bound) / Swift.max(1, Swift.abs(incumbent.objective))
     }
 
+    /// Whether the search has ended: no node is in flight and no open node is below the
+    /// cutoff. Open nodes at or above it were overtaken by a later incumbent; when the answer
+    /// is yes they are discarded exactly as `pop()` discards them, so that the tree is in the
+    /// state in which `next()` would have completed it. When it is no, nothing changes.
+    private func nothingLeftToProcess() -> Bool {
+        guard inFlight == 0 else { return false }
+        let limit = cutoff
+        // "Live" is the negation of the test in `pop()`, so the two cannot disagree.
+        if open.unordered.contains(where: { !($0.node.bound >= limit) }) { return false }
+        for entry in open.unordered {
+            openBytes -= entry.node.approximateBytes
+            prunedBound = Swift.min(prunedBound, entry.node.bound)
+        }
+        open = Heap()
+        return true
+    }
+
     private func checkGapAndMemory() {
+        checkGap()
+        if !closed { checkMemory() }
+    }
+
+    private func checkGap() {
         if incumbent.objective < .infinity, open.count + inFlight > 0 {
             let bound = provenBound
-            if incumbent.objective - bound <= gap.slack(for: incumbent.objective) {
+            // Slack cutoff: "within the gap" is the pruning test itself, so a bound handed over
+            // by a prune exactly at the cutoff counts as closed, without a second rounding.
+            let within = objectiveStep > 0
+                ? incumbent.objective - bound <= gap.slack(for: incumbent.objective)
+                : bound >= cutoff
+            if within {
                 close(.gapReached)
-                return
             }
         }
+    }
+
+    private func checkMemory() {
         guard openBytes > memoryBudget else { return }
         // Over budget (rule L7): the lowest-priority open nodes drop their parent state and
         // will warm-start from the root state instead.
@@ -474,6 +519,8 @@ actor SearchTree<State: Sendable> {
         let seconds = secondsSince(started)
         incumbentHistory.append(IncumbentEvent(objective: reportedObjective, node: node, seconds: seconds, source: source))
         let events: [SolverEvent] = [.newIncumbent(objective: reportedObjective, node: node, source: source)]
+        // Queued in the turn that accepts the solution; `deliver(to:)` hands it to the listener.
+        pendingEvents.append(contentsOf: events)
         if !closed { checkGapAndMemory() }
         wake()
         return events
@@ -545,6 +592,28 @@ actor SearchTree<State: Sendable> {
             }
         }
         return events
+    }
+
+    /// Queues the events due after a node (`progressEvents`) and delivers what is queued.
+    func report(flip: Double, to sink: EventSink) async {
+        pendingEvents.append(contentsOf: progressEvents(flip: flip))
+        await deliver(to: sink)
+    }
+
+    /// Hands the queued events to the listener, oldest first. One task drains at a time: a
+    /// call that finds another one draining returns at once, and that one also delivers what
+    /// is queued meanwhile (the actor is re-entered while `emit` is awaited). The listener
+    /// therefore sees the events in the order the tree produced them. Every queued event is
+    /// followed by a call of this method from the task that queued it, and the loop ends only
+    /// on an empty queue, so nothing is left when the workers have ended.
+    func deliver(to sink: EventSink) async {
+        guard !draining else { return }
+        draining = true
+        while !pendingEvents.isEmpty {
+            let event = pendingEvents.removeFirst()
+            await sink.emit(event)
+        }
+        draining = false
     }
 
     /// Everything the final analysis needs, read in one hop.

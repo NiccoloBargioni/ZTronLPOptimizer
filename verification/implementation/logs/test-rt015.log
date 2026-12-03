@@ -1,0 +1,20 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite InteriorPointStopTests started.
+◇ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() started.
+◇ Test theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test case passing 1 argument dense → true to theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test case passing 1 argument dense → false to theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test case passing 1 argument dense → false to aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test case passing 1 argument dense → true to aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+━ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() recorded a known issue at InteriorPointStopTests.swift:67:13: Expectation failed: !stopped.warnings.contains { $0.contains("30%") }
+↳ A6-02: scaling and the worker's set-up run after the limit has passed
+↳ !stopped.warnings.contains { $0.contains("30%") } → <not evaluated>
+↳   stopped.warnings.contains { $0.contains("30%") } → <not evaluated>
+━ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() passed after 0.005 seconds with 1 known issue.
+✔ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) with 2 test cases passed after 0.296 seconds.
+✔ Test theGateIsAskedInsideEveryIteration(_:) with 2 test cases passed after 0.963 seconds.
+━ Suite InteriorPointStopTests passed after 0.963 seconds with 1 known issue.
+━ Test run with 3 tests in 1 suite passed after 0.963 seconds with 1 known issue.

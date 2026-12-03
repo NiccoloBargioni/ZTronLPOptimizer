@@ -61,6 +61,13 @@ void ztlp_dtrsv(int32_t upper, int32_t transpose, int32_t unitDiagonal, int32_t 
                 unitDiagonal ? CblasUnit : CblasNonUnit, n, a, lda, x, incx);
 }
 
+void ztlp_dtrsm(int32_t right, int32_t upper, int32_t transpose, int32_t unitDiagonal, int32_t m,
+                int32_t n, double alpha, const double *a, int32_t lda, double *b, int32_t ldb) {
+    cblas_dtrsm(CblasColMajor, right ? CblasRight : CblasLeft, upper ? CblasUpper : CblasLower,
+                transpose ? CblasTrans : CblasNoTrans, unitDiagonal ? CblasUnit : CblasNonUnit, m, n,
+                alpha, a, lda, b, ldb);
+}
+
 // MARK: LAPACK — LU with partial pivoting
 
 int32_t ztlp_dgetrf(int32_t m, int32_t n, double *a, int32_t lda, int32_t *ipiv) {

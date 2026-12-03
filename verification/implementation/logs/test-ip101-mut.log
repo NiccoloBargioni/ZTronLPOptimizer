@@ -1,0 +1,27 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite InteriorPointVerdictSourceTests started.
+◇ Test presolveDecidesWithoutACertificate() started.
+◇ Test theIterationLimitIsALimitWithEitherSetting() started.
+✔ Test presolveDecidesWithoutACertificate() passed after 0.001 seconds.
+✘ Test theIterationLimitIsALimitWithEitherSetting() recorded an issue at VerdictSourceTests.swift:36:13: Expectation failed: capped.status == .noSolution(stoppedBy: .iterationLimit)
+↳ .lite: .infeasibleOrUnbounded
+↳ capped.status == .noSolution(stoppedBy: .iterationLimit) → false
+↳   capped.status → .infeasibleOrUnbounded
+↳   .noSolution(stoppedBy: .iterationLimit) → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theIterationLimitIsALimitWithEitherSetting() recorded an issue at VerdictSourceTests.swift:36:13: Expectation failed: capped.status == .noSolution(stoppedBy: .iterationLimit)
+↳ .none: .infeasibleOrUnbounded
+↳ capped.status == .noSolution(stoppedBy: .iterationLimit) → false
+↳   capped.status → .infeasibleOrUnbounded
+↳   .noSolution(stoppedBy: .iterationLimit) → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theIterationLimitIsALimitWithEitherSetting() failed after 0.003 seconds with 2 issues.
+↳ /// min −3x − 5y subject to x <= 4, 2y <= 12, 3x + 2y <= 18: optimum −36 at (2, 6).
+✘ Suite InteriorPointVerdictSourceTests failed after 0.003 seconds with 2 issues.
+✘ Test run with 2 tests in 1 suite failed after 0.003 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPInteriorPointTests (Swift Testing)

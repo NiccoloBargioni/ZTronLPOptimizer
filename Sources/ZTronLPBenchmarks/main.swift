@@ -257,19 +257,24 @@ func latency() async throws {
     let lp = try NetlibFixtures.load("degen2")
     let hard = InstanceGenerator.randomMILP(rows: 14, columns: 70, seed: 4242, upper: 1)
     var rng = SeededGenerator(seed: 5)
-    print(pad("engine", 28) + pad("solves", 8) + pad("interrupted", 13) + pad("p50 ms", 9) + pad("p99 ms", 9) + "max ms")
+    print(pad("engine", 28) + pad("solves", 8) + pad("measured", 10) + pad("interrupted", 13) + pad("p50 ms", 9) + pad("p99 ms", 9) + "max ms")
     var all: [Double] = []
+    var solves = 0
     func row(_ name: String, window: Double, _ sample: (Double) async -> LivenessHarness.CancellationSample) async {
-        var latencies: [Double] = []
+        var samples: [LivenessHarness.CancellationSample] = []
         var interrupted = 0
         for _ in 0..<40 {
             let result = await sample(rng.uniform(in: 0...window))
-            latencies.append(result.latency)
+            samples.append(result)
             if result.status.stopReason == .cancelled { interrupted += 1 }
         }
+        // "measured": the solves that were still running when they were cancelled. One that
+        // had returned first has no latency and stays out of the quantiles.
+        let latencies = LivenessHarness.cancellationLatencies(samples)
+        solves += samples.count
         all.append(contentsOf: latencies)
         print(
-            pad(name, 28) + pad("\(latencies.count)", 8) + pad("\(interrupted)", 13)
+            pad(name, 28) + pad("\(samples.count)", 8) + pad("\(latencies.count)", 10) + pad("\(interrupted)", 13)
                 + pad(String(format: "%.2f", LivenessHarness.quantile(latencies, 0.5) * 1000), 9)
                 + pad(String(format: "%.2f", LivenessHarness.quantile(latencies, 0.99) * 1000), 9)
                 + String(format: "%.2f", (latencies.max() ?? 0) * 1000))
@@ -295,7 +300,7 @@ func latency() async throws {
     await row("CPSAT(lpPropagator: false)", window: pureWindow) {
         await LivenessHarness.cancellationLatency(CPSAT(lpPropagator: false), problem: hard, after: $0)
     }
-    print("all engines: p99 \(String(format: "%.2f", LivenessHarness.quantile(all, 0.99) * 1000)) ms, max \(String(format: "%.2f", (all.max() ?? 0) * 1000)) ms over \(all.count) solves")
+    print("all engines: p99 \(String(format: "%.2f", LivenessHarness.quantile(all, 0.99) * 1000)) ms, max \(String(format: "%.2f", (all.max() ?? 0) * 1000)) ms over \(all.count) measured of \(solves) solves")
 }
 
 // MARK: - Driver

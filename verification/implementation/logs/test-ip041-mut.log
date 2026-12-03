@@ -1,0 +1,99 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite LargeMagnitudeTests started.
+◇ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() started.
+◇ Test ordinaryMagnitudesAreUntouched() started.
+◇ Test theDefaultReachesTheOptimum() started.
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ solution of 10000000000000.0/3, presolve true: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ solution of 10000000000000.0/3, presolve true: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ solution of 10000000000000.0/3, presolve false: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ solution of 10000000000000.0/3, presolve false: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ solution of 100000000000000.0/3, presolve true: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ solution of 100000000000000.0/3, presolve false: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ solution of 100000000000000.0/3, presolve true: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ maximized, presolve true: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ solution of 100000000000000.0/3, presolve false: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ maximized, presolve false: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ maximized, presolve true: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ duals of 3000000000000.0/3, presolve true: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ maximized, presolve false: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ duals of 3000000000000.0/3, presolve false: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ duals of 3000000000000.0/3, presolve true: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ duals of 10000000000000.0/3, presolve true: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ duals of 3000000000000.0/3, presolve false: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ duals of 10000000000000.0/3, presolve false: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ duals of 10000000000000.0/3, presolve true: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ box of 1e12, presolve true: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ duals of 10000000000000.0/3, presolve false: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() recorded a known issue at LargeMagnitudeTests.swift:88:37: Issue recorded
+↳ box of 1e12, presolve false: .infeasibleOrUnbounded
+↳ B3-03: InteriorPoint(crossover: .none) answers .infeasibleOrUnbounded at iteration 0
+━ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() passed after 0.002 seconds with 12 known issues.
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ box of 1e12, presolve true: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ box of 1e12, presolve false: .infeasibleOrUnbounded
+↳ analysis.status == .optimal → false
+↳   analysis.status → .infeasibleOrUnbounded
+✘ Test theDefaultReachesTheOptimum() failed after 0.002 seconds with 12 issues.
+↳ /// With crossover the simplex decides, and reaches the optimum.
+✔ Test ordinaryMagnitudesAreUntouched() passed after 0.003 seconds.
+✘ Suite LargeMagnitudeTests failed after 0.003 seconds with 24 issues (including 12 known issues).
+✘ Test run with 3 tests in 1 suite failed after 0.003 seconds with 24 issues (including 12 known issues).
+Note: Some test targets reported failures:
+  - ZTronLPInteriorPointTests (Swift Testing)

@@ -1,0 +1,45 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite PortfolioThreadsTests started.
+◇ Test aWaitingStrategyRunsWhenTheOnesBeforeItDoNotConclude() started.
+◇ Test afterAConclusionNoWaitingStrategyStarts() started.
+◇ Test aCancelledPortfolioStillAsksEveryStrategy() started.
+◇ Test theShareOfTheStrategiesNeverExceedsTheThreads() started.
+◇ Test aStrategyThatWaitedGetsWhatIsLeftOfTheTimeLimit() started.
+◇ Test moreStrategiesThanThreadsNeverRunMoreThanThreadsAtOnce() started.
+◇ Test withEnoughThreadsEveryStrategyRunsAtOnceWithItsShare() started.
+◇ Test withOneThreadTheStrategiesRunOneAtATime() started.
+✘ Test afterAConclusionNoWaitingStrategyStarts() recorded an issue at PortfolioThreadsTests.swift:194:9: Expectation failed: await meter.entries == 1
+↳ await meter.entries == 1 → <not evaluated>
+✘ Test aWaitingStrategyRunsWhenTheOnesBeforeItDoNotConclude() recorded an issue at PortfolioThreadsTests.swift:213:9: Expectation failed: await meter.entries == 3
+↳ await meter.entries == 3 → <not evaluated>
+✔ Test aStrategyThatWaitedGetsWhatIsLeftOfTheTimeLimit() passed after 0.001 seconds.
+✔ Test theShareOfTheStrategiesNeverExceedsTheThreads() passed after 0.001 seconds.
+✘ Test afterAConclusionNoWaitingStrategyStarts() recorded an issue at PortfolioThreadsTests.swift:196:9: Expectation failed: analysis.others.map(\.status) == [.noSolution(stoppedBy: .cancelled), .noSolution(stoppedBy: .cancelled)]
+↳ analysis.others.map(\.status) == [.noSolution(stoppedBy: .cancelled), .noSolution(stoppedBy: .cancelled)] → false
+↳   analysis.others.map(\.status) → [ZTronLPCore.SolveStatus.noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit), ZTronLPCore.SolveStatus.noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)]
+↳   [.noSolution(stoppedBy: .cancelled), .noSolution(stoppedBy: .cancelled)] → [ZTronLPCore.SolveStatus.noSolution(stoppedBy: ZTronLPCore.StopReason.cancelled), ZTronLPCore.SolveStatus.noSolution(stoppedBy: ZTronLPCore.StopReason.cancelled)]
+✘ Test aWaitingStrategyRunsWhenTheOnesBeforeItDoNotConclude() recorded an issue at PortfolioThreadsTests.swift:216:9: Expectation failed: analysis.others.map(\.status) == [
+                .noSolution(stoppedBy: .iterationLimit), .numericalFailure("unsupported: rejects"),
+                .noSolution(stoppedBy: .cancelled),
+            ]
+↳ analysis.others.map(\.status) == [
+                  .noSolution(stoppedBy: .iterationLimit), .numericalFailure("unsupported: rejects"),
+                  .noSolution(stoppedBy: .cancelled),
+              ] → false
+↳   analysis.others.map(\.status) → [ZTronLPCore.SolveStatus.noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit), ZTronLPCore.SolveStatus.numericalFailure("unsupported: rejects"), ZTronLPCore.SolveStatus.noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)]
+↳   [
+                    .noSolution(stoppedBy: .iterationLimit), .numericalFailure("unsupported: rejects"),
+                    .noSolution(stoppedBy: .cancelled),
+                ] → [ZTronLPCore.SolveStatus.noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit), ZTronLPCore.SolveStatus.numericalFailure("unsupported: rejects"), ZTronLPCore.SolveStatus.noSolution(stoppedBy: ZTronLPCore.StopReason.cancelled)]
+✘ Test afterAConclusionNoWaitingStrategyStarts() failed after 0.001 seconds with 2 issues.
+✘ Test aWaitingStrategyRunsWhenTheOnesBeforeItDoNotConclude() failed after 0.001 seconds with 2 issues.
+✔ Test aCancelledPortfolioStillAsksEveryStrategy() passed after 0.002 seconds.
+✔ Test withOneThreadTheStrategiesRunOneAtATime() passed after 2.002 seconds.
+✔ Test moreStrategiesThanThreadsNeverRunMoreThanThreadsAtOnce() passed after 2.002 seconds.
+✔ Test withEnoughThreadsEveryStrategyRunsAtOnceWithItsShare() passed after 2.002 seconds.
+✘ Suite PortfolioThreadsTests failed after 2.002 seconds with 4 issues.
+✘ Test run with 8 tests in 1 suite failed after 2.002 seconds with 4 issues.
+Note: Some test targets reported failures:
+  - ZTronLPOptimizerTests (Swift Testing)

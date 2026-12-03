@@ -1,0 +1,57 @@
+Building for production...
+[Computing dependencies]
+[Using on-disk description]
+[2 / 3] ZTronLPNumerics
+[4 / 5] ZTronLPNumerics
+[8 / 9] ZTronLPTestSupportTests-product
+[10 / 10] ZTronLPTestSupportTests-product
+[11 / 11] ZTronLPSimplexTests-product
+[13 / 15] ZTronLPSimplexTests-product
+[14 / 14] ZTronLPOptimizerTests-product
+[16 / 18] ZTronLPOptimizerTests-product
+[17 / 17] ZTronLPNumericsTests-product
+[19 / 21] ZTronLPNumericsTests-product
+[20 / 21] ZTronLPMetalTests-product
+[22 / 22] ZTronLPMetalTests-product
+[23 / 23] ZTronLPLivenessTests-product
+[25 / 27] ZTronLPLivenessTests-product
+[26 / 26] ZTronLPInteriorPointTests-product
+[28 / 30] ZTronLPInteriorPointTests-product
+[29 / 29] ZTronLPIntegrationTests-product
+[31 / 33] ZTronLPIntegrationTests-product
+[32 / 32] ZTronLPCoreTests-product
+[34 / 36] ZTronLPCoreTests-product
+[35 / 35] ZTronLPConditioningTests-product
+[37 / 39] ZTronLPConditioningTests-product
+[38 / 38] ZTronLPCPSATTests-product
+[40 / 42] ZTronLPCPSATTests-product
+[41 / 41] ZTronLPBranchAndBoundTests-product
+[43 / 45] ZTronLPBranchAndBoundTests-product
+[53 / 54] ZTronLPBenchmarks-product
+[54 / 54] ZTronLPBenchmarks-product
+Build complete! (8,08 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite L1CancellationLatencyTests started.
+◇ Test timeLimitsAreHonouredPromptly() started.
+✘ Test timeLimitsAreHonouredPromptly() recorded an issue at L1CancellationTests.swift:153:13: Expectation failed: bound
+↳ run 0: no limit from 0.25 s down to 0.002 s stopped the solve (last tried 0.001953125 s)
+↳ bound → <not evaluated>
+✘ Test timeLimitsAreHonouredPromptly() recorded an issue at L1CancellationTests.swift:153:13: Expectation failed: bound
+↳ run 1: no limit from 0.25 s down to 0.002 s stopped the solve (last tried 0.001953125 s)
+↳ bound → <not evaluated>
+✘ Test timeLimitsAreHonouredPromptly() recorded an issue at L1CancellationTests.swift:153:13: Expectation failed: bound
+↳ run 2: no limit from 0.25 s down to 0.002 s stopped the solve (last tried 0.001953125 s)
+↳ bound → <not evaluated>
+✘ Test timeLimitsAreHonouredPromptly() failed after 2.417 seconds with 3 issues.
+↳ /// A time limit must stop the solve, not merely be outlived by it. "Optimal" inside a
+↳ /// limit says nothing about the limit, so each engine's limit is halved until it binds.
+↳ /// An engine none of whose runs ends in `.timeLimit` fails the test, and so does any run
+↳ /// that outlives its limit by more than the latency bound.
+✘ Suite L1CancellationLatencyTests failed after 2.417 seconds with 3 issues.
+↳ /// Rule L1: every loop that can run more than ~1 ms calls `gate.tick()`; cancellation is seen
+↳ /// within the latency bound. Cancel at random points in 200 solves.
+✘ Test run with 1 test in 1 suite failed after 2.417 seconds with 3 issues.
+Note: Some test targets reported failures:
+  - ZTronLPLivenessTests (Swift Testing)

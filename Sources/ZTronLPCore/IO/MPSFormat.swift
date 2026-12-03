@@ -2,7 +2,8 @@
 //
 // The reader accepts free and fixed MPS (sections NAME, OBJSENSE, OBJSENSE MAX, ROWS, COLUMNS
 // with integer markers, RHS, RANGES, BOUNDS, ENDATA). The writer emits free MPS by default
-// with shortest round-trip number formatting, so `read(write(lp)) == lp`.
+// with shortest round-trip number formatting, so `read(write(lp)) == lp` for every number
+// but one bound of a range row that MPS cannot hold exactly (see `write`).
 
 import Foundation
 
@@ -10,7 +11,10 @@ import Foundation
 /// long-standing convention a bound or right-hand side of magnitude 1e20 or more means exactly
 /// that. Both readers map such values to ±∞ on the side where an infinite bound makes sense
 /// (an upper bound of +1e30, a lower bound of −1e30); read as finite numbers they would
-/// poison ratio tests and bound flips. Coefficients are never reinterpreted.
+/// poison ratio tests and bound flips. Coefficients are never reinterpreted. A value that is
+/// infinite on the other side (a lower bound of +∞, an upper bound of −∞), an infinite
+/// coefficient or objective constant, and NaN anywhere are refused with
+/// `SolverError.invalidModel` (`refuseUnusableReadValues`).
 let conventionalInfinity = 1e20
 
 public enum MPSFormat {
@@ -29,7 +33,13 @@ public enum MPSFormat {
 
     /// Parses an MPS document.
     ///
-    /// Throws `SolverError.invalidModel` with a `.syntax` diagnostic for malformed input and
+    /// The document must end with `ENDATA`: one that stops earlier is refused as cut short.
+    /// RHS, RANGES and BOUNDS are read in any order after the rows and columns they name, and a
+    /// section given twice adds to what was read. A row has at most one value in RHS and one in
+    /// RANGES; a BOUNDS line has at most four fields.
+    ///
+    /// Throws `SolverError.invalidModel` with a `.syntax` diagnostic for malformed input, with
+    /// `.nonFiniteValue` or `.nonFiniteCoefficient` for a value no linear program has, and
     /// `SolverError.unsupported` for sections outside linear programming (quadratic terms,
     /// SOS, indicators, semi-continuous bounds).
     public static func read(_ text: String, options: ReadOptions = .init()) throws -> CompiledLP {
@@ -121,6 +131,9 @@ public enum MPSFormat {
         var rhs: [Double] = []
         var range: [Double?] = []
         var objectiveConstant = 0.0
+        // The rows that have a value in RHS, and in RANGES: a second one is refused.
+        var rhsGiven = Set<String>()
+        var rangeGiven = Set<String>()
         var lower: [Double] = []
         var upper: [Double] = []
         var boundSeen: [Bool] = []
@@ -159,12 +172,8 @@ public enum MPSFormat {
                     section = .columns
                 case "RHS":
                     section = .rhs
-                    rhs = [Double](repeating: 0, count: rowNames.count)
-                    range = [Double?](repeating: nil, count: rowNames.count)
                 case "RANGES":
                     section = .ranges
-                    if rhs.count != rowNames.count { rhs = [Double](repeating: 0, count: rowNames.count) }
-                    if range.count != rowNames.count { range = [Double?](repeating: nil, count: rowNames.count) }
                 case "BOUNDS":
                     section = .bounds
                 case "ENDATA":
@@ -212,6 +221,8 @@ public enum MPSFormat {
                             rowIndex[name] = rowNames.count
                             rowNames.append(name)
                             rowType.append("N")
+                            rhs.append(0)
+                            range.append(nil)
                         } else {
                             ignoredRows.insert(name)
                         }
@@ -223,6 +234,8 @@ public enum MPSFormat {
                     rowIndex[name] = rowNames.count
                     rowNames.append(name)
                     rowType.append(type.first!)
+                    rhs.append(0)
+                    range.append(nil)
                 default:
                     throw syntax(lineNumber, "unknown row type '\(tokens[0])'")
                 }
@@ -279,6 +292,11 @@ public enum MPSFormat {
                 while k + 1 < tokens.count {
                     let row = String(tokens[k])
                     let value = try number(tokens[k + 1], line: lineNumber)
+                    guard !value.isNaN else { throw syntax(lineNumber, "the value of '\(row)' is not a number") }
+                    let isFirst = section == .rhs ? rhsGiven.insert(row).inserted : rangeGiven.insert(row).inserted
+                    guard isFirst else {
+                        throw syntax(lineNumber, "'\(row)' is given twice in \(section == .rhs ? "RHS" : "RANGES")")
+                    }
                     if row == objectiveRow {
                         // The objective's right-hand side is the negated objective constant.
                         if section == .rhs { objectiveConstant = -value }
@@ -302,6 +320,9 @@ public enum MPSFormat {
                     throw syntax(lineNumber, "unknown bound type '\(tokens[0])'")
                 }
                 // type [set] column [value]
+                guard tokens.count <= 4 else {
+                    throw syntax(lineNumber, "a BOUNDS line has at most four fields, found \(tokens.count)")
+                }
                 var columnToken: Substring
                 var valueToken: Substring? = nil
                 if needsValue {
@@ -364,11 +385,14 @@ public enum MPSFormat {
         guard section == .end || !rowNames.isEmpty || !columnNames.isEmpty else {
             throw syntax(lineNumber, "the document has no ROWS or COLUMNS section")
         }
+        // A document that stops before ENDATA is cut short: reading it would return a smaller
+        // problem than the one that was written.
+        guard section == .end else { throw syntax(lineNumber, "the document ends without ENDATA") }
 
         let m = rowNames.count
         let n = columnNames.count
-        if rhs.count != m { rhs = [Double](repeating: 0, count: m) }
-        if range.count != m { range = [Double?](repeating: nil, count: m) }
+        // `rhs` and `range` have one entry per row: the ROWS section appends to all of them, so
+        // RHS and RANGES may come in any order and more than once.
 
         // Integer columns declared between markers and given no bound are binary.
         for j in 0..<n where isInteger[j] && !boundSeen[j] {
@@ -418,6 +442,9 @@ public enum MPSFormat {
         }
 
         let a = SparseCSC.fromTriplets(rows: m, cols: n, entries)
+        try refuseUnusableReadValues(
+            a: a, cost: cost, constant: objectiveConstant, xl: lower, xu: upper, rl: rl, ru: ru,
+            columnNames: columnNames, rowNames: rowNames)
         let flip = sense == .maximize
         let c = flip ? cost.map { $0 == 0 ? 0 : -$0 } : cost
         let c0 = flip ? (objectiveConstant == 0 ? 0 : -objectiveConstant) : objectiveConstant
@@ -432,8 +459,14 @@ public enum MPSFormat {
 
     /// Writes a problem as MPS.
     ///
-    /// Free format (the default) keeps every name and prints numbers with the shortest
-    /// representation that reads back to the same `Double`, so the output round-trips. Fixed
+    /// Free format (the default) keeps every name that is one field of a line (in any other, a
+    /// blank, a tab or a line break becomes `_`, the empty name becomes `_`, and names made
+    /// equal are numbered `_2`, `_3`, …) and prints numbers with the shortest
+    /// representation that reads back to the same `Double`, so the numbers read back as they
+    /// are, with one exception. MPS stores a range row as one bound and the width of the range,
+    /// and for some pairs of bounds no `Double` width gives back the other bound. Such a row is
+    /// anchored at its bound of smaller magnitude, which reads back exactly; the other bound
+    /// reads back within 2⁻⁵¹ of its magnitude. Fixed
     /// format places fields in the classic column positions; it cannot hold more than twelve
     /// characters per number or eight per name, so it is lossy and replaces longer names by
     /// generated ones.
@@ -444,12 +477,19 @@ public enum MPSFormat {
         var rowNames = lp.names.rows
         var objectiveName = "COST"
 
+        /// Whether a character ends a field or a line when the file is read: a name cannot hold it.
+        func separates(_ c: Character) -> Bool { c == " " || c == "\t" || c.isNewline }
         func usable(_ s: String) -> Bool {
-            !s.isEmpty && !s.contains(where: { $0 == " " || $0 == "\t" || $0 == "\n" })
+            !s.isEmpty && !s.contains(where: separates)
+        }
+        /// A name that is one field: separators become underscores, the empty name becomes `_`.
+        func freeName(_ s: String) -> String {
+            if usable(s) { return s }
+            return s.isEmpty ? "_" : String(s.map { separates($0) ? "_" : $0 })
         }
         if free {
-            columnNames = LPName.uniqued(columnNames.map { usable($0) ? $0 : $0.replacingOccurrences(of: " ", with: "_").replacingOccurrences(of: "\t", with: "_") })
-            rowNames = LPName.uniqued(rowNames.map { usable($0) ? $0 : $0.replacingOccurrences(of: " ", with: "_").replacingOccurrences(of: "\t", with: "_") })
+            columnNames = LPName.uniqued(columnNames.map(freeName))
+            rowNames = LPName.uniqued(rowNames.map(freeName))
         } else {
             if columnNames.contains(where: { $0.count > 8 || !usable($0) }) || Set(columnNames).count != n {
                 columnNames = (0..<n).map { "C" + String(format: "%07d", $0 + 1) }
@@ -519,11 +559,23 @@ public enum MPSFormat {
                 type[i] = "G"
                 rhs[i] = lo
                 range[i] = r
-            } else {
+            } else if let r = exactRange(anchor: hi, other: lo, plus: false) {
                 // L row anchored at the upper bound: lower = upper − |R|.
                 type[i] = "L"
                 rhs[i] = hi
-                range[i] = exactRange(anchor: hi, other: lo, plus: false) ?? (hi - lo)
+                range[i] = r
+            } else if Swift.abs(lo) <= Swift.abs(hi) {
+                // No width reproduces the other bound from either anchor (the doubles near R
+                // can be spaced wider than those near the bound). Anchor at the bound of smaller
+                // magnitude, which then reads back exactly; the other bound b reads back within
+                // 2⁻⁵¹·|b|: R = fl(hi − lo) is off by at most 2⁻⁵³·2|b|, the sum's rounding by 2⁻⁵³|b|.
+                type[i] = "G"
+                rhs[i] = lo
+                range[i] = hi - lo
+            } else {
+                type[i] = "L"
+                rhs[i] = hi
+                range[i] = hi - lo
             }
         }
 
@@ -614,7 +666,7 @@ public enum MPSFormat {
 
     /// A range value `R ≥ 0` for which `anchor ± R` reproduces `other` exactly in floating
     /// point, so a range row reads back bit-for-bit. Searches a few ulps around the obvious
-    /// candidate; `nil` when none of them works.
+    /// candidate; `nil` when none of them works, which happens: for some pairs no width does.
     private static func exactRange(anchor: Double, other: Double, plus: Bool) -> Double? {
         let candidate = Swift.abs(other - anchor)
         func reproduces(_ r: Double) -> Bool {

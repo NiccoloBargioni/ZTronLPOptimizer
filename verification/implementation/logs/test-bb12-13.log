@@ -1,0 +1,99 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite BoundContractTests started.
+◇ Test aMinimizationOptimalWithinTheGapReportsALowerBoundBelowItsObjective() started.
+◇ Test withAZeroGapTheBoundEqualsTheObjective() started.
+◇ Test anLPSolveReportsItsObjectiveAsItsBound() started.
+◇ Test aMaximizationOptimalWithinTheGapReportsAnUpperBoundAboveItsObjective() started.
+✔ Test anLPSolveReportsItsObjectiveAsItsBound() passed after 0.003 seconds.
+✔ Test withAZeroGapTheBoundEqualsTheObjective() passed after 0.003 seconds.
+✔ Test aMaximizationOptimalWithinTheGapReportsAnUpperBoundAboveItsObjective() passed after 0.003 seconds.
+✔ Test aMinimizationOptimalWithinTheGapReportsALowerBoundBelowItsObjective() passed after 0.003 seconds.
+✔ Suite BoundContractTests passed after 0.003 seconds.
+✔ Test run with 4 tests in 1 suite passed after 0.003 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NodeLimitBoundaryTests started.
+◇ Test aStoppedRootIsNotAProofUnderALimitOfOneNode() started.
+◇ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() started.
+◇ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() started.
+◇ Test workLeftAtTheLimitIsALimitStop() started.
+✔ Test workLeftAtTheLimitIsALimitStop() passed after 0.001 seconds.
+━ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() recorded a known issue at NodeLimitBoundaryTests.swift:119:13: Expectation failed: reasons == [.complete, .complete, .gapReached]
+↳ [Optional(ZTronLPBranchAndBound.CloseReason.nodeLimit), Optional(ZTronLPBranchAndBound.CloseReason.nodeLimit), Optional(ZTronLPBranchAndBound.CloseReason.nodeLimit)]
+↳ B4-08: the tree applies the node limit before the tests that end a search
+↳ reasons == [.complete, .complete, .gapReached] → false
+↳   reasons → [Optional(ZTronLPBranchAndBound.CloseReason.nodeLimit), Optional(ZTronLPBranchAndBound.CloseReason.nodeLimit), Optional(ZTronLPBranchAndBound.CloseReason.nodeLimit)]
+↳   [.complete, .complete, .gapReached] → [Optional(ZTronLPBranchAndBound.CloseReason.complete), Optional(ZTronLPBranchAndBound.CloseReason.complete), Optional(ZTronLPBranchAndBound.CloseReason.gapReached)]
+━ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() recorded a known issue at NodeLimitBoundaryTests.swift:120:13: Expectation failed: summary.nodesProcessed == 2 && summary.nodesOpen == 0 && summary.provenBound == 4.5
+↳ B4-08: the tree applies the node limit before the tests that end a search
+↳ summary.nodesProcessed == 2 && summary.nodesOpen == 0 && summary.provenBound == 4.5 → false
+↳   summary.nodesProcessed == 2 && summary.nodesOpen == 0 → false
+↳   summary.provenBound == 4.5 → <not evaluated>
+━ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() passed after 0.001 seconds with 2 known issues.
+✔ Test aStoppedRootIsNotAProofUnderALimitOfOneNode() passed after 0.001 seconds.
+━ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() recorded a known issue at NodeLimitBoundaryTests.swift:31:9: Expectation failed: exact.status == full.status
+↳ seed 300: .feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳ B4-08: a limit reached by the node that ends the search is reported as the stop
+↳ exact.status == full.status → false
+↳   exact.status → .feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳       stoppedBy → .nodeLimit
+↳   full.status → .optimal
+━ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() recorded a known issue at NodeLimitBoundaryTests.swift:34:9: Expectation failed: exact.bound == full.bound && exact.gap == full.gap
+↳ seed 300
+↳ B4-08: a limit reached by the node that ends the search is reported as the stop
+↳ exact.bound == full.bound && exact.gap == full.gap → false
+↳   exact.bound == full.bound → false
+↳   exact.gap == full.gap → <not evaluated>
+━ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() recorded a known issue at NodeLimitBoundaryTests.swift:31:9: Expectation failed: exact.status == full.status
+↳ seed 301: .feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳ B4-08: a limit reached by the node that ends the search is reported as the stop
+↳ exact.status == full.status → false
+↳   exact.status → .feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳       stoppedBy → .nodeLimit
+↳   full.status → .optimal
+━ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() recorded a known issue at NodeLimitBoundaryTests.swift:31:9: Expectation failed: exact.status == full.status
+↳ seed 302: .feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳ B4-08: a limit reached by the node that ends the search is reported as the stop
+↳ exact.status == full.status → false
+↳   exact.status → .feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳       stoppedBy → .nodeLimit
+↳   full.status → .optimal
+━ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() recorded a known issue at NodeLimitBoundaryTests.swift:34:9: Expectation failed: exact.bound == full.bound && exact.gap == full.gap
+↳ seed 302
+↳ B4-08: a limit reached by the node that ends the search is reported as the stop
+↳ exact.bound == full.bound && exact.gap == full.gap → false
+↳   exact.bound == full.bound → false
+↳   exact.gap == full.gap → <not evaluated>
+━ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() recorded a known issue at NodeLimitBoundaryTests.swift:31:9: Expectation failed: exact.status == full.status
+↳ infeasible: .noSolution(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳ B4-08: a limit reached by the node that ends the search is reported as the stop
+↳ exact.status == full.status → false
+↳   exact.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳       stoppedBy → .nodeLimit
+↳   full.status → .infeasible
+━ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() recorded a known issue at NodeLimitBoundaryTests.swift:31:9: Expectation failed: exact.status == full.status
+↳ root only, limit 0: .feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳ B4-08: a limit reached by the node that ends the search is reported as the stop
+↳ exact.status == full.status → false
+↳   exact.status → .feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳       stoppedBy → .nodeLimit
+↳   full.status → .optimal
+━ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() recorded a known issue at NodeLimitBoundaryTests.swift:31:9: Expectation failed: exact.status == full.status
+↳ root only, limit 1: .feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳ B4-08: a limit reached by the node that ends the search is reported as the stop
+↳ exact.status == full.status → false
+↳   exact.status → .feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳       stoppedBy → .nodeLimit
+↳   full.status → .optimal
+━ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() passed after 0.254 seconds with 8 known issues.
+━ Suite NodeLimitBoundaryTests passed after 0.254 seconds with 10 known issues.
+━ Test run with 4 tests in 1 suite passed after 0.254 seconds with 10 known issues.

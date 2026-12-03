@@ -82,10 +82,14 @@ public enum RestartPolicy: Sendable, Hashable {
 ///     the finding worker had seen, its `source` is `cpsat[<worker>]`), `.boundImproved` and
 ///     `.finished`.
 ///
-/// The search stops as soon as the incumbent is within the MIP gap of §6.5 (relative 1e-4,
-/// absolute 1e-6) of the proven bound, and reports `.optimal`. Objective values are multiples
-/// of a fixed step (1 for integral costs), so this is an exact proof whenever
-/// 1e-4·|objective| is smaller than that step — for integral costs, below 10⁴.
+/// The search stops as soon as the incumbent is within the relative MIP gap of the proven
+/// bound — incumbent − bound ≤ 1e-4·|incumbent|, `Tolerances.mipRelativeGap` — and reports
+/// `.optimal`, with the proven bound in `bound`. The absolute gap of §6.5 is not applied:
+/// objective values and bounds are exact multiples of a fixed step (1 for integral costs,
+/// 10⁻ᵈ times their common divisor for costs with d decimals), with no round-off to forgive.
+/// So this is an exact proof, and `bound` equals `objectiveValue`, whenever 1e-4·|objective|
+/// is smaller than that step: while the objective is below 10⁴ steps — for integral costs,
+/// below 10⁴.
 ///
 /// The objective is improved by linear search, one incumbent at a time (§10.2). That is
 /// thorough but not fast when good solutions are far from where the decisions start: a
@@ -176,8 +180,7 @@ public struct CPSAT: SolverStrategy {
         let shared = SharedSearchState()
         let tolerances = Tolerances.default
         let store = IncumbentStore(
-            model: model, shared: shared, sink: sink, relativeGap: tolerances.mipRelativeGap,
-            absoluteGap: tolerances.mipAbsoluteGap)
+            model: model, shared: shared, sink: sink, relativeGap: tolerances.mipRelativeGap)
         let sharing = clauseSharing && workerCount > 1
         let exchange: ClauseExchange? = sharing ? ClauseExchange() : nil
         // Rule L7: the model is shared by every worker; what is left of the budget is split.
@@ -256,7 +259,6 @@ public struct CPSAT: SolverStrategy {
 
         // Assemble the result.
         let best = await store.snapshot()
-        let prover = reports.first { $0.outcome == .exhausted || $0.outcome == .satisfied }
         let status: SolveStatus
         if model.infeasibleReason != nil {
             status = .infeasible
@@ -328,10 +330,17 @@ public struct CPSAT: SolverStrategy {
             restarts: reports.reduce(0) { $0 + $1.restarts },
             learnedClauses: reports.reduce(0) { $0 + $1.learnedClauses },
             workers: workerCount,
-            winningWorker: prover?.index ?? best.worker,
+            winningWorker: Self.winningWorker(reports: reports, incumbentWorker: best.worker),
             lpSolves: reports.reduce(0) { $0 + $1.lpSolves })
         await sink.finish(status: status, seconds: seconds)
         return (analysis, model, reports)
+    }
+
+    /// The worker `CPSATAnalysis.winningWorker` names; `reports` are in index order. A worker
+    /// that reached a contradiction at level 0 completed the proof. `.satisfied` does not
+    /// count: it says that a worker found a solution, not that the store kept it.
+    static func winningWorker(reports: [WorkerReport], incumbentWorker: Int?) -> Int? {
+        reports.first { $0.outcome == .exhausted }?.index ?? incumbentWorker
     }
 
     /// Checks a solution against the problem as it was given, in Double, and describes the
@@ -358,9 +367,13 @@ public struct CPSAT: SolverStrategy {
 /// The result of a CP-SAT solve (§11.3).
 ///
 /// `primal` holds the n integer values as Doubles; `dual` and `reducedCosts` are `nil`.
-/// `objectiveValue` and `bound` are in the model's own sense; `bound` is the propagated bound
-/// of the objective row, and equals `objectiveValue` once optimality is proven. The counters
-/// are totals over all workers.
+/// `objectiveValue` and `bound` are in the model's own sense. `bound` is the proven bound on
+/// the optimum: a lower bound when minimizing, an upper bound when maximizing. On `.optimal`
+/// it equals `objectiveValue` when a worker completed the proof, and whenever
+/// 1e-4·|objectiveValue| is below one objective step (see `CPSAT`); when the search stopped
+/// within the relative gap it is the proven bound, at most 1e-4·|objectiveValue| beyond
+/// `objectiveValue`. On `.feasible` and `.noSolution` it is the best bound proven before the
+/// stop; on `.infeasible` it is `nil`. The counters are totals over all workers.
 public struct CPSATAnalysis: AnalysisDecorator {
     public let base: SolveRecord
     public let conflicts: Int
@@ -370,9 +383,12 @@ public struct CPSATAnalysis: AnalysisDecorator {
     public let learnedClauses: Int
     /// The number of portfolio workers that ran.
     public let workers: Int
-    /// The worker that ended the search — the one that completed the proof (or, for a
-    /// feasibility problem, found the solution); otherwise the one that found the reported
-    /// incumbent; `nil` when there is neither.
+    /// The worker that ended the search: the lowest-numbered one that completed the proof
+    /// that nothing better than the reported solution exists, or no solution at all. Without
+    /// such a worker (a feasibility problem that was solved, a search that ended within the
+    /// gap or at a limit) it is the worker that found the reported solution, the one the
+    /// `.newIncumbent` event names; `nil` when there is neither. With several workers the
+    /// value can differ from run to run.
     public let winningWorker: Int?
     /// Relaxations solved by the LP propagator; 0 without `CPSAT(lpPropagator: true)`.
     public let lpSolves: Int

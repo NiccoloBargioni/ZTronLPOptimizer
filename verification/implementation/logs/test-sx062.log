@@ -1,0 +1,82 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite RefinementBasisSwapTests started.
+◇ Suite AnswerCheckTests started.
+◇ Test theCheckMeasuresRowsBoundsAndReducedCostsFromTheIterates() started.
+◇ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test aBasisTheFactorizationAcceptsIsLookedAtAsBefore() started.
+◇ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+◇ Test case passing 1 argument index → 0 to theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test case passing 1 argument naming → true to aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+◇ Test case passing 1 argument index → 1 to theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test case passing 1 argument naming → false to aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+✔ Test theCheckMeasuresRowsBoundsAndReducedCostsFromTheIterates() passed after 0.001 seconds.
+✔ Suite AnswerCheckTests passed after 0.001 seconds.
+✔ Test aBasisTheFactorizationAcceptsIsLookedAtAsBefore() passed after 0.001 seconds.
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → true at RefinementBasisSwapTests.swift:77:5: Expectation failed: outcome.x == reference.x
+↳ x = [0.0, 6.0]
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.x == reference.x → false
+↳   outcome.x → [0.0, 6.0]
+↳   reference.x → [1.5999999999999999, 1.2]
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → false at RefinementBasisSwapTests.swift:77:5: Expectation failed: outcome.x == reference.x
+↳ x = [0.0, 0.0]
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.x == reference.x → false
+↳   outcome.x → [0.0, 0.0]
+↳   reference.x → [1.5999999999999999, 1.2]
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → false at RefinementBasisSwapTests.swift:78:5: Expectation failed: outcome.basis == reference.basis
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.basis == reference.basis → false
+↳   outcome.basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic], basic: [2, 3])
+↳     status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic]
+↳     basic → [2, 3]
+↳   reference.basis → Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0, 1])
+↳     status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower]
+↳     basic → [0, 1]
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → true at RefinementBasisSwapTests.swift:78:5: Expectation failed: outcome.basis == reference.basis
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.basis == reference.basis → false
+↳   outcome.basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower], basic: [2, 1])
+↳     status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower]
+↳     basic → [2, 1]
+↳   reference.basis → Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0, 1])
+↳     status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower]
+↳     basic → [0, 1]
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → false at RefinementBasisSwapTests.swift:79:5: Expectation failed: outcome.warnings.contains { $0.contains(warning) }
+↳ ["the solution is optimal within the tolerances, but a violation of 6.0 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.warnings.contains { $0.contains(warning) } → <not evaluated>
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → true at RefinementBasisSwapTests.swift:79:5: Expectation failed: outcome.warnings.contains { $0.contains(warning) }
+↳ ["the solution is optimal within the tolerances, but a violation of 2.0 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.warnings.contains { $0.contains(warning) } → <not evaluated>
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) with 2 test cases passed after 0.002 seconds with 6 known issues.
+━ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) recorded a known issue with 1 argument index → 1 at RefinementBasisSwapTests.swift:100:13: Expectation failed: violation.bounds <= 1e-6 && violation.rows <= 1e-2
+↳ bounds violated by 0.0, rows by 13545714.649531212
+↳ B2-01: the pass swaps the optimal basis for the all-logical one and the run answers .optimal there
+↳ violation.bounds <= 1e-6 && violation.rows <= 1e-2 → false
+↳   violation.bounds <= 1e-6 → true
+↳   violation.rows <= 1e-2 → false
+━ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) recorded a known issue with 1 argument index → 1 at RefinementBasisSwapTests.swift:103:13: Expectation failed: abs(objective - planted.opt) <= 1e-6 * abs(planted.opt)
+↳ objective -2729088.42791963, planted optimum 106374769.60875553
+↳ B2-01: the pass swaps the optimal basis for the all-logical one and the run answers .optimal there
+↳ abs(objective - planted.opt) <= 1e-6 * abs(planted.opt) → false
+↳   abs(objective - planted.opt) → 109103858.03667516
+↳   1e-6 * abs(planted.opt) → 106.37476960875553
+━ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) recorded a known issue with 1 argument index → 0 at RefinementBasisSwapTests.swift:100:13: Expectation failed: violation.bounds <= 1e-6 && violation.rows <= 1e-2
+↳ bounds violated by 0.0, rows by 33642684.54654266
+↳ B2-01: the pass swaps the optimal basis for the all-logical one and the run answers .optimal there
+↳ violation.bounds <= 1e-6 && violation.rows <= 1e-2 → false
+↳   violation.bounds <= 1e-6 → true
+↳   violation.rows <= 1e-2 → false
+━ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) recorded a known issue with 1 argument index → 0 at RefinementBasisSwapTests.swift:103:13: Expectation failed: abs(objective - planted.opt) <= 1e-6 * abs(planted.opt)
+↳ objective 28004750.594775513, planted optimum -90497620.27499555
+↳ B2-01: the pass swaps the optimal basis for the all-logical one and the run answers .optimal there
+↳ abs(objective - planted.opt) <= 1e-6 * abs(planted.opt) → false
+↳   abs(objective - planted.opt) → 118502370.86977106
+↳   1e-6 * abs(planted.opt) → 90.49762027499554
+━ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) with 2 test cases passed after 0.611 seconds with 4 known issues.
+━ Suite RefinementBasisSwapTests passed after 0.611 seconds with 10 known issues.
+━ Test run with 4 tests in 2 suites passed after 0.612 seconds with 10 known issues.

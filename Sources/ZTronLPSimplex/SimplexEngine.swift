@@ -34,6 +34,12 @@ package struct SimplexFaultInjection: Sendable {
     /// Raises a cancellation at the start of the refinement pass's own pivoting, so a test can
     /// see that the run keeps the answer it had and returns without refactoring.
     package var stopInsideRefinement = false
+    /// The next this-many checks of an answer without the factorization (`answerCheck`, as the
+    /// refinement pass uses it) fail regardless of the answer.
+    package var rejectedAnswers = 0
+    /// The next this-many checks of a dual ray as a Farkas certificate fail regardless of the
+    /// ray, so a test can see what a run does with an "infeasible" it cannot prove.
+    package var rejectedCertificates = 0
     package init() {}
 }
 
@@ -309,7 +315,10 @@ public struct SimplexEngine: ~Copyable {
         let status = outcome.publicStatus
         var objective: Double? = nil
         var bound: Double? = nil
-        if outcome.primalFeasible, outcome.hasPrimalPoint { objective = lp.reportedObjective(outcome.objective) }
+        // As in `Simplex.postsolved`: no objective value without a solution (unbounded runs).
+        if outcome.primalFeasible, outcome.hasPrimalPoint, status.hasSolution {
+            objective = lp.reportedObjective(outcome.objective)
+        }
         if case .optimal = status {
             bound = objective
         } else if let dualBound = outcome.dualBound {
@@ -763,7 +772,8 @@ public struct SimplexEngine: ~Copyable {
         var ys = y
         var ds = d
         var primalRay = lastPrimalRay
-        var dualRay = lastDualRay
+        // A dual ray is the proof of "infeasible" and belongs to no other status.
+        var dualRay = status == .infeasible ? lastDualRay : nil
         if let scaling = lp.scaling {
             xs = scaling.unscalePrimal(xs)
             ys = scaling.unscaleDual(ys)

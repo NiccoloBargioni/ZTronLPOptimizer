@@ -1,0 +1,91 @@
+Building for production...
+[Provisioning 3 / 20]
+Build complete! (0,35 s)
+# ZTronLPOptimizer benchmarks (specification §14.3)
+machine: arm64, 8 cores, 24 GB; build: release
+
+## Netlib set
+acceptance for v1: primal ≤ 2 s, dual ≤ 2 s, IPM + crossover-lite ≤ 3 s in total on M1
+instance  primal it  s        dual it  s        IPM it  xover it  s        max rel. error
+afiro     16         0.001    14       0.000    10      1         0.000    6.1e-12
+sc50a     49         0.001    49       0.000    9       0         0.001    6.7e-12
+sc50b     49         0.000    49       0.000    8       0         0.001    2.0e-16
+sc105     99         0.002    99       0.002    10      6         0.001    5.6e-12
+kb2       58         0.001    57       0.001    12      0         0.001    3.5e-12
+adlittle  109        0.001    68       0.001    12      6         0.001    1.1e-11
+blend     89         0.001    89       0.001    13      4         0.001    5.6e-12
+share2b   107        0.002    110      0.002    16      14        0.002    3.4e-12
+stocfor1  88         0.001    107      0.001    12      10        0.001    1.1e-11
+scagr7    164        0.002    154      0.002    14      0         0.001    1.3e-11
+beaconfd  98         0.002    95       0.001    12      4         0.003    6.0e-12
+israel    123        0.003    108      0.003    17      3         0.004    3.4e-12
+degen2    1011       0.091    539      0.073    13      127       0.021    7.9e-16
+total seconds: primal 0.106, dual 0.088, IPM + crossover-lite 0.037
+(netlib: 0.265 s wall, peak memory so far 21 MB)
+
+## Random transport LP, 2,000 × 20,000
+acceptance for v1: DenseLUBasis and SparseQRBasis both ≤ 10 s on M1; the faster becomes the automatic choice at that size
+rows 2000, columns 20000, nonzeros 40000
+basis         method   status      iterations  refactors  seconds   objective
+DenseLUBasis  dual     optimal     1000        11         1.515     162355.0000
+DenseLUBasis  primal   optimal     1942        21         2.776     162355.0000
+SparseQRBasis dual     optimal     1000        21         0.591     162355.0000
+SparseQRBasis primal   optimal     1942        40         0.949     162355.0000
+(interior point)       optimal     12          -          0.120     162355.0000
+(transport: 5.954 s wall, peak memory so far 123 MB)
+
+## MIPLIB 3 set, branch and bound, primal vs dual node strategy
+acceptance for v1: both solve every instance in ≤ 60 s on M1; the table reports the ratio
+instance primal: status  nodes   LP it    s       dual: status  nodes   LP it    s       it ratio objective (reference)
+p0033    optimal         794     2807     0.01    optimal       719     1768     0.01    1.59     3089.0000 (3089.0)
+stein27  optimal         4275    25234    0.17    optimal       4349    16961    0.14    1.49     18.0000 (18.0)
+stein45  optimal         59357   584951   16.74   optimal       51414   327284   11.41   1.79     30.0000 (30.0)
+enigma   optimal         410     22611    0.02    optimal       4352    141055   0.13    0.16     0.0000 (0.0)
+lseu     optimal         34368   128172   0.39    optimal       34687   78054    0.37    1.64     1120.0000 (1120.0)
+mod008   optimal         4738    26126    0.09    optimal       6395    20284    0.11    1.29     307.0000 (307.0)
+flugpl   optimal         3210    2697     0.03    optimal       2894    2208     0.02    1.22     1201500.0000 (1201500.0)
+egout    optimal         5961    29855    0.30    optimal       6088    10501    0.35    2.84     568.1007 (568.1007)
+misc03   optimal         517     34248    0.22    optimal       539     30628    0.21    1.12     3360.0000 (3360.0)
+p0201    optimal         558     30983    0.23    optimal       557     21924    0.21    1.41     7615.0000 (7615.0)
+(mip: 31.165 s wall, peak memory so far 934 MB)
+
+## MIPLIB 3 set, CP-SAT
+acceptance for v1: every pure-integer instance ≤ 60 s on M1
+instance configuration              status              conflicts  decisions  LP solves  s        objective (reference)
+p0033    CPSAT()                    optimal             1354       1852       390        0.00     3089.0000 (3089.0)
+p0033    CPSAT(lpPropagator: false) optimal             2108       2589       0          0.00     3089.0000 (3089.0)
+stein27  CPSAT()                    optimal             88896      94197      2977       0.08     18.0000 (18.0)
+stein27  CPSAT(lpPropagator: false) optimal             85589      90838      0          0.07     18.0000 (18.0)
+stein45  CPSAT()                    optimal             10880368   11542794   9947       15.02    30.0000 (30.0)
+stein45  CPSAT(lpPropagator: false) optimal             10746972   11402268   0          14.98    30.0000 (30.0)
+enigma   CPSAT()                    optimal             923        1269       184        0.00     0.0000 (0.0)
+enigma   CPSAT(lpPropagator: false) optimal             1317       1891       0          0.00     0.0000 (0.0)
+lseu     CPSAT()                    optimal             71226      114440     24517      0.23     1120.0000 (1120.0)
+lseu     CPSAT(lpPropagator: false) optimal             644452     1060345    0          1.19     1120.0000 (1120.0)
+mod008   CPSAT()                    optimal             15252      36662      12019      0.22     307.0000 (307.0)
+mod008   CPSAT(lpPropagator: false) feasible/timeLimit  4096690    18036748   0          60.00    327.0000 (307.0)
+p0201    CPSAT()                    optimal             124426     155154     7231       0.56     7615.0000 (7615.0)
+p0201    CPSAT(lpPropagator: false) feasible/timeLimit  28562236   34030205   0          60.00    7675.0000 (7615.0)
+proven optimal within the limit: 7 of 7 by default, 5 of 7 without the LP propagator
+(cpsat: 152.361 s wall, peak memory so far 934 MB)
+
+## reducedCostScan, Metal vs CPU
+acceptance for v1: Metal ≥ 1.5× faster on a 5,000 × 200,000 LP, or the threshold is raised
+rows    columns    nonzeros   CPU ms    Metal ms  speedup  candidates agreeing with fp64
+5000    200000     400000     0.409     0.413     0.99×    64 of 64
+10000   1000000    2000000    2.373     1.353     1.75×    64 of 64
+20000   3000000    6000000    7.876     3.336     2.36×    64 of 64
+automatic thresholds in force: n ≥ 3000000 and nnz ≥ 6000000
+(metal: 0.770 s wall, peak memory so far 1411 MB)
+
+## Cancellation latency
+acceptance for v1: p99 ≤ 50 ms across engines
+engine                      solves  measured  interrupted  p50 ms   p99 ms   max ms
+Simplex(.primal)            40      34        34           0.40     1.03     1.03
+Simplex(.dual)              40      35        34           0.48     1.93     1.93
+InteriorPoint               40      25        8            0.65     5.51     5.51
+BranchAndBound              40      37        37           0.67     1.25     1.25
+CPSAT                       40      40        38           0.49     1.17     1.17
+CPSAT(lpPropagator: false)  40      40        40           1.81     3.14     3.14
+all engines: p99 4.42 ms, max 5.51 ms over 211 measured of 240 solves
+(latency: 137.510 s wall, peak memory so far 1411 MB)

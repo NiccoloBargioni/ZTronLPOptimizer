@@ -22,6 +22,14 @@ extension SimplexEngine {
     /// The magnitude of the artificial bounds of dual phase 1, in the scaled problem.
     static var artificialBound: Double { 1e6 }
 
+    /// The iterations without growth of its objective after which the dual method reads its
+    /// run as stalled: the 1,000 of `Simplex.Perturbation.onStall`.
+    static var stallWindow: Int { 1_000 }
+
+    /// The growth of the objective that counts as progress, relative to 1 + |objective|.
+    /// Below it the dual steps are zero up to rounding: the pivots are dual degenerate.
+    static var stallProgress: Double { 1e-9 }
+
     // MARK: - Dual feasibility
 
     /// Makes the basis dual feasible where a bound flip can do it: a boxed nonbasic whose
@@ -147,6 +155,11 @@ extension SimplexEngine {
         clearCycleHistory()
         var rejectedRows = [Bool](repeating: false, count: m)
         var rejectedCount = 0
+        // Dual stalling: the objective at the last check that showed growth, the iteration of
+        // that check, and whether this run has already been perturbed for a stall.
+        var stallReference = -Double.infinity
+        var stallSince = iterations
+        var stallAnswered = false
 
         while true {
             try await gate.tick()
@@ -417,6 +430,23 @@ extension SimplexEngine {
                 } else if iterations - lastProgressIteration >= 1_000, config.perturbation == .onStall,
                           !costsPerturbed, degeneracyFraction() > 0.3 {
                     perturbCosts()
+                    lastProgressIteration = iterations
+                    stallAnswered = true
+                }
+                // A dual stall is a run of pivots with a zero dual step: the basis changes and
+                // the objective does not, whatever share of the basic variables sits on a
+                // bound, and whether or not a cost was shifted on the way. The comparison is
+                // written so that the first check (no reference yet) and a NaN count as
+                // growth: −∞ + ∞ is NaN, and nothing is ≤ NaN.
+                let threshold = stallReference + Self.stallProgress * (1 + Swift.abs(stallReference))
+                if !(progress <= threshold) {
+                    stallReference = progress
+                    stallSince = iterations
+                } else if iterations - stallSince >= Self.stallWindow, config.perturbation == .onStall,
+                          !stallAnswered, !suppressPerturbation {
+                    perturbCosts()
+                    stallAnswered = true
+                    stallSince = iterations
                     lastProgressIteration = iterations
                 }
             }

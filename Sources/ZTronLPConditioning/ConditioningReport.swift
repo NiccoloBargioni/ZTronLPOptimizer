@@ -117,6 +117,15 @@ public struct ConditioningReport: Sendable {
     /// True when the analyzed problem was a scaled working copy, so `suggestedScaling` holds
     /// the factors already applied to it rather than a suggestion.
     public let scalingIsApplied: Bool
+    /// Why the analysis did not finish, when it did not: its task was cancelled
+    /// (`.cancelled`) or the time limit of its context passed (`.timeLimit`). `nil` for a
+    /// complete report.
+    ///
+    /// A stopped report says nothing about the problem beyond its size: the ranges are
+    /// `0...0`, the scale factors are all 1, there are no findings and no condition estimate,
+    /// and `basisAnalysis` is `.noBasis` whether or not a basis was supplied. `summary` and
+    /// `markdown` say that the analysis did not finish.
+    public let stoppedBy: StopReason?
 
     public init(
         coefficientRange: (
@@ -125,7 +134,8 @@ public struct ConditioningReport: Sendable {
         ),
         suggestedScaling: (rows: [Double], columns: [Double]), basisConditionEstimate: Double?,
         findings: [Finding], omittedFindings: Int = 0, basisAnalysis: BasisAnalysisOutcome = .noBasis,
-        dimensions: (rows: Int, columns: Int, nonzeros: Int) = (0, 0, 0), scalingIsApplied: Bool = false
+        dimensions: (rows: Int, columns: Int, nonzeros: Int) = (0, 0, 0), scalingIsApplied: Bool = false,
+        stoppedBy: StopReason? = nil
     ) {
         self.coefficientRange = coefficientRange
         self.suggestedScaling = suggestedScaling
@@ -135,6 +145,25 @@ public struct ConditioningReport: Sendable {
         self.basisAnalysis = basisAnalysis
         self.dimensions = dimensions
         self.scalingIsApplied = scalingIsApplied
+        self.stoppedBy = stoppedBy
+    }
+
+    /// The report of an analysis that was stopped before it finished: the size of the problem
+    /// and the reason, nothing else.
+    static func stopped(by reason: StopReason, problem lp: CompiledLP) -> ConditioningReport {
+        ConditioningReport(
+            coefficientRange: (0...0, 0...0, 0...0, 0...0),
+            suggestedScaling: ([Double](repeating: 1, count: lp.m), [Double](repeating: 1, count: lp.n)),
+            basisConditionEstimate: nil, findings: [], dimensions: (lp.m, lp.n, lp.nnz), stoppedBy: reason)
+    }
+
+    /// "its task was cancelled" or "its time limit passed", for the two texts below.
+    private static func describe(_ reason: StopReason) -> String {
+        switch reason {
+        case .cancelled: return "its task was cancelled"
+        case .timeLimit: return "its time limit passed"
+        default: return "it was stopped (\(reason))"
+        }
     }
 
     /// The most severe finding's severity; `nil` when there are no findings.
@@ -154,6 +183,9 @@ public struct ConditioningReport: Sendable {
 
     /// One line for logs and for `SolverEvent.warning`.
     public var summary: String {
+        if let stoppedBy {
+            return "the conditioning analysis did not finish: \(Self.describe(stoppedBy))"
+        }
         var parts: [String] = []
         let matrix = coefficientRange.matrix
         if matrix.upperBound > 0 {
@@ -183,6 +215,10 @@ public struct ConditioningReport: Sendable {
         lines.append("")
         lines.append("Problem: \(dimensions.rows) rows × \(dimensions.columns) columns, \(dimensions.nonzeros) nonzeros.")
         lines.append("")
+        if let stoppedBy {
+            lines.append("**Not analyzed.** The analysis did not finish (\(Self.describe(stoppedBy))): this report has no coefficient ranges, no scaling, no basis analysis and no findings.")
+            return lines.joined(separator: "\n") + "\n"
+        }
         lines.append("## Coefficient ranges")
         lines.append("")
         lines.append("| Quantity | Smallest | Largest | Ratio |")

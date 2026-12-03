@@ -1,0 +1,23 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite PropagationStrideTests started.
+◇ Test aPropagationThatOutgrowsTheMemoryBudgetStops() started.
+◇ Test aPausedPropagationResumesToTheSameConflict() started.
+✔ Test aPausedPropagationResumesToTheSameConflict() passed after 0.001 seconds.
+━ Test aPropagationThatOutgrowsTheMemoryBudgetStops() recorded a known issue at PropagationStrideTests.swift:30:13: Expectation failed: analysis.status == .noSolution(stoppedBy: .memoryBudget)
+↳ .infeasible
+↳ B5-04: one propagate() call runs to its fixed point past the memory budget
+↳ analysis.status == .noSolution(stoppedBy: .memoryBudget) → false
+↳   analysis.status → .infeasible
+↳   .noSolution(stoppedBy: .memoryBudget) → .noSolution(stoppedBy: ZTronLPCore.StopReason.memoryBudget)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.memoryBudget)
+↳       stoppedBy → .memoryBudget
+━ Test aPropagationThatOutgrowsTheMemoryBudgetStops() recorded a known issue at PropagationStrideTests.swift:31:13: Expectation failed: analysis.propagations < 100_000
+↳ B5-04: one propagate() call runs to its fixed point past the memory budget
+↳ analysis.propagations < 100_000 → false
+↳   analysis.propagations → 200000
+↳   100_000 → 100000
+━ Test aPropagationThatOutgrowsTheMemoryBudgetStops() passed after 0.129 seconds with 2 known issues.
+━ Suite PropagationStrideTests passed after 0.129 seconds with 2 known issues.
+━ Test run with 2 tests in 1 suite passed after 0.129 seconds with 2 known issues.

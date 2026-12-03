@@ -1,6 +1,6 @@
 // Shared helpers of the GPU-tier tests (specification §14.2, "Metal"): random problems, the
 // fp64 CPU references the fp32 kernels are checked against, and the trait that skips a test
-// cleanly on a machine without a usable Metal device.
+// cleanly on a machine without a Metal device.
 
 import Testing
 import ZTronLPCore
@@ -10,12 +10,21 @@ import ZTronLPTestSupport
 @testable import ZTronLPMetal
 
 extension Trait where Self == ConditionTrait {
-    /// Skips (does not fail) when the GPU tier is unavailable: no device, or the shaders could
-    /// neither be loaded nor compiled.
+    /// Skips (does not fail) on a machine without a Metal device. A device whose kernels could
+    /// not be loaded or compiled is no reason to skip: the suite then runs and fails, and
+    /// `MetalTierTests.aMachineWithADeviceHasWorkingKernels` gives the reason.
     static var requiresMetal: Self {
-        .enabled("the GPU tier is unavailable on this machine") {
-            await MetalAccelerator.shared.isAvailable
+        .enabled("this machine has no Metal device") {
+            MetalTestGate.runsKernelSuites(await MetalAccelerator.shared.status())
         }
+    }
+}
+
+/// When the suites that need the kernels run.
+enum MetalTestGate {
+    /// Always, except on a machine without a Metal device.
+    static func runsKernelSuites(_ status: MetalTierStatus) -> Bool {
+        status != .noDevice
     }
 }
 

@@ -61,8 +61,10 @@ public enum ConditioningAnalyzer {
     ///     basis of a simplex solve. Enables the condition estimate and the degeneracy finding.
     ///   - primal: the `n` structural values of the solution the basis belongs to. When absent,
     ///     the values of the basic variables are recomputed from the basis.
-    ///   - context: supplies the thread count for the row statistics and the memory budget
-    ///     that the dense basis factorization must fit.
+    ///   - context: supplies the thread count for the row statistics, the memory budget that
+    ///     the dense basis factorization must fit, and the time the analysis may take: it
+    ///     stops `context.timeLimit` seconds after it starts, or when its task is cancelled,
+    ///     and returns a report whose `stoppedBy` says so (a stop is a result here too).
     ///   - budget: the concurrency budget to borrow row-block slots from when the analysis runs
     ///     inside a solve (rule C7). By default the analysis gets a budget of its own, sized by
     ///     `context`, in which the calling task holds one slot.
@@ -70,6 +72,23 @@ public enum ConditioningAnalyzer {
         _ lp: CompiledLP, basis: Basis? = nil, primal: [Double]? = nil, context: SolveContext = .init(),
         options: Options = .init(), budget: ConcurrencyBudget? = nil
     ) async -> ConditioningReport {
+        var gate = WorkGate(deadline: .after(seconds: context.timeLimit))
+        do throws(StopSignal) {
+            return try await analyze(
+                lp, basis: basis, primal: primal, context: context, options: options, budget: budget, gate: &gate)
+        } catch {
+            return .stopped(by: error.stopReason, problem: lp)
+        }
+    }
+
+    /// The analysis itself. It checks `gate` on entry and between its parts (rule L1) and
+    /// throws the gate's signal; nothing it has found so far is kept then. What the gate
+    /// cannot cut is the dense LU of the basis: one LAPACK call of ⅔·m³ flops, m ≤ 4,000.
+    static func analyze(
+        _ lp: CompiledLP, basis: Basis?, primal: [Double]?, context: SolveContext, options: Options,
+        budget: ConcurrencyBudget?, gate: inout WorkGate
+    ) async throws(StopSignal) -> ConditioningReport {
+        try await gate.check()
         let m = lp.m
         let n = lp.n
         let limit = Swift.max(0, options.maxFindingsPerKind)
@@ -107,6 +126,7 @@ public enum ConditioningAnalyzer {
         let isInteger = lp.integerMask()
         var isBinary = [Bool](repeating: false, count: n)
         for j in 0..<n where isInteger[j] && lp.xl[j] == 0 && lp.xu[j] == 1 { isBinary[j] = true }
+        try await gate.check()
         for j in 0..<n {
             let entries = lp.a.colStart[j + 1] - lp.a.colStart[j]
             if entries == 0 {
@@ -146,6 +166,7 @@ public enum ConditioningAnalyzer {
         // A block only runs on another task when the budget has a free slot; otherwise the
         // calling task works through the blocks itself.
         let slots = blocks > 1 ? (budget ?? ConcurrencyBudget(threads: threads)) : nil
+        try await gate.check()
         let binaryMask = isBinary
         let parts = await parallelBlocks(count: m, blocks: blocks, budget: slots) { range in
             rowStatistics(lp, rows: range, isBinary: binaryMask, limit: limit)
@@ -180,6 +201,7 @@ public enum ConditioningAnalyzer {
 
         // MARK: Near-parallel rows
 
+        try await gate.check()
         for pair in parallelRows(lp, keys: keys) {
             add(
                 Finding(
@@ -209,7 +231,9 @@ public enum ConditioningAnalyzer {
                 }
             } else {
                 outcome = .analyzed
+                try await gate.check()
                 let factorization = factor(basis, lp)
+                try await gate.check()
                 switch factorization {
                 case .singular:
                     conditionEstimate = .infinity
@@ -251,7 +275,14 @@ public enum ConditioningAnalyzer {
         // The scale vectors of §5.4. For a problem as compiled they are the factors the engines
         // would apply; for an engine's scaled working copy they are the ones it carries in
         // `CompiledLP.scaling`, i.e. the ones that were applied.
-        let scaling = lp.scaling ?? Scaler.factors(for: lp, mode: .geometricEquilibration)
+        try await gate.check()
+        // The factors take up to 21 passes over the matrix and ask a copy of the gate between
+        // them; once `pendingStop` has said "stop" it never returns `nil` again.
+        let probe = gate
+        guard
+            let scaling = lp.scaling
+                ?? Scaler.factors(for: lp, mode: .geometricEquilibration, stop: { probe.pendingStop != nil })
+        else { throw probe.pendingStop ?? .cancelled }
         return ConditioningReport(
             coefficientRange: (matrixRange, objectiveRange, rhsRange, boundsRange),
             suggestedScaling: (scaling.rows, scaling.columns), basisConditionEstimate: conditionEstimate,

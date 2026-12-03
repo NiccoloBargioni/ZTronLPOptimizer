@@ -181,15 +181,21 @@ public struct CompiledLP: Sendable, Equatable {
     }
 
     /// The largest violation of a column bound and of a row bound at `x`, both ≥ 0.
+    ///
+    /// A NaN is never ignored: a NaN coordinate of `x`, a NaN row activity (a NaN coordinate in
+    /// the row, or `∞ − ∞`) or a NaN bound makes the corresponding component `+∞`, because a
+    /// comparison with NaN establishes nothing.
     public func maxViolation(at x: [Double]) -> (bounds: Double, rows: Double) {
         var boundViolation = 0.0
         for j in 0..<n {
             boundViolation = Swift.max(boundViolation, xl[j] - x[j], x[j] - xu[j])
+            if x[j].isNaN || xl[j].isNaN || xu[j].isNaN { boundViolation = .infinity }
         }
         var rowViolation = 0.0
         let activity = rowActivity(x)
         for i in 0..<m {
             rowViolation = Swift.max(rowViolation, rl[i] - activity[i], activity[i] - ru[i])
+            if activity[i].isNaN || rl[i].isNaN || ru[i].isNaN { rowViolation = .infinity }
         }
         return (boundViolation, rowViolation)
     }

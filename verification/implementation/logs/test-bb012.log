@@ -1,0 +1,186 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite IncumbentRuleTests started.
+◇ Suite RoundedLPPointTests started.
+◇ Test aBigMRowIsMeasuredInTheModelsUnits() started.
+◇ Test aRowIsMeasuredInItsOwnUnitsWhenTheyAreSmall() started.
+◇ Test roundingAtLargeMagnitudesIsNotAViolation() started.
+◇ Test roundingAnLPPointMustNotBreakARow() started.
+◇ Test aUnitOfIntegerDataIsAViolationAtAnyMagnitude() started.
+◇ Test malformedPointsAreRejected() started.
+◇ Test aFractionalLPPointIsBranchedOnAsBefore() started.
+✔ Test aRowIsMeasuredInItsOwnUnitsWhenTheyAreSmall() passed after 0.001 seconds.
+✔ Test aUnitOfIntegerDataIsAViolationAtAnyMagnitude() passed after 0.001 seconds.
+✔ Test malformedPointsAreRejected() passed after 0.001 seconds.
+✔ Test roundingAtLargeMagnitudesIsNotAViolation() passed after 0.001 seconds.
+✔ Test aBigMRowIsMeasuredInTheModelsUnits() passed after 0.001 seconds.
+✔ Suite IncumbentRuleTests passed after 0.001 seconds.
+✔ Test aFractionalLPPointIsBranchedOnAsBefore() passed after 0.002 seconds.
+━ Test roundingAnLPPointMustNotBreakARow() recorded a known issue at IncumbentRuleTests.swift:42:9: Expectation failed: isIntegralAndFeasible(run.lp, x)
+↳ fixed charge, default: [0.0, 0.5] violates (bounds: 0.0, rows: 0.5)
+↳ A4-01, B4-01: a rounded LP point becomes the incumbent without a feasibility check
+↳ isIntegralAndFeasible(run.lp, x) → false
+↳   run.lp → ()
+↳   x → CompiledLP(m: 2, n: 2, a: ZTronLPCore.SparseCSC(rows: 2, cols: 2, colStart: [0, 1, 3], rowIndex: [1, 0, 1], values: [-1000000.0, 1.0, 1.0]), aT: ZTronLPCore.SparseCSC(rows: 2, cols: 2, colStart: [0, 1, 3], rowIndex: [1, 0, 1], values: [1.0, -1000000.0, 1.0]), c: [100.0, 1.0], c0: 0.0, sense: ZTronLPCore.ObjectiveSense.minimize, xl: [0.0, 0.0], xu: [1.0, 10.0], rl: [0.5, -inf], ru: [inf, 0.0], integerColumns: [0], names: ZTronLPCore.LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10782a318).Storage), scaling: nil)
+↳     m → 2
+↳     n → 2
+↳     a → SparseCSC(rows: 2, cols: 2, colStart: [0, 1, 3], rowIndex: [1, 0, 1], values: [-1000000.0, 1.0, 1.0])
+↳       rows → 2
+↳       cols → 2
+↳       colStart → [0, 1, 3]
+↳       rowIndex → [1, 0, 1]
+↳       values → [-1000000.0, 1.0, 1.0]
+↳     aT → SparseCSC(rows: 2, cols: 2, colStart: [0, 1, 3], rowIndex: [1, 0, 1], values: [1.0, -1000000.0, 1.0])
+↳       rows → 2
+↳       cols → 2
+↳       colStart → [0, 1, 3]
+↳       rowIndex → [1, 0, 1]
+↳       values → [1.0, -1000000.0, 1.0]
+↳     c → [100.0, 1.0]
+↳     c0 → 0.0
+↳     sense → .minimize
+↳     xl → [0.0, 0.0]
+↳     xu → [1.0, 10.0]
+↳     rl → [0.5, -inf]
+↳     ru → [inf, 0.0]
+↳     integerColumns → [0]
+↳     names → LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10782a318).Storage)
+↳       storage → ZTronLPCore.LPNames.(unknown context at $10782a318).Storage
+↳         cache → Atomics.ManagedAtomicLazyReference<ZTronLPCore.LPNames.(unknown context at $10782a2d0).Table>
+↳           _storage → AtomicOptionalRepresentation(_storage: Atomics._AtomicInt64Storage(_value: (Opaque Value)))
+↳             _storage → _AtomicInt64Storage(_value: (Opaque Value))
+↳               _value → (Opaque Value)
+↳     scaling → nil
+━ Test roundingAnLPPointMustNotBreakARow() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ fixed charge, default: objective 0.50005, optimum 100.5
+↳ A4-01, B4-01: a rounded LP point becomes the incumbent without a feasibility check
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 99.99995
+↳   1e-9 * max(1, abs(run.optimum)) → 1.005e-07
+━ Test roundingAnLPPointMustNotBreakARow() recorded a known issue at IncumbentRuleTests.swift:42:9: Expectation failed: isIntegralAndFeasible(run.lp, x)
+↳ fixed charge, dual, deterministic, no heuristics, zero gap: [0.0, 0.5] violates (bounds: 0.0, rows: 0.5)
+↳ A4-01, B4-01: a rounded LP point becomes the incumbent without a feasibility check
+↳ isIntegralAndFeasible(run.lp, x) → false
+↳   run.lp → ()
+↳   x → CompiledLP(m: 2, n: 2, a: ZTronLPCore.SparseCSC(rows: 2, cols: 2, colStart: [0, 1, 3], rowIndex: [1, 0, 1], values: [-1000000.0, 1.0, 1.0]), aT: ZTronLPCore.SparseCSC(rows: 2, cols: 2, colStart: [0, 1, 3], rowIndex: [1, 0, 1], values: [1.0, -1000000.0, 1.0]), c: [100.0, 1.0], c0: 0.0, sense: ZTronLPCore.ObjectiveSense.minimize, xl: [0.0, 0.0], xu: [1.0, 10.0], rl: [0.5, -inf], ru: [inf, 0.0], integerColumns: [0], names: ZTronLPCore.LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10782a318).Storage), scaling: nil)
+↳     m → 2
+↳     n → 2
+↳     a → SparseCSC(rows: 2, cols: 2, colStart: [0, 1, 3], rowIndex: [1, 0, 1], values: [-1000000.0, 1.0, 1.0])
+↳       rows → 2
+↳       cols → 2
+↳       colStart → [0, 1, 3]
+↳       rowIndex → [1, 0, 1]
+↳       values → [-1000000.0, 1.0, 1.0]
+↳     aT → SparseCSC(rows: 2, cols: 2, colStart: [0, 1, 3], rowIndex: [1, 0, 1], values: [1.0, -1000000.0, 1.0])
+↳       rows → 2
+↳       cols → 2
+↳       colStart → [0, 1, 3]
+↳       rowIndex → [1, 0, 1]
+↳       values → [1.0, -1000000.0, 1.0]
+↳     c → [100.0, 1.0]
+↳     c0 → 0.0
+↳     sense → .minimize
+↳     xl → [0.0, 0.0]
+↳     xu → [1.0, 10.0]
+↳     rl → [0.5, -inf]
+↳     ru → [inf, 0.0]
+↳     integerColumns → [0]
+↳     names → LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10782a318).Storage)
+↳       storage → ZTronLPCore.LPNames.(unknown context at $10782a318).Storage
+↳         cache → Atomics.ManagedAtomicLazyReference<ZTronLPCore.LPNames.(unknown context at $10782a2d0).Table>
+↳           _storage → AtomicOptionalRepresentation(_storage: Atomics._AtomicInt64Storage(_value: (Opaque Value)))
+↳             _storage → _AtomicInt64Storage(_value: (Opaque Value))
+↳               _value → (Opaque Value)
+↳     scaling → nil
+━ Test roundingAnLPPointMustNotBreakARow() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ fixed charge, dual, deterministic, no heuristics, zero gap: objective 0.50005, optimum 100.5
+↳ A4-01, B4-01: a rounded LP point becomes the incumbent without a feasibility check
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 99.99995
+↳   1e-9 * max(1, abs(run.optimum)) → 1.005e-07
+━ Test roundingAnLPPointMustNotBreakARow() recorded a known issue at IncumbentRuleTests.swift:42:9: Expectation failed: isIntegralAndFeasible(run.lp, x)
+↳ pair, default: [1.0, 1.0] violates (bounds: 0.0, rows: 0.5)
+↳ A4-01, B4-01: a rounded LP point becomes the incumbent without a feasibility check
+↳ isIntegralAndFeasible(run.lp, x) → false
+↳   run.lp → ()
+↳   x → CompiledLP(m: 1, n: 2, a: ZTronLPCore.SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [1000000.0, -1000000.0]), aT: ZTronLPCore.SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [1000000.0, -1000000.0]), c: [-1.0, -1.0], c0: 0.0, sense: ZTronLPCore.ObjectiveSense.maximize, xl: [0.0, 0.0], xu: [1.0, 1.0], rl: [-inf], ru: [-0.5], integerColumns: [0, 1], names: ZTronLPCore.LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10782a318).Storage), scaling: nil)
+↳     m → 1
+↳     n → 2
+↳     a → SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [1000000.0, -1000000.0])
+↳       rows → 1
+↳       cols → 2
+↳       colStart → [0, 1, 2]
+↳       rowIndex → [0, 0]
+↳       values → [1000000.0, -1000000.0]
+↳     aT → SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [1000000.0, -1000000.0])
+↳       rows → 2
+↳       cols → 1
+↳       colStart → [0, 2]
+↳       rowIndex → [0, 1]
+↳       values → [1000000.0, -1000000.0]
+↳     c → [-1.0, -1.0]
+↳     c0 → 0.0
+↳     sense → .maximize
+↳     xl → [0.0, 0.0]
+↳     xu → [1.0, 1.0]
+↳     rl → [-inf]
+↳     ru → [-0.5]
+↳     integerColumns → [0, 1]
+↳     names → LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10782a318).Storage)
+↳       storage → ZTronLPCore.LPNames.(unknown context at $10782a318).Storage
+↳         cache → Atomics.ManagedAtomicLazyReference<ZTronLPCore.LPNames.(unknown context at $10782a2d0).Table>
+↳           _storage → AtomicOptionalRepresentation(_storage: Atomics._AtomicInt64Storage(_value: (Opaque Value)))
+↳             _storage → _AtomicInt64Storage(_value: (Opaque Value))
+↳               _value → (Opaque Value)
+↳     scaling → nil
+━ Test roundingAnLPPointMustNotBreakARow() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ pair, default: objective 1.9999995, optimum 1.0
+↳ A4-01, B4-01: a rounded LP point becomes the incumbent without a feasibility check
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 0.9999994999999999
+↳   1e-9 * max(1, abs(run.optimum)) → 1e-09
+━ Test roundingAnLPPointMustNotBreakARow() recorded a known issue at IncumbentRuleTests.swift:42:9: Expectation failed: isIntegralAndFeasible(run.lp, x)
+↳ pair, dual, deterministic, no heuristics, zero gap: [1.0, 1.0] violates (bounds: 0.0, rows: 0.5)
+↳ A4-01, B4-01: a rounded LP point becomes the incumbent without a feasibility check
+↳ isIntegralAndFeasible(run.lp, x) → false
+↳   run.lp → ()
+↳   x → CompiledLP(m: 1, n: 2, a: ZTronLPCore.SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [1000000.0, -1000000.0]), aT: ZTronLPCore.SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [1000000.0, -1000000.0]), c: [-1.0, -1.0], c0: 0.0, sense: ZTronLPCore.ObjectiveSense.maximize, xl: [0.0, 0.0], xu: [1.0, 1.0], rl: [-inf], ru: [-0.5], integerColumns: [0, 1], names: ZTronLPCore.LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10782a318).Storage), scaling: nil)
+↳     m → 1
+↳     n → 2
+↳     a → SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [1000000.0, -1000000.0])
+↳       rows → 1
+↳       cols → 2
+↳       colStart → [0, 1, 2]
+↳       rowIndex → [0, 0]
+↳       values → [1000000.0, -1000000.0]
+↳     aT → SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [1000000.0, -1000000.0])
+↳       rows → 2
+↳       cols → 1
+↳       colStart → [0, 2]
+↳       rowIndex → [0, 1]
+↳       values → [1000000.0, -1000000.0]
+↳     c → [-1.0, -1.0]
+↳     c0 → 0.0
+↳     sense → .maximize
+↳     xl → [0.0, 0.0]
+↳     xu → [1.0, 1.0]
+↳     rl → [-inf]
+↳     ru → [-0.5]
+↳     integerColumns → [0, 1]
+↳     names → LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10782a318).Storage)
+↳       storage → ZTronLPCore.LPNames.(unknown context at $10782a318).Storage
+↳         cache → Atomics.ManagedAtomicLazyReference<ZTronLPCore.LPNames.(unknown context at $10782a2d0).Table>
+↳           _storage → AtomicOptionalRepresentation(_storage: Atomics._AtomicInt64Storage(_value: (Opaque Value)))
+↳             _storage → _AtomicInt64Storage(_value: (Opaque Value))
+↳               _value → (Opaque Value)
+↳     scaling → nil
+━ Test roundingAnLPPointMustNotBreakARow() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ pair, dual, deterministic, no heuristics, zero gap: objective 1.9999995, optimum 1.0
+↳ A4-01, B4-01: a rounded LP point becomes the incumbent without a feasibility check
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 0.9999994999999999
+↳   1e-9 * max(1, abs(run.optimum)) → 1e-09
+━ Test roundingAnLPPointMustNotBreakARow() passed after 0.005 seconds with 8 known issues.
+━ Suite RoundedLPPointTests passed after 0.005 seconds with 8 known issues.
+━ Test run with 7 tests in 2 suites passed after 0.005 seconds with 8 known issues.

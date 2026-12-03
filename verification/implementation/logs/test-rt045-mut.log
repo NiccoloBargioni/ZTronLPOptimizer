@@ -1,0 +1,39 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite InteriorPointThreadsTests started.
+◇ Test aSmallProblemOpensNoParallelRegion() started.
+◇ Test theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument threads → 2 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument threads → 3 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument threads → 8 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument threads → 1 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument threads → 4 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument threads → 12 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+✔ Test aSmallProblemOpensNoParallelRegion() passed after 0.043 seconds.
+✘ Test theNormalEquationsAreFormedWithinTheBudget(_:) recorded an issue with 1 argument threads → 2 at InteriorPointThreadsTests.swift:38:9: Expectation failed: await budget.peakInUse == min(threads, 8)
+↳ // The region asks for min(threads, 8) blocks and the calling task works on one of
+↳ // them: that many slots were in use at the peak, none beyond the budget, all returned.
+↳ await budget.peakInUse == min(threads, 8) → <not evaluated>
+✘ Test theNormalEquationsAreFormedWithinTheBudget(_:) recorded an issue with 1 argument threads → 3 at InteriorPointThreadsTests.swift:38:9: Expectation failed: await budget.peakInUse == min(threads, 8)
+↳ // The region asks for min(threads, 8) blocks and the calling task works on one of
+↳ // them: that many slots were in use at the peak, none beyond the budget, all returned.
+↳ await budget.peakInUse == min(threads, 8) → <not evaluated>
+✘ Test theNormalEquationsAreFormedWithinTheBudget(_:) recorded an issue with 1 argument threads → 8 at InteriorPointThreadsTests.swift:38:9: Expectation failed: await budget.peakInUse == min(threads, 8)
+↳ // The region asks for min(threads, 8) blocks and the calling task works on one of
+↳ // them: that many slots were in use at the peak, none beyond the budget, all returned.
+↳ await budget.peakInUse == min(threads, 8) → <not evaluated>
+✘ Test theNormalEquationsAreFormedWithinTheBudget(_:) recorded an issue with 1 argument threads → 4 at InteriorPointThreadsTests.swift:38:9: Expectation failed: await budget.peakInUse == min(threads, 8)
+↳ // The region asks for min(threads, 8) blocks and the calling task works on one of
+↳ // them: that many slots were in use at the peak, none beyond the budget, all returned.
+↳ await budget.peakInUse == min(threads, 8) → <not evaluated>
+✘ Test theNormalEquationsAreFormedWithinTheBudget(_:) recorded an issue with 1 argument threads → 12 at InteriorPointThreadsTests.swift:38:9: Expectation failed: await budget.peakInUse == min(threads, 8)
+↳ // The region asks for min(threads, 8) blocks and the calling task works on one of
+↳ // them: that many slots were in use at the peak, none beyond the budget, all returned.
+↳ await budget.peakInUse == min(threads, 8) → <not evaluated>
+✘ Test theNormalEquationsAreFormedWithinTheBudget(_:) with 6 test cases failed after 0.136 seconds with 5 issues.
+↳ /// 2,400 rows: above the 2,000 from which the region is opened.
+✘ Suite InteriorPointThreadsTests failed after 0.137 seconds with 5 issues.
+✘ Test run with 2 tests in 1 suite failed after 0.137 seconds with 5 issues.
+Note: Some test targets reported failures:
+  - ZTronLPInteriorPointTests (Swift Testing)

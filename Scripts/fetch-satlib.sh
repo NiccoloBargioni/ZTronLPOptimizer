@@ -12,7 +12,8 @@
 #   <package root>/.corpora/satlib/uuf50-218/
 #
 # which is where ZTronLPTestSupport's `Corpora.satlib(_:)` looks (or under $ZTRONLP_CORPORA
-# when that is set). The tests that need the corpus are skipped while it is absent.
+# when that is set). While it is absent, the tests that need the corpus are not skipped: each
+# records a known issue that names this script.
 #
 # Usage: Scripts/fetch-satlib.sh [--force]
 #   --force   download and extract again even if the instances are already there

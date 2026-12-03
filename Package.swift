@@ -43,8 +43,6 @@ let shaderResources: [Resource] = [precompileShaders ? .process("Shaders") : .co
 
 let atomics: Target.Dependency = .product(name: "Atomics", package: "swift-atomics")
 let heap: Target.Dependency = .product(name: "HeapModule", package: "swift-collections")
-let orderedCollections: Target.Dependency = .product(name: "OrderedCollections", package: "swift-collections")
-let bitCollections: Target.Dependency = .product(name: "BitCollections", package: "swift-collections")
 
 let package = Package(
     name: "ZTronLPOptimizer",
@@ -66,8 +64,9 @@ let package = Package(
         .executable(name: "ZTronLPBenchmarks", targets: ["ZTronLPBenchmarks"]),
     ],
     dependencies: [
-        // The only two dependencies (§2): lock-free incumbent bound and counters, and Heap /
-        // OrderedDictionary / BitSet. Both are Apple-maintained and support iOS 13+.
+        // The only two dependencies (§2): swift-atomics for the lock-free incumbent bound and
+        // the counters, swift-collections for `Heap`, the queue of open nodes in branch and
+        // bound (its only use). Both are Apple-maintained and support iOS 13+.
         .package(url: "https://github.com/apple/swift-atomics.git", from: "1.2.0"),
         .package(url: "https://github.com/apple/swift-collections.git", from: "1.1.0"),
     ],
@@ -151,12 +150,13 @@ let package = Package(
 
         // CDCL core, lazy bound literals, clause and linear propagators, restarts, portfolio
         // workers, and the LP propagator, which solves the relaxation with the simplex engine
-        // (§3: branch and bound and CP-SAT are the two consumers of the LP engines).
+        // (§3: branch and bound and CP-SAT are the two layer-4 consumers of the LP engines; the
+        // one import between engines is the interior point's, see the header).
         .target(
             name: "ZTronLPCPSAT",
             dependencies: [
                 "ZTronLPCore", "ZTronLPNumerics", "ZTronLPSimplex",
-                atomics, heap, orderedCollections, bitCollections,
+                atomics,
             ],
             swiftSettings: swiftSettings
         ),

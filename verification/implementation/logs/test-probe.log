@@ -1,0 +1,18 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ZZProbeCP01 started.
+◇ Test probe() started.
+PROBE max x in [p52+1,p52+10] [lp]: status optimal x ["4503599627370497"] obj -4503599627370497 bound -4503599627370497 warnings []
+PROBE max x in [p52+1,p52+10] [nolp]: status optimal x ["4503599627370497"] obj -4503599627370497 bound -4503599627370497 warnings []
+PROBE max x in [p50+3,p50+8] [lp]: status optimal x ["1125899906842627"] obj -1125899906842627 bound -1125899906842627 warnings []
+PROBE max x in [p50+3,p50+8] [nolp]: status optimal x ["1125899906842627"] obj -1125899906842627 bound -1125899906842627 warnings []
+PROBE max x, x<=p50+5, [p50,p50+8] [lp]: status optimal x ["1125899906842624"] obj -1125899906842624 bound -1125899906842624 warnings []
+PROBE max x, x<=p50+5, [p50,p50+8] [nolp]: status optimal x ["1125899906842624"] obj -1125899906842624 bound -1125899906842624 warnings []
+PROBE max x in [3,8] [lp]: status optimal x ["3"] obj -3 bound -3 warnings []
+PROBE max x in [3,8] [nolp]: status optimal x ["3"] obj -3 bound -3 warnings []
+PROBE max x in [1e9+3,1e9+8] [lp]: status optimal x ["1000000003"] obj -1000000003 bound -1000000003 warnings []
+PROBE max x in [1e9+3,1e9+8] [nolp]: status optimal x ["1000000003"] obj -1000000003 bound -1000000003 warnings []
+✔ Test probe() passed after 0.001 seconds.
+✔ Suite ZZProbeCP01 passed after 0.001 seconds.
+✔ Test run with 1 test in 1 suite passed after 0.001 seconds.

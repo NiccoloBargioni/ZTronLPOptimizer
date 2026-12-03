@@ -1,0 +1,61 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite SimplexCrossedBoundsTests started.
+◇ Test control_consistentBoundsAreUntouched(_:) started.
+◇ Test theEngineItselfReportsCrossedBounds() started.
+◇ Test aBoundChangeThatCrossesIsInfeasible() started.
+◇ Test case passing 1 argument method → .primal to control_consistentBoundsAreUntouched(_:) started.
+◇ Test case passing 1 argument method → .dual to control_consistentBoundsAreUntouched(_:) started.
+◇ Test aProblemWithCrossedBoundsIsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .primal to aProblemWithCrossedBoundsIsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .dual to aProblemWithCrossedBoundsIsInfeasible(_:) started.
+✔ Test aProblemWithCrossedBoundsIsInfeasible(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test aBoundChangeThatCrossesIsInfeasible() passed after 0.001 seconds.
+✔ Test control_consistentBoundsAreUntouched(_:) with 2 test cases passed after 0.001 seconds.
+━ Test theEngineItselfReportsCrossedBounds() recorded a known issue at SimplexCrossedBoundsTests.swift:88:13: Expectation failed: crossed.status == .infeasible
+↳ applyBoundChanges: .optimal
+↳ A2-01: SimplexEngine runs to .optimal on crossed bounds
+↳ crossed.status == .infeasible → false
+↳   crossed.status → .optimal
+━ Test theEngineItselfReportsCrossedBounds() recorded a known issue at SimplexCrossedBoundsTests.swift:90:13: Expectation failed: crossed.warnings.contains(where: { $0.contains("lower bound 2.5 above upper bound 1.5") })
+↳ A2-01: SimplexEngine runs to .optimal on crossed bounds
+↳ crossed.warnings.contains(where: { $0.contains("lower bound 2.5 above upper bound 1.5") }) → false
+↳   crossed.warnings → []
+━ Test theEngineItselfReportsCrossedBounds() recorded a known issue at SimplexCrossedBoundsTests.swift:91:13: Expectation failed: outcome.publicStatus == .infeasible
+↳ scaled: .optimal
+↳ A2-01: SimplexEngine runs to .optimal on crossed bounds
+↳ outcome.publicStatus == .infeasible → false
+↳   outcome.publicStatus → .optimal
+━ Test theEngineItselfReportsCrossedBounds() recorded a known issue at SimplexCrossedBoundsTests.swift:93:13: Expectation failed: outcome.warnings.contains(where: { $0.contains("lower bound 5000.0 above upper bound 3000.0") })
+↳ []
+↳ A2-01: SimplexEngine runs to .optimal on crossed bounds
+↳ outcome.warnings.contains(where: { $0.contains("lower bound 5000.0 above upper bound 3000.0") }) → false
+↳   outcome.warnings → []
+━ Test theEngineItselfReportsCrossedBounds() passed after 0.001 seconds with 4 known issues.
+━ Suite SimplexCrossedBoundsTests passed after 0.001 seconds with 4 known issues.
+━ Test run with 4 tests in 1 suite passed after 0.001 seconds with 4 known issues.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CrossedBoundsAcrossEnginesTests started.
+◇ Test control_branchAndBoundOnACrossedColumnIsInfeasible() started.
+◇ Test anLPFileWithACrossedRowIsInfeasible() started.
+◇ Test control_theUncrossedRowIsSolved() started.
+◇ Test branchAndBoundOnACrossedRowIsInfeasible() started.
+✔ Test anLPFileWithACrossedRowIsInfeasible() passed after 0.001 seconds.
+✔ Test control_branchAndBoundOnACrossedColumnIsInfeasible() passed after 0.001 seconds.
+✔ Test control_theUncrossedRowIsSolved() passed after 0.001 seconds.
+━ Test branchAndBoundOnACrossedRowIsInfeasible() recorded a known issue at CrossedBoundsAcrossEnginesTests.swift:31:13: Expectation failed: analysis.status == .infeasible
+↳ .optimal
+↳ B1-03: branch and bound answers .optimal on a crossed row
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test branchAndBoundOnACrossedRowIsInfeasible() recorded a known issue at CrossedBoundsAcrossEnginesTests.swift:32:13: Expectation failed: analysis.primal == nil && analysis.objectiveValue == nil
+↳ B1-03: branch and bound answers .optimal on a crossed row
+↳ analysis.primal == nil && analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → <not evaluated>
+━ Test branchAndBoundOnACrossedRowIsInfeasible() passed after 0.001 seconds with 2 known issues.
+━ Suite CrossedBoundsAcrossEnginesTests passed after 0.001 seconds with 2 known issues.
+━ Test run with 4 tests in 1 suite passed after 0.001 seconds with 2 known issues.

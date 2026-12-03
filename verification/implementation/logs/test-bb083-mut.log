@@ -1,0 +1,28 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite L7MemoryBudgetTests started.
+◇ Test sixteenMegabytesIsEnoughAndIsRespected() started.
+◇ Test aBudgetTooSmallForTheTreeStopsWithTheIncumbent() started.
+✔ Test aBudgetTooSmallForTheTreeStopsWithTheIncumbent() passed after 0.242 seconds.
+✘ Test sixteenMegabytesIsEnoughAndIsRespected() recorded an issue at L3ToL10Tests.swift:213:9: Expectation failed: tight.status == .optimal
+↳ // Enough: stripped of their states the open nodes fit, and the answer is the same.
+↳ .feasible(stoppedBy: ZTronLPCore.StopReason.memoryBudget)
+↳ tight.status == .optimal → false
+↳   tight.status → .feasible(stoppedBy: ZTronLPCore.StopReason.memoryBudget)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.memoryBudget)
+↳       stoppedBy → .memoryBudget
+✘ Test sixteenMegabytesIsEnoughAndIsRespected() recorded an issue at L3ToL10Tests.swift:214:9: Expectation failed: abs((tight.objectiveValue ?? .nan) - (loose.objectiveValue ?? .nan)) <= 1e-6
+↳ abs((tight.objectiveValue ?? .nan) - (loose.objectiveValue ?? .nan)) <= 1e-6 → false
+↳   abs((tight.objectiveValue ?? .nan) - (loose.objectiveValue ?? .nan)) → 3.0
+↳   1e-6 → 1e-06
+✘ Test sixteenMegabytesIsEnoughAndIsRespected() recorded an issue at L3ToL10Tests.swift:216:9: Expectation failed: await tightLog.fromRootState > HeavyStateEngine.rootStartsWithoutDegrading
+↳ // Respected: nodes were solved from the root's state because theirs had been dropped.
+↳ await tightLog.fromRootState > HeavyStateEngine.rootStartsWithoutDegrading → <not evaluated>
+✘ Test sixteenMegabytesIsEnoughAndIsRespected() failed after 11.425 seconds with 3 issues.
+✘ Suite L7MemoryBudgetTests failed after 11.425 seconds with 3 issues.
+↳ /// Rule L7: memory is bounded — the node pool respects the budget; exceeding it degrades
+↳ /// (drops bases) and, if still exceeded, stops with `.feasible(stoppedBy: .memoryBudget)`.
+✘ Test run with 2 tests in 1 suite failed after 11.425 seconds with 3 issues.
+Note: Some test targets reported failures:
+  - ZTronLPLivenessTests (Swift Testing)

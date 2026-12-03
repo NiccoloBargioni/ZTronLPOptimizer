@@ -1,0 +1,60 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+➜ Suite BatchedActivityTests skipped: "the GPU tier is unavailable on this machine"
+➜ Suite ReducedCostScanTests skipped: "the GPU tier is unavailable on this machine"
+◇ Suite MetalTierTests started.
+➜ Test scoresMatchTheDoubleReference() skipped: "the GPU tier is unavailable on this machine"
+➜ Test flagsHaveNoFalseNegativesOnRandomPoints() skipped: "the GPU tier is unavailable on this machine"
+➜ Test theInputSizeIsChecked() skipped: "the GPU tier is unavailable on this machine"
+➜ Test automaticPolicyDeclinesSmallBatches() skipped: "the GPU tier is unavailable on this machine"
+➜ Test scanReturnsTheBestCandidatesBestFirst() skipped: "the GPU tier is unavailable on this machine"
+➜ Test theCopyOfAIsSharedPerProblemAndBounds() skipped: "the GPU tier is unavailable on this machine"
+➜ Test infiniteRowBoundsAndColumnBoundsAreHandled() skipped: "the GPU tier is unavailable on this machine"
+➜ Test anExplicitDeviceWorksLikeTheSharedProvider() skipped: "the GPU tier is unavailable on this machine"
+➜ Test largeBatchesAreSplitAcrossDispatches() skipped: "the GPU tier is unavailable on this machine"
+➜ Test aPointOnItsBoundsIsNeverRejectedBySinglePrecision() skipped: "the GPU tier is unavailable on this machine"
+➜ Test verificationAgreesWithTheRealKernel() skipped: "the GPU tier is unavailable on this machine"
+➜ Test activitiesMatchTheDoubleReference() skipped: "the GPU tier is unavailable on this machine"
+➜ Test theCopyOfAIsBuiltOncePerProblemAndReleasedAfterwards() skipped: "the GPU tier is unavailable on this machine"
+➜ Test columnsThatMayNotEnterAreNeverReturned() skipped: "the GPU tier is unavailable on this machine"
+➜ Test theLimitAndTheInputSizesAreChecked() skipped: "the GPU tier is unavailable on this machine"
+➜ Test automaticPolicyGrantsTheKernelAtTheThresholds() skipped: "the GPU tier is unavailable on this machine"
+◇ Test noDeviceDisablesTheTier() started.
+➜ Test concurrentScansOnOneKernelDoNotInterfere() skipped: "the GPU tier is unavailable on this machine"
+◇ Test policyOffNeverYieldsAKernel() started.
+◇ Test aMachineWithADeviceHasWorkingKernels() started.
+◇ Test topCandidatesAreTheLargestPositiveScoresBestFirst() started.
+◇ Test attachingMetalRespectsThePolicyAndAnExistingProvider() started.
+◇ Test thresholdsAreTheOnesOfTheSpecification() started.
+◇ Test theShaderIsBundledAsALibraryOrAsSource() started.
+◇ Test automaticPolicyDeclinesProblemsBelowTheThresholds() started.
+◇ Test statusIsAlwaysOneOfTheThreeOutcomes() started.
+◇ Test anHonestKernelIsNeverDisabled() started.
+◇ Test theGuardWaitsForAMinimumSampleAndForMoreThanFivePercent() started.
+◇ Test aLyingKernelIsDisabledForTheSolve() started.
+✘ Test aMachineWithADeviceHasWorkingKernels() recorded an issue at MetalTierTests.swift:224:25: Issue recorded
+↳ this machine has a Metal device but the kernels are unavailable: shader compilation failed: program_source:15:1: error: expected unqualified-id
+  this is not valid metal source;
+  ^
+  
+✔ Test statusIsAlwaysOneOfTheThreeOutcomes() passed after 0.001 seconds.
+✔ Test thresholdsAreTheOnesOfTheSpecification() passed after 0.001 seconds.
+✔ Test attachingMetalRespectsThePolicyAndAnExistingProvider() passed after 0.001 seconds.
+✔ Test theGuardWaitsForAMinimumSampleAndForMoreThanFivePercent() passed after 0.001 seconds.
+✘ Test aMachineWithADeviceHasWorkingKernels() failed after 0.001 seconds with 1 issue.
+↳ /// Finding B6-05: with a Metal device the kernels must load. Only a machine without a
+↳ /// device may go without them. Anything else (the shader no longer compiles, a kernel
+↳ /// was renamed, a pipeline cannot be built) fails here, with the reason, instead of
+↳ /// turning the kernel suites into skips.
+✔ Test theShaderIsBundledAsALibraryOrAsSource() passed after 0.001 seconds.
+✔ Test noDeviceDisablesTheTier() passed after 0.001 seconds.
+✔ Test policyOffNeverYieldsAKernel() passed after 0.001 seconds.
+✔ Test aLyingKernelIsDisabledForTheSolve() passed after 0.003 seconds.
+✔ Test topCandidatesAreTheLargestPositiveScoresBestFirst() passed after 0.006 seconds.
+✔ Test anHonestKernelIsNeverDisabled() passed after 0.027 seconds.
+✔ Test automaticPolicyDeclinesProblemsBelowTheThresholds() passed after 0.476 seconds.
+✘ Suite MetalTierTests failed after 0.476 seconds with 1 issue.
+✘ Test run with 29 tests in 3 suites failed after 0.476 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ZTronLPMetalTests (Swift Testing)

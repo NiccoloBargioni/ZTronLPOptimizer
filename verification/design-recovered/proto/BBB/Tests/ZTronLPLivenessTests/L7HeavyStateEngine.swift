@@ -1,0 +1,79 @@
+import ZTronLPOptimizer
+
+/// Counts the node LPs of a search and how many of them were warm-started from the state of
+/// the root LP.
+actor WarmStartLog {
+    private(set) var nodeSolves = 0
+    private(set) var fromRootState = 0
+
+    func record(fromRoot: Bool) {
+        nodeSolves += 1
+        if fromRoot { fromRootState += 1 }
+    }
+}
+
+/// The dual simplex as a node engine whose warm-start states claim `stateBytes` each
+/// (`NodeStateSizing`), so that a memory budget of a few megabytes binds on a small model.
+///
+/// A node is solved from its parent's state, so only the two children of the root start from
+/// the root's — unless the node pool dropped a node's parent state to stay within the budget,
+/// in which case that node is solved from the root's state as well (rule L7). The log tells
+/// the two apart.
+struct HeavyStateEngine: NodeLPStrategy {
+    struct State: Sendable, NodeStateSizing {
+        let basis: Basis
+        /// True for the state the root LP produced.
+        let isRoot: Bool
+        let approximateBytes: Int
+    }
+
+    typealias Worker = SimplexEngine
+
+    let stateBytes: Int
+    let log: WarmStartLog
+    private let inner = Simplex(.dual)
+
+    func solve(_ problem: CompiledLP, context: SolveContext) async throws -> SimplexAnalysis {
+        try await inner.solve(problem, context: context)
+    }
+
+    func makeWorker(lp: CompiledLP, context: SolveContext) -> SimplexEngine {
+        inner.makeWorker(lp: lp, context: context)
+    }
+
+    private func heavy(_ result: NodeLPResult<Basis>, isRoot: Bool) -> NodeLPResult<State> {
+        let outcome: NodeLPResult<State>.Outcome
+        switch result.outcome {
+        case .optimal(let objective, let x, let reducedCosts):
+            outcome = .optimal(objective: objective, x: x, reducedCosts: reducedCosts)
+        case .infeasible: outcome = .infeasible
+        case .cutoff: outcome = .cutoff
+        case .unbounded: outcome = .unbounded
+        case .limit: outcome = .limit
+        }
+        return NodeLPResult(
+            outcome: outcome, state: State(basis: result.state, isRoot: isRoot, approximateBytes: stateBytes),
+            iterations: result.iterations)
+    }
+
+    func solveRoot(_ w: inout SimplexEngine, gate: inout WorkGate) async throws -> NodeLPResult<State> {
+        heavy(try await inner.solveRoot(&w, gate: &gate), isRoot: true)
+    }
+
+    func solveNode(
+        _ w: inout SimplexEngine, changes: [BoundChange], parent: State, cutoff: Double?, iterationLimit: Int,
+        gate: inout WorkGate
+    ) async throws -> NodeLPResult<State> {
+        await log.record(fromRoot: parent.isRoot)
+        return heavy(
+            try await inner.solveNode(
+                &w, changes: changes, parent: parent.basis, cutoff: cutoff, iterationLimit: iterationLimit, gate: &gate),
+            isRoot: false)
+    }
+
+    func rootAnalysis(_ result: NodeLPResult<State>, worker: borrowing SimplexEngine) -> SimplexAnalysis {
+        // The simplex describes its own last run; of `result` it reads only the basis.
+        inner.rootAnalysis(
+            NodeLPResult(outcome: .limit, state: result.state.basis, iterations: result.iterations), worker: worker)
+    }
+}

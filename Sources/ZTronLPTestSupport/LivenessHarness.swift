@@ -22,11 +22,26 @@ public enum LivenessHarness {
 
     /// One cancellation measurement.
     public struct CancellationSample: Sendable {
-        /// Seconds between `Task.cancel()` and the solve returning.
+        /// Seconds between `Task.cancel()` and the solve returning. 0, and not a measurement,
+        /// when `finishedFirst` is true.
         public let latency: Double
         public let status: SolveStatus
-        /// True when the solve had already finished before the cancellation reached it.
+        /// True when the solve had already returned before it was cancelled: it was not
+        /// interrupted and has no latency.
         public let finishedFirst: Bool
+
+        public init(latency: Double, status: SolveStatus, finishedFirst: Bool) {
+            self.latency = latency
+            self.status = status
+            self.finishedFirst = finishedFirst
+        }
+    }
+
+    /// The latencies that are measurements: those of the solves that were still running when
+    /// they were cancelled, in the order given. A solve that had returned first is left out;
+    /// counted as 0 it would lower every quantile below the worst case.
+    public static func cancellationLatencies(_ samples: [CancellationSample]) -> [Double] {
+        samples.filter { !$0.finishedFirst }.map(\.latency)
     }
 
     /// Starts `strategy` on `problem`, cancels the task after `delay` seconds and measures

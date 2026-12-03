@@ -1,0 +1,16 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite LayeringTests started.
+◇ Test aLayerImportsOnlyTheLayersBeneathIt() started.
+◇ Test everyTargetImportsExactlyWhatTheManifestGivesIt() started.
+✔ Test aLayerImportsOnlyTheLayersBeneathIt() passed after 0.083 seconds.
+━ Test everyTargetImportsExactlyWhatTheManifestGivesIt() recorded a known issue at LayeringTests.swift:112:21: Expectation failed: imported == declared
+↳ ZTronLPCPSAT: declared and never imported ["BitCollections", "HeapModule", "OrderedCollections"], imported and not declared []
+↳ A7-07, B7-07: ZTronLPCPSAT is given HeapModule, OrderedCollections and BitCollections and imports none of them
+↳ imported == declared → false
+↳   imported → ["ZTronLPNumerics", "Atomics", "ZTronLPCore", "ZTronLPSimplex"]
+↳   declared → ["BitCollections", "ZTronLPNumerics", "OrderedCollections", "Atomics", "HeapModule", "ZTronLPCore", "ZTronLPSimplex"]
+━ Test everyTargetImportsExactlyWhatTheManifestGivesIt() passed after 0.084 seconds with 1 known issue.
+━ Suite LayeringTests passed after 0.084 seconds with 1 known issue.
+━ Test run with 2 tests in 1 suite passed after 0.084 seconds with 1 known issue.

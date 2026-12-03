@@ -1,0 +1,27 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ReadmeHilbertTableTests started.
+◇ Test theTableInTheReadmeIsWhatTheEnginesReturn() started.
+━ Test theTableInTheReadmeIsWhatTheEnginesReturn() recorded a known issue at ReadmeHilbertTableTests.swift:83:13: Expectation failed: mismatches.isEmpty
+↳ README §5 differs from the engines:
+  order 4, answers with a warning: README 0 of 12, measured 4 of 12
+  order 5, answers with a warning: README 3 of 12, measured 4 of 12
+  The table as measured:
+  | 3 | 7e2 | 1e-15 | 7e-15 | 9e-15 | 9e-15 | 1e-16 | 0 of 12 |
+  | 4 | 3e4 | 5e-13 | 5e-13 | 6e-13 | 5e-13 | 3e-16 | 4 of 12 |
+  | 5 | 9e5 | 6e-12 | 6e-12 | 8e-12 | 6e-12 | 1e-16 | 4 of 12 |
+  | 6 | 3e7 | 5e-10 | 6e-10 | 6e-10 | 4e-10 | 2e-16 | 4 of 12 |
+  | 7 | 1e9 | 5e-9 | 2e-8 | 3e-8 | 4e-8 | 2e-16 | 12 of 12 |
+  | 8 | 3e10 | 1e-6 | 4e-7 | 9e-7 | 8e-7 | 3e-16 | 12 of 12 |
+  | 9 | 1e12 | 3e-5 | 1 | 1 | 1 | 8e-13 | 12 of 12 |
+  | 10 | 4e13 | 9e-4 | 1 | 1 | 1 | 8e-12 | 12 of 12 |
+  | 11 | 1e15 | 3e-2 | 1 | 1 | 1 | 2e-13 | 12 of 12 |
+  | 12 | 4e16 | 6e-1 | 2 | 2 | 3 | 6e-13 | 12 of 12 |
+↳ A2-05, A3-10, A7-02, B7-03: the table of README §5 is not what the engines return
+↳ mismatches.isEmpty → false
+↳   mismatches → ["order 4, answers with a warning: README 0 of 12, measured 4 of 12", "order 5, answers with a warning: README 3 of 12, measured 4 of 12"]
+↳   isEmpty → false
+━ Test theTableInTheReadmeIsWhatTheEnginesReturn() passed after 0.209 seconds with 1 known issue.
+━ Suite ReadmeHilbertTableTests passed after 0.210 seconds with 1 known issue.
+━ Test run with 1 test in 1 suite passed after 0.210 seconds with 1 known issue.

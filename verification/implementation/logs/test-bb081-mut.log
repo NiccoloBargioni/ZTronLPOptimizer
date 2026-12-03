@@ -1,0 +1,36 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NodePoolMemoryBudgetTests started.
+◇ Test aPoolThatFitsKeepsEveryParentState() started.
+◇ Test onlyAsManyStatesAreDroppedAsTheBudgetRequires() started.
+◇ Test withNothingLeftToDropTheTreeClosesWithMemoryBudget() started.
+◇ Test overBudgetTheLowestPriorityNodesLoseTheirStateFirst() started.
+✘ Test withNothingLeftToDropTheTreeClosesWithMemoryBudget() recorded an issue at NodePoolMemoryBudgetTests.swift:79:9: Expectation failed: await fits.closeReason == nil
+↳ await fits.closeReason == nil → <not evaluated>
+✘ Test onlyAsManyStatesAreDroppedAsTheBudgetRequires() recorded an issue at NodePoolMemoryBudgetTests.swift:71:9: Expectation failed: await Self.drain(tree) == [true, true, true, false]
+↳ await Self.drain(tree) == [true, true, true, false] → <not evaluated>
+✔ Test aPoolThatFitsKeepsEveryParentState() passed after 0.001 seconds.
+✘ Test overBudgetTheLowestPriorityNodesLoseTheirStateFirst() recorded an issue at NodePoolMemoryBudgetTests.swift:64:9: Expectation failed: await tree.closeReason == nil
+↳ dropping two states is enough: the search goes on
+↳ await tree.closeReason == nil → <not evaluated>
+✘ Test withNothingLeftToDropTheTreeClosesWithMemoryBudget() recorded an issue at NodePoolMemoryBudgetTests.swift:80:9: Expectation failed: await Self.drain(fits) == [false, false, false, false]
+↳ await Self.drain(fits) == [false, false, false, false] → <not evaluated>
+✘ Test onlyAsManyStatesAreDroppedAsTheBudgetRequires() failed after 0.001 seconds with 1 issue.
+✘ Test overBudgetTheLowestPriorityNodesLoseTheirStateFirst() recorded an issue at NodePoolMemoryBudgetTests.swift:65:9: Expectation failed: await Self.drain(tree) == [true, true, false, false]
+↳ await Self.drain(tree) == [true, true, false, false] → <not evaluated>
+✘ Test overBudgetTheLowestPriorityNodesLoseTheirStateFirst() recorded an issue at NodePoolMemoryBudgetTests.swift:66:9: Expectation failed: await tree.closeReason == .complete
+↳ await tree.closeReason == .complete → <not evaluated>
+✘ Test overBudgetTheLowestPriorityNodesLoseTheirStateFirst() failed after 0.001 seconds with 3 issues.
+↳ /// The degrade step: four nodes with their states do not fit, two with and two without do.
+✘ Test withNothingLeftToDropTheTreeClosesWithMemoryBudget() failed after 0.001 seconds with 2 issues.
+↳ /// Four bare nodes fit in this budget and a fifth does not: with nothing left to drop the
+↳ /// tree stops, keeping the incumbent.
+✘ Suite NodePoolMemoryBudgetTests failed after 0.001 seconds with 6 issues.
+↳ /// Rule L7 at the node pool: over the budget, the lowest-priority open nodes drop their parent
+↳ /// state, as few as it takes; with nothing left to drop and the pool still over, the tree
+↳ /// closes with `.memoryBudget` and keeps its incumbent. Sizes are what the tree's own
+↳ /// accounting gives a node, so the tests pin the rule and not the constants.
+✘ Test run with 4 tests in 1 suite failed after 0.001 seconds with 6 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

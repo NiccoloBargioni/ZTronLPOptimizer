@@ -1,0 +1,220 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite BranchAndBoundBasicsTests started.
+◇ Suite IncumbentRuleTests started.
+◇ Suite SlackPrunedBoundTests started.
+◇ Suite BranchAndBoundLimitsTests started.
+◇ Suite LPIterationCountTests started.
+◇ Suite ConcurrencyBudgetTests started.
+◇ Suite EventOrderTests started.
+◇ Suite UnresolvedPointTests started.
+◇ Suite RoundedLPPointTests started.
+◇ Suite DeterminismAcrossThreadsTests started.
+◇ Suite IncumbentObjectiveTests started.
+◇ Suite EvaluatorSeamTests started.
+◇ Suite SearchTreeTests started.
+◇ Suite ReducedCostFixingTests started.
+◇ Suite BranchAndBoundDeterminismTests started.
+◇ Suite BranchAndBoundRandomTests started.
+◇ Test aBigMRowIsMeasuredInTheModelsUnits() started.
+◇ Test roundingAtLargeMagnitudesIsNotAViolation() started.
+◇ Test theDefaultEngineIsThePrimalSimplex() started.
+◇ Test textbookKnapsack() started.
+◇ Test aUnitOfIntegerDataIsAViolationAtAnyMagnitude() started.
+◇ Test aRowIsMeasuredInItsOwnUnitsWhenTheyAreSmall() started.
+◇ Test infeasibleAndUnboundedModels() started.
+◇ Test aPureLPIsSolvedAtTheRoot() started.
+◇ Test mixedIntegerWithGeneralIntegers() started.
+◇ Test aCompletedSearchReportsTheBoundOfWhatItPruned() started.
+◇ Test malformedPointsAreRejected() started.
+◇ Test timeLimitAndCancellationAreResults() started.
+◇ Test nodeLimitIsAResult() started.
+◇ Test memoryBudgetDegradesThenStops() started.
+◇ Test withoutProbesTheCountIsThePivotsOfTheRootAndTheNodes() started.
+◇ Test aZeroGapAndAStepCutoffKeepTheirBounds() started.
+◇ Test theCountIncludesThePivotsTheProbesMade() started.
+◇ Test aLooseGapStopsEarlyAndReportsIt() started.
+◇ Test severalWorkersDeliverTheirEventsInOrder() started.
+◇ Test anEnginesInfeasibleIntegralPointIsNeverAnIncumbent() started.
+◇ Test eventsAreOrderedAndFinishOnce() started.
+◇ Test peakConcurrencyStaysWithinThreads(_:) started.
+◇ Test thePolicyGatesTheKernel() started.
+◇ Test roundingAnLPPointMustNotBreakARow() started.
+◇ Test theSearchIsTheSameAtEveryThreadCount() started.
+◇ Test withoutPrivateProbesTheSearchWasAlwaysTheSame() started.
+◇ Test aFractionalLPPointIsBranchedOnAsBefore() started.
+◇ Test oneWorkerDeliversItsEventsInOrder() started.
+◇ Test aLyingKernelNeverProducesAnIncumbentAndIsDisabled() started.
+◇ Test anHonestKernelScreensRoundingBatches() started.
+◇ Test exactTiesAreUnchanged() started.
+◇ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() started.
+◇ Test objectiveStepDetection() started.
+◇ Test fixingIsValid() started.
+◇ Test nodesWorseThanTheIncumbentArePruned() started.
+◇ Test fixingTightensOnlyWhatTheBoundAllows() started.
+◇ Test pseudocostBookkeeping() started.
+◇ Test plungingDivesWithinTenPercentOfTheBestBound() started.
+◇ Test nodeLimitClosesTheTree() started.
+◇ Test bestBoundOrderAndCompletion() started.
+◇ Test twentyRunsAreIdentical() started.
+◇ Test interiorPointRootAgreesWithTheSimplexEngines() started.
+◇ Test mixedModelsAgreeAcrossStrategiesAndWorkerCounts() started.
+◇ Test agreesWithEnumeration() started.
+◇ Test case passing 1 argument deterministic → false to peakConcurrencyStaysWithinThreads(_:) started.
+◇ Test case passing 1 argument deterministic → true to peakConcurrencyStaysWithinThreads(_:) started.
+✔ Test theDefaultEngineIsThePrimalSimplex() passed after 0.017 seconds.
+✔ Test roundingAtLargeMagnitudesIsNotAViolation() passed after 0.021 seconds.
+✔ Test aRowIsMeasuredInItsOwnUnitsWhenTheyAreSmall() passed after 0.021 seconds.
+✔ Test aBigMRowIsMeasuredInTheModelsUnits() passed after 0.021 seconds.
+✔ Test aUnitOfIntegerDataIsAViolationAtAnyMagnitude() passed after 0.021 seconds.
+✔ Test malformedPointsAreRejected() passed after 0.021 seconds.
+✔ Test aPureLPIsSolvedAtTheRoot() passed after 0.021 seconds.
+✔ Test infeasibleAndUnboundedModels() passed after 0.022 seconds.
+✔ Test objectiveStepDetection() passed after 0.029 seconds.
+✔ Test nodesWorseThanTheIncumbentArePruned() passed after 0.029 seconds.
+✔ Test fixingTightensOnlyWhatTheBoundAllows() passed after 0.029 seconds.
+✔ Test pseudocostBookkeeping() passed after 0.029 seconds.
+✔ Test plungingDivesWithinTenPercentOfTheBestBound() passed after 0.030 seconds.
+✔ Test nodeLimitClosesTheTree() passed after 0.029 seconds.
+✔ Test bestBoundOrderAndCompletion() passed after 0.029 seconds.
+✔ Suite IncumbentRuleTests passed after 0.042 seconds.
+✔ Test anEnginesInfeasibleIntegralPointIsNeverAnIncumbent() passed after 0.042 seconds.
+✔ Test aFractionalLPPointIsBranchedOnAsBefore() passed after 0.049 seconds.
+✔ Suite SearchTreeTests passed after 0.054 seconds.
+✔ Suite UnresolvedPointTests passed after 0.060 seconds.
+✔ Test textbookKnapsack() passed after 0.064 seconds.
+✔ Test roundingAnLPPointMustNotBreakARow() passed after 0.066 seconds.
+✔ Test exactTiesAreUnchanged() passed after 0.087 seconds.
+✔ Suite RoundedLPPointTests passed after 0.095 seconds.
+━ Test aCompletedSearchReportsTheBoundOfWhatItPruned() recorded a known issue at SlackPrunedBoundTests.swift:40:5: Expectation failed: sign * (bound - run.optimum) >= -tolerance
+↳ maximize, default: bound 10003.31234567, optimum 10004.0
+↳ A4-04, B4-03: a completed search reports bound = incumbent after pruning inside the gap
+↳ sign * (bound - run.optimum) >= -tolerance → false
+↳   sign * (bound - run.optimum) → -0.6876543300004414
+↳   -tolerance → -1.0004000000000001e-05
+━ Test aCompletedSearchReportsTheBoundOfWhatItPruned() recorded a known issue at SlackPrunedBoundTests.swift:40:5: Expectation failed: sign * (bound - run.optimum) >= -tolerance
+↳ maximize, dual: bound 10003.31234567, optimum 10004.0
+↳ A4-04, B4-03: a completed search reports bound = incumbent after pruning inside the gap
+↳ sign * (bound - run.optimum) >= -tolerance → false
+↳   sign * (bound - run.optimum) → -0.6876543300004414
+↳   -tolerance → -1.0004000000000001e-05
+━ Test aCompletedSearchReportsTheBoundOfWhatItPruned() recorded a known issue at SlackPrunedBoundTests.swift:40:5: Expectation failed: sign * (bound - run.optimum) >= -tolerance
+↳ maximize, deterministic: bound 10003.31234567, optimum 10004.0
+↳ A4-04, B4-03: a completed search reports bound = incumbent after pruning inside the gap
+↳ sign * (bound - run.optimum) >= -tolerance → false
+↳   sign * (bound - run.optimum) → -0.6876543300004414
+↳   -tolerance → -1.0004000000000001e-05
+━ Test aCompletedSearchReportsTheBoundOfWhatItPruned() recorded a known issue at SlackPrunedBoundTests.swift:40:5: Expectation failed: sign * (bound - run.optimum) >= -tolerance
+↳ minimize, default: bound -10003.31234567, optimum -10004.0
+↳ A4-04, B4-03: a completed search reports bound = incumbent after pruning inside the gap
+↳ sign * (bound - run.optimum) >= -tolerance → false
+↳   sign * (bound - run.optimum) → -0.6876543300004414
+↳   -tolerance → -1.0004000000000001e-05
+━ Test aCompletedSearchReportsTheBoundOfWhatItPruned() recorded a known issue at SlackPrunedBoundTests.swift:40:5: Expectation failed: sign * (bound - run.optimum) >= -tolerance
+↳ minimize, dual: bound -10003.31234567, optimum -10004.0
+↳ A4-04, B4-03: a completed search reports bound = incumbent after pruning inside the gap
+↳ sign * (bound - run.optimum) >= -tolerance → false
+↳   sign * (bound - run.optimum) → -0.6876543300004414
+↳   -tolerance → -1.0004000000000001e-05
+━ Test aCompletedSearchReportsTheBoundOfWhatItPruned() recorded a known issue at SlackPrunedBoundTests.swift:40:5: Expectation failed: sign * (bound - run.optimum) >= -tolerance
+↳ minimize, deterministic: bound -10003.31234567, optimum -10004.0
+↳ A4-04, B4-03: a completed search reports bound = incumbent after pruning inside the gap
+↳ sign * (bound - run.optimum) >= -tolerance → false
+↳   sign * (bound - run.optimum) → -0.6876543300004414
+↳   -tolerance → -1.0004000000000001e-05
+━ Test aCompletedSearchReportsTheBoundOfWhatItPruned() passed after 0.121 seconds with 6 known issues.
+✔ Test aZeroGapAndAStepCutoffKeepTheirBounds() passed after 0.143 seconds.
+✔ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() passed after 0.153 seconds.
+━ Suite SlackPrunedBoundTests passed after 0.176 seconds with 6 known issues.
+✔ Suite IncumbentObjectiveTests passed after 0.182 seconds.
+✔ Test nodeLimitIsAResult() passed after 0.352 seconds.
+✔ Test mixedIntegerWithGeneralIntegers() passed after 0.357 seconds.
+✔ Suite BranchAndBoundBasicsTests passed after 0.381 seconds.
+✔ Test anHonestKernelScreensRoundingBatches() passed after 0.902 seconds.
+✔ Test withoutPrivateProbesTheSearchWasAlwaysTheSame() passed after 1.035 seconds.
+✔ Test mixedModelsAgreeAcrossStrategiesAndWorkerCounts() passed after 1.201 seconds.
+✔ Test interiorPointRootAgreesWithTheSimplexEngines() passed after 1.412 seconds.
+✔ Test thePolicyGatesTheKernel() passed after 1.479 seconds.
+✔ Test aLyingKernelNeverProducesAnIncumbentAndIsDisabled() passed after 1.527 seconds.
+✔ Suite EvaluatorSeamTests passed after 1.528 seconds.
+✔ Test withoutProbesTheCountIsThePivotsOfTheRootAndTheNodes() passed after 1.875 seconds.
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:135:17: Expectation failed: run.reported == run.nodePivots + run.probePivots
+↳ primal, strong(1): 28 reported, 3 + 1 made
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.reported == run.nodePivots + run.probePivots → false
+↳   run.reported → 28
+↳   run.nodePivots + run.probePivots → 4
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:139:17: Expectation failed: run.meteredReport == run.nodePivots
+↳ // An engine without `countedProbe` (the metered one) contributes no probe pivots.
+↳ primal, strong(1): 28
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.meteredReport == run.nodePivots → false
+↳   run.meteredReport → 28
+↳   run.nodePivots → 3
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:135:17: Expectation failed: run.reported == run.nodePivots + run.probePivots
+↳ primal, pseudocost(4): 2676 reported, 451 + 465 made
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.reported == run.nodePivots + run.probePivots → false
+↳   run.reported → 2676
+↳   run.nodePivots + run.probePivots → 916
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:139:17: Expectation failed: run.meteredReport == run.nodePivots
+↳ // An engine without `countedProbe` (the metered one) contributes no probe pivots.
+↳ primal, pseudocost(4): 2676
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.meteredReport == run.nodePivots → false
+↳   run.meteredReport → 2676
+↳   run.nodePivots → 451
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:135:17: Expectation failed: run.reported == run.nodePivots + run.probePivots
+↳ dual, strong(1): 27 reported, 2 + 1 made
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.reported == run.nodePivots + run.probePivots → false
+↳   run.reported → 27
+↳   run.nodePivots + run.probePivots → 3
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:139:17: Expectation failed: run.meteredReport == run.nodePivots
+↳ // An engine without `countedProbe` (the metered one) contributes no probe pivots.
+↳ dual, strong(1): 27
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.meteredReport == run.nodePivots → false
+↳   run.meteredReport → 27
+↳   run.nodePivots → 2
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:135:17: Expectation failed: run.reported == run.nodePivots + run.probePivots
+↳ dual, pseudocost(4): 2625 reported, 350 + 476 made
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.reported == run.nodePivots + run.probePivots → false
+↳   run.reported → 2625
+↳   run.nodePivots + run.probePivots → 826
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:139:17: Expectation failed: run.meteredReport == run.nodePivots
+↳ // An engine without `countedProbe` (the metered one) contributes no probe pivots.
+↳ dual, pseudocost(4): 2625
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.meteredReport == run.nodePivots → false
+↳   run.meteredReport → 2625
+↳   run.nodePivots → 350
+━ Test theCountIncludesThePivotsTheProbesMade() passed after 1.960 seconds with 8 known issues.
+━ Suite LPIterationCountTests passed after 1.962 seconds with 8 known issues.
+✔ Test fixingIsValid() passed after 3.939 seconds.
+✔ Suite ReducedCostFixingTests passed after 3.941 seconds.
+✔ Test oneWorkerDeliversItsEventsInOrder() passed after 4.285 seconds.
+━ Test theSearchIsTheSameAtEveryThreadCount() recorded a known issue at DeterminismAcrossThreadsTests.swift:64:13: Expectation failed: found.isEmpty
+↳ ["primal, binary, threads 1 and 2: LP iterations 6102 | LP iterations 6111", "primal, binary, threads 1 and 8: LP iterations 6102 | LP iterations 6111", "dual, binary, threads 1 and 4: LP iterations 5597 | LP iterations 5595", "primal, mixed, threads 1 and 4: incumbent history [\"408857250cd3743e node 0 rounding\", \"4088 | incumbent history [\"408857250cd3743e node 0 rounding\", \"4088", "primal, mixed, threads 1 and 4: events [\"started(engine: \\\"BranchAndBound<Simplex(.primal)>\\ | events [\"started(engine: \\\"BranchAndBound<Simplex(.primal)>\\"]
+↳ A4-06, B4-06: with one thread the probes run on the worker's engine, with more on fresh ones
+↳ found.isEmpty → false
+↳   found → ["primal, binary, threads 1 and 2: LP iterations 6102 | LP iterations 6111", "primal, binary, threads 1 and 8: LP iterations 6102 | LP iterations 6111", "dual, binary, threads 1 and 4: LP iterations 5597 | LP iterations 5595", "primal, mixed, threads 1 and 4: incumbent history [\"408857250cd3743e node 0 rounding\", \"4088 | incumbent history [\"408857250cd3743e node 0 rounding\", \"4088", "primal, mixed, threads 1 and 4: events [\"started(engine: \\\"BranchAndBound<Simplex(.primal)>\\ | events [\"started(engine: \\\"BranchAndBound<Simplex(.primal)>\\"]
+↳   isEmpty → false
+━ Test theSearchIsTheSameAtEveryThreadCount() passed after 5.291 seconds with 1 known issue.
+━ Suite DeterminismAcrossThreadsTests passed after 5.293 seconds with 1 known issue.
+✔ Test eventsAreOrderedAndFinishOnce() passed after 5.438 seconds.
+✔ Test agreesWithEnumeration() passed after 5.480 seconds.
+✔ Suite BranchAndBoundRandomTests passed after 5.485 seconds.
+✔ Test aLooseGapStopsEarlyAndReportsIt() passed after 5.766 seconds.
+✔ Test timeLimitAndCancellationAreResults() passed after 5.897 seconds.
+✔ Test memoryBudgetDegradesThenStops() passed after 6.115 seconds.
+✔ Suite BranchAndBoundLimitsTests passed after 6.116 seconds.
+✔ Test peakConcurrencyStaysWithinThreads(_:) with 2 test cases passed after 6.961 seconds.
+✔ Suite ConcurrencyBudgetTests passed after 6.962 seconds.
+✔ Test severalWorkersDeliverTheirEventsInOrder() passed after 9.203 seconds.
+✔ Suite EventOrderTests passed after 9.203 seconds.
+✔ Test twentyRunsAreIdentical() passed after 13.181 seconds.
+✔ Suite BranchAndBoundDeterminismTests passed after 13.186 seconds.
+━ Test run with 44 tests in 16 suites passed after 13.186 seconds with 15 known issues.

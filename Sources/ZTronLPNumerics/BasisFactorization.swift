@@ -201,8 +201,10 @@ public struct DenseLUBasis: BasisFactorization {
 /// Accelerate sparse QR plus an eta file.
 ///
 /// Factor cost depends on fill-in; a solve is two sparse triangular solves plus the etas.
-/// Refactor policy: every 50 updates or when the engine's residual check fails. Chosen when
-/// m > 1,500 or the basis density is below 2%.
+/// Refactor policy: every 50 updates or when the engine's residual check fails. Chosen by
+/// `Simplex.Factorization.automatic` when the problem has more than 1,500 rows
+/// (`Simplex.denseBasisLimit`), and by `.sparseQR` always. The choice is by row count only:
+/// the basis density plays no part in it, and no engine calls `basisDensity(basic:lp:)`.
 ///
 /// A singular or numerically singular basis is rejected with `.singular` whose position lists
 /// are empty: Accelerate's QR can tell that a basis is deficient (and only after the factors

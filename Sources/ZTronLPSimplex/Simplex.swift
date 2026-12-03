@@ -34,7 +34,10 @@ public struct Simplex: SolverStrategy {
         case off
         /// From the first iteration.
         case always
-        /// After 1,000 iterations without progress with more than 30% of basics at a bound.
+        /// After 1,000 iterations without progress with more than 30% of basics at a bound. The
+        /// dual method also perturbs its costs, once per run, when its objective has not grown
+        /// for 1,000 iterations, whatever the share of basics at a bound: its stalls are dual
+        /// degenerate, with the basic variables far from their bounds.
         case onStall
     }
 
@@ -142,8 +145,27 @@ public struct Simplex: SolverStrategy {
             warmStart = .basis(parent)
         }
 
+        // A lower bound above its upper bound makes the problem infeasible whatever else it
+        // holds. Decided here, on the problem as given: the presolve has no certificate for
+        // it and the engine would judge bounds the presolve has shifted. No combination of
+        // rows proves a crossed bound, so there is no dual ray; the warning names the bound.
+        if let crossed = original.firstCrossedBound(tolerance: tolerances.primalFeasibility) {
+            await warn("the model is infeasible: \(crossed)")
+            return SimplexAnalysis(
+                base: SolveRecord(status: .infeasible, seconds: secondsSince(started), warnings: warnings),
+                method: method, basis: Basis.allLogical(for: original), iterations: 0,
+                phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: nil, dualRay: nil)
+        }
+
         let deadline = Deadline.after(seconds: context.timeLimit)
-        let pre = Presolve.run(original, tolerances: tolerances, mode: presolve ? .full : .off)
+        // Presolve is a stage of the solve: it asks between its passes whether to stop (rule L1).
+        let watch = WorkGate(deadline: deadline)
+        guard
+            let pre = Presolve.run(
+                original, tolerances: tolerances, mode: presolve ? .full : .off, stop: { watch.pendingStop != nil })
+        else {
+            return stoppedInSetUp(watch.pendingStop ?? .cancelled, original: original, started: started, warnings: warnings)
+        }
         if presolve {
             await sink.emit(
                 .presolved(
@@ -178,13 +200,27 @@ public struct Simplex: SolverStrategy {
                     status: .optimal, objectiveValue: objective, bound: objective, primal: x,
                     dual: y.map { flip * $0 }, reducedCosts: d.map { flip * $0 },
                     seconds: secondsSince(started), warnings: warnings),
-                method: method, basis: pre.expandBasis(Basis(status: [], basic: [])), iterations: 0,
+                method: method, basis: pre.expandBasis(Basis(status: [], basic: []), duals: []), iterations: 0,
                 phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: nil, dualRay: nil)
         case .reduced:
             return try await solveReduced(
                 original: original, pre: pre, warmStart: warmStart, context: context, sink: sink,
                 started: started, deadline: deadline, warnings: warnings)
         }
+    }
+
+    /// The result of a solve told to stop while it presolved or scaled: no engine exists yet,
+    /// so there is no iterate, and the basis is the all-logical one of `original`. (The
+    /// callers pass `pendingStop ?? .cancelled`; once `pendingStop` has said "stop" it never
+    /// returns `nil`, so the fallback is not reached.)
+    private func stoppedInSetUp(
+        _ signal: StopSignal, original: CompiledLP, started: UInt64, warnings: [String]
+    ) -> SimplexAnalysis {
+        SimplexAnalysis(
+            base: SolveRecord(
+                status: .noSolution(stoppedBy: signal.stopReason), seconds: secondsSince(started), warnings: warnings),
+            method: method, basis: Basis.allLogical(for: original), iterations: 0,
+            phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: nil, dualRay: nil)
     }
 
     /// Scales and solves the presolved problem, then maps everything back to `original`.
@@ -194,7 +230,10 @@ public struct Simplex: SolverStrategy {
     ) async throws -> SimplexAnalysis {
         var warnings = warnings
         let reduced = pre.reduced
-        let scaled = Scaler.scale(reduced, mode: scaling)
+        let watch = WorkGate(deadline: deadline)
+        guard let scaled = Scaler.scale(reduced, mode: scaling, stop: { watch.pendingStop != nil }) else {
+            return stoppedInSetUp(watch.pendingStop ?? .cancelled, original: original, started: started, warnings: warnings)
+        }
         var engine = SimplexEngine(lp: scaled, strategy: self, factorization: makeFactorization(rows: scaled.m))
         engine.metalPolicy = context.metal
         engine.kernelProvider = context.candidateKernels
@@ -226,11 +265,41 @@ public struct Simplex: SolverStrategy {
         }
 
         var gate = WorkGate(deadline: deadline)
-        let outcome = try await engine.run(
+        var outcome = try await engine.run(
             method: method, warmStart: mapped, cutoff: nil, iterationLimit: nil, gate: &gate)
+        // The engine judged optimality on the scaled problem. `.optimal` is a claim about the
+        // problem as given, so the answer is measured there (B1-02). Where it does not hold,
+        // the unscaled problem is solved from the basis reached: there the engine's
+        // tolerances are the model's own, and whatever that run concludes is the result.
+        if scaling != .none, outcome.status == .optimal,
+            let violation = Self.unscaledViolation(of: outcome, on: reduced, tolerances: tolerances) {
+            let text = Self.unscaledWarning(violation)
+            warnings.append(text)
+            await sink.warn(text)
+            let unscaled = Scaler.scale(reduced, mode: .none)
+            var second = SimplexEngine(lp: unscaled, strategy: self, factorization: makeFactorization(rows: unscaled.m))
+            second.metalPolicy = context.metal
+            second.kernelProvider = context.candidateKernels
+            second.threads = context.resolvedThreads
+            second.budget = ConcurrencyBudget(threads: context.resolvedThreads)
+            second.eventSink = sink
+            var again = try await second.run(
+                method: method, warmStart: .basis(outcome.basis), cutoff: nil, iterationLimit: nil, gate: &gate)
+            again.iterations += outcome.iterations
+            again.phase1Iterations += outcome.phase1Iterations
+            again.refactorizations += outcome.refactorizations
+            again.warnings = outcome.warnings + again.warnings
+            outcome = again
+        }
         return Self.postsolved(
             outcome, presolve: pre, original: original, seconds: secondsSince(started), warnings: warnings)
     }
+
+    /// The status reason, and the warning, of a run that concluded "infeasible" without a dual
+    /// ray that proves it (`CompiledLP.farkasCheck`).
+    package static let uncertifiedInfeasibility =
+        "infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is "
+        + "ill-conditioned or badly scaled, and its status is not established"
 
     /// Maps an engine outcome on a presolved problem back to the original problem: primal and
     /// dual values, reduced costs, basis and certificates, in the model's own sense (§5.3, §6.5).
@@ -243,7 +312,11 @@ public struct Simplex: SolverStrategy {
 
         // All engine values are already unscaled and in the minimization form.
         let flip: Double = original.sense == .maximize ? -1 : 1
-        let basis = pre.expandBasis(outcome.basis)
+        // With optimal duals the postsolve can tell which bound carries a column that a removed
+        // singleton row fixed; without them it maps the statuses alone.
+        let basis =
+            outcome.hasDualPoint
+            ? pre.expandBasis(outcome.basis, duals: outcome.y) : pre.expandBasis(outcome.basis)
         var status = outcome.publicStatus
         var primal: [Double]? = nil
         var dual: [Double]? = nil
@@ -251,12 +324,30 @@ public struct Simplex: SolverStrategy {
         var objective: Double? = nil
         var bound: Double? = nil
         var primalRay: [Double]? = outcome.primalRay.map { pre.expandPrimalRay($0) }
-        let dualRay: [Double]? = outcome.dualRay.map { pre.expandDual($0, objective: false) }
+        var dualRay: [Double]? = outcome.dualRay.map { pre.expandDual($0, objective: false) }
+        // "Infeasible" is a claim about the problem as given, and the ray is its proof. What
+        // the caller receives is checked here, after the postsolve and the unscaling, against
+        // `original`. A ray that does not prove the claim takes the claim with it. (An
+        // infeasible outcome without a ray is a crossed bound: the engine's warning names it.)
+        var uncertified = false
+        if case .infeasible = status, let ray = dualRay, !original.farkasCheck(ray).certifies {
+            let negated = ray.map { -$0 }
+            if original.farkasCheck(negated).certifies {
+                dualRay = negated
+            } else {
+                uncertified = true
+                status = .numericalFailure(Self.uncertifiedInfeasibility)
+                if !warnings.contains(Self.uncertifiedInfeasibility) { warnings.append(Self.uncertifiedInfeasibility) }
+                dualRay = nil
+            }
+        }
 
-        if outcome.hasPrimalPoint {
+        if outcome.hasPrimalPoint, !uncertified {
             let x = pre.expandPrimal(outcome.x)
             primal = x
-            if outcome.primalFeasible { objective = original.objective(at: x) }
+            // Only a status that carries a solution carries its objective. An unbounded run ends
+            // on a feasible vertex, but the objective there is not a result.
+            if outcome.primalFeasible, status.hasSolution { objective = original.objective(at: x) }
         }
         if outcome.hasDualPoint {
             let y = pre.expandDual(outcome.y)
@@ -336,7 +427,11 @@ public struct SimplexAnalysis: AnalysisDecorator, BasisProviding {
     public let degeneracy: Double
     /// When unbounded: a direction that stays feasible and improves the objective forever.
     public let primalRay: [Double]?
-    /// When infeasible: a Farkas certificate over the rows.
+    /// When infeasible: a Farkas certificate over the rows. `nil` when the infeasibility is a
+    /// lower bound above its upper bound (`CompiledLP.firstCrossedBound`): no combination of
+    /// rows proves that, and a warning names the bound. Otherwise
+    /// `CompiledLP.farkasCheck(_:)` certifies it on the problem as given: a positive entry
+    /// leans on the row's lower bound, a negative one on its upper bound.
     public let dualRay: [Double]?
 
     public init(

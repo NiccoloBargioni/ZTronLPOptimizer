@@ -303,6 +303,9 @@ struct CPWorker: ~Copyable {
 
     /// True once level 0 is contradictory: the search is over.
     var rootConflict = false
+    /// True when the last `propagate` returned before its fixed point because it had used up
+    /// its stride.
+    var propagationPaused = false
     var conflicts = 0
     var decisions = 0
     var propagations = 0
@@ -647,13 +650,32 @@ struct CPWorker: ~Copyable {
 
     // MARK: - Propagation
 
-    /// Runs both propagators to a fixed point. Returns the conflict, if there is one.
-    mutating func propagate() -> Conflict? {
+    /// How many bound changes one `propagate` handles for the search loop before it hands
+    /// control back: the distance between two looks at the gate and at the memory allowance
+    /// while a propagation is running (rules L3 and L7). The same count as the loop's
+    /// checkpoint.
+    static let propagationStride = 10_000
+
+    /// Runs both propagators to a fixed point, or until this call has handled `stride` bound
+    /// changes. Returns the conflict, if there is one. After `nil`, `propagationPaused` says
+    /// which it was: when true, rows are still queued, the domains are not at a fixed point,
+    /// and the caller calls again before it decides, reports a bound or takes the assignment
+    /// for a solution. A pause changes neither what is propagated nor its order.
+    mutating func propagate(stride: Int = .max) -> Conflict? {
+        propagationPaused = false
+        let first = propagations
         while true {
             if let clause = propagateClauses() { return .clause(clause) }
             guard linQueueHead < linQueue.count else {
                 linQueue.removeAll(keepingCapacity: true)
                 linQueueHead = 0
+                return nil
+            }
+            if propagations - first >= stride {
+                // Drop the rows already visited, so the queue cannot grow with the propagation.
+                linQueue.removeFirst(linQueueHead)
+                linQueueHead = 0
+                propagationPaused = true
                 return nil
             }
             let c = Int(linQueue[linQueueHead])

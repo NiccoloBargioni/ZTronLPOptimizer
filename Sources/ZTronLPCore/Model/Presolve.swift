@@ -9,7 +9,8 @@
 //   3. Empty rows: check feasibility of the constant, remove.
 //   4. Empty columns: fix at the bound that improves the objective.
 //   5. Singleton constraints from the DSL are lowered to bounds by `compile()` itself.
-//   6. Bound tightening on integer columns: round fractional bounds inward.
+//   6. Bound tightening on integer columns: round fractional bounds inward. A bound within
+//      the integrality tolerance of an integer (and within 1e-9 relative) is that integer.
 //
 // Duplicate rows, dominated columns and doubleton equations are out of scope for v1.
 
@@ -97,12 +98,26 @@ public struct Presolve: Sendable {
 
     /// Presolves `lp`.
     public static func run(_ lp: CompiledLP, tolerances: Tolerances = .default, mode: Mode = .full) -> Presolve {
+        // A question that is never answered "stop" cannot end the run.
+        guard let result = run(lp, tolerances: tolerances, mode: mode, stop: { false }) else {
+            preconditionFailure("presolve stopped without being asked to")
+        }
+        return result
+    }
+
+    /// Presolves `lp`, asking `stop` before each pass over the problem and before the reduced
+    /// problem is assembled (rule L1): between two questions lie at most about three sweeps
+    /// over the stored nonzeros. `nil` when the answer was yes; nothing is concluded then.
+    public static func run(
+        _ lp: CompiledLP, tolerances: Tolerances = .default, mode: Mode = .full, stop: () -> Bool
+    ) -> Presolve? {
         if mode == .off { return identity(lp) }
         let n = lp.n
         let m = lp.m
         let a = lp.a
         let aT = lp.aT
         let feasibility = tolerances.primalFeasibility
+        let integrality = tolerances.integrality
 
         var xl = lp.xl
         var xu = lp.xu
@@ -135,15 +150,24 @@ public struct Presolve: Sendable {
                 unboundedDirection: 0)
         }
 
+        /// How close to an integer a bound of an integer column must lie to be read as that
+        /// integer instead of being rounded inward: 1e-9 relative, which absorbs the rounding
+        /// error of a bound computed from a singleton row, but never more than the integrality
+        /// tolerance. The relative term alone is a whole unit at |bound| = 1e9; an integral
+        /// bound of that size then moved outward by a unit or more on every pass.
+        func integerSnap(_ bound: Double) -> Double {
+            Swift.min(1e-9 * Swift.max(1, Swift.abs(bound)), integrality)
+        }
+
         /// Rule 6, plus the consistency check every column needs. Returns a reason on failure.
         func normalizeBounds(_ j: Int) -> String? {
             if isInteger[j] {
                 if xl[j] > -.infinity {
-                    let rounded = (xl[j] - 1e-9 * Swift.max(1, Swift.abs(xl[j]))).rounded(.up)
+                    let rounded = (xl[j] - integerSnap(xl[j])).rounded(.up)
                     if rounded != xl[j] { xl[j] = rounded }
                 }
                 if xu[j] < .infinity {
-                    let rounded = (xu[j] + 1e-9 * Swift.max(1, Swift.abs(xu[j]))).rounded(.down)
+                    let rounded = (xu[j] + integerSnap(xu[j])).rounded(.down)
                     if rounded != xu[j] { xu[j] = rounded }
                 }
             }
@@ -164,6 +188,7 @@ public struct Presolve: Sendable {
         var changed = true
         var pass = 0
         while changed && pass < 10 {
+            if stop() { return nil }
             changed = false
             pass += 1
 
@@ -282,6 +307,8 @@ public struct Presolve: Sendable {
         for j in 0..<n where columnActive[j] {
             if let reason = normalizeBounds(j) { return failed(reason) }
         }
+
+        if stop() { return nil }
 
         // MARK: Assemble the reduced problem
 
@@ -405,12 +432,41 @@ public struct Presolve: Sendable {
         return full
     }
 
-    /// Maps a basis of the reduced problem to a basis of the original one.
+    /// Maps a basis of the reduced problem to a basis of the original one, from the statuses
+    /// alone.
+    ///
+    /// A column that a removed singleton row fixed onto one of the column's own bounds can rest
+    /// on that bound or on the row; only the sign of its reduced cost tells. This form assumes
+    /// the row, so the result is a basis of the right vertex that need not be dual feasible.
+    /// With the duals at hand use `expandBasis(_:duals:)`.
     public func expandBasis(_ basis: Basis) -> Basis {
+        expandedBasis(basis, duals: nil)
+    }
+
+    /// Maps an optimal basis of the reduced problem to an optimal basis of the original one.
+    ///
+    /// `y` holds the row duals of the reduced problem in minimization form, as for
+    /// `expandDual(_:objective:)`. The duals of the removed singleton rows are rebuilt as
+    /// `expandDual` rebuilds them, and a fixed column is made basic only when the row that fixed
+    /// it claims its reduced cost; otherwise the column stays nonbasic on its own bound and the
+    /// row's logical is basic. The basis therefore agrees with `expandDual(y)`. Duals of the
+    /// wrong length are ignored (the result is that of `expandBasis(_:)`).
+    public func expandBasis(_ basis: Basis, duals y: [Double]) -> Basis {
+        expandedBasis(basis, duals: y.count == reduced.m ? y : nil)
+    }
+
+    private func expandedBasis(_ basis: Basis, duals y: [Double]?) -> Basis {
         if isIdentityMapping { return basis }
         let n = original.n
         let m = original.m
         let reducedN = reduced.n
+        let a = original.a
+        // Row duals of the original problem, rebuilt step by step as `expandDual` does. Used
+        // only when `y` is given.
+        var full = [Double](repeating: 0, count: m)
+        if let y {
+            for (k, origin) in rowOrigin.enumerated() { full[Int(origin)] = y[k] }
+        }
         var status = [BasisStatus](repeating: .basic, count: n + m)
         var placed = [Bool](repeating: false, count: n + m)
         for (k, origin) in columnOrigin.enumerated() {
@@ -434,10 +490,41 @@ public struct Presolve: Sendable {
                 // no such bound: the column is basic there and the row's logical is the one
                 // that is nonbasic.
                 let current = status[column]
+                var onLower = tightenedLower && (current == .atLower || current == .fixed)
+                var onUpper = !onLower && tightenedUpper && (current == .atUpper || current == .fixed)
+                if y != nil {
+                    // The column's reduced cost under the duals restored so far, and the row's
+                    // claim on it: the rule of `expandDual`.
+                    var reducedCost = original.c[column]
+                    for p in a.colStart[column]..<a.colStart[column + 1] {
+                        reducedCost -= a.values[p] * full[Int(a.rowIndex[p])]
+                    }
+                    let claimsLower = tightenedLower && reducedCost > 0
+                    let claimsUpper = tightenedUpper && reducedCost < 0
+                    if claimsLower || claimsUpper { full[row] = reducedCost / coefficient }
+                    if current == .fixed {
+                        if tightenedLower && tightenedUpper {
+                            // Neither bound exists without the row: the column is basic, and the
+                            // reduced cost says on which side of the row it leans.
+                            onLower = reducedCost >= 0
+                            onUpper = !onLower
+                        } else {
+                            // The row created one of the two bounds the column rests on. The row
+                            // carries the column only if it claims the reduced cost; otherwise
+                            // the column stays nonbasic on the bound the row did not create.
+                            onLower = claimsLower
+                            onUpper = claimsUpper
+                            if !claimsLower && !claimsUpper {
+                                if tightenedLower { status[column] = .atUpper }
+                                if tightenedUpper { status[column] = .atLower }
+                            }
+                        }
+                    }
+                }
                 var logical: BasisStatus? = nil
-                if tightenedLower && (current == .atLower || current == .fixed) {
+                if onLower {
                     logical = coefficient > 0 ? .atLower : .atUpper
-                } else if tightenedUpper && (current == .atUpper || current == .fixed) {
+                } else if onUpper {
                     logical = coefficient > 0 ? .atUpper : .atLower
                 }
                 if let logical {

@@ -8,6 +8,10 @@
 public struct CompileOptions: Sendable {
     /// Lower a one-variable constraint to a bound instead of a row (§5.3, rule 5), so the DSL
     /// needs no separate bounding call for `subjectTo(x >= 3)`.
+    ///
+    /// A one-variable constraint that contradicts the bounds reached so far (it would leave the
+    /// variable no value, or fix an integer variable at a fraction) is kept as a row, after the
+    /// other rows: the model compiles and a solve reports it infeasible, as with this option off.
     public var lowerSingletonConstraints: Bool = true
     /// Coefficients smaller than this in magnitude are dropped with a warning.
     public var dropTolerance: Double = 1e-14
@@ -20,6 +24,8 @@ public struct CompileOptions: Sendable {
 
 /// A one-variable constraint waiting to be applied to its column's bounds.
 private struct Singleton {
+    /// The constraint's name, needed when the constraint has to stay a row.
+    let name: String?
     let column: Int
     let coefficient: Double
     let lower: Double
@@ -33,6 +39,11 @@ extension LPModel {
     /// constant; a constraint with no variables whose bounds exclude its constant; lower >
     /// upper on a variable or row; a duplicate constraint name; an integer variable with a
     /// non-integral fixed bound; more than `Int32.max` rows, columns or nonzeros.
+    ///
+    /// "Lower > upper on a variable" and "a non-integral fixed bound" are about the variable's
+    /// declared bounds (its domain or `bounding`). A one-variable constraint that contradicts
+    /// them, or an earlier one-variable constraint, makes the model infeasible, not invalid:
+    /// see `CompileOptions.lowerSingletonConstraints`.
     public func compile(options: CompileOptions = .init()) throws -> CompiledModel<V> {
         var diagnostics: [ModelDiagnostic] = []
         func warn(_ kind: ModelDiagnostic.Kind) {
@@ -139,7 +150,10 @@ extension LPModel {
 
             if scratchColumns.count == 1 && options.lowerSingletonConstraints {
                 let j = Int(scratchColumns[0])
-                singletons.append(Singleton(column: j, coefficient: scratchValues[0], lower: lower, upper: upper))
+                singletons.append(
+                    Singleton(
+                        name: constraint.name, column: j, coefficient: scratchValues[0], lower: lower,
+                        upper: upper))
                 if let name = constraint.name {
                     lowered[name] = LoweredConstraint(
                         column: j, coefficient: scratchValues[0], lower: lower, upper: upper)
@@ -181,11 +195,7 @@ extension LPModel {
         }
 
         let n = variableAt.count
-        let m = rowLower.count
-        let nnz = entryValue.count
         guard n <= Int(Int32.max) else { throw invalid(.sizeLimitExceeded(what: "columns", count: n)) }
-        guard m <= Int(Int32.max) else { throw invalid(.sizeLimitExceeded(what: "rows", count: m)) }
-        guard nnz <= Int(Int32.max) else { throw invalid(.sizeLimitExceeded(what: "nonzeros", count: nnz)) }
         if cost.count < n { cost.append(contentsOf: repeatElement(0, count: n - cost.count)) }
 
         // MARK: Domains
@@ -206,18 +216,43 @@ extension LPModel {
             if kind != .continuous { integerColumns.append(Int32(j)) }
         }
 
-        // One-variable constraints tighten the bounds, in declaration order.
+        var isInteger = [Bool](repeating: false, count: n)
+        for j in integerColumns { isInteger[Int(j)] = true }
+
+        // One-variable constraints tighten the bounds, in declaration order. One that the bounds
+        // reached so far exclude (no value would be left, or an integer column would be fixed at
+        // a fraction) contradicts another declaration: the model is infeasible, not invalid. It
+        // stays a row, appended after the rows above, the bounds are left as they are, and the
+        // solve reports the infeasibility within its own tolerances.
         for singleton in singletons {
             let a = singleton.coefficient
             let impliedLower = a > 0 ? singleton.lower / a : singleton.upper / a
             let impliedUpper = a > 0 ? singleton.upper / a : singleton.lower / a
             let j = singleton.column
-            if impliedLower > xl[j] { xl[j] = impliedLower }
-            if impliedUpper < xu[j] { xu[j] = impliedUpper }
+            let newLower = impliedLower > xl[j] ? impliedLower : xl[j]
+            let newUpper = impliedUpper < xu[j] ? impliedUpper : xu[j]
+            let fixesAtFraction = isInteger[j] && newLower == newUpper && newLower.rounded() != newLower
+            if newLower > newUpper || fixesAtFraction {
+                if let name = singleton.name {
+                    lowered[name] = nil
+                    rowNamed[name] = rowLower.count
+                }
+                entryColumn.append(Int32(j))
+                entryValue.append(a)
+                rowNames.append(singleton.name)
+                rowLower.append(singleton.lower)
+                rowUpper.append(singleton.upper)
+                rowStart.append(entryValue.count)
+                continue
+            }
+            xl[j] = newLower
+            xu[j] = newUpper
         }
 
-        var isInteger = [Bool](repeating: false, count: n)
-        for j in integerColumns { isInteger[Int(j)] = true }
+        let m = rowLower.count
+        let nnz = entryValue.count
+        guard m <= Int(Int32.max) else { throw invalid(.sizeLimitExceeded(what: "rows", count: m)) }
+        guard nnz <= Int(Int32.max) else { throw invalid(.sizeLimitExceeded(what: "nonzeros", count: nnz)) }
         for j in 0..<n {
             guard xl[j] < .infinity, xu[j] > -.infinity else {
                 throw invalid(.nonFiniteValue(location: "a bound of variable \(variableAt[j].name)"))

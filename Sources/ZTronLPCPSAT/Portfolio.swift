@@ -42,7 +42,6 @@ actor IncumbentStore {
     private let shared: SharedSearchState
     private let sink: EventSink
     private let relativeGap: Double
-    private let absoluteGap: Double
 
     private var bestObjective: Int64? = nil
     private var bestValues: [Int64]? = nil
@@ -56,12 +55,11 @@ actor IncumbentStore {
     private var pendingEvents: [SolverEvent] = []
     private var draining = false
 
-    init(model: CPModel, shared: SharedSearchState, sink: EventSink, relativeGap: Double, absoluteGap: Double) {
+    init(model: CPModel, shared: SharedSearchState, sink: EventSink, relativeGap: Double) {
         self.model = model
         self.shared = shared
         self.sink = sink
         self.relativeGap = relativeGap
-        self.absoluteGap = absoluteGap
     }
 
     /// Offers a solution. Returns true when it became the incumbent.
@@ -81,9 +79,13 @@ actor IncumbentStore {
 
     /// Reports a proven lower bound on the integer objective.
     func reportBound(_ bound: Int64) async {
-        guard bound > lowerBound else { return }
-        lowerBound = bound
-        pendingEvents.append(.boundImproved(bound: model.reportedObjective(bound), gap: currentRelativeGap()))
+        // A worker's bound holds for the solutions its clauses have not cut off, and a shared
+        // clause cuts off only solutions no better than an incumbent this store has held (see
+        // the head of the file): the incumbent is the other half of the bound.
+        let proven = bestObjective.map { Swift.min(bound, $0) } ?? bound
+        guard proven > lowerBound else { return }
+        lowerBound = proven
+        pendingEvents.append(.boundImproved(bound: model.reportedObjective(proven), gap: currentRelativeGap()))
         checkGap()
         await drain()
     }
@@ -101,12 +103,16 @@ actor IncumbentStore {
         return difference / Swift.max(1, Swift.abs(model.reportedObjective(best)))
     }
 
-    /// The gap criterion of §6.5: stop when the incumbent is within the absolute or the
-    /// relative MIP gap of the proven bound.
+    /// The gap criterion of §6.5 for an exact objective: stop when incumbent − bound is at most
+    /// relativeGap·|incumbent|, in the model's own units. Both are integers times the step
+    /// 1/objectiveScale: while relativeGap·|incumbent| is below one step only a closed gap
+    /// stops the search, and the proof is exact. The absolute gap of §6.5 and a floor of 1
+    /// under |incumbent| forgive round-off in a floating-point bound; there is none here, and
+    /// either would be worth up to 100 whole steps of an objective with decimals.
     private func checkGap() {
         guard !gapReached, let best = bestObjective, lowerBound > .min else { return }
         let difference = Double(best - lowerBound) / model.objectiveScale
-        let allowed = Swift.max(absoluteGap, relativeGap * Swift.max(1, Swift.abs(model.reportedObjective(best))))
+        let allowed = relativeGap * Swift.abs(model.reportedObjective(best))
         if difference <= allowed {
             gapReached = true
             shared.stop.set()

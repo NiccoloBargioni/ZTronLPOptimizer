@@ -1,0 +1,19 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite BranchAndBoundLimitsTests started.
+◇ Test aLooseGapStopsEarlyAndReportsIt(_:) started.
+◇ Test case passing 1 argument integralData → false to aLooseGapStopsEarlyAndReportsIt(_:) started.
+◇ Test case passing 1 argument integralData → true to aLooseGapStopsEarlyAndReportsIt(_:) started.
+✘ Test aLooseGapStopsEarlyAndReportsIt(_:) recorded an issue with 1 argument integralData → false at BranchAndBoundTests.swift:272:9: Expectation failed: loose.bound! >= best - 1e-6
+↳ loose.bound! >= best - 1e-6 → false
+↳   loose.bound! → 523.2299614429742
+↳   best - 1e-6 → 586.8790307749188
+✘ Test aLooseGapStopsEarlyAndReportsIt(_:) with 2 test cases failed after 2.456 seconds with 1 issue.
+↳ /// A loose gap ends the search early and its bound is a bound. With integral data the
+↳ /// cutoff is one objective step; without, it is the gap's slack, the path on which
+↳ /// subtrees are closed inside the gap (finding B4-05).
+✘ Suite BranchAndBoundLimitsTests failed after 2.456 seconds with 1 issue.
+✘ Test run with 1 test in 1 suite failed after 2.456 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

@@ -1,0 +1,48 @@
+Building for debugging...
+[Computing dependencies]
+[Pre-planning 1 / 533]
+[Planning deferred tasks]
+[2 / 25] ZTronLPCore
+[12 / 35] ZTronLPCore
+[16 / 40] ZTronLPCore
+[17 / 49] ZTronLPCore
+[23 / 49] ZTronLPNumerics
+[25 / 49] ZTronLPNumerics
+[34 / 57] ZTronLPNumerics
+[39 / 69] ZTronLPConditioning
+[42 / 84] ZTronLPTestSupport
+[49 / 86] ZTronLPMetal
+[55 / 86] ZTronLPSimplex
+[62 / 88] ZTronLPSimplex
+[70 / 94] ZTronLPCPSAT
+[71 / 94] ZTronLPInteriorPoint
+[76 / 108] ZTronLPInteriorPoint
+[81 / 110] ZTronLPInteriorPoint
+[91 / 115] ZTronLPCPSAT
+[97 / 121] ZTronLPBranchAndBound
+[99 / 121] ZTronLPCPSAT
+[103 / 123] ZTronLPBranchAndBound
+[108 / 125] ZTronLPCPSAT
+[113 / 129] ZTronLPNumerics
+[122 / 136] ZTronLPOptimizer
+[129 / 139] ZTronLPOptimizer
+[132 / 141] ZTronLPBenchmarks-product
+[135 / 141] ZTronLPCPSAT
+[137 / 141] ZTronLPInteriorPoint
+[141 / 143] ZTronLPBenchmarks-product
+Build complete! (4,63 s)
+# ZTronLPOptimizer benchmarks (specification §14.3)
+machine: arm64, 8 cores, 24 GB; build: debug — timings are not representative; use `-c release`
+
+## Cancellation latency
+acceptance for v1: p99 ≤ 50 ms across engines
+engine                      solves  measured  interrupted  p50 ms   p99 ms   max ms
+Simplex(.primal)            40      35        35           2.09     4.92     4.92
+Simplex(.dual)              40      38        38           1.75     5.39     5.39
+InteriorPoint               40      35        19           2.46     3.66     3.66
+BranchAndBound              40      40        40           0.91     1.69     1.69
+CPSAT                       40      40        40           0.83     1.90     1.90
+CPSAT(lpPropagator: false)  40      40        40           1.19     3.99     3.99
+all engines: p99 4.92 ms, max 5.39 ms over 228 measured of 240 solves
+(latency: 446.155 s wall, peak memory so far 51 MB)
+swift run ZTronLPBenchmarks latency  2875.06s user 3.85s system 637% cpu 7:31.82 total

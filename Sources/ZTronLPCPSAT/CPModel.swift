@@ -5,9 +5,14 @@
 //   * every column is `.integer` or `.binary` with finite bounds; an integer column without
 //     finite bounds is rejected with `SolverError.unsupported` (automatic bounding from the LP
 //     relaxation is post-v1);
-//   * coefficients, right-hand sides and the objective must be integral. Rational data is
-//     scaled per row by the smallest power of 10 ≤ 1e6 that makes every coefficient integral
-//     within 1e-9; otherwise the model is rejected;
+//   * coefficients and the objective must be integral. Rational data is scaled per row by the
+//     smallest power of 10 ≤ 1e6 at which every coefficient reads as an integer: it is the
+//     Double nearest to a decimal with that many places, or a computed value within four
+//     units in the last place of one (`scaledInteger`); otherwise the model is rejected.
+//     Nothing is rounded silently;
+//   * column bounds and row sides that are integers are taken exactly; a fraction rounds
+//     inward, except one within 1e-9 of the next integer (`scaledFloor`). An empty integer
+//     domain is infeasibility, a result;
 //   * activity bounds of every row must fit in Int64 (checked with overflow-reporting
 //     arithmetic at load); otherwise rejected. The check keeps two bits of headroom — the
 //     activities must lie within ±2⁶¹ — so that slacks and the thresholds of explanations,
@@ -111,24 +116,44 @@ struct CPModel: Sendable {
     /// The largest scale the specification allows: 10⁶.
     private static let scaleCandidates: [Double] = [1, 10, 100, 1_000, 10_000, 100_000, 1_000_000]
 
-    /// How close to an integer a scaled value must be to count as that integer: 1e-9, or the
-    /// floating-point resolution of the value when that is coarser (four units in the last
-    /// place), so that noise in large data is not mistaken for a fraction.
-    static func snapTolerance(_ value: Double) -> Double {
-        Swift.max(1e-9, 4 * value.ulp)
+    /// The most a computed value may be moved to the integer it stands for, in units of that
+    /// integer: four units in the last place are forgiven only while they are at most 1e-6,
+    /// that is, while the scaled value is below 2³¹. It protects data such as `0.1 + 0.2`,
+    /// which is one unit in the last place off 0.3; from there on a value must be exact.
+    static let coefficientNoiseCeiling = 1e-6
+
+    /// The integer `k` that `value` stands for at `scale` (a power of 10), or `nil`.
+    ///
+    /// Exact reading: `value` is the Double nearest to the decimal `k / scale` — for scale 1,
+    /// `value` is the integer `k` — with `|k|` below 2⁵³ for scale 1 and below 2⁵² for a
+    /// decimal, where the decimal is still unique. Computed value: the product lies within
+    /// four units in the last place of `k`, and those are at most `coefficientNoiseCeiling`.
+    static func scaledInteger(_ value: Double, scale: Double) -> Int64? {
+        let scaled = value * scale
+        let limit = scale == 1 ? exactIntegerLimit : exactIntegerLimit / 2
+        guard Swift.abs(scaled) <= limit else { return nil }
+        let nearest = scaled.rounded()
+        // The quotient of two exact Doubles is correctly rounded: the test has no tolerance.
+        if Swift.abs(nearest) < limit, nearest / scale == value { return Int64(nearest) }
+        // From 2⁵¹ on the product may be one unit off the decimal it stands for.
+        if Swift.abs(nearest) >= exactIntegerLimit / 4 {
+            for candidate in [nearest - 1, nearest + 1] where Swift.abs(candidate) < limit && candidate / scale == value {
+                return Int64(candidate)
+            }
+        }
+        let noise = 4 * scaled.ulp
+        if noise <= coefficientNoiseCeiling, Swift.abs(scaled - nearest) <= noise { return Int64(nearest) }
+        return nil
     }
 
-    /// The smallest power of 10 ≤ 1e6 that makes every value integral within 1e-9, or `nil`.
+    /// The smallest power of 10 ≤ 1e6 at which every value reads as an integer
+    /// (`scaledInteger`), or `nil`.
     static func integralScale(for values: some Sequence<Double>) -> Double? {
         let all = Array(values)
         for scale in scaleCandidates {
             var integral = true
             for v in all {
-                let scaled = v * scale
-                // Beyond 2⁵³ a Double has no fractional bits left to check, and the integer
-                // would not survive the conversion to Int64 arithmetic with headroom anyway.
-                guard Swift.abs(scaled) < 9.007_199_254_740_992e15 else { return nil }
-                if Swift.abs(scaled - scaled.rounded()) > snapTolerance(scaled) {
+                if scaledInteger(v, scale: scale) == nil {
                     integral = false
                     break
                 }
@@ -136,6 +161,48 @@ struct CPModel: Sendable {
             if integral { return scale }
         }
         return nil
+    }
+
+    /// 2⁵³. Below it a Double holds every integer exactly, and `Double(k) / scale` is the
+    /// Double nearest to the decimal `k / scale`.
+    static let exactIntegerLimit = 9.007_199_254_740_992e15
+
+    /// How far short of an integer a bound may fall and still be read as that integer: 1e-9,
+    /// absolute, in the integer units of the row before its common divisor is removed (for a
+    /// column bound, in the units of the column). It absorbs the noise of a computed bound
+    /// such as 2.9999999999 and is a hundredth of `Tolerances.primalFeasibility`. It is never
+    /// relative: an integer bound is never moved, whatever its magnitude.
+    static let boundSnap = 1e-9
+
+    /// The integer right-hand side of `Σ aᵢxᵢ ≤ bound` once the coefficients were multiplied
+    /// by `scale` (a power of 10) and divided by `divisor` > 0: the largest `T` with
+    /// `T · divisor / scale ≤ bound`. Exact for an integer bound of any magnitude; a fraction
+    /// rounds inward, except one within `boundSnap` of the next integer. A decimal activity
+    /// counts as within the bound when the Double nearest to it is. Saturates at `.max` and
+    /// `.min` beyond Int64 (`.min` for NaN). The lower side is `-scaledFloor(-bound, …)`.
+    static func scaledFloor(_ bound: Double, scale: Double, divisor: Int64 = 1) -> Int64 {
+        let product = bound * scale
+        var a: Int64
+        if Swift.abs(product) < exactIntegerLimit {
+            a = Int64(product.rounded(.down))
+            // The product was rounded once. The quotients below are correctly rounded, so
+            // these two tests settle it without a tolerance; for scale 1 they change nothing.
+            while Double(a + 1) / scale <= bound { a += 1 }
+            while Double(a) / scale > bound { a -= 1 }
+            if Double(a + 1) - product <= boundSnap { a += 1 }
+        } else {
+            // From 2⁵³ on the product is not exact in Double: integer arithmetic. The
+            // fraction of such a bound has at most 19 bits, so its product is exact.
+            let whole = bound.rounded(.down)
+            guard let integer = Int64(exactly: whole) else { return bound > 0 ? .max : .min }
+            let (multiple, overflow) = integer.multipliedReportingOverflow(by: Int64(scale))
+            if overflow { return bound > 0 ? .max : .min }
+            let (sum, overflowSum) = multiple.addingReportingOverflow(Int64(((bound - whole) * scale).rounded(.down)))
+            if overflowSum { return .max }
+            a = sum
+        }
+        let quotient = a / divisor
+        return a % divisor < 0 ? quotient - 1 : quotient
     }
 
     /// The greatest common divisor of the magnitudes; 1 for an empty list.
@@ -170,14 +237,13 @@ struct CPModel: Sendable {
                 throw SolverError.unsupported(
                     "CP-SAT needs finite bounds on every column: integer column \(lp.names.column(j)) is unbounded")
             }
-            let lo = (lp.xl[j] - Self.snapTolerance(lp.xl[j])).rounded(.up)
-            let hi = (lp.xu[j] + Self.snapTolerance(lp.xu[j])).rounded(.down)
-            guard Swift.abs(lo) < 9.007_199_254_740_992e15, Swift.abs(hi) < 9.007_199_254_740_992e15,
-                  let lowerBound = Int64(exactly: lo), let upperBound = Int64(exactly: hi)
-            else {
+            // The limit is tested on the bounds as given: below 2⁵³ every integer is exact.
+            guard Swift.abs(lp.xl[j]) < Self.exactIntegerLimit, Swift.abs(lp.xu[j]) < Self.exactIntegerLimit else {
                 throw SolverError.unsupported(
                     "the bounds of column \(lp.names.column(j)) are too large for exact integer arithmetic")
             }
+            let lowerBound = -Self.scaledFloor(-lp.xl[j], scale: 1)
+            let upperBound = Self.scaledFloor(lp.xu[j], scale: 1)
             lower[j] = lowerBound
             upper[j] = upperBound
             if lowerBound > upperBound && infeasible == nil {
@@ -299,7 +365,7 @@ struct CPModel: Sendable {
             rowVars.removeAll(keepingCapacity: true)
             rowCoefs.removeAll(keepingCapacity: true)
             for p in range {
-                guard let a = Int64(exactly: (aT.values[p] * scale).rounded()) else {
+                guard let a = Self.scaledInteger(aT.values[p], scale: scale) else {
                     throw SolverError.unsupported("a coefficient of row \(lp.names.row(i)) is too large for exact integer arithmetic")
                 }
                 if a == 0 { continue }
@@ -319,36 +385,22 @@ struct CPModel: Sendable {
             if divisor > 1 {
                 for k in rowCoefs.indices { rowCoefs[k] /= divisor }
             }
-            let rowScale = scale / Double(divisor)
             guard let bounds = activityBounds(rowVars, rowCoefs) else {
                 throw SolverError.unsupported("the activity bounds of row \(lp.names.row(i)) do not fit in Int64")
             }
-            // The activity is an integer, so fractional row bounds round inward. Bounds beyond
-            // the reachable activities are either redundant or infeasible and never converted.
-            let scaledUpper = ru * rowScale
-            if scaledUpper < Double(bounds.max) {
-                if scaledUpper < Double(bounds.min) - 0.5 {
-                    if infeasible == nil {
-                        infeasible = "row \(lp.names.row(i)) cannot be satisfied within the column bounds"
-                    }
-                } else {
-                    let rhs = Int64((scaledUpper + Self.snapTolerance(scaledUpper)).rounded(.down))
-                    addLessEqual(rowVars, rowCoefs, rhs: rhs, bounds: bounds, row: i)
-                }
+            // The activity is an integer, so fractional row bounds round inward, exactly
+            // (`scaledFloor`). `addLessEqual` drops a side that no activity reaches and
+            // reports one that no activity satisfies. A NaN side fails both comparisons.
+            if ru < .infinity {
+                let rhs = Self.scaledFloor(ru, scale: scale, divisor: divisor)
+                addLessEqual(rowVars, rowCoefs, rhs: rhs, bounds: bounds, row: i)
             }
-            let scaledLower = rl * rowScale
-            if scaledLower > Double(bounds.min) {
-                if scaledLower > Double(bounds.max) + 0.5 {
-                    if infeasible == nil {
-                        infeasible = "row \(lp.names.row(i)) cannot be satisfied within the column bounds"
-                    }
-                } else {
-                    // Σ a·x ≥ L  ⇔  Σ (−a)·x ≤ −L.
-                    let bound = Int64((scaledLower - Self.snapTolerance(scaledLower)).rounded(.up))
-                    addLessEqual(
-                        rowVars, rowCoefs.map { -$0 }, rhs: -bound,
-                        bounds: (-bounds.max, -bounds.min, bounds.maxTerm), row: i)
-                }
+            if rl > -.infinity {
+                // Σ a·x ≥ L  ⇔  Σ (−a)·x ≤ −L, and −⌈L⌉ = ⌊−L⌋.
+                let rhs = Self.scaledFloor(-rl, scale: scale, divisor: divisor)
+                addLessEqual(
+                    rowVars, rowCoefs.map { -$0 }, rhs: rhs,
+                    bounds: (-bounds.max, -bounds.min, bounds.maxTerm), row: i)
             }
         }
 
@@ -363,7 +415,7 @@ struct CPModel: Sendable {
             var vars: [Int32] = []
             var coefs: [Int64] = []
             for j in 0..<n where lp.c[j] != 0 {
-                guard let c = Int64(exactly: (lp.c[j] * scale).rounded()) else {
+                guard let c = Self.scaledInteger(lp.c[j], scale: scale) else {
                     throw SolverError.unsupported("an objective coefficient is too large for exact integer arithmetic")
                 }
                 if c == 0 { continue }

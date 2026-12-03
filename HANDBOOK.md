@@ -111,7 +111,8 @@ structural then logical.
 the task that awaits `solve` returns `.feasible(stoppedBy: .cancelled)` or
 `.noSolution(stoppedBy: .cancelled)` with whatever exists. `solve` throws only `SolverError`.
 `.finished` is the last progress event and is delivered exactly once on every exit path.
-An `.infeasible` LP result carries a dual ray (a Farkas certificate) and an `.unbounded` one a
+An `.infeasible` LP result carries a dual ray that `CompiledLP.farkasCheck` certifies on the
+problem as given (a Farkas certificate; none when a bound pair crosses) and an `.unbounded` one a
 primal ray.
 
 ## Targets
@@ -131,8 +132,12 @@ ZTronLPOptimizer            Automatic, Portfolio, Conditioned; re-exports everyt
 └─ ZTronLPTestSupport       netlib fixtures, reference values, generators, liveness harness
 ```
 
-Each layer imports only the layers beneath it; branch and bound and CP-SAT are the two that
-import an LP engine (§3). `ZTronLPCore` is pure Swift; every engine needs Accelerate.
+Each layer imports only the layers beneath it, with one exception inside a layer:
+`ZTronLPInteriorPoint` imports `ZTronLPSimplex` for crossover-lite (decision 1 below). So three
+targets below the facade import an LP engine: branch and bound (both engines), CP-SAT (the
+simplex) and the interior point (the simplex) (§3). `ZTronLPCore` is pure Swift; every engine
+needs Accelerate. `LayeringTests` (in `Tests/ZTronLPTestSupportTests`) holds the `import` lines
+of `Sources/` against the `dependencies:` and the `// MARK: Layer N` comments of `Package.swift`.
 
 ## Testing
 
@@ -168,7 +173,11 @@ slow MIPLIB instances) needs an optimized build:
 swift test -c release --filter 'ZTronLPIntegrationTests|ZTronLPLivenessTests'
 ```
 
-(`ZTRONLP_SLOW_TESTS=1` runs the slow MIPLIB instances in a debug build as well.) The latency
+(`ZTRONLP_SLOW_TESTS=1` runs the slow MIPLIB instances in a debug build as well. Without it a
+debug run reports the three tests of `MIPLIBCorpusTests` whose names end in
+`OnTheSlowInstances` as skipped: twelve of the 23 MIPLIB cases, on `stein45`, `lseu`, `mod008`
+and `enigma`, or `p0201` in its place for CP-SAT with the LP propagator. The Thread Sanitizer
+command below is a debug build too, so it does not cover those twelve.) The latency
 bounds of rule L1 are the specification's in an optimized build and four times wider in a
 debug one. Under Thread Sanitizer, which slows the code about tenfold and is there to find
 races, `ZTRONLP_LATENCY_SCALE` widens them, and the time limits of the corpus tests, further:
@@ -179,8 +188,11 @@ ZTRONLP_LATENCY_SCALE=20 swift test --sanitize=thread --filter 'ZTronLPIntegrati
 
 `Scripts/lint.sh` runs the greps behind the concurrency rules: no `nonisolated(unsafe)`, no
 global mutable state, every `@unchecked Sendable` listed with its invariant, no blocking
-primitives. `.github/workflows/ci.yml` runs the build with warnings as errors, the lint, the
-tests, the Thread Sanitizer job and an iOS Simulator build.
+primitives. Global mutable state is looked for in library code, the other three in the tests
+as well. `Scripts/lint-selftest.sh` holds a violation of each kind that the lint must reject
+and the look-alikes it must accept. `.github/workflows/ci.yml` runs the build with warnings
+as errors, the lint and its self-test, the tests, the Thread Sanitizer job and an iOS
+Simulator build.
 
 ## Benchmarks
 
@@ -196,15 +208,15 @@ has been **measured on the reference devices**.
 
 | Workload (§14.3) | Measured on the M3 | Acceptance (on an M1) | Result |
 |---|---|---|---|
-| Netlib set, primal simplex, cold | 0.112 s in total | ≤ 2 s | met |
-| Netlib set, dual simplex | 0.087 s in total | ≤ 2 s | met |
-| Netlib set, IPM + crossover-lite | 0.038 s in total; at most 17 IPM iterations, crossover at most 127 | ≤ 3 s | met |
-| Transport LP, 2,000 × 20,000 | `DenseLUBasis` 2.04 s dual, 3.62 s primal; `SparseQRBasis` 0.64 s dual, 1.03 s primal | both ≤ 10 s; the faster becomes the automatic choice | met; sparse QR is the automatic choice above 1,500 rows |
+| Netlib set, primal simplex, cold | 0.106 s in total | ≤ 2 s | met |
+| Netlib set, dual simplex | 0.088 s in total | ≤ 2 s | met |
+| Netlib set, IPM + crossover-lite | 0.037 s in total; at most 17 IPM iterations, crossover at most 127 | ≤ 3 s | met |
+| Transport LP, 2,000 × 20,000 | `DenseLUBasis` 1.52 s dual, 2.78 s primal; `SparseQRBasis` 0.59 s dual, 0.95 s primal | both ≤ 10 s; the faster becomes the automatic choice | met; sparse QR is the automatic choice above 1,500 rows |
 | MIPLIB 3 set, B&B, primal vs dual node strategy | all ten optimal with both; slowest is `stein45`, 19.6 s primal and 15.9 s dual; the primal strategy takes 0.60–1.65× the dual's LP iterations | every instance ≤ 60 s with both | met |
-| MIPLIB 3 set, CP-SAT | 7 of 7 proven optimal: `p0033`, `enigma` 0.00 s, `stein27` 0.09 s, `stein45` 18.6 s, `lseu` 0.36 s, `mod008` 0.26 s, `p0201` 0.79 s | every pure-integer instance ≤ 60 s | met |
-| The same with `CPSAT(lpPropagator: false)`, the subset of §10.2 alone | 5 of 7 proven optimal: `p0033`, `enigma` 0.00 s, `stein27` 0.10 s, `stein45` 19.1 s, `lseu` 1.66 s; `mod008` stops at the limit on 329 against 307, `p0201` stops at the limit on 7675 against 7615 | the same | **not met** (see Known gaps) |
-| `reducedCostScan`, Metal vs CPU | 0.40× at 200,000 columns, 1.24× at 1,000,000, 1.53× at 3,000,000 in this run; over 11 runs 0.35–1.23×, 1.08–1.89× and 1.17–2.30×, at or above 1.5× in 0, 2 and 9 of them; the 64 candidates agree with fp64 every time | ≥ 1.5× at 5,000 × 200,000, or the threshold is raised | threshold raised to n ≥ 3,000,000 and nnz ≥ 6,000,000 |
-| Cancellation latency | p99 3.6 ms, max 4.4 ms over 240 solves across 6 engine configurations | p99 ≤ 50 ms | met |
+| MIPLIB 3 set, CP-SAT | 7 of 7 proven optimal: `p0033`, `enigma` 0.00 s, `stein27` 0.08 s, `stein45` 15.0 s, `lseu` 0.23 s, `mod008` 0.22 s, `p0201` 0.56 s | every pure-integer instance ≤ 60 s | met |
+| The same with `CPSAT(lpPropagator: false)`, the subset of §10.2 alone | 5 of 7 proven optimal: `p0033`, `enigma` 0.00 s, `stein27` 0.07 s, `stein45` 15.0 s, `lseu` 1.19 s; `mod008` stops at the limit on 327 against 307, `p0201` stops at the limit on 7675 against 7615 | the same | **not met** (see Known gaps) |
+| `reducedCostScan`, Metal vs CPU | 0.99× at 200,000 columns, 1.75× at 1,000,000, 2.36× at 3,000,000 in this run; over 11 runs 0.35–1.23×, 1.08–1.89× and 1.17–2.30×, at or above 1.5× in 0, 2 and 9 of them; the 64 candidates agree with fp64 every time | ≥ 1.5× at 5,000 × 200,000, or the threshold is raised | threshold raised to n ≥ 3,000,000 and nnz ≥ 6,000,000 |
+| Cancellation latency | p99 4.4 ms, max 5.5 ms over 211 measured of 240 solves across 6 engine configurations | p99 ≤ 50 ms | met |
 
 Peak resident memory over the whole run was 1.3 GB: 1.1 GB after the branch-and-bound section
 (the `stein45` trees), the rest from the 3,000,000-column problem of the Metal section. A
@@ -214,7 +226,9 @@ That run was made before decisions 16 to 18 changed the simplex and the interior
 runs after them were made with other builds loading the machine (load averages of 40 to 60
 on 8 cores) and are not printed here: the linear-programming sections came out the same
 (identical pivot counts; totals within 2 %), the search and latency sections cannot be
-compared under that load. README §5 says what was compared instead.
+compared under that load. README §5 says what was compared instead. In the latency section of
+that run a solve that had returned before it was cancelled entered the quantiles as 0 ms; the
+benchmark now leaves such solves out and prints how many it measured.
 
 <details>
 <summary>The full output of that run</summary>
@@ -387,7 +401,9 @@ all engines: p99 3.64 ms, max 4.43 ms over 240 solves
 14. **File formats.** MPS is written in free format by default (fixed format on request, lossy by
     nature). A range row has no portable spelling in LP format and is written as an equality
     against an `Rg…` column, as Gurobi and CPLEX do. The LP reader needs each section keyword on
-    its own line.
+    its own line. An LP file identifies columns by name: it reads back with its columns in order
+    of first appearance, and the writer declares a column that no line would name by a zero
+    term in the objective.
 
 15. **The LP propagator is implemented, and on by default.** §10.4 leaves
     `CPSAT(lpPropagator:)` as a post-v1 hook and §11.2 defaults it to `false`. Without it the
@@ -419,7 +435,15 @@ all engines: p99 3.64 ms, max 4.43 ms over 240 solves
     pass from chasing noise on badly scaled problems — the method goes on at that tolerance,
     with pivots down to the same relative size, for at most min(500, max(50, 2·m)) pivots
     (`SimplexEngine.refine`). The pass can only replace an optimal answer by a better one:
-    anything but an optimal ending returns the engine to the basis it started from. It runs
+    anything but an optimal ending returns the engine to the basis it started from. If the
+    fresh factorization the pass starts with refuses that basis and puts other columns in
+    its place (sparse QR and dense LU both do, on badly scaled data solved without scaling),
+    the replacement is not looked at: the answer stays the one the method reached on updated
+    factors, provided it is an optimal point when measured without a factorization
+    (`SimplexEngine.answerCheck`), and carries a warning; if it is not, the status is
+    `.numericalFailure`. The same is done when the factorization accepts the basis but the
+    vertex recomputed on it is not optimal at the run's own tolerances and the pass cannot
+    repair it: "optimal" was true of the method's iterates, not of that vertex. It runs
     only when the run has no cutoff and no iteration budget, so branch-and-bound nodes,
     probes and CP-SAT's looks at its relaxation are not touched. On the netlib set and on
     several hundred constructed instances, badly scaled ones included, it changes nothing —
@@ -437,7 +461,31 @@ all engines: p99 3.64 ms, max 4.43 ms over 240 solves
     infeasible-or-unbounded, which was wrong. A run whose complementarity is closed and
     whose residuals are stuck below 1e-4 is now "stalled": with `crossover: .lite` the
     simplex finishes from the last iterate and its verdict is the answer; with
-    `crossover: .none` the result is a numerical failure that says so.
+    `crossover: .none` the result is a numerical failure that says so. Two rules were added
+    after the verification of v0.2. (a) The worker's "infeasible or unbounded" is also only
+    "not converging" (absolute tests on μ, on the residual and on the size of the iterates),
+    so with `crossover: .lite` the simplex decides that case too, from the last iterate; with
+    `crossover: .none` the result is a numerical failure that says the iterations did not
+    converge. The size test (1e12) fires on the starting point itself when a right-hand
+    side, a cost or a finite bound has that size; the 1e-4 boundary now only chooses
+    between the words "stalled" and "did not converge". Both tests keep their values: past
+    them the iteration has exits (iteration limit, a direction that is not a number) that
+    do not reach the simplex. (b) "Converged" means
+    residuals that are small relative to the largest right-hand side, which an infeasible
+    model can meet (x + y = 1e8 with x + y = 1e8 + 1, at a point that misses both rows by
+    0.5). So when crossover-lite does not end optimal, the interior point is returned in its
+    place only if it satisfies the problem as given
+    (`InteriorPoint.unexplainedViolation(at:of:)`: 1e-7 absolute plus the rounding of each
+    row's evaluation); an `.infeasible` from the simplex, which is certified, always stands.
+    Without crossover no engine follows the iterations, and their convergence test is
+    relative to the shifted standard form: in a box of ±1e11 a duality gap of 190 passed it
+    (finding B3-02). So with `crossover: .none` the iterate is measured on the problem as
+    given before it is called optimal (`InteriorPoint.answerRejection`): rows and bounds to
+    1e-7, and the bound its duals prove within 1e-8 × (1 + |objective|) of its objective.
+    The worker asks at every iterate that passes its own test and goes on while the answer
+    is no, at most ten times; after that the result is a numerical failure that says what
+    failed. From bounds of about 1e8 the proof is out of reach of double precision (a reduced
+    cost of 1e-15 times the bound), and that failure is the honest answer.
 18. **Small pivots as a last resort, and tolerances kept in proportion.** A ratio test that
     finds no entry above the pivot tolerance used to conclude at once: the dual method that
     the row proves infeasibility, the primal method that the step is blocked or unbounded,

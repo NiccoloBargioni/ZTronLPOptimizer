@@ -1,0 +1,24 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite InteriorPointStopTests started.
+◇ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() started.
+◇ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test case passing 1 argument dense → false to aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test case passing 1 argument dense → true to aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+━ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() recorded a known issue at InteriorPointStopTests.swift:58:13: Expectation failed: !stopped.warnings.contains { $0.contains("30%") }
+↳ A6-02: scaling and the worker's set-up run after the limit has passed
+↳ !stopped.warnings.contains { $0.contains("30%") } → <not evaluated>
+↳   stopped.warnings.contains { $0.contains("30%") } → <not evaluated>
+━ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() passed after 0.006 seconds with 1 known issue.
+━ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) recorded a known issue with 1 argument dense → true at InteriorPointStopTests.swift:35:13: Expectation failed: outcome.iterations == 2
+↳ A6-02/B6-02: the gate is asked once per iteration, so iteration 2 is completed after the stop
+↳ outcome.iterations == 2 → false
+↳   outcome.iterations → 3
+━ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) recorded a known issue with 1 argument dense → false at InteriorPointStopTests.swift:35:13: Expectation failed: outcome.iterations == 2
+↳ A6-02/B6-02: the gate is asked once per iteration, so iteration 2 is completed after the stop
+↳ outcome.iterations == 2 → false
+↳   outcome.iterations → 3
+━ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) with 2 test cases passed after 0.339 seconds with 2 known issues.
+━ Suite InteriorPointStopTests passed after 0.339 seconds with 3 known issues.
+━ Test run with 2 tests in 1 suite passed after 0.339 seconds with 3 known issues.

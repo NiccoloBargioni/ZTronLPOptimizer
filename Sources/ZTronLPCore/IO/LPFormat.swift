@@ -13,23 +13,37 @@ public enum LPFormat {
     // MARK: - Writing
 
     /// Writes a problem in CPLEX LP format.
+    ///
+    /// LP format identifies columns by name and has no list of them. Read back, the text gives
+    /// the same problem with its columns in order of first appearance in the file (objective,
+    /// constraints, bounds, integer sections), plus one `Rg…` column per range row; match
+    /// columns by name. A column with no cost, no row, the default bounds and no integrality
+    /// is declared by a zero term in the objective, so that it is in the file at all.
     public static func write(_ lp: CompiledLP) throws -> String {
         let n = lp.n
         let m = lp.m
         let columnNames = LPName.uniqued(lp.names.columns.map(lpName))
-        var rowNames = LPName.uniqued(lp.names.rows.map(lpName))
-        let takenColumns = Set(columnNames)
-        // Row and column names live in separate namespaces in LP format, but keep them apart
-        // from the generated range columns anyway.
-        for i in 0..<m where takenColumns.contains("Rg" + rowNames[i]) { rowNames[i] += "_" }
+        let rowNames = LPName.uniqued(lp.names.rows.map(lpName))
+        // Every name in use among the columns: the problem's, then each generated range column.
+        // Rows keep their names; row and column names are separate namespaces in LP format.
+        var takenColumns = Set(columnNames)
 
         var out: [String] = []
         out.append("\\ Written by ZTronLPOptimizer")
         out.append(lp.sense == .maximize ? "Maximize" : "Minimize")
 
         let flip = lp.sense == .maximize
+        let isInteger = lp.integerMask()
         var objective: [(Double, String)] = []
-        for j in 0..<n where lp.c[j] != 0 { objective.append((flip ? -lp.c[j] : lp.c[j], columnNames[j])) }
+        for j in 0..<n {
+            if lp.c[j] != 0 {
+                objective.append((flip ? -lp.c[j] : lp.c[j], columnNames[j]))
+            } else if lp.a.colStart[j] == lp.a.colStart[j + 1] && lp.xl[j] == 0 && lp.xu[j] == .infinity && !isInteger[j] {
+                // LP format has no list of columns. This one has no cost, no row, the default
+                // bounds and no integrality, so no line would name it; a zero term declares it.
+                objective.append((0, columnNames[j]))
+            }
+        }
         let constant = flip ? -lp.c0 : lp.c0
         appendWrapped(&out, label: "obj", terms: objective, constant: constant, tail: "")
 
@@ -52,14 +66,15 @@ public enum LPFormat {
             } else if hi == .infinity {
                 appendWrapped(&out, label: rowNames[i], terms: terms, constant: 0, tail: " >= \(number(lo))")
             } else {
-                let rangeName = "Rg" + rowNames[i]
+                // `Rg<row>`, with underscores appended while a column has that name already.
+                var rangeName = "Rg" + rowNames[i]
+                while !takenColumns.insert(rangeName).inserted { rangeName += "_" }
                 terms.append((-1, rangeName))
                 rangeColumns.append((rangeName, lo, hi))
                 appendWrapped(&out, label: rowNames[i], terms: terms, constant: 0, tail: " = 0")
             }
         }
 
-        let isInteger = lp.integerMask()
         var bounds: [String] = []
         var binaries: [String] = []
         var generals: [String] = []
@@ -207,7 +222,11 @@ public enum LPFormat {
 
     /// Parses a CPLEX LP document: objective, constraints (single- or double-sided), Bounds,
     /// Generals and Binaries. Quadratic terms, SOS sets and semi-continuous variables are
-    /// outside linear programming and throw `SolverError.unsupported`.
+    /// outside linear programming and throw `SolverError.unsupported`. Malformed text throws
+    /// `SolverError.invalidModel` (`.syntax`); so does a value no linear program has
+    /// (`.nonFiniteValue`, `.nonFiniteCoefficient`), as in `MPSFormat.read`. The file must end
+    /// with `End` and hold one objective section; nothing may follow a bound on its line.
+    /// Two constraints with the same label are refused (`.syntax`, "duplicate row").
     public static func read(_ text: String) throws -> CompiledLP {
         var parser = Parser()
         return try parser.parse(text)
@@ -243,6 +262,8 @@ public enum LPFormat {
         var sense = ObjectiveSense.minimize
         var constant = 0.0
         var rowNames: [String?] = []
+        /// The labels read so far; a label stands for one row.
+        var namedRows = Set<String>()
         var rowLower: [Double] = []
         var rowUpper: [Double] = []
         var entries: [(row: Int, col: Int, value: Double)] = []
@@ -430,6 +451,8 @@ public enum LPFormat {
                 accumulate(second.terms, 1)
                 let leftValue = first.constant - second.constant
                 let rightValue = third.constant - second.constant
+                // `Swift.max` and `Swift.min` below would drop a NaN side without a trace.
+                guard !leftValue.isNaN, !rightValue.isNaN else { throw syntax(line, "a side of the constraint is not a number") }
                 switch op1 {
                 case .lessEqual: lo = Swift.max(lo, leftValue)
                 case .greaterEqual: hi = Swift.min(hi, leftValue)
@@ -448,6 +471,7 @@ public enum LPFormat {
                 accumulate(first.terms, 1)
                 accumulate(second.terms, -1)
                 let rhs = second.constant - first.constant
+                guard !rhs.isNaN else { throw syntax(line, "the right-hand side is not a number") }
                 switch op1 {
                 case .lessEqual: hi = rhs
                 case .greaterEqual: lo = rhs
@@ -457,6 +481,8 @@ public enum LPFormat {
                 }
             }
             let row = rowLower.count
+            // As `compile()` and the MPS reader: two rows may not share a name.
+            if let name, !namedRows.insert(name).inserted { throw syntax(line, "duplicate row '\(name)'") }
             rowNames.append(name)
             // A right-hand side of magnitude 1e20 or more means "no bound" (`conventionalInfinity`).
             rowLower.append(lo <= -conventionalInfinity ? -.infinity : lo)
@@ -490,6 +516,7 @@ public enum LPFormat {
                 guard tokens.count >= 3 else { throw syntax(line, "incomplete bound") }
                 var index = 2
                 let v = try value(&index)
+                guard index == tokens.count else { throw syntax(line, "unexpected text after a bound") }
                 switch tokens[1] {
                 case .lessEqual: upper[j] = v
                 case .greaterEqual: lower[j] = v
@@ -526,6 +553,7 @@ public enum LPFormat {
                 case .greaterEqual: lower[j] = right
                 default: throw syntax(line, "a bound needs <= or >=")
                 }
+                guard index == tokens.count else { throw syntax(line, "unexpected text after a bound") }
             }
         }
 
@@ -538,6 +566,7 @@ public enum LPFormat {
             var pendingLine = 0
             var objectiveTokens: [Token] = []
             var objectiveLine = 0
+            var objectiveSeen = false
             var lineNumber = 0
 
             /// Splits accumulated constraint tokens into statements: a new statement starts
@@ -594,6 +623,11 @@ public enum LPFormat {
                     if section == .constraints { try flushConstraints() }
                     if section == .objective { try finishObjective() }
                     section = next
+                    if next == .objective {
+                        // A second objective would be added to the first under the last sense.
+                        guard !objectiveSeen else { throw syntax(lineNumber, "a second objective section") }
+                        objectiveSeen = true
+                    }
                     if let newSense { sense = newSense }
                     if section == .end { break }
                     continue
@@ -645,8 +679,9 @@ public enum LPFormat {
                     break
                 }
             }
-            if section == .constraints { try flushConstraints() }
-            try finishObjective()
+            // A file that stops before `End` is cut short. Every section is finished when the
+            // next keyword is read, `End` included, so nothing is left to finish here.
+            guard section == .end else { throw syntax(lineNumber, "the file ends without 'End'") }
 
             let n = columnNames.count
             let m = rowLower.count
@@ -670,6 +705,9 @@ public enum LPFormat {
                 while !taken.insert(candidate).inserted { candidate += "_" }
                 return candidate
             }
+            try refuseUnusableReadValues(
+                a: a, cost: cost, constant: constant, xl: lower, xu: upper, rl: rowLower, ru: rowUpper,
+                columnNames: columnNames, rowNames: names)
             return CompiledLP(
                 a: a, c: flip ? cost.map { $0 == 0 ? 0 : -$0 } : cost,
                 c0: flip ? (constant == 0 ? 0 : -constant) : constant, sense: sense, xl: lower, xu: upper,

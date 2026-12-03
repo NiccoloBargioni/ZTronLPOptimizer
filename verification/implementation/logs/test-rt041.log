@@ -1,0 +1,22 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite PortfolioThreadsTests started.
+◇ Test moreStrategiesThanThreadsNeverRunMoreThanThreadsAtOnce() started.
+◇ Test withEnoughThreadsEveryStrategyRunsAtOnceWithItsShare() started.
+◇ Test withOneThreadTheStrategiesRunOneAtATime() started.
+━ Test moreStrategiesThanThreadsNeverRunMoreThanThreadsAtOnce() recorded a known issue at PortfolioThreadsTests.swift:90:13: Expectation failed: peak == 2
+↳ 5 strategies ran at the same time with threads = 2
+↳ A6-04/B6-06: a portfolio of five strategies runs more than two at once with threads = 2
+↳ peak == 2 → false
+↳   peak → 5
+━ Test withOneThreadTheStrategiesRunOneAtATime() recorded a known issue at PortfolioThreadsTests.swift:75:13: Expectation failed: peak == 1
+↳ 2 strategies ran at the same time with threads = 1
+↳ A6-04/B6-06: a portfolio of three strategies runs all three at once with threads = 1
+↳ peak == 1 → false
+↳   peak → 2
+━ Test moreStrategiesThanThreadsNeverRunMoreThanThreadsAtOnce() passed after 0.003 seconds with 1 known issue.
+━ Test withOneThreadTheStrategiesRunOneAtATime() passed after 0.003 seconds with 1 known issue.
+✔ Test withEnoughThreadsEveryStrategyRunsAtOnceWithItsShare() passed after 2.002 seconds.
+━ Suite PortfolioThreadsTests passed after 2.002 seconds with 2 known issues.
+━ Test run with 3 tests in 1 suite passed after 2.002 seconds with 2 known issues.

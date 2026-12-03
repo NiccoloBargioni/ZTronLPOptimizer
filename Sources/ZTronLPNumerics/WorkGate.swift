@@ -83,8 +83,10 @@ public final class StopFlag: Sendable {
 /// checks `Task.isCancelled`, the stop flag and the deadline, and yields the cooperative pool
 /// if at least `yieldEvery` nanoseconds have passed since the last yield. Checks happen at
 /// least every `checkEvery` ticks; when single iterations are slow the gate shortens its own
-/// stride so that a check still happens every millisecond or so, which keeps cancellation
-/// latency bounded regardless of problem size.
+/// stride so that a check still happens every millisecond or so, which keeps the cancellation
+/// latency of a loop that ticks bounded regardless of problem size. Work that cannot tick (a
+/// synchronous kernel, one call into Accelerate) asks `pendingStop` between its stretches;
+/// README §4 lists the stretches that cannot be cut.
 public struct WorkGate: Sendable {
     @usableFromInline let deadline: Deadline
     @usableFromInline let maxStride: Int
@@ -158,6 +160,17 @@ public struct WorkGate: Sendable {
             if Task.isCancelled { throw .cancelled }
             if let stopFlag, stopFlag.isSet { throw .cancelled }
         }
+    }
+
+    /// What `check()` would throw right now, or `nil`: the question for code that cannot
+    /// suspend. It reads the task's cancellation, the stop flag and the clock and changes
+    /// nothing. A cancellation, a raised flag and a passed deadline all stay, so once this has
+    /// answered with a signal it never answers `nil` again.
+    public var pendingStop: StopSignal? {
+        if Task.isCancelled { return .cancelled }
+        if let stopFlag, stopFlag.isSet { return .cancelled }
+        if let limit = deadline.uptimeNanoseconds, Deadline.now >= limit { return .deadline }
+        return nil
     }
 
     /// Nanoseconds since the gate was created.

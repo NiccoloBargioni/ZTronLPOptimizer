@@ -292,7 +292,7 @@ import ZTronLPTestSupport
         let recorder = EventRecorder()
         let sink = EventSink(recorder.callback)
         let shared = SharedSearchState()
-        let store = IncumbentStore(model: m, shared: shared, sink: sink, relativeGap: 1e-4, absoluteGap: 1e-6)
+        let store = IncumbentStore(model: m, shared: shared, sink: sink, relativeGap: 1e-4)
         #expect(shared.bestObjective.load(ordering: .acquiring) == Int64.max)
 
         #expect(await store.offer(objective: 9, values: [4, 1], worker: 1, conflicts: 3))
@@ -330,7 +330,7 @@ import ZTronLPTestSupport
         let recorder = EventRecorder()
         let sink = EventSink(recorder.callback)
         let shared = SharedSearchState()
-        let store = IncumbentStore(model: m, shared: shared, sink: sink, relativeGap: 0, absoluteGap: 0)
+        let store = IncumbentStore(model: m, shared: shared, sink: sink, relativeGap: 0)
         await withTaskGroup(of: Void.self) { group in
             for worker in 0..<8 {
                 group.addTask {

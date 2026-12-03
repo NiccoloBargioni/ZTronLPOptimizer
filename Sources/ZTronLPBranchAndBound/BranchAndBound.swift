@@ -101,6 +101,9 @@ public struct BranchAndBoundAnalysis<RootAnalysis: SolutionAnalysis>: AnalysisDe
     public let gap: Double?
     public let nodesProcessed: Int
     public let nodesOpen: Int
+    /// The LP iterations of the search: the root, every node LP, the dives and the
+    /// strong-branching probes, each as its engine counted it. The probes of a node engine
+    /// that does not implement `countedProbe` are not counted.
     public let lpIterations: Int
     public let incumbents: Int
     /// Objective, node, seconds, source.
@@ -140,9 +143,15 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
     public let nodeSelection: NodeSelection
     public let heuristics: Heuristics
     public let gap: Gap
+    /// The most nodes the search processes; the root always counts as one. Reaching the limit
+    /// stops the search (`stoppedBy: .nodeLimit`), unless the node that reaches it also ends
+    /// the search — nothing is left to process, or the gap closed. Then the result is the
+    /// one the search without a limit gives.
     public let nodeLimit: Int?
     /// Single worker, depth-first with best-bound restarts every 1,000 nodes: identical
-    /// results and identical event sequences across runs (rule C9).
+    /// results and identical event sequences across runs (rule C9), whatever
+    /// `SolveContext.threads` is. Spare threads only run strong-branching probes, on private
+    /// engines, and what a probe computes does not depend on how many tasks share them.
     public let deterministic: Bool
     public let seed: UInt64
 
@@ -302,24 +311,30 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
             branch: nil, attempt: 0)
         var rootIterationsTotal = rootIterations
         var rootChildren: [NodeDraft<Engine.State>] = []
-        var stoppedAtRoot: StopSignal? = nil
+        // The bound of what the root's expansion closed at the cutoff or left unexplored.
+        var rootPruned = Double.infinity
         var rootScratch = WorkerScratch()
         do {
             let expansion = try await search.expand(
                 node: rootNode, changes: [], objective: rootObjective, x: rootX, reducedCosts: rootReducedCosts,
                 state: rootResult.state, worker: &worker, gate: &gate, scratch: &rootScratch)
             rootChildren = expansion.children
+            rootPruned = expansion.pruned
             rootIterationsTotal += expansion.iterations
         } catch let signal as StopSignal {
-            stoppedAtRoot = signal
+            // The root was not expanded: its subtree leaves the search whole, and the root
+            // LP's objective is all that is proven of it. The same holds after a failure.
+            // Closed here, before the tree counts the root: a root that was not expanded is
+            // not a finished search, whatever the node limit (`SearchTree.absorb`).
+            await tree.close(signal == .deadline ? .timeLimit : .cancelled)
+            rootPruned = rootNode.bound
         } catch let failure as SearchFailure {
             await tree.close(.numericalFailure(failure.message))
+            rootPruned = rootNode.bound
         }
-        let first = await tree.begin(root: rootNode, children: rootChildren, iterations: rootIterationsTotal)
+        let first = await tree.begin(
+            root: rootNode, children: rootChildren, iterations: rootIterationsTotal, pruned: rootPruned)
         for event in await tree.progressEvents(flip: search.flip) { await sink.emit(event) }
-        if let signal = stoppedAtRoot {
-            await tree.close(signal == .deadline ? .timeLimit : .cancelled)
-        }
 
         if workerCount == 1 {
             // One worker: reuse the root engine, whose basis is the root's.
@@ -349,7 +364,9 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
         switch summary.closeReason {
         case .complete:
             status = hasIncumbent ? .optimal : .infeasible
-            if hasIncumbent { boundValue = incumbent.objective }
+            // Step cutoff: nothing that was closed improves on the incumbent, which is then
+            // the bound. Slack cutoff: the tree's bound says how far below it subtrees were closed.
+            if hasIncumbent, search.objectiveStep > 0 { boundValue = incumbent.objective }
         case .gapReached:
             status = .optimal
         case .nodeLimit:
@@ -375,6 +392,13 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
             gap: relativeGap, summary: summary)
     }
 
+    /// How far a cost may be from a multiple of the objective step, relative to the cost at the
+    /// scale tested: 8 units in the last place. It covers the rounding of a decimal cost's
+    /// conversion to binary and of its multiplication by the scale (one unit), and nothing
+    /// more: the cutoff by a whole step is valid only when every objective value of an
+    /// integer point lies on the lattice up to rounding.
+    static var costLatticeTolerance: Double { 8 * Double.ulpOfOne }
+
     /// The smallest amount by which the objective can improve when every column with a
     /// nonzero cost is integer and the costs share a common divisor; 0 otherwise.
     static func objectiveStep(of lp: CompiledLP) -> Double {
@@ -392,7 +416,10 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
             for cost in costs {
                 let scaled = cost * scale
                 let rounded = scaled.rounded()
-                guard Swift.abs(scaled - rounded) <= 1e-9 * Swift.max(1, scaled), rounded < 9e15 else {
+                // A nonzero cost is never the multiple 0 (`rounded >= 1`).
+                guard Swift.abs(scaled - rounded) <= Self.costLatticeTolerance * scaled, rounded >= 1,
+                      rounded < 9e15
+                else {
                     integral = false
                     break
                 }

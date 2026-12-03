@@ -39,6 +39,20 @@ public struct NodeLPResult<State: Sendable>: Sendable {
     }
 }
 
+/// What a strong-branching probe produced.
+public struct ProbeResult: Sendable {
+    /// A lower bound on the child's LP optimum: `.infinity` when the child is proven
+    /// infeasible, `nil` when the probe ran out of budget without a valid bound.
+    public let bound: Double?
+    /// The LP iterations the probe took.
+    public let iterations: Int
+
+    public init(bound: Double?, iterations: Int) {
+        self.bound = bound
+        self.iterations = iterations
+    }
+}
+
 /// The Strategy interface: a SolverStrategy that can also solve one node at a time from a
 /// parent's state.
 public protocol NodeLPStrategy: SolverStrategy {
@@ -65,6 +79,14 @@ public protocol NodeLPStrategy: SolverStrategy {
         gate: inout WorkGate
     ) async throws -> Double?
 
+    /// The probe the search calls: `probe` together with the LP iterations it took, which
+    /// `BranchAndBoundAnalysis.lpIterations` adds up. The default implementation calls
+    /// `probe` and reports 0 iterations; an engine that knows its count implements this.
+    func countedProbe(
+        _ w: inout Worker, changes: [BoundChange], parent: State, iterationLimit: Int,
+        gate: inout WorkGate
+    ) async throws -> ProbeResult
+
     /// The engine's own Analysis of the root solve, which BranchAndBoundAnalysis carries as `root`.
     func rootAnalysis(_ result: NodeLPResult<State>, worker: borrowing Worker) -> Analysis
 }
@@ -81,6 +103,14 @@ extension NodeLPStrategy {
         case .infeasible: return .infinity
         case .cutoff, .unbounded, .limit: return nil
         }
+    }
+
+    public func countedProbe(
+        _ w: inout Worker, changes: [BoundChange], parent: State, iterationLimit: Int,
+        gate: inout WorkGate
+    ) async throws -> ProbeResult {
+        let bound = try await probe(&w, changes: changes, parent: parent, iterationLimit: iterationLimit, gate: &gate)
+        return ProbeResult(bound: bound, iterations: 0)
     }
 }
 
@@ -119,17 +149,19 @@ func nodeResult(_ outcome: SimplexOutcome) throws -> NodeLPResult<Basis> {
 func simplexProbe(
     _ engine: inout SimplexEngine, changes: [BoundChange], parent: Basis, iterationLimit: Int,
     gate: inout WorkGate
-) async throws -> Double? {
+) async throws -> ProbeResult {
     let outcome = try await engine.run(
         method: .dual, warmStart: .incremental(parent: parent, changes: changes), cutoff: nil,
         iterationLimit: iterationLimit, gate: &gate)
+    let bound: Double?
     switch outcome.status {
-    case .optimal: return outcome.objective
-    case .infeasible: return .infinity
-    case .iterationLimit, .cutoff: return outcome.dualBound
-    case .unbounded, .numericalFailure: return nil
+    case .optimal: bound = outcome.objective
+    case .infeasible: bound = .infinity
+    case .iterationLimit, .cutoff: bound = outcome.dualBound
+    case .unbounded, .numericalFailure: bound = nil
     case .stopped(let signal): throw signal
     }
+    return ProbeResult(bound: bound, iterations: outcome.iterations)
 }
 
 extension Simplex: NodeLPStrategy {
@@ -162,6 +194,13 @@ extension Simplex: NodeLPStrategy {
         _ w: inout SimplexEngine, changes: [BoundChange], parent: Basis, iterationLimit: Int,
         gate: inout WorkGate
     ) async throws -> Double? {
+        try await simplexProbe(&w, changes: changes, parent: parent, iterationLimit: iterationLimit, gate: &gate).bound
+    }
+
+    public func countedProbe(
+        _ w: inout SimplexEngine, changes: [BoundChange], parent: Basis, iterationLimit: Int,
+        gate: inout WorkGate
+    ) async throws -> ProbeResult {
         try await simplexProbe(&w, changes: changes, parent: parent, iterationLimit: iterationLimit, gate: &gate)
     }
 
@@ -237,6 +276,13 @@ extension InteriorPoint: NodeLPStrategy {
         _ w: inout InteriorPointNodeWorker, changes: [BoundChange], parent: Basis, iterationLimit: Int,
         gate: inout WorkGate
     ) async throws -> Double? {
+        try await simplexProbe(&w.engine, changes: changes, parent: parent, iterationLimit: iterationLimit, gate: &gate).bound
+    }
+
+    public func countedProbe(
+        _ w: inout InteriorPointNodeWorker, changes: [BoundChange], parent: Basis, iterationLimit: Int,
+        gate: inout WorkGate
+    ) async throws -> ProbeResult {
         try await simplexProbe(&w.engine, changes: changes, parent: parent, iterationLimit: iterationLimit, gate: &gate)
     }
 

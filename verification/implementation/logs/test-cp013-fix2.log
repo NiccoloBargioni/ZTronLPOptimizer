@@ -1,0 +1,68 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite BoundConversionTests started.
+◇ Suite ScaledFloorTests started.
+◇ Test anOptimumSatisfiesLargeRowSides() started.
+◇ Test rowSidesOfLargeMagnitudeAreExact() started.
+◇ Test sidesBeyondTwoToThe53() started.
+◇ Test integersStayAndFractionsRoundInward() started.
+◇ Test columnBoundsOfLargeMagnitudeAreExact() started.
+◇ Test anOptimumLiesInsideLargeColumnBounds() started.
+◇ Test smallBoundsAndSidesRoundAsBefore() started.
+✔ Test sidesBeyondTwoToThe53() passed after 0.001 seconds.
+✔ Test integersStayAndFractionsRoundInward() passed after 0.001 seconds.
+✔ Suite ScaledFloorTests passed after 0.001 seconds.
+✔ Test columnBoundsOfLargeMagnitudeAreExact() passed after 0.001 seconds.
+✔ Test smallBoundsAndSidesRoundAsBefore() passed after 0.001 seconds.
+━ Test rowSidesOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:60:9: Expectation failed: upper.linRHS == [4_503_599_627_370_497]
+↳ A5-01, B5-01: row sides from 2^50 on are widened by the 4-ulp snap
+↳ upper.linRHS == [4_503_599_627_370_497] → false
+↳   upper.linRHS → [4503599627370501]
+↳   [4_503_599_627_370_497] → [4503599627370497]
+━ Test rowSidesOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:63:9: Expectation failed: equality.linRHS == [4_503_599_627_370_497, -4_503_599_627_370_497]
+↳ A5-01, B5-01: row sides from 2^50 on are widened by the 4-ulp snap
+↳ equality.linRHS == [4_503_599_627_370_497, -4_503_599_627_370_497] → false
+↳   equality.linRHS → [-4503599627370493]
+↳   [4_503_599_627_370_497, -4_503_599_627_370_497] → [4503599627370497, -4503599627370497]
+━ Test rowSidesOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:66:9: Expectation failed: divided.linRHS == [899_999]
+↳ A5-01, B5-01: row sides from 2^50 on are widened by the 4-ulp snap
+↳ divided.linRHS == [899_999] → false
+↳   divided.linRHS → [900000]
+↳   [899_999] → [899999]
+━ Test rowSidesOfLargeMagnitudeAreExact() passed after 0.001 seconds with 3 known issues.
+✔ Test anOptimumLiesInsideLargeColumnBounds() passed after 0.001 seconds.
+━ Test anOptimumSatisfiesLargeRowSides() recorded a known issue at BoundConversionTests.swift:90:13: Expectation failed: analysis.primal == [p52 + 1, 0]
+↳ A5-01 D14c: .optimal at a point that violates the row
+↳ analysis.primal == [p52 + 1, 0] → false
+↳   analysis.primal → [4503599627370497.0, 4.0]
+↳     some → [4503599627370497.0, 4.0]
+↳   [p52 + 1, 0] → [4503599627370497.0, 0.0]
+↳     some → [4503599627370497.0, 0.0]
+━ Test anOptimumSatisfiesLargeRowSides() recorded a known issue at BoundConversionTests.swift:91:13: Expectation failed: analysis.objectiveValue == 0
+↳ A5-01 D14c: .optimal at a point that violates the row
+↳ analysis.objectiveValue == 0 → false
+↳   analysis.objectiveValue → 4.0
+↳     some → 4.0
+↳   0 → 0.0
+↳     some → 0.0
+━ Test anOptimumSatisfiesLargeRowSides() recorded a known issue at BoundConversionTests.swift:90:13: Expectation failed: analysis.primal == [p52 + 1, 0]
+↳ A5-01 D14c: .optimal at a point that violates the row
+↳ analysis.primal == [p52 + 1, 0] → false
+↳   analysis.primal → [4503599627370497.0, 4.0]
+↳     some → [4503599627370497.0, 4.0]
+↳   [p52 + 1, 0] → [4503599627370497.0, 0.0]
+↳     some → [4503599627370497.0, 0.0]
+━ Test anOptimumSatisfiesLargeRowSides() recorded a known issue at BoundConversionTests.swift:91:13: Expectation failed: analysis.objectiveValue == 0
+↳ A5-01 D14c: .optimal at a point that violates the row
+↳ analysis.objectiveValue == 0 → false
+↳   analysis.objectiveValue → 4.0
+↳     some → 4.0
+↳   0 → 0.0
+↳     some → 0.0
+━ Test anOptimumSatisfiesLargeRowSides() recorded a known issue at BoundConversionTests.swift:95:9: Expectation failed: try await CPSAT(deterministic: true).solve(capped).primal == [p50 + 5]
+↳ A5-01 D14c: .optimal at a point that violates the row
+↳ try await CPSAT(deterministic: true).solve(capped).primal == [p50 + 5] → <not evaluated>
+━ Test anOptimumSatisfiesLargeRowSides() passed after 0.002 seconds with 5 known issues.
+━ Suite BoundConversionTests passed after 0.002 seconds with 8 known issues.
+━ Test run with 7 tests in 2 suites passed after 0.002 seconds with 8 known issues.

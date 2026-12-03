@@ -1,0 +1,29 @@
+date: Thu Nov 26 11:13:41 CET 2026
+uptime before: 11:13  up  2:23, 2 users, load averages: 2.49 4.18 3.61
+tree: 3130157 + working tree before RT-01.1 (all packages through CP applied); binary: scratchpad F6-before
+=== F6 dense-detail 6500 1.0
+problem m=6500 n=322501 nnz=651500 choice=interiorPoint
+timeLimit 1.0: elapsed 1.291 s, overshoot 290.65 ms, status Optional(ZTronLPCore.SolveStatus.noSolution(stoppedBy: ZTronLPCore.StopReason.timeLimit)) engine InteriorPoint(crossover: .lite)
+  +0.000 s (gap 0 ms) started(engine: "InteriorPoint(crossover: .lite)", rows: 650
+  +0.013 s (gap 13 ms) presolved(rows: 6500, columns: 322501, removedRows: 0, remov
+  +0.114 s (gap 101 ms) warning("1 column(s) have more than 30% nonzeros; the normal
+  +0.723 s (gap 609 ms) ipmIteration(iteration: 0, mu: 1845.3605439222088, primalRes
+  +1.291 s (gap 567 ms) finished(status: ZTronLPCore.SolveStatus.noSolution(stoppedB
+(exit 0 after 1 s)
+=== F6 cancel-large ipmdense 2.0 3 6500
+problem m=6500 n=322501 nnz=651500 choice=interiorPoint
+Automatic() rep 0: cancel after 2.0 s -> latency 373.83 ms, status noSolution(stoppedBy: ZTronLPCore.StopReason.cancelled), finishedFirst false, idleCPU 0.15 ms
+Automatic() rep 1: cancel after 2.0 s -> latency 269.17 ms, status noSolution(stoppedBy: ZTronLPCore.StopReason.cancelled), finishedFirst false, idleCPU 0.11 ms
+Automatic() rep 2: cancel after 2.0 s -> latency 271.61 ms, status noSolution(stoppedBy: ZTronLPCore.StopReason.cancelled), finishedFirst false, idleCPU 0.12 ms
+(exit 0 after 9 s)
+=== F6 cancel-large presolve-ipm 0.02 2
+problem m=5400 n=2000000 nnz=4000000
+InteriorPoint() rep 0: cancel after 0.02 s -> latency 818.60 ms, status noSolution(stoppedBy: ZTronLPCore.StopReason.cancelled), finishedFirst false, idleCPU 0.11 ms
+InteriorPoint() rep 1: cancel after 0.02 s -> latency 796.10 ms, status noSolution(stoppedBy: ZTronLPCore.StopReason.cancelled), finishedFirst false, idleCPU 0.13 ms
+(exit 0 after 3 s)
+=== F6 cancel-large presolve 0.02 2
+problem m=5400 n=2000000 nnz=4000000
+Simplex(.dual) rep 0: cancel after 0.02 s -> latency 160.05 ms, status noSolution(stoppedBy: ZTronLPCore.StopReason.cancelled), finishedFirst false, idleCPU 0.11 ms
+Simplex(.dual) rep 1: cancel after 0.02 s -> latency 182.99 ms, status noSolution(stoppedBy: ZTronLPCore.StopReason.cancelled), finishedFirst false, idleCPU 0.10 ms
+(exit 0 after 2 s)
+uptime after: 11:13  up  2:23, 2 users, load averages: 2.23 4.04 3.57

@@ -1,0 +1,414 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CrossedBoundsInteriorPointTests started.
+◇ Test interiorPointAnswersInfeasible() started.
+◇ Test control_theUncrossedRowIsSolved() started.
+✔ Test interiorPointAnswersInfeasible() passed after 0.001 seconds.
+✔ Test control_theUncrossedRowIsSolved() passed after 0.001 seconds.
+✔ Suite CrossedBoundsInteriorPointTests passed after 0.001 seconds.
+✔ Test run with 2 tests in 1 suite passed after 0.001 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite StoppedCrossoverTests started.
+◇ Suite InfeasibleModelTests started.
+◇ Suite StalledVerdictTests started.
+◇ Suite BadlyScaledTests started.
+◇ Suite InteriorPointTests started.
+◇ Suite StoppedCrossoverRecordTests started.
+◇ Suite InteriorIllConditionedTests started.
+◇ Suite UnexplainedViolationTests started.
+◇ Suite NetlibInteriorPointTests started.
+◇ Suite NonConvergenceVerdictTests started.
+◇ Suite BadlyScaledWithoutCrossoverTests started.
+◇ Suite NonConvergenceTests started.
+◇ Suite LargeMagnitudeTests started.
+◇ Suite InteriorObjectiveTests started.
+◇ Suite InteriorPointCheckTests started.
+◇ Suite PostsolvedCrossoverBasisTests started.
+◇ Suite InteriorPointVerdictSourceTests started.
+◇ Suite InteriorFeasibilityTests started.
+◇ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() started.
+◇ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() started.
+◇ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() started.
+◇ Test theFeasibleTwinsAreSolvedAsBefore() started.
+◇ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() started.
+◇ Test theReportedInstanceIsSolved() started.
+◇ Test choleskyFailuresFallBackToLDLT() started.
+◇ Test everyCaseIsInfeasibleByItsCertificate() started.
+◇ Test noMemberOfTheFamilyIsCalledInfeasible() started.
+◇ Test thePlantedOptimaAreTheReportedOnes() started.
+◇ Test denseColumnsAreDetectedAndWarnedAbout() started.
+◇ Test infeasibleAndUnboundedAreReportedWithoutLooping() started.
+◇ Test everyInstanceHasTheSolutionOne() started.
+◇ Test aWellConditionedMemberConvergesAsBefore() started.
+◇ Test aWellScaledInstanceIsUntouched() started.
+◇ Test eventsReportEveryIterationAndFinishOnce() started.
+◇ Test everyOtherRecordIsAnsweredAsItIs() started.
+◇ Test sparsePathAgreesWithTheSimplex() started.
+◇ Test theDefaultFinishesWithTheSimplex() started.
+◇ Test cancellationAndTimeLimitAreResults() started.
+◇ Test freeColumnsRangesAndUpperBounds() started.
+◇ Test constructedOptima() started.
+◇ Test aFeasibleStopRecordIsAnsweredAsNoSolutionWithTheSameReason() started.
+◇ Test iterationCapIsAResult() started.
+◇ Test theToleranceIsTheStrategysOwn() started.
+◇ Test textbookProblemWithDualsAndBounds() started.
+◇ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() started.
+◇ Test crossoverLeavesAnOptimalBasisOnADegenerateFace() started.
+◇ Test halfAUnitIsNotExplainedByRightHandSidesOfAHundredMillion() started.
+◇ Test convergesWithinFortyIterations(_:) started.
+◇ Test aFeasiblePointHasNone() started.
+◇ Test whatIsNotANumberOrDoesNotFitIsAViolation() started.
+◇ Test anInfeasibleModelIsProvenInfeasible() started.
+◇ Test aLargeRowDoesNotHideAViolationInASmallOne() started.
+◇ Test aViolatedBoundOrRowIsReportedWithItsSize() started.
+◇ Test theModelsAreFeasible() started.
+◇ Test withoutCrossoverNothingIsClaimed() started.
+◇ Test crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test aResidualAboveTheCeilingIsNotBlamedOnTheModel() started.
+◇ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() started.
+◇ Test whatConvergesOrStallsIsUntouched() started.
+◇ Test theDefaultReachesTheOptimum() started.
+◇ Test theSimplexFinishesWhatTheIterationCouldNot() started.
+◇ Test anUnboundedModelGetsARay() started.
+◇ Test ordinaryMagnitudesAreUntouched() started.
+◇ Test aLargeBoxDoesNotChangeTheReportedOptimum() started.
+◇ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() started.
+✘ Test infeasibleAndUnboundedAreReportedWithoutLooping() recorded an issue at InteriorPointTests.swift:171:9: Expectation failed: first.status == .infeasible
+↳ .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ first.status == .infeasible → false
+↳   first.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test infeasibleAndUnboundedAreReportedWithoutLooping() recorded an issue at InteriorPointTests.swift:172:9: Expectation failed: first.iterations < cap
+↳ 200 iterations
+↳ first.iterations < cap → false
+↳   first.iterations → 200
+↳   cap → 200
+✘ Test infeasibleAndUnboundedAreReportedWithoutLooping() recorded an issue at InteriorPointTests.swift:176:9: Expectation failed: second.status == .unbounded
+↳ // With crossover-lite the simplex decides a run that did not converge (IP-03).
+↳ .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ second.status == .unbounded → false
+↳   second.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test infeasibleAndUnboundedAreReportedWithoutLooping() recorded an issue at InteriorPointTests.swift:177:9: Expectation failed: second.iterations < cap
+↳ 200 iterations
+↳ second.iterations < cap → false
+↳   second.iterations → 200
+↳   cap → 200
+◇ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() started.
+◇ Test theIterationLimitIsALimitWithEitherSetting() started.
+◇ Test aDualThatPushesOnAMissingBoundIsRefused() started.
+◇ Test presolveDecidesWithoutACertificate() started.
+◇ Test aFeasiblePointThatIsNotOptimalIsRefusedByItsGap() started.
+◇ Test theOptimumWithItsDualsIsAccepted() started.
+◇ Test theSameDualsProveLessInsideALargerBox() started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ solution of 10000000000000.0/3, presolve true: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ solution of 10000000000000.0/3, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ solution of 100000000000000.0/3, presolve true: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ solution of 100000000000000.0/3, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ maximized, presolve true: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ maximized, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ duals of 3000000000000.0/3, presolve true: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ duals of 3000000000000.0/3, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ duals of 10000000000000.0/3, presolve true: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ duals of 10000000000000.0/3, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ box of 1e12, presolve true: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultReachesTheOptimum() recorded an issue at LargeMagnitudeTests.swift:61:17: Expectation failed: analysis.status == .optimal
+↳ box of 1e12, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:43:21: Expectation failed: analysis.status == .optimal
+↳ order 6, costs × 100000000.0, presolve true: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:44:21: Expectation failed: analysis.crossover?.status == .optimal
+↳ order 6, costs × 100000000.0, presolve true
+↳ analysis.crossover?.status == .optimal → false
+↳   analysis.crossover?.status → nil
+↳     some → .optimal
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:45:21: Expectation failed: analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") }
+↳ order 6, costs × 100000000.0, presolve true: ["6 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") } → <not evaluated>
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:49:25: Expectation failed: analysis.warnings.contains { $0.contains("did not converge") }
+↳ order 6, costs × 100000000.0, presolve true: ["6 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains { $0.contains("did not converge") } → <not evaluated>
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:43:21: Expectation failed: analysis.status == .optimal
+↳ order 6, costs × 100000000.0, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:44:21: Expectation failed: analysis.crossover?.status == .optimal
+↳ order 6, costs × 100000000.0, presolve false
+↳ analysis.crossover?.status == .optimal → false
+↳   analysis.crossover?.status → nil
+↳     some → .optimal
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:45:21: Expectation failed: analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") }
+↳ order 6, costs × 100000000.0, presolve false: ["6 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") } → <not evaluated>
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:49:25: Expectation failed: analysis.warnings.contains { $0.contains("did not converge") }
+↳ order 6, costs × 100000000.0, presolve false: ["6 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains { $0.contains("did not converge") } → <not evaluated>
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:43:21: Expectation failed: analysis.status == .optimal
+↳ order 6, costs × 1000000.0, presolve true: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:44:21: Expectation failed: analysis.crossover?.status == .optimal
+↳ order 6, costs × 1000000.0, presolve true
+↳ analysis.crossover?.status == .optimal → false
+↳   analysis.crossover?.status → nil
+↳     some → .optimal
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:45:21: Expectation failed: analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") }
+↳ order 6, costs × 1000000.0, presolve true: ["6 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") } → <not evaluated>
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:43:21: Expectation failed: analysis.status == .optimal
+↳ order 6, costs × 1000000.0, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:44:21: Expectation failed: analysis.crossover?.status == .optimal
+↳ order 6, costs × 1000000.0, presolve false
+↳ analysis.crossover?.status == .optimal → false
+↳   analysis.crossover?.status → nil
+↳     some → .optimal
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:45:21: Expectation failed: analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") }
+↳ order 6, costs × 1000000.0, presolve false: ["6 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") } → <not evaluated>
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+✔ Test everyCaseIsInfeasibleByItsCertificate() passed after 0.143 seconds.
+✔ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() passed after 0.143 seconds.
+✘ Test infeasibleAndUnboundedAreReportedWithoutLooping() failed after 0.143 seconds with 4 issues.
+✔ Test theReportedInstanceIsSolved() passed after 0.143 seconds.
+✔ Test denseColumnsAreDetectedAndWarnedAbout() passed after 0.143 seconds.
+✔ Test theFeasibleTwinsAreSolvedAsBefore() passed after 0.143 seconds.
+✔ Test aWellConditionedMemberConvergesAsBefore() passed after 0.143 seconds.
+✔ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() passed after 0.143 seconds.
+✔ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() passed after 0.143 seconds.
+✔ Test everyOtherRecordIsAnsweredAsItIs() passed after 0.143 seconds.
+✔ Test thePlantedOptimaAreTheReportedOnes() passed after 0.143 seconds.
+✔ Test eventsReportEveryIterationAndFinishOnce() passed after 0.146 seconds.
+✔ Test everyInstanceHasTheSolutionOne() passed after 0.146 seconds.
+✔ Test freeColumnsRangesAndUpperBounds() passed after 0.145 seconds.
+✔ Test aFeasibleStopRecordIsAnsweredAsNoSolutionWithTheSameReason() passed after 0.146 seconds.
+✔ Test theToleranceIsTheStrategysOwn() passed after 0.146 seconds.
+✔ Test textbookProblemWithDualsAndBounds() passed after 0.146 seconds.
+✔ Test halfAUnitIsNotExplainedByRightHandSidesOfAHundredMillion() passed after 0.146 seconds.
+✔ Test aFeasiblePointHasNone() passed after 0.146 seconds.
+✔ Test whatIsNotANumberOrDoesNotFitIsAViolation() passed after 0.146 seconds.
+✔ Test anInfeasibleModelIsProvenInfeasible() passed after 0.147 seconds.
+✔ Test aLargeRowDoesNotHideAViolationInASmallOne() passed after 0.147 seconds.
+✔ Test aViolatedBoundOrRowIsReportedWithItsSize() passed after 0.147 seconds.
+✔ Test theModelsAreFeasible() passed after 0.147 seconds.
+✔ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() passed after 0.147 seconds.
+✔ Test withoutCrossoverNothingIsClaimed() passed after 0.147 seconds.
+✔ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() passed after 0.147 seconds.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+✘ Test theDefaultReachesTheOptimum() failed after 0.208 seconds with 12 issues.
+↳ /// With crossover the simplex decides, and reaches the optimum.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+✔ Test whatConvergesOrStallsIsUntouched() passed after 0.208 seconds.
+✔ Test anUnboundedModelGetsARay() passed after 0.208 seconds.
+✔ Test ordinaryMagnitudesAreUntouched() passed after 0.208 seconds.
+✔ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() passed after 0.208 seconds.
+✔ Test aLargeBoxDoesNotChangeTheReportedOptimum() passed after 0.208 seconds.
+✔ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() passed after 0.193 seconds.
+✔ Test theIterationLimitIsALimitWithEitherSetting() passed after 0.193 seconds.
+✔ Test aDualThatPushesOnAMissingBoundIsRefused() passed after 0.181 seconds.
+✔ Test presolveDecidesWithoutACertificate() passed after 0.181 seconds.
+✔ Test aFeasiblePointThatIsNotOptimalIsRefusedByItsGap() passed after 0.181 seconds.
+✔ Test theOptimumWithItsDualsIsAccepted() passed after 0.180 seconds.
+✔ Test theSameDualsProveLessInsideALargerBox() passed after 0.182 seconds.
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:43:21: Expectation failed: analysis.status == .optimal
+↳ order 7, costs × 1000000.0, presolve true: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:44:21: Expectation failed: analysis.crossover?.status == .optimal
+↳ order 7, costs × 1000000.0, presolve true
+↳ analysis.crossover?.status == .optimal → false
+↳   analysis.crossover?.status → nil
+↳     some → .optimal
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:45:21: Expectation failed: analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") }
+↳ order 7, costs × 1000000.0, presolve true: ["7 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") } → <not evaluated>
+✔ Suite InfeasibleModelTests passed after 0.276 seconds.
+✔ Suite StoppedCrossoverRecordTests passed after 0.276 seconds.
+✔ Suite UnexplainedViolationTests passed after 0.276 seconds.
+✔ Suite NonConvergenceVerdictTests passed after 0.279 seconds.
+✔ Suite InteriorIllConditionedTests passed after 0.279 seconds.
+✘ Suite LargeMagnitudeTests failed after 0.279 seconds with 12 issues.
+✔ Suite InteriorObjectiveTests passed after 0.299 seconds.
+✔ Suite PostsolvedCrossoverBasisTests passed after 0.299 seconds.
+✔ Suite InteriorPointVerdictSourceTests passed after 0.299 seconds.
+✔ Suite InteriorPointCheckTests passed after 0.299 seconds.
+✔ Test crossoverLeavesAnOptimalBasisOnADegenerateFace() passed after 0.343 seconds.
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:43:21: Expectation failed: analysis.status == .optimal
+↳ order 7, costs × 1000000.0, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:44:21: Expectation failed: analysis.crossover?.status == .optimal
+↳ order 7, costs × 1000000.0, presolve false
+↳ analysis.crossover?.status == .optimal → false
+↳   analysis.crossover?.status → nil
+↳     some → .optimal
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() recorded an issue at NonConvergenceTests.swift:45:21: Expectation failed: analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") }
+↳ order 7, costs × 1000000.0, presolve false: ["7 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.warnings.contains { $0.contains("did not converge") || $0.contains("stalled") } → <not evaluated>
+✘ Test theSimplexFinishesWhatTheIterationCouldNot() failed after 0.374 seconds with 20 issues.
+↳ /// With crossover the simplex finishes from the last iterate and reaches the optimum.
+✘ Suite NonConvergenceTests failed after 0.422 seconds with 20 issues.
+✔ Test aWellScaledInstanceIsUntouched() passed after 0.451 seconds.
+✔ Test iterationCapIsAResult() passed after 0.499 seconds.
+✘ Test theDefaultFinishesWithTheSimplex() recorded an issue at BadlyScaledTests.swift:140:17: Expectation failed: analysis.status == .optimal
+↳ seed 3050, presolve true: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit) ["21 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✔ Test convergesWithinFortyIterations(_:) with 13 test cases passed after 1.135 seconds.
+✔ Test anOptimalInteriorPointSatisfiesTheModel(_:) with 13 test cases passed after 1.090 seconds.
+✔ Suite InteriorFeasibilityTests passed after 1.180 seconds.
+✘ Test theDefaultFinishesWithTheSimplex() recorded an issue at BadlyScaledTests.swift:140:17: Expectation failed: analysis.status == .optimal
+↳ seed 3023, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit) ["24 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✔ Test cancellationAndTimeLimitAreResults() passed after 1.525 seconds.
+✘ Test theDefaultFinishesWithTheSimplex() recorded an issue at BadlyScaledTests.swift:140:17: Expectation failed: analysis.status == .optimal
+↳ seed 3043, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit) ["20 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✔ Test aResidualAboveTheCeilingIsNotBlamedOnTheModel() passed after 1.818 seconds.
+✔ Suite BadlyScaledWithoutCrossoverTests passed after 1.818 seconds.
+✘ Test theDefaultFinishesWithTheSimplex() recorded an issue at BadlyScaledTests.swift:140:17: Expectation failed: analysis.status == .optimal
+↳ seed 3069, presolve false: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit) ["23 column(s) have more than 30% nonzeros; the normal equations will be dense (§8.3)"]
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test theDefaultFinishesWithTheSimplex() failed after 1.836 seconds with 4 issues.
+↳ /// README §4, defect 10: "The default, with crossover, is not affected." The simplex
+↳ /// finishes what the iteration left, on either side of the worker's 1e-4 boundary.
+✘ Suite BadlyScaledTests failed after 1.837 seconds with 4 issues.
+✔ Test choleskyFailuresFallBackToLDLT() passed after 2.038 seconds.
+✔ Test constructedOptima() passed after 2.148 seconds.
+✔ Test noMemberOfTheFamilyIsCalledInfeasible() passed after 4.483 seconds.
+✔ Suite StalledVerdictTests passed after 4.484 seconds.
+✔ Test sparsePathAgreesWithTheSimplex() passed after 4.602 seconds.
+✘ Suite InteriorPointTests failed after 4.602 seconds with 4 issues.
+✔ Test crossoverLiteReachesAVertexCheaply(_:) with 13 test cases passed after 5.502 seconds.
+✔ Suite NetlibInteriorPointTests passed after 5.502 seconds.
+✔ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() passed after 11.276 seconds.
+✔ Suite StoppedCrossoverTests passed after 11.276 seconds.
+✘ Test run with 55 tests in 18 suites failed after 11.276 seconds with 40 issues.
+Note: Some test targets reported failures:
+  - ZTronLPInteriorPointTests (Swift Testing)

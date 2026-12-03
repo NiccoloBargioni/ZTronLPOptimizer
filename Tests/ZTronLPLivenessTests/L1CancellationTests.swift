@@ -74,12 +74,13 @@ enum LatencyBounds {
                 case 3: sample = await LivenessHarness.cancellationLatency(BranchAndBound(), problem: mip, after: delay)
                 default: sample = await LivenessHarness.cancellationLatency(CPSAT(), problem: mip, after: delay)
                 }
-                latencies.append(sample.latency)
+                // A solve that had returned before it was cancelled has no latency.
+                if !sample.finishedFirst { latencies.append(sample.latency) }
                 statuses.append(sample.status)
                 if sample.status.stopReason == .cancelled { interrupted += 1 }
             }
         }
-        #expect(latencies.count == 200)
+        #expect(statuses.count == 200)
         // Cancellation is a result, never an error, and nothing else can come back.
         for status in statuses {
             #expect(status == .optimal || status.stopReason == .cancelled, "unexpected status \(status)")
@@ -111,7 +112,7 @@ enum LatencyBounds {
             let sample = await LivenessHarness.cancellationLatency(
                 CPSAT(lpPropagator: lpPropagator), problem: mip, after: rng.uniform(in: 0...window))
             #expect(sample.status == .optimal || sample.status.stopReason == .cancelled, "unexpected status \(sample.status)")
-            latencies.append(sample.latency)
+            if !sample.finishedFirst { latencies.append(sample.latency) }
             if sample.status.stopReason == .cancelled { interrupted += 1 }
         }
         #expect(interrupted >= 10, "only \(interrupted) of 40 solves were interrupted")
@@ -120,21 +121,37 @@ enum LatencyBounds {
         #expect((latencies.max() ?? 0) <= LatencyBounds.max, "max cancellation latency \((latencies.max() ?? 0) * 1000) ms")
     }
 
+    /// The smallest limit tried. The tree of `LivenessProblems.mip()` takes thousands of
+    /// nodes, each at least one LP solve: no build solves it in 2 ms.
+    static let smallestLimit = 0.002
+
+    /// A time limit must stop the solve, not merely be outlived by it. "Optimal" inside a
+    /// limit says nothing about the limit, so each engine's limit is halved until it binds.
+    /// An engine none of whose runs ends in `.timeLimit` fails the test, and so does any run
+    /// that outlives its limit by more than the latency bound.
     @Test func timeLimitsAreHonouredPromptly() async throws {
         let mip = LivenessProblems.mip()
-        var context = SolveContext()
-        context.timeLimit = 0.25
         for run in 0..<3 {
-            let start = DispatchTime.now().uptimeNanoseconds
-            let status: SolveStatus
-            switch run {
-            case 0: status = try await BranchAndBound().solve(mip, context: context).status
-            case 1: status = try await BranchAndBound(engine: InteriorPoint()).solve(mip, context: context).status
-            default: status = try await CPSAT().solve(mip, context: context).status
+            var limit = 0.25
+            var bound = false
+            while !bound && limit >= Self.smallestLimit {
+                var context = SolveContext()
+                context.timeLimit = limit
+                let start = DispatchTime.now().uptimeNanoseconds
+                let status: SolveStatus
+                switch run {
+                case 0: status = try await BranchAndBound().solve(mip, context: context).status
+                case 1: status = try await BranchAndBound(engine: InteriorPoint()).solve(mip, context: context).status
+                default: status = try await CPSAT().solve(mip, context: context).status
+                }
+                let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
+                #expect(status == .optimal || status.stopReason == .timeLimit, "\(status)")
+                let prompt = elapsed <= limit + LatencyBounds.max
+                #expect(prompt, "run \(run) took \(elapsed) s against a \(limit) s limit")
+                if !prompt { break }
+                if status.stopReason == .timeLimit { bound = true } else { limit /= 2 }
             }
-            let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
-            #expect(status == .optimal || status.stopReason == .timeLimit, "\(status)")
-            #expect(elapsed <= 0.25 + LatencyBounds.max, "run \(run) took \(elapsed) s against a 0.25 s limit")
+            #expect(bound, "run \(run): no limit from 0.25 s down to \(Self.smallestLimit) s stopped the solve (last tried \(limit) s)")
         }
     }
 }

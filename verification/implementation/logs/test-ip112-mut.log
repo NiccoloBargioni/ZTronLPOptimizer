@@ -1,0 +1,131 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite InteriorIllConditionedTests started.
+◇ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() started.
+✘ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() recorded an issue at InteriorIllConditionedTests.swift:51:17: Expectation failed: strategy.unexplainedViolation(at: x, of: example.lp) == 0
+↳ covering, order 5, costs × 1.0
+↳ strategy.unexplainedViolation(at: x, of: example.lp) == 0 → false
+↳   strategy.unexplainedViolation(at: x, of: example.lp) → 2.283333333333333
+↳   0 → 0.0
+✘ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() recorded an issue at InteriorIllConditionedTests.swift:57:17: Expectation failed: abs(objective - example.optimum) <= allowed
+↳ covering, order 5, costs × 1.0: objective 0.0, optimum 6.456349206349206, allowed 1.7947619047619045e-06
+↳ abs(objective - example.optimum) <= allowed → false
+↳   abs(objective - example.optimum) → 6.456349206349206
+↳   allowed → 1.7947619047619045e-06
+✘ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() recorded an issue at InteriorIllConditionedTests.swift:51:17: Expectation failed: strategy.unexplainedViolation(at: x, of: example.lp) == 0
+↳ covering, order 6, costs × 1.0
+↳ strategy.unexplainedViolation(at: x, of: example.lp) == 0 → false
+↳   strategy.unexplainedViolation(at: x, of: example.lp) → 2.4499999999999997
+↳   0 → 0.0
+✘ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() recorded an issue at InteriorIllConditionedTests.swift:57:17: Expectation failed: abs(objective - example.optimum) <= allowed
+↳ covering, order 6, costs × 1.0: objective 0.0, optimum 7.8385281385281385, allowed 2.1606233766233766e-06
+↳ abs(objective - example.optimum) <= allowed → false
+↳   abs(objective - example.optimum) → 7.8385281385281385
+↳   allowed → 2.1606233766233766e-06
+✘ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() recorded an issue at InteriorIllConditionedTests.swift:51:17: Expectation failed: strategy.unexplainedViolation(at: x, of: example.lp) == 0
+↳ covering, order 7, costs × 1.0
+↳ strategy.unexplainedViolation(at: x, of: example.lp) == 0 → false
+↳   strategy.unexplainedViolation(at: x, of: example.lp) → 2.5928571428571425
+↳   0 → 0.0
+✘ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() recorded an issue at InteriorIllConditionedTests.swift:57:17: Expectation failed: abs(objective - example.optimum) <= allowed
+↳ covering, order 7, costs × 1.0: objective 0.0, optimum 9.221872571872572, allowed 2.5266247086247087e-06
+↳ abs(objective - example.optimum) <= allowed → false
+↳   abs(objective - example.optimum) → 9.221872571872572
+↳   allowed → 2.5266247086247087e-06
+✘ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() failed after 0.012 seconds with 6 issues.
+✘ Suite InteriorIllConditionedTests failed after 0.013 seconds with 6 issues.
+✘ Test run with 1 test in 1 suite failed after 0.013 seconds with 6 issues.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite IllConditionedTests started.
+◇ Suite IllConditionedGenericObjectiveTests started.
+◇ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() started.
+◇ Test everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test anIllConditionedOptimalBasisIsReported() started.
+◇ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test case passing 1 argument order → 3 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 10 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 4 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 12 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test case passing 1 argument order → 5 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 6 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 7 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 8 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test case passing 1 argument method → .primal to loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+✘ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() recorded an issue at IllConditionedTests.swift:155:17: Expectation failed: violation.bounds <= feasibility && violation.rows <= feasibility
+↳ equality: violation (bounds: 0.0, rows: 2.7178571428571425)
+↳ violation.bounds <= feasibility && violation.rows <= feasibility → false
+↳   violation.bounds <= feasibility → true
+↳   violation.rows <= feasibility → false
+✘ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() recorded an issue at IllConditionedTests.swift:163:17: Expectation failed: abs(objective - instance.objective) <= allowance
+↳ equality: objective 0.0, optimum 10.605949605949604
+↳ abs(objective - instance.objective) <= allowance → false
+↳   abs(objective - instance.objective) → 10.605949605949604
+↳   allowance → 2.8927139527139523e-06
+◇ Test case passing 1 argument order → 9 to aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test case passing 1 argument order → 4 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 10 to aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test case passing 1 argument order → 5 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 6 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 7 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 8 to branchAndBoundFindsTheIntegerPoint(_:) started.
+✔ Test anIllConditionedOptimalBasisIsReported() passed after 0.016 seconds.
+✔ Test loweringOnlyTheFeasibilityTolerancesWorks(_:) with 2 test cases passed after 0.019 seconds.
+✘ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() recorded an issue at IllConditionedTests.swift:155:17: Expectation failed: violation.bounds <= feasibility && violation.rows <= feasibility
+↳ equalityFree: violation (bounds: 0.0, rows: 2.7178571428571425)
+↳ violation.bounds <= feasibility && violation.rows <= feasibility → false
+↳   violation.bounds <= feasibility → true
+↳   violation.rows <= feasibility → false
+✘ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() recorded an issue at IllConditionedTests.swift:163:17: Expectation failed: abs(objective - instance.objective) <= allowance
+↳ equalityFree: objective 0.0, optimum 10.605949605949604
+↳ abs(objective - instance.objective) <= allowance → false
+↳   abs(objective - instance.objective) → 10.605949605949604
+↳   allowance → 2.8927139527139523e-06
+✘ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() recorded an issue at IllConditionedTests.swift:155:17: Expectation failed: violation.bounds <= feasibility && violation.rows <= feasibility
+↳ covering: violation (bounds: 0.0, rows: 2.7178571428571425)
+↳ violation.bounds <= feasibility && violation.rows <= feasibility → false
+↳   violation.bounds <= feasibility → true
+↳   violation.rows <= feasibility → false
+✘ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() recorded an issue at IllConditionedTests.swift:163:17: Expectation failed: abs(objective - instance.objective) <= allowance
+↳ covering: objective 0.0, optimum 10.605949605949604
+↳ abs(objective - instance.objective) <= allowance → false
+↳   abs(objective - instance.objective) → 10.605949605949604
+↳   allowance → 2.8927139527139523e-06
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded a known issue with 1 argument order → 10 at IllConditionedTests.swift:228:13: Expectation failed: falseRays.isEmpty
+↳ ["order 10, equalityFree, Simplex(.dual)", "order 10, equalityFree, Simplex(.primal)", "order 10, equalityFree, Simplex(.dual, sparseQR)", "order 10, equalityFree, Simplex(.primal, sparseQR)", "order 10, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 10, equalityFree, Simplex(.primal, no presolve, no scaling)", "order 10, equalityFree, Automatic()"]
+↳ SX-09.2 (new): .unbounded on a Hilbert system whose only feasible point is H⁻¹b
+↳ falseRays.isEmpty → false
+↳   falseRays → ["order 10, equalityFree, Simplex(.dual)", "order 10, equalityFree, Simplex(.primal)", "order 10, equalityFree, Simplex(.dual, sparseQR)", "order 10, equalityFree, Simplex(.primal, sparseQR)", "order 10, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 10, equalityFree, Simplex(.primal, no presolve, no scaling)", "order 10, equalityFree, Automatic()"]
+↳   isEmpty → false
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded a known issue with 1 argument order → 9 at IllConditionedTests.swift:228:13: Expectation failed: falseRays.isEmpty
+↳ ["order 9, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 9, equalityFree, Simplex(.primal, no presolve, no scaling)"]
+↳ SX-09.2 (new): .unbounded on a Hilbert system whose only feasible point is H⁻¹b
+↳ falseRays.isEmpty → false
+↳   falseRays → ["order 9, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 9, equalityFree, Simplex(.primal, no presolve, no scaling)"]
+↳   isEmpty → false
+✘ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() recorded an issue at IllConditionedTests.swift:163:17: Expectation failed: abs(objective - instance.objective) <= allowance
+↳ packing: objective 0.0, optimum 10.605949605949604
+↳ abs(objective - instance.objective) <= allowance → false
+↳   abs(objective - instance.objective) → 10.605949605949604
+↳   allowance → 2.8927139527139523e-06
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) with 2 test cases passed after 0.052 seconds with 2 known issues.
+✘ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() failed after 0.055 seconds with 7 issues.
+↳ /// The interior point's normal equations square the condition number, so its residuals
+↳ /// stall well above its tolerance. That is not infeasibility: with crossover the simplex
+↳ /// finishes from the last iterate; without it the result is a numerical failure that
+↳ /// says what happened.
+━ Suite IllConditionedGenericObjectiveTests passed after 0.059 seconds with 2 known issues.
+✔ Test branchAndBoundFindsTheIntegerPoint(_:) with 5 test cases passed after 0.086 seconds.
+✔ Test everyLPStrategyFindsTheOnlyOptimum(_:) with 6 test cases passed after 0.101 seconds.
+✔ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) with 2 test cases passed after 0.137 seconds.
+✘ Suite IllConditionedTests failed after 0.137 seconds with 7 issues.
+✘ Test run with 7 tests in 2 suites failed after 0.137 seconds with 9 issues (including 2 known issues).
+Note: Some test targets reported failures:
+  - ZTronLPInteriorPointTests (Swift Testing)
+  - ZTronLPIntegrationTests (Swift Testing)

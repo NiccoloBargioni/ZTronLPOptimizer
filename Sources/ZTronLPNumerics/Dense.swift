@@ -331,6 +331,78 @@ public struct DenseCholesky: Sendable {
         factor = a
     }
 
+    private init(n: Int, factor: [Double]) {
+        self.n = n
+        self.factor = factor
+    }
+
+    /// The work between two checks of `interruptible(lowerTriangleOf:gate:)`, in flops
+    /// (rule L1). `dpotrf` runs at 1.3e11 flops/s or more on an M3 (finding A6-02: ⅓·6500³
+    /// flops in under 0.71 s), so this is at most 8 ms there and 40 ms on hardware five
+    /// times slower.
+    public static var flopsPerCheck: Double { 1e9 }
+    /// The widest block of columns factored between two checks.
+    static var maxBlock: Int { 64 }
+
+    /// The same factorization for a caller with a `WorkGate`: the gate is checked on entry and
+    /// after every stretch of at most `flopsPerCheck`, so a cancellation or a deadline ends it
+    /// with the gate's `StopSignal`. Up to ⅓·n³ ≤ `flopsPerCheck` (n ≤ 1,442) it is the one
+    /// `dpotrf` call of `init(lowerTriangleOf:)`, bit for bit. Above, it is a left-looking
+    /// blocked Cholesky on the same BLAS: the factor is the same up to rounding, and a matrix
+    /// that is not positive definite is reported for the same leading minor. Throws
+    /// `NumericalError` or `StopSignal`. The strict upper triangle is not referenced.
+    public static func interruptible(
+        lowerTriangleOf matrix: DenseMatrix, gate: inout WorkGate
+    ) async throws -> DenseCholesky {
+        precondition(matrix.rows == matrix.cols, "Cholesky needs a square matrix")
+        try await gate.check()
+        let n = matrix.rows
+        if Double(n) * Double(n) * Double(n) / 3 <= flopsPerCheck {
+            return try DenseCholesky(lowerTriangleOf: matrix)
+        }
+        var a = matrix.storage
+        var j = 0
+        while j < n {
+            // Updating b columns with the j finished ones costs at most 2·j·b·(n − j) flops.
+            let perColumn = 2 * Double(Swift.max(1, j)) * Double(n - j)
+            let b = Swift.max(1, Swift.min(maxBlock, n - j, Int(flopsPerCheck / perColumn)))
+            let first = j
+            let info = a.withUnsafeMutableBufferPointer { buffer in
+                factorBlock(buffer.baseAddress!, order: n, from: first, width: b)
+            }
+            if info > 0 { throw NumericalError.notPositiveDefinite(j + Int(info)) }
+            if info < 0 { throw NumericalError.factorizationFailed("dpotrf: illegal argument \(-info)") }
+            j += b
+            try await gate.check()
+        }
+        return DenseCholesky(n: n, factor: a)
+    }
+
+    /// Factors columns `j ..< j + b` of the lower triangle in place, the columns before `j`
+    /// holding the finished factor. Returns `dpotrf`'s info for the diagonal block.
+    private static func factorBlock(
+        _ a: UnsafeMutablePointer<Double>, order n: Int, from j: Int, width b: Int
+    ) -> Int32 {
+        let below = n - j - b
+        let diagonal = a + j * n + j
+        if j > 0 {
+            // A₂₂ ← A₂₂ − L₂₁·L₂₁ᵀ (lower triangle), then A₃₂ ← A₃₂ − L₃₁·L₂₁ᵀ.
+            ztlp_dsyrk(0, 0, Int32(b), Int32(j), -1, a + j, Int32(n), 1, diagonal, Int32(n))
+            if below > 0 {
+                ztlp_dgemm(
+                    0, 1, Int32(below), Int32(b), Int32(j), -1, a + j + b, Int32(n), a + j, Int32(n), 1,
+                    diagonal + b, Int32(n))
+            }
+        }
+        let info = ztlp_dpotrf(0, Int32(b), diagonal, Int32(n))
+        if info != 0 { return info }
+        // L₃₂ ← A₃₂·L₂₂⁻ᵀ.
+        if below > 0 {
+            ztlp_dtrsm(1, 0, 1, 0, Int32(below), Int32(b), 1, diagonal, Int32(n), diagonal + b, Int32(n))
+        }
+        return 0
+    }
+
     /// Solves `A·x = rhs` in place (`dpotrs`).
     public func solve(_ rhs: inout [Double]) {
         precondition(rhs.count == n, "dimension mismatch")

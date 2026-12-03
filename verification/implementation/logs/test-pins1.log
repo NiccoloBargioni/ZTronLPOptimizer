@@ -1,0 +1,1096 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite RefinementUnprovedVertexTests started.
+◇ Suite SimplexCrossedBoundsTests started.
+◇ Suite PlantedProbeLPTests started.
+◇ Suite ReportedDualSignTests started.
+◇ Suite ScalingOptimalityTests started.
+◇ Suite UnboundedObjectiveTests started.
+◇ Suite FalseInfeasibilityTests started.
+◇ Test seed1356IsTheProblemOfTheFinding() started.
+◇ Suite PostsolvedBasisTests started.
+◇ Test aRecomputedVertexThePassCannotRefineIsStillMeasured() started.
+◇ Test maximizationReportsItsOwnSense(_:) started.
+◇ Test aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) started.
+◇ Suite RefinementBasisSwapTests started.
+◇ Test control_minimizationTwin(_:) started.
+◇ Suite DualStallTests started.
+◇ Test theEngineItselfReportsCrossedBounds() started.
+◇ Test aProblemWithCrossedBoundsIsInfeasible(_:) started.
+◇ Test control_consistentBoundsAreUntouched(_:) started.
+◇ Test aBoundChangeThatCrossesIsInfeasible() started.
+◇ Test optimalHoldsOnTheProblemAsGiven(_:) started.
+◇ Test engineLevelAnalysisHasNoObjective() started.
+◇ Test case passing 1 argument method → .primal to maximizationReportsItsOwnSense(_:) started.
+◇ Test case passing 1 argument method → .dual to maximizationReportsItsOwnSense(_:) started.
+◇ Test control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to control_minimizationTwin(_:) started.
+◇ Test unboundedResultHasNoObjective(_:) started.
+◇ Test case passing 1 argument stop → false to aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) started.
+◇ Test case passing 1 argument method → .dual to control_minimizationTwin(_:) started.
+◇ Test case passing 1 argument stop → true to aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) started.
+◇ Test kleeMintyUnscaledIsNotInfeasible() started.
+◇ Test unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test anIllConditionedEqualitySystemIsNotInfeasible() started.
+◇ Test withoutPresolveTheSameBasesComeBack(_:) started.
+◇ Test theBasisOfAPresolvedOptimumIsOptimal(_:) started.
+◇ Test case passing 1 argument method → .primal to aProblemWithCrossedBoundsIsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .primal to control_consistentBoundsAreUntouched(_:) started.
+━ Test aRecomputedVertexThePassCannotRefineIsStillMeasured() recorded a known issue at RefinementBasisSwapTests.swift:77:5: Expectation failed: outcome.x == reference.x
+↳ x = [-999999999998.4, 1.2]
+↳ A2-03: the pass returns before measuring the recomputed vertex and .optimal stands on it
+↳ outcome.x == reference.x → false
+↳   outcome.x → [-999999999998.4, 1.2]
+↳   reference.x → [1.5999999999999999, 1.2]
+━ Test aRecomputedVertexThePassCannotRefineIsStillMeasured() recorded a known issue at RefinementBasisSwapTests.swift:79:5: Expectation failed: outcome.warnings.contains { $0.contains(warning) }
+↳ []
+↳ A2-03: the pass returns before measuring the recomputed vertex and .optimal stands on it
+↳ outcome.warnings.contains { $0.contains(warning) } → <not evaluated>
+━ Test theEngineItselfReportsCrossedBounds() recorded a known issue at SimplexCrossedBoundsTests.swift:86:13: Expectation failed: crossed.status == .infeasible
+↳ applyBoundChanges: .optimal
+↳ A2-01: SimplexEngine runs to .optimal on crossed bounds
+↳ crossed.status == .infeasible → false
+↳   crossed.status → .optimal
+━ Test aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) recorded a known issue with 1 argument stop → false at RefinementBasisSwapTests.swift:77:5: Expectation failed: outcome.x == reference.x
+↳ x = [-998.4, 1.2]
+↳ A2-03: the pass gives up and .optimal stands on the vertex it measured outside its bounds
+↳ outcome.x == reference.x → false
+↳   outcome.x → [-998.4, 1.2]
+↳   reference.x → [1.5999999999999999, 1.2]
+━ Test aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) recorded a known issue with 1 argument stop → false at RefinementBasisSwapTests.swift:79:5: Expectation failed: outcome.warnings.contains { $0.contains(warning) }
+↳ ["the solution is optimal within the tolerances, but a violation of 998.4 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+↳ A2-03: the pass gives up and .optimal stands on the vertex it measured outside its bounds
+↳ outcome.warnings.contains { $0.contains(warning) } → <not evaluated>
+◇ Test case passing 1 argument method → .dual to control_consistentBoundsAreUntouched(_:) started.
+━ Test aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) recorded a known issue with 1 argument stop → true at RefinementBasisSwapTests.swift:77:5: Expectation failed: outcome.x == reference.x
+↳ x = [-998.4, 1.2]
+↳ A2-03: the pass gives up and .optimal stands on the vertex it measured outside its bounds
+↳ outcome.x == reference.x → false
+↳   outcome.x → [-998.4, 1.2]
+↳   reference.x → [1.5999999999999999, 1.2]
+━ Test aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) recorded a known issue with 1 argument stop → true at RefinementBasisSwapTests.swift:79:5: Expectation failed: outcome.warnings.contains { $0.contains(warning) }
+↳ []
+↳ A2-03: the pass gives up and .optimal stands on the vertex it measured outside its bounds
+↳ outcome.warnings.contains { $0.contains(warning) } → <not evaluated>
+◇ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+◇ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test aBasisTheFactorizationAcceptsIsLookedAtAsBefore() started.
+◇ Test case passing 1 argument method → .dual to aProblemWithCrossedBoundsIsInfeasible(_:) started.
+━ Test aBoundChangeThatCrossesIsInfeasible() recorded a known issue at SimplexCrossedBoundsTests.swift:62:13: Expectation failed: incremental.status == .infeasible
+↳ incremental: .optimal
+↳ A2-01: a bound change that crosses is solved to .optimal
+↳ incremental.status == .infeasible → false
+↳   incremental.status → .optimal
+◇ Test case passing 1 argument method → .primal to optimalHoldsOnTheProblemAsGiven(_:) started.
+━ Test theEngineItselfReportsCrossedBounds() recorded a known issue at SimplexCrossedBoundsTests.swift:88:13: Expectation failed: crossed.warnings.contains(where: { $0.contains("lower bound 2.5 above upper bound 1.5") })
+↳ A2-01: SimplexEngine runs to .optimal on crossed bounds
+↳ crossed.warnings.contains(where: { $0.contains("lower bound 2.5 above upper bound 1.5") }) → false
+↳   crossed.warnings → []
+◇ Test case passing 1 argument method → .dual to optimalHoldsOnTheProblemAsGiven(_:) started.
+━ Test aBoundChangeThatCrossesIsInfeasible() recorded a known issue at SimplexCrossedBoundsTests.swift:63:13: Expectation failed: derived.status == .infeasible
+↳ withColumnBounds: .optimal
+↳ A2-01: a bound change that crosses is solved to .optimal
+↳ derived.status == .infeasible → false
+↳   derived.status → .optimal
+━ Test theEngineItselfReportsCrossedBounds() recorded a known issue at SimplexCrossedBoundsTests.swift:89:13: Expectation failed: outcome.publicStatus == .infeasible
+↳ scaled: .optimal
+↳ A2-01: SimplexEngine runs to .optimal on crossed bounds
+↳ outcome.publicStatus == .infeasible → false
+↳   outcome.publicStatus → .optimal
+━ Test theEngineItselfReportsCrossedBounds() recorded a known issue at SimplexCrossedBoundsTests.swift:91:13: Expectation failed: outcome.warnings.contains(where: { $0.contains("lower bound 5000.0 above upper bound 3000.0") })
+↳ []
+↳ A2-01: SimplexEngine runs to .optimal on crossed bounds
+↳ outcome.warnings.contains(where: { $0.contains("lower bound 5000.0 above upper bound 3000.0") }) → false
+↳   outcome.warnings → []
+━ Test aBoundChangeThatCrossesIsInfeasible() recorded a known issue at SimplexCrossedBoundsTests.swift:64:13: Expectation failed: applied.status == .infeasible
+↳ applying: .optimal
+↳ A2-01: a bound change that crosses is solved to .optimal
+↳ applied.status == .infeasible → false
+↳   applied.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ column 2 > 1, no rows, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test engineLevelAnalysisHasNoObjective() recorded a known issue at UnboundedObjectiveTests.swift:45:13: Expectation failed: analysis.objectiveValue == nil
+↳ A1-09: the engine-level analysis of an unbounded run reports an objective
+↳ analysis.objectiveValue == nil → false
+↳   analysis.objectiveValue → -1.0
+↳     some → -1.0
+◇ Test case passing 1 argument method → .primal to control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test case passing 1 argument method → .dual to control_boundedVariantKeepsItsObjective(_:) started.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ column 2 > 1, no rows, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .dual at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 16: objective -10.0, optimum -10.999999999999998
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 0.9999999999999982
+↳   1e-9 → 1e-09
+◇ Test case passing 1 argument method → .primal to unboundedResultHasNoObjective(_:) started.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ column 2 > 1, no rows, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .dual at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 20: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .primal at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 16: objective -10.0, optimum -10.999999999999998
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 0.9999999999999982
+↳   1e-9 → 1e-09
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ column 2 > 1, no rows, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+◇ Test case passing 1 argument method → .dual to unboundedResultHasNoObjective(_:) started.
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .dual at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 30: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ column 2 > 1, no rows, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 3 > 1, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .dual at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 60: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test unboundedResultHasNoObjective(_:) recorded a known issue with 1 argument method → .dual at UnboundedObjectiveTests.swift:30:17: Expectation failed: analysis.objectiveValue == nil
+↳ rows 2, presolve true
+↳ A1-09: an unbounded result reports the objective of its last vertex
+↳ analysis.objectiveValue == nil → false
+↳   analysis.objectiveValue → -1.0
+↳     some → -1.0
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .primal at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 20: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 3 > 1, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+✔ Test control_minimizationTwin(_:) with 2 test cases passed after 0.003 seconds.
+━ Test unboundedResultHasNoObjective(_:) recorded a known issue with 1 argument method → .primal at UnboundedObjectiveTests.swift:30:17: Expectation failed: analysis.objectiveValue == nil
+↳ rows 2, presolve true
+↳ A1-09: an unbounded result reports the objective of its last vertex
+↳ analysis.objectiveValue == nil → false
+↳   analysis.objectiveValue → -1.0
+↳     some → -1.0
+◇ Test case passing 1 argument method → .primal to unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test aShortRunIsNotPerturbed() started.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 3 > 1, presolve true: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+◇ Test case passing 1 argument method → .dual to unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .primal at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 30: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test unboundedResultHasNoObjective(_:) recorded a known issue with 1 argument method → .dual at UnboundedObjectiveTests.swift:30:17: Expectation failed: analysis.objectiveValue == nil
+↳ rows 2, presolve false
+↳ A1-09: an unbounded result reports the objective of its last vertex
+↳ analysis.objectiveValue == nil → false
+↳   analysis.objectiveValue → -1.0
+↳     some → -1.0
+◇ Test aDualDegenerateStallIsPerturbed() started.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 3 > 1, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ column 2 > 1, no rows, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ column 2 > 1, no rows, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 3 > 1, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .primal at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 60: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ column 2 > 1, no rows, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+◇ Test perturbingFromTheStartSolvesTheSameProblem() started.
+━ Test unboundedResultHasNoObjective(_:) recorded a known issue with 1 argument method → .primal at UnboundedObjectiveTests.swift:30:17: Expectation failed: analysis.objectiveValue == nil
+↳ rows 2, presolve false
+↳ A1-09: an unbounded result reports the objective of its last vertex
+↳ analysis.objectiveValue == nil → false
+↳   analysis.objectiveValue → -1.0
+↳     some → -1.0
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ column 2 > 1, no rows, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+◇ Test case passing 1 argument method → .primal to withoutPresolveTheSameBasesComeBack(_:) started.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 3 > 1, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ column 2 > 1, no rows, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+◇ Test case passing 1 argument method → .dual to withoutPresolveTheSameBasesComeBack(_:) started.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 5 > 3, min x, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 3 > 1, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+◇ Test case passing 1 argument method → .primal to theBasisOfAPresolvedOptimumIsOptimal(_:) started.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 5 > 3, min x, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 3 > 1, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 5 > 3, min x, presolve true: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test unboundedResultHasNoObjective(_:) recorded a known issue with 1 argument method → .primal at UnboundedObjectiveTests.swift:30:17: Expectation failed: analysis.objectiveValue == nil
+↳ rows 1, presolve true
+↳ A1-09: an unbounded result reports the objective of its last vertex
+↳ analysis.objectiveValue == nil → false
+↳   analysis.objectiveValue → -1.0
+↳     some → -1.0
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 5 > 3, min x, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 3 > 1, presolve true: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 5 > 3, min x, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 5 > 3, min x, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+◇ Test case passing 1 argument method → .dual to theBasisOfAPresolvedOptimumIsOptimal(_:) started.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 3 > 1, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 5 > 3, max x + y, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 5 > 3, max x + y, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 3 > 1, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 5 > 3, max x + y, presolve true: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test unboundedResultHasNoObjective(_:) recorded a known issue with 1 argument method → .primal at UnboundedObjectiveTests.swift:30:17: Expectation failed: analysis.objectiveValue == nil
+↳ rows 1, presolve false
+↳ A1-09: an unbounded result reports the objective of its last vertex
+↳ analysis.objectiveValue == nil → false
+↳   analysis.objectiveValue → -1.0
+↳     some → -1.0
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 5 > 3, max x + y, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+✔ Test maximizationReportsItsOwnSense(_:) with 2 test cases passed after 0.004 seconds.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 3 > 1, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 5 > 3, max x + y, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aRecomputedVertexThePassCannotRefineIsStillMeasured() passed after 0.004 seconds with 2 known issues.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 5 > 3, max x + y, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 3.001 > 3, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 5 > 3, min x, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 3.001 > 3, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) with 2 test cases passed after 0.004 seconds with 4 known issues.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 5 > 3, min x, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+◇ Test case passing 1 argument naming → false to aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+✔ Test control_consistentBoundsAreUntouched(_:) with 2 test cases passed after 0.004 seconds.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 3.001 > 3, presolve true: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+◇ Test case passing 1 argument naming → true to aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 5 > 3, min x, presolve true: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 3.001 > 3, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test theBasisOfAPresolvedOptimumIsOptimal(_:) recorded a known issue with 1 argument method → .dual at PostsolvedBasisTests.swift:38:13: Expectation failed: first.basis.status == Self.ownLowerBoundBasis
+↳ A1-02, A3-07, B3-05: expandBasis makes a column fixed on its own bound basic
+↳ first.basis.status == Self.ownLowerBoundBasis → false
+↳   first.basis.status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower]
+↳   Self.ownLowerBoundBasis → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 5 > 3, min x, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 3.001 > 3, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test theBasisOfAPresolvedOptimumIsOptimal(_:) recorded a known issue with 1 argument method → .primal at PostsolvedBasisTests.swift:38:13: Expectation failed: first.basis.status == Self.ownLowerBoundBasis
+↳ A1-02, A3-07, B3-05: expandBasis makes a column fixed on its own bound basic
+↳ first.basis.status == Self.ownLowerBoundBasis → false
+↳   first.basis.status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower]
+↳   Self.ownLowerBoundBasis → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 5 > 3, min x, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 3.001 > 3, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 5 > 3, min x, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test theBasisOfAPresolvedOptimumIsOptimal(_:) recorded a known issue with 1 argument method → .dual at PostsolvedBasisTests.swift:39:13: Expectation failed: second.basis.status == Self.ownUpperBoundBasis
+↳ A1-02, A3-07, B3-05: expandBasis makes a column fixed on its own bound basic
+↳ second.basis.status == Self.ownUpperBoundBasis → false
+↳   second.basis.status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper]
+↳   Self.ownUpperBoundBasis → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper]
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ column 5 > 3 under x + y ≥ 1, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 5 > 3, max x + y, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ column 5 > 3 under x + y ≥ 1, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 5 > 3, max x + y, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test theBasisOfAPresolvedOptimumIsOptimal(_:) recorded a known issue with 1 argument method → .dual at PostsolvedBasisTests.swift:40:13: Expectation failed: third.basis.status == Self.pinnedAtZeroBasis
+↳ A1-02, A3-07, B3-05: expandBasis makes a column fixed on its own bound basic
+↳ third.basis.status == Self.pinnedAtZeroBasis → false
+↳   third.basis.status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower]
+↳   Self.pinnedAtZeroBasis → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower]
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → true at RefinementBasisSwapTests.swift:77:5: Expectation failed: outcome.x == reference.x
+↳ x = [0.0, 6.0]
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.x == reference.x → false
+↳   outcome.x → [0.0, 6.0]
+↳   reference.x → [1.5999999999999999, 1.2]
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ column 5 > 3 under x + y ≥ 1, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 5 > 3, max x + y, presolve true: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ column 5 > 3 under x + y ≥ 1, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test theBasisOfAPresolvedOptimumIsOptimal(_:) recorded a known issue with 1 argument method → .primal at PostsolvedBasisTests.swift:39:13: Expectation failed: second.basis.status == Self.ownUpperBoundBasis
+↳ A1-02, A3-07, B3-05: expandBasis makes a column fixed on its own bound basic
+↳ second.basis.status == Self.ownUpperBoundBasis → false
+↳   second.basis.status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper]
+↳   Self.ownUpperBoundBasis → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper]
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 5 > 3, max x + y, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .primal at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ column 5 > 3 under x + y ≥ 1, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → false at RefinementBasisSwapTests.swift:77:5: Expectation failed: outcome.x == reference.x
+↳ x = [0.0, 0.0]
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.x == reference.x → false
+↳   outcome.x → [0.0, 0.0]
+↳   reference.x → [1.5999999999999999, 1.2]
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 5 > 3, max x + y, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+◇ Test case passing 1 argument index → 0 to theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 5 > 3, max x + y, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+◇ Test case passing 1 argument index → 1 to theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → true at RefinementBasisSwapTests.swift:78:5: Expectation failed: outcome.basis == reference.basis
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.basis == reference.basis → false
+↳   outcome.basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower], basic: [2, 1])
+↳     status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower]
+↳     basic → [2, 1]
+↳   reference.basis → Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0, 1])
+↳     status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower]
+↳     basic → [0, 1]
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → false at RefinementBasisSwapTests.swift:78:5: Expectation failed: outcome.basis == reference.basis
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.basis == reference.basis → false
+↳   outcome.basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic], basic: [2, 3])
+↳     status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic]
+↳     basic → [2, 3]
+↳   reference.basis → Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0, 1])
+↳     status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower]
+↳     basic → [0, 1]
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 3.001 > 3, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → true at RefinementBasisSwapTests.swift:79:5: Expectation failed: outcome.warnings.contains { $0.contains(warning) }
+↳ ["the solution is optimal within the tolerances, but a violation of 2.0 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.warnings.contains { $0.contains(warning) } → <not evaluated>
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) recorded a known issue with 1 argument naming → false at RefinementBasisSwapTests.swift:79:5: Expectation failed: outcome.warnings.contains { $0.contains(warning) }
+↳ ["the solution is optimal within the tolerances, but a violation of 6.0 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+↳ B2-01: the vertex of the basis that refactorize put in place is answered .optimal
+↳ outcome.warnings.contains { $0.contains(warning) } → <not evaluated>
+━ Test theBasisOfAPresolvedOptimumIsOptimal(_:) recorded a known issue with 1 argument method → .primal at PostsolvedBasisTests.swift:40:13: Expectation failed: third.basis.status == Self.pinnedAtZeroBasis
+↳ A1-02, A3-07, B3-05: expandBasis makes a column fixed on its own bound basic
+↳ third.basis.status == Self.pinnedAtZeroBasis → false
+↳   third.basis.status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower]
+↳   Self.pinnedAtZeroBasis → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower]
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 3.001 > 3, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test theEngineItselfReportsCrossedBounds() passed after 0.005 seconds with 4 known issues.
+━ Test engineLevelAnalysisHasNoObjective() passed after 0.005 seconds with 1 known issue.
+━ Test aBoundChangeThatCrossesIsInfeasible() passed after 0.005 seconds with 3 known issues.
+✔ Test control_boundedVariantKeepsItsObjective(_:) with 2 test cases passed after 0.005 seconds.
+━ Test kleeMintyUnscaledIsNotInfeasible() recorded a known issue at FalseInfeasibilityTests.swift:98:25: Issue recorded
+↳ primal: .infeasible on a feasible, bounded LP
+↳ B2-02: Klee-Minty 14 unscaled is answered .infeasible
+━ Test optimalHoldsOnTheProblemAsGiven(_:) with 2 test cases passed after 0.005 seconds with 8 known issues.
+━ Test kleeMintyUnscaledIsNotInfeasible() recorded a known issue at FalseInfeasibilityTests.swift:98:25: Issue recorded
+↳ dual: .infeasible on a feasible, bounded LP
+↳ B2-02: Klee-Minty 14 unscaled is answered .infeasible
+✔ Test seed1356IsTheProblemOfTheFinding() passed after 0.005 seconds.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 3.001 > 3, presolve true: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test unboundedResultHasNoObjective(_:) with 2 test cases passed after 0.005 seconds with 6 known issues.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ row 3.001 > 3, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ row 3.001 > 3, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ row 3.001 > 3, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+✔ Test unboundedThroughAnEmptyColumnHasNoObjective(_:) with 2 test cases passed after 0.004 seconds.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ column 5 > 3 under x + y ≥ 1, presolve true: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+✔ Test withoutPresolveTheSameBasesComeBack(_:) with 2 test cases passed after 0.004 seconds.
+━ Test theBasisOfAPresolvedOptimumIsOptimal(_:) with 2 test cases passed after 0.004 seconds with 6 known issues.
+✔ Suite ReportedDualSignTests passed after 0.005 seconds.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ column 5 > 3 under x + y ≥ 1, presolve true
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) with 2 test cases passed after 0.003 seconds with 6 known issues.
+━ Test kleeMintyUnscaledIsNotInfeasible() passed after 0.004 seconds with 2 known issues.
+✔ Test aShortRunIsNotPerturbed() passed after 0.002 seconds.
+✔ Test aBasisTheFactorizationAcceptsIsLookedAtAsBefore() passed after 0.003 seconds.
+━ Suite RefinementUnprovedVertexTests passed after 0.006 seconds with 6 known issues.
+━ Suite UnboundedObjectiveTests passed after 0.005 seconds with 7 known issues.
+✔ Suite PlantedProbeLPTests passed after 0.006 seconds.
+━ Suite ScalingOptimalityTests passed after 0.006 seconds with 8 known issues.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:40:17: Expectation failed: analysis.status == .infeasible
+↳ column 5 > 3 under x + y ≥ 1, presolve false: .optimal
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Suite PostsolvedBasisTests passed after 0.006 seconds with 6 known issues.
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:41:17: Expectation failed: analysis.objectiveValue == nil && analysis.primal == nil
+↳ column 5 > 3 under x + y ≥ 1, presolve false
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.objectiveValue == nil && analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → <not evaluated>
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) recorded a known issue with 1 argument method → .dual at SimplexCrossedBoundsTests.swift:44:17: Expectation failed: analysis.warnings.contains(where: { $0.contains("above upper bound") })
+↳ column 5 > 3 under x + y ≥ 1, presolve false: []
+↳ A2-01, B1-03: Simplex.solve answers .optimal on crossed bounds
+↳ analysis.warnings.contains(where: { $0.contains("above upper bound") }) → false
+↳   analysis.warnings → []
+━ Test aProblemWithCrossedBoundsIsInfeasible(_:) with 2 test cases passed after 0.006 seconds with 68 known issues.
+━ Suite SimplexCrossedBoundsTests passed after 0.006 seconds with 75 known issues.
+━ Test anIllConditionedEqualitySystemIsNotInfeasible() recorded a known issue at FalseInfeasibilityTests.swift:98:25: Issue recorded
+↳ k15 primal: .infeasible on a feasible, bounded LP
+↳ A2-02: instance k15 (condition 1.5e9) is answered .infeasible
+━ Test anIllConditionedEqualitySystemIsNotInfeasible() passed after 0.011 seconds with 1 known issue.
+━ Suite FalseInfeasibilityTests passed after 0.012 seconds with 3 known issues.
+✔ Test perturbingFromTheStartSolvesTheSameProblem() passed after 0.089 seconds.
+━ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) recorded a known issue with 1 argument index → 1 at RefinementBasisSwapTests.swift:100:13: Expectation failed: violation.bounds <= 1e-6 && violation.rows <= 1e-2
+↳ bounds violated by 0.0, rows by 13545714.649531212
+↳ B2-01: the pass swaps the optimal basis for the all-logical one and the run answers .optimal there
+↳ violation.bounds <= 1e-6 && violation.rows <= 1e-2 → false
+↳   violation.bounds <= 1e-6 → true
+↳   violation.rows <= 1e-2 → false
+━ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) recorded a known issue with 1 argument index → 1 at RefinementBasisSwapTests.swift:103:13: Expectation failed: abs(objective - planted.opt) <= 1e-6 * abs(planted.opt)
+↳ objective -2729088.42791963, planted optimum 106374769.60875553
+↳ B2-01: the pass swaps the optimal basis for the all-logical one and the run answers .optimal there
+↳ abs(objective - planted.opt) <= 1e-6 * abs(planted.opt) → false
+↳   abs(objective - planted.opt) → 109103858.03667516
+↳   1e-6 * abs(planted.opt) → 106.37476960875553
+━ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) recorded a known issue with 1 argument index → 0 at RefinementBasisSwapTests.swift:100:13: Expectation failed: violation.bounds <= 1e-6 && violation.rows <= 1e-2
+↳ bounds violated by 0.0, rows by 33642684.54654266
+↳ B2-01: the pass swaps the optimal basis for the all-logical one and the run answers .optimal there
+↳ violation.bounds <= 1e-6 && violation.rows <= 1e-2 → false
+↳   violation.bounds <= 1e-6 → true
+↳   violation.rows <= 1e-2 → false
+━ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) recorded a known issue with 1 argument index → 0 at RefinementBasisSwapTests.swift:103:13: Expectation failed: abs(objective - planted.opt) <= 1e-6 * abs(planted.opt)
+↳ objective 28004750.594775513, planted optimum -90497620.27499555
+↳ B2-01: the pass swaps the optimal basis for the all-logical one and the run answers .optimal there
+↳ abs(objective - planted.opt) <= 1e-6 * abs(planted.opt) → false
+↳   abs(objective - planted.opt) → 118502370.86977106
+↳   1e-6 * abs(planted.opt) → 90.49762027499554
+━ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) with 2 test cases passed after 0.618 seconds with 4 known issues.
+━ Suite RefinementBasisSwapTests passed after 0.621 seconds with 10 known issues.
+━ Test aDualDegenerateStallIsPerturbed() recorded a known issue at DualStallTests.swift:31:9: Expectation failed: analysis.status == .optimal
+↳ dense LU, equilibration: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit) after 8000 pivots
+↳ B2-03: the dual method stalls to the iteration limit; .onStall never fires
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+━ Test aDualDegenerateStallIsPerturbed() recorded a known issue at DualStallTests.swift:31:9: Expectation failed: analysis.status == .optimal
+↳ sparse QR, unscaled: .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit) after 8000 pivots
+↳ B2-03: the dual method stalls to the iteration limit; .onStall never fires
+↳ analysis.status == .optimal → false
+↳   analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+━ Test aDualDegenerateStallIsPerturbed() passed after 7.438 seconds with 2 known issues.
+━ Suite DualStallTests passed after 7.442 seconds with 2 known issues.
+━ Test run with 24 tests in 10 suites passed after 7.442 seconds with 117 known issues.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CrossedBoundsAcrossEnginesTests started.
+◇ Suite LargeIntegerBoundsTests started.
+◇ Test control_theUncrossedRowIsSolved() started.
+◇ Test anLPFileWithACrossedRowIsInfeasible() started.
+◇ Test control_branchAndBoundOnACrossedColumnIsInfeasible() started.
+◇ Test ordinaryIntegerBoundsAreUnaffected() started.
+◇ Test aStartTimeIsNotMovedBeforeItsBound() started.
+◇ Test anOptimalPointStaysInsideLargeIntegerBounds() started.
+◇ Test branchAndBoundOnACrossedRowIsInfeasible() started.
+✔ Test control_branchAndBoundOnACrossedColumnIsInfeasible() passed after 0.001 seconds.
+✔ Test control_theUncrossedRowIsSolved() passed after 0.001 seconds.
+━ Test anLPFileWithACrossedRowIsInfeasible() recorded a known issue at CrossedBoundsAcrossEnginesTests.swift:22:13: Expectation failed: automatic.status == .infeasible
+↳ Automatic: .optimal
+↳ B1-03: a crossed row read from an LP file is solved to .optimal
+↳ automatic.status == .infeasible → false
+↳   automatic.status → .optimal
+━ Test branchAndBoundOnACrossedRowIsInfeasible() recorded a known issue at CrossedBoundsAcrossEnginesTests.swift:31:13: Expectation failed: analysis.status == .infeasible
+↳ .optimal
+↳ B1-03: branch and bound answers .optimal on a crossed row
+↳ analysis.status == .infeasible → false
+↳   analysis.status → .optimal
+━ Test anLPFileWithACrossedRowIsInfeasible() recorded a known issue at CrossedBoundsAcrossEnginesTests.swift:23:13: Expectation failed: simplex.status == .infeasible
+↳ Simplex(.primal): .optimal
+↳ B1-03: a crossed row read from an LP file is solved to .optimal
+↳ simplex.status == .infeasible → false
+↳   simplex.status → .optimal
+━ Test branchAndBoundOnACrossedRowIsInfeasible() recorded a known issue at CrossedBoundsAcrossEnginesTests.swift:32:13: Expectation failed: analysis.primal == nil && analysis.objectiveValue == nil
+↳ B1-03: branch and bound answers .optimal on a crossed row
+↳ analysis.primal == nil && analysis.objectiveValue == nil → false
+↳   analysis.primal == nil → false
+↳   analysis.objectiveValue == nil → <not evaluated>
+━ Test branchAndBoundOnACrossedRowIsInfeasible() passed after 0.001 seconds with 2 known issues.
+━ Test anLPFileWithACrossedRowIsInfeasible() recorded a known issue at CrossedBoundsAcrossEnginesTests.swift:24:13: Expectation failed: simplex.warnings.contains(where: { $0.contains("row c1 has lower bound 5.0 above upper bound 3.0") })
+↳ B1-03: a crossed row read from an LP file is solved to .optimal
+↳ simplex.warnings.contains(where: { $0.contains("row c1 has lower bound 5.0 above upper bound 3.0") }) → false
+↳   simplex.warnings → []
+━ Test anLPFileWithACrossedRowIsInfeasible() passed after 0.001 seconds with 3 known issues.
+━ Suite CrossedBoundsAcrossEnginesTests passed after 0.002 seconds with 5 known issues.
+━ Test aStartTimeIsNotMovedBeforeItsBound() recorded a known issue at LargeIntegerBoundsTests.swift:64:13: Expectation failed: answers == [[1_700_000_000, 1_700_003_600], [1_700_000_000, 1_700_003_600]]
+↳ [[1699999989.0, 1700003589.0], [1699999989.0, 1700003589.0]]
+↳ B1-01: the start comes back 11 seconds before its bound
+↳ answers == [[1_700_000_000, 1_700_003_600], [1_700_000_000, 1_700_003_600]] → false
+↳   answers → [[1699999989.0, 1700003589.0], [1699999989.0, 1700003589.0]]
+↳   [[1_700_000_000, 1_700_003_600], [1_700_000_000, 1_700_003_600]] → [[1700000000.0, 1700003600.0], [1700000000.0, 1700003600.0]]
+━ Test aStartTimeIsNotMovedBeforeItsBound() passed after 0.002 seconds with 1 known issue.
+✔ Test ordinaryIntegerBoundsAreUnaffected() passed after 0.003 seconds.
+━ Test anOptimalPointStaysInsideLargeIntegerBounds() recorded a known issue at LargeIntegerBoundsTests.swift:48:13: Expectation failed: wrong.isEmpty
+↳ ["BranchAndBound, min x in [999999999.0, 1000000099.0]: optimal [999999988.0]", "Automatic, min x in [999999999.0, 1000000099.0]: optimal [999999988.0]", "BranchAndBound, max x in [999999999.0, 1000000099.0]: optimal [1000000110.0]", "Automatic, max x in [999999999.0, 1000000099.0]: optimal [1000000110.0]", "BranchAndBound, min x in [1000000000.0, 1000000100.0]: optimal [999999989.0]", "Automatic, min x in [1000000000.0, 1000000100.0]: optimal [999999989.0]", "BranchAndBound, max x in [1000000000.0, 1000000100.0]: optimal [1000000111.0]", "Automatic, max x in [1000000000.0, 1000000100.0]: optimal [1000000111.0]", "BranchAndBound, min x in [1700000000.0, 1700000100.0]: optimal [1699999989.0]", "Automatic, min x in [1700000000.0, 1700000100.0]: optimal [1699999989.0]", "BranchAndBound, max x in [1700000000.0, 1700000100.0]: optimal [1700000111.0]", "Automatic, max x in [1700000000.0, 1700000100.0]: optimal [1700000111.0]", "BranchAndBound, min x in [10000000000.0, 10000000100.0]: optimal [9999999890.0]", "Automatic, min x in [10000000000.0, 10000000100.0]: optimal [9999999890.0]", "BranchAndBound, max x in [10000000000.0, 10000000100.0]: optimal [10000000210.0]", "Automatic, max x in [10000000000.0, 10000000100.0]: optimal [10000000210.0]", "BranchAndBound, min x in [1000000000000.0, 1000000000100.0]: optimal [999999989000.0]", "Automatic, min x in [1000000000000.0, 1000000000100.0]: optimal [999999989000.0]", "BranchAndBound, max x in [1000000000000.0, 1000000000100.0]: optimal [1000000011100.0]", "Automatic, max x in [1000000000000.0, 1000000000100.0]: optimal [1000000011100.0]"]
+↳ B1-01: optimal points outside integer bounds of 1e9 and more
+↳ wrong.isEmpty → false
+↳   wrong → ["BranchAndBound, min x in [999999999.0, 1000000099.0]: optimal [999999988.0]", "Automatic, min x in [999999999.0, 1000000099.0]: optimal [999999988.0]", "BranchAndBound, max x in [999999999.0, 1000000099.0]: optimal [1000000110.0]", "Automatic, max x in [999999999.0, 1000000099.0]: optimal [1000000110.0]", "BranchAndBound, min x in [1000000000.0, 1000000100.0]: optimal [999999989.0]", "Automatic, min x in [1000000000.0, 1000000100.0]: optimal [999999989.0]", "BranchAndBound, max x in [1000000000.0, 1000000100.0]: optimal [1000000111.0]", "Automatic, max x in [1000000000.0, 1000000100.0]: optimal [1000000111.0]", "BranchAndBound, min x in [1700000000.0, 1700000100.0]: optimal [1699999989.0]", "Automatic, min x in [1700000000.0, 1700000100.0]: optimal [1699999989.0]", "BranchAndBound, max x in [1700000000.0, 1700000100.0]: optimal [1700000111.0]", "Automatic, max x in [1700000000.0, 1700000100.0]: optimal [1700000111.0]", "BranchAndBound, min x in [10000000000.0, 10000000100.0]: optimal [9999999890.0]", "Automatic, min x in [10000000000.0, 10000000100.0]: optimal [9999999890.0]", "BranchAndBound, max x in [10000000000.0, 10000000100.0]: optimal [10000000210.0]", "Automatic, max x in [10000000000.0, 10000000100.0]: optimal [10000000210.0]", "BranchAndBound, min x in [1000000000000.0, 1000000000100.0]: optimal [999999989000.0]", "Automatic, min x in [1000000000000.0, 1000000000100.0]: optimal [999999989000.0]", "BranchAndBound, max x in [1000000000000.0, 1000000000100.0]: optimal [1000000011100.0]", "Automatic, max x in [1000000000000.0, 1000000000100.0]: optimal [1000000011100.0]"]
+↳   isEmpty → false
+━ Test anOptimalPointStaysInsideLargeIntegerBounds() passed after 0.004 seconds with 1 known issue.
+━ Suite LargeIntegerBoundsTests passed after 0.004 seconds with 2 known issues.
+━ Test run with 7 tests in 2 suites passed after 0.004 seconds with 7 known issues.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite PostsolvedCrossoverBasisTests started.
+◇ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() started.
+━ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() recorded a known issue at PostsolvedCrossoverBasisTests.swift:24:13: Expectation failed: basis.status == [.atUpper, .basic, .basic, .basic, .atLower, .atUpper]
+↳ A3-07, B3-05: the crossover basis has x₀ basic with reduced cost −2.5
+↳ basis.status == [.atUpper, .basic, .basic, .basic, .atLower, .atUpper] → false
+↳   basis.status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper]
+↳   [.atUpper, .basic, .basic, .basic, .atLower, .atUpper] → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper]
+━ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() passed after 0.001 seconds with 1 known issue.
+━ Suite PostsolvedCrossoverBasisTests passed after 0.002 seconds with 1 known issue.
+━ Test run with 1 test in 1 suite passed after 0.002 seconds with 1 known issue.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "Lowering: conflicting one-variable constraints" started.
+◇ Suite "Reader values: LP" started.
+◇ Suite "MPS range rows" started.
+◇ Suite "Duals of lowered constraints" started.
+◇ Suite "MPS names" started.
+◇ Suite "maxViolation" started.
+◇ Suite "Integer bound rounding" started.
+◇ Suite "LP columns" started.
+◇ Test theLaterOfTwoContradictoryConstraintsStaysARow() started.
+◇ Test aCrossingAtRoundingLevelIsLeftToTheEngineTolerance() started.
+◇ Suite "LP range names" started.
+◇ Test consistentConstraintsAndDeclaredBoundsBehaveAsBefore() started.
+◇ Suite "Reader values: MPS" started.
+◇ Test lpRefusalsThatDoNotChange() started.
+◇ Test lpInfinitiesThatMeanNoBoundAreStillRead() started.
+◇ Test aConstraintThatContradictsTheDomainStaysARow() started.
+◇ Test tiedConstraintsReportTheMultiplierOnce() started.
+◇ Test lpFilesWithUnusableValuesAreRefused() started.
+◇ Test aConstraintThatFixesAnIntegerAtAFractionStaysARow() started.
+◇ Test constraintsThatAreNotTiedAreUnaffected() started.
+◇ Test theOwnerIsTheFirstByNameOnEitherSide() started.
+◇ Test aFractionalBoundIsRoundedInwardAtEveryMagnitude() started.
+◇ Test aColumnThatIsInNoRowAndHasNoCostIsKept() started.
+◇ Test anIntegralBoundIsLeftAlone() started.
+◇ Test smallBoundsAreRoundedAsBefore() started.
+◇ Test exactWidthsAndSmallerUpperBoundsAreUnchanged() started.
+◇ Test columnsOfEveryKindAreKept() started.
+◇ Test columnsComeBackInOrderOfFirstAppearance() started.
+◇ Test everyRangeRowKeepsItsPromise() started.
+◇ Test plainNamesAreWrittenAsTheyAre() started.
+◇ Test pairsWithoutAnExactWidthKeepTheSmallerBound() started.
+◇ Test blanksInNamesBecomeUnderscores() started.
+◇ Test aNaNIsNeverReportedAsFeasible() started.
+◇ Test namesThatAreNotAFieldAreRewritten() started.
+◇ Test aConstraintNamedWithTheEmptyStringIsExported() started.
+◇ Test finitePointsAreMeasuredAsBefore() started.
+◇ Test withoutACollisionTheTextIsUnchanged() started.
+◇ Test mpsRefusalsThatDoNotChange() started.
+◇ Test mpsFilesWithUnusableValuesAreRefused() started.
+◇ Test mpsInfinitiesThatMeanNoBoundAreStillRead() started.
+◇ Test rowNamesThatDoNotClashAreRead() started.
+◇ Test noChoiceOfNamesChangesTheProblem() started.
+◇ Test aRangeRowIsNotRenamedOntoAnotherRow() started.
+━ Test aConstraintThatContradictsTheDomainStaysARow() recorded a known issue at LoweredConflictTests.swift:23:23: Caught error: invalid model: variable x has lower bound 0.0 above upper bound -1.0
+↳ A1-04: a one-variable constraint below the domain makes compile throw
+━ Test theLaterOfTwoContradictoryConstraintsStaysARow() recorded a known issue at LoweredConflictTests.swift:49:23: Caught error: invalid model: variable x has lower bound 3.0 above upper bound 2.0
+↳ B1-08: two contradictory one-variable constraints make compile throw
+━ Test aCrossingAtRoundingLevelIsLeftToTheEngineTolerance() recorded a known issue at LoweredConflictTests.swift:82:23: Caught error: invalid model: variable x has lower bound 1.000000000001 above upper bound 1.0
+↳ A1-04: bounds crossed by rounding noise make compile throw
+━ Test tiedConstraintsReportTheMultiplierOnce() recorded a known issue at LoweredDualTests.swift:27:13: Expectation failed: 1 * ya + 2 * yb + yc == 1
+↳ // Stationarity in x, which lies strictly inside its domain [0, ∞): 1·y_a + 2·y_b + y_c = c_x.
+↳ A1-05, B1-07: every tied lowered constraint claims the whole reduced cost
+↳ 1 * ya + 2 * yb + yc == 1 → false
+↳   1 * ya + 2 * yb + yc → 2.0
+↳   1 → 1.0
+◇ Test twoRangeRowsWhoseGeneratedNamesCollide() started.
+◇ Test theReaderRefusesTwoRowsWithOneName() started.
+━ Test tiedConstraintsReportTheMultiplierOnce() recorded a known issue at LoweredDualTests.swift:28:13: Expectation failed: ya == 1 && yb == 0
+↳ A1-05, B1-07: every tied lowered constraint claims the whole reduced cost
+↳ ya == 1 && yb == 0 → false
+↳   ya == 1 → true
+↳   yb == 0 → false
+━ Test aConstraintThatFixesAnIntegerAtAFractionStaysARow() recorded a known issue at LoweredConflictTests.swift:66:23: Caught error: invalid model: integer variable count[0] is fixed at the non-integral value 1.5
+↳ B1-08: an integer fixed at a fraction by a constraint makes compile throw
+━ Test theOwnerIsTheFirstByNameOnEitherSide() recorded a known issue at LoweredDualTests.swift:61:13: Expectation failed: zeta + 4 * alpha + 0.5 * mid == 1
+↳ A1-05, B1-07: tied lowered constraints, three-way and on the upper side
+↳ zeta + 4 * alpha + 0.5 * mid == 1 → false
+↳   zeta + 4 * alpha + 0.5 * mid → 3.0
+↳   1 → 1.0
+━ Test theOwnerIsTheFirstByNameOnEitherSide() recorded a known issue at LoweredDualTests.swift:62:13: Expectation failed: alpha == 0.25 && zeta == 0 && mid == 0
+↳ A1-05, B1-07: tied lowered constraints, three-way and on the upper side
+↳ alpha == 0.25 && zeta == 0 && mid == 0 → false
+↳   alpha == 0.25 && zeta == 0 → false
+↳   mid == 0 → <not evaluated>
+━ Test theOwnerIsTheFirstByNameOnEitherSide() recorded a known issue at LoweredDualTests.swift:63:13: Expectation failed: u1 - 2 * u2 == 1
+↳ A1-05, B1-07: tied lowered constraints, three-way and on the upper side
+↳ u1 - 2 * u2 == 1 → false
+↳   u1 - 2 * u2 → 2.0
+↳   1 → 1.0
+━ Test theOwnerIsTheFirstByNameOnEitherSide() recorded a known issue at LoweredDualTests.swift:64:13: Expectation failed: u1 == 1 && u2 == 0
+↳ A1-05, B1-07: tied lowered constraints, three-way and on the upper side
+↳ u1 == 1 && u2 == 0 → false
+↳   u1 == 1 → true
+↳   u2 == 0 → false
+━ Test aColumnThatIsInNoRowAndHasNoCostIsKept() recorded a known issue at LPColumnTests.swift:50:13: Expectation failed: wrong.isEmpty
+↳ 2 columns for 3: ["b", "c"]; column a is missing; the objective line: \ Written by ZTronLPOptimizer
+  Minimize
+   obj: b + 2.0 c
+  Subject To
+   r: b + c >= 1.0
+  End
+  ; [a, b, c] reads back as ["b", "c"]; 2 columns for 3: ["b", "a"]; column c is missing; [a, b, c] reads back as ["b", "a"]
+↳ A1-08: a column with no cost, no row and default bounds is not written
+↳ wrong.isEmpty → false
+↳   wrong → ["2 columns for 3: [\"b\", \"c\"]", "column a is missing", "the objective line: \\ Written by ZTronLPOptimizer\nMinimize\n obj: b + 2.0 c\nSubject To\n r: b + c >= 1.0\nEnd\n", "[a, b, c] reads back as [\"b\", \"c\"]", "2 columns for 3: [\"b\", \"a\"]", "column c is missing", "[a, b, c] reads back as [\"b\", \"a\"]"]
+↳   isEmpty → false
+━ Test aNaNIsNeverReportedAsFeasible() recorded a known issue at MaxViolationTests.swift:39:13: Expectation failed: one.bounds == .infinity && one.rows == .infinity
+↳ A1-03, B1-10: maxViolation(at:) ignores NaN
+↳ one.bounds == .infinity && one.rows == .infinity → false
+↳   one.bounds == .infinity → false
+↳   one.rows == .infinity → <not evaluated>
+━ Test pairsWithoutAnExactWidthKeepTheSmallerBound() recorded a known issue at MPSRangeRowTests.swift:67:13: Expectation failed: wrong.isEmpty
+↳ (lo: -8.0, hi: 10.050132380851457) reads back as (lo: -8.000000000000002, hi: 10.050132380851457); (lo: -2.0, hi: 3.0000000000000004) reads back as (lo: -1.9999999999999996, hi: 3.0000000000000004); (lo: -5.33076279692319, hi: 6.077545062833609) reads back as (lo: -5.3307627969231905, hi: 6.077545062833609)
+↳ A1-06, B1-09: without an exact width the upper bound is kept and the smaller, lower bound moves
+↳ wrong.isEmpty → false
+↳   wrong → ["(lo: -8.0, hi: 10.050132380851457) reads back as (lo: -8.000000000000002, hi: 10.050132380851457)", "(lo: -2.0, hi: 3.0000000000000004) reads back as (lo: -1.9999999999999996, hi: 3.0000000000000004)", "(lo: -5.33076279692319, hi: 6.077545062833609) reads back as (lo: -5.3307627969231905, hi: 6.077545062833609)"]
+↳   isEmpty → false
+━ Test aNaNIsNeverReportedAsFeasible() recorded a known issue at MaxViolationTests.swift:41:13: Expectation failed: all.bounds == .infinity && all.rows == .infinity
+↳ A1-03, B1-10: maxViolation(at:) ignores NaN
+↳ all.bounds == .infinity && all.rows == .infinity → false
+↳   all.bounds == .infinity → false
+↳   all.rows == .infinity → <not evaluated>
+━ Test aNaNIsNeverReportedAsFeasible() recorded a known issue at MaxViolationTests.swift:43:13: Expectation failed: unseen.bounds == .infinity && unseen.rows == 0
+↳ A1-03, B1-10: maxViolation(at:) ignores NaN
+↳ unseen.bounds == .infinity && unseen.rows == 0 → false
+↳   unseen.bounds == .infinity → false
+↳   unseen.rows == 0 → <not evaluated>
+━ Test aNaNIsNeverReportedAsFeasible() recorded a known issue at MaxViolationTests.swift:45:13: Expectation failed: row.bounds == 0 && row.rows == .infinity
+↳ A1-03, B1-10: maxViolation(at:) ignores NaN
+↳ row.bounds == 0 && row.rows == .infinity → false
+↳   row.bounds == 0 → true
+↳   row.rows == .infinity → false
+━ Test aConstraintNamedWithTheEmptyStringIsExported() recorded a known issue at MPSNameTests.swift:66:13: Expectation failed: defects.isEmpty
+↳ the reader refuses the file: invalid model: line 4: a ROWS line needs a type and a name
+↳ A1-07: the MPS export of a constraint named "" does not read back
+↳ defects.isEmpty → false
+↳   defects → ["the reader refuses the file: invalid model: line 4: a ROWS line needs a type and a name"]
+↳   isEmpty → false
+━ Test aNaNIsNeverReportedAsFeasible() recorded a known issue at MaxViolationTests.swift:47:13: Expectation failed: column.bounds == .infinity && column.rows == 0
+↳ A1-03, B1-10: maxViolation(at:) ignores NaN
+↳ column.bounds == .infinity && column.rows == 0 → false
+↳   column.bounds == .infinity → false
+↳   column.rows == 0 → <not evaluated>
+━ Test aNaNIsNeverReportedAsFeasible() recorded a known issue at MaxViolationTests.swift:50:13: Expectation failed: cancelling.rows == .infinity
+↳ A1-03, B1-10: maxViolation(at:) ignores NaN
+↳ cancelling.rows == .infinity → false
+↳   cancelling.rows → 0.0
+↳   .infinity → inf
+✔ Test lpRefusalsThatDoNotChange() passed after 0.002 seconds.
+━ Test namesThatAreNotAFieldAreRewritten() recorded a known issue at MPSNameTests.swift:53:13: Expectation failed: wrong.isEmpty
+↳ case 0: the reader refuses the file: invalid model: line 4: a ROWS line needs a type and a name; case 1: the reader refuses the file: invalid model: line 7: a COLUMNS line needs a column and one or two (row, value) pairs; case 2: the reader refuses the file: invalid model: line 4: a ROWS line needs a type and a name; case 3: the reader refuses the file: invalid model: line 5: a ROWS line needs a type and a name; case 4: the reader refuses the file: invalid model: line 5: unknown section 'b'; case 5: the reader refuses the file: invalid model: line 5: unknown section 'b'; case 6: the reader refuses the file: invalid model: line 7: a COLUMNS line needs a column and one or two (row, value) pairs
+↳ A1-07: an empty name stays empty and a line break stays in the name
+↳ wrong.isEmpty → false
+↳   wrong → ["case 0: the reader refuses the file: invalid model: line 4: a ROWS line needs a type and a name", "case 1: the reader refuses the file: invalid model: line 7: a COLUMNS line needs a column and one or two (row, value) pairs", "case 2: the reader refuses the file: invalid model: line 4: a ROWS line needs a type and a name", "case 3: the reader refuses the file: invalid model: line 5: a ROWS line needs a type and a name", "case 4: the reader refuses the file: invalid model: line 5: unknown section \'b\'", "case 5: the reader refuses the file: invalid model: line 5: unknown section \'b\'", "case 6: the reader refuses the file: invalid model: line 7: a COLUMNS line needs a column and one or two (row, value) pairs"]
+↳   isEmpty → false
+✔ Test consistentConstraintsAndDeclaredBoundsBehaveAsBefore() passed after 0.002 seconds.
+━ Test lpFilesWithUnusableValuesAreRefused() recorded a known issue at ReaderValueTests.swift:154:13: Expectation failed: wrong.isEmpty
+↳ an infinite coefficient: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  a coefficient that overflows: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  terms of one variable that sum to inf: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  inf x - inf x: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  an infinite objective coefficient: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [inf, 1.0], c0 0.0
+  an objective coefficient that overflows: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, inf], c0 0.0
+  an infinite objective constant: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 inf
+  an objective constant inf - inf: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 nan
+  a right-hand side inf - inf: accepted with rows [[-inf], [nan]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  a left side inf - inf of a double-sided row: accepted with rows [[-inf], [3.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  a right side inf - inf of a double-sided row: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  row >= inf: accepted with rows [[inf], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  row >= 1e400: accepted with rows [[inf], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  row = inf: accepted with rows [[inf], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  row = -inf: accepted with rows [[-inf], [-inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  row <= -inf: accepted with rows [[-inf], [-inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  inf <= row <= 3: accepted with rows [[inf], [3.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  x >= inf: accepted with rows [[1.0], [inf]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  x >= 1e400: accepted with rows [[1.0], [inf]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  y = 1e400: accepted with rows [[1.0], [inf]], columns [[0.0, inf], [inf, inf]], c [1.0, 1.0], c0 0.0
+  x = -inf: accepted with rows [[1.0], [inf]], columns [[-inf, 0.0], [-inf, inf]], c [1.0, 1.0], c0 0.0
+  inf <= x <= inf: accepted with rows [[1.0], [inf]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+↳ A1-01, B1-04: the LP reader accepts NaN and wrong-side infinities
+↳ wrong.isEmpty → false
+↳   wrong → ["an infinite coefficient: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "a coefficient that overflows: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "terms of one variable that sum to inf: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "inf x - inf x: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "an infinite objective coefficient: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [inf, 1.0], c0 0.0", "an objective coefficient that overflows: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, inf], c0 0.0", "an infinite objective constant: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 inf", "an objective constant inf - inf: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 nan", "a right-hand side inf - inf: accepted with rows [[-inf], [nan]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "a left side inf - inf of a double-sided row: accepted with rows [[-inf], [3.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "a right side inf - inf of a double-sided row: accepted with rows [[1.0], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "row >= inf: accepted with rows [[inf], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "row >= 1e400: accepted with rows [[inf], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "row = inf: accepted with rows [[inf], [inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "row = -inf: accepted with rows [[-inf], [-inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "row <= -inf: accepted with rows [[-inf], [-inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "inf <= row <= 3: accepted with rows [[inf], [3.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "x >= inf: accepted with rows [[1.0], [inf]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "x >= 1e400: accepted with rows [[1.0], [inf]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "y = 1e400: accepted with rows [[1.0], [inf]], columns [[0.0, inf], [inf, inf]], c [1.0, 1.0], c0 0.0", "x = -inf: accepted with rows [[1.0], [inf]], columns [[-inf, 0.0], [-inf, inf]], c [1.0, 1.0], c0 0.0", "inf <= x <= inf: accepted with rows [[1.0], [inf]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0"]
+↳   isEmpty → false
+━ Test aRangeRowIsNotRenamedOntoAnotherRow() recorded a known issue at LPRangeNameTests.swift:93:13: Expectation failed: defects.isEmpty
+↳ the rows are ["a_", "a_"]
+↳ A1-10: the range row a is renamed a_, the name of the next row
+↳ defects.isEmpty → false
+↳   defects → ["the rows are [\"a_\", \"a_\"]"]
+↳   isEmpty → false
+✔ Test constraintsThatAreNotTiedAreUnaffected() passed after 0.003 seconds.
+✔ Test lpInfinitiesThatMeanNoBoundAreStillRead() passed after 0.003 seconds.
+━ Test aConstraintThatContradictsTheDomainStaysARow() passed after 0.003 seconds with 1 known issue.
+━ Test theLaterOfTwoContradictoryConstraintsStaysARow() passed after 0.003 seconds with 1 known issue.
+━ Test aCrossingAtRoundingLevelIsLeftToTheEngineTolerance() passed after 0.003 seconds with 1 known issue.
+━ Test theReaderRefusesTwoRowsWithOneName() recorded a known issue at LPRangeNameTests.swift:188:13: Expectation failed: accepted.isEmpty
+↳ ["c1, line 5: nil", "r, line 7: nil", "r, line 8: nil"]
+↳ A1-10: the LP reader accepts two rows with the same name
+↳ accepted.isEmpty → false
+↳   accepted → ["c1, line 5: nil", "r, line 7: nil", "r, line 8: nil"]
+↳   isEmpty → false
+━ Test tiedConstraintsReportTheMultiplierOnce() passed after 0.003 seconds with 2 known issues.
+━ Test aConstraintThatFixesAnIntegerAtAFractionStaysARow() passed after 0.003 seconds with 1 known issue.
+━ Test theOwnerIsTheFirstByNameOnEitherSide() passed after 0.003 seconds with 4 known issues.
+✔ Test exactWidthsAndSmallerUpperBoundsAreUnchanged() passed after 0.003 seconds.
+✔ Test columnsComeBackInOrderOfFirstAppearance() passed after 0.003 seconds.
+━ Test aColumnThatIsInNoRowAndHasNoCostIsKept() passed after 0.003 seconds with 1 known issue.
+✔ Test smallBoundsAreRoundedAsBefore() passed after 0.003 seconds.
+✔ Test plainNamesAreWrittenAsTheyAre() passed after 0.003 seconds.
+✔ Test blanksInNamesBecomeUnderscores() passed after 0.003 seconds.
+━ Test pairsWithoutAnExactWidthKeepTheSmallerBound() passed after 0.003 seconds with 1 known issue.
+━ Test aConstraintNamedWithTheEmptyStringIsExported() passed after 0.003 seconds with 1 known issue.
+✔ Test finitePointsAreMeasuredAsBefore() passed after 0.003 seconds.
+━ Test aNaNIsNeverReportedAsFeasible() passed after 0.003 seconds with 6 known issues.
+✔ Test withoutACollisionTheTextIsUnchanged() passed after 0.003 seconds.
+━ Test namesThatAreNotAFieldAreRewritten() passed after 0.003 seconds with 1 known issue.
+✔ Test mpsRefusalsThatDoNotChange() passed after 0.003 seconds.
+━ Test lpFilesWithUnusableValuesAreRefused() passed after 0.003 seconds with 1 known issue.
+✔ Test mpsInfinitiesThatMeanNoBoundAreStillRead() passed after 0.003 seconds.
+━ Test aRangeRowIsNotRenamedOntoAnotherRow() passed after 0.003 seconds with 1 known issue.
+✔ Test rowNamesThatDoNotClashAreRead() passed after 0.003 seconds.
+━ Test theReaderRefusesTwoRowsWithOneName() passed after 0.003 seconds with 1 known issue.
+━ Suite "Lowering: conflicting one-variable constraints" passed after 0.004 seconds with 4 known issues.
+━ Suite "Duals of lowered constraints" passed after 0.004 seconds with 6 known issues.
+━ Suite "MPS names" passed after 0.004 seconds with 2 known issues.
+━ Suite "maxViolation" passed after 0.004 seconds with 6 known issues.
+━ Suite "Reader values: LP" passed after 0.004 seconds with 1 known issue.
+━ Test mpsFilesWithUnusableValuesAreRefused() recorded a known issue at ReaderValueTests.swift:88:13: Expectation failed: wrong.isEmpty
+↳ RHS nan: accepted with rows [[-inf, 0.0, 0.0], [nan, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  RHS nan on the objective row: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 nan
+  RANGES nan: accepted with rows [[nan, 0.0, 0.0], [5.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  RHS inf on the objective row: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 -inf
+  RHS -1e400 on the objective row: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 inf
+  RHS -inf on an L row: accepted with rows [[-inf, 0.0, 0.0], [-inf, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  RHS -1e400 on an L row: accepted with rows [[-inf, 0.0, 0.0], [-inf, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  RHS inf on a G row: accepted with rows [[-inf, inf, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  RHS 1e400 on a G row: accepted with rows [[-inf, inf, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  RHS inf on an E row: accepted with rows [[-inf, 0.0, inf], [0.0, inf, inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  RHS -inf on an E row: accepted with rows [[-inf, 0.0, -inf], [0.0, inf, -inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  RHS inf and RANGES inf on an L row: accepted with rows [[nan, 0.0, 0.0], [inf, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  RHS inf and RANGES 2 on an L row: accepted with rows [[inf, 0.0, 0.0], [inf, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  UP -inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[-inf, 0.0], [-inf, inf]], c [1.0, 1.0], c0 0.0
+  UP -1e400: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[-inf, 0.0], [-inf, inf]], c [1.0, 1.0], c0 0.0
+  LO inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  LO 1e400: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, inf], [inf, inf]], c [1.0, 1.0], c0 0.0
+  FX inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  FX -inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[-inf, 0.0], [-inf, inf]], c [1.0, 1.0], c0 0.0
+  LI inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  entries of one position that sum to inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0
+  objective entries that sum to inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, inf], c0 0.0
+↳ A1-01, B1-04: the MPS reader accepts NaN and wrong-side infinities
+↳ wrong.isEmpty → false
+↳   wrong → ["RHS nan: accepted with rows [[-inf, 0.0, 0.0], [nan, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "RHS nan on the objective row: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 nan", "RANGES nan: accepted with rows [[nan, 0.0, 0.0], [5.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "RHS inf on the objective row: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 -inf", "RHS -1e400 on the objective row: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 inf", "RHS -inf on an L row: accepted with rows [[-inf, 0.0, 0.0], [-inf, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "RHS -1e400 on an L row: accepted with rows [[-inf, 0.0, 0.0], [-inf, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "RHS inf on a G row: accepted with rows [[-inf, inf, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "RHS 1e400 on a G row: accepted with rows [[-inf, inf, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "RHS inf on an E row: accepted with rows [[-inf, 0.0, inf], [0.0, inf, inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "RHS -inf on an E row: accepted with rows [[-inf, 0.0, -inf], [0.0, inf, -inf]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "RHS inf and RANGES inf on an L row: accepted with rows [[nan, 0.0, 0.0], [inf, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "RHS inf and RANGES 2 on an L row: accepted with rows [[inf, 0.0, 0.0], [inf, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "UP -inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[-inf, 0.0], [-inf, inf]], c [1.0, 1.0], c0 0.0", "UP -1e400: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[-inf, 0.0], [-inf, inf]], c [1.0, 1.0], c0 0.0", "LO inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "LO 1e400: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, inf], [inf, inf]], c [1.0, 1.0], c0 0.0", "FX inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "FX -inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[-inf, 0.0], [-inf, inf]], c [1.0, 1.0], c0 0.0", "LI inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[inf, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "entries of one position that sum to inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, 1.0], c0 0.0", "objective entries that sum to inf: accepted with rows [[-inf, 0.0, 0.0], [0.0, inf, 0.0]], columns [[0.0, 0.0], [inf, inf]], c [1.0, inf], c0 0.0"]
+↳   isEmpty → false
+━ Test mpsFilesWithUnusableValuesAreRefused() passed after 0.003 seconds with 1 known issue.
+━ Suite "Reader values: MPS" passed after 0.004 seconds with 1 known issue.
+━ Test twoRangeRowsWhoseGeneratedNamesCollide() recorded a known issue at LPRangeNameTests.swift:82:13: Expectation failed: defects.isEmpty
+↳ the rows are ["a_", "a_"]; 4 columns for 3 columns and 2 range rows; the range of row 0 is [3.0, 4.0]; row 1 shares its range column; the optimum is not a point of the file: violation (bounds: 2.0, rows: 2.0), objective 4.0; the columns are ["x", "y", "Rga", "Rga_"]
+↳ B1-05: both rows are written as a_ and share the range column Rga_
+↳ defects.isEmpty → false
+↳   defects → ["the rows are [\"a_\", \"a_\"]", "4 columns for 3 columns and 2 range rows", "the range of row 0 is [3.0, 4.0]", "row 1 shares its range column", "the optimum is not a point of the file: violation (bounds: 2.0, rows: 2.0), objective 4.0", "the columns are [\"x\", \"y\", \"Rga\", \"Rga_\"]"]
+↳   isEmpty → false
+━ Test twoRangeRowsWhoseGeneratedNamesCollide() passed after 0.003 seconds with 1 known issue.
+━ Test anIntegralBoundIsLeftAlone() recorded a known issue at IntegerBoundRoundingTests.swift:47:13: Expectation failed: wrong.isEmpty
+↳ ["boundsOnly [999999999.0, 1000000099.0]: [999999988.0, 1000000110.0], expected [999999999.0, 1000000099.0]", "full [999999999.0, 1000000099.0]: [999999988.0, 1000000110.0], expected [999999999.0, 1000000099.0]", "boundsOnly [-999999999.0, -999999899.0]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999899.0]", "full [-999999999.0, -999999899.0]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999899.0]", "boundsOnly [1000000000.0, 1000000100.0]: [999999989.0, 1000000111.0], expected [1000000000.0, 1000000100.0]", "full [1000000000.0, 1000000100.0]: [999999989.0, 1000000111.0], expected [1000000000.0, 1000000100.0]", "boundsOnly [-1000000000.0, -999999900.0]: [-1000000011.0, -999999900.0], expected [-1000000000.0, -999999900.0]", "full [-1000000000.0, -999999900.0]: [-1000000011.0, -999999900.0], expected [-1000000000.0, -999999900.0]", "boundsOnly [1700000000.0, 1700000100.0]: [1699999989.0, 1700000111.0], expected [1700000000.0, 1700000100.0]", "full [1700000000.0, 1700000100.0]: [1699999989.0, 1700000111.0], expected [1700000000.0, 1700000100.0]", "boundsOnly [-1700000000.0, -1699999900.0]: [-1700000011.0, -1699999889.0], expected [-1700000000.0, -1699999900.0]", "full [-1700000000.0, -1699999900.0]: [-1700000011.0, -1699999889.0], expected [-1700000000.0, -1699999900.0]", "boundsOnly [2000000000.0, 2000000100.0]: [1999999978.0, 2000000122.0], expected [2000000000.0, 2000000100.0]", "full [2000000000.0, 2000000100.0]: [1999999978.0, 2000000122.0], expected [2000000000.0, 2000000100.0]", "boundsOnly [-2000000000.0, -1999999900.0]: [-2000000022.0, -1999999879.0], expected [-2000000000.0, -1999999900.0]", "full [-2000000000.0, -1999999900.0]: [-2000000022.0, -1999999879.0], expected [-2000000000.0, -1999999900.0]", "boundsOnly [2147483648.0, 2147483748.0]: [2147483626.0, 2147483770.0], expected [2147483648.0, 2147483748.0]", "full [2147483648.0, 2147483748.0]: [2147483626.0, 2147483770.0], expected [2147483648.0, 2147483748.0]", "boundsOnly [-2147483648.0, -2147483548.0]: [-2147483670.0, -2147483526.0], expected [-2147483648.0, -2147483548.0]", "full [-2147483648.0, -2147483548.0]: [-2147483670.0, -2147483526.0], expected [-2147483648.0, -2147483548.0]", "boundsOnly [10000000000.0, 10000000100.0]: [9999999890.0, 10000000210.0], expected [10000000000.0, 10000000100.0]", "full [10000000000.0, 10000000100.0]: [9999999890.0, 10000000210.0], expected [10000000000.0, 10000000100.0]", "boundsOnly [-10000000000.0, -9999999900.0]: [-10000000110.0, -9999999790.0], expected [-10000000000.0, -9999999900.0]", "full [-10000000000.0, -9999999900.0]: [-10000000110.0, -9999999790.0], expected [-10000000000.0, -9999999900.0]", "boundsOnly [1000000000000.0, 1000000000100.0]: [999999989000.0, 1000000011100.0], expected [1000000000000.0, 1000000000100.0]", "full [1000000000000.0, 1000000000100.0]: [999999989000.0, 1000000011100.0], expected [1000000000000.0, 1000000000100.0]", "boundsOnly [-1000000000000.0, -999999999900.0]: [-1000000011000.0, -999999988900.0], expected [-1000000000000.0, -999999999900.0]", "full [-1000000000000.0, -999999999900.0]: [-1000000011000.0, -999999988900.0], expected [-1000000000000.0, -999999999900.0]", "boundsOnly [1000000000000000.0, 1000000000000100.0]: [999999989000000.0, 1000000011000100.0], expected [1000000000000000.0, 1000000000000100.0]", "full [1000000000000000.0, 1000000000000100.0]: [999999989000000.0, 1000000011000100.0], expected [1000000000000000.0, 1000000000000100.0]", "boundsOnly [-1000000000000000.0, -999999999999900.0]: [-1000000011000000.0, -999999988999900.0], expected [-1000000000000000.0, -999999999999900.0]", "full [-1000000000000000.0, -999999999999900.0]: [-1000000011000000.0, -999999988999900.0], expected [-1000000000000000.0, -999999999999900.0]", "boundsOnly [4503599627370496.0, 4503599627370596.0]: [4503599577830907.0, 4503599676910196.0], expected [4503599627370496.0, 4503599627370596.0]", "full [4503599627370496.0, 4503599627370596.0]: [4503599577830907.0, 4503599676910196.0], expected [4503599627370496.0, 4503599627370596.0]", "boundsOnly [-4503599627370496.0, -4503599627370396.0]: [-4503599676910096.0, -4503599577830807.0], expected [-4503599627370496.0, -4503599627370396.0]", "full [-4503599627370496.0, -4503599627370396.0]: [-4503599676910096.0, -4503599577830807.0], expected [-4503599627370496.0, -4503599627370396.0]"]
+↳ B1-01: presolve moves an integral bound of 1e9 or more outward on every pass
+↳ wrong.isEmpty → false
+↳   wrong → ["boundsOnly [999999999.0, 1000000099.0]: [999999988.0, 1000000110.0], expected [999999999.0, 1000000099.0]", "full [999999999.0, 1000000099.0]: [999999988.0, 1000000110.0], expected [999999999.0, 1000000099.0]", "boundsOnly [-999999999.0, -999999899.0]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999899.0]", "full [-999999999.0, -999999899.0]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999899.0]", "boundsOnly [1000000000.0, 1000000100.0]: [999999989.0, 1000000111.0], expected [1000000000.0, 1000000100.0]", "full [1000000000.0, 1000000100.0]: [999999989.0, 1000000111.0], expected [1000000000.0, 1000000100.0]", "boundsOnly [-1000000000.0, -999999900.0]: [-1000000011.0, -999999900.0], expected [-1000000000.0, -999999900.0]", "full [-1000000000.0, -999999900.0]: [-1000000011.0, -999999900.0], expected [-1000000000.0, -999999900.0]", "boundsOnly [1700000000.0, 1700000100.0]: [1699999989.0, 1700000111.0], expected [1700000000.0, 1700000100.0]", "full [1700000000.0, 1700000100.0]: [1699999989.0, 1700000111.0], expected [1700000000.0, 1700000100.0]", "boundsOnly [-1700000000.0, -1699999900.0]: [-1700000011.0, -1699999889.0], expected [-1700000000.0, -1699999900.0]", "full [-1700000000.0, -1699999900.0]: [-1700000011.0, -1699999889.0], expected [-1700000000.0, -1699999900.0]", "boundsOnly [2000000000.0, 2000000100.0]: [1999999978.0, 2000000122.0], expected [2000000000.0, 2000000100.0]", "full [2000000000.0, 2000000100.0]: [1999999978.0, 2000000122.0], expected [2000000000.0, 2000000100.0]", "boundsOnly [-2000000000.0, -1999999900.0]: [-2000000022.0, -1999999879.0], expected [-2000000000.0, -1999999900.0]", "full [-2000000000.0, -1999999900.0]: [-2000000022.0, -1999999879.0], expected [-2000000000.0, -1999999900.0]", "boundsOnly [2147483648.0, 2147483748.0]: [2147483626.0, 2147483770.0], expected [2147483648.0, 2147483748.0]", "full [2147483648.0, 2147483748.0]: [2147483626.0, 2147483770.0], expected [2147483648.0, 2147483748.0]", "boundsOnly [-2147483648.0, -2147483548.0]: [-2147483670.0, -2147483526.0], expected [-2147483648.0, -2147483548.0]", "full [-2147483648.0, -2147483548.0]: [-2147483670.0, -2147483526.0], expected [-2147483648.0, -2147483548.0]", "boundsOnly [10000000000.0, 10000000100.0]: [9999999890.0, 10000000210.0], expected [10000000000.0, 10000000100.0]", "full [10000000000.0, 10000000100.0]: [9999999890.0, 10000000210.0], expected [10000000000.0, 10000000100.0]", "boundsOnly [-10000000000.0, -9999999900.0]: [-10000000110.0, -9999999790.0], expected [-10000000000.0, -9999999900.0]", "full [-10000000000.0, -9999999900.0]: [-10000000110.0, -9999999790.0], expected [-10000000000.0, -9999999900.0]", "boundsOnly [1000000000000.0, 1000000000100.0]: [999999989000.0, 1000000011100.0], expected [1000000000000.0, 1000000000100.0]", "full [1000000000000.0, 1000000000100.0]: [999999989000.0, 1000000011100.0], expected [1000000000000.0, 1000000000100.0]", "boundsOnly [-1000000000000.0, -999999999900.0]: [-1000000011000.0, -999999988900.0], expected [-1000000000000.0, -999999999900.0]", "full [-1000000000000.0, -999999999900.0]: [-1000000011000.0, -999999988900.0], expected [-1000000000000.0, -999999999900.0]", "boundsOnly [1000000000000000.0, 1000000000000100.0]: [999999989000000.0, 1000000011000100.0], expected [1000000000000000.0, 1000000000000100.0]", "full [1000000000000000.0, 1000000000000100.0]: [999999989000000.0, 1000000011000100.0], expected [1000000000000000.0, 1000000000000100.0]", "boundsOnly [-1000000000000000.0, -999999999999900.0]: [-1000000011000000.0, -999999988999900.0], expected [-1000000000000000.0, -999999999999900.0]", "full [-1000000000000000.0, -999999999999900.0]: [-1000000011000000.0, -999999988999900.0], expected [-1000000000000000.0, -999999999999900.0]", "boundsOnly [4503599627370496.0, 4503599627370596.0]: [4503599577830907.0, 4503599676910196.0], expected [4503599627370496.0, 4503599627370596.0]", "full [4503599627370496.0, 4503599627370596.0]: [4503599577830907.0, 4503599676910196.0], expected [4503599627370496.0, 4503599627370596.0]", "boundsOnly [-4503599627370496.0, -4503599627370396.0]: [-4503599676910096.0, -4503599577830807.0], expected [-4503599627370496.0, -4503599627370396.0]", "full [-4503599627370496.0, -4503599627370396.0]: [-4503599676910096.0, -4503599577830807.0], expected [-4503599627370496.0, -4503599627370396.0]"]
+↳   isEmpty → false
+━ Test anIntegralBoundIsLeftAlone() passed after 0.005 seconds with 1 known issue.
+━ Test aFractionalBoundIsRoundedInwardAtEveryMagnitude() recorded a known issue at IntegerBoundRoundingTests.swift:67:13: Expectation failed: wrong.isEmpty
+↳ ["boundsOnly [500000000.25, 500000100.25]: [500000000.0, 500000100.0], expected [500000001.0, 500000100.0]", "full [500000000.25, 500000100.25]: [500000000.0, 500000100.0], expected [500000001.0, 500000100.0]", "boundsOnly [500000000.5, 500000100.5]: [500000000.0, 500000101.0], expected [500000001.0, 500000100.0]", "full [500000000.5, 500000100.5]: [500000000.0, 500000101.0], expected [500000001.0, 500000100.0]", "boundsOnly [500000000.75, 500000100.75]: [500000001.0, 500000101.0], expected [500000001.0, 500000100.0]", "full [500000000.75, 500000100.75]: [500000001.0, 500000101.0], expected [500000001.0, 500000100.0]", "boundsOnly [-499999999.75, -499999899.75]: [-500000000.0, -499999900.0], expected [-499999999.0, -499999900.0]", "full [-499999999.75, -499999899.75]: [-500000000.0, -499999900.0], expected [-499999999.0, -499999900.0]", "boundsOnly [-499999999.5, -499999899.5]: [-500000000.0, -499999900.0], expected [-499999999.0, -499999900.0]", "full [-499999999.5, -499999899.5]: [-500000000.0, -499999900.0], expected [-499999999.0, -499999900.0]", "boundsOnly [-499999999.25, -499999899.25]: [-499999999.0, -499999899.0], expected [-499999999.0, -499999900.0]", "full [-499999999.25, -499999899.25]: [-499999999.0, -499999899.0], expected [-499999999.0, -499999900.0]", "boundsOnly [1000000000.25, 1000000100.25]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "full [1000000000.25, 1000000100.25]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "boundsOnly [1000000000.5, 1000000100.5]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "full [1000000000.5, 1000000100.5]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "boundsOnly [1000000000.75, 1000000100.75]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "full [1000000000.75, 1000000100.75]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "boundsOnly [-999999999.75, -999999899.75]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "full [-999999999.75, -999999899.75]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "boundsOnly [-999999999.5, -999999899.5]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "full [-999999999.5, -999999899.5]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "boundsOnly [-999999999.25, -999999899.25]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "full [-999999999.25, -999999899.25]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "boundsOnly [1700000000.25, 1700000100.25]: [1699999989.0, 1700000111.0], expected [1700000001.0, 1700000100.0]", "full [1700000000.25, 1700000100.25]: [1699999989.0, 1700000111.0], expected [1700000001.0, 1700000100.0]", "boundsOnly [1700000000.5, 1700000100.5]: [1699999989.0, 1700000112.0], expected [1700000001.0, 1700000100.0]", "full [1700000000.5, 1700000100.5]: [1699999989.0, 1700000112.0], expected [1700000001.0, 1700000100.0]", "boundsOnly [1700000000.75, 1700000100.75]: [1699999990.0, 1700000112.0], expected [1700000001.0, 1700000100.0]", "full [1700000000.75, 1700000100.75]: [1699999990.0, 1700000112.0], expected [1700000001.0, 1700000100.0]", "boundsOnly [-1699999999.75, -1699999899.75]: [-1700000011.0, -1699999889.0], expected [-1699999999.0, -1699999900.0]", "full [-1699999999.75, -1699999899.75]: [-1700000011.0, -1699999889.0], expected [-1699999999.0, -1699999900.0]", "boundsOnly [-1699999999.5, -1699999899.5]: [-1700000011.0, -1699999888.0], expected [-1699999999.0, -1699999900.0]", "full [-1699999999.5, -1699999899.5]: [-1700000011.0, -1699999888.0], expected [-1699999999.0, -1699999900.0]", "boundsOnly [-1699999999.25, -1699999899.25]: [-1700000010.0, -1699999888.0], expected [-1699999999.0, -1699999900.0]", "full [-1699999999.25, -1699999899.25]: [-1700000010.0, -1699999888.0], expected [-1699999999.0, -1699999900.0]", "boundsOnly [10000000000.25, 10000000100.25]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "full [10000000000.25, 10000000100.25]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "boundsOnly [10000000000.5, 10000000100.5]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "full [10000000000.5, 10000000100.5]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "boundsOnly [10000000000.75, 10000000100.75]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "full [10000000000.75, 10000000100.75]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "boundsOnly [-9999999999.75, -9999999899.75]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "full [-9999999999.75, -9999999899.75]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "boundsOnly [-9999999999.5, -9999999899.5]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "full [-9999999999.5, -9999999899.5]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "boundsOnly [-9999999999.25, -9999999899.25]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "full [-9999999999.25, -9999999899.25]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "boundsOnly [1000000000000.25, 1000000000100.25]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "full [1000000000000.25, 1000000000100.25]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "boundsOnly [1000000000000.5, 1000000000100.5]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "full [1000000000000.5, 1000000000100.5]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "boundsOnly [1000000000000.75, 1000000000100.75]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "full [1000000000000.75, 1000000000100.75]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "boundsOnly [-999999999999.75, -999999999899.75]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "full [-999999999999.75, -999999999899.75]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "boundsOnly [-999999999999.5, -999999999899.5]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "full [-999999999999.5, -999999999899.5]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "boundsOnly [-999999999999.25, -999999999899.25]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "full [-999999999999.25, -999999999899.25]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "boundsOnly [1000000.0001, 1000099.9999]: [1000000.0, 1000100.0], expected [1000001.0, 1000099.0]", "full [1000000.0001, 1000099.9999]: [1000000.0, 1000100.0], expected [1000001.0, 1000099.0]"]
+↳ B1-01: presolve rounds a fractional bound outward when 1e-9 of it is not small
+↳ wrong.isEmpty → false
+↳   wrong → ["boundsOnly [500000000.25, 500000100.25]: [500000000.0, 500000100.0], expected [500000001.0, 500000100.0]", "full [500000000.25, 500000100.25]: [500000000.0, 500000100.0], expected [500000001.0, 500000100.0]", "boundsOnly [500000000.5, 500000100.5]: [500000000.0, 500000101.0], expected [500000001.0, 500000100.0]", "full [500000000.5, 500000100.5]: [500000000.0, 500000101.0], expected [500000001.0, 500000100.0]", "boundsOnly [500000000.75, 500000100.75]: [500000001.0, 500000101.0], expected [500000001.0, 500000100.0]", "full [500000000.75, 500000100.75]: [500000001.0, 500000101.0], expected [500000001.0, 500000100.0]", "boundsOnly [-499999999.75, -499999899.75]: [-500000000.0, -499999900.0], expected [-499999999.0, -499999900.0]", "full [-499999999.75, -499999899.75]: [-500000000.0, -499999900.0], expected [-499999999.0, -499999900.0]", "boundsOnly [-499999999.5, -499999899.5]: [-500000000.0, -499999900.0], expected [-499999999.0, -499999900.0]", "full [-499999999.5, -499999899.5]: [-500000000.0, -499999900.0], expected [-499999999.0, -499999900.0]", "boundsOnly [-499999999.25, -499999899.25]: [-499999999.0, -499999899.0], expected [-499999999.0, -499999900.0]", "full [-499999999.25, -499999899.25]: [-499999999.0, -499999899.0], expected [-499999999.0, -499999900.0]", "boundsOnly [1000000000.25, 1000000100.25]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "full [1000000000.25, 1000000100.25]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "boundsOnly [1000000000.5, 1000000100.5]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "full [1000000000.5, 1000000100.5]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "boundsOnly [1000000000.75, 1000000100.75]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "full [1000000000.75, 1000000100.75]: [999999990.0, 1000000111.0], expected [1000000001.0, 1000000100.0]", "boundsOnly [-999999999.75, -999999899.75]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "full [-999999999.75, -999999899.75]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "boundsOnly [-999999999.5, -999999899.5]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "full [-999999999.5, -999999899.5]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "boundsOnly [-999999999.25, -999999899.25]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "full [-999999999.25, -999999899.25]: [-1000000010.0, -999999899.0], expected [-999999999.0, -999999900.0]", "boundsOnly [1700000000.25, 1700000100.25]: [1699999989.0, 1700000111.0], expected [1700000001.0, 1700000100.0]", "full [1700000000.25, 1700000100.25]: [1699999989.0, 1700000111.0], expected [1700000001.0, 1700000100.0]", "boundsOnly [1700000000.5, 1700000100.5]: [1699999989.0, 1700000112.0], expected [1700000001.0, 1700000100.0]", "full [1700000000.5, 1700000100.5]: [1699999989.0, 1700000112.0], expected [1700000001.0, 1700000100.0]", "boundsOnly [1700000000.75, 1700000100.75]: [1699999990.0, 1700000112.0], expected [1700000001.0, 1700000100.0]", "full [1700000000.75, 1700000100.75]: [1699999990.0, 1700000112.0], expected [1700000001.0, 1700000100.0]", "boundsOnly [-1699999999.75, -1699999899.75]: [-1700000011.0, -1699999889.0], expected [-1699999999.0, -1699999900.0]", "full [-1699999999.75, -1699999899.75]: [-1700000011.0, -1699999889.0], expected [-1699999999.0, -1699999900.0]", "boundsOnly [-1699999999.5, -1699999899.5]: [-1700000011.0, -1699999888.0], expected [-1699999999.0, -1699999900.0]", "full [-1699999999.5, -1699999899.5]: [-1700000011.0, -1699999888.0], expected [-1699999999.0, -1699999900.0]", "boundsOnly [-1699999999.25, -1699999899.25]: [-1700000010.0, -1699999888.0], expected [-1699999999.0, -1699999900.0]", "full [-1699999999.25, -1699999899.25]: [-1700000010.0, -1699999888.0], expected [-1699999999.0, -1699999900.0]", "boundsOnly [10000000000.25, 10000000100.25]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "full [10000000000.25, 10000000100.25]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "boundsOnly [10000000000.5, 10000000100.5]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "full [10000000000.5, 10000000100.5]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "boundsOnly [10000000000.75, 10000000100.75]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "full [10000000000.75, 10000000100.75]: [9999999891.0, 10000000210.0], expected [10000000001.0, 10000000100.0]", "boundsOnly [-9999999999.75, -9999999899.75]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "full [-9999999999.75, -9999999899.75]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "boundsOnly [-9999999999.5, -9999999899.5]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "full [-9999999999.5, -9999999899.5]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "boundsOnly [-9999999999.25, -9999999899.25]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "full [-9999999999.25, -9999999899.25]: [-10000000109.0, -9999999790.0], expected [-9999999999.0, -9999999900.0]", "boundsOnly [1000000000000.25, 1000000000100.25]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "full [1000000000000.25, 1000000000100.25]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "boundsOnly [1000000000000.5, 1000000000100.5]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "full [1000000000000.5, 1000000000100.5]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "boundsOnly [1000000000000.75, 1000000000100.75]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "full [1000000000000.75, 1000000000100.75]: [999999989001.0, 1000000011100.0], expected [1000000000001.0, 1000000000100.0]", "boundsOnly [-999999999999.75, -999999999899.75]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "full [-999999999999.75, -999999999899.75]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "boundsOnly [-999999999999.5, -999999999899.5]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "full [-999999999999.5, -999999999899.5]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "boundsOnly [-999999999999.25, -999999999899.25]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "full [-999999999999.25, -999999999899.25]: [-1000000010999.0, -999999988900.0], expected [-999999999999.0, -999999999900.0]", "boundsOnly [1000000.0001, 1000099.9999]: [1000000.0, 1000100.0], expected [1000001.0, 1000099.0]", "full [1000000.0001, 1000099.9999]: [1000000.0, 1000100.0], expected [1000001.0, 1000099.0]"]
+↳   isEmpty → false
+━ Test aFractionalBoundIsRoundedInwardAtEveryMagnitude() passed after 0.006 seconds with 1 known issue.
+━ Suite "Integer bound rounding" passed after 0.006 seconds with 2 known issues.
+━ Test columnsOfEveryKindAreKept() recorded a known issue at LPColumnTests.swift:81:13: Expectation failed: failures.isEmpty
+↳ 91 of 216 problems, e.g. ["kinds [3, 0, 0]: [\"3 columns for 4: [\\\"b\\\", \\\"c\\\", \\\"w\\\"]\", \"column a is missing\"]", "kinds [3, 1, 0]: [\"3 columns for 4: [\\\"b\\\", \\\"c\\\", \\\"w\\\"]\", \"column a is missing\"]", "kinds [3, 2, 0]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"b\\\"]\", \"column a is missing\"]"]
+↳ A1-08: the problems with a column of kind 3 lose it
+↳ failures.isEmpty → false
+↳   failures → ["kinds [3, 0, 0]: [\"3 columns for 4: [\\\"b\\\", \\\"c\\\", \\\"w\\\"]\", \"column a is missing\"]", "kinds [3, 1, 0]: [\"3 columns for 4: [\\\"b\\\", \\\"c\\\", \\\"w\\\"]\", \"column a is missing\"]", "kinds [3, 2, 0]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"b\\\"]\", \"column a is missing\"]", "kinds [0, 3, 0]: [\"3 columns for 4: [\\\"a\\\", \\\"c\\\", \\\"w\\\"]\", \"column b is missing\"]", "kinds [1, 3, 0]: [\"3 columns for 4: [\\\"a\\\", \\\"c\\\", \\\"w\\\"]\", \"column b is missing\"]", "kinds [2, 3, 0]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"a\\\"]\", \"column b is missing\"]", "kinds [3, 3, 0]: [\"2 columns for 4: [\\\"c\\\", \\\"w\\\"]\", \"column a is missing\", \"column b is missing\"]", "kinds [4, 3, 0]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"a\\\"]\", \"column b is missing\"]", "kinds [5, 3, 0]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"a\\\"]\", \"column b is missing\"]", "kinds [3, 4, 0]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"b\\\"]\", \"column a is missing\"]", "kinds [3, 5, 0]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"b\\\"]\", \"column a is missing\"]", "kinds [3, 0, 1]: [\"3 columns for 4: [\\\"b\\\", \\\"c\\\", \\\"w\\\"]\", \"column a is missing\"]", "kinds [3, 1, 1]: [\"3 columns for 4: [\\\"b\\\", \\\"c\\\", \\\"w\\\"]\", \"column a is missing\"]", "kinds [3, 2, 1]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"b\\\"]\", \"column a is missing\"]", "kinds [0, 3, 1]: [\"3 columns for 4: [\\\"a\\\", \\\"c\\\", \\\"w\\\"]\", \"column b is missing\"]", "kinds [1, 3, 1]: [\"3 columns for 4: [\\\"a\\\", \\\"c\\\", \\\"w\\\"]\", \"column b is missing\"]", "kinds [2, 3, 1]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"a\\\"]\", \"column b is missing\"]", "kinds [3, 3, 1]: [\"2 columns for 4: [\\\"c\\\", \\\"w\\\"]\", \"column a is missing\", \"column b is missing\"]", "kinds [4, 3, 1]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"a\\\"]\", \"column b is missing\"]", "kinds [5, 3, 1]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"a\\\"]\", \"column b is missing\"]", "kinds [3, 4, 1]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"b\\\"]\", \"column a is missing\"]", "kinds [3, 5, 1]: [\"3 columns for 4: [\\\"c\\\", \\\"w\\\", \\\"b\\\"]\", \"column a is missing\"]", "kinds [3, 0, 2]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"c\\\"]\", \"column a is missing\"]", "kinds [3, 1, 2]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"c\\\"]\", \"column a is missing\"]", "kinds [3, 2, 2]: [\"3 columns for 4: [\\\"w\\\", \\\"b\\\", \\\"c\\\"]\", \"column a is missing\"]", "kinds [0, 3, 2]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [1, 3, 2]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [2, 3, 2]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [3, 3, 2]: [\"2 columns for 4: [\\\"w\\\", \\\"c\\\"]\", \"column a is missing\", \"column b is missing\"]", "kinds [4, 3, 2]: [\"3 columns for 4: [\\\"w\\\", \\\"c\\\", \\\"a\\\"]\", \"column b is missing\"]", "kinds [5, 3, 2]: [\"3 columns for 4: [\\\"w\\\", \\\"c\\\", \\\"a\\\"]\", \"column b is missing\"]", "kinds [3, 4, 2]: [\"3 columns for 4: [\\\"w\\\", \\\"c\\\", \\\"b\\\"]\", \"column a is missing\"]", "kinds [3, 5, 2]: [\"3 columns for 4: [\\\"w\\\", \\\"c\\\", \\\"b\\\"]\", \"column a is missing\"]", "kinds [0, 0, 3]: [\"3 columns for 4: [\\\"a\\\", \\\"b\\\", \\\"w\\\"]\", \"column c is missing\"]", "kinds [1, 0, 3]: [\"3 columns for 4: [\\\"a\\\", \\\"b\\\", \\\"w\\\"]\", \"column c is missing\"]", "kinds [2, 0, 3]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"a\\\"]\", \"column c is missing\"]", "kinds [3, 0, 3]: [\"2 columns for 4: [\\\"b\\\", \\\"w\\\"]\", \"column a is missing\", \"column c is missing\"]", "kinds [4, 0, 3]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"a\\\"]\", \"column c is missing\"]", "kinds [5, 0, 3]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"a\\\"]\", \"column c is missing\"]", "kinds [0, 1, 3]: [\"3 columns for 4: [\\\"a\\\", \\\"b\\\", \\\"w\\\"]\", \"column c is missing\"]", "kinds [1, 1, 3]: [\"3 columns for 4: [\\\"a\\\", \\\"b\\\", \\\"w\\\"]\", \"column c is missing\"]", "kinds [2, 1, 3]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"a\\\"]\", \"column c is missing\"]", "kinds [3, 1, 3]: [\"2 columns for 4: [\\\"b\\\", \\\"w\\\"]\", \"column a is missing\", \"column c is missing\"]", "kinds [4, 1, 3]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"a\\\"]\", \"column c is missing\"]", "kinds [5, 1, 3]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"a\\\"]\", \"column c is missing\"]", "kinds [0, 2, 3]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [1, 2, 3]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [2, 2, 3]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [3, 2, 3]: [\"2 columns for 4: [\\\"w\\\", \\\"b\\\"]\", \"column a is missing\", \"column c is missing\"]", "kinds [4, 2, 3]: [\"3 columns for 4: [\\\"w\\\", \\\"b\\\", \\\"a\\\"]\", \"column c is missing\"]", "kinds [5, 2, 3]: [\"3 columns for 4: [\\\"w\\\", \\\"b\\\", \\\"a\\\"]\", \"column c is missing\"]", "kinds [0, 3, 3]: [\"2 columns for 4: [\\\"a\\\", \\\"w\\\"]\", \"column b is missing\", \"column c is missing\"]", "kinds [1, 3, 3]: [\"2 columns for 4: [\\\"a\\\", \\\"w\\\"]\", \"column b is missing\", \"column c is missing\"]", "kinds [2, 3, 3]: [\"2 columns for 4: [\\\"w\\\", \\\"a\\\"]\", \"column b is missing\", \"column c is missing\"]", "kinds [3, 3, 3]: [\"1 columns for 4: [\\\"w\\\"]\", \"column a is missing\", \"column b is missing\", \"column c is missing\"]", "kinds [4, 3, 3]: [\"2 columns for 4: [\\\"w\\\", \\\"a\\\"]\", \"column b is missing\", \"column c is missing\"]", "kinds [5, 3, 3]: [\"2 columns for 4: [\\\"w\\\", \\\"a\\\"]\", \"column b is missing\", \"column c is missing\"]", "kinds [0, 4, 3]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [1, 4, 3]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [2, 4, 3]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [3, 4, 3]: [\"2 columns for 4: [\\\"w\\\", \\\"b\\\"]\", \"column a is missing\", \"column c is missing\"]", "kinds [4, 4, 3]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [5, 4, 3]: [\"3 columns for 4: [\\\"w\\\", \\\"b\\\", \\\"a\\\"]\", \"column c is missing\"]", "kinds [0, 5, 3]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [1, 5, 3]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [2, 5, 3]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [3, 5, 3]: [\"2 columns for 4: [\\\"w\\\", \\\"b\\\"]\", \"column a is missing\", \"column c is missing\"]", "kinds [4, 5, 3]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [5, 5, 3]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"b\\\"]\", \"column c is missing\"]", "kinds [3, 0, 4]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"c\\\"]\", \"column a is missing\"]", "kinds [3, 1, 4]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"c\\\"]\", \"column a is missing\"]", "kinds [3, 2, 4]: [\"3 columns for 4: [\\\"w\\\", \\\"b\\\", \\\"c\\\"]\", \"column a is missing\"]", "kinds [0, 3, 4]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [1, 3, 4]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [2, 3, 4]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [3, 3, 4]: [\"2 columns for 4: [\\\"w\\\", \\\"c\\\"]\", \"column a is missing\", \"column b is missing\"]", "kinds [4, 3, 4]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [5, 3, 4]: [\"3 columns for 4: [\\\"w\\\", \\\"c\\\", \\\"a\\\"]\", \"column b is missing\"]", "kinds [3, 4, 4]: [\"3 columns for 4: [\\\"w\\\", \\\"b\\\", \\\"c\\\"]\", \"column a is missing\"]", "kinds [3, 5, 4]: [\"3 columns for 4: [\\\"w\\\", \\\"c\\\", \\\"b\\\"]\", \"column a is missing\"]", "kinds [3, 0, 5]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"c\\\"]\", \"column a is missing\"]", "kinds [3, 1, 5]: [\"3 columns for 4: [\\\"b\\\", \\\"w\\\", \\\"c\\\"]\", \"column a is missing\"]", "kinds [3, 2, 5]: [\"3 columns for 4: [\\\"w\\\", \\\"b\\\", \\\"c\\\"]\", \"column a is missing\"]", "kinds [0, 3, 5]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [1, 3, 5]: [\"3 columns for 4: [\\\"a\\\", \\\"w\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [2, 3, 5]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [3, 3, 5]: [\"2 columns for 4: [\\\"w\\\", \\\"c\\\"]\", \"column a is missing\", \"column b is missing\"]", "kinds [4, 3, 5]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [5, 3, 5]: [\"3 columns for 4: [\\\"w\\\", \\\"a\\\", \\\"c\\\"]\", \"column b is missing\"]", "kinds [3, 4, 5]: [\"3 columns for 4: [\\\"w\\\", \\\"b\\\", \\\"c\\\"]\", \"column a is missing\"]", "kinds [3, 5, 5]: [\"3 columns for 4: [\\\"w\\\", \\\"b\\\", \\\"c\\\"]\", \"column a is missing\"]"]
+↳   isEmpty → false
+━ Test columnsOfEveryKindAreKept() passed after 0.024 seconds with 1 known issue.
+━ Suite "LP columns" passed after 0.024 seconds with 2 known issues.
+━ Test noChoiceOfNamesChangesTheProblem() recorded a known issue at LPRangeNameTests.swift:131:13: Expectation failed: failures.isEmpty
+↳ 152 of 208 problems, e.g. ["rows [\"a\"], ranges [false], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\"]\"]", "rows [\"a\"], ranges [true], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\"]\"]", "rows [\"a\"], ranges [false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\"]\"]"]
+↳ A1-10, B1-05: a row is renamed when Rg<row> is a column, without a look at the other names
+↳ failures.isEmpty → false
+↳   failures → ["rows [\"a\"], ranges [false], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\"]\"]", "rows [\"a\"], ranges [true], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\"]\"]", "rows [\"a\"], ranges [false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\"]\"]", "rows [\"a\"], ranges [true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\"]\", \"3 columns for 3 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\"], ranges [false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\"]\"]", "rows [\"a\"], ranges [true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\"]\"]", "rows [\"a\"], ranges [false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\"]\"]", "rows [\"a\"], ranges [true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\"]\", \"4 columns for 4 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a_\"], ranges [false], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a__\\\"]\"]", "rows [\"a_\"], ranges [true], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a__\\\"]\"]", "rows [\"a_\"], ranges [false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a__\\\"]\"]", "rows [\"a_\"], ranges [true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a__\\\"]\"]", "rows [\"a_\"], ranges [false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\"]\"]", "rows [\"a_\"], ranges [true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\"]\", \"3 columns for 3 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a_\"], ranges [false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\"]\"]", "rows [\"a_\"], ranges [true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\"]\", \"4 columns for 4 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 3)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a_\"], ranges [false, false], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\"]\"]", "rows [\"a\", \"a_\"], ranges [true, false], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\"]\"]", "rows [\"a\", \"a_\"], ranges [false, true], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\"]\"]", "rows [\"a\", \"a_\"], ranges [true, true], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\"]\", \"3 columns for 2 columns and 2 range rows\", \"the range of row 0 is [1.0, 6.0]\", \"row 1 shares its range column\"]", "rows [\"a\", \"a_\"], ranges [false, false], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\"], ranges [true, false], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\"], ranges [false, true], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\"], ranges [true, true], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\"], ranges [false, false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\"], ranges [true, false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\", \"3 columns for 3 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a_\"], ranges [false, true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\"], ranges [true, true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a_\"], ranges [false, false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\"]\"]", "rows [\"a\", \"a_\"], ranges [true, false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\"]\"]", "rows [\"a\", \"a_\"], ranges [false, true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\"]\"]", "rows [\"a\", \"a_\"], ranges [true, true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"the range of row 0 is [1.0, 6.0]\", \"row 1 shares its range column\"]", "rows [\"a\", \"a_\"], ranges [false, false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\"], ranges [true, false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\"], ranges [false, true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\"]\", \"3 columns for 3 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (1, 2)\", \"row 1 has 0 range columns\"]", "rows [\"a\", \"a_\"], ranges [true, true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (1, 2)\", \"row 1 has 0 range columns\"]", "rows [\"a\", \"a_\"], ranges [false, false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\"], ranges [true, false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\", \"4 columns for 4 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a_\"], ranges [false, true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\", \"4 columns for 4 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (1, 3)\", \"row 1 has 0 range columns\"]", "rows [\"a\", \"a_\"], ranges [true, true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\", \"4 columns for 4 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\", \"coefficient (1, 3)\", \"row 1 has 0 range columns\"]", "rows [\"a__\"], ranges [false], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a___\\\"]\"]", "rows [\"a__\"], ranges [true], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a___\\\"]\"]", "rows [\"a__\"], ranges [false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a___\\\"]\"]", "rows [\"a__\"], ranges [true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a___\\\"]\"]", "rows [\"a__\"], ranges [false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a___\\\"]\"]", "rows [\"a__\"], ranges [true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a___\\\"]\"]", "rows [\"a__\"], ranges [false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a___\\\"]\"]", "rows [\"a__\"], ranges [true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\", \"3 columns for 3 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\", \"4 columns for 4 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\", \"5 columns for 4 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a_\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a__\\\", \\\"a__\\\"]\", \"3 columns for 2 columns and 2 range rows\", \"the range of row 0 is [1.0, 6.0]\", \"row 1 shares its range column\"]", "rows [\"a_\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a__\\\", \\\"a__\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"the range of row 0 is [1.0, 6.0]\", \"row 1 shares its range column\"]", "rows [\"a_\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\", \\\"a___\\\"]\", \"3 columns for 3 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a_\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\", \\\"a___\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a_\", \"a__\"], ranges [false, false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\", \\\"a___\\\"]\", \"4 columns for 4 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 3)\", \"row 0 has 0 range columns\"]", "rows [\"a_\", \"a__\"], ranges [false, true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\", \\\"a___\\\"]\"]", "rows [\"a_\", \"a__\"], ranges [true, true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a__\\\", \\\"a___\\\"]\", \"5 columns for 4 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 3)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, false], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, false], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, false], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, false], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a__\\\"]\", \"3 columns for 2 columns and 2 range rows\", \"the range of row 0 is [1.0, 6.0]\", \"row 1 shares its range column\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, true], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, true], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, true], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, true], columns [\"x\", \"Rga\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a__\\\"]\", \"4 columns for 2 columns and 3 range rows\", \"the range of row 0 is [1.0, 6.0]\", \"row 1 shares its range column\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, false], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, false], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, false], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, false], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, true], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, true], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, true], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a__\\\"]\", \"3 columns for 2 columns and 2 range rows\", \"the range of row 1 is [2.0, 7.0]\", \"row 2 shares its range column\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, true], columns [\"x\", \"Rga_\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a__\\\"]\", \"4 columns for 2 columns and 3 range rows\", \"the range of row 1 is [2.0, 7.0]\", \"row 2 shares its range column\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a__\\\"]\", \"3 columns for 3 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, false], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a__\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a__\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a__\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a__\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"the range of row 1 is [2.0, 7.0]\", \"row 2 shares its range column\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, true], columns [\"x\", \"Rga\", \"Rga_\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a__\\\"]\", \"4 columns for 3 columns and 3 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\", \"the range of row 1 is [2.0, 7.0]\", \"row 2 shares its range column\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, false], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, false], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, false], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, false], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, true], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, true], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, true], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, true], columns [\"x\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, false], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a___\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"the range of row 0 is [1.0, 6.0]\", \"row 1 shares its range column\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, true], columns [\"x\", \"Rga\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a_\\\", \\\"a___\\\"]\", \"5 columns for 3 columns and 3 range rows\", \"the range of row 0 is [1.0, 6.0]\", \"row 1 shares its range column\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a___\\\"]\", \"3 columns for 3 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (1, 2)\", \"row 1 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, false], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a___\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (1, 2)\", \"row 1 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a___\\\"]\", \"4 columns for 3 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (1, 2)\", \"row 1 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, true], columns [\"x\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a\\\", \\\"a__\\\", \\\"a___\\\"]\", \"5 columns for 3 columns and 3 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (1, 2)\", \"row 1 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a___\\\"]\", \"4 columns for 4 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a___\\\"]\", \"4 columns for 4 columns and 1 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (1, 3)\", \"row 1 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, false], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a___\\\"]\", \"4 columns for 4 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\", \"coefficient (1, 3)\", \"row 1 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, false, true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a___\\\"]\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, false, true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a___\\\"]\", \"5 columns for 4 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [false, true, true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a___\\\"]\", \"5 columns for 4 columns and 2 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (1, 3)\", \"row 1 has 0 range columns\"]", "rows [\"a\", \"a_\", \"a__\"], ranges [true, true, true], columns [\"x\", \"Rga\", \"Rga_\", \"Rga__\"]: [\"the rows are [\\\"a_\\\", \\\"a__\\\", \\\"a___\\\"]\", \"5 columns for 4 columns and 3 range rows\", \"costs or bounds of the original columns differ\", \"coefficient (0, 2)\", \"row 0 has 0 range columns\", \"coefficient (1, 3)\", \"row 1 has 0 range columns\"]"]
+↳   isEmpty → false
+━ Test noChoiceOfNamesChangesTheProblem() passed after 0.034 seconds with 1 known issue.
+━ Suite "LP range names" passed after 0.034 seconds with 4 known issues.
+━ Test everyRangeRowKeepsItsPromise() recorded a known issue at MPSRangeRowTests.swift:91:13: Expectation failed: broken.isEmpty
+↳ 233 of 491 changed pairs, e.g. ["(lo: -5.33076279692319, hi: 6.077545062833609) reads back as (lo: -5.3307627969231905, hi: 6.077545062833609)", "(lo: -0.7566197907733083, hi: 1.9716702045327479) reads back as (lo: -0.7566197907733085, hi: 1.9716702045327479)", "(lo: -1.2176714307608947, hi: 14.82493524391323) reads back as (lo: -1.2176714307608965, hi: 14.82493524391323)"]
+↳ A1-06, B1-09: the fallback moves the lower bound whatever its magnitude
+↳ broken.isEmpty → false
+↳   broken → ["(lo: -5.33076279692319, hi: 6.077545062833609) reads back as (lo: -5.3307627969231905, hi: 6.077545062833609)", "(lo: -0.7566197907733083, hi: 1.9716702045327479) reads back as (lo: -0.7566197907733085, hi: 1.9716702045327479)", "(lo: -1.2176714307608947, hi: 14.82493524391323) reads back as (lo: -1.2176714307608965, hi: 14.82493524391323)", "(lo: -0.5319988004619454, hi: 1.9773965424087157) reads back as (lo: -0.5319988004619456, hi: 1.9773965424087157)", "(lo: 2.040230199573968, hi: 6.59173301023841) reads back as (lo: 2.0402301995739682, hi: 6.59173301023841)", "(lo: 0.18427367422926005, hi: 0.974808345648089) reads back as (lo: 0.18427367422926, hi: 0.974808345648089)", "(lo: -0.18411048167668143, hi: 0.23009359287252715) reads back as (lo: -0.18411048167668145, hi: 0.23009359287252715)", "(lo: -0.5269062773688706, hi: 7.6168548806968595) reads back as (lo: -0.5269062773688713, hi: 7.6168548806968595)", "(lo: -0.3749116784843799, hi: 0.9537913433158816) reads back as (lo: -0.37491167848438, hi: 0.9537913433158816)", "(lo: -0.3853218680997482, hi: 1.765225780002271) reads back as (lo: -0.3853218680997481, hi: 1.765225780002271)", "(lo: 3.420582564828279, hi: 12.733744255847705) reads back as (lo: 3.420582564828278, hi: 12.733744255847705)", "(lo: -0.15244057536595756, hi: 0.23477163432840478) reads back as (lo: -0.15244057536595754, hi: 0.23477163432840478)", "(lo: -0.3655440087275876, hi: 0.7213363448496223) reads back as (lo: -0.3655440087275875, hi: 0.7213363448496223)", "(lo: 0.39412318668916435, hi: 3.094115739423327) reads back as (lo: 0.3941231866891646, hi: 3.094115739423327)", "(lo: -0.15611743977506617, hi: 0.48338599119204034) reads back as (lo: -0.15611743977506615, hi: 0.48338599119204034)", "(lo: 1.3196963588163526, hi: 6.091245516181622) reads back as (lo: 1.3196963588163522, hi: 6.091245516181622)", "(lo: -0.7937383101188447, hi: 1.927179553820108) reads back as (lo: -0.7937383101188444, hi: 1.927179553820108)", "(lo: -2.244359619101024, hi: 15.32402216665314) reads back as (lo: -2.244359619101022, hi: 15.32402216665314)", "(lo: -0.3157619353040507, hi: 0.4270658668181266) reads back as (lo: -0.31576193530405067, hi: 0.4270658668181266)", "(lo: -7.029107416133495, hi: 7.3582707136460295) reads back as (lo: -7.0291074161334945, hi: 7.3582707136460295)", "(lo: -6.056876806310323, hi: 12.55462233774672) reads back as (lo: -6.056876806310322, hi: 12.55462233774672)", "(lo: -0.30063383136930666, hi: 0.38833485780257343) reads back as (lo: -0.3006338313693066, hi: 0.38833485780257343)", "(lo: -3.0910822334750354, hi: 6.034036592139812) reads back as (lo: -3.091082233475036, hi: 6.034036592139812)", "(lo: -1.090134370336329, hi: 3.580259403156594) reads back as (lo: -1.0901343703363295, hi: 3.580259403156594)", "(lo: -1.2893829938138512, hi: 1.945152770915147) reads back as (lo: -1.2893829938138515, hi: 1.945152770915147)", "(lo: -1.3549084964141374, hi: 13.479446913708527) reads back as (lo: -1.3549084964141382, hi: 13.479446913708527)", "(lo: -0.1335899941028, hi: 0.22102314436439097) reads back as (lo: -0.13358999410280004, hi: 0.22102314436439097)", "(lo: -0.47107762471567766, hi: 0.5674694478560237) reads back as (lo: -0.4710776247156777, hi: 0.5674694478560237)", "(lo: -9.821160426940576, hi: 10.599710197141546) reads back as (lo: -9.821160426940574, hi: 10.599710197141546)", "(lo: -3.841995614197608, hi: 14.71881749862016) reads back as (lo: -3.841995614197609, hi: 14.71881749862016)", "(lo: -3.8075300722732592, hi: 13.41220009916911) reads back as (lo: -3.807530072273261, hi: 13.41220009916911)", "(lo: -0.45893310366447404, hi: 1.9616111492250539) reads back as (lo: -0.45893310366447415, hi: 1.9616111492250539)", "(lo: -0.26782730720260683, hi: 15.854693391942746) reads back as (lo: -0.26782730720260517, hi: 15.854693391942746)", "(lo: -0.515053944063303, hi: 15.831990746363207) reads back as (lo: -0.515053944063304, hi: 15.831990746363207)", "(lo: -3.766868831830915, hi: 7.701669707830359) reads back as (lo: -3.766868831830916, hi: 7.701669707830359)", "(lo: -0.18858638845824077, hi: 0.5001026869514814) reads back as (lo: -0.18858638845824072, hi: 0.5001026869514814)", "(lo: -1.00112272890532, hi: 7.825579826862107) reads back as (lo: -1.0011227289053206, hi: 7.825579826862107)", "(lo: -1.4526061586672683, hi: 7.647760141262355) reads back as (lo: -1.452606158667269, hi: 7.647760141262355)", "(lo: -0.1792483257438712, hi: 0.23164653728992418) reads back as (lo: -0.17924832574387123, hi: 0.23164653728992418)", "(lo: -0.47805759547838916, hi: 0.6935867894195286) reads back as (lo: -0.4780575954783891, hi: 0.6935867894195286)", "(lo: -0.3175036842092237, hi: 0.4364304132781062) reads back as (lo: -0.31750368420922365, hi: 0.4364304132781062)", "(lo: -0.21887421185756198, hi: 1.8670813354631357) reads back as (lo: -0.21887421185756217, hi: 1.8670813354631357)", "(lo: -2.4678131068923586, hi: 8.157612199644886) reads back as (lo: -2.4678131068923594, hi: 8.157612199644886)", "(lo: 0.14110261751647882, hi: 0.4582416634325526) reads back as (lo: 0.14110261751647885, hi: 0.4582416634325526)", "(lo: -2.3128617766354114, hi: 3.8198167977691346) reads back as (lo: -2.312861776635411, hi: 3.8198167977691346)", "(lo: -0.8808093714992706, hi: 12.366859530856603) reads back as (lo: -0.8808093714992697, hi: 12.366859530856603)", "(lo: -0.2295438973173123, hi: 0.9768206232346536) reads back as (lo: -0.2295438973173124, hi: 0.9768206232346536)", "(lo: -5.3280309433033235, hi: 6.215650047920142) reads back as (lo: -5.328030943303323, hi: 6.215650047920142)", "(lo: -1.2355136007827818, hi: 11.113013430497743) reads back as (lo: -1.2355136007827827, hi: 11.113013430497743)", "(lo: -0.7768864188497803, hi: 1.1569293806586332) reads back as (lo: -0.7768864188497802, hi: 1.1569293806586332)", "(lo: -0.5668422936519455, hi: 0.9630790368974954) reads back as (lo: -0.5668422936519456, hi: 0.9630790368974954)", "(lo: -1.942152722854011, hi: 4.069051546515074) reads back as (lo: -1.9421527228540105, hi: 4.069051546515074)", "(lo: -0.4747533244408888, hi: 0.9382204255461389) reads back as (lo: -0.4747533244408887, hi: 0.9382204255461389)", "(lo: -0.318853630606501, hi: 0.8273523049170751) reads back as (lo: -0.31885363060650096, hi: 0.8273523049170751)", "(lo: -0.18185523483366423, hi: 0.7498334264390168) reads back as (lo: -0.18185523483366428, hi: 0.7498334264390168)", "(lo: -0.47770977018872707, hi: 1.3509369499613688) reads back as (lo: -0.4777097701887272, hi: 1.3509369499613688)", "(lo: -1.1436129719845975, hi: 2.2424993702823888) reads back as (lo: -1.1436129719845973, hi: 2.2424993702823888)", "(lo: -2.5127865575053536, hi: 2.5903064533069013) reads back as (lo: -2.512786557505354, hi: 2.5903064533069013)", "(lo: 2.047306870536452, hi: 6.86180106499942) reads back as (lo: 2.0473068705364517, hi: 6.86180106499942)", "(lo: -0.9955401345657409, hi: 14.616114781601857) reads back as (lo: -0.9955401345657418, hi: 14.616114781601857)", "(lo: -0.17536213526973093, hi: 0.35497447218446143) reads back as (lo: -0.175362135269731, hi: 0.35497447218446143)", "(lo: -0.7600326262058152, hi: 7.56326861659021) reads back as (lo: -0.7600326262058159, hi: 7.56326861659021)", "(lo: -0.18759243116040022, hi: 0.3477988634792714) reads back as (lo: -0.1875924311604002, hi: 0.3477988634792714)", "(lo: -0.21517030853856836, hi: 0.8741495003602974) reads back as (lo: -0.21517030853856844, hi: 0.8741495003602974)", "(lo: -0.15469291239776622, hi: 0.6796127632676917) reads back as (lo: -0.15469291239776617, hi: 0.6796127632676917)", "(lo: -1.2208388982631957, hi: 2.100801918654174) reads back as (lo: -1.2208388982631955, hi: 2.100801918654174)", "(lo: 0.42153434985495575, hi: 3.115338084841667) reads back as (lo: 0.4215343498549555, hi: 3.115338084841667)", "(lo: -0.1706175033141233, hi: 0.44699561126136994) reads back as (lo: -0.17061750331412334, hi: 0.44699561126136994)", "(lo: -0.9468452695032155, hi: 3.072078714782264) reads back as (lo: -0.946845269503215, hi: 3.072078714782264)", "(lo: -1.532344445027408, hi: 7.748241198370666) reads back as (lo: -1.532344445027407, hi: 7.748241198370666)", "(lo: -0.8077375471850845, hi: 2.4273924643207248) reads back as (lo: -0.8077375471850847, hi: 2.4273924643207248)", "(lo: -0.3043380244893067, hi: 1.0132041346126248) reads back as (lo: -0.3043380244893068, hi: 1.0132041346126248)", "(lo: -1.3770008357128183, hi: 15.573547524093158) reads back as (lo: -1.377000835712817, hi: 15.573547524093158)", "(lo: -0.5730958796488329, hi: 1.8086184780955719) reads back as (lo: -0.573095879648833, hi: 1.8086184780955719)", "(lo: -0.4491433938840991, hi: 3.9428753102644634) reads back as (lo: -0.4491433938840994, hi: 3.9428753102644634)", "(lo: -0.3033347339602473, hi: 3.8379283464066036) reads back as (lo: -0.3033347339602477, hi: 3.8379283464066036)", "(lo: -4.869336003840003, hi: 7.085209769143931) reads back as (lo: -4.8693360038400035, hi: 7.085209769143931)", "(lo: -0.3572349300724408, hi: 3.7782130546421655) reads back as (lo: -0.35723493007244045, hi: 3.7782130546421655)", "(lo: -0.9976624364633115, hi: 3.1410133910854703) reads back as (lo: -0.9976624364633113, hi: 3.1410133910854703)", "(lo: -1.3394212330011601, hi: 1.5717421523707085) reads back as (lo: -1.3394212330011603, hi: 1.5717421523707085)", "(lo: -1.120669523827926, hi: 1.8617263644839839) reads back as (lo: -1.1206695238279258, hi: 1.8617263644839839)", "(lo: 0.2486816839283219, hi: 5.483302771589597) reads back as (lo: 0.24868168392832235, hi: 5.483302771589597)", "(lo: -0.20883114530219837, hi: 0.2201534699851713) reads back as (lo: -0.20883114530219835, hi: 0.2201534699851713)", "(lo: 0.5338089790996507, hi: 8.771937341315665) reads back as (lo: 0.5338089790996516, hi: 8.771937341315665)", "(lo: -0.4149251101839989, hi: 1.7382578625303349) reads back as (lo: -0.4149251101839988, hi: 1.7382578625303349)", "(lo: -0.2539065839097801, hi: 0.9995873179535836) reads back as (lo: -0.25390658390978016, hi: 0.9995873179535836)", "(lo: -2.126634376541903, hi: 2.6516191034431085) reads back as (lo: -2.1266343765419027, hi: 2.6516191034431085)", "(lo: -3.7504477907480966, hi: 7.846118923028641) reads back as (lo: -3.7504477907480975, hi: 7.846118923028641)", "(lo: -1.928103476480563, hi: 3.673524285707376) reads back as (lo: -1.9281034764805631, hi: 3.673524285707376)", "(lo: -4.1455516101606715, hi: 13.554202219589882) reads back as (lo: -4.145551610160673, hi: 13.554202219589882)", "(lo: -1.1897362545318426, hi: 1.4774144102015974) reads back as (lo: -1.1897362545318428, hi: 1.4774144102015974)", "(lo: -0.610056060317577, hi: 0.8503022085890533) reads back as (lo: -0.6100560603175769, hi: 0.8503022085890533)", "(lo: -0.3501614810111561, hi: 0.44360978439193094) reads back as (lo: -0.35016148101115613, hi: 0.44360978439193094)", "(lo: -1.3866551958291629, hi: 3.9984165480681715) reads back as (lo: -1.3866551958291633, hi: 3.9984165480681715)", "(lo: -0.46390616204198165, hi: 3.8290876241160623) reads back as (lo: -0.4639061620419813, hi: 3.8290876241160623)", "(lo: -0.7695450922209747, hi: 1.5811692266092796) reads back as (lo: -0.7695450922209746, hi: 1.5811692266092796)", "(lo: -0.1283006067242849, hi: 0.41181064431643305) reads back as (lo: -0.12830060672428495, hi: 0.41181064431643305)", "(lo: -0.5749835003195953, hi: 0.9823513566913392) reads back as (lo: -0.5749835003195954, hi: 0.9823513566913392)", "(lo: -3.2617392580702242, hi: 11.78473444205415) reads back as (lo: -3.2617392580702234, hi: 11.78473444205415)", "(lo: 0.9719543756472526, hi: 5.028691872241848) reads back as (lo: 0.9719543756472531, hi: 5.028691872241848)", "(lo: -0.32769346345145817, hi: 0.3681926107290575) reads back as (lo: -0.3276934634514582, hi: 0.3681926107290575)", "(lo: -2.998833903711843, hi: 14.910640232373925) reads back as (lo: -2.9988339037118443, hi: 14.910640232373925)", "(lo: -0.14319501423408965, hi: 0.1959485408755249) reads back as (lo: -0.14319501423408967, hi: 0.1959485408755249)", "(lo: -3.38337403018573, hi: 6.598605945156918) reads back as (lo: -3.3833740301857302, hi: 6.598605945156918)", "(lo: 0.2107976290484596, hi: 0.8074699278207477) reads back as (lo: 0.21079762904845956, hi: 0.8074699278207477)", "(lo: -5.780687049939336, hi: 13.442205945216637) reads back as (lo: -5.780687049939337, hi: 13.442205945216637)", "(lo: -0.9079167423607153, hi: 0.9243123027864398) reads back as (lo: -0.9079167423607154, hi: 0.9243123027864398)", "(lo: -0.6036012783188479, hi: 1.7549044773254285) reads back as (lo: -0.603601278318848, hi: 1.7549044773254285)", "(lo: 1.5865433170103578, hi: 6.461162387659759) reads back as (lo: 1.5865433170103573, hi: 6.461162387659759)", "(lo: -0.2401291072347786, hi: 0.49702725823327387) reads back as (lo: -0.24012910723477854, hi: 0.49702725823327387)", "(lo: -0.2349385651976621, hi: 3.944820477387503) reads back as (lo: -0.23493856519766165, hi: 3.944820477387503)", "(lo: -3.6256042468620118, hi: 15.512575479367628) reads back as (lo: -3.6256042468620127, hi: 15.512575479367628)", "(lo: -0.4278570025506815, hi: 0.919644450120449) reads back as (lo: -0.4278570025506816, hi: 0.919644450120449)", "(lo: -3.785886132318981, hi: 6.046856092290557) reads back as (lo: -3.785886132318982, hi: 6.046856092290557)", "(lo: -0.47303695326130274, hi: 15.574021650493671) reads back as (lo: -0.47303695326130146, hi: 15.574021650493671)", "(lo: -0.6034387929154413, hi: 1.4608868032878692) reads back as (lo: -0.6034387929154412, hi: 1.4608868032878692)", "(lo: -4.056597597774926, hi: 4.614596405954455) reads back as (lo: -4.056597597774925, hi: 4.614596405954455)", "(lo: -2.947428165722306, hi: 4.606892399858167) reads back as (lo: -2.9474281657223065, hi: 4.606892399858167)", "(lo: -0.468997193063952, hi: 3.5959356904498305) reads back as (lo: -0.46899719306395227, hi: 3.5959356904498305)", "(lo: -1.589508729209129, hi: 2.5950179890489475) reads back as (lo: -1.5895087292091294, hi: 2.5950179890489475)", "(lo: -0.5353600600608752, hi: 1.827195687661345) reads back as (lo: -0.5353600600608754, hi: 1.827195687661345)", "(lo: -0.7900477401591524, hi: 0.8787758405905658) reads back as (lo: -0.7900477401591525, hi: 0.8787758405905658)", "(lo: -3.6517403052344943, hi: 14.972622645622794) reads back as (lo: -3.6517403052344957, hi: 14.972622645622794)", "(lo: 0.633929194369776, hi: 5.0760843072301745) reads back as (lo: 0.6339291943697765, hi: 5.0760843072301745)", "(lo: -0.23430557367720356, hi: 0.5121768258611928) reads back as (lo: -0.23430557367720362, hi: 0.5121768258611928)", "(lo: -0.20369515834713536, hi: 2.1194829669915918) reads back as (lo: -0.20369515834713559, hi: 2.1194829669915918)", "(lo: 0.4211977986279157, hi: 0.9942150863744154) reads back as (lo: 0.42119779862791573, hi: 0.9942150863744154)", "(lo: -3.9407693912282857, hi: 7.609575390514253) reads back as (lo: -3.940769391228285, hi: 7.609575390514253)", "(lo: -6.040975372838305, hi: 12.15805265846822) reads back as (lo: -6.0409753728383055, hi: 12.15805265846822)", "(lo: -0.41972048961123737, hi: 0.44765726656560567) reads back as (lo: -0.4197204896112373, hi: 0.44765726656560567)", "(lo: -2.6867079022612943, hi: 3.4293865262243126) reads back as (lo: -2.686707902261294, hi: 3.4293865262243126)", "(lo: -0.31381997849309257, hi: 0.5883524269184911) reads back as (lo: -0.3138199784930925, hi: 0.5883524269184911)", "(lo: -0.3139064654762248, hi: 0.4571492541553149) reads back as (lo: -0.31390646547622486, hi: 0.4571492541553149)", "(lo: -2.392744042625241, hi: 5.767983984494667) reads back as (lo: -2.3927440426252415, hi: 5.767983984494667)", "(lo: -0.8944829554720419, hi: 1.224590606731028) reads back as (lo: -0.8944829554720422, hi: 1.224590606731028)", "(lo: -1.3880192677929672, hi: 9.565498514480206) reads back as (lo: -1.3880192677929681, hi: 9.565498514480206)", "(lo: -0.31239401558160074, hi: 6.54459291452956) reads back as (lo: -0.3123940155816003, hi: 6.54459291452956)", "(lo: -0.4318548157540898, hi: 0.8848167156104624) reads back as (lo: -0.4318548157540899, hi: 0.8848167156104624)", "(lo: -5.197582345691503, hi: 6.929177551748892) reads back as (lo: -5.197582345691502, hi: 6.929177551748892)", "(lo: -0.2419475904755642, hi: 0.4063471720096342) reads back as (lo: -0.24194759047556424, hi: 0.4063471720096342)", "(lo: -0.9838158583133942, hi: 1.5804933890108788) reads back as (lo: -0.983815858313394, hi: 1.5804933890108788)", "(lo: -0.38924750903688665, hi: 0.7690289675221955) reads back as (lo: -0.38924750903688676, hi: 0.7690289675221955)", "(lo: -0.3598971041235725, hi: 0.37084096036598035) reads back as (lo: -0.35989710412357256, hi: 0.37084096036598035)", "(lo: -2.8267587230959506, hi: 13.652377235231622) reads back as (lo: -2.826758723095949, hi: 13.652377235231622)", "(lo: -0.42148980550211995, hi: 1.7516844614621048) reads back as (lo: -0.4214898055021201, hi: 1.7516844614621048)", "(lo: -0.36293394648674104, hi: 0.4567404154293793) reads back as (lo: -0.3629339464867411, hi: 0.4567404154293793)", "(lo: -0.12809875950318508, hi: 0.3930405400320561) reads back as (lo: -0.1280987595031851, hi: 0.3930405400320561)", "(lo: 0.4969957201789731, hi: 1.859703649486822) reads back as (lo: 0.4969957201789732, hi: 1.859703649486822)", "(lo: -0.31979659897790474, hi: 1.8717962458603667) reads back as (lo: -0.3197965989779046, hi: 1.8717962458603667)", "(lo: -2.6434056713027854, hi: 3.868971272655728) reads back as (lo: -2.643405671302785, hi: 3.868971272655728)", "(lo: -0.1442313084490216, hi: 0.1645287494339687) reads back as (lo: -0.14423130844902163, hi: 0.1645287494339687)", "(lo: -5.334768455216988, hi: 5.976633277901128) reads back as (lo: -5.334768455216989, hi: 5.976633277901128)", "(lo: 0.12755944701797658, hi: 0.42301847342391546) reads back as (lo: 0.12755944701797656, hi: 0.42301847342391546)", "(lo: -1.0342695439060934, hi: 3.4146033671527865) reads back as (lo: -1.0342695439060932, hi: 3.4146033671527865)", "(lo: 0.3995003509928709, hi: 0.9339896966324331) reads back as (lo: 0.39950035099287085, hi: 0.9339896966324331)", "(lo: -0.790252587709109, hi: 0.8928146632079301) reads back as (lo: -0.7902525877091089, hi: 0.8928146632079301)", "(lo: -0.24309181425159754, hi: 1.7188939236875072) reads back as (lo: -0.24309181425159765, hi: 1.7188939236875072)", "(lo: -0.15480046206753442, hi: 0.3108763830718702) reads back as (lo: -0.15480046206753445, hi: 0.3108763830718702)", "(lo: -5.386573130432116, hi: 8.148274784468752) reads back as (lo: -5.386573130432117, hi: 8.148274784468752)", "(lo: 0.12660692865697068, hi: 0.48498702894553053) reads back as (lo: 0.1266069286569707, hi: 0.48498702894553053)", "(lo: -0.5891075176181756, hi: 0.7548484718187147) reads back as (lo: -0.5891075176181757, hi: 0.7548484718187147)", "(lo: -1.48116347982022, hi: 7.436116460790445) reads back as (lo: -1.4811634798202205, hi: 7.436116460790445)", "(lo: -0.17746278801981133, hi: 0.32267087176662285) reads back as (lo: -0.17746278801981136, hi: 0.32267087176662285)", "(lo: -2.147174392437271, hi: 13.361168022610583) reads back as (lo: -2.14717439243727, hi: 13.361168022610583)", "(lo: -0.6721079428647665, hi: 2.047411878986176) reads back as (lo: -0.6721079428647667, hi: 2.047411878986176)", "(lo: -4.834731945445485, hi: 5.015084471505451) reads back as (lo: -4.834731945445486, hi: 5.015084471505451)", "(lo: -0.7250766796786661, hi: 1.6333600244684434) reads back as (lo: -0.7250766796786663, hi: 1.6333600244684434)", "(lo: -0.1379888027460815, hi: 1.8712385398603437) reads back as (lo: -0.13798880274608138, hi: 1.8712385398603437)", "(lo: -0.13155893515651734, hi: 0.8366024641144904) reads back as (lo: -0.1315589351565173, hi: 0.8366024641144904)", "(lo: -0.7779948807225077, hi: 3.7104126428959963) reads back as (lo: -0.7779948807225074, hi: 3.7104126428959963)", "(lo: -0.17132930368830643, hi: 0.22770873491605953) reads back as (lo: -0.1713293036883064, hi: 0.22770873491605953)", "(lo: -3.35901514089059, hi: 5.955817542564462) reads back as (lo: -3.3590151408905893, hi: 5.955817542564462)", "(lo: -0.1493931541087356, hi: 0.7275676440104751) reads back as (lo: -0.14939315410873555, hi: 0.7275676440104751)", "(lo: -5.794616567384162, hi: 6.47623429688601) reads back as (lo: -5.794616567384163, hi: 6.47623429688601)", "(lo: -5.059866356570058, hi: 5.10112316744073) reads back as (lo: -5.0598663565700575, hi: 5.10112316744073)", "(lo: -2.9602215858779464, hi: 6.049709715945432) reads back as (lo: -2.960221585877947, hi: 6.049709715945432)", "(lo: -2.28898588783268, hi: 6.984677746846947) reads back as (lo: -2.2889858878326796, hi: 6.984677746846947)", "(lo: -0.7683156873111534, hi: 2.7941653490747957) reads back as (lo: -0.7683156873111536, hi: 2.7941653490747957)", "(lo: -0.7224882197060026, hi: 3.593869079400534) reads back as (lo: -0.722488219706003, hi: 3.593869079400534)", "(lo: -6.300932347766995, hi: 7.265446071858626) reads back as (lo: -6.300932347766996, hi: 7.265446071858626)", "(lo: 0.3946485706201772, hi: 3.489480747322975) reads back as (lo: 0.39464857062017744, hi: 3.489480747322975)", "(lo: -1.1882849973538068, hi: 15.5354823603234) reads back as (lo: -1.1882849973538079, hi: 15.5354823603234)", "(lo: -4.0859089121210035, hi: 5.856549178732674) reads back as (lo: -4.085908912121003, hi: 5.856549178732674)", "(lo: -0.6501495385649395, hi: 1.4804334427238979) reads back as (lo: -0.6501495385649394, hi: 1.4804334427238979)", "(lo: -0.2150625213592447, hi: 0.3920056758766671) reads back as (lo: -0.21506252135924464, hi: 0.3920056758766671)", "(lo: -2.5558742142441497, hi: 6.050675700503394) reads back as (lo: -2.555874214244149, hi: 6.050675700503394)", "(lo: -0.9130442224856822, hi: 1.7593955992003087) reads back as (lo: -0.9130442224856823, hi: 1.7593955992003087)", "(lo: -0.42444674446449643, hi: 0.4375657858938984) reads back as (lo: -0.4244467444644964, hi: 0.4375657858938984)", "(lo: -1.0688041412404927, hi: 3.949614645773372) reads back as (lo: -1.0688041412404923, hi: 3.949614645773372)", "(lo: -0.21449873365806335, hi: 0.2186575688218773) reads back as (lo: -0.21449873365806332, hi: 0.2186575688218773)", "(lo: -1.0292513979390052, hi: 6.376150990089525) reads back as (lo: -1.0292513979390057, hi: 6.376150990089525)", "(lo: -0.5595290428401495, hi: 0.9918194303830681) reads back as (lo: -0.5595290428401494, hi: 0.9918194303830681)", "(lo: -0.9310058908005403, hi: 3.7917229841053315) reads back as (lo: -0.9310058908005407, hi: 3.7917229841053315)", "(lo: -5.062550915060871, hi: 7.519630810853118) reads back as (lo: -5.062550915060872, hi: 7.519630810853118)", "(lo: -3.524953216642381, hi: 5.326694469549424) reads back as (lo: -3.5249532166423814, hi: 5.326694469549424)", "(lo: -0.9766188082103495, hi: 7.706294478307912) reads back as (lo: -0.9766188082103486, hi: 7.706294478307912)", "(lo: 0.1388657106224558, hi: 0.4041836639568062) reads back as (lo: 0.13886571062245584, hi: 0.4041836639568062)", "(lo: -1.8894477735923119, hi: 2.6999363807145254) reads back as (lo: -1.889447773592312, hi: 2.6999363807145254)", "(lo: -0.1455375058134468, hi: 0.43334206771889977) reads back as (lo: -0.14553750581344677, hi: 0.43334206771889977)", "(lo: -0.2347164652902726, hi: 0.8125418578323429) reads back as (lo: -0.23471646529027268, hi: 0.8125418578323429)", "(lo: -3.230707133203368, hi: 7.8016164617410215) reads back as (lo: -3.230707133203369, hi: 7.8016164617410215)", "(lo: 1.4632071009362795, hi: 13.657806840830125) reads back as (lo: 1.4632071009362786, hi: 13.657806840830125)", "(lo: -1.2963039149326818, hi: 1.3824982041613887) reads back as (lo: -1.296303914932682, hi: 1.3824982041613887)", "(lo: -1.934013656366893, hi: 5.4172182751906375) reads back as (lo: -1.9340136563668926, hi: 5.4172182751906375)", "(lo: -7.802660650287171, hi: 8.775757894865798) reads back as (lo: -7.802660650287173, hi: 8.775757894865798)", "(lo: -0.41033478849517707, hi: 0.5288015559095268) reads back as (lo: -0.410334788495177, hi: 0.5288015559095268)", "(lo: 2.5291485016695785, hi: 6.6571688958727995) reads back as (lo: 2.529148501669579, hi: 6.6571688958727995)", "(lo: -0.3303956576987198, hi: 0.4033697870898942) reads back as (lo: -0.33039565769871976, hi: 0.4033697870898942)", "(lo: -2.0849339836484306, hi: 8.277533198576963) reads back as (lo: -2.0849339836484315, hi: 8.277533198576963)", "(lo: -0.20876233324998394, hi: 3.6244690074874177) reads back as (lo: -0.20876233324998372, hi: 3.6244690074874177)", "(lo: -4.009103400548799, hi: 4.063509655086006) reads back as (lo: -4.009103400548798, hi: 4.063509655086006)", "(lo: -14.985149761581507, hi: 15.732388769383432) reads back as (lo: -14.985149761581505, hi: 15.732388769383432)", "(lo: 2.2715200188028293, hi: 13.467271233891653) reads back as (lo: 2.27152001880283, hi: 13.467271233891653)", "(lo: -3.2557174826218978, hi: 3.994400713921015) reads back as (lo: -3.2557174826218973, hi: 3.994400713921015)", "(lo: -0.5376164373428779, hi: 1.698606929421459) reads back as (lo: -0.537616437342878, hi: 1.698606929421459)", "(lo: 0.49704837967400717, hi: 1.497245829126786) reads back as (lo: 0.49704837967400706, hi: 1.497245829126786)", "(lo: -4.5643207583629595, hi: 5.981451910103127) reads back as (lo: -4.564320758362959, hi: 5.981451910103127)", "(lo: -2.889973031575853, hi: 5.4350604359337735) reads back as (lo: -2.8899730315758534, hi: 5.4350604359337735)", "(lo: -1.795009985696515, hi: 2.8945393097540077) reads back as (lo: -1.7950099856965145, hi: 2.8945393097540077)", "(lo: -2.5400106834955603, hi: 7.5673341066811695) reads back as (lo: -2.5400106834955594, hi: 7.5673341066811695)", "(lo: -4.561747773929781, hi: 5.836209477181275) reads back as (lo: -4.56174777392978, hi: 5.836209477181275)", "(lo: -7.226341975602447, hi: 15.983913861212146) reads back as (lo: -7.2263419756024465, hi: 15.983913861212146)", "(lo: -1.6809090899641945, hi: 3.00157572209552) reads back as (lo: -1.680909089964194, hi: 3.00157572209552)", "(lo: 0.8880955602567859, hi: 3.2345778859719974) reads back as (lo: 0.8880955602567862, hi: 3.2345778859719974)", "(lo: -2.0244795352582377, hi: 6.526699858065375) reads back as (lo: -2.024479535258238, hi: 6.526699858065375)", "(lo: -0.40762646947314785, hi: 0.8527625094626632) reads back as (lo: -0.40762646947314773, hi: 0.8527625094626632)", "(lo: -1.1988244915213477, hi: 1.6777001152561783) reads back as (lo: -1.1988244915213475, hi: 1.6777001152561783)", "(lo: -12.932454457726255, hi: 13.449390618951147) reads back as (lo: -12.932454457726253, hi: 13.449390618951147)", "(lo: 1.1334914085986967, hi: 3.3438040787382177) reads back as (lo: 1.133491408598697, hi: 3.3438040787382177)", "(lo: -0.2571370205071384, hi: 15.202350576669419) reads back as (lo: -0.25713702050713927, hi: 15.202350576669419)", "(lo: -2.6242760131289993, hi: 3.366338772746896) reads back as (lo: -2.624276013128999, hi: 3.366338772746896)", "(lo: 0.7659986790840425, hi: 5.407248396858297) reads back as (lo: 0.765998679084043, hi: 5.407248396858297)", "(lo: -0.2374140002782192, hi: 0.4342954167058061) reads back as (lo: -0.23741400027821918, hi: 0.4342954167058061)"]
+↳   isEmpty → false
+━ Test everyRangeRowKeepsItsPromise() passed after 0.051 seconds with 1 known issue.
+━ Suite "MPS range rows" passed after 0.051 seconds with 2 known issues.
+━ Test run with 35 tests in 10 suites passed after 0.052 seconds with 30 known issues.

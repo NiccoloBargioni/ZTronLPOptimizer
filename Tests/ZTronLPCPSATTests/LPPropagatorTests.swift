@@ -403,6 +403,21 @@ private func assignment(size: Int, cost: (Int, Int) -> Double) -> CompiledLP {
         #expect(first.status == .optimal)
         #expect(first.objectiveValue == 2)
 
+        // Bounds at 2⁵² and a row side at 2⁵² + 5 (A5-03): the LP worker holds the model's own
+        // integer rows, so the optimum x + y = 2⁵² + 5 is found with and without it. The constant
+        // 2⁵² + 5 keeps |objective| below 20: at 4.5e15 the relative gap (1e-4 of |objective|)
+        // would let the search stop at any feasible point.
+        let p52 = 4_503_599_627_370_496.0
+        let unit = SparseCSC.fromTriplets(rows: 1, cols: 2, [(0, 0, 1), (0, 1, 1)])
+        let top = CompiledLP(
+            a: unit, c: [-1, -1], c0: p52 + 5, xl: [p52, 0], xu: [p52 + 8, 8], rl: [-inf], ru: [p52 + 5],
+            integerColumns: [0, 1])
+        for lpPropagator in [true, false] {
+            let exact = try await CPSAT(lpPropagator: lpPropagator, deterministic: true).solve(top)
+            #expect(exact.status == .optimal)
+            #expect(exact.objectiveValue == 0)
+        }
+
         // Costs with six decimals: the objective row is scaled by 1e6 before anything else.
         for seed in 0..<12 as Range<UInt64> {
             let base = InstanceGenerator.randomMILP(rows: 3, columns: 11, seed: 8_000 + seed)

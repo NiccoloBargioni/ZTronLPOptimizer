@@ -184,24 +184,48 @@ func isIntegralAndFeasible(_ lp: CompiledLP, _ x: [Double]) -> Bool {
         }
     }
 
+    /// The same mixed models through each documented node engine, each at 1, 2 and 8 workers:
+    /// every run is optimal, integral and feasible, and all nine agree on the optimum.
     @Test func mixedModelsAgreeAcrossStrategiesAndWorkerCounts() async throws {
+        var runs = 0
         for seed in 0..<8 {
             let lp = InstanceGenerator.randomMILP(
                 rows: 6, columns: 24, seed: UInt64(500 + seed), integerFraction: 0.5, upper: 2, integralData: false)
+            // The gap is tightened from the default 1e-4 so that the allowance below follows
+            // from the contract: each `.optimal` objective lies within the gap of the optimum.
+            let gap = Gap(relative: 1e-6, absolute: 1e-6)
+            let strategies: [(name: String, strategy: any SolverStrategy)] = [
+                ("dual simplex", BranchAndBound(engine: Simplex(.dual), gap: gap)),
+                ("primal simplex", BranchAndBound(engine: Simplex(.primal), gap: gap)),
+                ("interior point", BranchAndBound(engine: InteriorPoint(), gap: gap)),
+            ]
             var reference: Double? = nil
-            for threads in [1, 2, 8] {
-                var context = SolveContext()
-                context.threads = threads
-                let analysis = try await BranchAndBound(engine: Simplex(.dual)).solve(lp, context: context)
-                #expect(analysis.status == .optimal)
-                #expect(isIntegralAndFeasible(lp, analysis.primal!))
-                if let reference {
-                    #expect(abs(analysis.objectiveValue! - reference) <= 1e-4 * max(1, abs(reference)))
-                } else {
-                    reference = analysis.objectiveValue
+            for (name, strategy) in strategies {
+                for threads in [1, 2, 8] {
+                    var context = SolveContext()
+                    context.threads = threads
+                    let analysis: any SolutionAnalysis = try await strategy.solve(lp, context: context)
+                    let label = "seed \(seed), \(name), \(threads) thread(s)"
+                    runs += 1
+                    #expect(analysis.status == .optimal, "\(label): \(analysis.status)")
+                    guard let x = analysis.primal, let objective = analysis.objectiveValue else {
+                        Issue.record("\(label): no incumbent")
+                        continue
+                    }
+                    #expect(isIntegralAndFeasible(lp, x), "\(label)")
+                    if let reference {
+                        // Two gaps, and 2e-3 for the integrality tolerance: 1e-6 on at most
+                        // 24 columns with profits of at most 30, in both answers (1.44e-3).
+                        let allowance = 2 * max(gap.absolute, gap.relative * max(1, abs(reference))) + 2e-3
+                        #expect(abs(objective - reference) <= allowance, "\(label): \(objective), reference \(reference)")
+                    } else {
+                        reference = objective
+                    }
                 }
             }
         }
+        // 8 models × 3 node engines × 3 worker counts.
+        #expect(runs == 72)
     }
 }
 
@@ -243,21 +267,36 @@ func isIntegralAndFeasible(_ lp: CompiledLP, _ x: [Double]) -> Bool {
         var context = SolveContext()
         context.memoryBudgetBytes = 2_000
         let analysis = try await BranchAndBound(nodeSelection: .bestBound, heuristics: .none).solve(lp, context: context)
-        #expect(analysis.status.stopReason == .memoryBudget || analysis.status == .optimal)
+        // Strictly: a search that ignores the budget ends `.optimal` here. Which nodes lose
+        // their state first is pinned by `NodePoolMemoryBudgetTests`.
+        #expect(analysis.status.stopReason == .memoryBudget, "\(analysis.status)")
+        #expect(analysis.nodesOpen > 0)
         // A comfortable budget solves it.
         context.memoryBudgetBytes = 16 * 1024 * 1024
         #expect(try await BranchAndBound().solve(lp, context: context).status == .optimal)
     }
 
-    @Test func aLooseGapStopsEarlyAndReportsIt() async throws {
-        let lp = Self.hardInstance()
-        let exact = try await BranchAndBound(engine: Simplex(.dual)).solve(lp)
+    /// A loose gap ends the search early and its bound is a bound. With integral data the
+    /// cutoff is one objective step; without, it is the gap's slack, the path on which
+    /// subtrees are closed inside the gap (finding B4-05).
+    @Test(arguments: [true, false])
+    func aLooseGapStopsEarlyAndReportsIt(_ integralData: Bool) async throws {
+        let lp = InstanceGenerator.randomMILP(rows: 12, columns: 60, seed: 4242, upper: 1, integralData: integralData)
+        // The reference is a feasible point, checked here. A valid bound of a maximization is
+        // at least its objective, whether or not the reference search proved it optimal.
+        var context = SolveContext()
+        context.timeLimit = 30
+        let reference = try await BranchAndBound(engine: Simplex(.dual)).solve(lp, context: context)
+        let best = try #require(reference.objectiveValue)
+        let point = try #require(reference.primal)
+        #expect(isIntegralAndFeasible(lp, point))
         let loose = try await BranchAndBound(engine: Simplex(.dual), gap: Gap(relative: 0.2, absolute: 1e-6)).solve(lp)
         #expect(loose.status == .optimal)
-        #expect(loose.nodesProcessed <= exact.nodesProcessed)
+        #expect(loose.nodesProcessed <= reference.nodesProcessed)
         #expect(loose.gap! <= 0.2 + 1e-9)
-        // The reported bound really bounds the true optimum (a maximization: bound ≥ optimum).
-        #expect(loose.bound! >= exact.objectiveValue! - 1e-6)
+        // The loose search stopped short of the reference; otherwise the last line proves nothing.
+        #expect(loose.objectiveValue! < best - 1)
+        #expect(loose.bound! >= best - 1e-6)
     }
 
     /// Rule L10 and §11.4: events are ordered, `.finished` comes last and once.

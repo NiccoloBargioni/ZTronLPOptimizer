@@ -1,0 +1,24 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "LP range names" started.
+◇ Test rowNamesThatDoNotClashAreRead() started.
+◇ Test theReaderRefusesTwoRowsWithOneName() started.
+◇ Test noChoiceOfNamesChangesTheProblem() started.
+◇ Test twoRangeRowsWhoseGeneratedNamesCollide() started.
+◇ Test withoutACollisionTheTextIsUnchanged() started.
+◇ Test aRangeRowIsNotRenamedOntoAnotherRow() started.
+✔ Test aRangeRowIsNotRenamedOntoAnotherRow() passed after 0.001 seconds.
+✔ Test rowNamesThatDoNotClashAreRead() passed after 0.001 seconds.
+✔ Test withoutACollisionTheTextIsUnchanged() passed after 0.001 seconds.
+✔ Test twoRangeRowsWhoseGeneratedNamesCollide() passed after 0.001 seconds.
+━ Test theReaderRefusesTwoRowsWithOneName() recorded a known issue at LPRangeNameTests.swift:182:13: Expectation failed: accepted.isEmpty
+↳ ["c1, line 5: nil", "r, line 7: nil", "r, line 8: nil"]
+↳ A1-10: the LP reader accepts two rows with the same name
+↳ accepted.isEmpty → false
+↳   accepted → ["c1, line 5: nil", "r, line 7: nil", "r, line 8: nil"]
+↳   isEmpty → false
+━ Test theReaderRefusesTwoRowsWithOneName() passed after 0.001 seconds with 1 known issue.
+✔ Test noChoiceOfNamesChangesTheProblem() passed after 0.025 seconds.
+━ Suite "LP range names" passed after 0.025 seconds with 1 known issue.
+━ Test run with 6 tests in 1 suite passed after 0.025 seconds with 1 known issue.

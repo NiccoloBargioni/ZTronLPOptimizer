@@ -1,0 +1,134 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite GapRuleTests started.
+◇ Suite BoundConversionTests started.
+◇ Suite PropagationStrideTests started.
+◇ Test rowSidesOfLargeMagnitudeAreExact() started.
+◇ Test integralCostsStopWithinTheRelativeGapAsBefore() started.
+◇ Test smallBoundsAndSidesRoundAsBefore() started.
+◇ Test anOptimumLiesInsideLargeColumnBounds() started.
+◇ Test belowTenThousandStepsTheProofIsExact() started.
+◇ Test theStoreStopsOnlyWithinTheRelativeGap() started.
+◇ Test anOptimumSatisfiesLargeRowSides() started.
+◇ Test columnBoundsOfLargeMagnitudeAreExact() started.
+◇ Test aPropagationThatOutgrowsTheMemoryBudgetStops() started.
+✔ Test smallBoundsAndSidesRoundAsBefore() passed after 0.001 seconds.
+━ Test rowSidesOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:57:9: Expectation failed: upper.linRHS == [4_503_599_627_370_497]
+↳ A5-01, B5-01: row sides from 2^50 on are widened by the 4-ulp snap
+↳ upper.linRHS == [4_503_599_627_370_497] → false
+↳   upper.linRHS → [4503599627370501]
+↳   [4_503_599_627_370_497] → [4503599627370497]
+✔ Test integralCostsStopWithinTheRelativeGapAsBefore() passed after 0.001 seconds.
+━ Test theStoreStopsOnlyWithinTheRelativeGap() recorded a known issue at GapRuleTests.swift:67:13: Expectation failed: !open.gapReached && !shared.stop.isSet
+↳ B5-03: below 1 the gap is an absolute 1e-4, 100 steps of 1e-6
+↳ !open.gapReached && !shared.stop.isSet → false
+↳   !open.gapReached → false
+↳   !shared.stop.isSet → <not evaluated>
+━ Test columnBoundsOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:51:9: Expectation failed: model.lower == [4_503_599_627_370_497, 1_125_899_906_842_627, -4_503_599_627_370_506]
+↳ A5-01, B5-01: column bounds from 2^50 on are widened by the 4-ulp snap
+↳ model.lower == [4_503_599_627_370_497, 1_125_899_906_842_627, -4_503_599_627_370_506] → false
+↳   model.lower → [4503599627370493, 1125899906842626, -4503599627370510]
+↳   [4_503_599_627_370_497, 1_125_899_906_842_627, -4_503_599_627_370_506] → [4503599627370497, 1125899906842627, -4503599627370506]
+━ Test theStoreStopsOnlyWithinTheRelativeGap() passed after 0.001 seconds with 1 known issue.
+━ Test rowSidesOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:60:9: Expectation failed: equality.linRHS == [4_503_599_627_370_497, -4_503_599_627_370_497]
+↳ A5-01, B5-01: row sides from 2^50 on are widened by the 4-ulp snap
+↳ equality.linRHS == [4_503_599_627_370_497, -4_503_599_627_370_497] → false
+↳   equality.linRHS → [4503599627370501, -4503599627370493]
+↳   [4_503_599_627_370_497, -4_503_599_627_370_497] → [4503599627370497, -4503599627370497]
+━ Test columnBoundsOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:52:9: Expectation failed: model.upper == [4_503_599_627_370_506, 1_125_899_906_842_632, -4_503_599_627_370_497]
+↳ A5-01, B5-01: column bounds from 2^50 on are widened by the 4-ulp snap
+↳ model.upper == [4_503_599_627_370_506, 1_125_899_906_842_632, -4_503_599_627_370_497] → false
+↳   model.upper → [4503599627370510, 1125899906842633, -4503599627370493]
+↳   [4_503_599_627_370_506, 1_125_899_906_842_632, -4_503_599_627_370_497] → [4503599627370506, 1125899906842632, -4503599627370497]
+━ Test rowSidesOfLargeMagnitudeAreExact() recorded a known issue at BoundConversionTests.swift:63:9: Expectation failed: divided.linRHS == [899_999]
+↳ A5-01, B5-01: row sides from 2^50 on are widened by the 4-ulp snap
+↳ divided.linRHS == [899_999] → false
+↳   divided.linRHS → [900000]
+↳   [899_999] → [899999]
+━ Test rowSidesOfLargeMagnitudeAreExact() passed after 0.001 seconds with 3 known issues.
+━ Test columnBoundsOfLargeMagnitudeAreExact() passed after 0.001 seconds with 2 known issues.
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:70:13: Expectation failed: low.primal == [lower]
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ low.primal == [lower] → false
+↳   low.primal → [4503599627370493.0]
+↳     some → [4503599627370493.0]
+↳   [lower] → [4503599627370497.0]
+↳     some → [4503599627370497.0]
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:71:13: Expectation failed: low.objectiveValue == lower
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ low.objectiveValue == lower → false
+↳   low.objectiveValue → 4503599627370493.0
+↳     some → 4503599627370493.0
+↳   lower → 4503599627370497.0
+━ Test anOptimumSatisfiesLargeRowSides() recorded a known issue at BoundConversionTests.swift:85:13: Expectation failed: analysis.primal == [p52 + 1, 0]
+↳ A5-01 D14c: .optimal at a point that violates the row
+↳ analysis.primal == [p52 + 1, 0] → false
+↳   analysis.primal → [4503599627370493.0, 0.0]
+↳     some → [4503599627370493.0, 0.0]
+↳   [p52 + 1, 0] → [4503599627370497.0, 0.0]
+↳     some → [4503599627370497.0, 0.0]
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:74:13: Expectation failed: high.primal == [upper]
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ high.primal == [upper] → false
+↳   high.primal → [4503599627370493.0]
+↳     some → [4503599627370493.0]
+↳   [upper] → [4503599627370506.0]
+↳     some → [4503599627370506.0]
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:70:13: Expectation failed: low.primal == [lower]
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ low.primal == [lower] → false
+↳   low.primal → [1125899906842626.0]
+↳     some → [1125899906842626.0]
+↳   [lower] → [1125899906842627.0]
+↳     some → [1125899906842627.0]
+━ Test anOptimumSatisfiesLargeRowSides() recorded a known issue at BoundConversionTests.swift:85:13: Expectation failed: analysis.primal == [p52 + 1, 0]
+↳ A5-01 D14c: .optimal at a point that violates the row
+↳ analysis.primal == [p52 + 1, 0] → false
+↳   analysis.primal → [4503599627370493.0, 0.0]
+↳     some → [4503599627370493.0, 0.0]
+↳   [p52 + 1, 0] → [4503599627370497.0, 0.0]
+↳     some → [4503599627370497.0, 0.0]
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:71:13: Expectation failed: low.objectiveValue == lower
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ low.objectiveValue == lower → false
+↳   low.objectiveValue → 1125899906842626.0
+↳     some → 1125899906842626.0
+↳   lower → 1125899906842627.0
+━ Test anOptimumLiesInsideLargeColumnBounds() recorded a known issue at BoundConversionTests.swift:74:13: Expectation failed: high.primal == [upper]
+↳ B5-01 M1: .optimal at a point outside the column bounds
+↳ high.primal == [upper] → false
+↳   high.primal → [1125899906842626.0]
+↳     some → [1125899906842626.0]
+↳   [upper] → [1125899906842632.0]
+↳     some → [1125899906842632.0]
+━ Test anOptimumSatisfiesLargeRowSides() recorded a known issue at BoundConversionTests.swift:90:9: Expectation failed: try await CPSAT(deterministic: true).solve(capped).primal == [p50 + 5]
+↳ A5-01 D14c: .optimal at a point that violates the row
+↳ try await CPSAT(deterministic: true).solve(capped).primal == [p50 + 5] → <not evaluated>
+━ Test anOptimumLiesInsideLargeColumnBounds() passed after 0.001 seconds with 6 known issues.
+━ Test anOptimumSatisfiesLargeRowSides() passed after 0.001 seconds with 3 known issues.
+━ Suite BoundConversionTests passed after 0.001 seconds with 14 known issues.
+━ Test belowTenThousandStepsTheProofIsExact() recorded a known issue at GapRuleTests.swift:101:13: Expectation failed: found.isEmpty
+↳ ["max 1e-6 x, deterministic, no LP propagator: objective 1e-06, the optimum is 9e-05", "cheapest of fifty, deterministic, no LP propagator: objective 5e-05, the optimum is 1e-06"]
+↳ B5-03: `.optimal` up to 1e-4 from the bound on an objective below 1
+↳ found.isEmpty → false
+↳   found → ["max 1e-6 x, deterministic, no LP propagator: objective 1e-06, the optimum is 9e-05", "cheapest of fifty, deterministic, no LP propagator: objective 5e-05, the optimum is 1e-06"]
+↳   isEmpty → false
+━ Test belowTenThousandStepsTheProofIsExact() passed after 0.001 seconds with 1 known issue.
+━ Suite GapRuleTests passed after 0.002 seconds with 2 known issues.
+━ Test aPropagationThatOutgrowsTheMemoryBudgetStops() recorded a known issue at PropagationStrideTests.swift:30:13: Expectation failed: analysis.status == .noSolution(stoppedBy: .memoryBudget)
+↳ .infeasible
+↳ B5-04: one propagate() call runs to its fixed point past the memory budget
+↳ analysis.status == .noSolution(stoppedBy: .memoryBudget) → false
+↳   analysis.status → .infeasible
+↳   .noSolution(stoppedBy: .memoryBudget) → .noSolution(stoppedBy: ZTronLPCore.StopReason.memoryBudget)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.memoryBudget)
+↳       stoppedBy → .memoryBudget
+━ Test aPropagationThatOutgrowsTheMemoryBudgetStops() recorded a known issue at PropagationStrideTests.swift:31:13: Expectation failed: analysis.propagations < 100_000
+↳ B5-04: one propagate() call runs to its fixed point past the memory budget
+↳ analysis.propagations < 100_000 → false
+↳   analysis.propagations → 200000
+↳   100_000 → 100000
+━ Test aPropagationThatOutgrowsTheMemoryBudgetStops() passed after 0.130 seconds with 2 known issues.
+━ Suite PropagationStrideTests passed after 0.130 seconds with 2 known issues.
+━ Test run with 9 tests in 3 suites passed after 0.130 seconds with 18 known issues.

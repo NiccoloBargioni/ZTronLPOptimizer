@@ -1,0 +1,39 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite WinningWorkerTests started.
+◇ Test theRuleNamesTheWorkerWhoseSolutionIsReturned() started.
+◇ Test theEventSourceAndTheFieldAgree() started.
+✘ Test theRuleNamesTheWorkerWhoseSolutionIsReturned() recorded an issue at WinningWorkerTests.swift:19:9: Expectation failed: CPSAT.winningWorker(reports: race, incumbentWorker: 2) == 2
+↳ CPSAT.winningWorker(reports: race, incumbentWorker: 2) == 2 → false
+↳   CPSAT.winningWorker(reports: race, incumbentWorker: 2) → 0
+↳     some → 0
+↳     some → 2
+✘ Test theRuleNamesTheWorkerWhoseSolutionIsReturned() failed after 0.001 seconds with 1 issue.
+✘ Test theEventSourceAndTheFieldAgree() recorded an issue at WinningWorkerTests.swift:53:13: Expectation failed: analysis.winningWorker.map { "cpsat[\($0)]" } == sources.first
+↳ run 0
+↳ analysis.winningWorker.map { "cpsat[\($0)]" } == sources.first → false
+↳   analysis.winningWorker.map { "cpsat[\($0)]" } → "cpsat[0]"
+↳     some → "cpsat[0]"
+↳   sources.first → "cpsat[1]"
+↳     some → "cpsat[1]"
+✘ Test theEventSourceAndTheFieldAgree() recorded an issue at WinningWorkerTests.swift:53:13: Expectation failed: analysis.winningWorker.map { "cpsat[\($0)]" } == sources.first
+↳ run 4
+↳ analysis.winningWorker.map { "cpsat[\($0)]" } == sources.first → false
+↳   analysis.winningWorker.map { "cpsat[\($0)]" } → "cpsat[0]"
+↳     some → "cpsat[0]"
+↳   sources.first → "cpsat[1]"
+↳     some → "cpsat[1]"
+✘ Test theEventSourceAndTheFieldAgree() recorded an issue at WinningWorkerTests.swift:53:13: Expectation failed: analysis.winningWorker.map { "cpsat[\($0)]" } == sources.first
+↳ run 5
+↳ analysis.winningWorker.map { "cpsat[\($0)]" } == sources.first → false
+↳   analysis.winningWorker.map { "cpsat[\($0)]" } → "cpsat[0]"
+↳     some → "cpsat[0]"
+↳   sources.first → "cpsat[1]"
+↳     some → "cpsat[1]"
+✘ Test theEventSourceAndTheFieldAgree() failed after 0.003 seconds with 3 issues.
+↳ /// The field and the `.newIncumbent` event of a solved feasibility model name one worker.
+✘ Suite WinningWorkerTests failed after 0.003 seconds with 4 issues.
+✘ Test run with 2 tests in 1 suite failed after 0.004 seconds with 4 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCPSATTests (Swift Testing)

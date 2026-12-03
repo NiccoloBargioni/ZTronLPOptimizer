@@ -444,6 +444,13 @@ extension SimplexEngine {
         let runStarted = Deadline.now
         defer { lastRunSeconds = secondsSince(runStarted) }
         prepare(warmStart)
+        // A lower bound above its upper bound. Neither method measures a nonbasic column
+        // against both of its bounds, so a run on such bounds would end "optimal" on a point
+        // outside them. There is no ray: no combination of rows proves a crossed bound.
+        if let crossed = crossedTrueBound() {
+            warnings.append("the problem is infeasible: \(crossed)")
+            return conclude(.infeasible)
+        }
 
         do {
             if !face.isEmpty {
@@ -456,7 +463,19 @@ extension SimplexEngine {
                     try await pushDuals(faceDuals, iterationLimit: cap, gate: &gate)
                 }
             }
-            let status = try await drive(method: method, cutoff: cutoff, cap: cap, gate: &gate)
+            var status = try await drive(method: method, cutoff: cutoff, cap: cap, gate: &gate)
+            // "Infeasible" is a claim and the dual ray is its proof. Both methods conclude it
+            // when they can make no further progress, which on an ill-conditioned basis is
+            // not the same thing: without a ray that proves it, nothing is established.
+            if status == .infeasible, !certifyInfeasibility() {
+                // The other method decides, from the all-logical basis; an "infeasible" from
+                // it needs its own proof.
+                status = try await secondOpinion(after: method, cutoff: cutoff, cap: cap, gate: &gate)
+                if status == .infeasible, !certifyInfeasibility() {
+                    await warn(Simplex.uncertifiedInfeasibility)
+                    throw EngineFailure.numerical(Simplex.uncertifiedInfeasibility)
+                }
+            }
             // A whole solve (no cutoff, no iteration budget of a caller that solves many related
             // problems) ends with a second look at tighter tolerances.
             if status == .optimal, cutoff == nil, iterationLimit == nil, !faults.skipRefinement {
@@ -576,15 +595,39 @@ extension SimplexEngine {
     /// but an optimal basis — a limit, a stop signal, a numerical failure, or a verdict of
     /// infeasible or unbounded, which at these tolerances is not to be trusted — the engine
     /// returns to the basis it started from, and that answer stands.
+    ///
+    /// The basis it started from is the one the method ended on. If the fresh factorization
+    /// at the start of the pass refuses that basis and `refactorize` replaces columns, the
+    /// pass does not look at the replacement: the method's answer on updated factors stands
+    /// if `answerCheck` finds it an optimal point, with a warning, and the run is a numerical
+    /// failure if not. The same is done when the basis is accepted but its vertex, recomputed
+    /// on the fresh factorization, is not optimal at the run's own tolerances and the pass
+    /// leaves without an optimal basis (or cannot start, rounding being at the level of the
+    /// tolerances).
     mutating func refine(gate: inout WorkGate) async throws {
         let target = Self.refinedTolerance
         guard tol.primalFeasibility > target || tol.dualFeasibility > target, m > 0 else { return }
         // The verdict was reached on a fresh factorization; if not, make it one, so that what
         // is measured below is the vertex and not the drift of the updates.
+        // The method's answer, when the vertex measured below is a recomputation of it.
+        var updated: Answer? = nil
         if !hasFactor || factor.updatesSinceRefactor > 0 {
+            // The answer as the method left it, on updated factors.
+            let reached: Answer = (status: status, head: head, pos: pos, x: x, y: y, d: d)
             try refactorize()
+            if head != reached.head {
+                // The factorization refused the basis and `refactorize` put other columns in
+                // its place. That is not the basis the method proved optimal, and its vertex
+                // answers nothing: the pass has no vertex to look at.
+                reinstate(reached)
+                hasFactor = false
+                try await standOnUpdatedAnswer(
+                    because: "the optimal basis could not be factored afresh (a fresh factorization judges it singular)")
+                return
+            }
             computePrimals()
             await computeDualsAsync()
+            updated = reached
         }
         let scales = refinementScales()
         let roundoff = Self.refinementNoiseFactor * Double.ulpOfOne
@@ -592,6 +635,13 @@ extension SimplexEngine {
             from: tol, primal: Swift.max(target, roundoff * scales.primal),
             dual: Swift.max(target, roundoff * scales.dual), pivot: target)
         guard strict.primalFeasibility < tol.primalFeasibility || strict.dualFeasibility < tol.dualFeasibility else {
+            // Rounding is at the level of the tolerances: there is nothing to refine. A vertex
+            // recomputed above has not been measured yet, though, and "optimal" was said of
+            // the iterates the method ended on.
+            if let updated, primalInfeasibility().max > 0 || dualInfeasibility() > tol.dualFeasibility {
+                reinstate(updated)
+                try await standOnUpdatedAnswer(because: Self.vertexNotOptimal)
+            }
             await warnIfIllConditioned()
             return
         }
@@ -661,6 +711,14 @@ extension SimplexEngine {
             for k in 0..<m { dse[k] = 1 }
             resetPricingWeights()
             rebuildHash()
+            // The vertex just restored is a recomputation of the method's answer. If it is
+            // not optimal at the run's own tolerances, "optimal" is not true of it; the
+            // iterates the method ended on are the answer, if anything is.
+            if let updated, primalViolation > entry.primalFeasibility || dualViolation > entry.dualFeasibility {
+                reinstate(updated)
+                try await standOnUpdatedAnswer(because: Self.vertexNotOptimal)
+                return
+            }
             if stopped { return }
             try refactorize()
             let remaining = Swift.max(primalViolation, dualViolation)
@@ -671,6 +729,119 @@ extension SimplexEngine {
             }
         }
         await warnIfIllConditioned()
+    }
+
+    /// Why `refine` falls back on the method's own answer although the basis is intact.
+    static var vertexNotOptimal: String {
+        "the vertex of the optimal basis, recomputed on a fresh factorization, is not optimal at the run's "
+            + "tolerances and the refinement pass could not repair it"
+    }
+
+    /// Puts back an answer copied earlier in the run, iterates and all. The factorization is
+    /// not touched: the caller knows whether it still belongs to the basis.
+    mutating func reinstate(_ answer: Answer) {
+        restoreTrueData()
+        status = answer.status
+        head = answer.head
+        pos = answer.pos
+        x = answer.x
+        y = answer.y
+        d = answer.d
+        for k in 0..<m { dse[k] = 1 }
+        resetPricingWeights()
+        rebuildHash()
+    }
+
+    /// The refinement pass has no vertex of the optimal basis that it could accept. The
+    /// iterates, which the caller has put back, are the answer as the method reached it on
+    /// updated factors. It stands if it is an optimal point by `answerCheck`, with a warning;
+    /// if not, the run has established nothing and says so instead of "optimal".
+    mutating func standOnUpdatedAnswer(because reason: String) async throws {
+        var check = answerCheck()
+        if faults.rejectedAnswers > 0 {
+            faults.rejectedAnswers -= 1
+            check.holds = false
+        }
+        guard check.holds else {
+            let message =
+                "\(reason), and the answer reached on the updated factorization is not an optimal point when "
+                + "measured without a factorization (primal violation \(check.primal), dual violation \(check.dual))"
+            await warn(message)
+            throw EngineFailure.numerical(message)
+        }
+        await warn(
+            "\(reason); the answer is the one reached on the updated factorization, which is an optimal point "
+                + "within the tolerances when measured without a factorization: the problem is badly scaled or "
+                + "ill-conditioned")
+    }
+
+    /// The basis and the iterates of a run, as `refine` copies them.
+    typealias Answer = (status: [BasisStatus], head: [Int32], pos: [Int32], x: [Double], y: [Double], d: [Double])
+
+    /// Whether the iterates are an optimal point of the engine's problem by measures that need
+    /// no factorization, with the largest primal and dual violation found.
+    ///
+    /// Primal: every structural column against its true bounds, and every row's activity
+    /// Σ a_ij·x_j — summed from the columns, not read from the logical — against the row's
+    /// true bounds. Dual: the reduced cost c_j − a_jᵀy of every column (y_i for the logical of
+    /// row i), summed from the row duals and not read from `d`, against the sign its status
+    /// allows; a basic column allows none.
+    ///
+    /// A violation is accepted up to the run's feasibility tolerance or, where that is larger,
+    /// up to `refinementNoiseFactor` units of roundoff on the largest sum of magnitudes an
+    /// activity (primal) or a reduced cost (dual) is computed from: the level below which
+    /// `refine` takes a violation for arithmetic. A value that is not a number fails.
+    func answerCheck() -> (holds: Bool, primal: Double, dual: Double) {
+        let failed = (holds: false, primal: Double.infinity, dual: Double.infinity)
+        for i in 0..<m where !y[i].isFinite { return failed }
+        let a = lp.a
+        var activity = [Double](repeating: 0, count: m)
+        var activityTerms = [Double](repeating: 0, count: m)
+        var primal = 0.0
+        var dual = 0.0
+        var primalScale = 0.0
+        var dualScale = 0.0
+        for j in 0..<n {
+            let xj = x[j]
+            var reduced = trueCost[j]
+            var terms = Swift.abs(trueCost[j])
+            for p in a.colStart[j]..<a.colStart[j + 1] {
+                let i = Int(a.rowIndex[p])
+                let value = a.values[p]
+                activity[i] += value * xj
+                activityTerms[i] += Swift.abs(value * xj)
+                reduced -= value * y[i]
+                terms += Swift.abs(value * y[i])
+            }
+            guard xj.isFinite, reduced.isFinite else { return failed }
+            primal = Swift.max(primal, trueLower[j] - xj, xj - trueUpper[j])
+            dual = Swift.max(dual, Self.signViolation(reduced, status[j]))
+            dualScale = Swift.max(dualScale, terms)
+        }
+        for i in 0..<m {
+            guard activity[i].isFinite else { return failed }
+            primal = Swift.max(primal, trueLower[n + i] - activity[i], activity[i] - trueUpper[n + i])
+            primalScale = Swift.max(primalScale, activityTerms[i])
+            // The logical of row i is the column −e_i: its reduced cost is its cost plus y_i.
+            dual = Swift.max(dual, Self.signViolation(trueCost[n + i] + y[i], status[n + i]))
+            dualScale = Swift.max(dualScale, Swift.abs(trueCost[n + i]) + Swift.abs(y[i]))
+        }
+        let roundoff = Self.refinementNoiseFactor * Double.ulpOfOne
+        let holds =
+            primal <= Swift.max(tol.primalFeasibility, roundoff * primalScale)
+            && dual <= Swift.max(tol.dualFeasibility, roundoff * dualScale)
+        return (holds, primal, dual)
+    }
+
+    /// How far a reduced cost lies on the wrong side for a column of this status. A basic or
+    /// free column allows no reduced cost, a fixed one any.
+    static func signViolation(_ reduced: Double, _ status: BasisStatus) -> Double {
+        switch status {
+        case .atLower: return -reduced
+        case .atUpper: return reduced
+        case .basic, .free: return Swift.abs(reduced)
+        case .fixed: return 0
+        }
     }
 
     /// κ₁(B) of the current basis: the factorization's own estimate when it has one (dense LU),
@@ -774,6 +945,47 @@ extension SimplexEngine {
         }
     }
 
+    /// What the run does with an "infeasible" it cannot prove: it starts again from the
+    /// all-logical basis with the other method, under the same iteration cap and gate. The
+    /// true bounds stay as they are (a branch-and-bound node keeps its bound changes); only
+    /// the basis and the counters of the safeguards start afresh.
+    mutating func secondOpinion(
+        after method: Simplex.Method, cutoff: Double?, cap: Int, gate: inout WorkGate
+    ) async throws -> SimplexOutcome.Status {
+        let other: Simplex.Method = method == .primal ? .dual : .primal
+        await warn(
+            "the \(method) method concluded infeasibility with a dual ray that does not prove it; "
+                + "the \(other) method decides, from the all-logical basis")
+        restoreTrueData()
+        lastPrimalRay = nil
+        lastDualRay = nil
+        consecutiveResidualFailures = 0
+        blandRemaining = 0
+        fragilePivots = 0
+        clearTaboo()
+        installSlackBasis()
+        return try await drive(method: other, cutoff: cutoff, cap: cap, gate: &gate)
+    }
+
+    /// Whether the run's dual ray, or its negative, is a Farkas certificate of the engine's
+    /// problem under its true bounds (`CompiledLP.farkasCheck`); the certifying sign is kept.
+    /// The engine's problem is the caller's up to scaling by powers of two, which leaves the
+    /// certificate's value unchanged.
+    mutating func certifyInfeasibility() -> Bool {
+        if faults.rejectedCertificates > 0 {
+            faults.rejectedCertificates -= 1
+            return false
+        }
+        guard let ray = lastDualRay else { return false }
+        if CompiledLP.farkasCheck(ray, matrix: lp.a, lower: trueLower, upper: trueUpper).certifies { return true }
+        let negated = ray.map { -$0 }
+        guard CompiledLP.farkasCheck(negated, matrix: lp.a, lower: trueLower, upper: trueUpper).certifies else {
+            return false
+        }
+        lastDualRay = negated
+        return true
+    }
+
     /// Leaves the engine on true data and packs the final state.
     mutating func conclude(_ status: SimplexOutcome.Status) -> SimplexOutcome {
         if boundsPerturbed || artificialBounds || costsPerturbed {
@@ -799,6 +1011,24 @@ extension SimplexEngine {
         let outcome = makeOutcome(status, dualFeasible: dualFeasible, primalFeasible: primalFeasible)
         lastOutcome = outcome
         return outcome
+    }
+
+    /// The first column or row whose true bounds (the problem's, with every applied bound
+    /// change) cross by `CompiledLP.boundsCross`, described for a warning; `nil` when none
+    /// does. The bounds are judged unscaled, as the caller gave them: the scale factors are
+    /// powers of two, so unscaling is exact.
+    func crossedTrueBound() -> String? {
+        let tolerance = config.tolerances.primalFeasibility
+        for j in 0..<total
+        where trueLower[j] > trueUpper[j] || trueLower[j] == .infinity || trueUpper[j] == -.infinity {
+            let factor = j < n ? (lp.scaling?.columns[j] ?? 1) : 1 / (lp.scaling?.rows[j - n] ?? 1)
+            let lo = trueLower[j] * factor
+            let up = trueUpper[j] * factor
+            guard CompiledLP.boundsCross(lower: lo, upper: up, tolerance: tolerance) else { continue }
+            let name = j < n ? "column \(lp.names.column(j))" : "row \(lp.names.row(j - n))"
+            return "\(name) has lower bound \(lo) above upper bound \(up)"
+        }
+        return nil
     }
 
     /// Whether every nonbasic column sits within its true bounds (it does unless a run was

@@ -1,0 +1,305 @@
+Building for production...
+[Computing dependencies]
+[Pre-planning 1 / 1231]
+[Planning deferred tasks]
+[1 / 164]
+[45 / 140]
+[53 / 142] CLAPACKShim
+[54 / 142] InternalCollectionsUtilities
+[59 / 145] HeapModule
+[61 / 141] Atomics
+[66 / 144] ZTronLPCore
+[76 / 152]
+[77 / 152] ZTronLPNumerics
+[85 / 164] ZTronLPMetal
+[93 / 168] ZTronLPMetal
+[99 / 167] ZTronLPConditioning
+[102 / 163] ZTronLPTestSupport
+[114 / 167] ZTronLPMetalTests-product
+[117 / 175]
+[123 / 175] ZTronLPTestSupportTests-product
+[128 / 175] ZTronLPTestSupportTests-product
+[130 / 175] ZTronLPSimplex
+[138 / 188] ZTronLPInteriorPoint
+[144 / 192] ZTronLPConditioningTests-product
+[146 / 192] ZTronLPMetalTests-product
+[148 / 192] ZTronLPMetalTests-product
+[148 / 192] ZTronLPNumericsTests-product
+[150 / 192] ZTronLPNumericsTests-product
+[150 / 192] ZTronLPInteriorPoint
+[155 / 194] ZTronLPBranchAndBound
+[158 / 196] ZTronLPBranchAndBound
+[162 / 195] ZTronLPBranchAndBoundTests-product
+[163 / 196] ZTronLPInteriorPointTests-product
+[165 / 196] ZTronLPCPSAT
+[171 / 197] ZTronLPInteriorPointTests-product
+[174 / 199] ZTronLPOptimizer
+[185 / 202] ZTronLPOptimizer-product
+[189 / 206] ZTronLPBranchAndBoundTests-product
+[193 / 206] ZTronLPBranchAndBoundTests-product
+[196 / 213] ZTronLPSimplexTests-product
+[199 / 218] ZTronLPBenchmarks-product
+[201 / 218] ZTronLPBenchmarks-product
+[201 / 218] ZTronLPIntegrationTests-product
+[203 / 218] ZTronLPIntegrationTests-product
+[203 / 218] ZTronLPOptimizerTests-product
+[212 / 225] ZTronLPLivenessTests-product
+[225 / 234] ZTronLPLivenessTests-product
+[225 / 234] ZTronLPOptimizerTests-product
+[229 / 238] ZTronLPNumericsTests-product
+[234 / 243] ZTronLPMetalTests-product
+[239 / 248] ZTronLPLivenessTests-product
+[243 / 252] ZTronLPInteriorPointTests-product
+[248 / 257] ZTronLPIntegrationTests-product
+[250 / 261] ZTronLPCoreTests-product
+[256 / 262] ZTronLPCoreTests-product
+[258 / 262] ZTronLPCoreTests-product
+[262 / 266] ZTronLPConditioningTests-product
+[265 / 267] ZTronLPCompileBudgetTests-product
+[267 / 270] ZTronLPCPSATTests-product
+[272 / 276] ZTronLPCPSATTests-product
+[274 / 276] ZTronLPCPSATTests-product
+[278 / 280] ZTronLPBranchAndBoundTests-product
+[279 / 279] ZTronLPBenchmarks-product
+Build complete! (50,35 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite L4SearchTreeTests started.
+◇ Suite L8PoolStarvationTests started.
+◇ Suite L1CancellationLatencyTests started.
+◇ Suite L9FailFastTests started.
+◇ Suite L10ThrowingExitTests started.
+◇ Suite L10EventOrderTests started.
+◇ Suite L5LimitRetryTests started.
+◇ Suite L2ReuseAfterStoppingTests started.
+◇ Test stressRandomTreesWithRandomCancellation() started.
+◇ Suite L7MemoryBudgetTests started.
+◇ Test withoutAGPUTheSolveRunsOnTheCPU() started.
+◇ Test aTimerKeepsTickingWhileEveryCoreSolves() started.
+◇ Suite L3TerminationTests started.
+◇ Test anUnsupportedModelThrowsAtOnce() started.
+◇ Suite L6SafeguardTests started.
+◇ Test closeResumesEveryWaiter() started.
+◇ Test theLimitPathDoesNotHangWithManyWorkers() started.
+◇ Test cancellationLatencyAcrossEngines() started.
+◇ Test noMemoryBudgetStopsInsteadOfWaiting() started.
+◇ Test everyExitPathOfEveryEngine() started.
+◇ Test aThrowingSolveStillFinishesOnce() started.
+◇ Test sixteenMegabytesIsEnoughAndIsRespected() started.
+◇ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() started.
+◇ Test aNodeThatAlwaysHitsItsLimitEndsInNumericalFailure() started.
+◇ Test cancelThenSolveAgainWithTheSameStrategyValue() started.
+◇ Test aBudgetTooSmallForTheTreeStopsWithTheIncumbent() started.
+◇ Test aModelItsStrategyRejectsFinishesOnce() started.
+◇ Test cpSatTerminatesOnSatisfiableAndUnsatisfiableModels() started.
+◇ Test choleskyRetriesAreBoundedAndEndInLDLT() started.
+◇ Test perturbationCleanupIsBounded() started.
+◇ Test kleeMintyAndBealeTerminate() started.
+◇ Test iterationAndNodeLimitsBoundEverySolve() started.
+◇ Test residualFailuresExhaustIntoNumericalFailure() started.
+◇ Test degenerateNetlibInstanceTerminates() started.
+✔ Test aNodeThatAlwaysHitsItsLimitEndsInNumericalFailure() passed after 0.006 seconds.
+✔ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() passed after 0.006 seconds.
+✔ Test aThrowingSolveStillFinishesOnce() passed after 0.006 seconds.
+✔ Test anUnsupportedModelThrowsAtOnce() passed after 0.010 seconds.
+✔ Test perturbationCleanupIsBounded() passed after 0.005 seconds.
+✔ Test choleskyRetriesAreBoundedAndEndInLDLT() passed after 0.008 seconds.
+✔ Test kleeMintyAndBealeTerminate() passed after 0.008 seconds.
+✔ Test theLimitPathDoesNotHangWithManyWorkers() passed after 0.013 seconds.
+✔ Test noMemoryBudgetStopsInsteadOfWaiting() passed after 0.013 seconds.
+✔ Suite L5LimitRetryTests passed after 0.015 seconds.
+✔ Test residualFailuresExhaustIntoNumericalFailure() passed after 0.011 seconds.
+✔ Suite L6SafeguardTests passed after 0.017 seconds.
+✔ Test aModelItsStrategyRejectsFinishesOnce() passed after 0.018 seconds.
+✔ Suite L10ThrowingExitTests passed after 0.018 seconds.
+✔ Test closeResumesEveryWaiter() passed after 0.025 seconds.
+✔ Test withoutAGPUTheSolveRunsOnTheCPU() passed after 0.029 seconds.
+✔ Suite L9FailFastTests passed after 0.029 seconds.
+✔ Test aBudgetTooSmallForTheTreeStopsWithTheIncumbent() passed after 0.036 seconds.
+✔ Test cpSatTerminatesOnSatisfiableAndUnsatisfiableModels() passed after 0.046 seconds.
+✔ Test everyExitPathOfEveryEngine() passed after 0.091 seconds.
+✔ Suite L10EventOrderTests passed after 0.091 seconds.
+✔ Test iterationAndNodeLimitsBoundEverySolve() passed after 0.094 seconds.
+✔ Test degenerateNetlibInstanceTerminates() passed after 0.452 seconds.
+✔ Suite L3TerminationTests passed after 0.460 seconds.
+✔ Test aTimerKeepsTickingWhileEveryCoreSolves() passed after 0.581 seconds.
+✔ Suite L8PoolStarvationTests passed after 0.581 seconds.
+✔ Test stressRandomTreesWithRandomCancellation() passed after 1.129 seconds.
+✔ Suite L4SearchTreeTests passed after 1.129 seconds.
+✔ Test cancelThenSolveAgainWithTheSameStrategyValue() passed after 1.300 seconds.
+◇ Test concurrentSolvesOnOneStrategyValue() started.
+✔ Test concurrentSolvesOnOneStrategyValue() passed after 0.008 seconds.
+✔ Suite L2ReuseAfterStoppingTests passed after 1.309 seconds.
+✔ Test sixteenMegabytesIsEnoughAndIsRespected() passed after 5.215 seconds.
+✔ Suite L7MemoryBudgetTests passed after 5.215 seconds.
+✔ Test cancellationLatencyAcrossEngines() passed after 20.571 seconds.
+◇ Test cancellationReachesBothKindsOfCPSATWorker(_:) started.
+◇ Test case passing 1 argument lpPropagator → true to cancellationReachesBothKindsOfCPSATWorker(_:) started.
+◇ Test case passing 1 argument lpPropagator → false to cancellationReachesBothKindsOfCPSATWorker(_:) started.
+✔ Test cancellationReachesBothKindsOfCPSATWorker(_:) with 2 test cases passed after 58.680 seconds.
+◇ Test timeLimitsAreHonouredPromptly() started.
+✔ Test timeLimitsAreHonouredPromptly() passed after 0.818 seconds.
+✔ Suite L1CancellationLatencyTests passed after 80.070 seconds.
+✔ Test run with 26 tests in 11 suites passed after 80.070 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ReadmeHilbertTableTests started.
+◇ Suite IllConditionedTests started.
+◇ Test theTableInTheReadmeIsWhatTheEnginesReturn() started.
+◇ Suite CertificateTests started.
+◇ Suite MIPLIBCorpusTests started.
+◇ Suite NetlibCorpusTests started.
+◇ Suite ConstructedOptimaCorpusTests started.
+◇ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() started.
+◇ Test loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test anIllConditionedOptimalBasisIsReported() started.
+◇ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test infeasibleResultsCarryADualRay() started.
+◇ Suite IllConditionedGenericObjectiveTests started.
+◇ Test unboundedResultsCarryAPrimalRay() started.
+◇ Test branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test case passing 1 argument method → .primal to loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test theSplitIsTheOneTheHandbookStates() started.
+◇ Test cpSatWithoutTheLPPropagator(_:) started.
+◇ Test interiorPointRootOnAMixedInstance() started.
+◇ Test branchAndBoundWithBothStrategies(_:) started.
+◇ Test cpSatClosesEveryPureIntegerInstance(_:) started.
+◇ Test branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) started.
+◇ Test cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) started.
+◇ Test cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) started.
+◇ Test dualSimplex() started.
+◇ Test primalSimplex() started.
+◇ Test interiorPoint() started.
+◇ Test everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+◇ Test case passing 1 argument order → 10 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test case passing 1 argument order → 12 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test case passing 1 argument order → 4 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 5 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 6 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 7 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 8 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "p0033", rows: 16, columns: 33, optimalObjective: 3089.0, pureInteger: true) to cpSatWithoutTheLPPropagator(_:) started.
+◇ Test case passing 1 argument order → 3 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein27", rows: 118, columns: 27, optimalObjective: 18.0, pureInteger: true) to cpSatWithoutTheLPPropagator(_:) started.
+◇ Test case passing 1 argument order → 4 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 5 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "p0033", rows: 16, columns: 33, optimalObjective: 3089.0, pureInteger: true) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein27", rows: 118, columns: 27, optimalObjective: 18.0, pureInteger: true) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument order → 6 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "flugpl", rows: 18, columns: 18, optimalObjective: 1201500.0, pureInteger: false) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument order → 7 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "egout", rows: 98, columns: 141, optimalObjective: 568.1007, pureInteger: false) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument order → 8 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "misc03", rows: 96, columns: 160, optimalObjective: 3360.0, pureInteger: false) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "p0201", rows: 133, columns: 201, optimalObjective: 7615.0, pureInteger: true) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "p0033", rows: 16, columns: 33, optimalObjective: 3089.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstance(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein27", rows: 118, columns: 27, optimalObjective: 18.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstance(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "enigma", rows: 21, columns: 100, optimalObjective: 0.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstance(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein45", rows: 331, columns: 45, optimalObjective: 30.0, pureInteger: true) to branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein45", rows: 331, columns: 45, optimalObjective: 30.0, pureInteger: true) to cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "enigma", rows: 21, columns: 100, optimalObjective: 0.0, pureInteger: true) to cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "enigma", rows: 21, columns: 100, optimalObjective: 0.0, pureInteger: true) to branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein45", rows: 331, columns: 45, optimalObjective: 30.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "lseu", rows: 28, columns: 89, optimalObjective: 1120.0, pureInteger: true) to branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "lseu", rows: 28, columns: 89, optimalObjective: 1120.0, pureInteger: true) to cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "lseu", rows: 28, columns: 89, optimalObjective: 1120.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "mod008", rows: 6, columns: 319, optimalObjective: 307.0, pureInteger: true) to branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "mod008", rows: 6, columns: 319, optimalObjective: 307.0, pureInteger: true) to cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) started.
+━ Test theTableInTheReadmeIsWhatTheEnginesReturn() recorded a known issue at ReadmeHilbertTableTests.swift:83:13: Expectation failed: mismatches.isEmpty
+↳ README §5 differs from the engines:
+  order 4, answers with a warning: README 0 of 12, measured 4 of 12
+  order 5, answers with a warning: README 3 of 12, measured 4 of 12
+  The table as measured:
+  | 3 | 7e2 | 1e-15 | 7e-15 | 9e-15 | 9e-15 | 1e-16 | 0 of 12 |
+  | 4 | 3e4 | 5e-13 | 5e-13 | 6e-13 | 5e-13 | 3e-16 | 4 of 12 |
+  | 5 | 9e5 | 6e-12 | 6e-12 | 8e-12 | 6e-12 | 1e-16 | 4 of 12 |
+  | 6 | 3e7 | 5e-10 | 6e-10 | 6e-10 | 4e-10 | 2e-16 | 4 of 12 |
+  | 7 | 1e9 | 5e-9 | 2e-8 | 3e-8 | 4e-8 | 2e-16 | 12 of 12 |
+  | 8 | 3e10 | 1e-6 | 4e-7 | 9e-7 | 8e-7 | 3e-16 | 12 of 12 |
+  | 9 | 1e12 | 3e-5 | 1 | 1 | 1 | 8e-13 | 12 of 12 |
+  | 10 | 4e13 | 9e-4 | 1 | 1 | 1 | 8e-12 | 12 of 12 |
+  | 11 | 1e15 | 3e-2 | 1 | 1 | 1 | 2e-13 | 12 of 12 |
+  | 12 | 4e16 | 6e-1 | 2 | 2 | 3 | 6e-13 | 12 of 12 |
+↳ A2-05, A3-10, A7-02, B7-03: the table of README §5 is not what the engines return
+↳ mismatches.isEmpty → false
+↳   mismatches → ["order 4, answers with a warning: README 0 of 12, measured 4 of 12", "order 5, answers with a warning: README 3 of 12, measured 4 of 12"]
+↳   isEmpty → false
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "mod008", rows: 6, columns: 319, optimalObjective: 307.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "p0201", rows: 133, columns: 201, optimalObjective: 7615.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument name → "share2b" to warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument name → "israel" to warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+◇ Test case passing 1 argument name → "beaconfd" to warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument name → "stocfor1" to warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+✔ Test anIllConditionedOptimalBasisIsReported() passed after 0.046 seconds.
+◇ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+✔ Test loweringOnlyTheFeasibilityTolerancesWorks(_:) with 2 test cases passed after 0.047 seconds.
+✔ Test theSplitIsTheOneTheHandbookStates() passed after 0.047 seconds.
+✔ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() passed after 0.047 seconds.
+━ Test theTableInTheReadmeIsWhatTheEnginesReturn() passed after 0.165 seconds with 1 known issue.
+✔ Test unboundedResultsCarryAPrimalRay() passed after 0.181 seconds.
+✔ Test infeasibleResultsCarryADualRay() passed after 0.218 seconds.
+✔ Test warmStartsBeatColdStartsOnModifiedInstances(_:) with 5 test cases passed after 0.218 seconds.
+◇ Test case passing 1 argument order → 9 to aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded a known issue with 1 argument order → 9 at IllConditionedTests.swift:240:13: Expectation failed: falseRays.isEmpty
+↳ ["order 9, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 9, equalityFree, Simplex(.primal, no presolve, no scaling)"]
+↳ SX-09.2 (new): .unbounded on a Hilbert system whose only feasible point is H⁻¹b
+↳ falseRays.isEmpty → false
+↳   falseRays → ["order 9, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 9, equalityFree, Simplex(.primal, no presolve, no scaling)"]
+↳   isEmpty → false
+◇ Test case passing 1 argument order → 10 to aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded a known issue with 1 argument order → 10 at IllConditionedTests.swift:240:13: Expectation failed: falseRays.isEmpty
+↳ ["order 10, equalityFree, Simplex(.dual)", "order 10, equalityFree, Simplex(.primal)", "order 10, equalityFree, Simplex(.dual, sparseQR)", "order 10, equalityFree, Simplex(.primal, sparseQR)", "order 10, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 10, equalityFree, Simplex(.primal, no presolve, no scaling)", "order 10, equalityFree, Automatic()"]
+↳ SX-09.2 (new): .unbounded on a Hilbert system whose only feasible point is H⁻¹b
+↳ falseRays.isEmpty → false
+↳   falseRays → ["order 10, equalityFree, Simplex(.dual)", "order 10, equalityFree, Simplex(.primal)", "order 10, equalityFree, Simplex(.dual, sparseQR)", "order 10, equalityFree, Simplex(.primal, sparseQR)", "order 10, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 10, equalityFree, Simplex(.primal, no presolve, no scaling)", "order 10, equalityFree, Automatic()"]
+↳   isEmpty → false
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) with 2 test cases passed after 0.181 seconds with 2 known issues.
+━ Suite ReadmeHilbertTableTests passed after 0.322 seconds with 1 known issue.
+✔ Suite CertificateTests passed after 0.348 seconds.
+━ Suite IllConditionedGenericObjectiveTests passed after 0.391 seconds with 2 known issues.
+✔ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) with 2 test cases passed after 0.696 seconds.
+✔ Test everyLPStrategyFindsTheOnlyOptimum(_:) with 6 test cases passed after 0.789 seconds.
+✔ Test branchAndBoundFindsTheIntegerPoint(_:) with 5 test cases passed after 1.118 seconds.
+✔ Test cpSatClosesEveryPureIntegerInstance(_:) with 3 test cases passed after 1.155 seconds.
+✔ Suite IllConditionedTests passed after 1.206 seconds.
+✔ Test cpSatWithoutTheLPPropagator(_:) with 2 test cases passed after 1.241 seconds.
+✔ Test everyEngineReachesThePublishedOptimumAndTheyAgree(_:) with 13 test cases passed after 3.641 seconds.
+✔ Suite NetlibCorpusTests passed after 3.701 seconds.
+✔ Test interiorPoint() passed after 4.404 seconds.
+✔ Test primalSimplex() passed after 23.484 seconds.
+✔ Test dualSimplex() passed after 25.331 seconds.
+✔ Suite ConstructedOptimaCorpusTests passed after 25.354 seconds.
+✔ Test cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) with 4 test cases passed after 53.097 seconds.
+━ Test cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) recorded a known issue with 1 argument instance → ReferenceInstance(name: "mod008", rows: 6, columns: 319, optimalObjective: 307.0, pureInteger: true) at CorpusTests.swift:241:17: Expectation failed: analysis.status == .optimal
+↳ mod008: .feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit), incumbent 328.0 vs 307.0
+↳ CP-SAT without the LP propagator does not prove mod008 optimal within 60 s
+↳ analysis.status == .optimal → false
+↳   analysis.status → .feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.timeLimit)
+↳       stoppedBy → .timeLimit
+━ Test cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) with 4 test cases passed after 64.487 seconds with 1 known issue.
+✔ Test interiorPointRootOnAMixedInstance() passed after 65.310 seconds.
+✔ Test branchAndBoundWithBothStrategies(_:) with 6 test cases passed after 82.295 seconds.
+✔ Test branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) with 4 test cases passed after 96.244 seconds.
+━ Suite MIPLIBCorpusTests passed after 96.245 seconds with 1 known issue.
+━ Test run with 23 tests in 7 suites passed after 96.245 seconds with 4 known issues.
+release corpora rc=0 after 230 s

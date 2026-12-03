@@ -1,0 +1,63 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnboundedRelaxationTests started.
+◇ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() started.
+◇ Test withoutIntegerColumnsOrWithABoundTheAnswerIsDecided() started.
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ integer model, unbounded, primal: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✔ Test withoutIntegerColumnsOrWithABoundTheAnswerIsDecided() passed after 0.001 seconds.
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ integer model, unbounded, dual: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ integer model, unbounded, interior point: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ integer model, unbounded, plain: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ unbounded continuous column, primal: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ unbounded continuous column, dual: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ unbounded continuous column, interior point: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ unbounded continuous column, plain: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ integer model, infeasible, primal: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ integer model, infeasible, dual: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ integer model, infeasible, interior point: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() recorded an issue at UnboundedRelaxationTests.swift:28:9: Expectation failed: analysis.status == .infeasibleOrUnbounded
+↳ integer model, infeasible, plain: .unbounded
+↳ analysis.status == .infeasibleOrUnbounded → false
+↳   analysis.status → .unbounded
+✘ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() failed after 0.003 seconds with 12 issues.
+✘ Suite UnboundedRelaxationTests failed after 0.003 seconds with 12 issues.
+↳ /// What `SolveStatus.infeasibleOrUnbounded` documents for branch and bound: a model with
+↳ /// integer columns whose LP relaxation is unbounded is answered `.infeasibleOrUnbounded`,
+↳ /// whether the integer model is in fact unbounded or infeasible. The search does not decide.
+✘ Test run with 2 tests in 1 suite failed after 0.003 seconds with 12 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

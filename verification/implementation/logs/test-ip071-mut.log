@@ -1,0 +1,37 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite InteriorFeasibilityTests started.
+◇ Test anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+✘ Test anOptimalInteriorPointSatisfiesTheModel(_:) recorded an issue with 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) at InteriorFeasibilityTests.swift:26:13: Expectation failed: strategy.unexplainedViolation(at: x, of: lp) == 0
+↳ scagr7: bounds missed by 0.0, rows by 2.7627629606286064e-07; reported primal residual 4.0028440461150484e-11
+↳ strategy.unexplainedViolation(at: x, of: lp) == 0 → false
+↳   strategy.unexplainedViolation(at: x, of: lp) → 2.7627629606286064e-07
+↳   0 → 0.0
+✘ Test anOptimalInteriorPointSatisfiesTheModel(_:) recorded an issue with 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) at InteriorFeasibilityTests.swift:26:13: Expectation failed: strategy.unexplainedViolation(at: x, of: lp) == 0
+↳ beaconfd: bounds missed by 0.0, rows by 2.6164713080145674e-05; reported primal residual 3.906697792075657e-12
+↳ strategy.unexplainedViolation(at: x, of: lp) == 0 → false
+↳   strategy.unexplainedViolation(at: x, of: lp) → 2.6164713080145674e-05
+↳   0 → 0.0
+✘ Test anOptimalInteriorPointSatisfiesTheModel(_:) with 13 test cases failed after 0.360 seconds with 2 issues.
+↳ /// Every row and bound of the model as read holds to `Tolerances.primalFeasibility`, plus
+↳ /// the rounding of the row's own evaluation (`unexplainedViolation`, checked by hand in
+↳ /// `UnexplainedViolationTests`). A numerical failure is an honest answer and passes here;
+↳ /// that every instance is solved is `NetlibInteriorPointTests`' question.
+✘ Suite InteriorFeasibilityTests failed after 0.360 seconds with 2 issues.
+✘ Test run with 1 test in 1 suite failed after 0.360 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPInteriorPointTests (Swift Testing)

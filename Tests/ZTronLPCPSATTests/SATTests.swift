@@ -8,15 +8,24 @@ import ZTronLPCore
 import ZTronLPTestSupport
 @testable import ZTronLPCPSAT
 
-private let satlibHint: Comment = "SATLIB is not bundled: run Scripts/fetch-satlib.sh to fetch uf50-218 and uuf50-218"
+/// The files `range` of a SATLIB family in name order; `nil`, after recording a known issue,
+/// when the family has not been fetched or holds fewer files than that (HANDBOOK, Testing).
+private func satlibFiles(_ family: String, _ range: Range<Int>) -> ArraySlice<URL>? {
+    let files = Corpora.satlib(family)
+    guard files.count >= range.upperBound else {
+        withKnownIssue("SATLIB \(family) has \(files.count) of the \(range.upperBound) files needed; run Scripts/fetch-satlib.sh") {
+            Issue.record("missing corpus files")
+        }
+        return nil
+    }
+    return files[range]
+}
 
 @Suite struct SATTests {
     /// The first 100 files of uf50-218: every one is satisfiable, and the model the solver
     /// returns must satisfy every clause of the formula it was read from.
-    @Test(.enabled(if: !Corpora.satlib("uf50-218").isEmpty, satlibHint))
-    func satlibUF50AllSatisfiable() async throws {
-        let files = Corpora.satlib("uf50-218").prefix(100)
-        #expect(files.count == 100)
+    @Test func satlibUF50AllSatisfiable() async throws {
+        guard let files = satlibFiles("uf50-218", 0..<100) else { return }
         var conflicts = 0
         let started = Date()
         for url in files {
@@ -32,10 +41,8 @@ private let satlibHint: Comment = "SATLIB is not bundled: run Scripts/fetch-satl
     }
 
     /// The first 100 files of uuf50-218: every one is unsatisfiable.
-    @Test(.enabled(if: !Corpora.satlib("uuf50-218").isEmpty, satlibHint))
-    func satlibUUF50AllUnsatisfiable() async throws {
-        let files = Corpora.satlib("uuf50-218").prefix(100)
-        #expect(files.count == 100)
+    @Test func satlibUUF50AllUnsatisfiable() async throws {
+        guard let files = satlibFiles("uuf50-218", 0..<100) else { return }
         var conflicts = 0
         let started = Date()
         for url in files {
@@ -49,9 +56,12 @@ private let satlibHint: Comment = "SATLIB is not bundled: run Scripts/fetch-satl
     }
 
     /// The portfolio reaches the same verdicts as the single deterministic worker.
-    @Test(.enabled(if: !Corpora.satlib("uf50-218").isEmpty && !Corpora.satlib("uuf50-218").isEmpty, satlibHint))
-    func satlibPortfolioAgrees() async throws {
-        for url in Corpora.satlib("uf50-218").dropFirst(100).prefix(20) {
+    @Test func satlibPortfolioAgrees() async throws {
+        // Both families are asked for before the test gives up, so each missing one is named.
+        let satisfiable = satlibFiles("uf50-218", 100..<120)
+        let unsatisfiable = satlibFiles("uuf50-218", 100..<120)
+        guard let satisfiable, let unsatisfiable else { return }
+        for url in satisfiable {
             let formula = try DIMACS.read(contentsOf: url)
             let analysis = try await CPSAT(workers: 4).solve(formula.compiled())
             #expect(analysis.status == .optimal)
@@ -59,7 +69,7 @@ private let satlibHint: Comment = "SATLIB is not bundled: run Scripts/fetch-satl
             #expect(analysis.workers == 4)
             #expect(analysis.winningWorker != nil)
         }
-        for url in Corpora.satlib("uuf50-218").dropFirst(100).prefix(20) {
+        for url in unsatisfiable {
             let formula = try DIMACS.read(contentsOf: url)
             let analysis = try await CPSAT(workers: 4).solve(formula.compiled())
             #expect(analysis.status == .infeasible)

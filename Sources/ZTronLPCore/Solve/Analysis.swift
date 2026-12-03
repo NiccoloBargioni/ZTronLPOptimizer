@@ -19,7 +19,11 @@ public protocol SolutionAnalysis: Sendable {
     var status: SolveStatus { get }
     /// `nil` without a primal solution.
     var objectiveValue: Double? { get }
-    /// Proven bound; equals `objectiveValue` when optimal.
+    /// The proven bound on the optimal objective, in the model's own sense: a lower bound when
+    /// minimizing, an upper bound when maximizing; `nil` when no bound was proven. On
+    /// `.optimal` it lies within the gap tolerances of `objectiveValue` and equals it only
+    /// when that gap is zero: always for an LP solve, and for a mixed-integer solve when the
+    /// search closed the gap completely instead of stopping within it (`Gap`, README risk 10).
     var bound: Double? { get }
     /// `n` structural values, unscaled.
     var primal: [Double]? { get }
@@ -123,9 +127,33 @@ public struct Solution<V: LPVariable, A: SolutionAnalysis>: Sendable {
     public let analysis: A
     public let compiled: CompiledModel<V>
 
+    /// Per column, the named lowered constraint that owns its lower (upper) bound: of those that
+    /// imply exactly that bound, the first by name. Only the owner reports the bound's
+    /// multiplier, so that tied constraints do not count it several times.
+    private let lowerBoundOwner: [Int: String]
+    private let upperBoundOwner: [Int: String]
+
     public init(analysis: A, compiled: CompiledModel<V>) {
         self.analysis = analysis
         self.compiled = compiled
+        var lowerOwner: [Int: String] = [:]
+        var upperOwner: [Int: String] = [:]
+        let lp = compiled.lp
+        for (name, constraint) in compiled.lowered {
+            let j = constraint.column
+            let a = constraint.coefficient
+            guard j >= 0, j < lp.n, a != 0 else { continue }
+            let impliedLower = a > 0 ? constraint.lower / a : constraint.upper / a
+            let impliedUpper = a > 0 ? constraint.upper / a : constraint.lower / a
+            if impliedLower == lp.xl[j] {
+                if let current = lowerOwner[j], current <= name {} else { lowerOwner[j] = name }
+            }
+            if impliedUpper == lp.xu[j] {
+                if let current = upperOwner[j], current <= name {} else { upperOwner[j] = name }
+            }
+        }
+        self.lowerBoundOwner = lowerOwner
+        self.upperBoundOwner = upperOwner
     }
 
     /// `analysis.status`.
@@ -157,7 +185,10 @@ public struct Solution<V: LPVariable, A: SolutionAnalysis>: Sendable {
     ///
     /// A one-variable constraint is lowered to a bound at compile time (§5.3) and has no row.
     /// Its dual is reconstructed from the reduced cost of its variable: the constraint
-    /// receives the reduced cost when the bound it implies is the active one.
+    /// receives the reduced cost when the bound it implies is the active one. When several
+    /// named one-variable constraints imply that same bound, the multiplier is the bound's and
+    /// is reported once: the first of them by name receives it and the others report 0, so the
+    /// reported duals satisfy `Σ coefficient·dual = reduced cost` for that variable.
     public func dual(ofConstraintNamed name: String) -> Double? {
         if let row = compiled.rowNamed[name] {
             guard let dual = analysis.dual, row < dual.count else { return nil }
@@ -178,10 +209,10 @@ public struct Solution<V: LPVariable, A: SolutionAnalysis>: Sendable {
         let d = flip * reduced[j]
         let lp = compiled.lp
         if d > 0, impliedLower == lp.xl[j], Swift.abs(x - impliedLower) <= tolerance {
-            return flip * d / a
+            return lowerBoundOwner[j] == name ? flip * d / a : 0
         }
         if d < 0, impliedUpper == lp.xu[j], Swift.abs(x - impliedUpper) <= tolerance {
-            return flip * d / a
+            return upperBoundOwner[j] == name ? flip * d / a : 0
         }
         return 0
     }

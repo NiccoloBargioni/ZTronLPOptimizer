@@ -1,18 +1,22 @@
 #!/bin/bash
 # Fetches the ten MIPLIB 3 instances of the specification's §14.2 table into
-# .corpora/miplib3/ at the package root. They are not bundled with the package (§14.1).
+# .corpora/miplib3/ at the package root, or into $ZTRONLP_CORPORA/miplib3/ when that variable
+# is set, which is where ZTronLPTestSupport's `Corpora.miplib3(_:)` looks. They are not
+# bundled with the package (§14.1).
 #
 # Source: the COIN-OR mirror of MIPLIB 3, https://github.com/coin-or-tools/Data-miplib3,
 # pinned to one commit so the URLs are immutable; every download is checked against a pinned
 # SHA-256 before it is unpacked. Re-running the script skips files that are already in place.
 #
 # Usage: Scripts/fetch-miplib.sh [destination-directory]
+#   destination-directory   put the .mps files there instead; the tests look only in the
+#                           two places above
 set -euo pipefail
 
 COMMIT="36c786b3274f75d9a0062471589813b92d3da91b"
 BASE="https://raw.githubusercontent.com/coin-or-tools/Data-miplib3/${COMMIT}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DEST="${1:-${ROOT}/.corpora/miplib3}"
+DEST="${1:-${ZTRONLP_CORPORA:-${ROOT}/.corpora}/miplib3}"
 
 # name  sha256-of-the-.gz
 INSTANCES="

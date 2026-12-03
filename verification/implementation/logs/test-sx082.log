@@ -1,0 +1,70 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnscaledViolationTests started.
+◇ Suite ScalingOptimalityTests started.
+◇ Test theToleranceIsAbsoluteUpToOneAndRelativeBeyond() started.
+◇ Test aValueThatIsNotFiniteViolatesEverything() started.
+◇ Test theVertexOfTheFindingIsNotOptimalUnscaled() started.
+◇ Test theSignRuleIsTheEngines() started.
+◇ Test optimalHoldsOnTheProblemAsGiven(_:) started.
+◇ Test anOptimalAnswerHasNothingToReport() started.
+◇ Test case passing 1 argument method → .dual to optimalHoldsOnTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .primal to optimalHoldsOnTheProblemAsGiven(_:) started.
+✔ Test aValueThatIsNotFiniteViolatesEverything() passed after 0.001 seconds.
+✔ Test theSignRuleIsTheEngines() passed after 0.001 seconds.
+✔ Test anOptimalAnswerHasNothingToReport() passed after 0.001 seconds.
+✔ Test theVertexOfTheFindingIsNotOptimalUnscaled() passed after 0.001 seconds.
+✔ Test theToleranceIsAbsoluteUpToOneAndRelativeBeyond() passed after 0.001 seconds.
+✔ Suite UnscaledViolationTests passed after 0.001 seconds.
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .dual at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 16: objective -10.0, optimum -10.999999999999998
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 0.9999999999999982
+↳   1e-9 → 1e-09
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .primal at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 16: objective -10.0, optimum -10.999999999999998
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 0.9999999999999982
+↳   1e-9 → 1e-09
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .dual at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 20: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .primal at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 20: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .primal at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 30: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .dual at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 30: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .primal at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 60: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test optimalHoldsOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .dual at ScalingOptimalityTests.swift:30:17: Expectation failed: abs(objective - optimum) <= 1e-9
+↳ k = 60: objective -10.0, optimum -11.0
+↳ B1-02: optimal on the scaled problem only; x1 stays at 0 with reduced cost -1
+↳ abs(objective - optimum) <= 1e-9 → false
+↳   abs(objective - optimum) → 1.0
+↳   1e-9 → 1e-09
+━ Test optimalHoldsOnTheProblemAsGiven(_:) with 2 test cases passed after 0.001 seconds with 8 known issues.
+━ Suite ScalingOptimalityTests passed after 0.001 seconds with 8 known issues.
+━ Test run with 6 tests in 2 suites passed after 0.001 seconds with 8 known issues.

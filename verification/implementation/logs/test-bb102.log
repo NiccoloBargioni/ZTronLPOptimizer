@@ -1,0 +1,66 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite LPIterationCountTests started.
+◇ Suite CountedProbeTests started.
+◇ Test withoutProbesTheCountIsThePivotsOfTheRootAndTheNodes() started.
+◇ Test theCountIncludesThePivotsTheProbesMade() started.
+◇ Test aProbeReportsItsBoundAndItsPivots() started.
+✔ Test aProbeReportsItsBoundAndItsPivots() passed after 0.001 seconds.
+✔ Suite CountedProbeTests passed after 0.001 seconds.
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:135:17: Expectation failed: run.reported == run.nodePivots + run.probePivots
+↳ primal, strong(1): 28 reported, 3 + 1 made
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.reported == run.nodePivots + run.probePivots → false
+↳   run.reported → 28
+↳   run.nodePivots + run.probePivots → 4
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:139:17: Expectation failed: run.meteredReport == run.nodePivots
+↳ // An engine without `countedProbe` (the metered one) contributes no probe pivots.
+↳ primal, strong(1): 28
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.meteredReport == run.nodePivots → false
+↳   run.meteredReport → 28
+↳   run.nodePivots → 3
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:135:17: Expectation failed: run.reported == run.nodePivots + run.probePivots
+↳ primal, pseudocost(4): 2676 reported, 451 + 465 made
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.reported == run.nodePivots + run.probePivots → false
+↳   run.reported → 2676
+↳   run.nodePivots + run.probePivots → 916
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:139:17: Expectation failed: run.meteredReport == run.nodePivots
+↳ // An engine without `countedProbe` (the metered one) contributes no probe pivots.
+↳ primal, pseudocost(4): 2676
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.meteredReport == run.nodePivots → false
+↳   run.meteredReport → 2676
+↳   run.nodePivots → 451
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:135:17: Expectation failed: run.reported == run.nodePivots + run.probePivots
+↳ dual, strong(1): 27 reported, 2 + 1 made
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.reported == run.nodePivots + run.probePivots → false
+↳   run.reported → 27
+↳   run.nodePivots + run.probePivots → 3
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:139:17: Expectation failed: run.meteredReport == run.nodePivots
+↳ // An engine without `countedProbe` (the metered one) contributes no probe pivots.
+↳ dual, strong(1): 27
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.meteredReport == run.nodePivots → false
+↳   run.meteredReport → 27
+↳   run.nodePivots → 2
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:135:17: Expectation failed: run.reported == run.nodePivots + run.probePivots
+↳ dual, pseudocost(4): 2625 reported, 350 + 476 made
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.reported == run.nodePivots + run.probePivots → false
+↳   run.reported → 2625
+↳   run.nodePivots + run.probePivots → 826
+━ Test theCountIncludesThePivotsTheProbesMade() recorded a known issue at LPIterationCountTests.swift:139:17: Expectation failed: run.meteredReport == run.nodePivots
+↳ // An engine without `countedProbe` (the metered one) contributes no probe pivots.
+↳ dual, pseudocost(4): 2625
+↳ A4-07, B4-09: every strong-branched candidate counts as 25 pivots
+↳ run.meteredReport == run.nodePivots → false
+↳   run.meteredReport → 2625
+↳   run.nodePivots → 350
+━ Test theCountIncludesThePivotsTheProbesMade() passed after 0.532 seconds with 8 known issues.
+✔ Test withoutProbesTheCountIsThePivotsOfTheRootAndTheNodes() passed after 0.606 seconds.
+━ Suite LPIterationCountTests passed after 0.606 seconds with 8 known issues.
+━ Test run with 3 tests in 2 suites passed after 0.607 seconds with 8 known issues.

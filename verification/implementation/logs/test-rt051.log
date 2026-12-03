@@ -1,0 +1,84 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite PortfolioRankingTests started.
+◇ Test equalIncumbentsGoToTheStrategyListedFirst() started.
+◇ Test statusClassesStillDecideBeforeTheObjective() started.
+◇ Test anIncumbentWithoutAUsableObjectiveLosesToOneThatHasIt() started.
+◇ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() started.
+◇ Test aConclusionStillWinsOverAnyIncumbent() started.
+✔ Test aConclusionStillWinsOverAnyIncumbent() passed after 0.303 seconds.
+━ Test anIncumbentWithoutAUsableObjectiveLosesToOneThatHasIt() recorded a known issue at PortfolioRankingTests.swift:118:13: Expectation failed: first.winner == "real"
+↳ A6-05/B6-03: the first arrival wins even without an objective
+↳ first.winner == "real" → false
+↳   first.winner → "blank"
+━ Test anIncumbentWithoutAUsableObjectiveLosesToOneThatHasIt() recorded a known issue at PortfolioRankingTests.swift:119:13: Expectation failed: second.winner == "real"
+↳ A6-05/B6-03: the first arrival wins even without an objective
+↳ second.winner == "real" → false
+↳   second.winner → "nan"
+━ Test equalIncumbentsGoToTheStrategyListedFirst() recorded a known issue at PortfolioRankingTests.swift:106:13: Expectation failed: late.winner == "listedFirst"
+↳ A6-05/B6-03: a tie goes to the first arrival, so the answer depends on timing
+↳ late.winner == "listedFirst" → false
+↳   late.winner → "listedSecond"
+━ Test equalIncumbentsGoToTheStrategyListedFirst() recorded a known issue at PortfolioRankingTests.swift:107:13: Expectation failed: late.bound == 1
+↳ A6-05/B6-03: a tie goes to the first arrival, so the answer depends on timing
+↳ late.bound == 1 → false
+↳   late.bound → 3.0
+↳     some → 3.0
+↳   1 → 1.0
+↳     some → 1.0
+━ Test equalIncumbentsGoToTheStrategyListedFirst() passed after 0.606 seconds with 2 known issues.
+━ Test anIncumbentWithoutAUsableObjectiveLosesToOneThatHasIt() passed after 0.925 seconds with 2 known issues.
+━ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() recorded a known issue at PortfolioRankingTests.swift:84:13: Expectation failed: first.objectiveValue == 5 && first.winner == "slowBetter"
+↳ fastWorse: Optional(10.0)
+↳ A6-05/B6-03: among feasible results the portfolio returns the first to arrive, not the best
+↳ first.objectiveValue == 5 && first.winner == "slowBetter" → false
+↳   first.objectiveValue == 5 → false
+↳   first.winner == "slowBetter" → <not evaluated>
+━ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() recorded a known issue at PortfolioRankingTests.swift:85:13: Expectation failed: second.objectiveValue == 5 && second.winner == "slowBetter"
+↳ fastWorse: Optional(10.0)
+↳ A6-05/B6-03: among feasible results the portfolio returns the first to arrive, not the best
+↳ second.objectiveValue == 5 && second.winner == "slowBetter" → false
+↳   second.objectiveValue == 5 → false
+↳   second.winner == "slowBetter" → <not evaluated>
+━ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() recorded a known issue at PortfolioRankingTests.swift:86:13: Expectation failed: third.objectiveValue == 10 && third.winner == "slowHigh"
+↳ fastLow: Optional(5.0)
+↳ A6-05/B6-03: among feasible results the portfolio returns the first to arrive, not the best
+↳ third.objectiveValue == 10 && third.winner == "slowHigh" → false
+↳   third.objectiveValue == 10 → false
+↳   third.winner == "slowHigh" → <not evaluated>
+━ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() recorded a known issue at PortfolioRankingTests.swift:87:13: Expectation failed: three.objectiveValue == 3 && three.winner == "three"
+↳ seven: Optional(7.0)
+↳ A6-05/B6-03: among feasible results the portfolio returns the first to arrive, not the best
+↳ three.objectiveValue == 3 && three.winner == "three" → false
+↳   three.objectiveValue == 3 → false
+↳   three.winner == "three" → <not evaluated>
+━ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() recorded a known issue at PortfolioRankingTests.swift:91:13: Expectation failed: first.status == .feasible(stoppedBy: .nodeLimit)
+↳ A6-05/B6-03: the returned analysis is the first arrival's
+↳ first.status == .feasible(stoppedBy: .nodeLimit) → false
+↳   first.status → .feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.timeLimit)
+↳       stoppedBy → .timeLimit
+↳   .feasible(stoppedBy: .nodeLimit) → .feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.nodeLimit)
+↳       stoppedBy → .nodeLimit
+━ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() recorded a known issue at PortfolioRankingTests.swift:92:13: Expectation failed: first.bound == 2
+↳ A6-05/B6-03: the returned analysis is the first arrival's
+↳ first.bound == 2 → false
+↳   first.bound → 1.0
+↳     some → 1.0
+↳   2 → 2.0
+↳     some → 2.0
+━ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() recorded a known issue at PortfolioRankingTests.swift:93:13: Expectation failed: first.others.map(\.strategy) == ["fastWorse"]
+↳ A6-05/B6-03: the returned analysis is the first arrival's
+↳ first.others.map(\.strategy) == ["fastWorse"] → false
+↳   first.others.map(\.strategy) → ["slowBetter"]
+━ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() recorded a known issue at PortfolioRankingTests.swift:94:13: Expectation failed: first.others.map(\.status) == [stopped]
+↳ A6-05/B6-03: the returned analysis is the first arrival's
+↳ first.others.map(\.status) == [stopped] → false
+↳   first.others.map(\.status) → [ZTronLPCore.SolveStatus.feasible(stoppedBy: ZTronLPCore.StopReason.nodeLimit)]
+↳   [stopped] → [ZTronLPCore.SolveStatus.feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit)]
+━ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() passed after 1.552 seconds with 8 known issues.
+✔ Test statusClassesStillDecideBeforeTheObjective() passed after 1.868 seconds.
+━ Suite PortfolioRankingTests passed after 1.868 seconds with 12 known issues.
+━ Test run with 5 tests in 1 suite passed after 1.868 seconds with 12 known issues.

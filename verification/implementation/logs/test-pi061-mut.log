@@ -1,0 +1,27 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite LayeringTests started.
+◇ Test everyTargetImportsExactlyWhatTheManifestGivesIt() started.
+◇ Test aLayerImportsOnlyTheLayersBeneathIt() started.
+✘ Test aLayerImportsOnlyTheLayersBeneathIt() recorded an issue at LayeringTests.swift:136:17: Expectation failed: other < layer
+↳ ZTronLPConditioning (layer 3) imports ZTronLPSimplex (layer 3)
+↳ other < layer → false
+↳   other → 3
+↳   layer → 3
+━ Test everyTargetImportsExactlyWhatTheManifestGivesIt() recorded a known issue at LayeringTests.swift:112:21: Expectation failed: imported == declared
+↳ ZTronLPCPSAT: declared and never imported ["BitCollections", "HeapModule", "OrderedCollections"], imported and not declared []
+↳ A7-07, B7-07: ZTronLPCPSAT is given HeapModule, OrderedCollections and BitCollections and imports none of them
+↳ imported == declared → false
+↳   imported → ["Atomics", "ZTronLPCore", "ZTronLPSimplex", "ZTronLPNumerics"]
+↳   declared → ["ZTronLPSimplex", "Atomics", "BitCollections", "ZTronLPCore", "OrderedCollections", "ZTronLPNumerics", "HeapModule"]
+━ Test everyTargetImportsExactlyWhatTheManifestGivesIt() passed after 0.084 seconds with 1 known issue.
+✘ Test aLayerImportsOnlyTheLayersBeneathIt() failed after 0.084 seconds with 1 issue.
+↳ /// The rule of HANDBOOK "Targets": a layer imports only the layers beneath it. The one
+↳ /// exception is decision 1 (`ZTronLPInteriorPoint` imports `ZTronLPSimplex`, its neighbour
+↳ /// in layer 3, for crossover-lite), and it is checked to exist, so the prose that names it
+↳ /// stays true as well.
+✘ Suite LayeringTests failed after 0.084 seconds with 2 issues (including 1 known issue).
+✘ Test run with 2 tests in 1 suite failed after 0.084 seconds with 2 issues (including 1 known issue).
+Note: Some test targets reported failures:
+  - ZTronLPTestSupportTests (Swift Testing)

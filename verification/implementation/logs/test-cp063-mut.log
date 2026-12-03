@@ -1,0 +1,40 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite PropagationStrideTests started.
+◇ Test aPropagationThatOutgrowsTheMemoryBudgetStops() started.
+◇ Test aPausedPropagationResumesToTheSameConflict() started.
+◇ Test aTimeLimitEndsALongPropagation() started.
+✔ Test aPausedPropagationResumesToTheSameConflict() passed after 0.001 seconds.
+✘ Test aPropagationThatOutgrowsTheMemoryBudgetStops() recorded an issue at PropagationStrideTests.swift:29:9: Expectation failed: analysis.status == .noSolution(stoppedBy: .memoryBudget)
+↳ .infeasible
+↳ analysis.status == .noSolution(stoppedBy: .memoryBudget) → false
+↳   analysis.status → .infeasible
+↳   .noSolution(stoppedBy: .memoryBudget) → .noSolution(stoppedBy: ZTronLPCore.StopReason.memoryBudget)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.memoryBudget)
+↳       stoppedBy → .memoryBudget
+✘ Test aPropagationThatOutgrowsTheMemoryBudgetStops() recorded an issue at PropagationStrideTests.swift:30:9: Expectation failed: analysis.propagations < 100_000
+↳ analysis.propagations < 100_000 → false
+↳   analysis.propagations → 200000
+↳   100_000 → 100000
+✘ Test aPropagationThatOutgrowsTheMemoryBudgetStops() failed after 0.132 seconds with 2 issues.
+↳ /// Rule L7 inside one propagation. The budget leaves the worker one megabyte beyond its
+↳ /// initial state; the 200,000 bound changes of the refutation need sixteen on the trail.
+✘ Test aTimeLimitEndsALongPropagation() recorded an issue at PropagationStrideTests.swift:78:9: Expectation failed: analysis.status == .noSolution(stoppedBy: .timeLimit)
+↳ .infeasible
+↳ analysis.status == .noSolution(stoppedBy: .timeLimit) → false
+↳   analysis.status → .infeasible
+↳   .noSolution(stoppedBy: .timeLimit) → .noSolution(stoppedBy: ZTronLPCore.StopReason.timeLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.timeLimit)
+↳       stoppedBy → .timeLimit
+✘ Test aTimeLimitEndsALongPropagation() recorded an issue at PropagationStrideTests.swift:79:9: Expectation failed: analysis.propagations < 10_000_000
+↳ analysis.propagations < 10_000_000 → false
+↳   analysis.propagations → 10000000
+↳   10_000_000 → 10000000
+✘ Test aTimeLimitEndsALongPropagation() failed after 3.211 seconds with 2 issues.
+↳ /// The time limit is seen inside a propagation: ten million bound changes do not fit in
+↳ /// 20 ms. Without the stride the solve would end `.infeasible` after all of them.
+✘ Suite PropagationStrideTests failed after 3.211 seconds with 4 issues.
+✘ Test run with 3 tests in 1 suite failed after 3.211 seconds with 4 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCPSATTests (Swift Testing)

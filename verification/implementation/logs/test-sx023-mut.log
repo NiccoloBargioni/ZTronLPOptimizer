@@ -1,0 +1,28 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite FarkasCheckTests started.
+◇ Test theValueIsExact() started.
+◇ Test aProofCertifiesAndItsNegativeDoesNot() started.
+◇ Test aFeasibleProblemHasNoCertificate() started.
+◇ Test malformedRaysNeverCertify() started.
+◇ Test aMultiplierOnAMissingBoundProvesNothing() started.
+◇ Test aNegligibleMultiplierOnAMissingBoundIsDropped() started.
+✔ Test malformedRaysNeverCertify() passed after 0.001 seconds.
+✔ Test aFeasibleProblemHasNoCertificate() passed after 0.001 seconds.
+✔ Test aMultiplierOnAMissingBoundProvesNothing() passed after 0.001 seconds.
+✔ Test aProofCertifiesAndItsNegativeDoesNot() passed after 0.001 seconds.
+✔ Test aNegligibleMultiplierOnAMissingBoundIsDropped() passed after 0.001 seconds.
+✘ Test theValueIsExact() recorded an issue at FarkasCheckTests.swift:67:9: Expectation failed: proof.value == 0x1p-55 && proof.certifies
+↳ proof.value == 0x1p-55 && proof.certifies → false
+↳   proof.value == 0x1p-55 → false
+↳   proof.certifies → <not evaluated>
+✘ Test theValueIsExact() recorded an issue at FarkasCheckTests.swift:69:9: Expectation failed: atLeast.farkasCheck([1]).value == -0x1p-55
+↳ atLeast.farkasCheck([1]).value == -0x1p-55 → false
+↳   atLeast.farkasCheck([1]).value → -5.551115123125783e-17
+↳   -0x1p-55 → -2.7755575615628914e-17
+✘ Test theValueIsExact() failed after 0.001 seconds with 2 issues.
+✘ Suite FarkasCheckTests failed after 0.001 seconds with 2 issues.
+✘ Test run with 6 tests in 1 suite failed after 0.001 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)

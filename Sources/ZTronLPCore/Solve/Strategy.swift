@@ -22,7 +22,10 @@ public struct Tolerances: Sendable, Hashable {
     public var mipRelativeGap: Double = 1e-4
     /// As above, absolute.
     public var mipAbsoluteGap: Double = 1e-6
-    /// Relative primal, dual and gap residuals of the interior-point method.
+    /// Primal, dual and gap residuals of the interior-point method, each relative: the primal
+    /// to 1 + the largest right-hand side and the dual to 1 + the largest cost of the
+    /// presolved, scaled standard form, the gap to 1 + |objective|. For an objective much
+    /// smaller than 1 the gap tolerance is therefore absolute.
     public var ipmResidual: Double = 1e-8
 
     public init() {}
@@ -144,7 +147,14 @@ public protocol SolveAccelerator: Sendable {}
 public struct SolveContext: Sendable {
     /// Seconds, wall clock.
     public var timeLimit: Double? = nil
-    /// `nil` → `ProcessInfo.processInfo.activeProcessorCount`.
+    /// How many tasks of the package may run at the same time in this solve: search workers,
+    /// the blocks of a parallel region, the strategies of a portfolio. `nil` →
+    /// `ProcessInfo.processInfo.activeProcessorCount`.
+    ///
+    /// It does not bound the threads Accelerate starts inside one call. The sparse Cholesky
+    /// and LDLᵀ factorizations of the interior point are such calls; the only control Apple
+    /// documents for them is the environment variable `VECLIB_MAXIMUM_THREADS`, which is
+    /// process-wide and is read before the first Accelerate call.
     public var threads: Int? = nil
     /// `nil` → 25% of the memory available to the process.
     public var memoryBudgetBytes: Int? = nil
@@ -152,14 +162,15 @@ public struct SolveContext: Sendable {
     public var metal: MetalPolicy = .automatic
     /// An engine ignores kinds it cannot use.
     public var warmStart: WarmStart = .none
-    /// Runs on the solver's task; must be cheap.
+    /// Called for one event at a time, on a task of the solve; must be cheap.
     public var progress: (@Sendable (SolverEvent) -> Void)? = nil
     /// Optional candidate-kernel provider (the GPU tier); `nil` keeps every kernel on the CPU.
     public var accelerator: (any SolveAccelerator)? = nil
 
     public init() {}
 
-    /// The number of worker threads this run may use; at least 1.
+    /// `threads` resolved: how many tasks of the package this run may have in flight; at
+    /// least 1.
     public var resolvedThreads: Int {
         Swift.max(1, threads ?? ProcessInfo.processInfo.activeProcessorCount)
     }
@@ -206,10 +217,27 @@ extension SolverStrategy {
     }
 
     /// Typed convenience: compiles the model, solves it, keys the result by variable.
+    ///
+    /// A model that does not compile is an exit path of the solve like any other (rule L10): the
+    /// listener gets `.started` — with zero rows, columns and nonzeros, because no problem
+    /// exists — and `.finished`, and then `compile()`'s error is thrown.
     public func solve<V: LPVariable>(
         _ model: LPModel<V>, context: SolveContext = .init()
     ) async throws -> Solution<V, Analysis> {
-        let compiled = try model.compile()
+        let started = ProcessInfo.processInfo.systemUptime
+        let compiled: CompiledModel<V>
+        do {
+            compiled = try model.compile()
+        } catch {
+            // No strategy ran, so nobody else will tell the listener that the solve is over.
+            if let progress = context.progress {
+                let sink = EventSink(progress)
+                let seconds = ProcessInfo.processInfo.systemUptime - started
+                await sink.emit(.started(engine: engineName, rows: 0, columns: 0, nonzeros: 0))
+                await sink.finish(status: .numericalFailure("\(error)"), seconds: seconds)
+            }
+            throw error
+        }
         let analysis = try await solve(compiled.lp, context: context)
         return Solution(analysis: analysis, compiled: compiled)
     }

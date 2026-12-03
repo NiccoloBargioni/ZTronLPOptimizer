@@ -1,0 +1,59 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite InteriorIllConditionedTests started.
+◇ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() started.
+✔ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() passed after 0.012 seconds.
+✔ Suite InteriorIllConditionedTests passed after 0.012 seconds.
+✔ Test run with 1 test in 1 suite passed after 0.012 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite IllConditionedTests started.
+◇ Suite IllConditionedGenericObjectiveTests started.
+◇ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() started.
+◇ Test anIllConditionedOptimalBasisIsReported() started.
+◇ Test branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test case passing 1 argument order → 3 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 5 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 10 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test case passing 1 argument order → 12 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test case passing 1 argument order → 6 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 4 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 4 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 7 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 5 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 8 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 6 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 7 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 8 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 9 to aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test case passing 1 argument order → 10 to aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test case passing 1 argument method → .dual to loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test case passing 1 argument method → .primal to loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+✔ Test anIllConditionedOptimalBasisIsReported() passed after 0.021 seconds.
+✔ Test loweringOnlyTheFeasibilityTolerancesWorks(_:) with 2 test cases passed after 0.024 seconds.
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded a known issue with 1 argument order → 9 at IllConditionedTests.swift:240:13: Expectation failed: falseRays.isEmpty
+↳ ["order 9, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 9, equalityFree, Simplex(.primal, no presolve, no scaling)"]
+↳ SX-09.2 (new): .unbounded on a Hilbert system whose only feasible point is H⁻¹b
+↳ falseRays.isEmpty → false
+↳   falseRays → ["order 9, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 9, equalityFree, Simplex(.primal, no presolve, no scaling)"]
+↳   isEmpty → false
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded a known issue with 1 argument order → 10 at IllConditionedTests.swift:240:13: Expectation failed: falseRays.isEmpty
+↳ ["order 10, equalityFree, Simplex(.dual)", "order 10, equalityFree, Simplex(.primal)", "order 10, equalityFree, Simplex(.dual, sparseQR)", "order 10, equalityFree, Simplex(.primal, sparseQR)", "order 10, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 10, equalityFree, Simplex(.primal, no presolve, no scaling)", "order 10, equalityFree, Automatic()"]
+↳ SX-09.2 (new): .unbounded on a Hilbert system whose only feasible point is H⁻¹b
+↳ falseRays.isEmpty → false
+↳   falseRays → ["order 10, equalityFree, Simplex(.dual)", "order 10, equalityFree, Simplex(.primal)", "order 10, equalityFree, Simplex(.dual, sparseQR)", "order 10, equalityFree, Simplex(.primal, sparseQR)", "order 10, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 10, equalityFree, Simplex(.primal, no presolve, no scaling)", "order 10, equalityFree, Automatic()"]
+↳   isEmpty → false
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) with 2 test cases passed after 0.040 seconds with 2 known issues.
+✔ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() passed after 0.046 seconds.
+━ Suite IllConditionedGenericObjectiveTests passed after 0.047 seconds with 2 known issues.
+✔ Test branchAndBoundFindsTheIntegerPoint(_:) with 5 test cases passed after 0.078 seconds.
+✔ Test everyLPStrategyFindsTheOnlyOptimum(_:) with 6 test cases passed after 0.096 seconds.
+✔ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) with 2 test cases passed after 0.129 seconds.
+✔ Suite IllConditionedTests passed after 0.129 seconds.
+━ Test run with 7 tests in 2 suites passed after 0.130 seconds with 2 known issues.

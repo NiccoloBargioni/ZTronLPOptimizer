@@ -1,0 +1,28 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite FactorizationChoiceTests started.
+◇ Test anExplicitChoiceIgnoresTheRowCount() started.
+◇ Test automaticPicksByRowCountOnly() started.
+✔ Test anExplicitChoiceIgnoresTheRowCount() passed after 0.001 seconds.
+✘ Test automaticPicksByRowCountOnly() recorded an issue at FactorizationChoiceTests.swift:13:13: Expectation failed: simplex.makeFactorization(rows: rows) is DenseLUBasis
+↳ rows 1500
+↳ simplex.makeFactorization(rows: rows) is DenseLUBasis → false
+↳   simplex.makeFactorization(rows: rows) → SparseQRBasis(refactorInterval: 50, dropTolerance: 1e-14, m: 0, factorization: nil, etas: ZTronLPNumerics.EtaFile(pivotPosition: [], pivotValue: [], start: [0], index: [], value: [], growth: 0.0))
+↳     refactorInterval → 50
+↳     dropTolerance → 1e-14
+↳     m → 0
+↳     factorization → nil
+↳     etas → EtaFile(pivotPosition: [], pivotValue: [], start: [0], index: [], value: [], growth: 0.0)
+↳       pivotPosition → []
+↳       pivotValue → []
+↳       start → [0]
+↳       index → []
+↳       value → []
+↳       growth → 0.0
+↳   DenseLUBasis → SparseQRBasis
+✘ Test automaticPicksByRowCountOnly() failed after 0.001 seconds with 1 issue.
+✘ Suite FactorizationChoiceTests failed after 0.001 seconds with 1 issue.
+✘ Test run with 2 tests in 1 suite failed after 0.001 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

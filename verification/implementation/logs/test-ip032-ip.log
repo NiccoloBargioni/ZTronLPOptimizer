@@ -1,0 +1,226 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnexplainedViolationTests started.
+◇ Suite NonConvergenceTests started.
+◇ Suite InteriorPointTests started.
+◇ Suite InteriorObjectiveTests started.
+◇ Suite NetlibInteriorPointTests started.
+◇ Suite StoppedCrossoverTests started.
+◇ Test halfAUnitIsNotExplainedByRightHandSidesOfAHundredMillion() started.
+◇ Test aFeasiblePointHasNone() started.
+◇ Test theToleranceIsTheStrategysOwn() started.
+◇ Suite PostsolvedCrossoverBasisTests started.
+◇ Test aViolatedBoundOrRowIsReportedWithItsSize() started.
+◇ Test whatConvergesOrStallsIsUntouched() started.
+◇ Suite InfeasibleModelTests started.
+◇ Test theSimplexFinishesWhatTheIterationCouldNot() started.
+◇ Test theModelsAreFeasible() started.
+◇ Test constructedOptima() started.
+◇ Test aLargeRowDoesNotHideAViolationInASmallOne() started.
+◇ Test crossoverLeavesAnOptimalBasisOnADegenerateFace() started.
+◇ Test whatIsNotANumberOrDoesNotFitIsAViolation() started.
+◇ Test iterationCapIsAResult() started.
+◇ Suite StalledVerdictTests started.
+◇ Test eventsReportEveryIterationAndFinishOnce() started.
+◇ Test freeColumnsRangesAndUpperBounds() started.
+◇ Test denseColumnsAreDetectedAndWarnedAbout() started.
+◇ Test textbookProblemWithDualsAndBounds() started.
+◇ Test aLargeBoxDoesNotChangeTheReportedOptimum() started.
+◇ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() started.
+◇ Test choleskyFailuresFallBackToLDLT() started.
+◇ Test sparsePathAgreesWithTheSimplex() started.
+◇ Test cancellationAndTimeLimitAreResults() started.
+◇ Test infeasibleAndUnboundedAreReportedWithoutLooping() started.
+◇ Test crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test convergesWithinFortyIterations(_:) started.
+◇ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() started.
+◇ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() started.
+━ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded a known issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±10000.0: .optimal with objective 0.6666857457985316, the optimum is 2/3
+↳ B3-02: InteriorPoint(crossover: .none) reports .optimal with a wrong objective inside a large box
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 1.9079131864940813e-05
+↳   objectiveAllowance → 4e-07
+━ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded a known issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±1000000.0: .optimal with objective 0.6685745202703401, the optimum is 2/3
+↳ B3-02: InteriorPoint(crossover: .none) reports .optimal with a wrong objective inside a large box
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 0.001907853603673515
+↳   objectiveAllowance → 4e-07
+━ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded a known issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±100000000.0: .optimal with objective 0.8574519753456116, the optimum is 2/3
+↳ B3-02: InteriorPoint(crossover: .none) reports .optimal with a wrong objective inside a large box
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 0.19078530867894494
+↳   objectiveAllowance → 4e-07
+━ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded a known issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±1000000000.0: .optimal with objective 2.5745197534561157, the optimum is 2/3
+↳ B3-02: InteriorPoint(crossover: .none) reports .optimal with a wrong objective inside a large box
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 1.9078530867894492
+↳   objectiveAllowance → 4e-07
+━ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded a known issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±10000000000.0: .optimal with objective 19.745197296142578, the optimum is 2/3
+↳ B3-02: InteriorPoint(crossover: .none) reports .optimal with a wrong objective inside a large box
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 19.07853062947591
+↳   objectiveAllowance → 4e-07
+━ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded a known issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±100000000000.0: .optimal with objective 191.45196533203125, the optimum is 2/3
+↳ B3-02: InteriorPoint(crossover: .none) reports .optimal with a wrong objective inside a large box
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 190.7852986653646
+↳   objectiveAllowance → 4e-07
+━ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded a known issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ lower bound −10000.0 alone: .optimal with objective 0.6666849321336485, the optimum is 2/3
+↳ B3-02: InteriorPoint(crossover: .none) reports .optimal with a wrong objective inside a large box
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 1.826546698191489e-05
+↳   objectiveAllowance → 4e-07
+━ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded a known issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ lower bound −10000000000.0 alone: .optimal with objective 18.931520462036133, the optimum is 2/3
+↳ B3-02: InteriorPoint(crossover: .none) reports .optimal with a wrong objective inside a large box
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 18.264853795369465
+↳   objectiveAllowance → 4e-07
+✔ Test theToleranceIsTheStrategysOwn() passed after 0.020 seconds.
+◇ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() started.
+◇ Test everyCaseIsInfeasibleByItsCertificate() started.
+✔ Test aViolatedBoundOrRowIsReportedWithItsSize() passed after 0.020 seconds.
+✔ Test aFeasiblePointHasNone() passed after 0.020 seconds.
+◇ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() started.
+✔ Test aLargeRowDoesNotHideAViolationInASmallOne() passed after 0.020 seconds.
+◇ Test theFeasibleTwinsAreSolvedAsBefore() started.
+✔ Test halfAUnitIsNotExplainedByRightHandSidesOfAHundredMillion() passed after 0.020 seconds.
+◇ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() started.
+✔ Test whatIsNotANumberOrDoesNotFitIsAViolation() passed after 0.020 seconds.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+✔ Test theModelsAreFeasible() passed after 0.043 seconds.
+◇ Test theReportedInstanceIsSolved() started.
+◇ Test everyInstanceHasTheSolutionOne() started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test aWellConditionedMemberConvergesAsBefore() started.
+◇ Test noMemberOfTheFamilyIsCalledInfeasible() started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+✔ Test freeColumnsRangesAndUpperBounds() passed after 0.132 seconds.
+✔ Test whatConvergesOrStallsIsUntouched() passed after 0.132 seconds.
+✔ Test denseColumnsAreDetectedAndWarnedAbout() passed after 0.132 seconds.
+✔ Test textbookProblemWithDualsAndBounds() passed after 0.132 seconds.
+✔ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() passed after 0.132 seconds.
+━ Test aLargeBoxDoesNotChangeTheReportedOptimum() passed after 0.133 seconds with 8 known issues.
+✔ Test infeasibleAndUnboundedAreReportedWithoutLooping() passed after 0.133 seconds.
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ x + y = 100000000.0, x + y = 100000000.0 + 1.0: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ x + 2y <= 100000000.0, x + 2y >= 100000000.0 + 1.0: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ x + y = 1000000.0, x + y = 1000000.0 + 0.01: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ x + 2y <= 1000000.0, x + 2y >= 1000000.0 + 0.01: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ unit rows infeasible by 1e-3 beside a row of 1000000.0: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ unit rows infeasible by 1e-3 beside a row of 1000000000.0: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+✔ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() passed after 0.147 seconds.
+✔ Suite UnexplainedViolationTests passed after 0.163 seconds.
+✔ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() passed after 0.142 seconds.
+✔ Test everyCaseIsInfeasibleByItsCertificate() passed after 0.142 seconds.
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() passed after 0.142 seconds with 6 known issues.
+✔ Test theFeasibleTwinsAreSolvedAsBefore() passed after 0.142 seconds.
+✔ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() passed after 0.153 seconds.
+✔ Test aWellConditionedMemberConvergesAsBefore() passed after 0.130 seconds.
+✔ Test theReportedInstanceIsSolved() passed after 0.136 seconds.
+━ Suite InteriorObjectiveTests passed after 0.211 seconds with 8 known issues.
+✔ Test eventsReportEveryIterationAndFinishOnce() passed after 0.211 seconds.
+✔ Test everyInstanceHasTheSolutionOne() passed after 0.169 seconds.
+✔ Test crossoverLeavesAnOptimalBasisOnADegenerateFace() passed after 0.212 seconds.
+✔ Test theSimplexFinishesWhatTheIterationCouldNot() passed after 0.212 seconds.
+✔ Suite PostsolvedCrossoverBasisTests passed after 0.218 seconds.
+━ Suite InfeasibleModelTests passed after 0.218 seconds with 6 known issues.
+✔ Suite NonConvergenceTests passed after 0.263 seconds.
+✔ Test iterationCapIsAResult() passed after 0.415 seconds.
+✔ Test convergesWithinFortyIterations(_:) with 13 test cases passed after 0.984 seconds.
+✔ Test cancellationAndTimeLimitAreResults() passed after 1.316 seconds.
+✔ Test choleskyFailuresFallBackToLDLT() passed after 1.906 seconds.
+✔ Test constructedOptima() passed after 1.941 seconds.
+✔ Test noMemberOfTheFamilyIsCalledInfeasible() passed after 4.144 seconds.
+✔ Suite StalledVerdictTests passed after 4.194 seconds.
+✔ Test sparsePathAgreesWithTheSimplex() passed after 4.390 seconds.
+✔ Suite InteriorPointTests passed after 4.390 seconds.
+✔ Test crossoverLiteReachesAVertexCheaply(_:) with 13 test cases passed after 5.243 seconds.
+✔ Suite NetlibInteriorPointTests passed after 5.244 seconds.
+━ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() recorded a known issue at StoppedCrossoverTests.swift:72:33: Issue recorded
+↳ limit 0.17339710526666666 s: .feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit); README §2.5: InteriorPoint never returns .feasible
+↳ A3-04, B3-06: a limit inside the finishing simplex is answered .feasible
+━ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() recorded a known issue at StoppedCrossoverTests.swift:72:33: Issue recorded
+↳ limit 0.18673534413333334 s: .feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit); README §2.5: InteriorPoint never returns .feasible
+↳ A3-04, B3-06: a limit inside the finishing simplex is answered .feasible
+━ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() recorded a known issue at StoppedCrossoverTests.swift:72:33: Issue recorded
+↳ limit 0.200073583 s: .feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit); README §2.5: InteriorPoint never returns .feasible
+↳ A3-04, B3-06: a limit inside the finishing simplex is answered .feasible
+━ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() recorded a known issue at StoppedCrossoverTests.swift:72:33: Issue recorded
+↳ limit 0.17339710526666666 s: .feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit); README §2.5: InteriorPoint never returns .feasible
+↳ A3-04, B3-06: a limit inside the finishing simplex is answered .feasible
+━ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() recorded a known issue at StoppedCrossoverTests.swift:72:33: Issue recorded
+↳ limit 0.18673534413333334 s: .feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit); README §2.5: InteriorPoint never returns .feasible
+↳ A3-04, B3-06: a limit inside the finishing simplex is answered .feasible
+━ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() recorded a known issue at StoppedCrossoverTests.swift:72:33: Issue recorded
+↳ limit 0.200073583 s: .feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit); README §2.5: InteriorPoint never returns .feasible
+↳ A3-04, B3-06: a limit inside the finishing simplex is answered .feasible
+━ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() passed after 10.984 seconds with 6 known issues.
+━ Suite StoppedCrossoverTests passed after 10.985 seconds with 6 known issues.
+━ Test run with 35 tests in 9 suites passed after 10.985 seconds with 20 known issues.

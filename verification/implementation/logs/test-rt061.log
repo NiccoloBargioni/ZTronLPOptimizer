@@ -1,0 +1,120 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ModelSolveEventsTests started.
+◇ Test aModelThatDoesNotCompileStillFinishesOnce() started.
+◇ Test withoutAListenerTheCompileErrorIsThrownAsBefore() started.
+◇ Test aModelThatCompilesReportsWhatItsStrategyReports() started.
+✔ Test withoutAListenerTheCompileErrorIsThrownAsBefore() passed after 0.001 seconds.
+✔ Test aModelThatCompilesReportsWhatItsStrategyReports() passed after 0.001 seconds.
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:78:17: Expectation failed: outcome.delivered.count == 2
+↳ a NaN objective coefficient: []
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.delivered.count == 2 → false
+↳   outcome.delivered.count → 0
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:80:17: Expectation failed: outcome.delivered.first == .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳ // No problem exists, so `.started` has no sizes to report.
+↳ a NaN objective coefficient
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.delivered.first == .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0) → false
+↳   outcome.delivered.first → nil
+↳     some → .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳       started → (engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳         engine → "Reporting"
+↳         rows → 0
+↳         columns → 0
+↳         nonzeros → 0
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:85:33: Issue recorded
+↳ a NaN objective coefficient: the last event is nil
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:88:17: Expectation failed: outcome.streamed == outcome.delivered
+↳ // An `AsyncStream` consumer comes to an end, with the same events.
+↳ a NaN objective coefficient: the stream was not ended
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.streamed == outcome.delivered → false
+↳   outcome.streamed → nil
+↳   outcome.delivered → []
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:78:17: Expectation failed: outcome.delivered.count == 2
+↳ a constant constraint that excludes zero: []
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.delivered.count == 2 → false
+↳   outcome.delivered.count → 0
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:80:17: Expectation failed: outcome.delivered.first == .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳ // No problem exists, so `.started` has no sizes to report.
+↳ a constant constraint that excludes zero
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.delivered.first == .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0) → false
+↳   outcome.delivered.first → nil
+↳     some → .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳       started → (engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳         engine → "Reporting"
+↳         rows → 0
+↳         columns → 0
+↳         nonzeros → 0
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:85:33: Issue recorded
+↳ a constant constraint that excludes zero: the last event is nil
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:88:17: Expectation failed: outcome.streamed == outcome.delivered
+↳ // An `AsyncStream` consumer comes to an end, with the same events.
+↳ a constant constraint that excludes zero: the stream was not ended
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.streamed == outcome.delivered → false
+↳   outcome.streamed → nil
+↳   outcome.delivered → []
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:78:17: Expectation failed: outcome.delivered.count == 2
+↳ crossed variable bounds: []
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.delivered.count == 2 → false
+↳   outcome.delivered.count → 0
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:80:17: Expectation failed: outcome.delivered.first == .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳ // No problem exists, so `.started` has no sizes to report.
+↳ crossed variable bounds
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.delivered.first == .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0) → false
+↳   outcome.delivered.first → nil
+↳     some → .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳       started → (engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳         engine → "Reporting"
+↳         rows → 0
+↳         columns → 0
+↳         nonzeros → 0
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:85:33: Issue recorded
+↳ crossed variable bounds: the last event is nil
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:88:17: Expectation failed: outcome.streamed == outcome.delivered
+↳ // An `AsyncStream` consumer comes to an end, with the same events.
+↳ crossed variable bounds: the stream was not ended
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.streamed == outcome.delivered → false
+↳   outcome.streamed → nil
+↳   outcome.delivered → []
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:78:17: Expectation failed: outcome.delivered.count == 2
+↳ a duplicate constraint name: []
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.delivered.count == 2 → false
+↳   outcome.delivered.count → 0
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:80:17: Expectation failed: outcome.delivered.first == .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳ // No problem exists, so `.started` has no sizes to report.
+↳ a duplicate constraint name
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.delivered.first == .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0) → false
+↳   outcome.delivered.first → nil
+↳     some → .started(engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳       started → (engine: "Reporting", rows: 0, columns: 0, nonzeros: 0)
+↳         engine → "Reporting"
+↳         rows → 0
+↳         columns → 0
+↳         nonzeros → 0
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:85:33: Issue recorded
+↳ a duplicate constraint name: the last event is nil
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+━ Test aModelThatDoesNotCompileStillFinishesOnce() recorded a known issue at ModelSolveEventsTests.swift:88:17: Expectation failed: outcome.streamed == outcome.delivered
+↳ // An `AsyncStream` consumer comes to an end, with the same events.
+↳ a duplicate constraint name: the stream was not ended
+↳ A6-06: a compile error leaves the typed solve without .started or .finished
+↳ outcome.streamed == outcome.delivered → false
+↳   outcome.streamed → nil
+↳   outcome.delivered → []
+━ Test aModelThatDoesNotCompileStillFinishesOnce() passed after 0.001 seconds with 16 known issues.
+━ Suite ModelSolveEventsTests passed after 0.002 seconds with 16 known issues.
+━ Test run with 3 tests in 1 suite passed after 0.002 seconds with 16 known issues.

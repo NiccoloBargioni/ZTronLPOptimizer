@@ -1,0 +1,2001 @@
+Building for production...
+[Computing dependencies]
+[Pre-planning 1 / 1231]
+[Planning deferred tasks]
+[9 / 57] ZTronLPOptimizer
+[23 / 68] CLAPACKShim
+[24 / 68] InternalCollectionsUtilities
+[32 / 74] HeapModule
+[36 / 72] Atomics
+[43 / 77] ZTronLPCore
+[53 / 87] ZTronLPCompileBudgetTests-product
+[55 / 89]
+[56 / 89] ZTronLPCompileBudgetTests-product
+[58 / 89] ZTronLPCompileBudgetTests-product
+[70 / 113] ZTronLPMetal
+[77 / 117] ZTronLPMetal
+[83 / 116] ZTronLPTestSupport
+[93 / 124] ZTronLPMetalTests-product
+[95 / 131] ZTronLPConditioning
+[105 / 134] ZTronLPConditioningTests-product
+[109 / 135] ZTronLPTestSupportTests-product
+[113 / 142] ZTronLPTestSupportTests-product
+[115 / 142] ZTronLPTestSupportTests-product
+[115 / 140] ZTronLPSimplex
+[124 / 155] ZTronLPMetalTests-product
+[132 / 160] ZTronLPMetalTests-product
+[132 / 160] ZTronLPConditioningTests-product
+[134 / 160] ZTronLPConditioningTests-product
+[134 / 160] ZTronLPNumericsTests-product
+[136 / 160] ZTronLPNumericsTests-product
+[136 / 160] ZTronLPInteriorPoint
+[144 / 167] ZTronLPBranchAndBound
+[147 / 169] ZTronLPBranchAndBound
+[154 / 171] ZTronLPBranchAndBoundTests-product
+[155 / 172] ZTronLPInteriorPointTests-product
+[157 / 173] ZTronLPInteriorPointTests-product
+[157 / 173] ZTronLPCPSAT
+[165 / 181] ZTronLPOptimizer
+[168 / 183] ZTronLPOptimizer
+[178 / 191] ZTronLPBenchmarks-product
+[182 / 195] ZTronLPSimplexTests-product
+[184 / 195] ZTronLPSimplexTests-product
+[187 / 199] ZTronLPSimplexTests-product
+[187 / 197] ZTronLPBranchAndBoundTests-product
+[189 / 197] ZTronLPBranchAndBoundTests-product
+[189 / 197] ZTronLPBenchmarks-product
+[191 / 197] ZTronLPBenchmarks-product
+[191 / 197] ZTronLPIntegrationTests-product
+[193 / 198] ZTronLPIntegrationTests-product
+[193 / 198] ZTronLPLivenessTests-product
+[204 / 211] ZTronLPLivenessTests-product
+[206 / 211] ZTronLPOptimizerTests-product
+[209 / 214] ZTronLPNumericsTests-product
+[212 / 217] ZTronLPMetalTests-product
+[215 / 220] ZTronLPLivenessTests-product
+[218 / 223] ZTronLPInteriorPointTests-product
+[221 / 226] ZTronLPIntegrationTests-product
+[221 / 224] ZTronLPCoreTests-product
+[227 / 233] ZTronLPCoreTests-product
+[229 / 233] ZTronLPCoreTests-product
+[232 / 236] ZTronLPConditioningTests-product
+[235 / 237] ZTronLPCompileBudgetTests-product
+[236 / 239] ZTronLPCPSATTests-product
+[240 / 244] ZTronLPCPSATTests-product
+[242 / 244] ZTronLPCPSATTests-product
+[245 / 247] ZTronLPBranchAndBoundTests-product
+[246 / 246] ZTronLPBenchmarks-product
+Build complete! (50,18 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NetlibSimplexTests started.
+◇ Suite FactorizationChoiceTests started.
+◇ Suite RefinementBasisSwapTests started.
+◇ Suite RefinementUnprovedVertexTests started.
+◇ Suite PostsolvedBasisTests started.
+◇ Suite AnswerCheckTests started.
+◇ Suite WarmStartTests started.
+◇ Suite UnscaledViolationTests started.
+◇ Suite SmallPivotTests started.
+◇ Suite UnboundedObjectiveTests started.
+◇ Suite SimplexBasicsTests started.
+◇ Suite SimplexConstructedOptimaTests started.
+◇ Suite ToleranceConsistencyTests started.
+◇ Suite FalseInfeasibilityTests started.
+◇ Suite SimplexEngineTests started.
+◇ Suite RefinementTests started.
+◇ Suite SimplexTerminationTests started.
+◇ Suite DualStallTests started.
+◇ Suite ReportedDualSignTests started.
+◇ Suite SimplexCrossedBoundsTests started.
+◇ Suite InfeasibilityCertificateGateTests started.
+◇ Suite SimplexStopTests started.
+◇ Suite ScalingOptimalityTests started.
+◇ Suite KernelSeamTests started.
+◇ Suite PlantedProbeLPTests started.
+◇ Test dualReachesThePublishedOptimum(_:) started.
+◇ Test dualWithoutPresolveOrScaling(_:) started.
+◇ Test primalWithoutPresolveOrScaling(_:) started.
+◇ Test aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) started.
+◇ Test primalReachesThePublishedOptimum(_:) started.
+◇ Test automaticPicksByRowCountOnly() started.
+◇ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test anExplicitChoiceIgnoresTheRowCount() started.
+◇ Test theSignRuleIsTheEngines() started.
+◇ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+◇ Test theVertexOfTheFindingIsNotOptimalUnscaled() started.
+◇ Test aBasisTheFactorizationAcceptsIsLookedAtAsBefore() started.
+◇ Test aBasisThatDoesNotFitIsIgnoredWithAWarning() started.
+◇ Test theBasisOfAPresolvedOptimumIsOptimal(_:) started.
+◇ Test anOptimalAnswerHasNothingToReport() started.
+◇ Test incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test theToleranceIsAbsoluteUpToOneAndRelativeBeyond() started.
+◇ Test aValueThatIsNotFiniteViolatesEverything() started.
+◇ Test basisWarmStartAfterEditingCosts(_:) started.
+◇ Test withoutPresolveTheSameBasesComeBack(_:) started.
+◇ Test primalPointWarmStart(_:) started.
+◇ Test triangularCrashStillSolves(_:) started.
+◇ Test triangularCrashCutsPhase1OnAStructuredModel() started.
+◇ Test aSingularWarmBasisIsRepaired() started.
+◇ Test unboundedResultHasNoObjective(_:) started.
+◇ Test basisWarmStartAfterEditingRightHandSides(_:) started.
+◇ Test aRecomputedVertexThePassCannotRefineIsStillMeasured() started.
+◇ Test anAnswerThatFailsTheCheckIsANumericalFailure() started.
+◇ Test theCheckMeasuresRowsBoundsAndReducedCostsFromTheIterates() started.
+◇ Test aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) started.
+◇ Test control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test aRowThatOnlyASmallEntryCanRepairIsNotAProofOfInfeasibility(_:) started.
+◇ Test engineLevelAnalysisHasNoObjective() started.
+◇ Test unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test problemWithoutRows(_:) started.
+◇ Test integerColumnsAreRelaxedWithAWarning() started.
+◇ Test boundsRangesAndFreeColumns(_:) started.
+◇ Test unboundedProblemCarriesAPrimalRay(_:) started.
+◇ Test aRowNothingCanRepairStillProvesInfeasibility(_:) started.
+◇ Test infeasibilityFoundByPresolveStillCarriesARay(_:) started.
+◇ Test textbookProblem(_:) started.
+◇ Test badlyScaledInstances() started.
+◇ Test everyConfigurationAgreesOnConstructedOptima() started.
+◇ Test lowerFeasibilityTolerancesPullTheOthersDown() started.
+◇ Test cancellationIsAResultAndTheStrategyIsReusable(_:) started.
+◇ Test kleeMintyUnscaledIsNotInfeasible() started.
+◇ Test eventsAreOrderedAndFinishOnce(_:) started.
+◇ Test constructedOptima(_:) started.
+◇ Test threeResidualFailuresEndTheSolve(_:) started.
+◇ Test theDefaultsAreConsistentAsTheyAre() started.
+◇ Test anIllConditionedEqualitySystemIsNotInfeasible() started.
+◇ Test iterationLimitOnTheEngineReturnsLimit() started.
+◇ Test timeLimitIsAResult(_:) started.
+◇ Test runsWithAnIterationBudgetAreNotRefined() started.
+◇ Test perturbingFromTheStartSolvesTheSameProblem() started.
+◇ Test wellConditionedProblemsAreLeftAlone() started.
+◇ Test aShortRunIsNotPerturbed() started.
+◇ Test aStopInsideThePassKeepsTheAnswerAndRefactorsNothing(_:) started.
+◇ Test aDualDegenerateStallIsPerturbed() started.
+◇ Test degenerateInstanceTerminates(_:) started.
+◇ Test aProvenInfeasibilityKeepsItsRay(_:) started.
+◇ Test theEngineItselfReportsCrossedBounds() started.
+◇ Test iterationLimitIsAResult(_:) started.
+◇ Test theConditionEstimateDoesNotNeedADenseBasis() started.
+◇ Test aProblemWithCrossedBoundsIsInfeasible(_:) started.
+◇ Test aPassThatCannotFinishLeavesTheAnswerAsItWas(_:) started.
+◇ Test control_minimizationTwin(_:) started.
+◇ Test aBoundChangeThatCrossesIsInfeasible() started.
+◇ Test bealeCyclingExampleTerminates(_:) started.
+◇ Test anUnprovenInfeasibilityIsNotReported(_:) started.
+◇ Test aFeasibleProblemNeverLeavesTheEngineAsInfeasible(_:) started.
+◇ Test case passing 1 argument naming → false to aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) started.
+◇ Test kleeMintyTerminates(_:) started.
+◇ Test control_consistentBoundsAreUntouched(_:) started.
+◇ Test maximizationReportsItsOwnSense(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument naming → true to aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test optimalHoldsOnTheProblemAsGiven(_:) started.
+◇ Test aRowTheScaledTolerancesResolveIsSolvedOnce(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument index → 0 to theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument index → 1 to theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test aSolveWhoseLimitHasPassedBuildsNoEngine(_:) started.
+◇ Test seed1356IsTheProblemOfTheFinding() started.
+◇ Test infeasibleProblemCarriesADualRay(_:) started.
+◇ Test parallelPricingGivesTheSameAnswer(_:) started.
+◇ Test emptyColumnWithImprovingCostIsUnbounded(_:) started.
+◇ Test engineHotPathKeepsTheFactorization() started.
+◇ Test withoutThePassTheVertexIsOnlyOptimalWithinTheTolerances(_:) started.
+◇ Test thePolicyGatesTheKernel() started.
+◇ Test aLyingKernelIsDisabledAndTheSolveIsStillRight() started.
+◇ Test case passing 1 argument naming → false to aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+◇ Test case passing 1 argument method → .primal to theBasisOfAPresolvedOptimumIsOptimal(_:) started.
+◇ Test case passing 1 argument method → .dual to theBasisOfAPresolvedOptimumIsOptimal(_:) started.
+◇ Test anHonestKernelLeadsToTheSameOptimum(_:) started.
+◇ Test case passing 1 argument naming → true to aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+◇ Test case passing 2 arguments name → "share2b", method → .primal to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 2 arguments name → "share2b", method → .dual to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 1 argument name → "share2b" to primalPointWarmStart(_:) started.
+◇ Test case passing 1 argument method → .primal to withoutPresolveTheSameBasesComeBack(_:) started.
+◇ Test case passing 2 arguments name → "scagr7", method → .primal to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 1 argument method → .dual to withoutPresolveTheSameBasesComeBack(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to primalPointWarmStart(_:) started.
+◇ Test case passing 2 arguments name → "scagr7", method → .dual to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 1 argument name → "israel" to primalPointWarmStart(_:) started.
+◇ Test case passing 1 argument name → "beaconfd" to primalPointWarmStart(_:) started.
+◇ Test case passing 2 arguments name → "israel", method → .primal to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 2 arguments name → "israel", method → .dual to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 2 arguments name → "beaconfd", method → .primal to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 1 argument method → .primal to unboundedResultHasNoObjective(_:) started.
+◇ Test case passing 2 arguments name → "beaconfd", method → .dual to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 1 argument name → "share2b" to basisWarmStartAfterEditingCosts(_:) started.
+◇ Test case passing 1 argument name → "sc105" to triangularCrashStillSolves(_:) started.
+◇ Test case passing 1 argument method → .dual to unboundedResultHasNoObjective(_:) started.
+◇ Test case passing 1 argument name → "share2b" to basisWarmStartAfterEditingRightHandSides(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to basisWarmStartAfterEditingRightHandSides(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to basisWarmStartAfterEditingCosts(_:) started.
+◇ Test case passing 1 argument name → "israel" to basisWarmStartAfterEditingRightHandSides(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to triangularCrashStillSolves(_:) started.
+◇ Test case passing 1 argument name → "beaconfd" to basisWarmStartAfterEditingRightHandSides(_:) started.
+◇ Test case passing 1 argument stop → false to aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) started.
+◇ Test case passing 1 argument name → "israel" to basisWarmStartAfterEditingCosts(_:) started.
+◇ Test case passing 1 argument name → "stocfor1" to triangularCrashStillSolves(_:) started.
+◇ Test case passing 1 argument stop → true to aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) started.
+◇ Test case passing 1 argument method → .primal to control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test case passing 1 argument method → .dual to control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to aRowThatOnlyASmallEntryCanRepairIsNotAProofOfInfeasibility(_:) started.
+◇ Test case passing 1 argument method → .dual to aRowThatOnlyASmallEntryCanRepairIsNotAProofOfInfeasibility(_:) started.
+◇ Test case passing 1 argument name → "beaconfd" to basisWarmStartAfterEditingCosts(_:) started.
+◇ Test case passing 1 argument name → "share2b" to triangularCrashStillSolves(_:) started.
+◇ Test case passing 1 argument method → .primal to unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test case passing 1 argument name → "afiro" to triangularCrashStillSolves(_:) started.
+◇ Test case passing 1 argument method → .primal to problemWithoutRows(_:) started.
+◇ Test case passing 1 argument method → .dual to unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test case passing 1 argument method → .dual to problemWithoutRows(_:) started.
+◇ Test case passing 1 argument method → .primal to boundsRangesAndFreeColumns(_:) started.
+◇ Test case passing 1 argument method → .dual to boundsRangesAndFreeColumns(_:) started.
+◇ Test case passing 1 argument method → .primal to unboundedProblemCarriesAPrimalRay(_:) started.
+◇ Test case passing 1 argument method → .primal to aRowNothingCanRepairStillProvesInfeasibility(_:) started.
+◇ Test case passing 1 argument method → .dual to unboundedProblemCarriesAPrimalRay(_:) started.
+◇ Test case passing 1 argument method → .dual to aRowNothingCanRepairStillProvesInfeasibility(_:) started.
+◇ Test case passing 1 argument method → .primal to textbookProblem(_:) started.
+◇ Test case passing 1 argument method → .primal to infeasibilityFoundByPresolveStillCarriesARay(_:) started.
+◇ Test case passing 1 argument method → .primal to cancellationIsAResultAndTheStrategyIsReusable(_:) started.
+◇ Test case passing 1 argument method → .dual to cancellationIsAResultAndTheStrategyIsReusable(_:) started.
+◇ Test case passing 1 argument method → .dual to textbookProblem(_:) started.
+◇ Test case passing 1 argument method → .dual to infeasibilityFoundByPresolveStillCarriesARay(_:) started.
+◇ Test case passing 1 argument method → .primal to eventsAreOrderedAndFinishOnce(_:) started.
+◇ Test case passing 1 argument method → .dual to eventsAreOrderedAndFinishOnce(_:) started.
+◇ Test case passing 1 argument method → .primal to constructedOptima(_:) started.
+◇ Test case passing 1 argument method → .dual to constructedOptima(_:) started.
+◇ Test case passing 1 argument method → .primal to threeResidualFailuresEndTheSolve(_:) started.
+◇ Test case passing 1 argument method → .dual to threeResidualFailuresEndTheSolve(_:) started.
+◇ Test case passing 1 argument method → .primal to timeLimitIsAResult(_:) started.
+◇ Test case passing 1 argument method → .dual to timeLimitIsAResult(_:) started.
+◇ Test case passing 1 argument method → .primal to aStopInsideThePassKeepsTheAnswerAndRefactorsNothing(_:) started.
+◇ Test case passing 1 argument method → .dual to aStopInsideThePassKeepsTheAnswerAndRefactorsNothing(_:) started.
+◇ Test case passing 1 argument method → .primal to degenerateInstanceTerminates(_:) started.
+◇ Test case passing 1 argument method → .primal to aProvenInfeasibilityKeepsItsRay(_:) started.
+◇ Test case passing 1 argument method → .dual to degenerateInstanceTerminates(_:) started.
+◇ Test case passing 1 argument method → .dual to aProvenInfeasibilityKeepsItsRay(_:) started.
+◇ Test case passing 1 argument method → .primal to iterationLimitIsAResult(_:) started.
+◇ Test case passing 1 argument method → .dual to iterationLimitIsAResult(_:) started.
+◇ Test case passing 1 argument method → .primal to aProblemWithCrossedBoundsIsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .dual to aProblemWithCrossedBoundsIsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .primal to aPassThatCannotFinishLeavesTheAnswerAsItWas(_:) started.
+◇ Test case passing 1 argument method → .dual to aPassThatCannotFinishLeavesTheAnswerAsItWas(_:) started.
+◇ Test case passing 1 argument method → .primal to control_minimizationTwin(_:) started.
+◇ Test case passing 1 argument method → .dual to control_minimizationTwin(_:) started.
+◇ Test case passing 1 argument method → .primal to bealeCyclingExampleTerminates(_:) started.
+◇ Test case passing 1 argument method → .primal to anUnprovenInfeasibilityIsNotReported(_:) started.
+◇ Test case passing 1 argument method → .dual to bealeCyclingExampleTerminates(_:) started.
+◇ Test case passing 1 argument method → .dual to anUnprovenInfeasibilityIsNotReported(_:) started.
+◇ Test case passing 1 argument method → .primal to aFeasibleProblemNeverLeavesTheEngineAsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .dual to aFeasibleProblemNeverLeavesTheEngineAsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .primal to kleeMintyTerminates(_:) started.
+◇ Test case passing 1 argument method → .dual to kleeMintyTerminates(_:) started.
+◇ Test case passing 1 argument method → .primal to control_consistentBoundsAreUntouched(_:) started.
+◇ Test case passing 1 argument method → .primal to maximizationReportsItsOwnSense(_:) started.
+◇ Test case passing 1 argument method → .dual to control_consistentBoundsAreUntouched(_:) started.
+◇ Test case passing 1 argument method → .dual to maximizationReportsItsOwnSense(_:) started.
+✔ Test aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) with 2 test cases passed after 0.091 seconds.
+◇ Test case passing 1 argument method → .dual to optimalHoldsOnTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .primal to optimalHoldsOnTheProblemAsGiven(_:) started.
+✔ Test automaticPicksByRowCountOnly() passed after 0.091 seconds.
+◇ Test case passing 1 argument method → .dual to aRowTheScaledTolerancesResolveIsSolvedOnce(_:) started.
+◇ Test case passing 1 argument method → .primal to aRowTheScaledTolerancesResolveIsSolvedOnce(_:) started.
+✔ Test anExplicitChoiceIgnoresTheRowCount() passed after 0.092 seconds.
+◇ Test case passing 1 argument method → .primal to aSolveWhoseLimitHasPassedBuildsNoEngine(_:) started.
+◇ Test case passing 1 argument method → .dual to aSolveWhoseLimitHasPassedBuildsNoEngine(_:) started.
+✔ Test theSignRuleIsTheEngines() passed after 0.094 seconds.
+◇ Test case passing 1 argument method → .primal to infeasibleProblemCarriesADualRay(_:) started.
+◇ Test case passing 1 argument method → .dual to infeasibleProblemCarriesADualRay(_:) started.
+◇ Test case passing 1 argument method → .primal to parallelPricingGivesTheSameAnswer(_:) started.
+◇ Test case passing 1 argument method → .dual to parallelPricingGivesTheSameAnswer(_:) started.
+✔ Test theVertexOfTheFindingIsNotOptimalUnscaled() passed after 0.104 seconds.
+◇ Test case passing 1 argument method → .primal to emptyColumnWithImprovingCostIsUnbounded(_:) started.
+◇ Test case passing 1 argument method → .dual to emptyColumnWithImprovingCostIsUnbounded(_:) started.
+◇ Test case passing 1 argument method → .primal to withoutThePassTheVertexIsOnlyOptimalWithinTheTolerances(_:) started.
+◇ Test case passing 1 argument method → .dual to withoutThePassTheVertexIsOnlyOptimalWithinTheTolerances(_:) started.
+✔ Test aBasisTheFactorizationAcceptsIsLookedAtAsBefore() passed after 0.107 seconds.
+✔ Test aBasisThatDoesNotFitIsIgnoredWithAWarning() passed after 0.108 seconds.
+✔ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) with 2 test cases passed after 0.108 seconds.
+✔ Test theBasisOfAPresolvedOptimumIsOptimal(_:) with 2 test cases passed after 0.108 seconds.
+✔ Test anOptimalAnswerHasNothingToReport() passed after 0.108 seconds.
+◇ Test case passing 1 argument name → "share2b" to anHonestKernelLeadsToTheSameOptimum(_:) started.
+◇ Test case passing 1 argument name → "israel" to anHonestKernelLeadsToTheSameOptimum(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to anHonestKernelLeadsToTheSameOptimum(_:) started.
+✔ Test aValueThatIsNotFiniteViolatesEverything() passed after 0.112 seconds.
+✔ Test theToleranceIsAbsoluteUpToOneAndRelativeBeyond() passed after 0.112 seconds.
+✔ Test incrementalWarmStartAfterABoundChange(_:_:) with 8 test cases passed after 0.112 seconds.
+✔ Test withoutPresolveTheSameBasesComeBack(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test primalPointWarmStart(_:) with 4 test cases passed after 0.112 seconds.
+✔ Test triangularCrashCutsPhase1OnAStructuredModel() passed after 0.112 seconds.
+✔ Test unboundedResultHasNoObjective(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test triangularCrashStillSolves(_:) with 5 test cases passed after 0.112 seconds.
+✔ Test basisWarmStartAfterEditingCosts(_:) with 4 test cases passed after 0.112 seconds.
+✔ Test aSingularWarmBasisIsRepaired() passed after 0.112 seconds.
+✔ Test anAnswerThatFailsTheCheckIsANumericalFailure() passed after 0.112 seconds.
+✔ Test aRecomputedVertexThePassCannotRefineIsStillMeasured() passed after 0.112 seconds.
+✔ Test basisWarmStartAfterEditingRightHandSides(_:) with 4 test cases passed after 0.112 seconds.
+✔ Test theCheckMeasuresRowsBoundsAndReducedCostsFromTheIterates() passed after 0.112 seconds.
+✔ Test aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test control_boundedVariantKeepsItsObjective(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test aRowThatOnlyASmallEntryCanRepairIsNotAProofOfInfeasibility(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test engineLevelAnalysisHasNoObjective() passed after 0.112 seconds.
+✔ Test unboundedThroughAnEmptyColumnHasNoObjective(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test problemWithoutRows(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test boundsRangesAndFreeColumns(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test unboundedProblemCarriesAPrimalRay(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test aRowNothingCanRepairStillProvesInfeasibility(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test integerColumnsAreRelaxedWithAWarning() passed after 0.112 seconds.
+✔ Test lowerFeasibilityTolerancesPullTheOthersDown() passed after 0.112 seconds.
+✔ Test textbookProblem(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test infeasibilityFoundByPresolveStillCarriesARay(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test kleeMintyUnscaledIsNotInfeasible() passed after 0.112 seconds.
+✔ Test threeResidualFailuresEndTheSolve(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test theDefaultsAreConsistentAsTheyAre() passed after 0.112 seconds.
+✔ Test anIllConditionedEqualitySystemIsNotInfeasible() passed after 0.112 seconds.
+✔ Test runsWithAnIterationBudgetAreNotRefined() passed after 0.112 seconds.
+✔ Test badlyScaledInstances() passed after 0.112 seconds.
+✔ Test iterationLimitOnTheEngineReturnsLimit() passed after 0.112 seconds.
+✔ Test timeLimitIsAResult(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test aShortRunIsNotPerturbed() passed after 0.112 seconds.
+✔ Test aStopInsideThePassKeepsTheAnswerAndRefactorsNothing(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test perturbingFromTheStartSolvesTheSameProblem() passed after 0.112 seconds.
+✔ Test theEngineItselfReportsCrossedBounds() passed after 0.112 seconds.
+✔ Test aProvenInfeasibilityKeepsItsRay(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test iterationLimitIsAResult(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test theConditionEstimateDoesNotNeedADenseBasis() passed after 0.112 seconds.
+✔ Test aProblemWithCrossedBoundsIsInfeasible(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test aPassThatCannotFinishLeavesTheAnswerAsItWas(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test control_minimizationTwin(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test aBoundChangeThatCrossesIsInfeasible() passed after 0.112 seconds.
+✔ Test bealeCyclingExampleTerminates(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test anUnprovenInfeasibilityIsNotReported(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test aFeasibleProblemNeverLeavesTheEngineAsInfeasible(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test kleeMintyTerminates(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test control_consistentBoundsAreUntouched(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test maximizationReportsItsOwnSense(_:) with 2 test cases passed after 0.112 seconds.
+✔ Test optimalHoldsOnTheProblemAsGiven(_:) with 2 test cases passed after 0.090 seconds.
+✔ Test aRowTheScaledTolerancesResolveIsSolvedOnce(_:) with 2 test cases passed after 0.090 seconds.
+✔ Test seed1356IsTheProblemOfTheFinding() passed after 0.083 seconds.
+✔ Test infeasibleProblemCarriesADualRay(_:) with 2 test cases passed after 0.083 seconds.
+✔ Test emptyColumnWithImprovingCostIsUnbounded(_:) with 2 test cases passed after 0.083 seconds.
+✔ Test engineHotPathKeepsTheFactorization() passed after 0.083 seconds.
+✔ Test withoutThePassTheVertexIsOnlyOptimalWithinTheTolerances(_:) with 2 test cases passed after 0.083 seconds.
+✔ Test thePolicyGatesTheKernel() passed after 0.082 seconds.
+✔ Test aLyingKernelIsDisabledAndTheSolveIsStillRight() passed after 0.082 seconds.
+✔ Suite FactorizationChoiceTests passed after 0.134 seconds.
+✔ Suite UnscaledViolationTests passed after 0.135 seconds.
+✔ Suite WarmStartTests passed after 0.135 seconds.
+✔ Suite PostsolvedBasisTests passed after 0.135 seconds.
+✔ Test everyConfigurationAgreesOnConstructedOptima() passed after 0.136 seconds.
+✔ Test anHonestKernelLeadsToTheSameOptimum(_:) with 3 test cases passed after 0.106 seconds.
+✔ Suite UnboundedObjectiveTests passed after 0.137 seconds.
+✔ Suite RefinementUnprovedVertexTests passed after 0.137 seconds.
+✔ Suite AnswerCheckTests passed after 0.137 seconds.
+✔ Suite SmallPivotTests passed after 0.137 seconds.
+✔ Suite SimplexBasicsTests passed after 0.137 seconds.
+✔ Suite ToleranceConsistencyTests passed after 0.137 seconds.
+✔ Suite FalseInfeasibilityTests passed after 0.137 seconds.
+✔ Suite SimplexCrossedBoundsTests passed after 0.137 seconds.
+✔ Suite InfeasibilityCertificateGateTests passed after 0.137 seconds.
+✔ Test wellConditionedProblemsAreLeftAlone() passed after 0.136 seconds.
+✔ Suite ReportedDualSignTests passed after 0.137 seconds.
+✔ Suite ScalingOptimalityTests passed after 0.137 seconds.
+✔ Suite PlantedProbeLPTests passed after 0.137 seconds.
+✔ Test constructedOptima(_:) with 2 test cases passed after 0.149 seconds.
+✔ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) with 2 test cases passed after 0.149 seconds.
+✔ Suite RefinementTests passed after 0.150 seconds.
+✔ Suite SimplexConstructedOptimaTests passed after 0.156 seconds.
+✔ Suite RefinementBasisSwapTests passed after 0.156 seconds.
+✔ Test aDualDegenerateStallIsPerturbed() passed after 0.244 seconds.
+✔ Suite DualStallTests passed after 0.252 seconds.
+✔ Test dualWithoutPresolveOrScaling(_:) with 13 test cases passed after 0.270 seconds.
+✔ Test dualReachesThePublishedOptimum(_:) with 13 test cases passed after 0.287 seconds.
+✔ Test eventsAreOrderedAndFinishOnce(_:) with 2 test cases passed after 0.316 seconds.
+✔ Test primalReachesThePublishedOptimum(_:) with 13 test cases passed after 0.322 seconds.
+✔ Test parallelPricingGivesTheSameAnswer(_:) with 2 test cases passed after 0.293 seconds.
+✔ Suite KernelSeamTests passed after 0.323 seconds.
+✔ Test cancellationIsAResultAndTheStrategyIsReusable(_:) with 2 test cases passed after 0.324 seconds.
+✔ Suite SimplexEngineTests passed after 0.324 seconds.
+✔ Test primalWithoutPresolveOrScaling(_:) with 13 test cases passed after 0.324 seconds.
+✔ Suite NetlibSimplexTests passed after 0.324 seconds.
+✔ Test aSolveWhoseLimitHasPassedBuildsNoEngine(_:) with 2 test cases passed after 0.412 seconds.
+✔ Suite SimplexStopTests passed after 0.442 seconds.
+✔ Test degenerateInstanceTerminates(_:) with 2 test cases passed after 0.534 seconds.
+✔ Suite SimplexTerminationTests passed after 0.535 seconds.
+✔ Test run with 86 tests in 25 suites passed after 0.535 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite BoundContractTests started.
+◇ Suite CrossedBoundsInteriorPointTests started.
+◇ Suite PortfolioTests started.
+◇ Suite CrossedBoundsAcrossEnginesTests started.
+◇ Suite PortfolioRankingTests started.
+◇ Suite PortfolioWithCPSATTests started.
+◇ Suite WorkedExampleTests started.
+◇ Suite ReadmeExampleTests started.
+◇ Suite ConditionedStopTests started.
+◇ Suite AutomaticTests started.
+◇ Suite LargeIntegerBoundsTests started.
+◇ Suite PortfolioEventOrderTests started.
+◇ Suite PortfolioThreadsTests started.
+◇ Suite ConditionedTests started.
+◇ Suite LoweredConflictSolveTests started.
+◇ Test aMinimizationOptimalWithinTheGapReportsALowerBoundBelowItsObjective() started.
+◇ Test withAZeroGapTheBoundEqualsTheObjective() started.
+◇ Test anLPSolveReportsItsObjectiveAsItsBound() started.
+◇ Test branchAndBoundOnACrossedRowIsInfeasible() started.
+◇ Test aMaximizationOptimalWithinTheGapReportsAnUpperBoundAboveItsObjective() started.
+◇ Test anLPFileWithACrossedRowIsInfeasible() started.
+◇ Test anIncumbentWithoutAUsableObjectiveLosesToOneThatHasIt() started.
+◇ Test control_branchAndBoundOnACrossedColumnIsInfeasible() started.
+◇ Test control_theUncrossedRowIsSolved() started.
+◇ Test aStrategyThatCannotRunDoesNotWin() started.
+◇ Test interiorPointAnswersInfeasible() started.
+◇ Test theAnswerDoesNotDependOnTheOrderOfArrival() started.
+◇ Test facilityLocation() started.
+◇ Test aCancelledSolveIsNotAnalyzed() started.
+◇ Test aConclusionStillWinsOverAnyIncumbent() started.
+◇ Test aSolveThatRanOutOfTimeIsNotAnalyzed() started.
+◇ Test statusClassesStillDecideBeforeTheObjective() started.
+◇ Test theStrategiesOfSection11Compose() started.
+◇ Test theFirstToConcludeWinsAndTheOthersAreReported() started.
+◇ Test choiceFollowsTheShapeOfTheProblem() started.
+◇ Test mixedIntegerPortfolio() started.
+◇ Test theRelaxationHasShadowPrices() started.
+◇ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() started.
+◇ Test equalIncumbentsGoToTheStrategyListedFirst() started.
+◇ Test control_theUncrossedRowIsSolved() started.
+◇ Test transportLPWithNamedDuals() started.
+◇ Test aStartTimeIsNotMovedBeforeItsBound() started.
+◇ Test runsTheChosenEngineAndErasesItsAnalysis() started.
+◇ Test aWaitingStrategyRunsWhenTheOnesBeforeItDoNotConclude() started.
+◇ Test anOptimalPointStaysInsideLargeIntegerBounds() started.
+◇ Test ordinaryIntegerBoundsAreUnaffected() started.
+◇ Test theRelayDeliversEverythingInOneSequence() started.
+◇ Test everyListenerOfTheContextRecordsTheSameSequence() started.
+◇ Test theIntegerPlanIsSolvedToOptimality() started.
+◇ Test moreStrategiesThanThreadsNeverRunMoreThanThreadsAtOnce() started.
+◇ Test aCancelledPortfolioStillAsksEveryStrategy() started.
+◇ Test eventsFinishExactlyOnce() started.
+◇ Test aSolveWithTimeToSpareIsAnalyzedAsBefore() started.
+◇ Test withOneThreadTheStrategiesRunOneAtATime() started.
+◇ Test aStrategyThatWaitedGetsWhatIsLeftOfTheTimeLimit() started.
+◇ Test theListenerIsNeverCalledForTwoEventsAtOnce() started.
+◇ Test withEnoughThreadsEveryStrategyRunsAtOnceWithItsShare() started.
+◇ Test eventsReportedWhileStoppingAreStillDelivered() started.
+◇ Test afterAConclusionNoWaitingStrategyStarts() started.
+◇ Test theShareOfTheStrategiesNeverExceedsTheThreads() started.
+◇ Test attachesAReportAndForwardsTheAnalysis() started.
+◇ Test aContradictedOneVariableConstraintSolvesToInfeasible() started.
+◇ Test eventsFinishOnceAfterTheInnerSolve() started.
+◇ Test aConsistentOneVariableConstraintStillSolves() started.
+✔ Test control_branchAndBoundOnACrossedColumnIsInfeasible() passed after 0.003 seconds.
+✔ Test branchAndBoundOnACrossedRowIsInfeasible() passed after 0.003 seconds.
+✔ Test anLPFileWithACrossedRowIsInfeasible() passed after 0.003 seconds.
+✔ Test interiorPointAnswersInfeasible() passed after 0.003 seconds.
+✔ Test control_theUncrossedRowIsSolved() passed after 0.003 seconds.
+✔ Test anLPSolveReportsItsObjectiveAsItsBound() passed after 0.006 seconds.
+✔ Test theRelaxationHasShadowPrices() passed after 0.006 seconds.
+✔ Test transportLPWithNamedDuals() passed after 0.006 seconds.
+✔ Test choiceFollowsTheShapeOfTheProblem() passed after 0.007 seconds.
+✔ Test theShareOfTheStrategiesNeverExceedsTheThreads() passed after 0.006 seconds.
+✔ Test aContradictedOneVariableConstraintSolvesToInfeasible() passed after 0.006 seconds.
+✔ Test eventsFinishExactlyOnce() passed after 0.007 seconds.
+✔ Test aConsistentOneVariableConstraintStillSolves() passed after 0.006 seconds.
+✔ Suite CrossedBoundsInteriorPointTests passed after 0.009 seconds.
+✔ Test afterAConclusionNoWaitingStrategyStarts() passed after 0.009 seconds.
+✔ Suite LoweredConflictSolveTests passed after 0.010 seconds.
+✔ Test theIntegerPlanIsSolvedToOptimality() passed after 0.009 seconds.
+✔ Test eventsFinishOnceAfterTheInnerSolve() passed after 0.008 seconds.
+✔ Test control_theUncrossedRowIsSolved() passed after 0.010 seconds.
+✔ Test withAZeroGapTheBoundEqualsTheObjective() passed after 0.010 seconds.
+✔ Test aMaximizationOptimalWithinTheGapReportsAnUpperBoundAboveItsObjective() passed after 0.010 seconds.
+✔ Test aMinimizationOptimalWithinTheGapReportsALowerBoundBelowItsObjective() passed after 0.010 seconds.
+✔ Test aStartTimeIsNotMovedBeforeItsBound() passed after 0.010 seconds.
+✔ Test facilityLocation() passed after 0.010 seconds.
+✔ Test aStrategyThatCannotRunDoesNotWin() passed after 0.011 seconds.
+✔ Suite ReadmeExampleTests passed after 0.011 seconds.
+✔ Suite CrossedBoundsAcrossEnginesTests passed after 0.011 seconds.
+✔ Suite BoundContractTests passed after 0.011 seconds.
+✔ Test theListenerIsNeverCalledForTwoEventsAtOnce() passed after 0.012 seconds.
+✔ Test eventsReportedWhileStoppingAreStillDelivered() passed after 0.012 seconds.
+✔ Test aSolveThatRanOutOfTimeIsNotAnalyzed() passed after 0.012 seconds.
+✔ Test attachesAReportAndForwardsTheAnalysis() passed after 0.011 seconds.
+✔ Test aCancelledPortfolioStillAsksEveryStrategy() passed after 0.013 seconds.
+✔ Test aWaitingStrategyRunsWhenTheOnesBeforeItDoNotConclude() passed after 0.013 seconds.
+✔ Test aCancelledSolveIsNotAnalyzed() passed after 0.013 seconds.
+✔ Suite ConditionedTests passed after 0.014 seconds.
+✔ Test aStrategyThatWaitedGetsWhatIsLeftOfTheTimeLimit() passed after 0.014 seconds.
+✔ Test theStrategiesOfSection11Compose() passed after 0.015 seconds.
+✔ Suite WorkedExampleTests passed after 0.015 seconds.
+✔ Test theFirstToConcludeWinsAndTheOthersAreReported() passed after 0.016 seconds.
+✔ Suite PortfolioTests passed after 0.017 seconds.
+✔ Test anOptimalPointStaysInsideLargeIntegerBounds() passed after 0.017 seconds.
+✔ Test ordinaryIntegerBoundsAreUnaffected() passed after 0.016 seconds.
+✔ Suite LargeIntegerBoundsTests passed after 0.017 seconds.
+✔ Test runsTheChosenEngineAndErasesItsAnalysis() passed after 0.017 seconds.
+✔ Suite AutomaticTests passed after 0.018 seconds.
+✔ Test theRelayDeliversEverythingInOneSequence() passed after 0.018 seconds.
+✔ Test everyListenerOfTheContextRecordsTheSameSequence() passed after 0.018 seconds.
+✔ Suite PortfolioEventOrderTests passed after 0.018 seconds.
+✔ Test mixedIntegerPortfolio() passed after 0.018 seconds.
+✔ Suite PortfolioWithCPSATTests passed after 0.019 seconds.
+✔ Test aSolveWithTimeToSpareIsAnalyzedAsBefore() passed after 0.155 seconds.
+✔ Suite ConditionedStopTests passed after 0.156 seconds.
+✔ Test aConclusionStillWinsOverAnyIncumbent() passed after 0.303 seconds.
+✔ Test equalIncumbentsGoToTheStrategyListedFirst() passed after 0.611 seconds.
+✔ Test anIncumbentWithoutAUsableObjectiveLosesToOneThatHasIt() passed after 0.905 seconds.
+✔ Test theBestIncumbentIsReturnedWhicheverArrivesFirst() passed after 1.517 seconds.
+✔ Test statusClassesStillDecideBeforeTheObjective() passed after 1.813 seconds.
+✔ Test moreStrategiesThanThreadsNeverRunMoreThanThreadsAtOnce() passed after 2.007 seconds.
+✔ Test withOneThreadTheStrategiesRunOneAtATime() passed after 2.007 seconds.
+✔ Test withEnoughThreadsEveryStrategyRunsAtOnceWithItsShare() passed after 2.007 seconds.
+✔ Suite PortfolioThreadsTests passed after 2.008 seconds.
+✔ Test theAnswerDoesNotDependOnTheOrderOfArrival() passed after 3.669 seconds.
+✔ Suite PortfolioRankingTests passed after 3.669 seconds.
+✔ Test run with 49 tests in 15 suites passed after 3.669 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite L4SearchTreeTests started.
+◇ Suite L1CancellationLatencyTests started.
+◇ Suite L3TerminationTests started.
+◇ Suite L6SafeguardTests started.
+◇ Suite L2ReuseAfterStoppingTests started.
+◇ Suite L10ThrowingExitTests started.
+◇ Suite L9FailFastTests started.
+◇ Suite L7MemoryBudgetTests started.
+◇ Suite L8PoolStarvationTests started.
+◇ Suite L5LimitRetryTests started.
+◇ Suite L10EventOrderTests started.
+◇ Test degenerateNetlibInstanceTerminates() started.
+◇ Test cpSatTerminatesOnSatisfiableAndUnsatisfiableModels() started.
+◇ Test choleskyRetriesAreBoundedAndEndInLDLT() started.
+◇ Test cancellationLatencyAcrossEngines() started.
+◇ Test closeResumesEveryWaiter() started.
+◇ Test residualFailuresExhaustIntoNumericalFailure() started.
+◇ Test aModelItsStrategyRejectsFinishesOnce() started.
+◇ Test kleeMintyAndBealeTerminate() started.
+◇ Test perturbationCleanupIsBounded() started.
+◇ Test sixteenMegabytesIsEnoughAndIsRespected() started.
+◇ Test iterationAndNodeLimitsBoundEverySolve() started.
+◇ Test stressRandomTreesWithRandomCancellation() started.
+◇ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() started.
+◇ Test aBudgetTooSmallForTheTreeStopsWithTheIncumbent() started.
+◇ Test aTimerKeepsTickingWhileEveryCoreSolves() started.
+◇ Test anUnsupportedModelThrowsAtOnce() started.
+◇ Test withoutAGPUTheSolveRunsOnTheCPU() started.
+◇ Test noMemoryBudgetStopsInsteadOfWaiting() started.
+◇ Test cancelThenSolveAgainWithTheSameStrategyValue() started.
+◇ Test aNodeThatAlwaysHitsItsLimitEndsInNumericalFailure() started.
+◇ Test theLimitPathDoesNotHangWithManyWorkers() started.
+◇ Test everyExitPathOfEveryEngine() started.
+◇ Test aThrowingSolveStillFinishesOnce() started.
+✔ Test perturbationCleanupIsBounded() passed after 0.009 seconds.
+✔ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() passed after 0.010 seconds.
+✔ Test kleeMintyAndBealeTerminate() passed after 0.010 seconds.
+✔ Test anUnsupportedModelThrowsAtOnce() passed after 0.011 seconds.
+✔ Test aNodeThatAlwaysHitsItsLimitEndsInNumericalFailure() passed after 0.011 seconds.
+✔ Test choleskyRetriesAreBoundedAndEndInLDLT() passed after 0.011 seconds.
+✔ Test residualFailuresExhaustIntoNumericalFailure() passed after 0.011 seconds.
+✔ Test aThrowingSolveStillFinishesOnce() passed after 0.010 seconds.
+✔ Test noMemoryBudgetStopsInsteadOfWaiting() passed after 0.012 seconds.
+✔ Suite L6SafeguardTests passed after 0.012 seconds.
+✔ Test theLimitPathDoesNotHangWithManyWorkers() passed after 0.018 seconds.
+✔ Test aModelItsStrategyRejectsFinishesOnce() passed after 0.018 seconds.
+✔ Suite L5LimitRetryTests passed after 0.018 seconds.
+✔ Suite L10ThrowingExitTests passed after 0.018 seconds.
+✔ Test closeResumesEveryWaiter() passed after 0.024 seconds.
+✔ Test aBudgetTooSmallForTheTreeStopsWithTheIncumbent() passed after 0.025 seconds.
+✔ Test withoutAGPUTheSolveRunsOnTheCPU() passed after 0.028 seconds.
+✔ Suite L9FailFastTests passed after 0.029 seconds.
+✔ Test cpSatTerminatesOnSatisfiableAndUnsatisfiableModels() passed after 0.032 seconds.
+✔ Test everyExitPathOfEveryEngine() passed after 0.069 seconds.
+✔ Suite L10EventOrderTests passed after 0.070 seconds.
+✔ Test iterationAndNodeLimitsBoundEverySolve() passed after 0.077 seconds.
+✔ Test degenerateNetlibInstanceTerminates() passed after 0.425 seconds.
+✔ Suite L3TerminationTests passed after 0.425 seconds.
+✔ Test aTimerKeepsTickingWhileEveryCoreSolves() passed after 0.523 seconds.
+✔ Suite L8PoolStarvationTests passed after 0.524 seconds.
+✔ Test stressRandomTreesWithRandomCancellation() passed after 1.058 seconds.
+✔ Suite L4SearchTreeTests passed after 1.058 seconds.
+✔ Test cancelThenSolveAgainWithTheSameStrategyValue() passed after 1.267 seconds.
+◇ Test concurrentSolvesOnOneStrategyValue() started.
+✔ Test concurrentSolvesOnOneStrategyValue() passed after 0.010 seconds.
+✔ Suite L2ReuseAfterStoppingTests passed after 1.277 seconds.
+✔ Test sixteenMegabytesIsEnoughAndIsRespected() passed after 5.860 seconds.
+✔ Suite L7MemoryBudgetTests passed after 5.860 seconds.
+✔ Test cancellationLatencyAcrossEngines() passed after 17.673 seconds.
+◇ Test cancellationReachesBothKindsOfCPSATWorker(_:) started.
+◇ Test case passing 1 argument lpPropagator → true to cancellationReachesBothKindsOfCPSATWorker(_:) started.
+◇ Test case passing 1 argument lpPropagator → false to cancellationReachesBothKindsOfCPSATWorker(_:) started.
+✔ Test cancellationReachesBothKindsOfCPSATWorker(_:) with 2 test cases passed after 58.727 seconds.
+◇ Test timeLimitsAreHonouredPromptly() started.
+✔ Test timeLimitsAreHonouredPromptly() passed after 0.838 seconds.
+✔ Suite L1CancellationLatencyTests passed after 77.239 seconds.
+✔ Test run with 26 tests in 11 suites passed after 77.239 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite InteriorFeasibilityTests started.
+◇ Suite InteriorPointThreadsTests started.
+◇ Suite NonConvergenceVerdictTests started.
+◇ Suite NonConvergenceTests started.
+◇ Suite InfeasibleModelTests started.
+◇ Suite StalledVerdictTests started.
+◇ Suite InteriorPointStopTests started.
+◇ Suite StoppedCrossoverRecordTests started.
+◇ Suite UnexplainedViolationTests started.
+◇ Suite PostsolvedCrossoverBasisTests started.
+◇ Suite StoppedCrossoverTests started.
+◇ Suite InteriorPointTests started.
+◇ Suite LargeMagnitudeTests started.
+◇ Suite InteriorPointCheckTests started.
+◇ Suite InteriorPointVerdictSourceTests started.
+◇ Suite InteriorObjectiveTests started.
+◇ Suite BadlyScaledWithoutCrossoverTests started.
+◇ Suite BadlyScaledTests started.
+◇ Suite InteriorIllConditionedTests started.
+◇ Suite NetlibInteriorPointTests started.
+◇ Test anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test withoutCrossoverNothingIsClaimed() started.
+◇ Test anUnboundedModelGetsARay() started.
+◇ Test aSmallProblemOpensNoParallelRegion() started.
+◇ Test anInfeasibleModelIsProvenInfeasible() started.
+◇ Test aWellConditionedMemberConvergesAsBefore() started.
+◇ Test theReportedInstanceIsSolved() started.
+◇ Test everyInstanceHasTheSolutionOne() started.
+◇ Test theSimplexFinishesWhatTheIterationCouldNot() started.
+◇ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() started.
+◇ Test theModelsAreFeasible() started.
+◇ Test noMemberOfTheFamilyIsCalledInfeasible() started.
+◇ Test whatConvergesOrStallsIsUntouched() started.
+◇ Test theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() started.
+◇ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() started.
+◇ Test everyCaseIsInfeasibleByItsCertificate() started.
+◇ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() started.
+◇ Test theFeasibleTwinsAreSolvedAsBefore() started.
+◇ Test everyOtherRecordIsAnsweredAsItIs() started.
+◇ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test aLargeRowDoesNotHideAViolationInASmallOne() started.
+◇ Test halfAUnitIsNotExplainedByRightHandSidesOfAHundredMillion() started.
+◇ Test aFeasibleStopRecordIsAnsweredAsNoSolutionWithTheSameReason() started.
+◇ Test denseColumnsAreDetectedAndWarnedAbout() started.
+◇ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() started.
+◇ Test aFeasiblePointHasNone() started.
+◇ Test whatIsNotANumberOrDoesNotFitIsAViolation() started.
+◇ Test theToleranceIsTheStrategysOwn() started.
+◇ Test aViolatedBoundOrRowIsReportedWithItsSize() started.
+◇ Test freeColumnsRangesAndUpperBounds() started.
+◇ Test choleskyFailuresFallBackToLDLT() started.
+◇ Test eventsReportEveryIterationAndFinishOnce() started.
+◇ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() started.
+◇ Test sparsePathAgreesWithTheSimplex() started.
+◇ Test crossoverLeavesAnOptimalBasisOnADegenerateFace() started.
+◇ Test theDefaultReachesTheOptimum() started.
+◇ Test ordinaryMagnitudesAreUntouched() started.
+◇ Test theSameDualsProveLessInsideALargerBox() started.
+◇ Test iterationCapIsAResult() started.
+◇ Test aDualThatPushesOnAMissingBoundIsRefused() started.
+◇ Test cancellationAndTimeLimitAreResults() started.
+◇ Test aFeasiblePointThatIsNotOptimalIsRefusedByItsGap() started.
+◇ Test infeasibleAndUnboundedAreReportedWithoutLooping() started.
+◇ Test theOptimumWithItsDualsIsAccepted() started.
+◇ Test textbookProblemWithDualsAndBounds() started.
+◇ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() started.
+◇ Test presolveDecidesWithoutACertificate() started.
+◇ Test case passing 1 argument threads → 1 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test theIterationLimitIsALimitWithEitherSetting() started.
+◇ Test case passing 1 argument threads → 2 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument threads → 3 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test constructedOptima() started.
+◇ Test case passing 1 argument threads → 4 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument threads → 8 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument threads → 12 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument dense → true to theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test case passing 1 argument dense → false to theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test case passing 1 argument dense → true to aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test case passing 1 argument dense → false to aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test aResidualAboveTheCeilingIsNotBlamedOnTheModel() started.
+◇ Test aLargeBoxDoesNotChangeTheReportedOptimum() started.
+◇ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() started.
+◇ Test crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test convergesWithinFortyIterations(_:) started.
+◇ Test aWellScaledInstanceIsUntouched() started.
+◇ Test thePlantedOptimaAreTheReportedOnes() started.
+◇ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() started.
+◇ Test theDefaultFinishesWithTheSimplex() started.
+✔ Test withoutCrossoverNothingIsClaimed() passed after 0.021 seconds.
+✔ Test anUnboundedModelGetsARay() passed after 0.021 seconds.
+✔ Test aSmallProblemOpensNoParallelRegion() passed after 0.021 seconds.
+✔ Test anInfeasibleModelIsProvenInfeasible() passed after 0.021 seconds.
+✔ Test aWellConditionedMemberConvergesAsBefore() passed after 0.021 seconds.
+✔ Test theReportedInstanceIsSolved() passed after 0.021 seconds.
+✔ Test everyInstanceHasTheSolutionOne() passed after 0.021 seconds.
+✔ Test theSimplexFinishesWhatTheIterationCouldNot() passed after 0.021 seconds.
+✔ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() passed after 0.021 seconds.
+✔ Test theModelsAreFeasible() passed after 0.022 seconds.
+✔ Test whatConvergesOrStallsIsUntouched() passed after 0.022 seconds.
+✔ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() passed after 0.022 seconds.
+✔ Test everyOtherRecordIsAnsweredAsItIs() passed after 0.022 seconds.
+✔ Test everyCaseIsInfeasibleByItsCertificate() passed after 0.022 seconds.
+✔ Test theFeasibleTwinsAreSolvedAsBefore() passed after 0.022 seconds.
+✔ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() passed after 0.022 seconds.
+✔ Test aLargeRowDoesNotHideAViolationInASmallOne() passed after 0.022 seconds.
+✔ Test halfAUnitIsNotExplainedByRightHandSidesOfAHundredMillion() passed after 0.022 seconds.
+✔ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) with 2 test cases passed after 0.022 seconds.
+✔ Test aFeasibleStopRecordIsAnsweredAsNoSolutionWithTheSameReason() passed after 0.024 seconds.
+✔ Test denseColumnsAreDetectedAndWarnedAbout() passed after 0.024 seconds.
+✔ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() passed after 0.024 seconds.
+✔ Test aFeasiblePointHasNone() passed after 0.024 seconds.
+✔ Test whatIsNotANumberOrDoesNotFitIsAViolation() passed after 0.025 seconds.
+✔ Test aViolatedBoundOrRowIsReportedWithItsSize() passed after 0.025 seconds.
+✔ Test theToleranceIsTheStrategysOwn() passed after 0.025 seconds.
+✔ Test freeColumnsRangesAndUpperBounds() passed after 0.025 seconds.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+✔ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() passed after 0.025 seconds.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+✔ Test eventsReportEveryIterationAndFinishOnce() passed after 0.044 seconds.
+✔ Test crossoverLeavesAnOptimalBasisOnADegenerateFace() passed after 0.044 seconds.
+✔ Test theDefaultReachesTheOptimum() passed after 0.045 seconds.
+✔ Test theSameDualsProveLessInsideALargerBox() passed after 0.045 seconds.
+✔ Test ordinaryMagnitudesAreUntouched() passed after 0.046 seconds.
+✔ Test aDualThatPushesOnAMissingBoundIsRefused() passed after 0.046 seconds.
+✔ Test aFeasiblePointThatIsNotOptimalIsRefusedByItsGap() passed after 0.046 seconds.
+✔ Test infeasibleAndUnboundedAreReportedWithoutLooping() passed after 0.046 seconds.
+✔ Test theOptimumWithItsDualsIsAccepted() passed after 0.046 seconds.
+✔ Test textbookProblemWithDualsAndBounds() passed after 0.046 seconds.
+✔ Test presolveDecidesWithoutACertificate() passed after 0.046 seconds.
+✔ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() passed after 0.047 seconds.
+✔ Test theIterationLimitIsALimitWithEitherSetting() passed after 0.047 seconds.
+✔ Test aLargeBoxDoesNotChangeTheReportedOptimum() passed after 0.035 seconds.
+✔ Test iterationCapIsAResult() passed after 0.049 seconds.
+✔ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() passed after 0.035 seconds.
+✔ Test aResidualAboveTheCeilingIsNotBlamedOnTheModel() passed after 0.036 seconds.
+✔ Test constructedOptima() passed after 0.048 seconds.
+✔ Test aWellScaledInstanceIsUntouched() passed after 0.033 seconds.
+✔ Test thePlantedOptimaAreTheReportedOnes() passed after 0.034 seconds.
+✔ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() passed after 0.034 seconds.
+✔ Suite NonConvergenceVerdictTests passed after 0.054 seconds.
+✔ Suite NonConvergenceTests passed after 0.054 seconds.
+✔ Suite InfeasibleModelTests passed after 0.054 seconds.
+✔ Suite StoppedCrossoverRecordTests passed after 0.054 seconds.
+✔ Suite UnexplainedViolationTests passed after 0.054 seconds.
+✔ Suite PostsolvedCrossoverBasisTests passed after 0.054 seconds.
+✔ Suite LargeMagnitudeTests passed after 0.060 seconds.
+✔ Suite InteriorPointCheckTests passed after 0.060 seconds.
+✔ Suite InteriorPointVerdictSourceTests passed after 0.060 seconds.
+✔ Suite InteriorObjectiveTests passed after 0.061 seconds.
+✔ Test anOptimalInteriorPointSatisfiesTheModel(_:) with 13 test cases passed after 0.061 seconds.
+✔ Suite BadlyScaledWithoutCrossoverTests passed after 0.061 seconds.
+✔ Suite InteriorIllConditionedTests passed after 0.061 seconds.
+✔ Test theDefaultFinishesWithTheSimplex() passed after 0.044 seconds.
+✔ Suite InteriorFeasibilityTests passed after 0.064 seconds.
+✔ Suite BadlyScaledTests passed after 0.064 seconds.
+✔ Test convergesWithinFortyIterations(_:) with 13 test cases passed after 0.049 seconds.
+✔ Test theGateIsAskedInsideEveryIteration(_:) with 2 test cases passed after 0.066 seconds.
+✔ Suite InteriorPointStopTests passed after 0.067 seconds.
+✔ Test theNormalEquationsAreFormedWithinTheBudget(_:) with 6 test cases passed after 0.067 seconds.
+✔ Suite InteriorPointThreadsTests passed after 0.068 seconds.
+✔ Test choleskyFailuresFallBackToLDLT() passed after 0.075 seconds.
+✔ Test cancellationAndTimeLimitAreResults() passed after 0.083 seconds.
+✔ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() passed after 0.138 seconds.
+✔ Suite StoppedCrossoverTests passed after 0.138 seconds.
+✔ Test sparsePathAgreesWithTheSimplex() passed after 0.142 seconds.
+✔ Suite InteriorPointTests passed after 0.143 seconds.
+✔ Test noMemberOfTheFamilyIsCalledInfeasible() passed after 0.149 seconds.
+✔ Suite StalledVerdictTests passed after 0.149 seconds.
+✔ Test crossoverLiteReachesAVertexCheaply(_:) with 13 test cases passed after 0.243 seconds.
+✔ Suite NetlibInteriorPointTests passed after 0.258 seconds.
+✔ Test run with 60 tests in 20 suites passed after 0.258 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite IllConditionedGenericObjectiveTests started.
+◇ Suite NetlibCorpusTests started.
+◇ Suite MIPLIBCorpusTests started.
+◇ Suite CertificateTests started.
+◇ Suite ReadmeHilbertTableTests started.
+◇ Suite IllConditionedTests started.
+◇ Suite ConstructedOptimaCorpusTests started.
+◇ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+◇ Test cpSatClosesEveryPureIntegerInstance(_:) started.
+◇ Test branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) started.
+◇ Test everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) started.
+◇ Test branchAndBoundWithBothStrategies(_:) started.
+◇ Test cpSatWithoutTheLPPropagator(_:) started.
+◇ Test cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) started.
+◇ Test theSplitIsTheOneTheHandbookStates() started.
+◇ Test infeasibleResultsCarryADualRay() started.
+◇ Test interiorPointRootOnAMixedInstance() started.
+◇ Test case passing 1 argument order → 9 to aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test case passing 1 argument order → 10 to aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) started.
+◇ Test unboundedResultsCarryAPrimalRay() started.
+◇ Test everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test case passing 1 argument name → "share2b" to warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "p0033", rows: 16, columns: 33, optimalObjective: 3089.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstance(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+◇ Test case passing 1 argument name → "israel" to warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein45", rows: 331, columns: 45, optimalObjective: 30.0, pureInteger: true) to branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument name → "beaconfd" to warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+◇ Test case passing 1 argument name → "stocfor1" to warmStartsBeatColdStartsOnModifiedInstances(_:) started.
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded a known issue with 1 argument order → 9 at IllConditionedTests.swift:240:13: Expectation failed: falseRays.isEmpty
+↳ ["order 9, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 9, equalityFree, Simplex(.primal, no presolve, no scaling)"]
+↳ SX-09.2 (new): .unbounded on a Hilbert system whose only feasible point is H⁻¹b
+↳ falseRays.isEmpty → false
+↳   falseRays → ["order 9, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 9, equalityFree, Simplex(.primal, no presolve, no scaling)"]
+↳   isEmpty → false
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) recorded a known issue with 1 argument order → 10 at IllConditionedTests.swift:240:13: Expectation failed: falseRays.isEmpty
+↳ ["order 10, equalityFree, Simplex(.dual)", "order 10, equalityFree, Simplex(.primal)", "order 10, equalityFree, Simplex(.dual, sparseQR)", "order 10, equalityFree, Simplex(.primal, sparseQR)", "order 10, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 10, equalityFree, Simplex(.primal, no presolve, no scaling)", "order 10, equalityFree, Automatic()"]
+↳ SX-09.2 (new): .unbounded on a Hilbert system whose only feasible point is H⁻¹b
+↳ falseRays.isEmpty → false
+↳   falseRays → ["order 10, equalityFree, Simplex(.dual)", "order 10, equalityFree, Simplex(.primal)", "order 10, equalityFree, Simplex(.dual, sparseQR)", "order 10, equalityFree, Simplex(.primal, sparseQR)", "order 10, equalityFree, Simplex(.dual, no presolve, no scaling)", "order 10, equalityFree, Simplex(.primal, no presolve, no scaling)", "order 10, equalityFree, Automatic()"]
+↳   isEmpty → false
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein27", rows: 118, columns: 27, optimalObjective: 18.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstance(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "enigma", rows: 21, columns: 100, optimalObjective: 0.0, pureInteger: true) to branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) started.
+◇ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "enigma", rows: 21, columns: 100, optimalObjective: 0.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstance(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "lseu", rows: 28, columns: 89, optimalObjective: 1120.0, pureInteger: true) to branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) started.
+◇ Test anIllConditionedOptimalBasisIsReported() started.
+◇ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "mod008", rows: 6, columns: 319, optimalObjective: 307.0, pureInteger: true) to branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) started.
+◇ Test branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test theTableInTheReadmeIsWhatTheEnginesReturn() started.
+◇ Test dualSimplex() started.
+◇ Test interiorPoint() started.
+◇ Test primalSimplex() started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "p0033", rows: 16, columns: 33, optimalObjective: 3089.0, pureInteger: true) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "p0033", rows: 16, columns: 33, optimalObjective: 3089.0, pureInteger: true) to cpSatWithoutTheLPPropagator(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein45", rows: 331, columns: 45, optimalObjective: 30.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "lseu", rows: 28, columns: 89, optimalObjective: 1120.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein27", rows: 118, columns: 27, optimalObjective: 18.0, pureInteger: true) to cpSatWithoutTheLPPropagator(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein27", rows: 118, columns: 27, optimalObjective: 18.0, pureInteger: true) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "flugpl", rows: 18, columns: 18, optimalObjective: 1201500.0, pureInteger: false) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "mod008", rows: 6, columns: 319, optimalObjective: 307.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "p0201", rows: 133, columns: 201, optimalObjective: 7615.0, pureInteger: true) to cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "egout", rows: 98, columns: 141, optimalObjective: 568.1007, pureInteger: false) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "misc03", rows: 96, columns: 160, optimalObjective: 3360.0, pureInteger: false) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stein45", rows: 331, columns: 45, optimalObjective: 30.0, pureInteger: true) to cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "p0201", rows: 133, columns: 201, optimalObjective: 7615.0, pureInteger: true) to branchAndBoundWithBothStrategies(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "enigma", rows: 21, columns: 100, optimalObjective: 0.0, pureInteger: true) to cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument order → 3 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument order → 4 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument method → .primal to loweringOnlyTheFeasibilityTolerancesWorks(_:) started.
+◇ Test case passing 1 argument order → 5 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument order → 6 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "lseu", rows: 28, columns: 89, optimalObjective: 1120.0, pureInteger: true) to cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument order → 7 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument order → 8 to everyLPStrategyFindsTheOnlyOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "mod008", rows: 6, columns: 319, optimalObjective: 307.0, pureInteger: true) to cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to everyEngineReachesThePublishedOptimumAndTheyAgree(_:) started.
+━ Test aGenericObjectiveGetsAFeasiblePointAndAWarning(_:) with 2 test cases passed after 0.038 seconds with 2 known issues.
+◇ Test case passing 1 argument order → 10 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test case passing 1 argument order → 12 to beyondDoublePrecisionNothingIsCalledInfeasible(_:) started.
+◇ Test case passing 1 argument order → 4 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 5 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 6 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 7 to branchAndBoundFindsTheIntegerPoint(_:) started.
+◇ Test case passing 1 argument order → 8 to branchAndBoundFindsTheIntegerPoint(_:) started.
+━ Test theTableInTheReadmeIsWhatTheEnginesReturn() recorded a known issue at ReadmeHilbertTableTests.swift:83:13: Expectation failed: mismatches.isEmpty
+↳ README §5 differs from the engines:
+  order 4, answers with a warning: README 0 of 12, measured 4 of 12
+  order 5, answers with a warning: README 3 of 12, measured 4 of 12
+  The table as measured:
+  | 3 | 7e2 | 1e-15 | 7e-15 | 9e-15 | 9e-15 | 1e-16 | 0 of 12 |
+  | 4 | 3e4 | 5e-13 | 5e-13 | 6e-13 | 5e-13 | 3e-16 | 4 of 12 |
+  | 5 | 9e5 | 6e-12 | 6e-12 | 8e-12 | 6e-12 | 1e-16 | 4 of 12 |
+  | 6 | 3e7 | 5e-10 | 6e-10 | 6e-10 | 4e-10 | 2e-16 | 4 of 12 |
+  | 7 | 1e9 | 5e-9 | 2e-8 | 3e-8 | 4e-8 | 2e-16 | 12 of 12 |
+  | 8 | 3e10 | 1e-6 | 4e-7 | 9e-7 | 8e-7 | 3e-16 | 12 of 12 |
+  | 9 | 1e12 | 3e-5 | 1 | 1 | 1 | 8e-13 | 12 of 12 |
+  | 10 | 4e13 | 9e-4 | 1 | 1 | 1 | 8e-12 | 12 of 12 |
+  | 11 | 1e15 | 3e-2 | 1 | 1 | 1 | 2e-13 | 12 of 12 |
+  | 12 | 4e16 | 6e-1 | 2 | 2 | 3 | 6e-13 | 12 of 12 |
+↳ A2-05, A3-10, A7-02, B7-03: the table of README §5 is not what the engines return
+↳ mismatches.isEmpty → false
+↳   mismatches → ["order 4, answers with a warning: README 0 of 12, measured 4 of 12", "order 5, answers with a warning: README 3 of 12, measured 4 of 12"]
+↳   isEmpty → false
+✔ Test theSplitIsTheOneTheHandbookStates() passed after 0.108 seconds.
+✔ Test warmStartsBeatColdStartsOnModifiedInstances(_:) with 5 test cases passed after 0.108 seconds.
+✔ Test loweringOnlyTheFeasibilityTolerancesWorks(_:) with 2 test cases passed after 0.152 seconds.
+✔ Test infeasibleResultsCarryADualRay() passed after 0.206 seconds.
+✔ Test unboundedResultsCarryAPrimalRay() passed after 0.206 seconds.
+✔ Test anIllConditionedOptimalBasisIsReported() passed after 0.203 seconds.
+✔ Test theInteriorPointDoesNotMistakeAStallForInfeasibility() passed after 0.203 seconds.
+━ Test theTableInTheReadmeIsWhatTheEnginesReturn() passed after 0.202 seconds with 1 known issue.
+━ Suite IllConditionedGenericObjectiveTests passed after 0.217 seconds with 2 known issues.
+✔ Suite CertificateTests passed after 0.372 seconds.
+━ Suite ReadmeHilbertTableTests passed after 0.380 seconds with 1 known issue.
+✔ Test everyLPStrategyFindsTheOnlyOptimum(_:) with 6 test cases passed after 0.744 seconds.
+✔ Test beyondDoublePrecisionNothingIsCalledInfeasible(_:) with 2 test cases passed after 0.771 seconds.
+✔ Test branchAndBoundFindsTheIntegerPoint(_:) with 5 test cases passed after 1.158 seconds.
+✔ Suite IllConditionedTests passed after 1.249 seconds.
+✔ Test cpSatWithoutTheLPPropagator(_:) with 2 test cases passed after 2.019 seconds.
+✔ Test everyEngineReachesThePublishedOptimumAndTheyAgree(_:) with 13 test cases passed after 3.585 seconds.
+✔ Suite NetlibCorpusTests passed after 3.650 seconds.
+✔ Test interiorPoint() passed after 4.490 seconds.
+✔ Test cpSatClosesEveryPureIntegerInstance(_:) with 3 test cases passed after 6.249 seconds.
+✔ Test primalSimplex() passed after 28.621 seconds.
+✔ Test dualSimplex() passed after 30.551 seconds.
+✔ Suite ConstructedOptimaCorpusTests passed after 30.580 seconds.
+━ Test cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) recorded a known issue with 1 argument instance → ReferenceInstance(name: "mod008", rows: 6, columns: 319, optimalObjective: 307.0, pureInteger: true) at CorpusTests.swift:241:17: Expectation failed: analysis.status == .optimal
+↳ mod008: .feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit), incumbent 341.0 vs 307.0
+↳ CP-SAT without the LP propagator does not prove mod008 optimal within 60 s
+↳ analysis.status == .optimal → false
+↳   analysis.status → .feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.timeLimit)
+↳       stoppedBy → .timeLimit
+━ Test cpSatWithoutTheLPPropagatorOnTheSlowInstances(_:) with 4 test cases passed after 61.739 seconds with 1 known issue.
+✔ Test cpSatClosesEveryPureIntegerInstanceOnTheSlowInstances(_:) with 4 test cases passed after 63.393 seconds.
+✔ Test interiorPointRootOnAMixedInstance() passed after 65.415 seconds.
+✔ Test branchAndBoundWithBothStrategies(_:) with 6 test cases passed after 82.302 seconds.
+✔ Test branchAndBoundWithBothStrategiesOnTheSlowInstances(_:) with 4 test cases passed after 95.000 seconds.
+━ Suite MIPLIBCorpusTests passed after 95.000 seconds with 1 known issue.
+━ Test run with 23 tests in 7 suites passed after 95.001 seconds with 4 known issues.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "MPS range rows" started.
+◇ Suite "Duals of lowered constraints" started.
+◇ Suite "LP range names" started.
+◇ Suite "Reader values: MPS" started.
+◇ Suite "Scaling" started.
+◇ Suite "Compile" started.
+◇ Suite "MPS names" started.
+◇ Suite "Reader structure: one RHS and one RANGES value per row" started.
+◇ Suite "Solve-side types" started.
+◇ Suite CrossedBoundTests started.
+◇ Suite "Reader values: LP" started.
+◇ Suite "DSL · expressions" started.
+◇ Suite "Reader structure: MPS" started.
+◇ Suite "Presolve and postsolve" started.
+◇ Suite ModelSolveEventsTests started.
+◇ Suite "MPS format" started.
+◇ Suite "Integer bound rounding" started.
+◇ Suite "Reader structure: LP" started.
+◇ Suite "DSL · variables and model" started.
+◇ Suite "LP columns" started.
+◇ Suite "LP format" started.
+◇ Suite "maxViolation" started.
+◇ Suite "DSL · constraints" started.
+◇ Suite "Presolve: basis expansion with duals" started.
+◇ Suite SetUpStopTests started.
+◇ Suite "Lowering: conflicting one-variable constraints" started.
+◇ Test everyRangeRowKeepsItsPromise() started.
+◇ Suite FarkasCheckTests started.
+◇ Test pairsWithoutAnExactWidthKeepTheSmallerBound() started.
+◇ Test exactWidthsAndSmallerUpperBoundsAreUnchanged() started.
+◇ Test theOwnerIsTheFirstByNameOnEitherSide() started.
+◇ Test twoRangeRowsWhoseGeneratedNamesCollide() started.
+◇ Test rowNamesThatDoNotClashAreRead() started.
+◇ Test noChoiceOfNamesChangesTheProblem() started.
+◇ Test degenerateInputs() started.
+◇ Test tiedConstraintsReportTheMultiplierOnce() started.
+◇ Test scalingsCompose() started.
+◇ Test aRangeRowIsNotRenamedOntoAnotherRow() started.
+◇ Test withoutACollisionTheTextIsUnchanged() started.
+◇ Test noScalingIsTheIdentity() started.
+◇ Test constraintsThatAreNotTiedAreUnaffected() started.
+◇ Test scalingIntroducesNoRoundingError() started.
+◇ Test theCoefficientRatioDoesNotGetWorse() started.
+◇ Test everyFactorIsAPowerOfTwo(_:) started.
+◇ Test theReaderRefusesTwoRowsWithOneName() started.
+◇ Test blanksInNamesBecomeUnderscores() started.
+◇ Test namesThatAreNotAFieldAreRewritten() started.
+◇ Test aConstraintNamedWithTheEmptyStringIsExported() started.
+◇ Test dualsAndReducedCostsStayConsistentAcrossScaling() started.
+◇ Test anOptimalPairStaysOptimalInTheScaledProblem() started.
+◇ Test integerColumnsKeepFactorOne() started.
+◇ Test nonFiniteCoefficientsAreRejected() started.
+◇ Test maximizationIsStoredAsMinimizationOfTheNegation() started.
+◇ Test nonFiniteConstantsAndBoundsAreRejected() started.
+◇ Test unnamedRowsGetDefaultNamesThatAvoidExplicitOnes() started.
+◇ Test aSecondValueForARowIsRefused() started.
+◇ Test mpsInfinitiesThatMeanNoBoundAreStillRead() started.
+◇ Test mpsRefusalsThatDoNotChange() started.
+◇ Test plainNamesAreWrittenAsTheyAre() started.
+◇ Test tinyCoefficientsAreDroppedWithAWarning() started.
+◇ Test domainsComeFromTheVariableUnlessOverridden() started.
+◇ Test diagnosticsDescribeThemselves() started.
+◇ Test oneValueInEachSectionIsRead() started.
+◇ Test variablesThatOnlyCarryAnOverrideAreAppendedSortedByName() started.
+◇ Test anEmptyModelAndAnObjectiveOnlyModelCompile() started.
+◇ Test anIntegerVariableCannotBeFixedAtAFraction() started.
+◇ Test theGoldenModelHasTheDocumentedShape() started.
+◇ Test crossedBoundsAreRejected() started.
+◇ Test twoCompilationsAreIdentical() started.
+◇ Test oneVariableConstraintsBecomeBounds() started.
+◇ Test columnsAreOrderedByFirstAppearance() started.
+◇ Test singletonLoweringCanBeSwitchedOff() started.
+◇ Test aFeasibleConstantConstraintIsDropped() started.
+◇ Test theMatrixIsStoredColumnMajorWithItsRowView() started.
+◇ Test mpsFilesWithUnusableValuesAreRefused() started.
+◇ Test singletonConstraintsIntersectWithOverridesAndWithEachOther() started.
+◇ Test theRuleOnFinitePairsIsThePresolveRule() started.
+◇ Test compiledModelMatchesTheGoldenFile(_:) started.
+◇ Test duplicateConstraintNamesAreRejected() started.
+◇ Test aBinaryOverrideIntersectsTheBoundsWithTheUnitInterval() started.
+◇ Test equilibrationBringsEveryNormNearOne() started.
+◇ Test firstCrossedBoundNamesTheColumnThenTheRow() started.
+◇ Test eventsCompareByValue() started.
+◇ Test aConstantConstraintThatExcludesZeroIsInfeasibleAtCompileTime() started.
+◇ Test theAllLogicalBasis() started.
+◇ Test infiniteBounds() started.
+◇ Test lpFilesWithUnusableValuesAreRefused() started.
+◇ Test additionHasThreeShapes() started.
+◇ Test lpInfinitiesThatMeanNoBoundAreStillRead() started.
+◇ Test loweredSingletonsOnTheUpperSideAndWithNegativeCoefficients() started.
+◇ Test cancellationInALongExpressionKeepsTheIndexConsistent() started.
+◇ Test sumIsLinearTime() started.
+◇ Test initializers() started.
+◇ Test compoundAssignment() started.
+◇ Test negationMultiplicationAndDivision() started.
+◇ Test underflowToZeroIsDropped() started.
+◇ Test customLinearExpressibleTypesJoinTheAlgebra() started.
+◇ Test zeroCoefficientsAreNeverStored() started.
+◇ Test expressionsAreSendableValues() started.
+◇ Test sumRethrows() started.
+◇ Test integerLiteralsResolveThroughDouble() started.
+◇ Test equalityAndHashingIgnoreOrder() started.
+◇ Test staticSumAlias() started.
+◇ Test subscriptEvaluationAndDescription() started.
+◇ Test anEmptyMPSDocumentKeepsItsMessage() started.
+◇ Test lpRefusalsThatDoNotChange() started.
+◇ Test aBoundsLineWithExtraFieldsIsRefused() started.
+◇ Test subtractionHasThreeShapes() started.
+◇ Test nestedSumAtDepthThree() started.
+◇ Test aSingletonRowOnAnIntegerColumnIsRoundedOnTheNextPass() started.
+◇ Test aSectionGivenTwiceAddsToWhatWasRead() started.
+◇ Test multiplyingByZeroClearsEverything() started.
+◇ Test sumOverASequence() started.
+◇ Test anMPSFileThatStopsEarlyIsRefused() started.
+◇ Test rhsRangesAndBoundsAreReadInAnyOrder() started.
+◇ Test repeatedVariablesMerge() started.
+◇ Test theUsualOrderIsReadAsBefore() started.
+◇ Test theStreamKeepsAnEarlierCallbackAndDeliversInOrder() started.
+◇ Test finishedIsLastAndUniqueUnderConcurrentEmitters() started.
+◇ Test aRowEmptiedBySubstitutionIsChecked() started.
+◇ Test sparseMatrixFromTriplets() started.
+◇ Test emptyColumnsGoToTheBoundThatImprovesTheObjective() started.
+◇ Test boundsOnlyKeepsEveryRowAndColumn() started.
+◇ Test aDecoratorForwardsItsBaseAndMayOverride() started.
+◇ Test aRecordStoresEveryRequirement() started.
+◇ Test aConsumerThatNeverReadsCannotBlockOrGrowMemory() started.
+◇ Test nestedAndSilencedContexts() started.
+◇ Test lazyNamesAreSafeUnderConcurrentFirstUse() started.
+◇ Test theProtocolSuppliesTheDefaultContextAndTheTypedSolve() started.
+◇ Test emptyRowsAreCheckedAndRemoved() started.
+◇ Test boundsThatCrossByRoundingNoiseDescribeAFixedColumn() started.
+◇ Test postsolvedDualsAreOptimalOnConstructedProblems() started.
+◇ Test valuesAndReducedCostsAreKeyedByVariable() started.
+◇ Test anEmptyColumnThatImprovesForeverIsRecordedNotDecided() started.
+◇ Test statusHelpers() started.
+◇ Test postsolveInvariantsHoldOnRandomProblems() started.
+◇ Test aDualRayIsHandedBackToTheRowThatCreatedTheBound() started.
+◇ Test dualsOfRowsAndOfLoweredSingletons() started.
+◇ Test ofSeveralRowsOnOneColumnTheTightestClaimsTheDual() started.
+◇ Test typeErasureRecoversTheConcreteAnalysis() started.
+◇ Test aNegativeCoefficientFlipsTheSideOfTheBound() started.
+◇ Test aFreshContextHasTheDocumentedDefaults() started.
+◇ Test fixedFormatWithRangesMarkersAndSpacesInNames() started.
+◇ Test aSinkWithoutAListenerStillTracksItsState() started.
+◇ Test aSlackSingletonRowGetsAZeroDual() started.
+◇ Test offIsTheIdentity() started.
+◇ Test theRulesRunToAFixedPoint() started.
+◇ Test nothingIsDeliveredAfterFinished() started.
+◇ Test aSolutionWithoutValuesAnswersWithZeroAndNil() started.
+◇ Test reducedCostsForDuals() started.
+◇ Test syntaxErrorsCarryTheirLineNumber() started.
+◇ Test boundChangesAndProblemCopies() started.
+◇ Test tolerancesHaveTheDefaultsOfTheSpecification() started.
+◇ Test netlibFixturesRoundTrip(_:) started.
+◇ Test fixedColumnsAreSubstituted() started.
+◇ Test rangeRowsReadBackBitForBit() started.
+◇ Test namesAreMaterializedLazilyAndCompareByValue() started.
+◇ Test fractionalBoundsOfIntegerColumnsAreRoundedInward() started.
+◇ Test readingFromAFile() started.
+◇ Test aBasisIsMappedBothWays() started.
+◇ Test aChainLongerThanThePassLimitLeavesAConsistentRemainder() started.
+◇ Test parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test freeRowsSurviveOnlyWhenAskedFor() started.
+◇ Test hugeBoundsAndRightHandSidesAreInfinite() started.
+◇ Test anEqualitySingletonFixesItsColumn() started.
+◇ Test rhsAndBoundLinesWithoutSetNames() started.
+◇ Test emptyColumnsAndAnEmptyProblemRoundTrip() started.
+◇ Test sectionsOutsideLinearProgrammingAreUnsupported() started.
+◇ Test randomProblemsOfEveryShapeRoundTrip() started.
+◇ Test freeFormatWithEveryBoundType() started.
+◇ Test theDualOfARemovedSingletonRowComesFromTheReducedCost() started.
+◇ Test objectiveSenseSpellings(_:_:) started.
+◇ Test fixedFormatWriterReplacesNamesThatDoNotFit() started.
+◇ Test aModelThatCompilesReportsWhatItsStrategyReports() started.
+◇ Test fixedFormatWithBlankSetNames() started.
+◇ Test aModelThatDoesNotCompileStillFinishesOnce() started.
+◇ Test aMaximizationProblemWithAConstantRoundTrips() started.
+◇ Test duplicateEntriesAreSummedAndAnObjectiveIsOptional() started.
+◇ Test fixedFormatOutputIsReadableByColumnPosition() started.
+◇ Test withoutAListenerTheCompileErrorIsThrownAsBefore() started.
+◇ Test anIntegralBoundIsLeftAlone() started.
+◇ Test aFractionalBoundIsRoundedInwardAtEveryMagnitude() started.
+◇ Test smallBoundsAreRoundedAsBefore() started.
+◇ Test mutatingTwinsMatchTheChainingMethods() started.
+◇ Test domains() started.
+◇ Test exportConveniences() started.
+◇ Test namesAreMadeUniqueAtCompileTime() started.
+◇ Test defaultNamesOfStructEnumAndStringPayloads() started.
+◇ Test uniquingIsDeterministic() started.
+◇ Test theUsualLPFileIsReadAsBefore() started.
+◇ Test boundsConstructors() started.
+◇ Test objectiveChaining() started.
+◇ Test sanitizedNamesUseOnlyTheDocumentedAlphabet() started.
+◇ Test textAfterABoundIsRefused() started.
+◇ Test boundingWithOneTwoAndThreeIndices() started.
+◇ Test anLPFileThatStopsEarlyIsRefused() started.
+◇ Test kindOverrides() started.
+◇ Test columnsOfEveryKindAreKept() started.
+◇ Test aModelIsAValue() started.
+◇ Test constraintChaining() started.
+◇ Test defaultNamesOfBareAndIndexedCases() started.
+◇ Test readingFromAFile() started.
+◇ Test aColumnThatIsInNoRowAndHasNoCostIsKept() started.
+◇ Test aSecondObjectiveSectionIsRefused() started.
+◇ Test anEmptyModel() started.
+◇ Test columnsNamedLikeKeywordsSurviveTheTrip() started.
+◇ Test netlibExportReadsBack(_:) started.
+◇ Test constraintForms() started.
+◇ Test keywordSpellings(_:_:_:_:_:) started.
+◇ Test columnsAreNumberedByFirstAppearanceInTheFile() started.
+◇ Test awkwardNamesSurviveTheTrip() started.
+◇ Test namesAreMappedToTheLPAlphabet() started.
+◇ Test anEmptyObjectiveAndAnObjectiveConstant() started.
+◇ Test quadraticTermsAreUnsupported() started.
+◇ Test longRowsAreWrapped() started.
+◇ Test columnsComeBackInOrderOfFirstAppearance() started.
+◇ Test aHandWrittenModel() started.
+◇ Test bracketedNamesFromOtherWritersAreAccepted() started.
+◇ Test aRowWrappedOverAThousandLinesReadsBack() started.
+◇ Test randomProblemsOfEveryShapeReadBack() started.
+◇ Test boundForms() started.
+◇ Test theFacilityModelReadsBackWithItsBinariesAndNames() started.
+◇ Test malformedInputIsRejected() started.
+◇ Test rangeRowsBecomeAnAuxiliaryColumn() started.
+◇ Test aNaNIsNeverReportedAsFeasible() started.
+◇ Test theWorkedExampleOfTheSpecificationTypeChecks() started.
+◇ Test finitePointsAreMeasuredAsBefore() started.
+◇ Test hugeBoundsAreInfinite() started.
+◇ Test assigningAnExpressionFoldsItsConstant() started.
+◇ Test constantsFoldIntoTheBounds() started.
+◇ Test lessOrEqual() started.
+◇ Test builderAcceptsLoopsConditionsAndArrays() started.
+◇ Test withinNamedAndDescription() started.
+◇ Test equalsBetweenTwoValuesOfOneTypeIsABoolWithoutContext() started.
+◇ Test equalsInsideSubjectToBuildsAConstraint() started.
+◇ Test builderHandlesEmptyOptionalAndNestedBlocks() started.
+◇ Test whereTheRowCarriesTheColumnBothFormsAgree() started.
+◇ Test presolveStopsAtEveryQuestion() started.
+◇ Test aRowThatPinsAColumnAtZeroDoesNotCarryIt() started.
+◇ Test equality() started.
+◇ Test aColumnFixedOnItsOwnLowerBoundStaysNonbasic() started.
+◇ Test scalingStopsAtEveryQuestion() started.
+◇ Test greaterOrEqual() started.
+◇ Test aColumnFixedOnItsOwnUpperBoundStaysNonbasic() started.
+◇ Test aConstraintThatFixesAnIntegerAtAFractionStaysARow() started.
+◇ Test aConstraintThatContradictsTheDomainStaysARow() started.
+◇ Test consistentConstraintsAndDeclaredBoundsBehaveAsBefore() started.
+◇ Test theLaterOfTwoContradictoryConstraintsStaysARow() started.
+◇ Test aCrossingAtRoundingLevelIsLeftToTheEngineTolerance() started.
+◇ Test case passing 1 argument mode → .geometricEquilibration to everyFactorIsAPowerOfTwo(_:) started.
+◇ Test case passing 1 argument mode → .equilibration to everyFactorIsAPowerOfTwo(_:) started.
+◇ Test case passing 1 argument format → "mps" to compiledModelMatchesTheGoldenFile(_:) started.
+◇ Test case passing 1 argument format → "lp" to compiledModelMatchesTheGoldenFile(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 2 arguments header → "OBJSENSE
+    MAX", expected → .maximize to objectiveSenseSpellings(_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to netlibFixturesRoundTrip(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 2 arguments header → "OBJSENSE
+    MAXIMIZE", expected → .maximize to objectiveSenseSpellings(_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 2 arguments header → "OBJSENSE MAX", expected → .maximize to objectiveSenseSpellings(_:_:) started.
+◇ Test case passing 2 arguments header → "OBJSENSE MAXIMIZE", expected → .maximize to objectiveSenseSpellings(_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 2 arguments header → "OBJSENSE
+    MIN", expected → .minimize to objectiveSenseSpellings(_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 2 arguments header → "OBJSENSE MINIMIZE", expected → .minimize to objectiveSenseSpellings(_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) started.
+◇ Test case passing 2 arguments header → "", expected → .minimize to objectiveSenseSpellings(_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 5 arguments objective → "minimize", constraints → "subject to", bounds → "bounds", generals → "general", binaries → "binary" to keywordSpellings(_:_:_:_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 5 arguments objective → "MINIMUM", constraints → "Such That", bounds → "BOUND", generals → "Generals", binaries → "Binaries" to keywordSpellings(_:_:_:_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 5 arguments objective → "min", constraints → "st", bounds → "Bounds", generals → "gen", binaries → "bin" to keywordSpellings(_:_:_:_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 5 arguments objective → "Maximize", constraints → "s.t.", bounds → "bounds", generals → "integer", binaries → "BINARY" to keywordSpellings(_:_:_:_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 5 arguments objective → "MAXIMUM", constraints → "ST.", bounds → "bound", generals → "integers", binaries → "bin" to keywordSpellings(_:_:_:_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test case passing 5 arguments objective → "max", constraints → "Subject   To", bounds → "BOUNDS", generals → "int", binaries → "Binaries" to keywordSpellings(_:_:_:_:_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to netlibExportReadsBack(_:) started.
+◇ Test theValueIsExact() started.
+◇ Test aProofCertifiesAndItsNegativeDoesNot() started.
+◇ Test aMultiplierOnAMissingBoundProvesNothing() started.
+◇ Test aFeasibleProblemHasNoCertificate() started.
+◇ Test malformedRaysNeverCertify() started.
+◇ Test aNegligibleMultiplierOnAMissingBoundIsDropped() started.
+✔ Test degenerateInputs() passed after 0.062 seconds.
+✔ Test pairsWithoutAnExactWidthKeepTheSmallerBound() passed after 0.062 seconds.
+✔ Test rowNamesThatDoNotClashAreRead() passed after 0.062 seconds.
+✔ Test exactWidthsAndSmallerUpperBoundsAreUnchanged() passed after 0.062 seconds.
+✔ Test tiedConstraintsReportTheMultiplierOnce() passed after 0.062 seconds.
+✔ Test theOwnerIsTheFirstByNameOnEitherSide() passed after 0.062 seconds.
+✔ Test aRangeRowIsNotRenamedOntoAnotherRow() passed after 0.062 seconds.
+✔ Test withoutACollisionTheTextIsUnchanged() passed after 0.062 seconds.
+✔ Test noScalingIsTheIdentity() passed after 0.062 seconds.
+✔ Test scalingsCompose() passed after 0.062 seconds.
+✔ Test twoRangeRowsWhoseGeneratedNamesCollide() passed after 0.062 seconds.
+✔ Test theReaderRefusesTwoRowsWithOneName() passed after 0.062 seconds.
+✔ Test constraintsThatAreNotTiedAreUnaffected() passed after 0.062 seconds.
+✔ Test blanksInNamesBecomeUnderscores() passed after 0.062 seconds.
+✔ Test everyFactorIsAPowerOfTwo(_:) with 2 test cases passed after 0.062 seconds.
+✔ Test namesThatAreNotAFieldAreRewritten() passed after 0.062 seconds.
+✔ Test dualsAndReducedCostsStayConsistentAcrossScaling() passed after 0.062 seconds.
+✔ Test aConstraintNamedWithTheEmptyStringIsExported() passed after 0.062 seconds.
+✔ Test nonFiniteCoefficientsAreRejected() passed after 0.062 seconds.
+✔ Test unnamedRowsGetDefaultNamesThatAvoidExplicitOnes() passed after 0.062 seconds.
+✔ Test maximizationIsStoredAsMinimizationOfTheNegation() passed after 0.062 seconds.
+✔ Test nonFiniteConstantsAndBoundsAreRejected() passed after 0.062 seconds.
+✔ Test aSecondValueForARowIsRefused() passed after 0.062 seconds.
+✔ Test mpsRefusalsThatDoNotChange() passed after 0.062 seconds.
+✔ Test plainNamesAreWrittenAsTheyAre() passed after 0.062 seconds.
+✔ Test anOptimalPairStaysOptimalInTheScaledProblem() passed after 0.062 seconds.
+✔ Test diagnosticsDescribeThemselves() passed after 0.062 seconds.
+✔ Test mpsInfinitiesThatMeanNoBoundAreStillRead() passed after 0.062 seconds.
+✔ Test oneValueInEachSectionIsRead() passed after 0.062 seconds.
+✔ Test tinyCoefficientsAreDroppedWithAWarning() passed after 0.062 seconds.
+✔ Test anEmptyModelAndAnObjectiveOnlyModelCompile() passed after 0.062 seconds.
+✔ Test domainsComeFromTheVariableUnlessOverridden() passed after 0.062 seconds.
+✔ Test anIntegerVariableCannotBeFixedAtAFraction() passed after 0.062 seconds.
+✔ Test crossedBoundsAreRejected() passed after 0.062 seconds.
+✔ Test integerColumnsKeepFactorOne() passed after 0.063 seconds.
+✔ Test oneVariableConstraintsBecomeBounds() passed after 0.062 seconds.
+✔ Test variablesThatOnlyCarryAnOverrideAreAppendedSortedByName() passed after 0.062 seconds.
+✔ Test columnsAreOrderedByFirstAppearance() passed after 0.062 seconds.
+✔ Test singletonLoweringCanBeSwitchedOff() passed after 0.062 seconds.
+✔ Test aFeasibleConstantConstraintIsDropped() passed after 0.062 seconds.
+✔ Test theMatrixIsStoredColumnMajorWithItsRowView() passed after 0.062 seconds.
+✔ Test singletonConstraintsIntersectWithOverridesAndWithEachOther() passed after 0.062 seconds.
+✔ Test theRuleOnFinitePairsIsThePresolveRule() passed after 0.062 seconds.
+✔ Test theCoefficientRatioDoesNotGetWorse() passed after 0.063 seconds.
+✔ Test duplicateConstraintNamesAreRejected() passed after 0.062 seconds.
+✔ Test mpsFilesWithUnusableValuesAreRefused() passed after 0.062 seconds.
+✔ Test firstCrossedBoundNamesTheColumnThenTheRow() passed after 0.062 seconds.
+✔ Test aBinaryOverrideIntersectsTheBoundsWithTheUnitInterval() passed after 0.062 seconds.
+✔ Test infiniteBounds() passed after 0.062 seconds.
+✔ Test theAllLogicalBasis() passed after 0.062 seconds.
+✔ Test eventsCompareByValue() passed after 0.062 seconds.
+✔ Test aConstantConstraintThatExcludesZeroIsInfeasibleAtCompileTime() passed after 0.062 seconds.
+✔ Test theGoldenModelHasTheDocumentedShape() passed after 0.063 seconds.
+✔ Test additionHasThreeShapes() passed after 0.062 seconds.
+✔ Test twoCompilationsAreIdentical() passed after 0.063 seconds.
+✔ Test loweredSingletonsOnTheUpperSideAndWithNegativeCoefficients() passed after 0.062 seconds.
+✔ Test lpInfinitiesThatMeanNoBoundAreStillRead() passed after 0.062 seconds.
+✔ Test cancellationInALongExpressionKeepsTheIndexConsistent() passed after 0.062 seconds.
+✔ Test initializers() passed after 0.063 seconds.
+✔ Test negationMultiplicationAndDivision() passed after 0.063 seconds.
+✔ Test underflowToZeroIsDropped() passed after 0.063 seconds.
+✔ Test compoundAssignment() passed after 0.063 seconds.
+✔ Test equilibrationBringsEveryNormNearOne() passed after 0.064 seconds.
+✔ Test zeroCoefficientsAreNeverStored() passed after 0.063 seconds.
+✔ Test lpFilesWithUnusableValuesAreRefused() passed after 0.064 seconds.
+✔ Test equalityAndHashingIgnoreOrder() passed after 0.063 seconds.
+✔ Test customLinearExpressibleTypesJoinTheAlgebra() passed after 0.063 seconds.
+✔ Test staticSumAlias() passed after 0.063 seconds.
+✔ Test expressionsAreSendableValues() passed after 0.064 seconds.
+✔ Test integerLiteralsResolveThroughDouble() passed after 0.064 seconds.
+✔ Test sumRethrows() passed after 0.064 seconds.
+✔ Test subscriptEvaluationAndDescription() passed after 0.064 seconds.
+✔ Test anEmptyMPSDocumentKeepsItsMessage() passed after 0.064 seconds.
+✔ Test subtractionHasThreeShapes() passed after 0.064 seconds.
+✔ Test lpRefusalsThatDoNotChange() passed after 0.064 seconds.
+✔ Test aBoundsLineWithExtraFieldsIsRefused() passed after 0.064 seconds.
+✔ Test aSingletonRowOnAnIntegerColumnIsRoundedOnTheNextPass() passed after 0.064 seconds.
+✔ Test multiplyingByZeroClearsEverything() passed after 0.064 seconds.
+✔ Test aSectionGivenTwiceAddsToWhatWasRead() passed after 0.064 seconds.
+✔ Test nestedSumAtDepthThree() passed after 0.064 seconds.
+✔ Test sumOverASequence() passed after 0.064 seconds.
+✔ Test repeatedVariablesMerge() passed after 0.064 seconds.
+✔ Test rhsRangesAndBoundsAreReadInAnyOrder() passed after 0.064 seconds.
+✔ Test theUsualOrderIsReadAsBefore() passed after 0.064 seconds.
+✔ Test sparseMatrixFromTriplets() passed after 0.064 seconds.
+✔ Test aRowEmptiedBySubstitutionIsChecked() passed after 0.064 seconds.
+✔ Test emptyColumnsGoToTheBoundThatImprovesTheObjective() passed after 0.064 seconds.
+✔ Test boundsOnlyKeepsEveryRowAndColumn() passed after 0.064 seconds.
+✔ Test aDecoratorForwardsItsBaseAndMayOverride() passed after 0.064 seconds.
+✔ Test aRecordStoresEveryRequirement() passed after 0.064 seconds.
+✔ Test nestedAndSilencedContexts() passed after 0.064 seconds.
+✔ Test emptyRowsAreCheckedAndRemoved() passed after 0.064 seconds.
+✔ Test scalingIntroducesNoRoundingError() passed after 0.065 seconds.
+✔ Test boundsThatCrossByRoundingNoiseDescribeAFixedColumn() passed after 0.064 seconds.
+✔ Test theProtocolSuppliesTheDefaultContextAndTheTypedSolve() passed after 0.064 seconds.
+✔ Test valuesAndReducedCostsAreKeyedByVariable() passed after 0.064 seconds.
+✔ Test anEmptyColumnThatImprovesForeverIsRecordedNotDecided() passed after 0.064 seconds.
+✔ Test postsolveInvariantsHoldOnRandomProblems() passed after 0.064 seconds.
+✔ Test postsolvedDualsAreOptimalOnConstructedProblems() passed after 0.064 seconds.
+✔ Test aDualRayIsHandedBackToTheRowThatCreatedTheBound() passed after 0.064 seconds.
+✔ Test dualsOfRowsAndOfLoweredSingletons() passed after 0.064 seconds.
+✔ Test statusHelpers() passed after 0.064 seconds.
+✔ Test ofSeveralRowsOnOneColumnTheTightestClaimsTheDual() passed after 0.064 seconds.
+✔ Test aNegativeCoefficientFlipsTheSideOfTheBound() passed after 0.064 seconds.
+✔ Test aSlackSingletonRowGetsAZeroDual() passed after 0.064 seconds.
+✔ Test typeErasureRecoversTheConcreteAnalysis() passed after 0.064 seconds.
+✔ Test aFreshContextHasTheDocumentedDefaults() passed after 0.064 seconds.
+✔ Test offIsTheIdentity() passed after 0.064 seconds.
+✔ Test aSinkWithoutAListenerStillTracksItsState() passed after 0.064 seconds.
+✔ Test theRulesRunToAFixedPoint() passed after 0.064 seconds.
+✔ Test nothingIsDeliveredAfterFinished() passed after 0.064 seconds.
+✔ Test reducedCostsForDuals() passed after 0.064 seconds.
+✔ Test compiledModelMatchesTheGoldenFile(_:) with 2 test cases passed after 0.065 seconds.
+✔ Test aSolutionWithoutValuesAnswersWithZeroAndNil() passed after 0.064 seconds.
+✔ Test boundChangesAndProblemCopies() passed after 0.064 seconds.
+✔ Test tolerancesHaveTheDefaultsOfTheSpecification() passed after 0.064 seconds.
+✔ Test fixedColumnsAreSubstituted() passed after 0.064 seconds.
+✔ Test rangeRowsReadBackBitForBit() passed after 0.064 seconds.
+✔ Test namesAreMaterializedLazilyAndCompareByValue() passed after 0.064 seconds.
+✔ Test anMPSFileThatStopsEarlyIsRefused() passed after 0.065 seconds.
+✔ Test fixedFormatWithRangesMarkersAndSpacesInNames() passed after 0.064 seconds.
+✔ Test syntaxErrorsCarryTheirLineNumber() passed after 0.064 seconds.
+✔ Test netlibFixturesRoundTrip(_:) with 13 test cases passed after 0.064 seconds.
+✔ Test aBasisIsMappedBothWays() passed after 0.064 seconds.
+✔ Test aChainLongerThanThePassLimitLeavesAConsistentRemainder() passed after 0.064 seconds.
+✔ Test fractionalBoundsOfIntegerColumnsAreRoundedInward() passed after 0.065 seconds.
+✔ Test hugeBoundsAndRightHandSidesAreInfinite() passed after 0.065 seconds.
+✔ Test freeRowsSurviveOnlyWhenAskedFor() passed after 0.065 seconds.
+✔ Test noChoiceOfNamesChangesTheProblem() passed after 0.066 seconds.
+✔ Test parsedNetlibFixturesHaveTheCountsOfTheReadme(_:) with 13 test cases passed after 0.065 seconds.
+✔ Test rhsAndBoundLinesWithoutSetNames() passed after 0.065 seconds.
+✔ Test anEqualitySingletonFixesItsColumn() passed after 0.065 seconds.
+✔ Test emptyColumnsAndAnEmptyProblemRoundTrip() passed after 0.065 seconds.
+✔ Test readingFromAFile() passed after 0.065 seconds.
+✔ Test sectionsOutsideLinearProgrammingAreUnsupported() passed after 0.065 seconds.
+✔ Test freeFormatWithEveryBoundType() passed after 0.065 seconds.
+✔ Test theDualOfARemovedSingletonRowComesFromTheReducedCost() passed after 0.065 seconds.
+✔ Test objectiveSenseSpellings(_:_:) with 7 test cases passed after 0.065 seconds.
+✔ Test aModelThatCompilesReportsWhatItsStrategyReports() passed after 0.065 seconds.
+✔ Test fixedFormatWriterReplacesNamesThatDoNotFit() passed after 0.065 seconds.
+✔ Test aMaximizationProblemWithAConstantRoundTrips() passed after 0.065 seconds.
+✔ Test fixedFormatWithBlankSetNames() passed after 0.065 seconds.
+✔ Test aModelThatDoesNotCompileStillFinishesOnce() passed after 0.065 seconds.
+✔ Test duplicateEntriesAreSummedAndAnObjectiveIsOptional() passed after 0.065 seconds.
+✔ Test everyRangeRowKeepsItsPromise() passed after 0.066 seconds.
+✔ Test withoutAListenerTheCompileErrorIsThrownAsBefore() passed after 0.065 seconds.
+✔ Test anIntegralBoundIsLeftAlone() passed after 0.065 seconds.
+✔ Test smallBoundsAreRoundedAsBefore() passed after 0.065 seconds.
+✔ Test aFractionalBoundIsRoundedInwardAtEveryMagnitude() passed after 0.065 seconds.
+✔ Test mutatingTwinsMatchTheChainingMethods() passed after 0.065 seconds.
+✔ Test domains() passed after 0.065 seconds.
+✔ Test exportConveniences() passed after 0.065 seconds.
+✔ Test namesAreMadeUniqueAtCompileTime() passed after 0.065 seconds.
+✔ Test uniquingIsDeterministic() passed after 0.065 seconds.
+✔ Test theUsualLPFileIsReadAsBefore() passed after 0.065 seconds.
+✔ Test boundsConstructors() passed after 0.065 seconds.
+✔ Test defaultNamesOfStructEnumAndStringPayloads() passed after 0.065 seconds.
+✔ Test objectiveChaining() passed after 0.065 seconds.
+✔ Test sanitizedNamesUseOnlyTheDocumentedAlphabet() passed after 0.065 seconds.
+✔ Test textAfterABoundIsRefused() passed after 0.065 seconds.
+✔ Test boundingWithOneTwoAndThreeIndices() passed after 0.065 seconds.
+✔ Test kindOverrides() passed after 0.065 seconds.
+✔ Test aModelIsAValue() passed after 0.065 seconds.
+✔ Test constraintChaining() passed after 0.065 seconds.
+✔ Test defaultNamesOfBareAndIndexedCases() passed after 0.065 seconds.
+✔ Test readingFromAFile() passed after 0.065 seconds.
+✔ Test aColumnThatIsInNoRowAndHasNoCostIsKept() passed after 0.065 seconds.
+✔ Test aSecondObjectiveSectionIsRefused() passed after 0.065 seconds.
+✔ Test anEmptyModel() passed after 0.065 seconds.
+✔ Test anLPFileThatStopsEarlyIsRefused() passed after 0.065 seconds.
+✔ Test columnsNamedLikeKeywordsSurviveTheTrip() passed after 0.065 seconds.
+✔ Test constraintForms() passed after 0.065 seconds.
+✔ Test columnsAreNumberedByFirstAppearanceInTheFile() passed after 0.065 seconds.
+✔ Test randomProblemsOfEveryShapeRoundTrip() passed after 0.066 seconds✔ Test finishedIsLastAndUniqueUnderConcurrentEmitters() passed after 0.073 seconds.
+✔ Test lazyNamesAreSafeUnderConcurrentFirstUse() passed after 0.073 seconds.
+✔ Suite "Solve-side types" passed after 0.074 seconds.
+✔ Test randomProblemsOfEveryShapeReadBack() passed after 0.076 seconds.
+✔ Test netlibExportReadsBack(_:) with 13 test cases passed after 0.098 seconds.
+✔ Test sumIsLinearTime() passed after 0.132 seconds.
+✔ Suite "DSL · expressions" passed after 0.133 seconds.
+✔ Test fixedFormatOutputIsReadableByColumnPosition() passed after 0.155 seconds.
+✔ Suite "MPS format" passed after 0.157 seconds.
+✔ Test aRowWrappedOverAThousandLinesReadsBack() passed after 0.420 seconds.
+✔ Suite "LP format" passed after 0.422 seconds.
+✔ Test run with 228 tests in 27 suites passed after 0.422 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite LPPropagatorTests started.
+◇ Suite WinningWorkerTests started.
+◇ Suite BoundConversionTests started.
+◇ Suite PropagationStrideTests started.
+◇ Suite CoefficientReadingTests started.
+◇ Suite ScaledIntegerTests started.
+◇ Suite LivenessTests started.
+◇ Suite SoundnessTests started.
+◇ Suite SATTests started.
+◇ Suite InternalsTests started.
+◇ Suite ScaledFloorTests started.
+◇ Suite BoundOnOptimalTests started.
+◇ Suite GapRuleTests started.
+◇ Suite AcceptanceTests started.
+◇ Suite BoundLimitTests started.
+◇ Suite OptimizationTests started.
+◇ Test theEnumerationRejectsAClauseThatCutsOffASolution() started.
+◇ Test continuousColumnsAreStillRejected() started.
+◇ Test satisfiabilityIsUnchanged() started.
+◇ Test theRelaxationBoundsTheObjective() started.
+◇ Test dataNearTheLimitsOfInt64IsHandled() started.
+◇ Test aBudgetTooSmallForTheEngineRunsWithoutIt() started.
+◇ Test theEventSourceAndTheFieldAgree() started.
+◇ Test limitsAndCancellationAreResults() started.
+◇ Test everyOtherWorkerPropagatesWithTheRelaxation() started.
+◇ Test restartsAndReductionsKeepAnLPWorkerSound() started.
+◇ Test knapsacksMatchExhaustiveSearch() started.
+◇ Test anIntegralRelaxationIsSolvedWithoutSearch() started.
+◇ Test portfolioMatchesExhaustiveSearch() started.
+◇ Test theRuleNamesTheWorkerWhoseSolutionIsReturned() started.
+◇ Test columnBoundsOfLargeMagnitudeAreExact() started.
+◇ Test anInfeasibleRelaxationIsAProofWithoutSearch() started.
+◇ Test rowSidesOfLargeMagnitudeAreExact() started.
+◇ Test configurationsAgreeOnLargerKnapsacks() started.
+◇ Test randomProgramsMatchExhaustiveSearch() started.
+◇ Test unreadableCoefficientsAreRejectedAtLoad() started.
+◇ Test aModelOfClausesHasNoRelaxation() started.
+◇ Test learnedClausesHoldAtEveryFeasiblePoint() started.
+◇ Test deterministicRunsAreIdentical() started.
+◇ Test smallBoundsAndSidesRoundAsBefore() started.
+◇ Test anOptimumLiesInsideLargeColumnBounds() started.
+◇ Test aLargeDecimalIsReadExactly() started.
+◇ Test integersDecimalsAndComputedValuesAreReadAsBefore() started.
+◇ Test anOptimumSatisfiesLargeRowSides() started.
+◇ Test readings() started.
+◇ Test learnedClausesOfSATInstancesAreImplied() started.
+◇ Test aPausedPropagationResumesToTheSameConflict() started.
+◇ Test theSolveReportsUnsupported() started.
+◇ Test reductionsRenumberBoundLiterals() started.
+◇ Test theReplayRejectsAClauseThatIsNotImplied() started.
+◇ Test aPropagationThatOutgrowsTheMemoryBudgetStops() started.
+◇ Test aTimeLimitEndsALongPropagation() started.
+◇ Test learnedClausesOfThePigeonholeAreImplied() started.
+◇ Test everyRestartPolicyIsSound() started.
+◇ Test frequentDatabaseReductionsChangeNothing() started.
+◇ Test randomThreeSATAtTheThreshold() started.
+◇ Test learnedClausesOfIntegerProgramsAreImplied() started.
+◇ Test compiledFormulaIsAPureBinaryProgramOfClauseRows() started.
+◇ Test linearPropagationTightensBounds() started.
+◇ Test smallFormulasMatchExhaustiveSearch() started.
+◇ Test satlibPortfolioAgrees() started.
+◇ Test satlibUUF50AllUnsatisfiable() started.
+◇ Test feasibilityProblemReportsTheConstantObjective() started.
+◇ Test dimacsParserReadsTheSATLIBDialect() started.
+◇ Test concurrentOffersAreSerialized() started.
+◇ Test linearConflictsAreExplainedAndLearned() started.
+◇ Test satlibUF50AllSatisfiable() started.
+◇ Test dimacsParserRejectsMalformedInput() started.
+◇ Test clausePropagationAndConflict() started.
+◇ Test activityHeapOrdersByActivityThenIndex() started.
+◇ Test solvingInACancelledTaskReturnsImmediately() started.
+◇ Test lubySequence() started.
+◇ Test deterministicModeUsesOneWorkerWhateverIsAsked() started.
+◇ Test emptyClauseIsInfeasibleAndTautologiesAreDropped() started.
+◇ Test boundLiteralsAreInternedAndFollowTheBounds() started.
+◇ Test restartLimits() started.
+◇ Test contradictionsAtLevelZeroAreFoundAtLoad() started.
+◇ Test concurrentSolvesOnOneStrategyValue() started.
+◇ Test incumbentEventsImproveMonotonically() started.
+◇ Test incumbentStoreKeepsTheBestAndOrdersItsEvents() started.
+◇ Test timeLimitWithoutAnIncumbentIsNoSolution() started.
+◇ Test aTightBudgetForgetsClausesAndStillAnswers() started.
+◇ Test clauseExchangeDeliversOtherWorkersClausesOnce() started.
+◇ Test deterministicModeIsReproducible() started.
+◇ Test workerRandomDependsOnlyOnTheSeed() started.
+◇ Test exhaustingTheBudgetStopsWithTheIncumbent() started.
+◇ Test searchTerminatesUnderEveryRestartPolicy() started.
+◇ Test timeLimitReturnsTheBestIncumbent() started.
+◇ Test aBudgetTooSmallForTheModelStopsAtOnce() started.
+◇ Test sidesBeyondTwoToThe53() started.
+◇ Test belowTenThousandStepsTheProofIsExact() started.
+◇ Test integersStayAndFractionsRoundInward() started.
+◇ Test cancelThenSolveAgainWithTheSameStrategy() started.
+◇ Test finishedIsTheLastEventExactlyOnceOnEveryExitPath() started.
+◇ Test theStoreStopsOnlyWithinTheRelativeGap() started.
+◇ Test cancellationKeepsTheIncumbent() started.
+◇ Test workerCountFollowsTheContextUnlessGiven() started.
+◇ Test aCompleteProofReportsTheObjectiveAsTheBound() started.
+◇ Test integralCostsStopWithinTheRelativeGapAsBefore() started.
+◇ Test withinTheGapTheBoundIsTheProvenBound() started.
+◇ Test columnBoundsRoundInward() started.
+◇ Test largeButRepresentableDataIsAccepted() started.
+◇ Test boundsAtTheLimitAreRejected() started.
+◇ Test boundsBelowTheLimitAreAcceptedAndExact() started.
+◇ Test continuousColumnsAreRejected() started.
+◇ Test objectiveIsScaledAndKeepsItsConstantOutside() started.
+◇ Test sixDecimalsAreAccepted() started.
+◇ Test binaryProgramsMatchExhaustiveSearch() started.
+◇ Test boundLiteralNegation() started.
+◇ Test activityOverflowIsRejected() started.
+◇ Test degenerateShapes() started.
+◇ Test knapsackFromTheDSL() started.
+◇ Test maximizationAndTheObjectiveConstantAreReportedInTheModelsSense() started.
+◇ Test integerColumnsWithoutFiniteBoundsAreRejected() started.
+◇ Test fractionalRowBoundsRoundInward() started.
+◇ Test primalPointWarmStartIsAHint() started.
+◇ Test equalityAndRangeRows() started.
+◇ Test theLPPropagatorIsTheDefaultAndCanBeSwitchedOff() started.
+◇ Test largeDomainsAreBisected() started.
+◇ Test rejectedModelsStillFinishTheirEventSequence() started.
+◇ Test infeasibilityFoundAtLoadIsAResult() started.
+◇ Test rowSidesBecomeLessEqualConstraints() started.
+◇ Test portfolioMatchesExhaustiveSearch() started.
+◇ Test scalingToleratesFloatingPointNoiseOnly() started.
+◇ Test analysisCarriesTheSearchStatistics() started.
+◇ Test clauseRowsAreDetected() started.
+◇ Test dataThatNoPowerOfTenMakesIntegralIsRejected() started.
+◇ Test randomProgramsMatchExhaustiveSearch() started.
+◇ Test rationalDataIsScaledPerRow() started.
+◇ Test knapsacksAgreeAcrossConfigurations() started.
+◇ Test infeasibleModelsAreProvenInfeasible() started.
+✔ Test theEnumerationRejectsAClauseThatCutsOffASolution() passed after 0.003 seconds.
+✔ Test theRuleNamesTheWorkerWhoseSolutionIsReturned() passed after 0.003 seconds.
+✔ Test columnBoundsOfLargeMagnitudeAreExact() passed after 0.018 seconds.
+✔ Test rowSidesOfLargeMagnitudeAreExact() passed after 0.018 seconds.
+✔ Test continuousColumnsAreStillRejected() passed after 0.020 seconds.
+✔ Test smallBoundsAndSidesRoundAsBefore() passed after 0.021 seconds.
+✔ Test integersDecimalsAndComputedValuesAreReadAsBefore() passed after 0.022 seconds.
+✔ Test unreadableCoefficientsAreRejectedAtLoad() passed after 0.022 seconds.
+✔ Test readings() passed after 0.022 seconds.
+✔ Test theSolveReportsUnsupported() passed after 0.023 seconds.
+✔ Test aPausedPropagationResumesToTheSameConflict() passed after 0.024 seconds.
+✔ Test theReplayRejectsAClauseThatIsNotImplied() passed after 0.024 seconds.
+✔ Test compiledFormulaIsAPureBinaryProgramOfClauseRows() passed after 0.024 seconds.
+✔ Test linearPropagationTightensBounds() passed after 0.024 seconds.
+✔ Test dimacsParserReadsTheSATLIBDialect() passed after 0.024 seconds.
+✔ Test activityHeapOrdersByActivityThenIndex() passed after 0.024 seconds.
+✔ Test linearConflictsAreExplainedAndLearned() passed after 0.024 seconds.
+✔ Test clausePropagationAndConflict() passed after 0.024 seconds.
+✔ Test lubySequence() passed after 0.024 seconds.
+✔ Test boundLiteralsAreInternedAndFollowTheBounds() passed after 0.024 seconds.
+✔ Test restartLimits() passed after 0.024 seconds.
+✔ Test contradictionsAtLevelZeroAreFoundAtLoad() passed after 0.024 seconds.
+✔ Test incumbentStoreKeepsTheBestAndOrdersItsEvents() passed after 0.025 seconds.
+✔ Test clauseExchangeDeliversOtherWorkersClausesOnce() passed after 0.025 seconds.
+✔ Test sidesBeyondTwoToThe53() passed after 0.026 seconds.
+✔ Test workerRandomDependsOnlyOnTheSeed() passed after 0.026 seconds.
+✔ Test integersStayAndFractionsRoundInward() passed after 0.026 seconds.
+✔ Test theStoreStopsOnlyWithinTheRelativeGap() passed after 0.026 seconds.
+✔ Test integralCostsStopWithinTheRelativeGapAsBefore() passed after 0.027 seconds.
+✔ Test dimacsParserRejectsMalformedInput() passed after 0.027 seconds.
+✔ Test columnBoundsRoundInward() passed after 0.034 seconds.
+✔ Test boundsAtTheLimitAreRejected() passed after 0.035 seconds.
+✔ Test continuousColumnsAreRejected() passed after 0.036 seconds.
+✔ Test objectiveIsScaledAndKeepsItsConstantOutside() passed after 0.036 seconds.
+✔ Test boundLiteralNegation() passed after 0.036 seconds.
+✔ Test activityOverflowIsRejected() passed after 0.036 seconds.
+✔ Test integerColumnsWithoutFiniteBoundsAreRejected() passed after 0.036 seconds.
+✔ Test fractionalRowBoundsRoundInward() passed after 0.036 seconds.
+✔ Test infeasibilityFoundAtLoadIsAResult() passed after 0.036 seconds.
+✔ Test rejectedModelsStillFinishTheirEventSequence() passed after 0.036 seconds.
+✔ Test scalingToleratesFloatingPointNoiseOnly() passed after 0.036 seconds.
+✔ Test rowSidesBecomeLessEqualConstraints() passed after 0.038 seconds.
+✔ Test clauseRowsAreDetected() passed after 0.038 seconds.
+✔ Test dataThatNoPowerOfTenMakesIntegralIsRejected() passed after 0.038 seconds.
+✔ Test aBudgetTooSmallForTheEngineRunsWithoutIt() passed after 0.055 seconds.
+✔ Test aLargeDecimalIsReadExactly() passed after 0.057 seconds.
+✔ Suite ScaledIntegerTests passed after 0.058 seconds.
+✔ Test aTimeLimitEndsALongPropagation() passed after 0.060 seconds.
+✔ Test learnedClausesOfThePigeonholeAreImplied() passed after 0.062 seconds.
+✔ Test feasibilityProblemReportsTheConstantObjective() passed after 0.062 seconds.
+✔ Test concurrentOffersAreSerialized() passed after 0.062 seconds.
+✔ Test emptyClauseIsInfeasibleAndTautologiesAreDropped() passed after 0.062 seconds.
+✔ Test theRelaxationBoundsTheObjective() passed after 0.063 seconds.
+✔ Test aBudgetTooSmallForTheModelStopsAtOnce() passed after 0.063 seconds.
+✔ Suite ScaledFloorTests passed after 0.064 seconds.
+✔ Test exhaustingTheBudgetStopsWithTheIncumbent() passed after 0.064 seconds.
+✔ Test sixDecimalsAreAccepted() passed after 0.065 seconds.
+✔ Test maximizationAndTheObjectiveConstantAreReportedInTheModelsSense() passed after 0.070 seconds.
+✔ Test knapsackFromTheDSL() passed after 0.070 seconds.
+✔ Test equalityAndRangeRows() passed after 0.070 seconds.
+✔ Test analysisCarriesTheSearchStatistics() passed after 0.072 seconds.
+✔ Test rationalDataIsScaledPerRow() passed after 0.072 seconds.
+✔ Test everyOtherWorkerPropagatesWithTheRelaxation() passed after 0.080 seconds.
+✔ Test anInfeasibleRelaxationIsAProofWithoutSearch() passed after 0.080 seconds.
+✔ Suite CoefficientReadingTests passed after 0.081 seconds.
+✔ Suite InternalsTests passed after 0.082 seconds.
+✔ Test solvingInACancelledTaskReturnsImmediately() passed after 0.081 seconds.
+✔ Test deterministicModeUsesOneWorkerWhateverIsAsked() passed after 0.084 seconds.
+✔ Test aPropagationThatOutgrowsTheMemoryBudgetStops() passed after 0.091 seconds.
+✔ Test incumbentEventsImproveMonotonically() passed after 0.091 seconds.
+✔ Test withinTheGapTheBoundIsTheProvenBound() passed after 0.091 seconds.
+✔ Test aCompleteProofReportsTheObjectiveAsTheBound() passed after 0.092 seconds.
+✔ Test largeButRepresentableDataIsAccepted() passed after 0.091 seconds.
+✔ Test boundsBelowTheLimitAreAcceptedAndExact() passed after 0.091 seconds.
+✔ Test degenerateShapes() passed after 0.091 seconds.
+✔ Test theLPPropagatorIsTheDefaultAndCanBeSwitchedOff() passed after 0.092 seconds.
+✔ Test largeDomainsAreBisected() passed after 0.092 seconds.
+✔ Test infeasibleModelsAreProvenInfeasible() passed after 0.093 seconds.
+✔ Test anIntegralRelaxationIsSolvedWithoutSearch() passed after 0.104 seconds.
+✔ Test anOptimumSatisfiesLargeRowSides() passed after 0.105 seconds.
+✔ Suite PropagationStrideTests passed after 0.106 seconds.
+✔ Test workerCountFollowsTheContextUnlessGiven() passed after 0.106 seconds.
+✔ Suite BoundOnOptimalTests passed after 0.107 seconds.
+✔ Suite AcceptanceTests passed after 0.107 seconds.
+✔ Test cancellationKeepsTheIncumbent() passed after 0.107 seconds.
+✔ Suite BoundLimitTests passed after 0.108 seconds.
+✔ Test primalPointWarmStartIsAHint() passed after 0.108 seconds.
+✔ Test anOptimumLiesInsideLargeColumnBounds() passed after 0.118 seconds.
+✔ Test searchTerminatesUnderEveryRestartPolicy() passed after 0.129 seconds.
+✔ Suite BoundConversionTests passed after 0.142 seconds.
+✔ Test everyRestartPolicyIsSound() passed after 0.171 seconds.
+✔ Test theEventSourceAndTheFieldAgree() passed after 0.229 seconds.
+✔ Test concurrentSolvesOnOneStrategyValue() passed after 0.232 seconds.
+✔ Test deterministicRunsAreIdentical() passed after 0.244 seconds.
+✔ Suite WinningWorkerTests passed after 0.249 seconds.
+✔ Test aModelOfClausesHasNoRelaxation() passed after 0.288 seconds.
+✔ Test configurationsAgreeOnLargerKnapsacks() passed after 0.399 seconds.
+✔ Test deterministicModeIsReproducible() passed after 0.418 seconds.
+✔ Test reductionsRenumberBoundLiterals() passed after 0.432 seconds.
+✔ Test timeLimitReturnsTheBestIncumbent() passed after 0.432 seconds.
+✔ Test limitsAndCancellationAreResults() passed after 0.445 seconds.
+✔ Test belowTenThousandStepsTheProofIsExact() passed after 0.446 seconds.
+✔ Test frequentDatabaseReductionsChangeNothing() passed after 0.447 seconds.
+✔ Test satisfiabilityIsUnchanged() passed after 0.450 seconds.
+✔ Suite GapRuleTests passed after 0.452 seconds.
+✔ Test dataNearTheLimitsOfInt64IsHandled() passed after 0.459 seconds.
+replayed 1135 learned clauses of 3-SAT instances
+✔ Test learnedClausesOfSATInstancesAreImplied() passed after 0.465 seconds.
+✔ Test restartsAndReductionsKeepAnLPWorkerSound() passed after 0.473 seconds.
+✔ Test knapsacksAgreeAcrossConfigurations() passed after 0.492 seconds.
+✔ Test satlibPortfolioAgrees() passed after 0.520 seconds.
+replayed 2471 learned clauses of integer programs
+✔ Test learnedClausesOfIntegerProgramsAreImplied() passed after 0.603 seconds.
+✔ Suite SoundnessTests passed after 0.608 seconds.
+✔ Test timeLimitWithoutAnIncumbentIsNoSolution() passed after 0.621 seconds.
+✔ Test smallFormulasMatchExhaustiveSearch() passed after 0.638 seconds.
+✔ Test knapsacksMatchExhaustiveSearch() passed after 0.678 seconds.
+SATLIB uf50-218: 100 instances satisfiable, 2914 conflicts, 0.67 s
+✔ Test satlibUF50AllSatisfiable() passed after 0.721 seconds.
+SATLIB uuf50-218: 100 instances unsatisfiable, 6464 conflicts, 0.68 s
+✔ Test satlibUUF50AllUnsatisfiable() passed after 0.740 seconds.
+✔ Test finishedIsTheLastEventExactlyOnceOnEveryExitPath() passed after 0.741 seconds.
+✔ Test cancelThenSolveAgainWithTheSameStrategy() passed after 0.741 seconds.
+CP-SAT cancellation latency over 8 cancellations: max 28.6 ms
+random 3-SAT (50 variables, 213 clauses): 40 satisfiable, 20 unsatisfiable, 2242 conflicts
+✔ Test randomThreeSATAtTheThreshold() passed after 0.745 seconds.
+✔ Suite SATTests passed after 0.746 seconds.
+✔ Test portfolioMatchesExhaustiveSearch() passed after 0.746 seconds.
+✔ Test binaryProgramsMatchExhaustiveSearch() passed after 0.752 seconds.
+✔ Test portfolioMatchesExhaustiveSearch() passed after 0.752 seconds.
+✔ Test randomProgramsMatchExhaustiveSearch() passed after 0.760 seconds.
+✔ Test aTightBudgetForgetsClausesAndStillAnswers() passed after 0.760 seconds.
+✔ Suite LivenessTests passed after 0.761 seconds.
+✔ Test randomProgramsMatchExhaustiveSearch() passed after 0.770 seconds.
+✔ Suite OptimizationTests passed after 0.773 seconds.
+checked 457 learned clauses of 161 models against every feasible point; 651 derived rows took part
+✔ Test learnedClausesHoldAtEveryFeasiblePoint() passed after 0.794 seconds.
+✔ Suite LPPropagatorTests passed after 0.794 seconds.
+✔ Test run with 115 tests in 16 suites passed after 0.794 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnresolvedPointTests started.
+◇ Suite EvaluatorSeamTests started.
+◇ Suite CountedProbeTests started.
+◇ Suite ReducedCostFixingTests started.
+◇ Suite NodeLimitBoundaryTests started.
+◇ Suite SearchTreeTests started.
+◇ Suite RootStopBoundTests started.
+◇ Suite EventOrderTests started.
+◇ Suite LPIterationCountTests started.
+◇ Suite BranchAndBoundRandomTests started.
+◇ Suite EventQueueTests started.
+◇ Suite HeuristicIncumbentTests started.
+◇ Suite ObjectiveStepTests started.
+◇ Suite IncumbentObjectiveTests started.
+◇ Suite NodePoolMemoryBudgetTests started.
+◇ Suite ConcurrencyBudgetTests started.
+◇ Suite BranchAndBoundLimitsTests started.
+◇ Suite RoundedLPPointTests started.
+◇ Suite SlackPrunedBoundTests started.
+◇ Suite BranchAndBoundBasicsTests started.
+◇ Suite DeterminismAcrossThreadsTests started.
+◇ Suite IncumbentRuleTests started.
+◇ Suite BranchAndBoundDeterminismTests started.
+◇ Suite UnboundedRelaxationTests started.
+◇ Suite ClosedAtTheCutoffTests started.
+◇ Test thePolicyGatesTheKernel() started.
+◇ Test anEnginesInfeasibleIntegralPointIsNeverAnIncumbent() started.
+◇ Test aLyingKernelNeverProducesAnIncumbentAndIsDisabled() started.
+◇ Test bestBoundOrderAndCompletion() started.
+◇ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() started.
+◇ Test anHonestKernelScreensRoundingBatches() started.
+◇ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() started.
+◇ Test fixingIsValid() started.
+◇ Test workLeftAtTheLimitIsALimitStop() started.
+◇ Test objectiveStepDetection() started.
+◇ Test aNodeLimitAfterTheRootKeepsAValidBound() started.
+◇ Test aStoppedRootIsNotAProofUnderALimitOfOneNode() started.
+◇ Test nodeLimitClosesTheTree() started.
+◇ Test fixingTightensOnlyWhatTheBoundAllows() started.
+◇ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() started.
+◇ Test plungingDivesWithinTenPercentOfTheBestBound() started.
+◇ Test aProbeReportsItsBoundAndItsPivots() started.
+◇ Test withoutProbesTheCountIsThePivotsOfTheRootAndTheNodes() started.
+◇ Test oneWorkerDeliversItsEventsInOrder() started.
+◇ Test interiorPointRootAgreesWithTheSimplexEngines() started.
+◇ Test pseudocostBookkeeping() started.
+◇ Test severalWorkersDeliverTheirEventsInOrder() started.
+◇ Test mixedModelsAgreeAcrossStrategiesAndWorkerCounts() started.
+◇ Test aRoundedPointMustMeetTheRows() started.
+◇ Test costsOnALatticeKeepTheirStep() started.
+◇ Test theCountIncludesThePivotsTheProbesMade() started.
+◇ Test exactTiesAreUnchanged() started.
+◇ Test concurrentOffersReachTheListenerInTheTreesOrder() started.
+◇ Test aPoolThatFitsKeepsEveryParentState() started.
+◇ Test aCostOffTheLatticeGivesNoStep() started.
+◇ Test agreesWithEnumeration() started.
+◇ Test memoryBudgetDegradesThenStops() started.
+◇ Test onlyAsManyStatesAreDroppedAsTheBudgetRequires() started.
+◇ Test withNothingLeftToDropTheTreeClosesWithMemoryBudget() started.
+◇ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() started.
+◇ Test aRoundedPointThatMeetsItsRowIsStillAccepted() started.
+◇ Test peakConcurrencyStaysWithinThreads(_:) started.
+◇ Test aZeroGapAndAStepCutoffKeepTheirBounds() started.
+◇ Test aFractionalLPPointIsBranchedOnAsBefore() started.
+◇ Test nodeLimitIsAResult() started.
+◇ Test aLooseGapStopsEarlyAndReportsIt(_:) started.
+◇ Test aCompletedSearchReportsTheBoundOfWhatItPruned() started.
+◇ Test roundingAnLPPointMustNotBreakARow() started.
+◇ Test aPureLPIsSolvedAtTheRoot() started.
+◇ Test overBudgetTheLowestPriorityNodesLoseTheirStateFirst() started.
+◇ Test textbookKnapsack() started.
+◇ Test timeLimitAndCancellationAreResults() started.
+◇ Test theDefaultEngineIsThePrimalSimplex() started.
+◇ Test eventsAreOrderedAndFinishOnce() started.
+◇ Test aUnitOfIntegerDataIsAViolationAtAnyMagnitude() started.
+◇ Test mixedIntegerWithGeneralIntegers() started.
+◇ Test nodesWorseThanTheIncumbentArePruned() started.
+◇ Test twentyRunsAreIdentical() started.
+◇ Test malformedPointsAreRejected() started.
+◇ Test infeasibleAndUnboundedModels() started.
+◇ Test theSearchIsTheSameAtEveryThreadCount() started.
+◇ Test aBigMRowIsMeasuredInTheModelsUnits() started.
+◇ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() started.
+◇ Test aRowIsMeasuredInItsOwnUnitsWhenTheyAreSmall() started.
+◇ Test roundingAtLargeMagnitudesIsNotAViolation() started.
+◇ Test withoutPrivateProbesTheSearchWasAlwaysTheSame() started.
+◇ Test withoutIntegerColumnsOrWithABoundTheAnswerIsDecided() started.
+◇ Test case passing 1 argument deterministic → false to peakConcurrencyStaysWithinThreads(_:) started.
+◇ Test case passing 1 argument deterministic → true to peakConcurrencyStaysWithinThreads(_:) started.
+◇ Test case passing 1 argument integralData → true to aLooseGapStopsEarlyAndReportsIt(_:) started.
+◇ Test case passing 1 argument integralData → false to aLooseGapStopsEarlyAndReportsIt(_:) started.
+◇ Test whatIsClosedAtTheSlackCutoffIsHandedOver() started.
+✔ Test objectiveStepDetection() passed after 0.004 seconds.
+✔ Test bestBoundOrderAndCompletion() passed after 0.004 seconds.
+✔ Test workLeftAtTheLimitIsALimitStop() passed after 0.004 seconds.
+✔ Test nodeLimitClosesTheTree() passed after 0.004 seconds.
+✔ Test fixingTightensOnlyWhatTheBoundAllows() passed after 0.004 seconds.
+✔ Test plungingDivesWithinTenPercentOfTheBestBound() passed after 0.004 seconds.
+✔ Test aProbeReportsItsBoundAndItsPivots() passed after 0.004 seconds.
+✔ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() passed after 0.005 seconds.
+✔ Test pseudocostBookkeeping() passed after 0.004 seconds.
+✔ Test costsOnALatticeKeepTheirStep() passed after 0.004 seconds.
+✔ Test aPoolThatFitsKeepsEveryParentState() passed after 0.005 seconds.
+✔ Test onlyAsManyStatesAreDroppedAsTheBudgetRequires() passed after 0.005 seconds.
+✔ Test withNothingLeftToDropTheTreeClosesWithMemoryBudget() passed after 0.005 seconds.
+✔ Test aPureLPIsSolvedAtTheRoot() passed after 0.005 seconds.
+✔ Test overBudgetTheLowestPriorityNodesLoseTheirStateFirst() passed after 0.005 seconds.
+✔ Test aUnitOfIntegerDataIsAViolationAtAnyMagnitude() passed after 0.005 seconds.
+✔ Test theDefaultEngineIsThePrimalSimplex() passed after 0.005 seconds.
+✔ Test malformedPointsAreRejected() passed after 0.005 seconds.
+✔ Test nodesWorseThanTheIncumbentArePruned() passed after 0.005 seconds.
+✔ Test infeasibleAndUnboundedModels() passed after 0.005 seconds.
+✔ Test aRowIsMeasuredInItsOwnUnitsWhenTheyAreSmall() passed after 0.005 seconds.
+✔ Test aBigMRowIsMeasuredInTheModelsUnits() passed after 0.005 seconds.
+✔ Test roundingAtLargeMagnitudesIsNotAViolation() passed after 0.005 seconds.
+✔ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() passed after 0.006 seconds.
+✔ Test whatIsClosedAtTheSlackCutoffIsHandedOver() passed after 0.003 seconds.
+✔ Test anEnginesInfeasibleIntegralPointIsNeverAnIncumbent() passed after 0.007 seconds.
+✔ Suite SearchTreeTests passed after 0.007 seconds.
+✔ Suite CountedProbeTests passed after 0.007 seconds.
+✔ Test aNodeLimitAfterTheRootKeepsAValidBound() passed after 0.007 seconds.
+✔ Suite NodePoolMemoryBudgetTests passed after 0.007 seconds.
+✔ Test exactTiesAreUnchanged() passed after 0.007 seconds.
+✔ Suite IncumbentRuleTests passed after 0.008 seconds.
+✔ Test withoutIntegerColumnsOrWithABoundTheAnswerIsDecided() passed after 0.007 seconds.
+✔ Suite ClosedAtTheCutoffTests passed after 0.009 seconds.
+✔ Suite UnresolvedPointTests passed after 0.009 seconds.
+✔ Suite UnboundedRelaxationTests passed after 0.009 seconds.
+✔ Test aStoppedRootIsNotAProofUnderALimitOfOneNode() passed after 0.009 seconds.
+✔ Test aRoundedPointThatMeetsItsRowIsStillAccepted() passed after 0.009 seconds.
+✔ Test textbookKnapsack() passed after 0.010 seconds.
+✔ Test aCostOffTheLatticeGivesNoStep() passed after 0.010 seconds.
+✔ Test aFractionalLPPointIsBranchedOnAsBefore() passed after 0.010 seconds.
+✔ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() passed after 0.011 seconds.
+✔ Suite ObjectiveStepTests passed after 0.011 seconds.
+✔ Suite RootStopBoundTests passed after 0.012 seconds.
+✔ Test roundingAnLPPointMustNotBreakARow() passed after 0.012 seconds.
+✔ Test aRoundedPointMustMeetTheRows() passed after 0.012 seconds.
+✔ Suite RoundedLPPointTests passed after 0.013 seconds.
+✔ Suite HeuristicIncumbentTests passed after 0.013 seconds.
+✔ Test aCompletedSearchReportsTheBoundOfWhatItPruned() passed after 0.014 seconds.
+✔ Test withoutPrivateProbesTheSearchWasAlwaysTheSame() passed after 0.019 seconds.
+✔ Test mixedIntegerWithGeneralIntegers() passed after 0.020 seconds.
+✔ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() passed after 0.020 seconds.
+✔ Suite BranchAndBoundBasicsTests passed after 0.021 seconds.
+✔ Suite IncumbentObjectiveTests passed after 0.022 seconds.
+✔ Test aZeroGapAndAStepCutoffKeepTheirBounds() passed after 0.022 seconds.
+✔ Suite SlackPrunedBoundTests passed after 0.023 seconds.
+✔ Test nodeLimitIsAResult() passed after 0.027 seconds.
+✔ Test theCountIncludesThePivotsTheProbesMade() passed after 0.041 seconds.
+✔ Test withoutProbesTheCountIsThePivotsOfTheRootAndTheNodes() passed after 0.043 seconds.
+✔ Suite LPIterationCountTests passed after 0.044 seconds.
+✔ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() passed after 0.044 seconds.
+✔ Suite NodeLimitBoundaryTests passed after 0.045 seconds.
+✔ Test aLyingKernelNeverProducesAnIncumbentAndIsDisabled() passed after 0.063 seconds.
+✔ Test oneWorkerDeliversItsEventsInOrder() passed after 0.079 seconds.
+✔ Test interiorPointRootAgreesWithTheSimplexEngines() passed after 0.080 seconds.
+✔ Test anHonestKernelScreensRoundingBatches() passed after 0.083 seconds.
+✔ Test thePolicyGatesTheKernel() passed after 0.101 seconds.
+✔ Suite EvaluatorSeamTests passed after 0.101 seconds.
+✔ Test mixedModelsAgreeAcrossStrategiesAndWorkerCounts() passed after 0.122 seconds.
+✔ Test eventsAreOrderedAndFinishOnce() passed after 0.131 seconds.
+✔ Test concurrentOffersReachTheListenerInTheTreesOrder() passed after 0.155 seconds.
+✔ Suite EventQueueTests passed after 0.155 seconds.
+✔ Test theSearchIsTheSameAtEveryThreadCount() passed after 0.168 seconds.
+✔ Suite DeterminismAcrossThreadsTests passed after 0.169 seconds.
+✔ Test fixingIsValid() passed after 0.197 seconds.
+✔ Suite ReducedCostFixingTests passed after 0.197 seconds.
+✔ Test timeLimitAndCancellationAreResults() passed after 0.208 seconds.
+✔ Test memoryBudgetDegradesThenStops() passed after 0.211 seconds.
+✔ Test aLooseGapStopsEarlyAndReportsIt(_:) with 2 test cases passed after 0.211 seconds.
+✔ Suite BranchAndBoundLimitsTests passed after 0.212 seconds.
+✔ Test peakConcurrencyStaysWithinThreads(_:) with 2 test cases passed after 0.223 seconds.
+✔ Suite ConcurrencyBudgetTests passed after 0.223 seconds.
+✔ Test agreesWithEnumeration() passed after 0.236 seconds.
+✔ Suite BranchAndBoundRandomTests passed after 0.236 seconds.
+✔ Test severalWorkersDeliverTheirEventsInOrder() passed after 0.346 seconds.
+✔ Suite EventOrderTests passed after 0.346 seconds.
+✔ Test twentyRunsAreIdentical() passed after 0.444 seconds.
+✔ Suite BranchAndBoundDeterminismTests passed after 0.445 seconds.
+✔ Test run with 63 tests in 25 suites passed after 0.445 seconds.
+rc=0 after 232 s

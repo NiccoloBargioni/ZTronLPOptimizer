@@ -1,0 +1,22 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ConditionedStopTests started.
+◇ Test aSolveWithTimeToSpareIsAnalyzedAsBefore() started.
+◇ Test aSolveThatRanOutOfTimeIsNotAnalyzed() started.
+◇ Test aCancelledSolveIsNotAnalyzed() started.
+━ Test aSolveThatRanOutOfTimeIsNotAnalyzed() recorded a known issue at ConditionedStopTests.swift:16:13: Expectation failed: stopped.report.basisAnalysis == .noBasis && stopped.report.findings.isEmpty
+↳ A6-03/B6-01: the whole analysis runs after the time limit has passed
+↳ stopped.report.basisAnalysis == .noBasis && stopped.report.findings.isEmpty → false
+↳   stopped.report.basisAnalysis == .noBasis → false
+↳   stopped.report.findings.isEmpty → <not evaluated>
+━ Test aCancelledSolveIsNotAnalyzed() recorded a known issue at ConditionedStopTests.swift:30:13: Expectation failed: basisAnalysis == .noBasis && findings == 0
+↳ A6-03/B6-01: the whole analysis runs after the cancellation
+↳ basisAnalysis == .noBasis && findings == 0 → false
+↳   basisAnalysis == .noBasis → false
+↳   findings == 0 → <not evaluated>
+━ Test aSolveThatRanOutOfTimeIsNotAnalyzed() passed after 0.030 seconds with 1 known issue.
+━ Test aCancelledSolveIsNotAnalyzed() passed after 0.030 seconds with 1 known issue.
+✔ Test aSolveWithTimeToSpareIsAnalyzedAsBefore() passed after 2.020 seconds.
+━ Suite ConditionedStopTests passed after 2.020 seconds with 2 known issues.
+━ Test run with 3 tests in 1 suite passed after 2.020 seconds with 2 known issues.

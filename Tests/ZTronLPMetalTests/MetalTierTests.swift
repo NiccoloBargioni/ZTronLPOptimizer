@@ -206,3 +206,33 @@ import ZTronLPTestSupport
         #expect(exact.disagreementRate == 0.055)
     }
 }
+
+extension MetalTierTests {
+    /// Finding B6-05: with a Metal device the kernels must load. Only a machine without a
+    /// device may go without them. Anything else (the shader no longer compiles, a kernel
+    /// was renamed, a pipeline cannot be built) fails here, with the reason, instead of
+    /// turning the kernel suites into skips.
+    @Test func aMachineWithADeviceHasWorkingKernels() async {
+        switch await MetalAccelerator.shared.status() {
+        case .ready(let device, _):
+            #expect(!device.isEmpty)
+            #expect(await MetalAccelerator.shared.isAvailable)
+        case .noDevice:
+            // Nothing to load the kernels on; the kernel suites are skipped.
+            #expect(await MetalAccelerator.shared.context() == nil)
+        case .libraryUnavailable(let reason):
+            Issue.record("this machine has a Metal device but the kernels are unavailable: \(reason)")
+        }
+    }
+}
+
+extension MetalTierTests {
+    /// The kernel suites are skipped for one reason only.
+    @Test func theKernelSuitesAreSkippedOnlyWithoutADevice() {
+        #expect(MetalTestGate.runsKernelSuites(.noDevice) == false)
+        #expect(MetalTestGate.runsKernelSuites(.libraryUnavailable("shader compilation failed")))
+        #expect(MetalTestGate.runsKernelSuites(.libraryUnavailable("")))
+        #expect(MetalTestGate.runsKernelSuites(.ready(device: "any", library: .compiledFromSource)))
+        #expect(MetalTestGate.runsKernelSuites(.ready(device: "any", library: .precompiled)))
+    }
+}

@@ -1,0 +1,25 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite LPPropagatorTests started.
+◇ Test dataNearTheLimitsOfInt64IsHandled() started.
+✘ Test dataNearTheLimitsOfInt64IsHandled() recorded an issue at LPPropagatorTests.swift:418:13: Expectation failed: exact.objectiveValue == 0
+↳ exact.objectiveValue == 0 → false
+↳   exact.objectiveValue → -1.0
+↳     some → -1.0
+↳   0 → 0.0
+↳     some → 0.0
+✘ Test dataNearTheLimitsOfInt64IsHandled() recorded an issue at LPPropagatorTests.swift:418:13: Expectation failed: exact.objectiveValue == 0
+↳ exact.objectiveValue == 0 → false
+↳   exact.objectiveValue → -1.0
+↳     some → -1.0
+↳   0 → 0.0
+↳     some → 0.0
+✘ Test dataNearTheLimitsOfInt64IsHandled() failed after 0.485 seconds with 2 issues.
+↳ /// Large coefficients and a finely scaled objective push the integer combination towards
+↳ /// the limits of Int64. The multipliers are then scaled down, or the row is given up; the
+↳ /// answer does not change and nothing overflows.
+✘ Suite LPPropagatorTests failed after 0.485 seconds with 2 issues.
+✘ Test run with 1 test in 1 suite failed after 0.485 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCPSATTests (Swift Testing)

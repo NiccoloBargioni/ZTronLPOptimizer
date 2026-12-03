@@ -1,0 +1,290 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnresolvedPointTests started.
+◇ Suite IncumbentRuleTests started.
+◇ Suite RoundedLPPointTests started.
+◇ Suite HeuristicIncumbentTests started.
+◇ Test anEnginesInfeasibleIntegralPointIsNeverAnIncumbent() started.
+◇ Test roundingAnLPPointMustNotBreakARow() started.
+◇ Test roundingAtLargeMagnitudesIsNotAViolation() started.
+◇ Test aRowIsMeasuredInItsOwnUnitsWhenTheyAreSmall() started.
+◇ Test malformedPointsAreRejected() started.
+◇ Test aUnitOfIntegerDataIsAViolationAtAnyMagnitude() started.
+◇ Test aRoundedPointThatMeetsItsRowIsStillAccepted() started.
+◇ Test aFractionalLPPointIsBranchedOnAsBefore() started.
+◇ Test aBigMRowIsMeasuredInTheModelsUnits() started.
+◇ Test aRoundedPointMustMeetTheRows() started.
+✔ Test aRowIsMeasuredInItsOwnUnitsWhenTheyAreSmall() passed after 0.001 seconds.
+✔ Test malformedPointsAreRejected() passed after 0.001 seconds.
+✔ Test aUnitOfIntegerDataIsAViolationAtAnyMagnitude() passed after 0.001 seconds.
+✔ Test roundingAtLargeMagnitudesIsNotAViolation() passed after 0.001 seconds.
+✔ Test aBigMRowIsMeasuredInTheModelsUnits() passed after 0.001 seconds.
+✔ Suite IncumbentRuleTests passed after 0.001 seconds.
+✔ Test anEnginesInfeasibleIntegralPointIsNeverAnIncumbent() passed after 0.001 seconds.
+✔ Suite UnresolvedPointTests passed after 0.001 seconds.
+✔ Test aRoundedPointThatMeetsItsRowIsStillAccepted() passed after 0.001 seconds.
+✔ Test aFractionalLPPointIsBranchedOnAsBefore() passed after 0.002 seconds.
+✔ Test roundingAnLPPointMustNotBreakARow() passed after 0.002 seconds.
+✔ Suite RoundedLPPointTests passed after 0.003 seconds.
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:42:9: Expectation failed: isIntegralAndFeasible(run.lp, x)
+↳ knapsack, default: [10000000.0, 0.0] violates (bounds: 0.0, rows: 1.0)
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ isIntegralAndFeasible(run.lp, x) → false
+↳   run.lp → ()
+↳   x → CompiledLP(m: 1, n: 2, a: ZTronLPCore.SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [3.0, 3.0]), aT: ZTronLPCore.SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [3.0, 3.0]), c: [-1.0, -1.0], c0: 0.0, sense: ZTronLPCore.ObjectiveSense.maximize, xl: [0.0, 0.0], xu: [10000000.0, 10000000.0], rl: [-inf], ru: [29999999.0], integerColumns: [0, 1], names: ZTronLPCore.LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage), scaling: nil)
+↳     m → 1
+↳     n → 2
+↳     a → SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [3.0, 3.0])
+↳       rows → 1
+↳       cols → 2
+↳       colStart → [0, 1, 2]
+↳       rowIndex → [0, 0]
+↳       values → [3.0, 3.0]
+↳     aT → SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [3.0, 3.0])
+↳       rows → 2
+↳       cols → 1
+↳       colStart → [0, 2]
+↳       rowIndex → [0, 1]
+↳       values → [3.0, 3.0]
+↳     c → [-1.0, -1.0]
+↳     c0 → 0.0
+↳     sense → .maximize
+↳     xl → [0.0, 0.0]
+↳     xu → [10000000.0, 10000000.0]
+↳     rl → [-inf]
+↳     ru → [29999999.0]
+↳     integerColumns → [0, 1]
+↳     names → LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage)
+↳       storage → ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage
+↳         cache → Atomics.ManagedAtomicLazyReference<ZTronLPCore.LPNames.(unknown context at $10802a49c).Table>
+↳           _storage → AtomicOptionalRepresentation(_storage: Atomics._AtomicInt64Storage(_value: (Opaque Value)))
+↳             _storage → _AtomicInt64Storage(_value: (Opaque Value))
+↳               _value → (Opaque Value)
+↳     scaling → nil
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ knapsack, default: objective 10000000.0, optimum 9999999.0
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 1.0
+↳   1e-9 * max(1, abs(run.optimum)) → 0.009999999
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:42:9: Expectation failed: isIntegralAndFeasible(run.lp, x)
+↳ knapsack, deterministic: [10000000.0, 0.0] violates (bounds: 0.0, rows: 1.0)
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ isIntegralAndFeasible(run.lp, x) → false
+↳   run.lp → ()
+↳   x → CompiledLP(m: 1, n: 2, a: ZTronLPCore.SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [3.0, 3.0]), aT: ZTronLPCore.SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [3.0, 3.0]), c: [-1.0, -1.0], c0: 0.0, sense: ZTronLPCore.ObjectiveSense.maximize, xl: [0.0, 0.0], xu: [10000000.0, 10000000.0], rl: [-inf], ru: [29999999.0], integerColumns: [0, 1], names: ZTronLPCore.LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage), scaling: nil)
+↳     m → 1
+↳     n → 2
+↳     a → SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [3.0, 3.0])
+↳       rows → 1
+↳       cols → 2
+↳       colStart → [0, 1, 2]
+↳       rowIndex → [0, 0]
+↳       values → [3.0, 3.0]
+↳     aT → SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [3.0, 3.0])
+↳       rows → 2
+↳       cols → 1
+↳       colStart → [0, 2]
+↳       rowIndex → [0, 1]
+↳       values → [3.0, 3.0]
+↳     c → [-1.0, -1.0]
+↳     c0 → 0.0
+↳     sense → .maximize
+↳     xl → [0.0, 0.0]
+↳     xu → [10000000.0, 10000000.0]
+↳     rl → [-inf]
+↳     ru → [29999999.0]
+↳     integerColumns → [0, 1]
+↳     names → LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage)
+↳       storage → ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage
+↳         cache → Atomics.ManagedAtomicLazyReference<ZTronLPCore.LPNames.(unknown context at $10802a49c).Table>
+↳           _storage → AtomicOptionalRepresentation(_storage: Atomics._AtomicInt64Storage(_value: (Opaque Value)))
+↳             _storage → _AtomicInt64Storage(_value: (Opaque Value))
+↳               _value → (Opaque Value)
+↳     scaling → nil
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ knapsack, deterministic: objective 10000000.0, optimum 9999999.0
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 1.0
+↳   1e-9 * max(1, abs(run.optimum)) → 0.009999999
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:42:9: Expectation failed: isIntegralAndFeasible(run.lp, x)
+↳ mixed, default: [10000000.0, 0.0] violates (bounds: 0.0, rows: 1.0)
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ isIntegralAndFeasible(run.lp, x) → false
+↳   run.lp → ()
+↳   x → CompiledLP(m: 1, n: 2, a: ZTronLPCore.SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [2.0, -1.0]), aT: ZTronLPCore.SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [2.0, -1.0]), c: [1.0, 0.0], c0: 0.0, sense: ZTronLPCore.ObjectiveSense.minimize, xl: [0.0, 0.0], xu: [inf, 0.5], rl: [20000001.0], ru: [inf], integerColumns: [0], names: ZTronLPCore.LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage), scaling: nil)
+↳     m → 1
+↳     n → 2
+↳     a → SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [2.0, -1.0])
+↳       rows → 1
+↳       cols → 2
+↳       colStart → [0, 1, 2]
+↳       rowIndex → [0, 0]
+↳       values → [2.0, -1.0]
+↳     aT → SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [2.0, -1.0])
+↳       rows → 2
+↳       cols → 1
+↳       colStart → [0, 2]
+↳       rowIndex → [0, 1]
+↳       values → [2.0, -1.0]
+↳     c → [1.0, 0.0]
+↳     c0 → 0.0
+↳     sense → .minimize
+↳     xl → [0.0, 0.0]
+↳     xu → [inf, 0.5]
+↳     rl → [20000001.0]
+↳     ru → [inf]
+↳     integerColumns → [0]
+↳     names → LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage)
+↳       storage → ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage
+↳         cache → Atomics.ManagedAtomicLazyReference<ZTronLPCore.LPNames.(unknown context at $10802a49c).Table>
+↳           _storage → AtomicOptionalRepresentation(_storage: Atomics._AtomicInt64Storage(_value: (Opaque Value)))
+↳             _storage → _AtomicInt64Storage(_value: (Opaque Value))
+↳               _value → (Opaque Value)
+↳     scaling → nil
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ mixed, default: objective 10000000.0, optimum 10000001.0
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 1.0
+↳   1e-9 * max(1, abs(run.optimum)) → 0.010000001000000001
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:42:9: Expectation failed: isIntegralAndFeasible(run.lp, x)
+↳ mixed, deterministic: [10000000.0, 0.0] violates (bounds: 0.0, rows: 1.0)
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ isIntegralAndFeasible(run.lp, x) → false
+↳   run.lp → ()
+↳   x → CompiledLP(m: 1, n: 2, a: ZTronLPCore.SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [2.0, -1.0]), aT: ZTronLPCore.SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [2.0, -1.0]), c: [1.0, 0.0], c0: 0.0, sense: ZTronLPCore.ObjectiveSense.minimize, xl: [0.0, 0.0], xu: [inf, 0.5], rl: [20000001.0], ru: [inf], integerColumns: [0], names: ZTronLPCore.LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage), scaling: nil)
+↳     m → 1
+↳     n → 2
+↳     a → SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [2.0, -1.0])
+↳       rows → 1
+↳       cols → 2
+↳       colStart → [0, 1, 2]
+↳       rowIndex → [0, 0]
+↳       values → [2.0, -1.0]
+↳     aT → SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [2.0, -1.0])
+↳       rows → 2
+↳       cols → 1
+↳       colStart → [0, 2]
+↳       rowIndex → [0, 1]
+↳       values → [2.0, -1.0]
+↳     c → [1.0, 0.0]
+↳     c0 → 0.0
+↳     sense → .minimize
+↳     xl → [0.0, 0.0]
+↳     xu → [inf, 0.5]
+↳     rl → [20000001.0]
+↳     ru → [inf]
+↳     integerColumns → [0]
+↳     names → LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage)
+↳       storage → ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage
+↳         cache → Atomics.ManagedAtomicLazyReference<ZTronLPCore.LPNames.(unknown context at $10802a49c).Table>
+↳           _storage → AtomicOptionalRepresentation(_storage: Atomics._AtomicInt64Storage(_value: (Opaque Value)))
+↳             _storage → _AtomicInt64Storage(_value: (Opaque Value))
+↳               _value → (Opaque Value)
+↳     scaling → nil
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ mixed, deterministic: objective 10000000.0, optimum 10000001.0
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 1.0
+↳   1e-9 * max(1, abs(run.optimum)) → 0.010000001000000001
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:42:9: Expectation failed: isIntegralAndFeasible(run.lp, x)
+↳ covering, default: [333333333.0, 0.0] violates (bounds: 0.0, rows: 2.0)
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ isIntegralAndFeasible(run.lp, x) → false
+↳   run.lp → ()
+↳   x → CompiledLP(m: 1, n: 2, a: ZTronLPCore.SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [3.0, 1.0]), aT: ZTronLPCore.SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [3.0, 1.0]), c: [1.0, 0.0], c0: 0.0, sense: ZTronLPCore.ObjectiveSense.minimize, xl: [0.0, 0.0], xu: [1000000000.0, 0.0], rl: [1000000001.0], ru: [inf], integerColumns: [0], names: ZTronLPCore.LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage), scaling: nil)
+↳     m → 1
+↳     n → 2
+↳     a → SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [3.0, 1.0])
+↳       rows → 1
+↳       cols → 2
+↳       colStart → [0, 1, 2]
+↳       rowIndex → [0, 0]
+↳       values → [3.0, 1.0]
+↳     aT → SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [3.0, 1.0])
+↳       rows → 2
+↳       cols → 1
+↳       colStart → [0, 2]
+↳       rowIndex → [0, 1]
+↳       values → [3.0, 1.0]
+↳     c → [1.0, 0.0]
+↳     c0 → 0.0
+↳     sense → .minimize
+↳     xl → [0.0, 0.0]
+↳     xu → [1000000000.0, 0.0]
+↳     rl → [1000000001.0]
+↳     ru → [inf]
+↳     integerColumns → [0]
+↳     names → LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage)
+↳       storage → ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage
+↳         cache → Atomics.ManagedAtomicLazyReference<ZTronLPCore.LPNames.(unknown context at $10802a49c).Table>
+↳           _storage → AtomicOptionalRepresentation(_storage: Atomics._AtomicInt64Storage(_value: (Opaque Value)))
+↳             _storage → _AtomicInt64Storage(_value: (Opaque Value))
+↳               _value → (Opaque Value)
+↳     scaling → nil
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ covering, default: objective 333333333.0, optimum 333333334.0
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 1.0
+↳   1e-9 * max(1, abs(run.optimum)) → 0.33333333400000004
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:42:9: Expectation failed: isIntegralAndFeasible(run.lp, x)
+↳ covering, deterministic: [333333333.0, 0.0] violates (bounds: 0.0, rows: 2.0)
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ isIntegralAndFeasible(run.lp, x) → false
+↳   run.lp → ()
+↳   x → CompiledLP(m: 1, n: 2, a: ZTronLPCore.SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [3.0, 1.0]), aT: ZTronLPCore.SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [3.0, 1.0]), c: [1.0, 0.0], c0: 0.0, sense: ZTronLPCore.ObjectiveSense.minimize, xl: [0.0, 0.0], xu: [1000000000.0, 0.0], rl: [1000000001.0], ru: [inf], integerColumns: [0], names: ZTronLPCore.LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage), scaling: nil)
+↳     m → 1
+↳     n → 2
+↳     a → SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [3.0, 1.0])
+↳       rows → 1
+↳       cols → 2
+↳       colStart → [0, 1, 2]
+↳       rowIndex → [0, 0]
+↳       values → [3.0, 1.0]
+↳     aT → SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [3.0, 1.0])
+↳       rows → 2
+↳       cols → 1
+↳       colStart → [0, 2]
+↳       rowIndex → [0, 1]
+↳       values → [3.0, 1.0]
+↳     c → [1.0, 0.0]
+↳     c0 → 0.0
+↳     sense → .minimize
+↳     xl → [0.0, 0.0]
+↳     xu → [1000000000.0, 0.0]
+↳     rl → [1000000001.0]
+↳     ru → [inf]
+↳     integerColumns → [0]
+↳     names → LPNames(storage: ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage)
+↳       storage → ZTronLPCore.LPNames.(unknown context at $10802a4e4).Storage
+↳         cache → Atomics.ManagedAtomicLazyReference<ZTronLPCore.LPNames.(unknown context at $10802a49c).Table>
+↳           _storage → AtomicOptionalRepresentation(_storage: Atomics._AtomicInt64Storage(_value: (Opaque Value)))
+↳             _storage → _AtomicInt64Storage(_value: (Opaque Value))
+↳               _value → (Opaque Value)
+↳     scaling → nil
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ covering, deterministic: objective 333333333.0, optimum 333333334.0
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 1.0
+↳   1e-9 * max(1, abs(run.optimum)) → 0.33333333400000004
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ small units, default: objective 2.0, optimum 1.0
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 1.0
+↳   1e-9 * max(1, abs(run.optimum)) → 1e-09
+━ Test aRoundedPointMustMeetTheRows() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ small units, deterministic: objective 2.0, optimum 1.0
+↳ A4-02, B4-04: heuristic incumbents pass a test relative to the row bound
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 1.0
+↳   1e-9 * max(1, abs(run.optimum)) → 1e-09
+━ Test aRoundedPointMustMeetTheRows() passed after 0.007 seconds with 14 known issues.
+━ Suite HeuristicIncumbentTests passed after 0.007 seconds with 14 known issues.
+━ Test run with 10 tests in 4 suites passed after 0.007 seconds with 14 known issues.

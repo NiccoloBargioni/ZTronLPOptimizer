@@ -1,0 +1,61 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite RootStopBoundTests started.
+◇ Test aNodeLimitAfterTheRootKeepsAValidBound() started.
+◇ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() started.
+✔ Test aNodeLimitAfterTheRootKeepsAValidBound() passed after 0.001 seconds.
+━ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() recorded a known issue at SlackPrunedBoundTests.swift:40:5: Expectation failed: sign * (bound - run.optimum) >= -tolerance
+↳ cancelled, maximize: bound 10003.31234567, optimum 10004.0
+↳ A4-05, A6-01: a stop during the root's expansion reports the incumbent as the bound
+↳ sign * (bound - run.optimum) >= -tolerance → false
+↳   sign * (bound - run.optimum) → -0.6876543300004414
+↳   -tolerance → -1.0004000000000001e-05
+━ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() recorded a known issue at SlackPrunedBoundTests.swift:40:5: Expectation failed: sign * (bound - run.optimum) >= -tolerance
+↳ cancelled, minimize: bound -10003.31234567, optimum -10004.0
+↳ A4-05, A6-01: a stop during the root's expansion reports the incumbent as the bound
+↳ sign * (bound - run.optimum) >= -tolerance → false
+↳   sign * (bound - run.optimum) → -0.6876543300004414
+↳   -tolerance → -1.0004000000000001e-05
+━ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() recorded a known issue at SlackPrunedBoundTests.swift:40:5: Expectation failed: sign * (bound - run.optimum) >= -tolerance
+↳ timeLimit, maximize: bound 10003.31234567, optimum 10004.0
+↳ A4-05, A6-01: a stop during the root's expansion reports the incumbent as the bound
+↳ sign * (bound - run.optimum) >= -tolerance → false
+↳   sign * (bound - run.optimum) → -0.6876543300004414
+↳   -tolerance → -1.0004000000000001e-05
+━ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() recorded a known issue at SlackPrunedBoundTests.swift:40:5: Expectation failed: sign * (bound - run.optimum) >= -tolerance
+↳ timeLimit, minimize: bound -10003.31234567, optimum -10004.0
+↳ A4-05, A6-01: a stop during the root's expansion reports the incumbent as the bound
+↳ sign * (bound - run.optimum) >= -tolerance → false
+↳   sign * (bound - run.optimum) → -0.6876543300004414
+↳   -tolerance → -1.0004000000000001e-05
+━ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() recorded a known issue at RootStopBoundTests.swift:75:21: Expectation failed: abs(bound - root) <= 1e-6
+↳ cancelled, maximize: bound 10003.31234567, root LP 10004.31234567
+↳ A4-05, A6-01: a stop during the root's expansion reports the incumbent as the bound
+↳ abs(bound - root) <= 1e-6 → false
+↳   abs(bound - root) → 1.0
+↳   1e-6 → 1e-06
+━ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() recorded a known issue at RootStopBoundTests.swift:75:21: Expectation failed: abs(bound - root) <= 1e-6
+↳ cancelled, minimize: bound -10003.31234567, root LP -10004.31234567
+↳ A4-05, A6-01: a stop during the root's expansion reports the incumbent as the bound
+↳ abs(bound - root) <= 1e-6 → false
+↳   abs(bound - root) → 1.0
+↳   1e-6 → 1e-06
+━ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() recorded a known issue at RootStopBoundTests.swift:75:21: Expectation failed: abs(bound - root) <= 1e-6
+↳ timeLimit, maximize: bound 10003.31234567, root LP 10004.31234567
+↳ A4-05, A6-01: a stop during the root's expansion reports the incumbent as the bound
+↳ abs(bound - root) <= 1e-6 → false
+↳   abs(bound - root) → 1.0
+↳   1e-6 → 1e-06
+━ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() recorded a known issue at RootStopBoundTests.swift:75:21: Expectation failed: abs(bound - root) <= 1e-6
+↳ timeLimit, minimize: bound -10003.31234567, root LP -10004.31234567
+↳ A4-05, A6-01: a stop during the root's expansion reports the incumbent as the bound
+↳ abs(bound - root) <= 1e-6 → false
+↳   abs(bound - root) → 1.0
+↳   1e-6 → 1e-06
+━ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() recorded a known issue at RootStopBoundTests.swift:77:33: Issue recorded
+↳ no incumbent: no bound
+↳ A4-05, A6-01: a stop during the root's expansion reports the incumbent as the bound
+━ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() passed after 0.003 seconds with 9 known issues.
+━ Suite RootStopBoundTests passed after 0.003 seconds with 9 known issues.
+━ Test run with 2 tests in 1 suite passed after 0.003 seconds with 9 known issues.

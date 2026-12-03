@@ -3,7 +3,7 @@
 // The netlib LP instances are bundled with this target as MPS. The MIPLIB 3 and SATLIB
 // instances are not bundled: `Scripts/fetch-miplib.sh` and `Scripts/fetch-satlib.sh` download
 // them (with pinned SHA-256 checksums) into `.corpora/` at the package root, and the tests
-// that need them are skipped when the directory is absent.
+// that need them record a known issue, which names the script, when an instance is missing.
 
 import Foundation
 import ZTronLPCore

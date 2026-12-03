@@ -1,0 +1,53 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite InteriorObjectiveTests started.
+◇ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() started.
+◇ Test aLargeBoxDoesNotChangeTheReportedOptimum() started.
+✔ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() passed after 0.004 seconds.
+✘ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded an issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±10000.0: .optimal with objective 0.6666857457985316, the optimum is 2/3
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 1.9079131864940813e-05
+↳   objectiveAllowance → 4e-07
+✘ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded an issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±1000000.0: .optimal with objective 0.6685745202703401, the optimum is 2/3
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 0.001907853603673515
+↳   objectiveAllowance → 4e-07
+✘ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded an issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±100000000.0: .optimal with objective 0.8574519753456116, the optimum is 2/3
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 0.19078530867894494
+↳   objectiveAllowance → 4e-07
+✘ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded an issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±1000000000.0: .optimal with objective 2.5745197534561157, the optimum is 2/3
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 1.9078530867894492
+↳   objectiveAllowance → 4e-07
+✘ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded an issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±10000000000.0: .optimal with objective 19.745197296142578, the optimum is 2/3
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 19.07853062947591
+↳   objectiveAllowance → 4e-07
+✘ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded an issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ box ±100000000000.0: .optimal with objective 191.45196533203125, the optimum is 2/3
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 190.7852986653646
+↳   objectiveAllowance → 4e-07
+✘ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded an issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ lower bound −10000.0 alone: .optimal with objective 0.6666849321336485, the optimum is 2/3
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 1.826546698191489e-05
+↳   objectiveAllowance → 4e-07
+✘ Test aLargeBoxDoesNotChangeTheReportedOptimum() recorded an issue at InteriorObjectiveTests.swift:29:9: Expectation failed: abs(objective - 2.0 / 3) <= objectiveAllowance
+↳ lower bound −10000000000.0 alone: .optimal with objective 18.931520462036133, the optimum is 2/3
+↳ abs(objective - 2.0 / 3) <= objectiveAllowance → false
+↳   abs(objective - 2.0 / 3) → 18.264853795369465
+↳   objectiveAllowance → 4e-07
+✘ Test aLargeBoxDoesNotChangeTheReportedOptimum() failed after 0.006 seconds with 8 issues.
+↳ /// The box of the finding, and a lower bound alone, which shifts the column just the same.
+✘ Suite InteriorObjectiveTests failed after 0.006 seconds with 8 issues.
+✘ Test run with 2 tests in 1 suite failed after 0.006 seconds with 8 issues.
+Note: Some test targets reported failures:
+  - ZTronLPInteriorPointTests (Swift Testing)

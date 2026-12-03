@@ -70,14 +70,14 @@ struct RelaxationData: Sendable {
         var rowLower = [Int64](repeating: .min, count: m)
         var rowUpper = [Int64](repeating: .max, count: m)
         var entries: [(row: Int, col: Int, value: Double)] = []
-        let limit = 4.611_686_018_427_387_904e18   // 2⁶²
+        let limit: UInt64 = 1 << 62
         for (i, row) in selected.enumerated() {
             let range = aT.colStart[row]..<aT.colStart[row + 1]
             guard let scale = CPModel.integralScale(for: range.lazy.map { aT.values[$0] }) else { return nil }
             let first = rowCoef.count
             for p in range {
                 entries.append((i, Int(aT.rowIndex[p]), aT.values[p]))
-                guard let a = Int64(exactly: (aT.values[p] * scale).rounded()) else { return nil }
+                guard let a = CPModel.scaledInteger(aT.values[p], scale: scale) else { return nil }
                 if a == 0 { continue }
                 rowVar.append(aT.rowIndex[p])
                 rowCoef.append(a)
@@ -89,15 +89,13 @@ struct RelaxationData: Sendable {
                 }
                 let factor = scale / Double(divisor)
                 rowScale[i] = factor
-                // The activity is an integer, so the bounds round inward — as in `CPModel`.
-                let upper = problem.ru[row] * factor
-                if upper.isFinite, Swift.abs(upper) < limit {
-                    rowUpper[i] = Int64((upper + CPModel.snapTolerance(upper)).rounded(.down))
-                }
-                let lower = problem.rl[row] * factor
-                if lower.isFinite, Swift.abs(lower) < limit {
-                    rowLower[i] = Int64((lower - CPModel.snapTolerance(lower)).rounded(.up))
-                }
+                // The activity is an integer, so the bounds round inward — with the function
+                // `CPModel` uses, so that both hold the same integer rows. An infinite, NaN or
+                // out-of-range side saturates and keeps the "no bound" value.
+                let upper = CPModel.scaledFloor(problem.ru[row], scale: scale, divisor: divisor)
+                if upper.magnitude < limit { rowUpper[i] = upper }
+                let lower = CPModel.scaledFloor(-problem.rl[row], scale: scale, divisor: divisor)
+                if lower.magnitude < limit { rowLower[i] = -lower }
             }
             rowStart.append(Int32(rowVar.count))
         }

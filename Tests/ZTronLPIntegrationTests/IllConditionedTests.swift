@@ -21,6 +21,16 @@ private func relativeError(_ value: Double, _ reference: Double) -> Double {
     abs(value - reference) / max(1, abs(reference))
 }
 
+/// Whether a warning tells the caller that the answer may not be the solution. Every such text
+/// of the engines names the cause: the simplex's "the problem is ill-conditioned" (the second
+/// look moved the solution, or a violation remains) and "the optimal basis is ill-conditioned",
+/// the interior point's "stalled" and "did not converge". A note about something else does not
+/// count: "the normal equations will be dense" is attached to every interior-point solve on a
+/// dense matrix, whatever the answer.
+private func namesTheConditioning(_ warning: String) -> Bool {
+    warning.contains("ill-conditioned")
+}
+
 /// Every LP strategy of the package, freshly configured.
 private func lpStrategies() -> [(name: String, strategy: any SolverStrategy)] {
     [
@@ -96,7 +106,9 @@ private func solve(_ strategy: any SolverStrategy, _ lp: CompiledLP) async throw
                     let violation = instance.lp.maxViolation(at: x)
                     #expect(violation.bounds <= 1e-6 && violation.rows <= 1e-6, "\(label): violation \(violation)")
                     #expect(relativeError(try #require(analysis.objectiveValue), instance.objective) <= 1e-6, "\(label)")
-                    #expect(!analysis.warnings.isEmpty, "\(label): an answer this fragile must carry a warning")
+                    #expect(
+                        analysis.warnings.contains(where: namesTheConditioning),
+                        "\(label): an answer this fragile must say that the problem is ill-conditioned; its warnings: \(analysis.warnings)")
                 case .numericalFailure:
                     break
                 default:
@@ -141,9 +153,28 @@ private func solve(_ strategy: any SolverStrategy, _ lp: CompiledLP) async throw
             let plain = try await InteriorPoint(crossover: .none).solve(instance.lp)
             switch plain.status {
             case .numericalFailure(let message):
-                #expect(message.contains("stalled"), "\(form.rawValue): \(message)")
+                #expect(
+                    message.contains("stalled") || message.contains("not an optimal solution of the problem as given"),
+                    "\(form.rawValue): \(message)")
             case .optimal:
-                break
+                // Without crossover "optimal" is a statement about tolerances (README §4,
+                // defect 10): the point holds on the model as given and its objective is the
+                // optimum's. How far the point lies from x = 1 is not promised.
+                let x = try #require(plain.primal)
+                let violation = instance.lp.maxViolation(at: x)
+                // The feasibility tolerance, and the rounding of a row of eight terms of size 1.
+                let feasibility = Tolerances.default.primalFeasibility + 1e-12
+                #expect(
+                    violation.bounds <= feasibility && violation.rows <= feasibility,
+                    "\(form.rawValue): violation \(violation)")
+                // The gap, and 1e-7 (both feasibility tolerances) times the sizes they act on:
+                // the duals (8), the solution (8) and the row activities (their sum is the
+                // optimum).
+                let allowance = 2e-8 * (1 + instance.objective) + 1e-7 * (16 + instance.objective)
+                let objective = try #require(plain.objectiveValue)
+                #expect(
+                    abs(objective - instance.objective) <= allowance,
+                    "\(form.rawValue): objective \(objective), optimum \(instance.objective)")
             default:
                 Issue.record("\(form.rawValue): InteriorPoint(crossover: .none) reported \(plain.status)")
             }
@@ -160,5 +191,53 @@ private func solve(_ strategy: any SolverStrategy, _ lp: CompiledLP) async throw
         // A well-conditioned problem of the same shape has nothing to report.
         let easy = InstanceGenerator.hilbert(order: 3, form: .equality)
         #expect(try await Simplex(.dual).solve(easy.lp).warnings.isEmpty)
+    }
+}
+
+// A2-04: the same matrices with an objective that is not Hᵀ·1. The family's own objective has
+// optimal duals 1, so its objective value is right whatever point is returned; a generic
+// objective has duals of the order of the condition number, and the objective of an answer
+// that is feasible within the tolerances can be wrong in its leading digits (README §4,
+// defect 9). So nothing here asserts the objective. What is promised: no verdict of
+// infeasible or unbounded, a point that satisfies the problem as given, and a warning.
+@Suite struct IllConditionedGenericObjectiveTests {
+    /// c_j = 0.5 + frac((j + 1) / φ): fixed, in [0.5, 1.5).
+    private static func genericObjective(_ n: Int) -> [Double] {
+        (0..<n).map { 0.5 + (Double($0 + 1) * 0.6180339887498949).truncatingRemainder(dividingBy: 1) }
+    }
+
+    @Test(arguments: [9, 10])
+    func aGenericObjectiveGetsAFeasiblePointAndAWarning(_ order: Int) async throws {
+        var falseRays: [String] = []
+        for form in [HilbertForm.equality, .equalityFree] {
+            let base = InstanceGenerator.hilbert(order: order, form: form).lp
+            let lp = CompiledLP(
+                a: base.a, c: Self.genericObjective(order), xl: base.xl, xu: base.xu, rl: base.rl, ru: base.ru)
+            for (name, strategy) in lpStrategies() where name.hasPrefix("Simplex") || name == "Automatic()" {
+                let analysis = try await solve(strategy, lp)
+                let label = "order \(order), \(form.rawValue), \(name)"
+                switch analysis.status {
+                case .optimal:
+                    let x = try #require(analysis.primal)
+                    let violation = lp.maxViolation(at: x)
+                    #expect(violation.bounds <= 1e-6 && violation.rows <= 1e-6, "\(label): violation \(violation)")
+                    #expect(!analysis.warnings.isEmpty, "\(label): an answer this fragile must carry a warning")
+                case .numericalFailure:
+                    break
+                case .unbounded:
+                    // H is nonsingular, so H·x = b has exactly one solution and no ray exists.
+                    falseRays.append(label)
+                default:
+                    Issue.record("\(label): \(analysis.status)")
+                }
+            }
+        }
+        // New finding, met while executing SX-09.2 (not in the verification of Nov 18): on the
+        // free form the simplex answers `.unbounded` at order 9 (without presolve and scaling)
+        // and at order 10 (every simplex configuration and Automatic). The same answers come
+        // from the tree before any package of the fix plan. Pinned until a fix is designed.
+        withKnownIssue("SX-09.2 (new): .unbounded on a Hilbert system whose only feasible point is H⁻¹b") {
+            #expect(falseRays.isEmpty, "\(falseRays)")
+        }
     }
 }

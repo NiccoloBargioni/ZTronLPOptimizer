@@ -8,8 +8,12 @@ public enum SolveStatus: Sendable, Hashable {
     case infeasible
     /// The objective is unbounded over a nonempty feasible set.
     case unbounded
-    /// The solve could not tell infeasible from unbounded (interior point without a
-    /// homogeneous self-dual embedding).
+    /// The model is infeasible or unbounded, and the solve did not establish which. Two
+    /// engines answer this: the interior point, which without a homogeneous self-dual
+    /// embedding cannot tell the two apart on its own, and branch and bound, when the LP
+    /// relaxation of a model with integer columns is unbounded — the integer model is then
+    /// unbounded or infeasible, and the search does not decide which. No solution
+    /// accompanies it.
     case infeasibleOrUnbounded
     /// An incumbent exists; optimality was not proven.
     case feasible(stoppedBy: StopReason)

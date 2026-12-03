@@ -1,0 +1,298 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite L10ThrowingExitTests started.
+◇ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() started.
+◇ Test aModelItsStrategyRejectsFinishesOnce() started.
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Simplex(.primal), a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Simplex(.primal)", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Simplex(.primal)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Simplex(.primal), a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Simplex(.primal)", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Simplex(.primal), a NaN coefficient: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Simplex(.primal)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Simplex(.primal), a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Simplex(.primal)", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Simplex(.primal)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Simplex(.primal), a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Simplex(.primal)", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Simplex(.primal), a constant constraint: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Simplex(.primal)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Simplex(.dual), a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Simplex(.dual)", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Simplex(.dual)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Simplex(.dual), a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Simplex(.dual)", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Simplex(.dual), a NaN coefficient: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Simplex(.dual)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Simplex(.dual), a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Simplex(.dual)", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Simplex(.dual)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Simplex(.dual), a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Simplex(.dual)", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Simplex(.dual), a constant constraint: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Simplex(.dual)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ InteriorPoint(crossover: .lite), a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "InteriorPoint(crossover: .lite)", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "InteriorPoint(crossover: .lite)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ InteriorPoint(crossover: .lite), a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "InteriorPoint(crossover: .lite)", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ InteriorPoint(crossover: .lite), a NaN coefficient: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "InteriorPoint(crossover: .lite)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ InteriorPoint(crossover: .lite), a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "InteriorPoint(crossover: .lite)", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "InteriorPoint(crossover: .lite)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ InteriorPoint(crossover: .lite), a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "InteriorPoint(crossover: .lite)", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ InteriorPoint(crossover: .lite), a constant constraint: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "InteriorPoint(crossover: .lite)", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ BranchAndBound<Simplex(.primal)>, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<Simplex(.primal)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<Simplex(.primal)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ BranchAndBound<Simplex(.primal)>, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<Simplex(.primal)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ BranchAndBound<Simplex(.primal)>, a NaN coefficient: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<Simplex(.primal)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ BranchAndBound<Simplex(.primal)>, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<Simplex(.primal)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<Simplex(.primal)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ BranchAndBound<Simplex(.primal)>, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<Simplex(.primal)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ BranchAndBound<Simplex(.primal)>, a constant constraint: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<Simplex(.primal)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ BranchAndBound<InteriorPoint(crossover: .lite)>, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<InteriorPoint(crossover: .lite)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<InteriorPoint(crossover: .lite)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ BranchAndBound<InteriorPoint(crossover: .lite)>, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<InteriorPoint(crossover: .lite)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ BranchAndBound<InteriorPoint(crossover: .lite)>, a NaN coefficient: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<InteriorPoint(crossover: .lite)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ BranchAndBound<InteriorPoint(crossover: .lite)>, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<InteriorPoint(crossover: .lite)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<InteriorPoint(crossover: .lite)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ BranchAndBound<InteriorPoint(crossover: .lite)>, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<InteriorPoint(crossover: .lite)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ BranchAndBound<InteriorPoint(crossover: .lite)>, a constant constraint: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "BranchAndBound<InteriorPoint(crossover: .lite)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ CPSAT, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "CPSAT", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "CPSAT", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ CPSAT, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "CPSAT", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ CPSAT, a NaN coefficient: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "CPSAT", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ CPSAT, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "CPSAT", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "CPSAT", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ CPSAT, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "CPSAT", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ CPSAT, a constant constraint: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "CPSAT", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Automatic, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Automatic", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Automatic", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Automatic, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Automatic", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Automatic, a NaN coefficient: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Automatic", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Automatic, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Automatic", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Automatic", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Automatic, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Automatic", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Automatic, a constant constraint: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Automatic", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite)), a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite))", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite))", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite)), a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite))", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite)), a NaN coefficient: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite))", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite)), a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite))", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite))", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite)), a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite))", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite)), a constant constraint: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Portfolio(Simplex(.dual), InteriorPoint(crossover: .lite))", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Portfolio(), a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Portfolio()", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Portfolio()", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Portfolio(), a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Portfolio()", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Portfolio(), a NaN coefficient: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Portfolio()", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Portfolio(), a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Portfolio()", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Portfolio()", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Portfolio(), a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Portfolio()", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Portfolio(), a constant constraint: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Portfolio()", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Conditioned<Simplex(.dual)>, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Simplex(.dual)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Simplex(.dual)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Conditioned<Simplex(.dual)>, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Simplex(.dual)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Conditioned<Simplex(.dual)>, a NaN coefficient: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Simplex(.dual)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Conditioned<Simplex(.dual)>, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Simplex(.dual)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Simplex(.dual)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Conditioned<Simplex(.dual)>, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Simplex(.dual)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Conditioned<Simplex(.dual)>, a constant constraint: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Simplex(.dual)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Conditioned<Portfolio(Automatic, CPSAT)>, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Portfolio(Automatic, CPSAT)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Portfolio(Automatic, CPSAT)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Conditioned<Portfolio(Automatic, CPSAT)>, a NaN coefficient: [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Portfolio(Automatic, CPSAT)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Conditioned<Portfolio(Automatic, CPSAT)>, a NaN coefficient: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Portfolio(Automatic, CPSAT)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:59:13: Expectation failed: LivenessHarness.finishesExactlyOnce(result.events)
+↳ Conditioned<Portfolio(Automatic, CPSAT)>, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Portfolio(Automatic, CPSAT)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ LivenessHarness.finishesExactlyOnce(result.events) → false
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Portfolio(Automatic, CPSAT)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:60:13: Expectation failed: result.events.count == 2
+↳ Conditioned<Portfolio(Automatic, CPSAT)>, a constant constraint: [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Portfolio(Automatic, CPSAT)>", rows: 0, columns: 0, nonzeros: 0)]
+↳ result.events.count == 2 → false
+↳   result.events.count → 1
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() recorded an issue at L10ThrowingExitTests.swift:65:13: Expectation failed: result.streamed == result.events
+↳ Conditioned<Portfolio(Automatic, CPSAT)>, a constant constraint: the event stream did not end
+↳ result.streamed == result.events → false
+↳   result.streamed → nil
+↳   result.events → [ZTronLPCore.SolverEvent.started(engine: "Conditioned<Portfolio(Automatic, CPSAT)>", rows: 0, columns: 0, nonzeros: 0)]
+✘ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() failed after 0.006 seconds with 66 issues.
+✔ Test aModelItsStrategyRejectsFinishesOnce() passed after 0.006 seconds.
+✘ Suite L10ThrowingExitTests failed after 0.007 seconds with 66 issues.
+✘ Test run with 2 tests in 1 suite failed after 0.007 seconds with 66 issues.
+Note: Some test targets reported failures:
+  - ZTronLPLivenessTests (Swift Testing)

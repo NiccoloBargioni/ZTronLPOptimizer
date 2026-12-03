@@ -1,0 +1,115 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ReducedCostScanTests started.
+◇ Suite MetalTierTests started.
+◇ Suite BatchedActivityTests started.
+◇ Test theLimitAndTheInputSizesAreChecked() started.
+◇ Test scoresMatchTheDoubleReference() started.
+◇ Test scanReturnsTheBestCandidatesBestFirst() started.
+◇ Test verificationAgreesWithTheRealKernel() started.
+◇ Test anExplicitDeviceWorksLikeTheSharedProvider() started.
+◇ Test theCopyOfAIsBuiltOncePerProblemAndReleasedAfterwards() started.
+◇ Test automaticPolicyGrantsTheKernelAtTheThresholds() started.
+◇ Test anHonestKernelIsNeverDisabled() started.
+◇ Test concurrentScansOnOneKernelDoNotInterfere() started.
+◇ Test theKernelSuitesAreSkippedOnlyWithoutADevice() started.
+◇ Test infiniteRowBoundsAndColumnBoundsAreHandled() started.
+◇ Test noDeviceDisablesTheTier() started.
+◇ Test aLyingKernelIsDisabledForTheSolve() started.
+◇ Test columnsThatMayNotEnterAreNeverReturned() started.
+◇ Test policyOffNeverYieldsAKernel() started.
+◇ Test attachingMetalRespectsThePolicyAndAnExistingProvider() started.
+◇ Test thresholdsAreTheOnesOfTheSpecification() started.
+◇ Test theShaderIsBundledAsALibraryOrAsSource() started.
+◇ Test theCopyOfAIsSharedPerProblemAndBounds() started.
+◇ Test statusIsAlwaysOneOfTheThreeOutcomes() started.
+◇ Test aMachineWithADeviceHasWorkingKernels() started.
+◇ Test topCandidatesAreTheLargestPositiveScoresBestFirst() started.
+◇ Test aPointOnItsBoundsIsNeverRejectedBySinglePrecision() started.
+◇ Test automaticPolicyDeclinesProblemsBelowTheThresholds() started.
+◇ Test automaticPolicyDeclinesSmallBatches() started.
+◇ Test largeBatchesAreSplitAcrossDispatches() started.
+◇ Test theGuardWaitsForAMinimumSampleAndForMoreThanFivePercent() started.
+◇ Test theInputSizeIsChecked() started.
+◇ Test activitiesMatchTheDoubleReference() started.
+◇ Test flagsHaveNoFalseNegativesOnRandomPoints() started.
+✘ Test anExplicitDeviceWorksLikeTheSharedProvider() recorded an issue at ReducedCostScanTests.swift:228:26: Expectation failed: await MetalAccelerator.shared.context()
+↳ await MetalAccelerator.shared.context() → nil
+✘ Test theLimitAndTheInputSizesAreChecked() recorded an issue at ReducedCostScanTests.swift:13:27: Expectation failed: await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy)
+↳ await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy) → nil
+✘ Test infiniteRowBoundsAndColumnBoundsAreHandled() recorded an issue at BatchedActivityTests.swift:15:29: Expectation failed: await accelerator.activityEvaluator(for: lp, policy: policy)
+↳ await accelerator.activityEvaluator(for: lp, policy: policy) → nil
+✘ Test theCopyOfAIsBuiltOncePerProblemAndReleasedAfterwards() recorded an issue at ReducedCostScanTests.swift:13:27: Expectation failed: await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy)
+↳ await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy) → nil
+✘ Test columnsThatMayNotEnterAreNeverReturned() recorded an issue at ReducedCostScanTests.swift:13:27: Expectation failed: await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy)
+↳ await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy) → nil
+✘ Test aMachineWithADeviceHasWorkingKernels() recorded an issue at MetalTierTests.swift:224:25: Issue recorded
+↳ this machine has a Metal device but the kernels are unavailable: shader compilation failed: program_source:15:1: error: expected unqualified-id
+  this is not valid metal source;
+  ^
+  
+✘ Test theCopyOfAIsSharedPerProblemAndBounds() recorded an issue at BatchedActivityTests.swift:15:29: Expectation failed: await accelerator.activityEvaluator(for: lp, policy: policy)
+↳ await accelerator.activityEvaluator(for: lp, policy: policy) → nil
+✘ Test aPointOnItsBoundsIsNeverRejectedBySinglePrecision() recorded an issue at BatchedActivityTests.swift:15:29: Expectation failed: await accelerator.activityEvaluator(for: lp, policy: policy)
+↳ await accelerator.activityEvaluator(for: lp, policy: policy) → nil
+✘ Test largeBatchesAreSplitAcrossDispatches() recorded an issue at BatchedActivityTests.swift:15:29: Expectation failed: await accelerator.activityEvaluator(for: lp, policy: policy)
+↳ await accelerator.activityEvaluator(for: lp, policy: policy) → nil
+✘ Test scoresMatchTheDoubleReference() recorded an issue at ReducedCostScanTests.swift:13:27: Expectation failed: await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy)
+↳ await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy) → nil
+✘ Test theInputSizeIsChecked() recorded an issue at BatchedActivityTests.swift:15:29: Expectation failed: await accelerator.activityEvaluator(for: lp, policy: policy)
+↳ await accelerator.activityEvaluator(for: lp, policy: policy) → nil
+✘ Test scanReturnsTheBestCandidatesBestFirst() recorded an issue at ReducedCostScanTests.swift:13:27: Expectation failed: await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy)
+↳ await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy) → nil
+✘ Test activitiesMatchTheDoubleReference() recorded an issue at BatchedActivityTests.swift:15:29: Expectation failed: await accelerator.activityEvaluator(for: lp, policy: policy)
+↳ await accelerator.activityEvaluator(for: lp, policy: policy) → nil
+✘ Test anExplicitDeviceWorksLikeTheSharedProvider() failed after 0.035 seconds with 1 issue.
+✘ Test theLimitAndTheInputSizesAreChecked() failed after 0.036 seconds with 1 issue.
+✔ Test theKernelSuitesAreSkippedOnlyWithoutADevice() passed after 0.035 seconds.
+✘ Test infiniteRowBoundsAndColumnBoundsAreHandled() failed after 0.035 seconds with 1 issue.
+✘ Test theCopyOfAIsBuiltOncePerProblemAndReleasedAfterwards() failed after 0.036 seconds with 1 issue.
+✔ Test policyOffNeverYieldsAKernel() passed after 0.036 seconds.
+✘ Test columnsThatMayNotEnterAreNeverReturned() failed after 0.036 seconds with 1 issue.
+✔ Test attachingMetalRespectsThePolicyAndAnExistingProvider() passed after 0.036 seconds.
+✔ Test aLyingKernelIsDisabledForTheSolve() passed after 0.036 seconds.
+✔ Test thresholdsAreTheOnesOfTheSpecification() passed after 0.036 seconds.
+✔ Test theShaderIsBundledAsALibraryOrAsSource() passed after 0.036 seconds.
+✔ Test statusIsAlwaysOneOfTheThreeOutcomes() passed after 0.036 seconds.
+✘ Test aMachineWithADeviceHasWorkingKernels() failed after 0.036 seconds with 1 issue.
+↳ /// Finding B6-05: with a Metal device the kernels must load. Only a machine without a
+↳ /// device may go without them. Anything else (the shader no longer compiles, a kernel
+↳ /// was renamed, a pipeline cannot be built) fails here, with the reason, instead of
+↳ /// turning the kernel suites into skips.
+✘ Test theCopyOfAIsSharedPerProblemAndBounds() failed after 0.036 seconds with 1 issue.
+✔ Test topCandidatesAreTheLargestPositiveScoresBestFirst() passed after 0.036 seconds.
+✘ Test aPointOnItsBoundsIsNeverRejectedBySinglePrecision() failed after 0.036 seconds with 1 issue.
+✘ Test largeBatchesAreSplitAcrossDispatches() failed after 0.036 seconds with 1 issue.
+✘ Test scoresMatchTheDoubleReference() failed after 0.036 seconds with 1 issue.
+✔ Test theGuardWaitsForAMinimumSampleAndForMoreThanFivePercent() passed after 0.036 seconds.
+✘ Test theInputSizeIsChecked() failed after 0.036 seconds with 1 issue.
+✘ Test scanReturnsTheBestCandidatesBestFirst() failed after 0.036 seconds with 1 issue.
+✘ Test activitiesMatchTheDoubleReference() failed after 0.036 seconds with 1 issue.
+✔ Test noDeviceDisablesTheTier() passed after 0.036 seconds.
+✘ Test flagsHaveNoFalseNegativesOnRandomPoints() recorded an issue at BatchedActivityTests.swift:15:29: Expectation failed: await accelerator.activityEvaluator(for: lp, policy: policy)
+↳ await accelerator.activityEvaluator(for: lp, policy: policy) → nil
+✘ Test flagsHaveNoFalseNegativesOnRandomPoints() failed after 0.037 seconds with 1 issue.
+✘ Test verificationAgreesWithTheRealKernel() recorded an issue at ReducedCostScanTests.swift:13:27: Expectation failed: await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy)
+↳ await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy) → nil
+✘ Test verificationAgreesWithTheRealKernel() failed after 0.038 seconds with 1 issue.
+✘ Test concurrentScansOnOneKernelDoNotInterfere() recorded an issue at ReducedCostScanTests.swift:13:27: Expectation failed: await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy)
+↳ await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy) → nil
+✘ Test concurrentScansOnOneKernelDoNotInterfere() failed after 0.041 seconds with 1 issue.
+✔ Test anHonestKernelIsNeverDisabled() passed after 0.045 seconds.
+✘ Test automaticPolicyDeclinesSmallBatches() recorded an issue at BatchedActivityTests.swift:214:29: Expectation failed: await MetalAccelerator.shared.activityEvaluator(for: lp, policy: .automatic)
+↳ await MetalAccelerator.shared.activityEvaluator(for: lp, policy: .automatic) → nil
+✘ Test automaticPolicyDeclinesSmallBatches() failed after 0.120 seconds with 1 issue.
+✘ Suite BatchedActivityTests failed after 0.121 seconds with 8 issues.
+✔ Test automaticPolicyDeclinesProblemsBelowTheThresholds() passed after 0.515 seconds.
+✘ Suite MetalTierTests failed after 0.515 seconds with 1 issue.
+✘ Test automaticPolicyGrantsTheKernelAtTheThresholds() recorded an issue at ReducedCostScanTests.swift:13:27: Expectation failed: await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy)
+↳ await MetalAccelerator.shared.reducedCostScanner(for: lp, policy: policy) → nil
+✘ Test automaticPolicyGrantsTheKernelAtTheThresholds() failed after 6.716 seconds with 1 issue.
+✘ Suite ReducedCostScanTests failed after 6.716 seconds with 9 issues.
+✘ Test run with 30 tests in 3 suites failed after 6.716 seconds with 18 issues.
+Note: Some test targets reported failures:
+  - ZTronLPMetalTests (Swift Testing)

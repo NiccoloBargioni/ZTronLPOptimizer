@@ -1,0 +1,62 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite IncumbentObjectiveTests started.
+◇ Test exactTiesAreUnchanged() started.
+◇ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() started.
+✔ Test exactTiesAreUnchanged() passed after 0.011 seconds.
+━ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ tied knapsack, default: objective 66.00000564534383, optimum 67.0
+↳ B4-02: the incumbent keeps the LP objective of the unrounded point
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 0.9999943546561667
+↳   1e-9 * max(1, abs(run.optimum)) → 6.7e-08
+━ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ tied knapsack, dual, deterministic, no heuristics, zero gap: objective 66.00000564534383, optimum 67.0
+↳ B4-02: the incumbent keeps the LP objective of the unrounded point
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 0.9999943546561667
+↳   1e-9 * max(1, abs(run.optimum)) → 6.7e-08
+━ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ rounding cost, default: objective -2.3283064365386963e-10, optimum 0.5
+↳ B4-02: the incumbent keeps the LP objective of the unrounded point
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 0.5000000002328306
+↳   1e-9 * max(1, abs(run.optimum)) → 1e-09
+━ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ rounding cost, dual, deterministic, no heuristics, zero gap: objective -2.3283064365386963e-10, optimum 0.5
+↳ B4-02: the incumbent keeps the LP objective of the unrounded point
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 0.5000000002328306
+↳   1e-9 * max(1, abs(run.optimum)) → 1e-09
+━ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() recorded a known issue at IncumbentObjectiveTests.swift:40:13: Expectation failed: run.objective == run.lp.objective(at: x)
+↳ tied knapsack, default: 66.00000564534383 at a point of value 66.0
+↳ B4-02: the incumbent keeps the LP objective of the unrounded point
+↳ run.objective == run.lp.objective(at: x) → false
+↳   run.objective → 66.00000564534383
+↳     some → 66.00000564534383
+↳   run.lp.objective(at: x) → 66.0
+━ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() recorded a known issue at IncumbentObjectiveTests.swift:40:13: Expectation failed: run.objective == run.lp.objective(at: x)
+↳ tied knapsack, dual, deterministic, no heuristics, zero gap: 66.00000564534383 at a point of value 66.0
+↳ B4-02: the incumbent keeps the LP objective of the unrounded point
+↳ run.objective == run.lp.objective(at: x) → false
+↳   run.objective → 66.00000564534383
+↳     some → 66.00000564534383
+↳   run.lp.objective(at: x) → 66.0
+━ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() recorded a known issue at IncumbentObjectiveTests.swift:40:13: Expectation failed: run.objective == run.lp.objective(at: x)
+↳ rounding cost, default: -2.3283064365386963e-10 at a point of value 1.0
+↳ B4-02: the incumbent keeps the LP objective of the unrounded point
+↳ run.objective == run.lp.objective(at: x) → false
+↳   run.objective → -2.3283064365386963e-10
+↳     some → -2.3283064365386963e-10
+↳   run.lp.objective(at: x) → 1.0
+━ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() recorded a known issue at IncumbentObjectiveTests.swift:40:13: Expectation failed: run.objective == run.lp.objective(at: x)
+↳ rounding cost, dual, deterministic, no heuristics, zero gap: -2.3283064365386963e-10 at a point of value 1.0
+↳ B4-02: the incumbent keeps the LP objective of the unrounded point
+↳ run.objective == run.lp.objective(at: x) → false
+↳   run.objective → -2.3283064365386963e-10
+↳     some → -2.3283064365386963e-10
+↳   run.lp.objective(at: x) → 1.0
+━ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() passed after 0.012 seconds with 8 known issues.
+━ Suite IncumbentObjectiveTests passed after 0.012 seconds with 8 known issues.
+━ Test run with 2 tests in 1 suite passed after 0.012 seconds with 8 known issues.

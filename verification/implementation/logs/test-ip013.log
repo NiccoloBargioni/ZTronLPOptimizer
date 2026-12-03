@@ -1,0 +1,58 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite InfeasibleModelTests started.
+◇ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() started.
+◇ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() started.
+◇ Test theFeasibleTwinsAreSolvedAsBefore() started.
+◇ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() started.
+◇ Test everyCaseIsInfeasibleByItsCertificate() started.
+✔ Test everyCaseIsInfeasibleByItsCertificate() passed after 0.001 seconds.
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ x + y = 100000000.0, x + y = 100000000.0 + 1.0: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+✔ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() passed after 0.001 seconds.
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ x + 2y <= 100000000.0, x + 2y >= 100000000.0 + 1.0: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ x + y = 1000000.0, x + y = 1000000.0 + 0.01: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ x + 2y <= 1000000.0, x + 2y >= 1000000.0 + 0.01: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+✔ Test theFeasibleTwinsAreSolvedAsBefore() passed after 0.003 seconds.
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ unit rows infeasible by 1e-3 beside a row of 1000000.0: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() recorded a known issue at InfeasibleModelTests.swift:138:17: Expectation failed: !analysis.status.hasSolution
+↳ unit rows infeasible by 1e-3 beside a row of 1000000000.0: .optimal
+↳ A3-01: InteriorPoint(crossover: .none) answers .optimal on an infeasible model
+↳ !analysis.status.hasSolution → true
+↳   analysis.status.hasSolution → false
+↳     analysis.status → .optimal
+↳     hasSolution → true
+━ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() passed after 0.004 seconds with 6 known issues.
+✔ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() passed after 0.008 seconds.
+━ Suite InfeasibleModelTests passed after 0.008 seconds with 6 known issues.
+━ Test run with 5 tests in 1 suite passed after 0.008 seconds with 6 known issues.

@@ -1,0 +1,32 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ObjectiveStepTests started.
+◇ Test aCostOffTheLatticeGivesNoStep() started.
+◇ Test costsOnALatticeKeepTheirStep() started.
+✔ Test costsOnALatticeKeepTheirStep() passed after 0.001 seconds.
+━ Test aCostOffTheLatticeGivesNoStep() recorded a known issue at ObjectiveStepTests.swift:27:13: Expectation failed: Self.step([1, 1e-9]) == 0
+↳ A4-03: a cost of 1e-9 counts as an integral 0 and the objective step becomes 1
+↳ Self.step([1, 1e-9]) == 0 → false
+↳   Self.step([1, 1e-9]) → 1.0
+↳   0 → 0.0
+━ Test aCostOffTheLatticeGivesNoStep() recorded a known issue at ObjectiveStepTests.swift:28:13: Expectation failed: Self.step([1, 1.0000000005]) == 0
+↳ A4-03: a cost of 1e-9 counts as an integral 0 and the objective step becomes 1
+↳ Self.step([1, 1.0000000005]) == 0 → false
+↳   Self.step([1, 1.0000000005]) → 1.0
+↳   0 → 0.0
+━ Test aCostOffTheLatticeGivesNoStep() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ tiny cost, default: objective 1.0, optimum 0.75
+↳ A4-03: a cost of 1e-9 counts as an integral 0 and the objective step becomes 1
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 0.25
+↳   1e-9 * max(1, abs(run.optimum)) → 1e-09
+━ Test aCostOffTheLatticeGivesNoStep() recorded a known issue at IncumbentRuleTests.swift:43:9: Expectation failed: abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum))
+↳ tiny cost, deterministic: objective 1.0, optimum 0.75
+↳ A4-03: a cost of 1e-9 counts as an integral 0 and the objective step becomes 1
+↳ abs(objective - run.optimum) <= 1e-9 * max(1, abs(run.optimum)) → false
+↳   abs(objective - run.optimum) → 0.25
+↳   1e-9 * max(1, abs(run.optimum)) → 1e-09
+━ Test aCostOffTheLatticeGivesNoStep() passed after 0.001 seconds with 4 known issues.
+━ Suite ObjectiveStepTests passed after 0.002 seconds with 4 known issues.
+━ Test run with 2 tests in 1 suite passed after 0.002 seconds with 4 known issues.

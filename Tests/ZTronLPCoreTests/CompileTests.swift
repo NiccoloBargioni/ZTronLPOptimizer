@@ -342,14 +342,14 @@ struct CompileTests {
         }
         #expect(variable?.kind == .inconsistentVariableBounds(variable: "x", lower: 3, upper: 1))
 
-        // Two one-variable constraints that contradict each other end up as crossed bounds.
-        let singletons = invalidModelDiagnostic {
+        // Two one-variable constraints that contradict each other are an infeasible model, not
+        // an invalid one: the second stays a row (see LoweredConflictTests).
+        #expect(throws: Never.self) {
             try LPModel<XY>().minimizing(XY.x).subjectTo {
                 XY.x >= 3
                 XY.x <= 2
             }.compile()
         }
-        #expect(singletons?.kind == .inconsistentVariableBounds(variable: "x", lower: 3, upper: 2))
 
         var crossed = XY.x + XY.y <= 1
         crossed.lower = 5
@@ -382,10 +382,11 @@ struct CompileTests {
             try LPModel<XY>().minimizing(XY.x).integer(.x).bounding(.x, .fixed(2.5)).compile()
         }
         #expect(override?.kind == .nonIntegralFixedBound(variable: "x", value: 2.5))
-        let singleton = invalidModelDiagnostic {
+        // The same value imposed by a constraint is infeasibility, not a model error: the
+        // constraint stays a row (see LoweredConflictTests).
+        #expect(throws: Never.self) {
             try LPModel<Mixed>().minimizing(Mixed.count(0)).subjectTo(Mixed.count(0) == 0.5).compile()
         }
-        #expect(singleton?.kind == .nonIntegralFixedBound(variable: "count[0]", value: 0.5))
         // An integral fixed value and a fractional but not fixed bound are both fine.
         #expect(throws: Never.self) {
             try LPModel<XY>().minimizing(XY.x).integer(.x).bounding(.x, .fixed(2)).compile()
