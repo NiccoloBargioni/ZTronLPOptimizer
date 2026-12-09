@@ -208,6 +208,14 @@ All on the final tree, in the checkout (records: `handoff/final-2026-12-09/`):
 - `MIPLIB2017StabilityFindingTests` (release only), two tests: `aStoppedRunClaimsNoBoundAboveTheOptimum`
   (`shiftreg5-1`: the row's reference is contradicted, §13.17 item 22 (c)) and
   `acceptedPointsOfCincaAreAtTheFloorOnEveryRun` (item 22 (d) and (e)).
+- `MIPLIB2017ExpertCheckFindingTests` (release only, added 2026-12-09 outside the STB plan, on
+  an outside expert's advice; 4 tests, 9 issues): the root LP of `neos-3083784-nive` without
+  scaling (HiGHS solves it in 504 iterations); the dual simplex's point on that model's node
+  `C1792 = 1` misses R1805 by 0.074, 1e4 times the floor; no root point on `10teams`,
+  `aflow30a`, `dsbmip`, `acc-tight2`, `neos-3083784-nive` (HiGHS finds one at the root on each),
+  nor with a dive of 200,000 iterations. Their green companion `MIPLIB2017ExpertCheckTests`
+  (8 of 8) holds the HiGHS agreements and demonstrations. Probe, logs and red/green runs:
+  `.corpora/miplib2017/expert-check-2026-12-09/`. Nothing under `Sources/` changed.
 - `Scripts/lint.sh` exits 1 on `Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1632-1633`
   only (rules C3 and C6, the class `Heard`, older than this run).
 
