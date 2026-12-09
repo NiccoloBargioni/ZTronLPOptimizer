@@ -175,7 +175,7 @@ struct Cut: Sendable {
     /// §6.7: a coefficient whose magnitude is below this fraction of the cut's largest is
     /// dropped. Such an entry is rounding noise of the separator next to the terms that carry
     /// the cut, and as an entry of the LP it would be an ill-scaled row for the factorization.
-    static let dropRatio = 1e-12
+    static let dropRatio = BranchAndBoundConstants.dropRatio
 
     /// A product of two doubles of at least this magnitude, 2⁻⁹¹⁸, has a rounding error that is
     /// itself a double, so `fma(a, b, −a·b)` gives that error exactly. Below it the error can
@@ -186,18 +186,18 @@ struct Cut: Sendable {
     /// §6.7: a cut whose largest coefficient magnitude is more than this many times its
     /// smallest is rejected. A row with that spread makes the basis ill-conditioned, and its
     /// small entries are where a separator's rounding errors sit.
-    static let maxDynamism = 1e6
+    static let maxDynamism = BranchAndBoundConstants.maxDynamism
 
     /// §6.7: after the checks, the right-hand side of a Gomory cut is lowered by this much
     /// times `1 + |lower|`. Its coefficients come out of a factorized basis with rounding
     /// errors of that relative order, so the computed inequality can sit that far inside the
     /// true one and cut off an integer point on its boundary.
-    static let gomoryRelaxation = 1e-9
+    static let gomoryRelaxation = BranchAndBoundConstants.gomoryRelaxation
 
     /// §6.7: a cut may have `max(supportFloor, n / 2)` terms, `n` the structural columns of the
     /// problem. A denser cut costs every later factorization and pricing pass more than it
     /// gains at the root.
-    static let supportFloor = 100
+    static let supportFloor = BranchAndBoundConstants.supportFloor
 
     /// The cut made fit to become a row of `lp`, or `nil` when it is rejected (§6.7). `x` is the
     /// point the cut was separated from, one value per structural column of `lp`.

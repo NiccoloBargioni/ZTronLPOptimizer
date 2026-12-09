@@ -285,7 +285,7 @@ extension PresolveWorkspace {
     /// exactly) and without `rowShift`: two substituted columns that cancel, `+1e8` and
     /// `−1e8`, would widen the allowance of a row whose bound is 7. Narrower is the safe
     /// direction here; what substitution rounded is `forcingBoundRounding(row:atMinimum:)`'s.
-    static let forcingSlackRatio = 1e-12
+    static let forcingSlackRatio = CoreConstants.forcingSlackRatio
 
     /// ρ's ratio: the distance between a row bound and an activity bound that is rounding
     /// as a range of a column, relative to the bound the column is fixed at: 1e-10.
@@ -315,7 +315,7 @@ extension PresolveWorkspace {
     ///   size of the column's own term there (1e-10·|d⁰_j| where the bound is below 1).
     ///
     /// Narrower is the safe direction: the cost is a forcing row that is left to the engine.
-    static let forcingRangeRatio = 1e-10
+    static let forcingRangeRatio = CoreConstants.forcingRangeRatio
 
     /// σ and ρ of P3's test for one side of the active row `row`, from one walk of the row.
     ///

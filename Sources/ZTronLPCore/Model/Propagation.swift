@@ -145,7 +145,7 @@ public struct LinearPropagator: Sendable {
     /// is computed from: 1e4 units in the last place of 1, 2.220446049250313e-12. The number
     /// `IncumbentRule.roundoff` has, written again here: that one lives in the module
     /// ZTronLPBranchAndBound, which this module does not see.
-    public static let roundoff = 1e4 * Double.ulpOfOne
+    public static let roundoff = CoreConstants.roundoff
 
     /// The problem whose rows are propagated. Its matrix, row bounds and integer columns are
     /// read. Its column bounds `xl`, `xu` are where `lower` and `upper` start (those of an
@@ -644,7 +644,7 @@ public struct LinearPropagator: Sendable {
     /// 1, so a one-unit step at a million already is), which keeps a propagation over a huge
     /// integer range from creeping along one unit at a time. An old bound that is not
     /// integral can be improved by less than a unit (2.5 to 2), and that passes too.
-    public static let integerImprovement = 1e-6
+    public static let integerImprovement = CoreConstants.integerImprovement
 
     /// The smallest improvement of a continuous column's bound that is taken, as a fraction
     /// of `max(1, range)`, the range being `upper − lower` of the column's working bounds: a
@@ -656,7 +656,7 @@ public struct LinearPropagator: Sendable {
     /// threshold a bound that is taken shrinks the range by a thousandth at least, so the
     /// sequence stops after a bounded number of steps and well before the improvements fall
     /// to the size of the feasibility tolerance.
-    public static let continuousImprovement = 1e-3
+    public static let continuousImprovement = CoreConstants.continuousImprovement
 
     /// The smallest improvement of a continuous column's bound that is taken when the
     /// column's range is not finite, as a fraction of `max(1, abs(old bound))`: relative to
@@ -667,7 +667,7 @@ public struct LinearPropagator: Sendable {
     /// `continuousImprovement · ∞` would refuse every bound of a one-sided column. The
     /// bound's own magnitude is the only scale there is. Why 1e-3: the same share as
     /// `continuousImprovement`, for the same reason.
-    public static let oneSidedImprovement = 1e-3
+    public static let oneSidedImprovement = CoreConstants.oneSidedImprovement
 
     /// The bound to put in place of `old`, or `nil` when `new` is not worth taking: the
     /// rule by which a row's implied bound replaces a working bound (§8.2; rule M1 of §7.3).

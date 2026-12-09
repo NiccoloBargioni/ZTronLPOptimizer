@@ -340,9 +340,9 @@ public struct DenseCholesky: Sendable {
     /// (rule L1). `dpotrf` runs at 1.3e11 flops/s or more on an M3 (finding A6-02: ⅓·6500³
     /// flops in under 0.71 s), so this is at most 8 ms there and 40 ms on hardware five
     /// times slower.
-    public static var flopsPerCheck: Double { 1e9 }
+    public static var flopsPerCheck: Double { NumericsConstants.flopsPerCheck }
     /// The widest block of columns factored between two checks.
-    static var maxBlock: Int { 64 }
+    static var maxBlock: Int { NumericsConstants.maxBlock }
 
     /// The same factorization for a caller with a `WorkGate`: the gate is checked on entry and
     /// after every stretch of at most `flopsPerCheck`, so a cancellation or a deadline ends it

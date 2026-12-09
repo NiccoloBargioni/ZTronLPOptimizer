@@ -106,6 +106,83 @@ struct SolveTypesTests {
 
     // MARK: Records and decorators
 
+    /// DEF-14.6: `scaled(by:)` multiplies the three feasibility tolerances and nothing else,
+    /// and `harris` stays below `primalFeasibility` (§13.14).
+    @Test func scaledTolerancesKeepTheirOrder() {
+        let base = Tolerances()
+        for factor in [0.1, 10.0] {
+            let scaled = base.scaled(by: factor)
+            #expect(scaled.primalFeasibility == base.primalFeasibility * factor)
+            #expect(scaled.dualFeasibility == base.dualFeasibility * factor)
+            #expect(scaled.harris == base.harris * factor)
+            #expect(scaled.primalFeasibility != base.primalFeasibility)
+            #expect(scaled.pivot == base.pivot)
+            #expect(scaled.integrality == base.integrality)
+            #expect(scaled.dropZero == base.dropZero)
+            #expect(scaled.mipRelativeGap == base.mipRelativeGap)
+            #expect(scaled.mipAbsoluteGap == base.mipAbsoluteGap)
+            #expect(scaled.ipmResidual == base.ipmResidual)
+            #expect(scaled.harris < scaled.primalFeasibility)
+        }
+        #expect(base.scaled(by: 1) == base)
+    }
+
+    /// Each of the three keeps its own value: from tolerances where all three differ, each
+    /// scaled field is its own field times the factor, not another's (review of DEF-14, E: a
+    /// `scaled(by:)` that swaps `primalFeasibility` and `dualFeasibility` passes on the
+    /// defaults, where the two are equal).
+    @Test func scaledToleranceFieldsKeepTheirOwnValues() {
+        var base = Tolerances()
+        base.primalFeasibility = 3e-7
+        base.dualFeasibility = 5e-8
+        base.harris = 2e-9
+        for factor in [0.1, 10.0] {
+            let scaled = base.scaled(by: factor)
+            #expect(scaled.primalFeasibility == 3e-7 * factor)
+            #expect(scaled.dualFeasibility == 5e-8 * factor)
+            #expect(scaled.harris == 2e-9 * factor)
+        }
+    }
+
+    // The precondition of `scaled(by:)`: the factor is positive and finite (review of DEF-14, E).
+    // One exit test per value, since the closure of an exit test captures nothing.
+
+    @Test func aToleranceScaleOfZeroStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            _ = Tolerances().scaled(by: 0)
+        }
+    }
+
+    @Test func aNegativeToleranceScaleStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            _ = Tolerances().scaled(by: -10)
+        }
+    }
+
+    @Test func aToleranceScaleThatIsNotANumberStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            _ = Tolerances().scaled(by: .nan)
+        }
+    }
+
+    @Test func anInfiniteToleranceScaleStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            _ = Tolerances().scaled(by: .infinity)
+        }
+    }
+
+    /// The doc's sentence on the order: from the defaults, at a factor of 2.47e-317 (the largest
+    /// that fails) `harris` and `primalFeasibility` both round to 0, and at the next double above
+    /// it `harris` is below `primalFeasibility` again (review of DEF-14, E).
+    @Test func scaledTolerancesKeepTheirOrderStrictlyAboveTheUnderflowFactor() {
+        let base = Tolerances()
+        let largestFailing = 2.470328e-317
+        let atIt = base.scaled(by: largestFailing)
+        #expect(atIt.harris == 0 && atIt.primalFeasibility == 0, "\(atIt.harris) \(atIt.primalFeasibility)")
+        let above = base.scaled(by: largestFailing.nextUp)
+        #expect(above.harris < above.primalFeasibility, "\(above.harris) \(above.primalFeasibility)")
+    }
+
     @Test func aRecordStoresEveryRequirement() {
         let empty = SolveRecord(status: .infeasible)
         #expect(empty.objectiveValue == nil && empty.bound == nil && empty.primal == nil)

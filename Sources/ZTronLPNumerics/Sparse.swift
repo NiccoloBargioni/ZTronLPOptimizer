@@ -335,7 +335,7 @@ final class SparseQRFactorization: @unchecked Sendable {
     /// The largest error accepted when the fresh factors solve the probe system (see `init`).
     /// The components of the probe solution lie in [1, 2), so this is a relative error: a
     /// singular matrix misses by O(1), and 1e-4 corresponds to a condition number near 1e12.
-    static let probeTolerance = 1e-4
+    static let probeTolerance = NumericsConstants.probeTolerance
 
     /// Factors the n × n matrix given in column-major form. Throws `.singular` (with no
     /// positions: QR cannot say where) for a singular or numerically singular matrix.

@@ -15,25 +15,38 @@ REJECTED=0
 ACCEPTED=0
 CASE=0
 
-# lint_file <path inside the tree> <content>: lints a tree holding that one file; the output
-# is left in OUTPUT and the exit status in RC.
+# lint_file <path inside the tree> <content> [allowlist]: lints a tree holding that one file and,
+# when a third argument is given, Scripts/tolerance-allowlist.txt with that content (a tree
+# without it allows no tolerance literal); the output is left in OUTPUT and the exit status in RC.
 lint_file() {
     CASE=$((CASE + 1))
     local ROOT="${WORK}/${CASE}"
     mkdir -p "${ROOT}/$(dirname "$1")"
     printf '%s\n' "$2" > "${ROOT}/$1"
+    if [ $# -ge 3 ]; then
+        mkdir -p "${ROOT}/Scripts"
+        printf '%s\n' "$3" > "${ROOT}/Scripts/tolerance-allowlist.txt"
+    fi
     OUTPUT="$(bash "${LINT}" "${ROOT}" 2>&1)"
     RC=$?
 }
 
-# reject <message the lint must print> <path> <content>
+# printed <text>: whether the output holds every line of the text (one line or several).
+printed() {
+    local NEED
+    while IFS= read -r NEED; do
+        printf '%s\n' "${OUTPUT}" | grep -q -F -- "${NEED}" || return 1
+    done <<< "$1"
+}
+
+# reject <message the lint must print: one line or several> <path> <content> [allowlist]
 reject() {
-    lint_file "$2" "$3"
+    lint_file "${@:2}"
     if [ "${RC}" -eq 0 ]; then
         echo "lint-selftest: FAILED  not rejected ($1): $2" >&2
         printf '%s\n' "$3" | sed 's/^/    | /' >&2
         STATUS=1
-    elif ! printf '%s\n' "${OUTPUT}" | grep -q -F -- "$1"; then
+    elif ! printed "$1"; then
         echo "lint-selftest: FAILED  rejected, but not with \"$1\": $2" >&2
         printf '%s\n' "$3" | sed 's/^/    | /' >&2
         printf '%s\n' "${OUTPUT}" | sed 's/^/    > /' >&2
@@ -43,12 +56,26 @@ reject() {
     fi
 }
 
-# accept <what the case shows> <path> <content>
+# accept <what the case shows> <path> <content> [allowlist]
 accept() {
-    lint_file "$2" "$3"
+    lint_file "${@:2}"
     if [ "${RC}" -ne 0 ]; then
         echo "lint-selftest: FAILED  rejected ($1): $2" >&2
         printf '%s\n' "$3" | sed 's/^/    | /' >&2
+        printf '%s\n' "${OUTPUT}" | sed 's/^/    > /' >&2
+        STATUS=1
+    else
+        ACCEPTED=$((ACCEPTED + 1))
+    fi
+}
+
+# accept_noting <what the lint must print: one line or several> <what the case shows> <path>
+# <content> [allowlist]: accepted, with those lines in the output.
+accept_noting() {
+    lint_file "${@:3}"
+    if [ "${RC}" -ne 0 ] || ! printed "$1"; then
+        echo "lint-selftest: FAILED  not accepted with \"$1\" ($2): $3" >&2
+        printf '%s\n' "$4" | sed 's/^/    | /' >&2
         printf '%s\n' "${OUTPUT}" | sed 's/^/    > /' >&2
         STATUS=1
     else
@@ -72,6 +99,7 @@ GLOBAL="global mutable variables are not allowed (rule C2)"
 STATIC="stored static variables are global mutable state (rule C2)"
 INVARIANT="@unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)"
 BLOCKING="(rule C6)"
+LITERAL="raw tolerance literal"
 
 # --- Look-alikes that are not violations ----------------------------------------------------------
 accept "a computed static property" Sources/X/V.swift $'enum E {\n    static var limit: Int { 8 }\n    static var now: Bool {\n        limit == 8\n    }\n}'
@@ -124,6 +152,48 @@ reject "${BLOCKING}" Sources/X/V.swift 'func f() { let c = NSCondition(); c.lock
 reject "${BLOCKING}" Sources/X/V.swift 'func f() { DispatchQueue.global().sync { } }'
 reject "${BLOCKING}" Sources/X/V.swift 'func f() { let l = NSLock(); l.lock(); l.unlock() }'
 
+# Tolerance literals (D14). A scratch tree has no allowlist, so it allows no literal.
+reject "${LITERAL}" Sources/X/V.swift 'func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-9 }'
+accept "a literal in a file named Constants.swift" Sources/X/Constants.swift $'enum XConstants {\n    /// Protects: near-equal values.\n    static let tolerance = 1e-9\n}'
+accept "a literal in a comment line" Sources/X/V.swift $'// Two values within 1e-9 are equal.\n/* and 1e-9\n   1e-9 */\nfunc same(_ a: Int, _ b: Int) -> Bool { a == b }'
+accept "a literal in the Tolerances type" Sources/X/V.swift $'public struct Tolerances {\n    public var harris: Double = 1e-9\n}\nextension Tolerances {\n    static let tight = 1e-12\n}'
+accept "a literal in a string and in a trailing comment" Sources/X/V.swift 'let message = "below 1e-9" // not 1e-9'
+# The review of group DEF-14 (its section C): each case below kills a lint that its five cases
+# above let pass. The `Tolerances` exclusion ends at the brace that closes the type, and holds
+# only at file scope; a line comment hides only what follows it; only files named exactly
+# Constants.swift are left out; a `static let` is code like any other.
+reject "${LITERAL} 2e-9 in Sources/X/V.swift" Sources/X/V.swift $'struct Tolerances {\n    var a = 1e-9\n}\nlet b = 2e-9\nfunc f() {\n}'
+reject "${LITERAL} 1e-9 in Sources/X/V.swift" Sources/X/V.swift $'enum E {\n    struct Tolerances { let a = 1e-9 }\n}'
+reject "${LITERAL} 1e-9 in Sources/X/V.swift" Sources/X/V.swift 'let a = 1e-9 // why'
+reject "${LITERAL} 1e-9 in Sources/X/SimplexConstants.swift" Sources/X/SimplexConstants.swift 'let a = 1e-9'
+reject "${LITERAL} 1e-9 in Sources/X/V.swift" Sources/X/V.swift $'struct S {\n    static let a = 1e-9\n}'
+# The allowlist, compared per (file, literal). A pair over its allowance fails, with its count,
+# the allowance and every line it is on; a tree without the allowlist allows 0.
+reject "${LITERAL} 1e-9 in Sources/X/V.swift: 2 in the code, 1 on Scripts/tolerance-allowlist.txt"$'\n'"  Sources/X/V.swift:1"$'\n'"  Sources/X/V.swift:2" \
+    Sources/X/V.swift $'let a = 1e-9\nlet b = 1e-9' $'Sources/X/V.swift\t1e-9\t1'
+reject "${LITERAL} 1e-9 in Sources/X/V.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt" Sources/X/V.swift 'let a = 1e-9'
+# A pair at its allowance passes; under it, or gone from the code, it passes with a note.
+accept "a pair at its allowance" Sources/X/V.swift $'let a = 1e-9\nlet b = 1e-9' $'Sources/X/V.swift\t1e-9\t2'
+NOTE="lint: note: fewer tolerance literals than Scripts/tolerance-allowlist.txt allows"
+accept_noting "${NOTE}"$'\n'"  Sources/X/V.swift 1e-9: 1 in the code, 2 allowed" "a pair under its allowance" \
+    Sources/X/V.swift 'let a = 1e-9' $'Sources/X/V.swift\t1e-9\t2'
+accept_noting "${NOTE}"$'\n'"  Sources/X/Gone.swift 1e-9: 0 in the code, 1 allowed" "a pair gone from the code" \
+    Sources/X/V.swift 'let a = 0' $'Sources/X/Gone.swift\t1e-9\t1'
+# `--write-tolerance-allowlist` counts only as the first argument: after the root it is ignored
+# and the full lint runs (lint.sh's usage line), so a literal fails and no allowlist is written.
+OPTION_TREE="${WORK}/option-tree"
+mkdir -p "${OPTION_TREE}/Sources/X"
+printf '%s\n' 'let a = 1e-9' > "${OPTION_TREE}/Sources/X/V.swift"
+OPTION_OUTPUT="$(bash "${LINT}" "${OPTION_TREE}" --write-tolerance-allowlist 2>&1)"
+if [ $? -eq 0 ] || ! printf '%s\n' "${OPTION_OUTPUT}" | grep -q -F -- "${LITERAL} 1e-9 in Sources/X/V.swift" ||
+    [ -e "${OPTION_TREE}/Scripts/tolerance-allowlist.txt" ]; then
+    echo "lint-selftest: FAILED  --write-tolerance-allowlist after the root is not ignored with the full lint run" >&2
+    printf '%s\n' "${OPTION_OUTPUT}" | sed 's/^/    > /' >&2
+    STATUS=1
+else
+    REJECTED=$((REJECTED + 1))
+fi
+
 # The specification (D12): a tree that has Scripts/spec-lint.py must have the specification file.
 # Scripts/step.py is copied too, since lint.sh runs it with --check-order.
 SPEC_TREE="${WORK}/spec-tree"
@@ -146,4 +216,4 @@ if [ $? -ne 0 ]; then
 else
     ACCEPTED=$((ACCEPTED + 1))
 fi
-finish 34 13
+finish 43 20

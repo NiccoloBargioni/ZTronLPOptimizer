@@ -21,20 +21,20 @@ public enum KernelThresholds {
     /// below were both taken inside the full benchmark, after minutes of all-core load). The
     /// threshold sits at the smallest of those sizes where the kernel clears 1.5× as a rule.
     /// Re-run `ZTronLPBenchmarks metal` to revise it for another device.
-    public static let reducedCostScanColumns = 3_000_000
+    public static let reducedCostScanColumns = NumericsConstants.reducedCostScanColumns
     /// … and nnz ≥ 6,000,000.
-    public static let reducedCostScanNonzeros = 6_000_000
+    public static let reducedCostScanNonzeros = NumericsConstants.reducedCostScanNonzeros
     /// The scan returns this many candidate columns.
-    public static let reducedCostCandidates = 64
+    public static let reducedCostCandidates = NumericsConstants.reducedCostCandidates
     /// `batchedActivity` needs a batch of at least 64 points …
-    public static let batchedActivityPoints = 64
+    public static let batchedActivityPoints = NumericsConstants.batchedActivityPoints
     /// … on a matrix with nnz ≥ 100,000.
-    public static let batchedActivityNonzeros = 100_000
+    public static let batchedActivityNonzeros = NumericsConstants.batchedActivityNonzeros
     /// The largest batch one call evaluates.
-    public static let batchedActivityMaxBatch = 1_024
+    public static let batchedActivityMaxBatch = NumericsConstants.batchedActivityMaxBatch
     /// A kernel disables itself for the solve when verification disagrees with more than 5% of
     /// its candidates.
-    public static let disagreementFraction = 0.05
+    public static let disagreementFraction = NumericsConstants.disagreementFraction
 
     /// Whether the scan kernel applies to a problem of this size under `policy`.
     public static func allowsReducedCostScan(columns: Int, nonzeros: Int, policy: MetalPolicy) -> Bool {

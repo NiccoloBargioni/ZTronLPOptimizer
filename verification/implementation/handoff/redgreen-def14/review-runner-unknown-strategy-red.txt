@@ -1,0 +1,7 @@
+$ bash Scripts/miplib/runner-findings-selftest.sh   (run 2026-12-09 14:06 CET, on the checkout's release runner of 13:26, newer than main.swift)
+$ ZTRONLP_TOLERANCE_SCALE=10 Runner tiny.mps tiny 1 5 512 'NoSuchStrategy()'  (exit 0)
+{"columns":1,"instance":"tiny","integers":0,"nonzeros":1,"phase":"read","readSeconds":0.00049383399891667068,"rows":1,"sense":"min"}
+{"error":"unknown strategy","instance":"tiny","strategy":"NoSuchStrategy()"}
+runner-findings: STANDS  unknown-strategy: in a scaled run, the record of an unknown strategy carries toleranceScale and toleranceScaleApplied
+    > {"error": "unknown strategy", "instance": "tiny", "strategy": "NoSuchStrategy()"}
+exit 1

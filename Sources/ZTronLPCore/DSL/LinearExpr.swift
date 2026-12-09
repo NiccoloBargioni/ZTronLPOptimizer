@@ -44,7 +44,7 @@ public struct LinearExpr<V: LPVariable>: Sendable, LinearExpressible {
     public var constant: Double
 
     /// Expressions longer than this keep a dictionary index.
-    @usableFromInline static var _indexThreshold: Int { 8 }
+    @usableFromInline static var _indexThreshold: Int { CoreConstants.indexThreshold }
 
     /// The variables, in order of first appearance.
     @inlinable public var variables: [V] { _variables }

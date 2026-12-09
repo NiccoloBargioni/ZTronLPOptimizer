@@ -1,0 +1,21 @@
+mutant	what it changes	old tests	new tests
+M0	none (the lint as it is)	survives	survives
+M1	the Tolerances exclusion never ends	survives	killed
+M2	a Tolerances type is left out at any depth	survives	killed
+M3	every line holding // is skipped	survives	killed
+M4	allowlist counts ignored (a listed pair is allowed any count)	survives	killed
+M5	every file named *Constants.swift is left out	survives	killed
+M6	every line holding static let is skipped	survives	killed
+M7	the allowlist is never read (every tree allows nothing)	survives	killed
+M8	a pair at its allowance fails (>= for >)	survives	killed
+M9	a pair over its allowance fails without its lines	survives	killed
+M10	the note for a pair under its allowance or gone is not printed	survives	killed
+M11	the failure gives 0 as the allowance whatever the allowlist holds	survives	killed
+M12	--write-tolerance-allowlist is honoured after the root too	survives	killed
+S0	none (scaled(by:) as it is)	survives	survives
+S1	scaled(by:) swaps primalFeasibility and dualFeasibility	survives	killed
+S2	no precondition	survives	killed
+S3	the precondition lets 0 through	survives	killed
+S4	the precondition lets negative factors through	survives	killed
+S5	the precondition lets NaN through	survives	killed
+S6	the precondition lets infinity through	survives	killed

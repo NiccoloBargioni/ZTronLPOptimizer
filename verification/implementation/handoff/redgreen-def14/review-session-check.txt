@@ -1,0 +1,20 @@
+Checked by the session after the sub-agent's work (2026-12-09).
+
+Sources/: only doc-comment lines differ from refs/steps/DEF-14.7 (8 files: the seven Constants.swift
+and Strategy.swift), checked file by file with `git show refs/steps/DEF-14.7:<file> | diff - <file>`.
+Scripts/lint.sh, compare.py, run-panel.py, the runner: comment or docstring lines only.
+
+swift build --build-tests -Xswiftc -warnings-as-errors: Build complete (40.2 s), 0 warnings, exit 0.
+swift test --skip-build --filter ZTronLPCoreTests.SolveTypesTests, three runs: 42 tests passed each time.
+swift test --skip-build --filter ZTronLPBranchAndBoundTests.ScaledSearchTolerance, three runs:
+  ScaledSearchToleranceTests passed; ScaledSearchToleranceFindingTests failed with 4 issues each time
+  (status not .optimal, no objective; .primal and .dual).
+swift test --skip-build --filter ZTronLPCoreTests: 523 tests, failing only in DualBoundReviewFindingTests
+  (14 issues, red on purpose since STB-03.2), 18 known issues.
+bash Scripts/lint-selftest.sh: 43 violations rejected, 20 look-alikes accepted, all cases pass.
+bash Scripts/lint-findings-selftest.sh: exit 1, 11 findings stand
+  (A1 B1 A2 A3 A4 A5-miss A5-false-hit A6 A7 B2 B3).
+bash Scripts/miplib/runner-findings-selftest.sh: STANDS unknown-strategy.
+bash Scripts/lint.sh: exit 1 only for the two known findings of UnscaledResolveTests.swift (C3, C6);
+  no `raw tolerance literal`.
+python3 -I Scripts/spec-lint.py: exit 0; step.py --check-order: OK.

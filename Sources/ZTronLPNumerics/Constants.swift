@@ -1,0 +1,74 @@
+// The named constants of the ZTronLPNumerics target (specification v0.2 §13.14, DEF-14), in one
+// place, each with what it protects. The names the code uses (`IndexedVector.sparseDensity`,
+// `KernelThresholds.disagreementFraction`, …) read their values from here; their own comments say
+// how they are used. These are the ones DEF-14.4 and DEF-14.5 found; the group's review found
+// `sparseMultiplyThreshold` (100,000, public, at file scope in `Sparse.swift`) left out, and it is
+// still where it was. A `Protects:` line that the code's own comments do not state is marked as an
+// inference.
+//
+// `Scripts/lint.sh` allows a floating literal with a negative exponent (`1e-9`) in `Sources/` only
+// in a file named `Constants.swift`, in a file-scope `struct Tolerances` or `extension Tolerances`,
+// or as many times per file as `Scripts/tolerance-allowlist.txt` still lists. The allowlist only
+// shrinks: its write mode refuses to grow it.
+
+enum NumericsConstants {
+    // MARK: - Factorizations
+
+    /// `DenseCholesky.flopsPerCheck`: the work between two checks of
+    /// `interruptible(lowerTriangleOf:gate:)`, in flops (rule L1).
+    /// Protects: a dense factorization's response to a stop: at most about 8 ms on an M3.
+    static let flopsPerCheck = 1e9
+
+    /// `DenseCholesky.maxBlock`: the widest block of columns factored between two checks.
+    /// Protects: the time between two checks when a block of columns is cheap per flop.
+    static let maxBlock = 64
+
+    /// `SparseQRFactorization.probeTolerance`: the largest error accepted when fresh factors
+    /// solve the probe system; a relative error, near a condition number of 1e12.
+    /// Protects: the engine from working on factors of a singular matrix.
+    static let probeTolerance = 1e-4
+
+    // MARK: - Sparse vectors
+
+    /// `IndexedVector.sparseDensity`: the density below which the index list is kept; the
+    /// simplex also computes a pivot row densely above it (`SimplexEngine.computeRowProduct`).
+    /// Protects (an inference): sparse operations from paying for an index list on a vector
+    /// that is dense.
+    static let sparseDensity = 0.10
+
+    // MARK: - Metal candidate kernels
+
+    /// `KernelThresholds.reducedCostScanColumns`: the columns `reducedCostScan` needs, measured
+    /// as the smallest size where the kernel clears 1.5 times the CPU scan as a rule.
+    /// Protects: a solve from a GPU scan slower than the CPU's.
+    static let reducedCostScanColumns = 3_000_000
+
+    /// `KernelThresholds.reducedCostScanNonzeros`: the nonzeros `reducedCostScan` needs.
+    /// Protects: as `reducedCostScanColumns`.
+    static let reducedCostScanNonzeros = 6_000_000
+
+    /// `KernelThresholds.reducedCostCandidates`: the most candidate columns the scan returns,
+    /// a cap (`SimplexEngine+Primal.swift` passes it as the scan's `limit`).
+    /// Protects (an inference): the CPU from verifying and pricing more candidates than a
+    /// pricing step needs.
+    static let reducedCostCandidates = 64
+
+    /// `KernelThresholds.batchedActivityPoints`: the points a batch of `batchedActivity` needs.
+    /// Protects (an inference; unlike the scan's thresholds, no measurement is cited): a small
+    /// batch from a GPU call that costs more than it saves.
+    static let batchedActivityPoints = 64
+
+    /// `KernelThresholds.batchedActivityNonzeros`: the nonzeros of the matrix it needs.
+    /// Protects: as `batchedActivityPoints`, for a small matrix.
+    static let batchedActivityNonzeros = 100_000
+
+    /// `KernelThresholds.batchedActivityMaxBatch`: the largest batch one call evaluates.
+    /// Protects (an inference): the size of one call. Its memory is capped apart from this, by
+    /// the kernel's `scratchByteLimit`.
+    static let batchedActivityMaxBatch = 1_024
+
+    /// `KernelThresholds.disagreementFraction`: the share of its candidates on which
+    /// verification may disagree before a kernel disables itself for the solve.
+    /// Protects: a solve from a kernel whose answers its verification does not confirm.
+    static let disagreementFraction = 0.05
+}

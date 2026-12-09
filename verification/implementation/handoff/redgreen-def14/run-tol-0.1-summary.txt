@@ -1,0 +1,53 @@
+13:28:35 neos-585467 done
+13:29:03 supportcase35 done
+13:29:36 neos-3421095-cinca done
+13:30:33 bley_xs1 done
+13:31:06 neos-3135526-osun done
+13:31:59 control20-5-10-5 done
+13:32:04 ab67-40-100 done
+13:33:00 neos-3083784-nive done
+## Panel run `tol-0.1`
+
+| Instance | Class | Rows×cols | Reference | dual | bbdual | auto |
+|---|---|---|---|---|---|---|
+| `neos-585467` | stability | 2166×2116 | opt 399.374 | -1.99971e+06 ✓ bound 2.1s | — noSolution bound 220.028 30.0s | — noSolution bound 168.273 30.0s |
+| `supportcase35` | stability | 6334×12941 | best -448328 | -73812.9 ⏱ 30.0s | — noSolution 30.0s | — noSolution 30.0s |
+| `neos-3421095-cinca` | stability | 1218×896 | opt 4.42694e+07 | 3.65904e+07 ✓ bound 0.4s | — noSolution bound 3.65904e+07 30.0s | — noSolution bound 3.65904e+07 30.0s |
+| `bley_xs1` | stability | 3290×3243 | best 3.8559e+06 | — noSolution 30.0s | — noSolution 30.0s | — noSolution 30.0s |
+| `neos-3135526-osun` | stability | 1546×192 | inf  | — noSolution bound 0 30.0s | — noSolution bound 6 30.0s | — noSolution bound 6 30.0s |
+| `ab67-40-100` | stability | 12092×12812 | opt -1.11863e+10 | — noSolution 30.0s | — noSolution 30.0s | -1.08006e+09 ⏱ 30.0s |
+| `control20-5-10-5` | stability | 2430×1310 | opt 4.06206e+14 | -3.26605e+16 ✗ point 10.3s | — noSolution 30.0s | — numericalFailure 12.2s |
+| `neos-3083784-nive` | stability | 2836×4779 | opt 0 | 0 ✓ bound 0.9s | — noSolution bound 0 30.0s | — noSolution bound 0 30.0s |
+
+| Instance | Strategy | iterations/s | nodes/s | incumbents by source | peak RSS MB |
+|---|---|---|---|---|---|
+| `neos-585467` | dual | 738 |  |  | 40 |
+| `neos-585467` | bbdual |  | 1.4 |  | 93 |
+| `neos-585467` | auto |  | 1.5 |  | 100 |
+| `supportcase35` | dual | 377 |  |  | 46 |
+| `supportcase35` | bbdual |  | 0.0 |  | 43 |
+| `supportcase35` | auto |  | 0.0 |  | 45 |
+| `neos-3421095-cinca` | dual | 1487 |  |  | 41 |
+| `neos-3421095-cinca` | bbdual |  | 0.9 |  | 91 |
+| `neos-3421095-cinca` | auto |  | 1.2 |  | 93 |
+| `bley_xs1` | dual | 521 |  |  | 48 |
+| `bley_xs1` | bbdual |  | 0.0 |  | 47 |
+| `bley_xs1` | auto |  | 0.0 |  | 52 |
+| `neos-3135526-osun` | dual | 1061 |  |  | 23 |
+| `neos-3135526-osun` | bbdual |  | 7.3 |  | 37 |
+| `neos-3135526-osun` | auto |  | 6.8 |  | 34 |
+| `ab67-40-100` | dual | 110 |  |  | 62 |
+| `ab67-40-100` | bbdual |  | 0.0 |  | 58 |
+| `ab67-40-100` | auto |  | 0.0 | rounding 1 | 73 |
+| `control20-5-10-5` | dual | 655 |  |  | 40 |
+| `control20-5-10-5` | bbdual |  | 0.2 |  | 62 |
+| `control20-5-10-5` | auto |  | 0.0 |  | 42 |
+| `neos-3083784-nive` | dual | 496 |  |  | 19 |
+| `neos-3083784-nive` | bbdual |  | 3.1 |  | 44 |
+| `neos-3083784-nive` | auto |  | 3.7 |  | 44 |
+
+| Class | dual | bbdual | auto |
+|---|---|---|---|
+| stability | solved 0, bound 3, point 1, nothing 3, ✗ 1 | solved 0, bound 0, point 0, nothing 8, ✗ 0 | solved 0, bound 0, point 1, nothing 7, ✗ 0 |
+python3 -I Scripts/miplib/run-panel.py full --only-class stability  0.1    796.90s user 8.53s system 246% cpu 5:27.23 total
+exit 0

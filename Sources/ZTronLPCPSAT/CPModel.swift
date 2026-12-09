@@ -120,7 +120,7 @@ struct CPModel: Sendable {
     /// integer: four units in the last place are forgiven only while they are at most 1e-6,
     /// that is, while the scaled value is below 2³¹. It protects data such as `0.1 + 0.2`,
     /// which is one unit in the last place off 0.3; from there on a value must be exact.
-    static let coefficientNoiseCeiling = 1e-6
+    static let coefficientNoiseCeiling = CPSATConstants.coefficientNoiseCeiling
 
     /// The integer `k` that `value` stands for at `scale` (a power of 10), or `nil`.
     ///
@@ -165,14 +165,14 @@ struct CPModel: Sendable {
 
     /// 2⁵³. Below it a Double holds every integer exactly, and `Double(k) / scale` is the
     /// Double nearest to the decimal `k / scale`.
-    static let exactIntegerLimit = 9.007_199_254_740_992e15
+    static let exactIntegerLimit = CPSATConstants.exactIntegerLimit
 
     /// How far short of an integer a bound may fall and still be read as that integer: 1e-9,
     /// absolute, in the integer units of the row before its common divisor is removed (for a
     /// column bound, in the units of the column). It absorbs the noise of a computed bound
     /// such as 2.9999999999 and is a hundredth of `Tolerances.primalFeasibility`. It is never
     /// relative: an integer bound is never moved, whatever its magnitude.
-    static let boundSnap = 1e-9
+    static let boundSnap = CPSATConstants.boundSnap
 
     /// The integer right-hand side of `Σ aᵢxᵢ ≤ bound` once the coefficients were multiplied
     /// by `scale` (a power of 10) and divided by `divisor` > 0: the largest `T` with

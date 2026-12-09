@@ -9,7 +9,7 @@ enum IncumbentRule {
     /// |aᵢⱼ·xⱼ| for a row activity, |bound| for a column): 1e4 units in the last place. It keeps
     /// a feasible point with large values from being rejected for the rounding of A·x or of the
     /// LP solve behind it; at 2.2e-12 it stays below one unit of integer data up to 4.5e11.
-    static var roundoff: Double { 1e4 * Double.ulpOfOne }
+    static var roundoff: Double { BranchAndBoundConstants.roundoff }
 
     /// Whether `point` may become an incumbent of `lp`: every value finite, every integer
     /// column exactly integral, every column bound met within `feasibility` (absolute, plus

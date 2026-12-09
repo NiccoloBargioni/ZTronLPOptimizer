@@ -5,13 +5,21 @@
     python3 -I Scripts/miplib/run-panel.py full --label <name>
     python3 -I Scripts/miplib/run-panel.py --only gt2 --strategy bbdual --limit 15 --label smoke
     python3 -I Scripts/miplib/run-panel.py quick --dry-run
+    python3 -I Scripts/miplib/run-panel.py full --only-class stability --tolerance-scale 0.1 --label tol-0.1
 
 Arguments: `quick` or `full` (default `full`: the panel file), `--only NAME...` (instances of
 the panel), `--strategy SHORT...` (default: the panel's own list), `--limit SECONDS` (overrides
 every limit), `--label NAME` (records go to .corpora/miplib2017/panel/<label>.jsonl; a label
 matches [A-Za-z0-9._-]+), `--dry-run` (list the jobs, start nothing), `--parallel N` (runners
 at a time, at most 2), `--collection PATH` (the zip of instances, default the corpus's),
-`--summary-only` (print the summary of an existing label).
+`--summary-only` (print the summary of an existing label), `--only-class CLASS` (the instances
+of the panel in that class), `--tolerance-scale S` (the runner builds its engines with
+`Tolerances().scaled(by: S)`, through ZTRONLP_TOLERANCE_SCALE; S positive and finite; every
+record of the run carries `toleranceScale`, and the runner's own records say in
+`toleranceScaleApplied` whether the scale reached the engine, which the records this script
+writes itself (a timeout, a failed start or extraction) do not; without the option the
+variable is not passed on, whatever the environment has: DEF-14, the sensitivity run of
+§13.14).
 
 Each instance is extracted into its own new tempfile.mkdtemp() directory under one per-run
 parent `panel-<pid>-...` in the system temp directory, apart from the scripts, and removed
@@ -182,6 +190,11 @@ def plan(args):
         if unknown:
             sys.exit(f"not in the {which} panel: {', '.join(unknown)}")
         rows = [r for r in rows if r[0] in args.only]
+    if args.only_class:
+        classes = sorted({r[1] for r in read_panel(which)})
+        if args.only_class not in classes:
+            sys.exit(f"no class {args.only_class!r} in the {which} panel; it has: {', '.join(classes)}")
+        rows = [r for r in rows if r[1] == args.only_class]
     base = PANELS[which]["strategies"]
     if args.strategy:
         for s in args.strategy:
@@ -205,8 +218,14 @@ def main(argv=None):
     p.add_argument("--parallel", type=int, default=MAX_PARALLEL)
     p.add_argument("--collection", default=ZIP, metavar="PATH", help="the zip of <name>.mps.gz members")
     p.add_argument("--summary-only", action="store_true", help="print the summary of an existing label, run nothing")
+    p.add_argument("--only-class", metavar="CLASS", help="only the instances of the panel in this class")
+    p.add_argument("--tolerance-scale", type=float, metavar="S",
+                   help="engines built with Tolerances().scaled(by: S) (DEF-14)")
     args = p.parse_args(argv)
     check_label(args.label)
+    if args.tolerance_scale is not None and not (0 < args.tolerance_scale < float("inf")):
+        print(f"bad --tolerance-scale {args.tolerance_scale!r}: a positive, finite number", file=sys.stderr)
+        sys.exit(2)
     if args.summary_only:
         print(summary(os.path.join(PANEL_DIR, args.label + ".jsonl"), args.label))
         return 0
@@ -215,7 +234,8 @@ def main(argv=None):
     if args.dry_run:
         print(f"{args.panel} panel, label {args.label}: {len(jobs)} instances, "
               f"{sum(len(j[2]) for j in jobs)} runs, {THREADS} threads, {BUDGET_MB} MB, "
-              f"{args.parallel} at a time")
+              f"{args.parallel} at a time"
+              + ("" if args.tolerance_scale is None else f", tolerances x {args.tolerance_scale:g}"))
         for name, cls, strategies in jobs:
             for short, long_name, lim in strategies:
                 print(f"  {name:<24} {cls:<13} {short:<8} limit {lim:g} s  kill at {lim + KILL_GRACE:g} s")
@@ -246,8 +266,9 @@ def kill_all_live():
         kill_group(proc)
 
 
-def run_one(cmd, timeout, presolve=False):
-    """Start one runner in a session of its own; kill the group at `timeout` seconds. Returns
+def run_one(cmd, timeout, presolve=False, scale=None):
+    """Start one runner in a session of its own; kill the group at `timeout` seconds. With
+    `scale`, the runner gets ZTRONLP_TOLERANCE_SCALE=<scale>; without it, not at all. Returns
     (records printed, return code, seconds, whether the timeout killed it, stderr tail).
     Raises Aborted if the run was stopped, OSError if the runner cannot start."""
     if stopping():
@@ -255,9 +276,11 @@ def run_one(cmd, timeout, presolve=False):
     start = time.time()
     # The runner runs its presolve (a record `phase: "presolve"`) only with ZTRONLP_PANEL_PRESOLVE=1:
     # the script asks for it once per instance, from its first strategy.
-    env = {k: v for k, v in os.environ.items() if k != "ZTRONLP_PANEL_PRESOLVE"}
+    env = {k: v for k, v in os.environ.items() if k not in ("ZTRONLP_PANEL_PRESOLVE", "ZTRONLP_TOLERANCE_SCALE")}
     if presolve:
         env["ZTRONLP_PANEL_PRESOLVE"] = "1"
+    if scale is not None:
+        env["ZTRONLP_TOLERANCE_SCALE"] = repr(float(scale))
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             start_new_session=True, env=env)
     with LOCK:
@@ -311,7 +334,10 @@ def run_instance(name, cls, strategies, args, out_path, parent):
     """Extract one instance, run its strategies one after the other, remove the directory.
     A failure to extract or to start a runner is an `error` record per strategy (not run)."""
     def common(short, limit):
-        return {"label": args.label, "class": cls, "limit": limit, "short": short}
+        fields = {"label": args.label, "class": cls, "limit": limit, "short": short}
+        if args.tolerance_scale is not None:
+            fields["toleranceScale"] = args.tolerance_scale
+        return fields
 
     if stopping():
         raise Aborted("stopped before extraction")
@@ -330,7 +356,8 @@ def run_instance(name, cls, strategies, args, out_path, parent):
         for index, (short, long_name, limit) in enumerate(strategies):
             cmd = [RUNNER, mps, name, str(THREADS), f"{limit:g}", str(BUDGET_MB), long_name]
             try:
-                records, code, wall, timed_out, err = run_one(cmd, limit + KILL_GRACE, presolve=index == 0)
+                records, code, wall, timed_out, err = run_one(cmd, limit + KILL_GRACE, presolve=index == 0,
+                                                              scale=args.tolerance_scale)
             except OSError as e:
                 append(out_path, {"instance": name, "strategy": long_name,
                                   "error": f"could not start the runner: {e}", **common(short, limit)})

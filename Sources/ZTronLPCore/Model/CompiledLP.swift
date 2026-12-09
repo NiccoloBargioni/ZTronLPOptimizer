@@ -251,7 +251,7 @@ public struct CompiledLP: Sendable, Equatable {
     /// rounding as a violation: a row's activity, summed from its terms, can be off by a few
     /// units in the last place of their magnitudes, and an excess under the floor is not taken
     /// for a property of the point.
-    package static let roundingFloorUnits = 4.0
+    package static let roundingFloorUnits = CoreConstants.roundingFloorUnits
 
     /// The rounding floor of each row at `x` (specification v0.2 §4.3): four units in the last
     /// place of the sum of the magnitudes of the row's terms, `4·ulp(Σ_j |a_ij·x_j|)`.

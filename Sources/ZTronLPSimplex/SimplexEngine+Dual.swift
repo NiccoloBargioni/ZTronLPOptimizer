@@ -24,7 +24,7 @@ import ZTronLPNumerics
 
 extension SimplexEngine {
     /// The magnitude of the artificial bounds of dual phase 1, in the scaled problem.
-    static var artificialBound: Double { 1e6 }
+    static var artificialBound: Double { SimplexConstants.artificialBound }
 
     /// The half-width of the box a free column or logical gets in dual phase 1, in the scaled
     /// problem (specification v0.2 §4.5, §4.9). It protects the size of the values the
@@ -36,7 +36,7 @@ extension SimplexEngine {
     /// `phase_one_objective_zero_iff_dual_feasible` (cᵀx at a vertex placed by
     /// `installPhaseOneBounds` is 0 exactly when its reduced costs are dual feasible for the
     /// true bounds) assumes it.
-    static var phase1FreeBox: Double { 1000 }
+    static var phase1FreeBox: Double { SimplexConstants.phase1FreeBox }
 
     /// Dual phase 1's own iteration budget, as a multiple of m + n of the engine's problem,
     /// counted from the call (`runDualFromAnyStart`; a test's `faults.phaseOneIterationLimit`
@@ -71,15 +71,15 @@ extension SimplexEngine {
     /// phase 1 ends at 1,325; a limit of 1,000 ends phase 1 before the perturbation, one of
     /// 1,100 right after it, and one of 1,400 lets it end on its own
     /// (`demonstration_onIsraelTheStallPerturbationComesAfterPivot1100`).
-    static var phaseOneBudgetFactor: Int { 1 }
+    static var phaseOneBudgetFactor: Int { SimplexConstants.phaseOneBudgetFactor }
 
     /// The iterations without growth of its objective after which the dual method reads its
     /// run as stalled: the 1,000 of `Simplex.Perturbation.onStall`.
-    static var stallWindow: Int { 1_000 }
+    static var stallWindow: Int { SimplexConstants.stallWindow }
 
     /// The growth of the objective that counts as progress, relative to 1 + |objective|.
     /// Below it the dual steps are zero up to rounding: the pivots are dual degenerate.
-    static var stallProgress: Double { 1e-9 }
+    static var stallProgress: Double { SimplexConstants.stallProgress }
 
     /// The share of the nonbasic reduced costs of its start basis that are zero within the
     /// dual tolerance above which the dual method perturbs its costs before its first
@@ -88,7 +88,7 @@ extension SimplexEngine {
     /// is from the first one on, against waiting `stallWindow` iterations for the
     /// perturbation. "More than": a share of exactly 0.30 does not perturb
     /// (`verification/lean/StartPerturbation.lean`, `share_boundary_examples`).
-    static var startPerturbationShare: Double { 0.30 }
+    static var startPerturbationShare: Double { SimplexConstants.startPerturbationShare }
 
     // MARK: - Dual feasibility
 

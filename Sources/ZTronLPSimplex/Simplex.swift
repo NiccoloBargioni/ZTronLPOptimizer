@@ -111,7 +111,7 @@ public struct Simplex: SolverStrategy {
     }
 
     /// The row count up to which `.automatic` picks the dense LU basis.
-    public static let denseBasisLimit = 1_500
+    public static let denseBasisLimit = SimplexConstants.denseBasisLimit
 
     /// The factorization strategy this configuration uses for a problem with `m` rows.
     public func makeFactorization(rows m: Int) -> any BasisFactorization {

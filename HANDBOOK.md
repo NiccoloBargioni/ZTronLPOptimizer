@@ -648,3 +648,55 @@ CPSAT(lpPropagator: false)  40      40        40           2.09     3.48     3.4
 all engines: p99 6.07 ms, max 7.85 ms over 218 measured of 240 solves
 (latency: 138.195 s wall, peak memory so far 1299 MB)
 ```
+
+## Tolerance sensitivity of the stability class (§13.14, DEF-14)
+
+The stability class of the full panel (8 instances, `dual`, `bbdual`, `auto`, 30 s each),
+run with the feasibility tolerances (`primalFeasibility`, `dualFeasibility`, `harris`) at 0.1
+and at 10 times their defaults. In the run below `bbdual` got them for its node LPs only: the
+search's own feasibility test (the incumbent check and the rounding check) stayed at the default
+1e-7, although its records say `toleranceScaleApplied: true` (the review's finding F1). Since
+the repair of F1 the search reads the engine's tolerances. The run was not repeated, except for
+the `neos-3421095-cinca` `bbdual` row at 10, which ends the same way (`tol-10-f1`).
+
+```bash
+python3 -I Scripts/miplib/run-panel.py full --only-class stability --tolerance-scale 0.1 --label tol-0.1
+python3 -I Scripts/miplib/run-panel.py full --only-class stability --tolerance-scale 10 --label tol-10
+python3 -I Scripts/miplib/compare.py --same-answers tol-0.1 tol-10
+```
+
+Two answers differ when their statuses differ, when one has an objective and the other none,
+or when the objectives differ by more than 1e-6·max(1, |a|, |b|) (absolute below 1, and
+relative to the larger of the two above it). A status is compared up to its first `(`, so a
+stop reason (`feasible(stoppedBy: …)`) or a failure's message is not compared, and two `error`
+records count as the same whatever their errors. G6 and G12 want the list below empty. `auto` takes no tolerances: its two runs are the same configuration, and a
+difference there is run-to-run variation (a 30-second limit reached at a different point),
+not sensitivity.
+
+Run on 2026-12-09 (tree of DEF-14.7, release runner, 5.5 and 5.2 minutes):
+`compare.py --same-answers tol-0.1 tol-10` exits 1, **6 of 24 answers differ**, all six in the
+strategies the scale reaches; `auto` gives the same answer at both scales on all 8 instances.
+`optimal` from `dual` is the relaxation's (these models have integer columns) and counts as a
+bound. Records: `.corpora/miplib2017/panel/tol-0.1.jsonl`, `tol-10.jsonl`; the comparison is kept in
+`verification/implementation/handoff/redgreen-def14/def14.7-same-answers.txt`.
+
+| Instance | Strategy | At 0.1 | At 10 | Kind |
+|---|---|---|---|---|
+| `control20-5-10-5` | dual | `optimal`, −3.26605e16 in 10.3 s; ✗ because the point returned as optimal misses rows by 0.196 (the verdict allows 1e-5). As a relaxation value it contradicts nothing (the minimum is 4.06206e14) | `noSolution` at the limit, its point missing rows by 2.1e8 | differs with the scale; whatever the cause, an optimal claim on a point that misses its rows is a finding for the engine |
+| `neos-3421095-cinca` | dual | `optimal`, 36590350 (the relaxation; ✓ as a bound) in 0.4 s | `noSolution` at the limit, bound 2.27e7, its point missing rows by 96848 | differs with the scale (cause not shown) |
+| `neos-3421095-cinca` | bbdual | `noSolution` at the limit, bound 3.65904e7 | `numericalFailure` at the root in 0.3 s ("a node LP solution is integral … but its integral point violates the problem as given") | differs with the scale; not F1: with F1 repaired, at 10 it ends the same way at the root in 0.21 s (the rounded root point misses its rows by more than 1e-6) |
+| `supportcase35` | dual | `feasible` at the limit, −73812.9 | `optimal`, −76800 in 20.8 s | another pivot path, longer than 30 s at 0.1 |
+| `ab67-40-100` | dual | `noSolution` at the limit | `optimal`, −1.15527e10 in 19.8 s | another pivot path, longer than 30 s at 0.1 |
+| `ab67-40-100` | bbdual | `noSolution` at the limit | `feasible` at the limit, −1.21695e9, bound −1.15525e10 | the root LP unfinished at 0.1 (0 nodes); at 10, 4 nodes |
+
+The last three rows claim nothing false. At 0.1 the dual simplex does not run the same pivots
+more slowly: it takes a different and longer path. `supportcase35` had done 11,300 iterations
+when the limit came, at 377 a second, against 5,829 in all to the optimum at 10, at 280 a
+second; `ab67-40-100` had done 3,301 against 2,330. In `bbdual` on `ab67-40-100` the root LP
+had not finished at 0.1.
+
+The Kind column says what the records show, not what caused it. Without a run at the default
+tolerances no row is shown to come from the scale: that run, on this tree, is not measured, and
+it would say which of the six also differ from the default answer. The `control20-5-10-5` row is
+a finding for the engine whatever its cause; the `neos-3421095-cinca` `bbdual` row does not come
+from F1, since it is the same after F1's repair. None of the three first rows has a test yet.

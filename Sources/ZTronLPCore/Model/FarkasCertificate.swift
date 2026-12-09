@@ -57,7 +57,7 @@ extension CompiledLP {
     /// leaves multipliers that are zero in exact arithmetic at about 1e-15 of the largest. A
     /// multiplier above it is not rounding: the combination then relies on a bound the
     /// problem does not have, and proves nothing.
-    public static let farkasNegligible = 1e-9
+    public static let farkasNegligible = CoreConstants.farkasNegligible
 
     /// Reads `ray` (one multiplier per row of `matrix`) as a proof that no `x` satisfies
     /// `lower ≤ [x; matrix·x] ≤ upper`. `lower` and `upper` hold the bounds of the `n` columns

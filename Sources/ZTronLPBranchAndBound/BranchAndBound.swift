@@ -216,8 +216,8 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
         // Bound-only presolve: integer bounds rounded inward and singleton rows turned into
         // bounds, with every row and column kept so that node LPs, bases and bound changes
         // all live in the original column space (and the root analysis describes the
-        // problem as given).
-        let tolerances = Tolerances.default
+        // problem as given). The presolve and the search use the engine's tolerances.
+        let tolerances = engine.searchTolerances
         let pre = Presolve.run(problem, tolerances: tolerances, mode: .boundsOnly)
         var presolveInfeasible: String? = nil
         if case .infeasible(let reason) = pre.outcome { presolveInfeasible = reason }
@@ -422,7 +422,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
     /// conversion to binary and of its multiplication by the scale (one unit), and nothing
     /// more: the cutoff by a whole step is valid only when every objective value of an
     /// integer point lies on the lattice up to rounding.
-    static var costLatticeTolerance: Double { 8 * Double.ulpOfOne }
+    static var costLatticeTolerance: Double { BranchAndBoundConstants.costLatticeTolerance }
 
     /// The smallest amount by which the objective can improve when every column with a
     /// nonzero cost is integer and the costs share a common divisor; 0 otherwise.

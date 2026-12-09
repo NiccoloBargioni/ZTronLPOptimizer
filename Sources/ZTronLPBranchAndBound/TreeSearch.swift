@@ -81,9 +81,9 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
     let flip: Double
 
     /// Strong-branching probes are capped at 50 simplex iterations (§9.5).
-    static var probeIterationLimit: Int { 50 }
+    static var probeIterationLimit: Int { BranchAndBoundConstants.probeIterationLimit }
     /// At most this many unreliable candidates are strong-branched at one node.
-    static var maxProbedCandidates: Int { 8 }
+    static var maxProbedCandidates: Int { BranchAndBoundConstants.maxProbedCandidates }
 
     // MARK: - Cutoff
 

@@ -240,7 +240,7 @@ public struct IndexedVector: Sendable {
     public var isSparse: Bool
 
     /// The density below which the index list is kept.
-    public static let sparseDensity = 0.10
+    public static let sparseDensity = NumericsConstants.sparseDensity
 
     public init(count: Int) {
         values = [Double](repeating: 0, count: count)

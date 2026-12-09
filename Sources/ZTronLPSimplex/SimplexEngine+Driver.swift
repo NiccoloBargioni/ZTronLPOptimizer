@@ -555,7 +555,7 @@ extension SimplexEngine {
 
     /// The cap a clean-up had before specification v0.2 §4.6 took it off. It protects nothing
     /// now but the reader of a run's warnings: a clean-up past it is reported, not stopped.
-    static var longCleanUpIterations: Int { 500 }
+    static var longCleanUpIterations: Int { SimplexConstants.longCleanUpIterations }
 
     /// Warns when a clean-up took more than `longCleanUp(rows:)` iterations: once for that
     /// clean-up, when it has returned, with the count.
@@ -648,11 +648,11 @@ extension SimplexEngine {
 
     /// The feasibility tolerance the refinement pass aims for, on the scaled problem: three
     /// decades under the default tolerance.
-    static var refinedTolerance: Double { 1e-10 }
+    static var refinedTolerance: Double { SimplexConstants.refinedTolerance }
 
     /// How far above unit roundoff, relative to the size of the terms it is computed from, a
     /// violation must lie to count as a property of the vertex and not of its arithmetic.
-    static var refinementNoiseFactor: Double { 1e4 }
+    static var refinementNoiseFactor: Double { SimplexConstants.refinementNoiseFactor }
 
     /// The largest sum of magnitudes a basic value (per row: Σ|a_ij·x_j| and the logical) and
     /// a reduced cost (per nonbasic column: |c_j| + Σ|a_ij·y_i|) are computed from. Rounding
@@ -745,13 +745,13 @@ extension SimplexEngine {
 
     /// The most calls of `residualCorrection` on one answer: the passes of specification v0.2
     /// §4.3 (§4.9).
-    static var residualRefinementPasses: Int { 3 }
+    static var residualRefinementPasses: Int { SimplexConstants.residualRefinementPasses }
 
     /// The factor by which the residual must fall from one call of `residualCorrection` to the
     /// next for the loop to call it again: the "factor of 4" of specification v0.2 §4.3 (§4.9).
     /// It protects the loop from spending its calls on a residual that no longer falls, where
     /// what is left is rounding and a further correction moves the values by noise.
-    static var residualRefinementFall: Double { 4 }
+    static var residualRefinementFall: Double { SimplexConstants.residualRefinementFall }
 
     /// Refines the basic values of the answer `refine` is about to leave (specification v0.2
     /// §4.3): `residualCorrection` is called while the residual it returns falls by a factor
@@ -1314,7 +1314,7 @@ extension SimplexEngine {
     /// By how much the pivot tolerance is raised for the run that repeats an "unbounded" whose
     /// ray failed the check (specification v0.2 §4.1): a ratio test then passes over entries
     /// ten times larger, so the pivots that run takes rest on larger entries.
-    static var unverifiedRayPivotFactor: Double { 10 }
+    static var unverifiedRayPivotFactor: Double { SimplexConstants.unverifiedRayPivotFactor }
 
     /// What the run does with an "unbounded" whose ray fails the check on the problem as given
     /// (specification v0.2 §4.1): `method` once more from the basis the claim was made on,

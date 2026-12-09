@@ -52,7 +52,7 @@ public struct RowActivity: Sendable, Equatable {
     /// absolute accuracy far below the feasibility tolerance at which rows are tested, which
     /// larger terms would not leave to the small ones. And no sum of summed contributions can
     /// overflow, whatever the number of entries of a row.
-    public static let largestSummedContribution = 1e15
+    public static let largestSummedContribution = CoreConstants.largestSummedContribution
 
     /// The smallest magnitude of a contribution, in the units of the row's activity, that is
     /// certain to be held exactly; a product that is not zero and smaller than this adds
@@ -68,7 +68,7 @@ public struct RowActivity: Sendable, Equatable {
     /// the bound keeps one binade of margin, and the comparison is made on the rounded
     /// product.) Such magnitudes, about 4e-292, do not occur in a model that means anything;
     /// the rule exists so that the allowance is a bound without exception.
-    public static let smallestExactProduct = 0x1p-968
+    public static let smallestExactProduct = CoreConstants.smallestExactProduct
 
     /// The matrix whose rows are measured, column-major (`CompiledLP.a`).
     public let matrix: SparseCSC

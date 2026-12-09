@@ -926,13 +926,13 @@ extension IPMWorker {
     /// "did not converge" (`.notConverging`) rather than as stalled near a solution. It
     /// chooses the wording only: in both cases the simplex decides (`crossover: .lite`) or
     /// the result is a numerical failure (`.none`).
-    static var stallCeiling: Double { 1e-4 }
+    static var stallCeiling: Double { InteriorPointConstants.stallCeiling }
 
     /// The largest |x| or |y| of the scaled standard form the iteration is trusted with.
     /// Beyond it the run ends as `.notConverging`: a limit of the method, not evidence about
     /// the problem (a feasible, bounded model with a right-hand side, a cost or a finite
     /// bound of this size starts there).
-    static var magnitudeLimit: Double { 1e12 }
+    static var magnitudeLimit: Double { InteriorPointConstants.magnitudeLimit }
 }
 
 /// An internal failure that ends an interior-point solve with `.numericalFailure`.

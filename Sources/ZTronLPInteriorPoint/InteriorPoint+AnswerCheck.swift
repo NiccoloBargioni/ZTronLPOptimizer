@@ -134,5 +134,5 @@ extension IPMWorker {
     /// How many iterates in a row of events "the relative test passes, the strategy refuses"
     /// a run survives. An iteration takes up to 0.99 of the Newton step, so ten span twenty
     /// orders of magnitude in μ and in the residuals: what they do not reach, more would not.
-    static var acceptanceAttempts: Int { 10 }
+    static var acceptanceAttempts: Int { InteriorPointConstants.acceptanceAttempts }
 }

@@ -16,11 +16,11 @@ enum GomoryCuts {
     /// errors of the row by more than 100 and spreads the cut's coefficients as far, and a
     /// right-hand side that close to an integer is as likely an integer with noise on it,
     /// where there is nothing to cut off.
-    static let minFraction = 0.01
+    static let minFraction = BranchAndBoundConstants.minFraction
 
     /// §6.5: the largest such fraction. The same reason at the other end: the other half of
     /// the coefficients is divided by 1 − f₀ (`(1 − f) / (1 − f₀)` and `−a′ / (1 − f₀)`).
-    static let maxFraction = 0.99
+    static let maxFraction = BranchAndBoundConstants.maxFraction
 
     /// The two ends of the range are compared with this allowance. Not a tolerance of §6.5:
     /// it is what makes the range closed for values as they are stored. Neither end is a
@@ -34,7 +34,7 @@ enum GomoryCuts {
     /// (the fraction that comes back is the one the value has). It moves the purpose of the
     /// range by nothing: 1 / f₀ and 1 / (1 − f₀) stay below 100.0001 (they are at most
     /// 100 / (1 − 1e-7), up to the rounding of the two comparisons).
-    static let fractionSlack = 1e-9
+    static let fractionSlack = BranchAndBoundConstants.fractionSlack
 
     /// The fraction f₀ = value − ⌊value⌋ of the right-hand side of a row, or `nil` when no
     /// cut is to be derived from it: `value` is NaN or infinite, or f₀ lies outside
@@ -496,7 +496,7 @@ enum GomoryCuts {
     /// `−(0.5).nextDown` has the fraction 0.5 + 2⁻⁵⁴ and `gomoryFraction` gives 0.5. Everywhere
     /// else the fraction is exact. Not a tolerance: it is added to the error of the
     /// right-hand side, by which the cut is relaxed.
-    static let fractionRounding = 0x1p-54
+    static let fractionRounding = BranchAndBoundConstants.fractionRounding
 
     /// §6.5 steps 2 and 3 for one row of the tableau: the Gomory mixed-integer cut
     /// `Σ γ_j·t_j ≥ 1` in the shifted variables, or `nil` when the row gives none.

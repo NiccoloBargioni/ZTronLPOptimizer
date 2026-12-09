@@ -25,7 +25,7 @@ private struct NeumaierSum {
     /// itself a double, and a fused multiply-add gives it exactly. Below it that amount can
     /// fall between two doubles, and what is carried is the nearer one: off by half the
     /// smallest double at most.
-    static let exactProductFloor = 0x1p-968
+    static let exactProductFloor = CoreConstants.exactProductFloor
 
     mutating func add(_ x: Double) {
         let total = sum + x

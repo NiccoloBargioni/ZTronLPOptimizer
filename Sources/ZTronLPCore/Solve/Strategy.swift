@@ -31,6 +31,28 @@ public struct Tolerances: Sendable, Hashable {
     public init() {}
 
     public static let `default` = Tolerances()
+
+    /// These tolerances with the three that measure a point's feasibility multiplied by
+    /// `factor`: `primalFeasibility`, `dualFeasibility` and `harris`. The others stay as they
+    /// are: `pivot`, `dropZero`, `integrality`, the two gaps and `ipmResidual`. Rounding keeps
+    /// their order but not always strictly: from the defaults, a factor of 2.47e-317 or less
+    /// rounds both `harris` and `primalFeasibility` to 0, which the precondition allows.
+    ///
+    /// It is the knob of the sensitivity run of specification v0.2 §13.14 (DEF-14): the
+    /// panel's runner solves the stability class at 0.1 and at 10 times the tolerances, and
+    /// the answers must not change. An engine may still adjust what it is given: the simplex
+    /// lowers `pivot` to the smaller feasibility tolerance (`Tolerances.consistent`), so at a
+    /// factor of 0.1 its pivot tolerance falls with the other three.
+    ///
+    /// - Precondition: `factor` is positive and finite.
+    public func scaled(by factor: Double) -> Tolerances {
+        precondition(factor > 0 && factor.isFinite, "a tolerance scale must be positive and finite")
+        var result = self
+        result.primalFeasibility *= factor
+        result.dualFeasibility *= factor
+        result.harris *= factor
+        return result
+    }
 }
 
 /// How an engine scales the problem before solving it (§5.4).

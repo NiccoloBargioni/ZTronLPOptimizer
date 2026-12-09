@@ -21,7 +21,7 @@ public struct Violation: Sendable, Hashable {
 
     /// The absolute row violation above which a point the simplex accepts earns a warning
     /// (§4.3; `Simplex.roundingFloorWarning`).
-    public static let reportThreshold = 1e-6
+    public static let reportThreshold = CoreConstants.reportThreshold
 
     public init(bounds: Double, rows: Double) {
         self.bounds = bounds

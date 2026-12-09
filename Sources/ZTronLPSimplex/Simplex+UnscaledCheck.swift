@@ -103,7 +103,7 @@ extension Simplex {
     /// (`theLimitRefusesAnAnswerCloseToTheOptimum`: 100 tolerances, 1e-8 above it). The number
     /// is one decade; the answer the rule was written for, the scaled optimum of
     /// `supportcase35`, misses by 2.384 tolerances.
-    package static let nearMissFactor = 10.0
+    package static let nearMissFactor = SimplexConstants.nearMissFactor
 
     /// Whether `outcome`, an optimal answer, is near on `lp`, the problem before scaling: it
     /// violates nothing at `nearMissFactor` times the feasibility tolerances. The measure is

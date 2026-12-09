@@ -114,6 +114,17 @@ public protocol NodeLPStrategy: SolverStrategy {
 }
 
 extension NodeLPStrategy {
+    /// The tolerances the search judges its points with: the engine's own, so that the
+    /// incumbent test and the check of an integral node point accept what the node LPs accepted
+    /// (a `Simplex` built with `Tolerances().scaled(by: 10)` returns points that miss a row by up
+    /// to 1e-6; the closing review of DEF-14, finding F1). An engine of another type gives the
+    /// search no tolerances to read: it gets the defaults.
+    var searchTolerances: Tolerances {
+        if let simplex = self as? Simplex { return simplex.tolerances }
+        if let interiorPoint = self as? InteriorPoint { return interiorPoint.tolerances }
+        return .default
+    }
+
     public func probe(
         _ w: inout Worker, changes: [BoundChange], parent: State, iterationLimit: Int,
         gate: inout WorkGate

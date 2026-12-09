@@ -32,11 +32,11 @@ public struct Automatic: SolverStrategy {
     }
 
     /// The row count above which an LP goes to the interior point.
-    public static let interiorPointRows = 4_000
+    public static let interiorPointRows = OptimizerConstants.interiorPointRows
     /// The row count above which dense columns route an LP to the sparse-QR simplex.
-    public static let denseColumnRows = 10_000
+    public static let denseColumnRows = OptimizerConstants.denseColumnRows
     /// A column is dense when more than this fraction of the rows have an entry in it.
-    public static let denseColumnFraction = 0.3
+    public static let denseColumnFraction = OptimizerConstants.denseColumnFraction
 
     public init() {}
 

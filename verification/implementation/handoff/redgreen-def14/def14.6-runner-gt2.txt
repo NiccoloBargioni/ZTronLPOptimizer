@@ -1,0 +1,14 @@
+# DEF-14.6: the runner on gt2 (10 s, 2 threads), 2026-12-09T12:27:13Z
+## no scale
+{"bound":13460.233074411897,"instance":"gt2","integrality":0.17758484609313338,"iterations":40,"iterationsPerSecond":97620.500305064066,"objective":13460.233074411897,"peakRSSBytes":9453568,"phase1Iterations":0,"refactorizations":2,"seconds":0.00040975000000000001,"status":"optimal","strategy":"Simplex(.dual)","violationBounds":0,"violationRows":2.8421709430404007e-14,"wall":0.00055104101193137467,"warnings":1}
+{"bound":21166,"engine":"BranchAndBound<Simplex(.primal)>","incumbentsBySource":{"rounding":4},"instance":"gt2","integrality":0,"lpIterations":6922,"nodes":814,"nodesOpen":428,"nodesPerSecond":19460.00866615865,"objective":21166,"peakRSSBytes":12107776,"seconds":0.041829375000000002,"status":"optimal","strategy":"Automatic()","violationBounds":0,"violationRows":0,"wall":0.042011582991108298,"warnings":0}
+## ZTRONLP_TOLERANCE_SCALE=0.1
+{"bound":13460.233074411897,"instance":"gt2","integrality":0.17758484609313338,"iterations":37,"iterationsPerSecond":93868.842394213614,"objective":13460.233074411897,"peakRSSBytes":9437184,"phase1Iterations":0,"refactorizations":2,"seconds":0.00039416700000000001,"status":"optimal","strategy":"Simplex(.dual)","toleranceScale":0.10000000000000001,"toleranceScaleApplied":true,"violationBounds":1.1088954354083307e-30,"violationRows":2.8421709430404007e-14,"wall":0.00052241701632738113,"warnings":1}
+{"bound":21166,"incumbentsBySource":{"rounding":4},"instance":"gt2","integrality":0,"lpIterations":2565,"nodes":137,"nodesOpen":128,"nodesPerSecond":8115.993542749663,"objective":21166,"peakRSSBytes":10567680,"seconds":0.016880249999999999,"status":"optimal","strategy":"BranchAndBound(engine: Simplex(.dual))","toleranceScale":0.10000000000000001,"toleranceScaleApplied":true,"violationBounds":0,"violationRows":0,"wall":0.016983583016553894,"warnings":0}
+{"bound":21166,"engine":"BranchAndBound<Simplex(.primal)>","incumbentsBySource":{"rounding":1},"instance":"gt2","integrality":0,"lpIterations":4260,"nodes":269,"nodesOpen":264,"nodesPerSecond":11219.884204121478,"objective":21166,"peakRSSBytes":11272192,"seconds":0.023975291999999999,"status":"optimal","strategy":"Automatic()","toleranceScale":0.10000000000000001,"toleranceScaleApplied":false,"violationBounds":0,"violationRows":0,"wall":0.024112749990308657,"warnings":0}
+{"bound":13461,"instance":"gt2","integrality":0,"objective":87625,"peakRSSBytes":78561280,"seconds":10.000778167,"status":"feasible(stoppedBy: ZTronLPCore.StopReason.timeLimit)","strategy":"CPSAT()","toleranceScale":0.10000000000000001,"toleranceScaleApplied":false,"violationBounds":0,"violationRows":0,"wall":10.000918167002965,"warnings":0}
+## ZTRONLP_TOLERANCE_SCALE=-2 and =abc
+Runner: ZTRONLP_TOLERANCE_SCALE=-2 is not a positive, finite number
+exit 2
+Runner: ZTRONLP_TOLERANCE_SCALE=abc is not a positive, finite number
+exit 2

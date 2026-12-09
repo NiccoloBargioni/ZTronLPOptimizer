@@ -64,7 +64,7 @@ struct Tableau: Sendable {
     /// derivation gives none (CUT-05.6, for a `valueError`, of which this error is a part,
     /// that reaches `min(f₀, 1 − f₀)`). Stopping here changes no outcome. It saves the
     /// entries of a row that cannot give a cut, and it keeps what is not a number out.
-    static let hopelessRowError = 0.5
+    static let hopelessRowError = BranchAndBoundConstants.hopelessRowError
 
     /// The magnitude below which a product is not taken for exact on the word of its
     /// remainder: 2⁻⁹⁶⁸. The remainder `x·y − fl(x·y)` is a multiple of `ulp(x)·ulp(y)`, which
@@ -72,7 +72,7 @@ struct Tableau: Sendable {
     /// magnitude (the product is below `4·2^(e_x + e_y)` and the unit is `2^(e_x + e_y − 104)`);
     /// below that the remainder can round, to 0 as well, and a 0 would prove nothing. This is
     /// not a zero threshold: a product below it is kept, and only counts as rounded.
-    static let smallestCertifiedProduct = 0x1p-968
+    static let smallestCertifiedProduct = BranchAndBoundConstants.smallestCertifiedProduct
 
     /// The problem, unscaled.
     let lp: CompiledLP

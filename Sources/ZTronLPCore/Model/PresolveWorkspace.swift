@@ -183,7 +183,7 @@ struct PresolveWorkspace: Sendable {
     /// e_a + e_v ≥ −970 (|a·v| < 2^(e_a + e_v + 2), and the rounding of the product moves it
     /// by less than a factor 2). Below it `substitute` adds the least positive double to the
     /// remainder: FMA rounds the remainder by at most half of that.
-    static let exactRemainderFloor = 0x1p-968
+    static let exactRemainderFloor = CoreConstants.exactRemainderFloor
 
     /// Takes one entry of a column that leaves the problem with a value out of a row: the
     /// row `row` has the entry `coefficient`, the column is fixed at `value`, and the product

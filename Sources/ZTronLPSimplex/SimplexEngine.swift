@@ -522,7 +522,7 @@ public struct SimplexEngine: ~Copyable {
     /// down to this fraction of it. Without that second look a row that only a small entry can
     /// repair would be read as a proof of infeasibility, and a step that only a small entry
     /// blocks as unbounded. Such a pivot is followed by a refactorization.
-    static var fragilePivotFactor: Double { 1e-3 }
+    static var fragilePivotFactor: Double { SimplexConstants.fragilePivotFactor }
 
     /// How many such pivots one run may take before it gives up with a numerical failure.
     var fragilePivotLimit: Int { m + 50 }
@@ -535,13 +535,13 @@ public struct SimplexEngine: ~Copyable {
     /// this (`verification/lean/BoundShift.lean`,
     /// `one_shift_moves_a_bound_by_at_most_the_limit`). An excess beyond it is not absorbed;
     /// phase 1 repairs it.
-    static var shiftLimitFactor: Double { 100 }
+    static var shiftLimitFactor: Double { SimplexConstants.shiftLimitFactor }
 
     /// How many times one run of the primal method may return from phase 2 to phase 1,
     /// because a basic variable was found outside a bound by more than a shift absorbs,
     /// before it ends as a numerical failure. It protects the run from going back and forth
     /// between the phases without end.
-    static var phaseReturnLimit: Int { 100 }
+    static var phaseReturnLimit: Int { SimplexConstants.phaseReturnLimit }
 
     // MARK: - Linear algebra on the basis
 

@@ -1,0 +1,46 @@
+$ bash Scripts/lint-findings-selftest.sh   (after the repair of A1 and B1, 2026-12-09)
+lint-findings: STANDS  A2: a literal right after the closed-range operator ... is reported
+    > @unchecked Sendable occurrences (rule C3):
+    >   0 in total
+    > lint: all rules hold
+lint-findings: STANDS  A3: a literal in a string interpolation is reported
+    > @unchecked Sendable occurrences (rule C3):
+    >   0 in total
+    > lint: all rules hold
+lint-findings: STANDS  A4: a /* inside a string opens no comment: the literal on the next line is reported
+    > @unchecked Sendable occurrences (rule C3):
+    >   0 in total
+    > lint: all rules hold
+lint-findings: STANDS  A5-miss: a raw string ending in a backslash ends there: the literal after it is reported
+    > @unchecked Sendable occurrences (rule C3):
+    >   0 in total
+    > lint: all rules hold
+lint-findings: STANDS  A5-false-hit: a literal inside a raw string is text, not code
+    > @unchecked Sendable occurrences (rule C3):
+    >   0 in total
+    > lint: raw tolerance literal 1e-9 in Sources/X/V.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+    >   Sources/X/V.swift:1
+lint-findings: STANDS  A6: a literal inside a nested block comment is not code
+    > @unchecked Sendable occurrences (rule C3):
+    >   0 in total
+    > lint: raw tolerance literal 1e-9 in Sources/X/V.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+    >   Sources/X/V.swift:1
+lint-findings: STANDS  A7: an identifier with a non-ASCII letter (π1e) minus 9 is no literal
+    > @unchecked Sendable occurrences (rule C3):
+    >   0 in total
+    > lint: raw tolerance literal 1e-9 in Sources/X/V.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+    >   Sources/X/V.swift:1
+lint-findings: STANDS  B2: a pair listed twice on the allowlist does not let more literals through than its first line
+    > @unchecked Sendable occurrences (rule C3):
+    >   0 in total
+    > lint: note: fewer tolerance literals than Scripts/tolerance-allowlist.txt allows; write it again with Scripts/lint.sh --write-tolerance-allowlist:
+    >   Sources/X/V.swift 1e-9: 4 in the code, 99 allowed
+    > lint: all rules hold
+lint-findings: STANDS  B3: in a file whose path holds a tab, a literal the allowlist does not name is not allowed
+    > write mode exit 0; lint exit 0:
+    > @unchecked Sendable occurrences (rule C3):
+    >   0 in total
+    > lint: all rules hold
+lint-findings: 9 findings stand, 2 cases hold
+lint-findings: FAILED, standing: A2 A3 A4 A5-miss A5-false-hit A6 A7 B2 B3
+exit 1

@@ -1,0 +1,26 @@
+Check that the F1 tests pass under one sensible repair (run 2026-12-09 14:08 CET, in a scratch package, never in the checkout):
+a copy of Sources/{ZTronLPCore,CLAPACKShim,ZTronLPNumerics,ZTronLPSimplex,ZTronLPInteriorPoint,ZTronLPBranchAndBound},
+the test file ScaledSearchToleranceFindingTests.swift and denseMIP (from BranchAndBoundTests.swift), with this one change to BranchAndBound.swift:
+
+--- Sources/ZTronLPBranchAndBound/BranchAndBound.swift	2026-12-09 13:20:40
++++ scratch/Sources/ZTronLPBranchAndBound/BranchAndBound.swift	2026-12-09 14:07:50
+@@ -217,7 +217,8 @@
+         // bounds, with every row and column kept so that node LPs, bases and bound changes
+         // all live in the original column space (and the root analysis describes the
+         // problem as given).
+-        let tolerances = Tolerances.default
++        // Scratch repair of F1 (review of DEF-14): the search judges with its engine's tolerances.
++        let tolerances = (engine as? Simplex)?.tolerances ?? Tolerances.default
+         let pre = Presolve.run(problem, tolerances: tolerances, mode: .boundsOnly)
+         var presolveInfeasible: String? = nil
+         if case .infeasible(let reason) = pre.outcome { presolveInfeasible = reason }
+
+$ swift build --build-tests && swift test --skip-build --filter ScaledSearchTolerance
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test aSearchOverAScaledEngineJudgesItsPointsAtTheEnginesTolerance(method:) with 2 test cases passed after 0.008 seconds.
+✔ Suite ScaledSearchToleranceFindingTests passed after 0.008 seconds.
+✔ Test aSearchOverAnUnscaledEngineStillRefusesAPointMissingARowBeyondTheDefault(method:) with 2 test cases passed after 0.009 seconds.
+✔ Suite ScaledSearchToleranceTests passed after 0.009 seconds.
+✔ Test run with 2 tests in 2 suites passed after 0.009 seconds.
+test exit 0

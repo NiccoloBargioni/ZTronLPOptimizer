@@ -16,6 +16,14 @@ in this repository; nothing depends on the session that wrote it.
   under `refs/steps/<id>`.
 - (2026-12-09: 153 steps done; the run of that day, STB-04.8 to STB-08.4, has its own section
   below, "The run of 2026-12-09": **read it first**.)
+- (2026-12-09, afternoon: group DEF-14, the constant registry, the literal lint and the
+  sensitivity run, done at the owner's word "From specification, run DEF-14 and review at the
+  end": 160 steps done. What later steps must do is in `NOTES.md`, "The constant registry, the
+  literal lint, the sensitivity run"; the open question in §13.17 item 23; the sensitivity
+  run's six differences in HANDBOOK; the group review in `handoff/review-def14/report.md`: 26 findings, 17 settled (sentences corrected, test gaps closed, A1, B1 and F1 repaired at the
+  owner's word), 9 open, each with a test that fails on purpose: A2 to A7, B2 and B3 in
+  `Scripts/lint-findings-selftest.sh`, the runner's unknown-strategy record in
+  `Scripts/miplib/runner-findings-selftest.sh`; their repair is the owner's call.)
 - `python3 -I Scripts/step.py status`: 109 steps done of 952. The spec passes its lint
   (`python3 -I Scripts/spec-lint.py SPECIFICATION-v0.2.md; echo "exit $?"` → 160 groups,
   13 gates, 952 steps, exit 0).

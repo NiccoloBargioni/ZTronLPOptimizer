@@ -325,7 +325,7 @@ struct CPWorker: ~Copyable {
     var relaxation = RelaxationState()
     var relaxationEngine: SimplexEngine? = nil
 
-    static let minimizeDepth = 16
+    static let minimizeDepth = CPSATConstants.minimizeDepth
 
     init(model: CPModel, options: WorkerOptions) {
         self.model = model
@@ -654,7 +654,7 @@ struct CPWorker: ~Copyable {
     /// control back: the distance between two looks at the gate and at the memory allowance
     /// while a propagation is running (rules L3 and L7). The same count as the loop's
     /// checkpoint.
-    static let propagationStride = 10_000
+    static let propagationStride = CPSATConstants.propagationStride
 
     /// Runs both propagators to a fixed point, or until this call has handled `stride` bound
     /// changes. Returns the conflict, if there is one. After `nil`, `propagationPaused` says

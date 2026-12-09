@@ -1,0 +1,88 @@
+$ swift build --build-tests && swift test --skip-build --filter ZTronLPBranchAndBoundTests.ScaledSearchTolerance   (run 2026-12-09 14:02 CET, on the checkout; ScaledSearchToleranceFindingTests red on purpose, ScaledSearchToleranceTests green)
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✘ Test aSearchOverAScaledEngineJudgesItsPointsAtTheEnginesTolerance(method:) recorded an issue with 1 argument method → .primal at ScaledSearchToleranceFindingTests.swift:43:9: Expectation failed: analysis.status == .optimal
+↳ .primal: .numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x1 in [1.0, 1.0]")
+↳ analysis.status == .optimal → false
+↳   analysis.status → .numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x1 in [1.0, 1.0]")
+↳     numericalFailure → "a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x1 in [1.0, 1.0]"
+✘ Test aSearchOverAScaledEngineJudgesItsPointsAtTheEnginesTolerance(method:) recorded an issue with 1 argument method → .dual at ScaledSearchToleranceFindingTests.swift:43:9: Expectation failed: analysis.status == .optimal
+↳ .dual: .numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x1 in [1.0, 1.0]")
+↳ analysis.status == .optimal → false
+↳   analysis.status → .numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x1 in [1.0, 1.0]")
+↳     numericalFailure → "a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x1 in [1.0, 1.0]"
+✘ Test aSearchOverAScaledEngineJudgesItsPointsAtTheEnginesTolerance(method:) recorded an issue with 1 argument method → .primal at ScaledSearchToleranceFindingTests.swift:44:29: Expectation failed: analysis.objectiveValue
+↳ .primal: no incumbent, .numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x1 in [1.0, 1.0]")
+↳ analysis.objectiveValue → nil
+↳   analysis → BranchAndBoundAnalysis<SimplexAnalysis>(base: ZTronLPCore.SolveRecord(status: ZTronLPCore.SolveStatus.numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x1 in [1.0, 1.0]"), objectiveValue: nil, bound: Optional(-0.9999995), primal: nil, dual: nil, reducedCosts: nil, seconds: 0.002468291, warnings: [], violation: nil), root: ZTronLPSimplex.SimplexAnalysis(base: ZTronLPCore.SolveRecord(status: ZTronLPCore.SolveStatus.optimal, objectiveValue: Optional(-0.9999995), bound: Optional(-0.9999995), primal: Optional([0.9999995, 0.0]), dual: Optional([-1.0]), reducedCosts: Optional([0.0, 1.0, -1.0]), seconds: 0.000614625, warnings: [], violation: nil), method: ZTronLPSimplex.Simplex.Method.primal, basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper], basic: [0]), iterations: 1, phase1Iterations: 0, refactorizations: 2, degeneracy: 1.0, primalRay: nil, dualRay: nil), gap: nil, nodesProcessed: 1, nodesOpen: 2, lpIterations: 2, incumbents: 0, incumbentHistory: [], cuts: ZTronLPBranchAndBound.CutSummary(rounds: 0, separated: [:], applied: [:], kept: 0, rootBoundBefore: nil, rootBoundAfter: nil, lpIterations: 0, seconds: 0.0))
+↳     base → SolveRecord(status: ZTronLPCore.SolveStatus.numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x1 in [1.0, 1.0]"), objectiveValue: nil, bound: Optional(-0.9999995), primal: nil, dual: nil, reducedCosts: nil, seconds: 0.002468291, warnings: [], violation: nil)
+↳       status → .numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x1 in [1.0, 1.0]")
+↳         numericalFailure → "a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x1 in [1.0, 1.0]"
+↳       objectiveValue → nil
+↳       bound → -0.9999995
+↳         some → -0.9999995
+↳       primal → nil
+↳       dual → nil
+↳       reducedCosts → nil
+↳       seconds → 0.002468291
+↳       warnings → []
+↳       violation → nil
+↳     root → SimplexAnalysis(base: ZTronLPCore.SolveRecord(status: ZTronLPCore.SolveStatus.optimal, objectiveValue: Optional(-0.9999995), bound: Optional(-0.9999995), primal: Optional([0.9999995, 0.0]), dual: Optional([-1.0]), reducedCosts: Optional([0.0, 1.0, -1.0]), seconds: 0.000614625, warnings: [], violation: nil), method: ZTronLPSimplex.Simplex.Method.primal, basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper], basic: [0]), iterations: 1, phase1Iterations: 0, refactorizations: 2, degeneracy: 1.0, primalRay: nil, dualRay: nil)
+↳       base → SolveRecord(status: ZTronLPCore.SolveStatus.optimal, objectiveValue: Optional(-0.9999995), bound: Optional(-0.9999995), primal: Optional([0.9999995, 0.0]), dual: Optional([-1.0]), reducedCosts: Optional([0.0, 1.0, -1.0]), seconds: 0.000614625, warnings: [], violation: nil)
+↳         status → .optimal
+↳         objectiveValue → -0.9999995
+↳           some → -0.9999995
+↳         bound → -0.9999995
+↳           some → -0.9999995
+↳         primal → [0.9999995, 0.0]
+↳           some → [0.9999995, 0.0]
+↳         dual → [-1.0]
+↳           some → [-1.0]
+↳         reducedCosts → [0.0, 1.0, -1.0]
+↳           some → [0.0, 1.0, -1.0]
+↳         seconds → 0.000614625
+↳         warnings → []
+↳         violation → nil
+↳       method → .primal
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper], basic: [0])
+↳         status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper]
+↳         basic → [0]
+↳       iterations → 1
+↳       phase1Iterations → 0
+↳       refactorizations → 2
+↳       degeneracy → 1.0
+↳       primalRay → nil
+↳       dualRay → nil
+↳     gap → nil
+↳     nodesProcessed → 1
+↳     nodesOpen → 2
+↳     lpIterations → 2
+↳     incumbents → 0
+↳     incumbentHistory → []
+↳     cuts → CutSummary(rounds: 0, separated: [:], applied: [:], kept: 0, rootBoundBefore: nil, rootBoundAfter: nil, lpIterations: 0, seconds: 0.0)
+↳       rounds → 0
+↳       separated → [:]
+↳       applied → [:]
+↳       kept → 0
+↳       rootBoundBefore → nil
+↳       rootBoundAfter → nil
+↳       lpIterations → 0
+↳       seconds → 0.0
+↳   objectiveValue → nil
+✘ Test aSearchOverAScaledEngineJudgesItsPointsAtTheEnginesTolerance(method:) with 2 test cases failed after 0.016 seconds with 4 issues.
+↳ /// F1. An engine built with `Tolerances().scaled(by: 10)` accepts a point that misses a row
+↳ /// by up to 1e-6. What should hold: the search of a `BranchAndBound` over that engine judges
+↳ /// its incumbents and its integral node points with that same tolerance, so the point
+↳ /// x = 1, y = 0, which misses the row by 5e-7, is a feasible integer point of the search, and
+↳ /// the best one (objective −1). Today the search judges it at 1e-7: it refuses the rounded
+↳ /// root point, branches, and either ends in `numericalFailure` (the child x ≥ 1 answers the
+↳ /// integral point x = 1, which it refuses again, with nothing left to branch on) or settles
+↳ /// for x = 0.
+✘ Suite ScaledSearchToleranceFindingTests failed after 0.017 seconds with 4 issues.
+↳ // This suite fails on purpose until F1 is repaired.
+✔ Test aSearchOverAnUnscaledEngineStillRefusesAPointMissingARowBeyondTheDefault(method:) with 2 test cases passed after 0.017 seconds.
+✔ Suite ScaledSearchToleranceTests passed after 0.022 seconds.
+✘ Test run with 2 tests in 2 suites failed after 0.023 seconds with 4 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)
+exit 1

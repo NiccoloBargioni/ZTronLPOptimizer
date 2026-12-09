@@ -2,6 +2,9 @@
 // the same limits, printing one JSON line per strategy as soon as it ends (so a crash or a kill
 // keeps what finished). Built twice, against the current tree and against HEAD 3130157.
 //   Runner <file.mps> <instance> <threads> <timeLimit s> <memoryBudget MB> <strategy>...
+// With ZTRONLP_TOLERANCE_SCALE=<s> in the environment (DEF-14.6), the engines that take
+// tolerances are built with `Tolerances().scaled(by: s)`, and every strategy's record carries
+// `toleranceScale` and whether the scale reached its engine (`toleranceScaleApplied`).
 import Foundation
 import ZTronLPOptimizer
 
@@ -11,6 +14,24 @@ func emit(_ fields: [String: Any]) {
     let data = try! JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
     FileHandle.standardOutput.write(data)
     FileHandle.standardOutput.write("\n".data(using: .utf8)!)
+}
+
+/// The strategy a name stands for, built with `tolerances` where its initializer takes them; the
+/// second value says whether it did. `CPSAT()` and `Automatic()` take no tolerances: with a
+/// scale they run as without one, and their records say so.
+func strategy(_ name: String, tolerances: Tolerances?) -> (any SolverStrategy, scaled: Bool)? {
+    if let t = tolerances {
+        switch name {
+        case "Simplex(.primal)": return (Simplex(.primal, tolerances: t), true)
+        case "Simplex(.dual)": return (Simplex(.dual, tolerances: t), true)
+        case "InteriorPoint()": return (InteriorPoint(tolerances: t), true)
+        case "BranchAndBound()": return (BranchAndBound(engine: Simplex(.primal, tolerances: t)), true)
+        case "BranchAndBound(engine: Simplex(.dual))": return (BranchAndBound(engine: Simplex(.dual, tolerances: t)), true)
+        default: break
+        }
+    }
+    guard let s = strategy(name) else { return nil }
+    return (s, false)
 }
 
 func strategy(_ name: String) -> (any SolverStrategy)? {
@@ -82,6 +103,19 @@ let path = args[1], instance = args[2]
 let threads = Int(args[3])!, limit = Double(args[4])!, budgetMB = Int(args[5])!
 let names = Array(args.dropFirst(6))
 
+/// The scale of ZTRONLP_TOLERANCE_SCALE, nil when it is not set. A value that is not a positive,
+/// finite number stops the runner before it reads the file (exit 2), so no record claims a scale
+/// that was not used.
+let toleranceScale: Double? = {
+    guard let raw = ProcessInfo.processInfo.environment["ZTRONLP_TOLERANCE_SCALE"] else { return nil }
+    guard let s = Double(raw), s > 0, s.isFinite else {
+        FileHandle.standardError.write("Runner: ZTRONLP_TOLERANCE_SCALE=\(raw) is not a positive, finite number\n".data(using: .utf8)!)
+        exit(2)
+    }
+    return s
+}()
+let tolerances = toleranceScale.map { Tolerances().scaled(by: $0) }
+
 let readStart = now()
 let lp: CompiledLP
 do {
@@ -101,9 +135,17 @@ context.threads = threads
 context.memoryBudgetBytes = budgetMB * 1_048_576
 
 for name in names {
-    guard let s = strategy(name) else {
+    guard let built = strategy(name, tolerances: tolerances) else {
         emit(["instance": instance, "strategy": name, "error": "unknown strategy"])
         continue
+    }
+    let s = built.0, scaled = built.scaled
+    func withScale(_ fields: [String: Any]) -> [String: Any] {
+        guard let toleranceScale else { return fields }
+        var fields = fields
+        fields["toleranceScale"] = toleranceScale
+        fields["toleranceScaleApplied"] = scaled
+        return fields
     }
     let start = now()
     do {
@@ -124,9 +166,9 @@ for name in names {
         }
         addCounters(&fields, analysis: a, seconds: a.seconds)
         fields["peakRSSBytes"] = peakRSSBytes()
-        emit(fields)
+        emit(withScale(fields))
     } catch {
-        emit(["instance": instance, "strategy": name, "error": "\(error)", "wall": now() - start])
+        emit(withScale(["instance": instance, "strategy": name, "error": "\(error)", "wall": now() - start]))
     }
 }
 
