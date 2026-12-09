@@ -1,0 +1,12 @@
+# Red round of the fix pass of the closing review of group STB-03, before any source change (Tue Dec  8 02:53:44 CET 2026)
+# (second run: the first, group-review-red-run-first.txt, had two mistakes in test scripts: the down side of OptimalAnswerFindingTests' engine, and too few checks in withNothingRefusedTheBoundIsTheSmallestPart)
+# swift test --filter 'ZTronLPBranchAndBoundTests\.(GroupReview|AcceptedBound|ObjectiveStepBound|NodeBoundFinding|PlungingFinding|ProbePseudocost|RefusalWarning|OptimalAnswer|BoundThroughTheLayers|PartsAccounting)'
+# extract for finding 6 (test gaps: green on the code as it stands; the mutants show them) from group-review-red-run.txt
+◇ Test aMaximizingModelWithAConstantReportsItsBoundInItsOwnSense() started.
+◇ Test aConstantReachesTheIncumbentAndTheBoundAlike() started.
+◇ Test anObjectiveAboveTheMinimumReachesNoBound() started.
+✔ Test aMaximizingModelWithAConstantReportsItsBoundInItsOwnSense() passed after 0.004 seconds.
+✔ Test aConstantReachesTheIncumbentAndTheBoundAlike() passed after 0.005 seconds.
+✔ Test anObjectiveAboveTheMinimumReachesNoBound() passed after 0.005 seconds.
+✘ Test run with 61 tests in 16 suites failed after 1.722 seconds with 20 issues.
+# end of run Tue Dec  8 02:53:52 CET 2026

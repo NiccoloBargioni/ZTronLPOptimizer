@@ -1,0 +1,93 @@
+# STB-02.1, green run (2026-12-06): UnscaledResolveTests on Simplex.resolved as built, the table of §4.2. The four tests of the red run are unchanged;
+# whatIsKeptIsTheScaledAnswerHoweverFarFromTheOptimum was added after it (a demonstration for STB-02.3, from the SCRATCH measurements of the red run).
+# swift test --filter UnscaledResolveTests
+Building for debugging...
+[Computing dependencies]
+[Pre-planning 1 / 1231]
+[Planning deferred tasks]
+[1 / 1]
+[18 / 71] ZTronLPSimplex
+[21 / 74] ZTronLPSimplex
+[34 / 89] ZTronLPSimplexTests-product
+[38 / 95] ZTronLPCPSAT
+[40 / 95] ZTronLPInteriorPoint
+[48 / 102] ZTronLPBranchAndBound
+[48 / 102] ZTronLPCPSAT
+[58 / 116] ZTronLPInteriorPoint-product
+[60 / 116] ZTronLPInteriorPointTests-product
+[70 / 141] ZTronLPSimplexTests-product
+[73 / 143] ZTronLPSimplexTests-product
+[74 / 143] ZTronLPOptimizer
+[78 / 143] ZTronLPSimplexTests-product
+[78 / 143] ZTronLPOptimizer
+[80 / 151] ZTronLPSimplexTests-product
+[87 / 151] ZTronLPBenchmarks-product
+[90 / 153] ZTronLPInteriorPointTests-product
+[94 / 153] ZTronLPInteriorPointTests-product
+[96 / 153] ZTronLPInteriorPointTests-product
+[101 / 153] ZTronLPCPSAT-product
+[103 / 153] ZTronLPCPSATTests-product
+[105 / 150] ZTronLPBranchAndBoundTests-product
+[108 / 159] ZTronLPTestSupportTests-product
+[113 / 159] ZTronLPCPSATTests-product
+[114 / 168] ZTronLPBranchAndBoundTests-product
+[115 / 168] ZTronLPInteriorPointTests-product
+[117 / 168] ZTronLPTestSupportTests-product
+[119 / 168] ZTronLPTestSupportTests-product
+[120 / 168] ZTronLPTestSupportTests-product
+[122 / 170] ZTronLPInteriorPointTests-product
+[129 / 173] ZTronLPCPSATTests-product
+[131 / 174] ZTronLPBranchAndBoundTests-product
+[135 / 174] ZTronLPBranchAndBoundTests-product
+[142 / 169] ZTronLPIntegrationTests-product
+[142 / 169] ZTronLPOptimizerTests-product
+[146 / 188] ZTronLPIntegrationTests-product
+[146 / 188] ZTronLPSimplexTests-product
+[149 / 190] ZTronLPOptimizerTests-product
+[154 / 190] ZTronLPOptimizerTests-product
+[157 / 192] ZTronLPLivenessTests-product
+[162 / 194] ZTronLPIntegrationTests-product
+[166 / 194] ZTronLPLivenessTests-product
+[168 / 194] ZTronLPInteriorPointTests-product
+[172 / 194] ZTronLPIntegrationTests-product
+[173 / 194] ZTronLPIntegrationTests-product
+[180 / 196] ZTronLPBranchAndBoundTests-product
+[184 / 197]
+[185 / 197] ZTronLPTestSupportTests-product
+[189 / 199] ZTronLPIntegrationTests-product
+[190 / 200] ZTronLPLivenessTests-product
+[194 / 200] ZTronLPLivenessTests-product
+[197 / 201] ZTronLPIntegrationTests-product
+[198 / 204] ZTronLPBranchAndBoundTests-product
+[200 / 204] ZTronLPBranchAndBoundTests-product
+Build complete! (16,00 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnscaledResolveTests started.
+◇ Test theInputsAreNotMixed() started.
+◇ Test theTableOfOutcomes(_:) started.
+◇ Test whatIsKeptIsTheScaledAnswerHoweverFarFromTheOptimum(_:) started.
+◇ Test theViolationNamedIsTheOneOfTheAnswerReturned() started.
+◇ Test eachRowReadsOnlyWhatBelongsToIt() started.
+◇ Test case passing 1 argument line → optimal with a violation to theTableOfOutcomes(_:) started.
+◇ Test case passing 1 argument line → deadline to theTableOfOutcomes(_:) started.
+◇ Test case passing 1 argument line → clean optimal to theTableOfOutcomes(_:) started.
+◇ Test case passing 1 argument line → iteration limit to theTableOfOutcomes(_:) started.
+◇ Test case passing 1 argument method → .primal to whatIsKeptIsTheScaledAnswerHoweverFarFromTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to whatIsKeptIsTheScaledAnswerHoweverFarFromTheOptimum(_:) started.
+◇ Test case passing 1 argument line → cutoff to theTableOfOutcomes(_:) started.
+◇ Test case passing 1 argument line → cancelled to theTableOfOutcomes(_:) started.
+◇ Test case passing 1 argument line → numerical failure to theTableOfOutcomes(_:) started.
+◇ Test case passing 1 argument line → certified unbounded to theTableOfOutcomes(_:) started.
+◇ Test case passing 1 argument line → uncertified infeasible to theTableOfOutcomes(_:) started.
+◇ Test case passing 1 argument line → uncertified unbounded to theTableOfOutcomes(_:) started.
+✔ Test theInputsAreNotMixed() passed after 0.001 seconds.
+◇ Test case passing 1 argument line → certified infeasible to theTableOfOutcomes(_:) started.
+✔ Test eachRowReadsOnlyWhatBelongsToIt() passed after 0.001 seconds.
+✔ Test theViolationNamedIsTheOneOfTheAnswerReturned() passed after 0.001 seconds.
+✔ Test theTableOfOutcomes(_:) with 11 test cases passed after 0.001 seconds.
+✔ Test whatIsKeptIsTheScaledAnswerHoweverFarFromTheOptimum(_:) with 2 test cases passed after 0.001 seconds.
+✔ Suite UnscaledResolveTests passed after 0.001 seconds.
+✔ Test run with 5 tests in 1 suite passed after 0.001 seconds.
+exit 0

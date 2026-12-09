@@ -1,0 +1,97 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 2] ZTronLPCore
+[3 / 35] ZTronLPBranchAndBound
+[6 / 40]
+[8 / 40] ZTronLPBranchAndBound
+[11 / 16] ZTronLPBenchmarks-product
+[12 / 17] ZTronLPBenchmarks-product
+[13 / 18] ZTronLPCoreTests-product
+[18 / 22] ZTronLPCoreTests-product
+Build complete! (3,42 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite DualBoundTests started.
+◇ Test weakDualityHolds() started.
+◇ Test integralityIsNotRead() started.
+◇ Test theSumsCarryWhatTheirAdditionsRoundAway() started.
+◇ Test aZeroMultiplierNeedsNoBound() started.
+◇ Test theBoundIsRoundedOnceInItsLastPlace() started.
+◇ Test aSumThatIsNotFiniteIsNoBound() started.
+◇ Test aPositionStoredTwiceCountsTwice() started.
+◇ Test onWholeNumbersTheBoundIsTheFormula() started.
+◇ Test aRoundedProductInATermDoesNotMoveTheBound() started.
+◇ Test aRoundedProductInAReducedCostDoesNotMoveTheBound() started.
+◇ Test theNumbersOfTheRoundingTestsAreTheOnesOfTheProofs() started.
+◇ Test aMaximizationIsBoundedInItsMinimizationForm() started.
+◇ Test aNeededBoundThatIsMissingGivesNoBound() started.
+◇ Test theBoundOfASmallProblem() started.
+◇ Test aReducedCostIsUsedWithAllItCarries() started.
+◇ Test aProblemWithNothingInItIsItsConstant() started.
+◇ Test aBoundThatIsNotFiniteIsMissing() started.
+◇ Test whatIsNoMultiplierVectorGivesNoBound() started.
+◇ Test eachMultiplierLeansOnItsOwnSide() started.
+✔ Test theBoundIsRoundedOnceInItsLastPlace() passed after 0.001 seconds.
+✔ Test aPositionStoredTwiceCountsTwice() passed after 0.001 seconds.
+✘ Test aRoundedProductInATermDoesNotMoveTheBound() recorded an issue at DualBoundTests.swift:395:9: Expectation failed: column.dualBound(y: [])?.bound == -0x1p-55
+↳ column.dualBound(y: [])?.bound == -0x1p-55 → false
+↳   column.dualBound(y: [])?.bound → 0.0
+↳     some → 0.0
+↳   -0x1p-55 → -2.7755575615628914e-17
+↳     some → -2.7755575615628914e-17
+✔ Test aSumThatIsNotFiniteIsNoBound() passed after 0.001 seconds.
+✘ Test aRoundedProductInAReducedCostDoesNotMoveTheBound() recorded an issue at DualBoundTests.swift:386:9: Expectation failed: lp.dualBound(y: [3])?.bound == -32
+↳ lp.dualBound(y: [3])?.bound == -32 → false
+↳   lp.dualBound(y: [3])?.bound → 0.0
+↳     some → 0.0
+↳   -32 → -32.0
+↳     some → -32.0
+✔ Test integralityIsNotRead() passed after 0.001 seconds.
+✔ Test theNumbersOfTheRoundingTestsAreTheOnesOfTheProofs() passed after 0.001 seconds.
+✘ Test aReducedCostIsUsedWithAllItCarries() recorded an issue at DualBoundTests.swift:412:9: Expectation failed: lp.dualBound(y: [0x1p-60])?.bound == 0
+↳ lp.dualBound(y: [0x1p-60])?.bound == 0 → false
+↳   lp.dualBound(y: [0x1p-60])?.bound → 1.0
+↳     some → 1.0
+↳   0 → 0.0
+↳     some → 0.0
+✔ Test aZeroMultiplierNeedsNoBound() passed after 0.001 seconds.
+✔ Test theSumsCarryWhatTheirAdditionsRoundAway() passed after 0.001 seconds.
+✔ Test aProblemWithNothingInItIsItsConstant() passed after 0.001 seconds.
+✘ Test aRoundedProductInATermDoesNotMoveTheBound() recorded an issue at DualBoundTests.swift:400:9: Expectation failed: row.dualBound(y: [Self.tenth])?.bound == -0x1p-55
+↳ row.dualBound(y: [Self.tenth])?.bound == -0x1p-55 → false
+↳   row.dualBound(y: [Self.tenth])?.bound → 0.0
+↳     some → 0.0
+↳   -0x1p-55 → -2.7755575615628914e-17
+↳     some → -2.7755575615628914e-17
+✔ Test aMaximizationIsBoundedInItsMinimizationForm() passed after 0.001 seconds.
+✔ Test whatIsNoMultiplierVectorGivesNoBound() passed after 0.001 seconds.
+✔ Test theBoundOfASmallProblem() passed after 0.001 seconds.
+✔ Test eachMultiplierLeansOnItsOwnSide() passed after 0.001 seconds.
+✔ Test aNeededBoundThatIsMissingGivesNoBound() passed after 0.001 seconds.
+✔ Test aBoundThatIsNotFiniteIsMissing() passed after 0.001 seconds.
+✘ Test aRoundedProductInAReducedCostDoesNotMoveTheBound() failed after 0.001 seconds with 1 issue.
+↳ /// `e4_rounded_product`: a product that rounds inside a reduced cost does not move the
+↳ /// bound.
+↳ ///
+↳ /// `min c1·x0 + 3·x1` with `a1·x0 + x1 = 0` and both columns in [−2^60, 2^60]. At y = 3
+↳ /// the reduced cost of x0 is c1 − 3·a1 = 2^-55, on a lower bound of −2^60: the bound is
+↳ /// −32, and so is the minimum. In doubles `a1 * 3` rounds to c1: summed from the rounded
+↳ /// product the reduced cost reads 0 and the bound 0, which is 32 above the minimum.
+✘ Test aRoundedProductInATermDoesNotMoveTheBound() failed after 0.001 seconds with 2 issues.
+↳ /// `e6_term_product`, `e7_row_term_product`: a product that rounds in a term of the
+↳ /// bound does not move it either, in a column's term and in a row's.
+✘ Test aReducedCostIsUsedWithAllItCarries() failed after 0.001 seconds with 1 issue.
+↳ /// `e5_low_part`: a reduced cost that is no double is used with all of it.
+↳ ///
+↳ /// `min x0 + x1` with `x0 ≥ 2^60` as a row, 2^60 ≤ x0 ≤ 2^61 and −2^60 ≤ x1 ≤ 0: the
+↳ /// minimum is 0. At y = 2^-60 the reduced cost of x0 is 1 − 2^-60, on a bound of 2^60:
+↳ /// the bound is 1 + (2^60 − 1) − 2^60 = 0. Rounded to the double 1 before it meets its
+↳ /// bound, it gives 1, above the minimum.
+✔ Test onWholeNumbersTheBoundIsTheFormula() passed after 0.010 seconds.
+✔ Test weakDualityHolds() passed after 0.121 seconds.
+✘ Suite DualBoundTests failed after 0.121 seconds with 4 issues.
+✘ Test run with 19 tests in 1 suite failed after 0.121 seconds with 4 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)

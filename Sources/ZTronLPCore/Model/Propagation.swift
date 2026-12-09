@@ -7,6 +7,12 @@
 // a bound of one of its columns is changed from outside the row, by the tightening of
 // another row or by a caller that sets or fixes the column's bounds, and when its own
 // tightening has left it more to find (`tighten(row:)` says when).
+//
+// It answers to the incumbent test of §4.1, `IncumbentRule.admits` (module
+// ZTronLPBranchAndBound), as that test computes in doubles: no bound it sets excludes a point
+// the test admits, and `.infeasible` says that the test admits none. Every implied bound and
+// every verdict therefore carries the allowance of its row (`rowAllowance(row:atMinimum:without:)`),
+// and every operation that derives a bound rounds outward.
 
 /// Bound propagation over the rows `rl ≤ Ax ≤ ru` of a compiled problem (§8.2).
 ///
@@ -14,16 +20,31 @@
 /// of every row over those bounds, the queue of the rows still to be examined, and the work
 /// done so far.
 ///
-/// A new propagator has the problem's own column bounds, those of an integer column rounded
-/// inward to integers and those of a continuous column that cross by no more than rounding
-/// made one fixed value, every row on the queue in ascending order, and no work done.
-/// Nothing is tested when it is made, and no bound is refused. Finite bounds that cross by
-/// more (`lower > upper`) are kept and are reported as infeasibility when the rows are
-/// propagated. A NaN bound is kept too and is never reported: every comparison with it is
-/// false, and in the row activities it acts as no bound at all.
+/// **What it promises.** It never excludes a point that the incumbent rule of §4.1 admits, the
+/// rule as `IncumbentRule.admits` computes it in doubles: every column within
+/// τ + r·abs(bound) of its bounds, every integer column integral, every row within
+/// τ·u_i + r·Σ_j abs(a_ij·x_j) of its sides, a row's sums added term by term in column order.
+/// τ is `tolerances.primalFeasibility`, r is `roundoff`, and u_i = min(1, the largest
+/// abs(a_ij) over the row's stored entries) when that is above 0, else 1. A bound it sets
+/// holds at every such point inside the bounds the caller has set, and `.infeasible` says that
+/// there is none. Outside the promise: a point that meets a row's two sides only through terms
+/// larger than the sides (the test of the sides protects a point only while
+/// Σ_j abs(a_ij·x_j) ≤ abs(rl) + abs(ru)); a point at which a row's Σ_j abs(a_ij·x_j)
+/// overflows (a row with an infinite coefficient is such a row wherever its column is not 0);
+/// a column whose lower bound is +∞ or upper bound −∞ (the rule computes ∞ − ∞ there); a τ
+/// that is NaN (the rule then admits every value of a column and, through a row, no point at
+/// all).
+///
+/// A new propagator has the problem's own column bounds, those of an integer column read as
+/// the rule reads them (`init`), every row on the queue in ascending order, and no work done.
+/// The initializer asks every row once whether its sides contradict each other; it refuses
+/// nothing. Bounds that cross are kept, for `propagate(workLimit:)` to judge. A NaN bound is
+/// kept too and is never reported: every comparison with it is false, and in the row
+/// activities it acts as no bound at all.
 ///
 /// Bounds are tightened by the rows (`tighten(row:)`, `propagate(workLimit:)`) and by the
-/// caller (`setBounds(column:lower:upper:)`, `fix(column:value:)`); nothing loosens one.
+/// caller (`setBounds(column:lower:upper:)`, `fix(column:value:)`); nothing loosens one, and
+/// nothing is clamped: a bound that passes the column's other bound is set as it is.
 ///
 /// A value type, `Sendable` by its stored properties, and deterministic: the same calls give
 /// the same bounds, the same queue order and the same work count. A copy shares the storage
@@ -120,24 +141,33 @@ public struct LinearPropagator: Sendable {
         }
     }
 
+    /// The incumbent rule's allowance for rounding (§4.1), relative to the magnitudes a value
+    /// is computed from: 1e4 units in the last place of 1, 2.220446049250313e-12. The number
+    /// `IncumbentRule.roundoff` has, written again here: that one lives in the module
+    /// ZTronLPBranchAndBound, which this module does not see.
+    public static let roundoff = 1e4 * Double.ulpOfOne
+
     /// The problem whose rows are propagated. Its matrix, row bounds and integer columns are
-    /// read. Its column bounds `xl`, `xu` are where `lower` and `upper` start (rounded inward
-    /// for an integer column, a crossing by rounding taken out of a continuous one: see
-    /// `init`); the problem itself is never changed.
+    /// read. Its column bounds `xl`, `xu` are where `lower` and `upper` start (those of an
+    /// integer column read as the rule reads them: see `init`); the problem itself is never
+    /// changed.
     public let lp: CompiledLP
     /// The tolerances the propagator was made with (`Tolerances.default` unless given).
     public let tolerances: Tolerances
     /// Per column: whether it is an integer column. `lp.integerMask()`, built once from the
     /// sorted list `lp.integerColumns`, so that a column is asked in O(1).
     private let isInteger: [Bool]
+    /// Per row: u_i, the row's unit in the incumbent rule, min(1, the largest abs(a_ij) over
+    /// the row's stored entries) when that is above 0, else 1. A NaN coefficient is passed
+    /// over, as the rule's `Swift.max` passes it over.
+    private let rowUnits: [Double]
     /// The working lower bound of every column, `lp.n` entries in the problem's own column
     /// space and units; `-.infinity` for a column with none. In a new propagator `lp.xl`,
-    /// with the bound of an integer column rounded up to an integer (see `init`).
+    /// with the bound of an integer column read as the rule reads it (see `init`).
     public private(set) var lower: [Double]
     /// The working upper bound of every column, `lp.n` entries; `.infinity` for a column with
-    /// none. In a new propagator `lp.xu`, with the bound of an integer column rounded down
-    /// to an integer, and that of a continuous column set to the column's lower bound when
-    /// it is below it by no more than rounding (see `init`).
+    /// none. In a new propagator `lp.xu`, with the bound of an integer column read as the
+    /// rule reads it (see `init`).
     public private(set) var upper: [Double]
     /// The minimum and the maximum activity of every row of `lp.a` over `lower` and `upper`.
     /// An infinite side (`-∞` minimum, `+∞` maximum) means "unknown", not "unbounded": a
@@ -150,12 +180,12 @@ public struct LinearPropagator: Sendable {
     /// propagator: building the activities, which costs O(nonzeros), is not counted.
     public private(set) var work: Int
     /// The first row of the problem whose own sides contradict each other
-    /// (`sidesContradict`): no value lies between them, whatever the columns do. `nil` when
-    /// there is none. The row sides never change, so it is looked for once, in `init`.
+    /// (`sidesContradict`). `nil` when there is none. The row sides never change, so it is
+    /// looked for once, in `init`.
     private let contradictingRow: Int?
-    /// The number of columns whose working bounds cross (`crosses`), kept current by
-    /// `install`. While it is 0, which is the usual case, no column has to be looked at to
-    /// know that none is empty.
+    /// The number of columns that are crossed (`crosses`), kept current by `install`. While
+    /// it is 0, which is the usual case, no column has to be looked at to know that none is
+    /// crossed.
     private var crossedColumns: Int
     /// The row whose tightening crossed a column, as `propagate(workLimit:)` reported it, so
     /// that a later call names the same row. `nil` while no tightening has crossed one. It
@@ -165,44 +195,40 @@ public struct LinearPropagator: Sendable {
 
     /// A propagator over the rows of `lp` that starts from the problem's own column bounds.
     ///
-    /// `lower` and `upper` are copies of `lp.xl` and `lp.xu`, except for the integer
-    /// columns and for a continuous column whose bounds cross by rounding, as said below;
-    /// `activity` is measured over them as they then are, every row is on the queue
-    /// (row 0 first) and `work` is 0. O(nonzeros + m + n).
+    /// `lower` and `upper` are copies of `lp.xl` and `lp.xu`, except for the finite bounds of
+    /// the integer columns; `activity` is measured over them as they then are, every row is
+    /// on the queue (row 0 first) and `work` is 0. O(nonzeros + m + n).
     ///
-    /// **Integer columns.** A finite bound of an integer column is rounded inward to an
-    /// integer (rule 6 of §5.3) with the integrality tolerance of `tolerances`, in the
-    /// column's units, by the rounding `accepted` uses: a lower bound `l` becomes
-    /// `ceil(l − tolerance)` and an upper bound `u` becomes `floor(u + tolerance)`, so that
-    /// a bound within the tolerance of an integer is that integer. [0.5, 3.0000000001]
-    /// starts as [1, 3]. No integer value of the column is lost by it. When no integer lies
-    /// between the bounds they cross, [3.2, 3.8] starts as [4, 3], and are left crossed for
-    /// the propagation to report. From then on the working bounds of an integer column are
-    /// integers, and a bound that rounds to zero is +0, never −0. A tolerance that is
-    /// negative, NaN or infinite rounds nothing (`accepted` takes no integer bound with it
-    /// either), and a bound whose rounding would not be finite is kept as given.
+    /// **Integer columns.** A finite bound of an integer column is read as the incumbent rule
+    /// reads it, so that no integer the rule admits is lost: a lower bound l becomes
+    /// ceil(min(l − (τ + r·abs(l)), l − t)) and an upper bound u becomes
+    /// floor(max(u + (τ + r·abs(u)), u + t)), each evaluated in doubles as written, the first
+    /// term in the order of the rule's own column test. τ is `tolerances.primalFeasibility`,
+    /// r is `roundoff`, and t is `tolerances.integrality` when 0 ≤ t < 0.5; for any other t
+    /// the second term is left out. A result of 0 is +0, never −0. A lower result of −∞ and an
+    /// upper result of +∞ are taken: at τ = +∞ the rule admits every value, and [5, 3] starts
+    /// as [−∞, +∞]. Any other result that is not finite (NaN, from a NaN τ; infinite the
+    /// other way, from τ = −∞ or a τ so negative that the reading overflows, with t left out)
+    /// keeps the bound as given, and so does a given bound that is not finite, NaN too. So the
+    /// working bounds of an integer column are integers or infinite, unless τ is NaN, the given
+    /// bound is NaN, or such a reading kept a bound. [0.5, 3.0000000001] starts
+    /// as [1, 3]. With t ≥ 1e-6 and abs(b) below 4·10⁵ this is rule 6 of v0.1 §5.3, the
+    /// rounding `accepted` uses; from abs(b) = (t − τ)/r on (about 4.05·10⁵ at t = 1e-6) the
+    /// rule's τ + r·abs(b) is the wider, and from 4.5·10¹¹ it passes a whole unit, even for an
+    /// integral bound. When no integer lies between the bounds they cross, [3.2, 3.8] starts
+    /// as [4, 3], and are left crossed for `propagate(workLimit:)` to report.
     ///
-    /// **Rows.** The rows are looked at once for sides that contradict each other
-    /// (`rl − ru` above the feasibility tolerance, or a side that is infinite the wrong
-    /// way). Nothing is refused: the first such row is remembered, and
+    /// **Continuous columns.** Their bounds are kept bit for bit, crossed ones included:
+    /// `propagate(workLimit:)` judges a crossing by the rule (`crosses`).
+    ///
+    /// **Rows.** Every row is asked once whether its sides contradict each other
+    /// (`sidesContradict`). Nothing is refused: the first such row is remembered, and
     /// `propagate(workLimit:)` reports it before any bound moves.
     ///
-    /// **Continuous columns.** The bounds of a continuous column are kept bit for bit, with
-    /// one exception: an upper bound that is below the column's lower bound by no more than
-    /// τ·max(1, abs(lower)), in the column's units, τ being the feasibility tolerance of
-    /// `tolerances`, is set to the lower bound. A crossing by rounding is a fixed column,
-    /// here as in `tighten(row:)` and in `setBounds(column:lower:upper:)`, which judges the
-    /// same bounds by the same helper, so that the two ways of giving bounds agree:
-    /// [0.30000000000000004, 0.3] starts fixed at 0.30000000000000004. Bounds that cross by
-    /// more are kept, [0.4, 0.3], for the propagation to report. With a τ that is NaN or
-    /// negative no crossing is within it and nothing is set. An integer column is not
-    /// treated this way: its bounds are rounded, and when they then cross they stay crossed.
-    ///
     /// Every infinite or NaN bound is kept bit for bit. There is no precondition on the
-    /// bounds and nothing is validated: infinite, crossing and NaN bounds are all accepted.
-    /// A NaN bound is not reported by anything: `RowActivity` counts
-    /// its contribution like an infinite one, so it acts as no bound on the row sides it
-    /// enters, and a comparison of the column's bounds never sees it.
+    /// bounds and nothing is validated. A NaN bound is not reported by anything:
+    /// `RowActivity` counts its contribution like an infinite one, so it acts as no bound on
+    /// the row sides it enters, and a comparison of the column's bounds never sees it.
     ///
     /// - Parameters:
     ///   - lp: The problem. A problem with no rows gives an empty queue; one with no columns
@@ -216,47 +242,314 @@ public struct LinearPropagator: Sendable {
         var lower = lp.xl
         var upper = lp.xu
         let feasibility = tolerances.primalFeasibility
+        let integrality = Self.usableIntegrality(tolerances.integrality)
         for j in 0..<lp.n where integerMask[j] {
-            lower[j] = Self.givenToAnIntegerColumn(lower[j], lowerSide: true, tolerance: tolerances.integrality)
-            upper[j] = Self.givenToAnIntegerColumn(upper[j], lowerSide: false, tolerance: tolerances.integrality)
-        }
-        for j in 0..<lp.n where !integerMask[j] {
-            // A crossing by rounding is a fixed column: the upper bound is set to the lower.
-            // `settled` returns the bound it was given, bit for bit, in every other case.
-            upper[j] = Self.settled(
-                upper[j], replacing: .infinity, other: lower[j], lowerSide: false, rowCoefficient: nil,
-                tolerance: feasibility)
+            lower[j] = Self.readByTheRule(lower[j], lowerSide: true, feasibility: feasibility, integrality: integrality)
+            upper[j] = Self.readByTheRule(upper[j], lowerSide: false, feasibility: feasibility, integrality: integrality)
         }
         self.lower = lower
         self.upper = upper
         activity = RowActivity(lp: lp, lower: lower, upper: upper)
         queue = RowQueue(allOf: lp.m)
         work = 0
+        var units = [Double](repeating: 1, count: lp.m)
+        for row in 0..<lp.m {
+            var largest = 0.0
+            for entry in lp.aT.range(ofColumn: row) {
+                largest = Swift.max(largest, Swift.abs(lp.aT.values[entry]))
+            }
+            units[row] = largest > 0 ? Swift.min(1, largest) : 1
+        }
+        rowUnits = units
         // Noted here, reported by `propagate(workLimit:)` before any bound moves.
         contradictingRow = (0..<lp.m).first {
-            Self.sidesContradict(rl: lp.rl[$0], ru: lp.ru[$0], tolerance: feasibility)
+            Self.sidesContradict(rl: lp.rl[$0], ru: lp.ru[$0], unit: units[$0], tolerance: feasibility)
         }
         var crossed = 0
-        for j in 0..<lp.n where Self.crosses(lower: lower[j], upper: upper[j]) {
+        for j in 0..<lp.n
+        where Self.crosses(lower: lower[j], upper: upper[j], integer: integerMask[j], tolerance: feasibility) {
             crossed += 1
         }
         crossedColumns = crossed
         crossingRow = nil
     }
 
+    // MARK: - The allowance of a row
+
+    /// E, the allowance of one row (§8.2): how far the activity the incumbent rule computes
+    /// at an admitted point can lie beyond the row's side, measured from the activity over
+    /// the working bounds.
+    ///
+    /// Over the row's stored entries, with b_j the bound the activity in question uses for
+    /// the entry's column (the minimum: the lower bound for a_ij > 0, the upper for a_ij < 0;
+    /// the maximum: the other), n_i the number of the row's stored entries,
+    /// γ_i = (n_i + 3)·2⁻⁵³ / (1 − (n_i + 3)·2⁻⁵³), rounded up, and
+    /// S = u_i + Σ abs(a_ij) over the entries of continuous columns for τ ≥ 0, S = u_i for
+    /// τ < 0,
+    ///
+    ///     E = (1 ± (3r + γ_i))·τ·S + (3r + γ_i)·Σ abs(a_ij·b_j) + (n_i + 3)·2⁻¹⁰⁷⁴,
+    ///
+    /// the sign + for τ ≥ 0 and − for τ < 0 (τ·S + (3r + γ_i)·abs(τ)·S in factor form, which is
+    /// −∞ at τ = −∞ where the sum would be NaN): the row's own tolerance τ·u_i, what the
+    /// continuous columns may lie outside their bounds (τ + r·abs(b_j) each, for τ ≥ 0), the
+    /// rounding the rule allows on the row (r·Σ abs(a_ij·x_j)) and on τ, the rounding of the
+    /// rule's own sums in doubles (γ_i, below r up to about 2·10⁴ entries), and the underflow
+    /// of the rule's products and of its r·Σ, up to 2⁻¹⁰⁷⁵ each, which no relative term covers
+    /// (the absolute term: the row's n_i products, the slack's two and the entry's own).
+    ///
+    /// At τ = ±0 the τ part is 0, whatever S: the exact τ·S is 0, S being a sum of finite
+    /// coefficients, and only the double S, overflowing (coefficients near 1e308), would make
+    /// it 0·∞ = NaN. For τ < 0 a continuous column has no part in it: its room is
+    /// max(0, τ + r·abs(b)), as in the crossing test (`crosses`), never the rule's negative
+    /// τ + r·abs(b), which narrows a bound as given, while a bound that `tighten` or
+    /// `setBounds` set holds at every admitted point the promise covers, which may lie on it,
+    /// and the two are not told apart. Where τ + r·abs(b) is above 0 (a bound as given, abs(τ)
+    /// below r·abs(b)), computed in doubles it is at most r·abs(b) rounded to the nearest
+    /// double, and the rule's own b − room rounds by up to half an ulp of b more: about
+    /// (r + 2⁻⁵³)·abs(b) in all, inside two of the three r of the magnitude term (one r is the
+    /// rule's r·Σ, a second the room's r·abs(b), and the third takes the 2⁻⁵³·abs(b) of the
+    /// rounding with room to spare).
+    ///
+    /// Every operation rounds E up (the factor 1 − 3r − γ_i down), the sums are taken in the
+    /// row's order, and the absolute term is added last: where E is finite and above about
+    /// 2⁻¹⁰⁰⁰ in magnitude it is less than one ulp of E, and the upward rounding moves E to the
+    /// next double above its value without the term, at every τ. An entry whose coefficient
+    /// is 0 has no term. A column held twice is two entries. τ is
+    /// `tolerances.primalFeasibility`, r is `roundoff`, u_i the row's unit (see the type's
+    /// documentation); n_i and u_i count every stored entry, the one left out included.
+    ///
+    /// **When E is not finite.** E is `+∞`, which gives no bound and fails no row, when a term
+    /// is counted infinite (an infinite or NaN b_j, a coefficient that is not finite, an upward
+    /// product that overflows), at τ = +∞, or when a sum of finite terms overflows at a τ above
+    /// −∞ (S at τ > 0, the magnitude sum Σ abs(a_ij·b_j) at any such τ). At τ = −∞ the τ part
+    /// is −∞, and so is E unless a term is counted (`+∞`) or the magnitude sum overflows too
+    /// (NaN; at τ = −∞ the rule admits no point of a problem with a row). A NaN τ is outside
+    /// the promise: E is NaN, or `+∞` when a term is counted. An E that is NaN gives no bound
+    /// and fails no row.
+    ///
+    /// - Parameters:
+    ///   - row: A row of the problem, `0 ≤ row < lp.m`.
+    ///   - atMinimum: True for the allowance of the minimum activity (the upper side's
+    ///     test), false for that of the maximum (the lower side's).
+    ///   - entry: An entry of the row, as a position in `lp.aT`, to leave out, which gives the
+    ///     E′ of an implied bound of that entry's column; `nil` sums every entry, which gives
+    ///     the E of the row test.
+    /// - Precondition: `entry` is `nil` or `lp.aT.range(ofColumn: row).contains(entry)`.
+    /// - Complexity: O(row length), one pass over the row's stored entries.
+    public func rowAllowance(row: Int, atMinimum: Bool, without entry: Int?) -> Double {
+        if let entry {
+            precondition(
+                lp.aT.range(ofColumn: row).contains(entry),
+                "LinearPropagator.rowAllowance: `without` is not a position of the row in `lp.aT`")
+        }
+        return allowanceSums(row: row, without: entry).allowance(atMinimum: atMinimum)
+    }
+
+    /// 1 + 3r, 1 − 3r, 3r and 2r: exact in doubles (r is 625·2⁻⁴⁸).
+    private static let onePlusThreeRoundoff = 1 + 3 * roundoff
+    private static let oneMinusThreeRoundoff = 1 - 3 * roundoff
+    private static let threeRoundoff = 3 * roundoff
+    private static let twoRoundoff = 2 * roundoff
+
+    /// γ_i for a row of `count` stored entries: (count + 3)·2⁻⁵³ / (1 − (count + 3)·2⁻⁵³),
+    /// rounded up. The two operands are exact; the quotient is the one rounding.
+    private static func gamma(storedEntries count: Int) -> Double {
+        let share = Double(count + 3) * 0x1p-53
+        return Rounded.quotient(share, 1 - share, up: true)
+    }
+
+    /// The sums an allowance is made of, for one row over the working bounds as they stood
+    /// when the sums were taken, and the row's factors.
+    ///
+    /// The sums are kept upward: each is at least the exact sum of the terms it holds. A term
+    /// put in is rounded up and added rounded up; a term taken out is rounded down and
+    /// subtracted rounded up. A term that is not finite is counted instead of summed. An
+    /// entry whose coefficient is 0 has no term; one whose coefficient is NaN or infinite has
+    /// counted terms only, taken out as they were put in. A sum of finite terms can still
+    /// overflow to `+∞` (coefficients or products near 1e308), and then stays there.
+    private struct AllowanceSums {
+        /// S: u_i + Σ abs(a_ij) over the entries of continuous columns whose coefficient is
+        /// finite, for τ ≥ 0; u_i alone for τ < 0 (`continuousRoom` false). It can overflow
+        /// to `+∞`; at τ = ±0 it is not used (`vanishingTolerance`).
+        var continuous: Double
+        /// Σ abs(a_ij·b_j) over the entries, b_j the bound of the minimum activity.
+        var atMinimum: Double
+        /// The number of entries whose term in `atMinimum` is not finite.
+        var countedAtMinimum: Int
+        /// Σ abs(a_ij·b_j) over the entries, b_j the bound of the maximum activity.
+        var atMaximum: Double
+        /// The number of entries whose term in `atMaximum` is not finite.
+        var countedAtMaximum: Int
+        /// Whether the continuous columns have a part in S: false for τ < 0, where their room
+        /// is max(0, τ + r·abs(b)), held by the magnitude term (true for τ = −0 and for a NaN
+        /// τ).
+        let continuousRoom: Bool
+        /// (1 + 3r + γ_i)·τ for τ ≥ 0 and (1 − 3r − γ_i)·τ for τ < 0, the factor rounded up or
+        /// down and the product up; −∞ at τ = −∞, NaN for a NaN τ, ±0 at τ = ±0.
+        let tauFactor: Double
+        /// Whether τ is +0 or −0. The τ part is then 0, whatever S: the exact τ·S is 0, S being
+        /// a sum of finite coefficients, and only the double S, overflowing, would make
+        /// `tauFactor`·S a 0·∞ = NaN. Where S is finite, E is the same double either way.
+        let vanishingTolerance: Bool
+        /// 3r + γ_i, rounded up.
+        let magnitudeFactor: Double
+        /// 2r + γ_i, rounded up: the widening of an implied bound's numerator.
+        let widening: Double
+        /// (n_i + 3)·2⁻¹⁰⁷⁴, exact: the term for the underflow of the rule's products, added
+        /// last.
+        let absolute: Double
+
+        /// abs(a·b) rounded up (`up`) or down, or `nil` for a term that is not finite: a
+        /// coefficient or bound that is infinite or NaN, or a product whose upward rounding
+        /// overflows. Whether a term is finite depends on `a` and `b` alone, so that what is
+        /// taken out is what was put in.
+        static func term(_ a: Double, _ b: Double, up: Bool) -> Double? {
+            guard a.isFinite, b.isFinite else { return nil }
+            let above = Rounded.product(Swift.abs(a), Swift.abs(b), up: true)
+            guard above.isFinite else { return nil }
+            return up ? above : Rounded.product(Swift.abs(a), Swift.abs(b), up: false)
+        }
+
+        /// Puts in the terms of one entry, its coefficient `a` (not 0) over its column's
+        /// bounds.
+        mutating func add(_ a: Double, integer: Bool, lower: Double, upper: Double) {
+            if continuousRoom && a.isFinite && !integer {
+                continuous = Rounded.sum(continuous, Swift.abs(a), up: true)
+            }
+            if let term = Self.term(a, a > 0 ? lower : upper, up: true) {
+                atMinimum = Rounded.sum(atMinimum, term, up: true)
+            } else {
+                countedAtMinimum += 1
+            }
+            if let term = Self.term(a, a > 0 ? upper : lower, up: true) {
+                atMaximum = Rounded.sum(atMaximum, term, up: true)
+            } else {
+                countedAtMaximum += 1
+            }
+        }
+
+        /// Moves the terms of one entry, its coefficient `a`, from the column's bounds `old`
+        /// to `new`; a side whose bound did not change is not touched.
+        mutating func replace(
+            _ a: Double, from old: (lower: Double, upper: Double), to new: (lower: Double, upper: Double)
+        ) {
+            if a == 0 { return }
+            let oldAtMinimum = a > 0 ? old.lower : old.upper
+            let newAtMinimum = a > 0 ? new.lower : new.upper
+            if oldAtMinimum != newAtMinimum {
+                Self.move(a, from: oldAtMinimum, to: newAtMinimum, sum: &atMinimum, counted: &countedAtMinimum)
+            }
+            let oldAtMaximum = a > 0 ? old.upper : old.lower
+            let newAtMaximum = a > 0 ? new.upper : new.lower
+            if oldAtMaximum != newAtMaximum {
+                Self.move(a, from: oldAtMaximum, to: newAtMaximum, sum: &atMaximum, counted: &countedAtMaximum)
+            }
+        }
+
+        private static func move(_ a: Double, from old: Double, to new: Double, sum: inout Double, counted: inout Int) {
+            if let term = term(a, old, up: false) {
+                sum = Rounded.difference(sum, term, up: true)
+            } else {
+                counted -= 1
+            }
+            if let term = term(a, new, up: true) {
+                sum = Rounded.sum(sum, term, up: true)
+            } else {
+                counted += 1
+            }
+        }
+
+        /// E of the side asked for, over every entry the sums hold.
+        func allowance(atMinimum minimumSide: Bool) -> Double {
+            assembled(
+                continuous: continuous, magnitude: minimumSide ? atMinimum : atMaximum,
+                counted: minimumSide ? countedAtMinimum : countedAtMaximum)
+        }
+
+        /// E′ of the side asked for: the sums less the terms of one entry, its coefficient `a`
+        /// over its column's bounds as the sums hold them (its share of S only where S holds
+        /// one: a continuous column, a finite coefficient, τ ≥ 0). Each term taken out is
+        /// rounded down and each difference up, so that E′ is at least its exact sum. `+∞`
+        /// while another entry has a term that is not finite.
+        func allowance(atMinimum minimumSide: Bool, less a: Double, integer: Bool, lower: Double, upper: Double)
+            -> Double
+        {
+            var magnitude = minimumSide ? atMinimum : atMaximum
+            var counted = minimumSide ? countedAtMinimum : countedAtMaximum
+            var continuous = continuous
+            if a != 0 {
+                if let term = Self.term(a, (a > 0) == minimumSide ? lower : upper, up: false) {
+                    magnitude = Rounded.difference(magnitude, term, up: true)
+                } else {
+                    counted -= 1
+                }
+                if continuousRoom && a.isFinite && !integer {
+                    continuous = Rounded.difference(continuous, Swift.abs(a), up: true)
+                }
+            }
+            return assembled(continuous: continuous, magnitude: magnitude, counted: counted)
+        }
+
+        /// The τ part tauFactor·S (0 at τ = ±0, whatever S) + magnitudeFactor·Σ, then the
+        /// absolute term, each step rounded up; `+∞` while a term is counted.
+        private func assembled(continuous: Double, magnitude: Double, counted: Int) -> Double {
+            if counted > 0 { return .infinity }
+            let tauPart = vanishingTolerance ? 0 : Rounded.product(tauFactor, continuous, up: true)
+            let relative = Rounded.sum(tauPart, Rounded.product(magnitudeFactor, magnitude, up: true), up: true)
+            return Rounded.sum(relative, absolute, up: true)
+        }
+    }
+
+    /// The sums of `row`'s allowance over the working bounds, every stored entry but
+    /// `excluded`, in one pass in the row's order, and the row's factors (n_i and γ_i count
+    /// every stored entry).
+    private func allowanceSums(row: Int, without excluded: Int?) -> AllowanceSums {
+        let entries = lp.aT.range(ofColumn: row)
+        let gamma = Self.gamma(storedEntries: entries.count)
+        let tau = tolerances.primalFeasibility
+        // For τ < 0 the factor 1 − 3r − γ_i, rounded down, so that the negative product
+        // rounds up; 1 + 3r + γ_i would make the negative τ more negative still.
+        let factor =
+            tau < 0
+            ? Rounded.difference(Self.oneMinusThreeRoundoff, gamma, up: false)
+            : Rounded.sum(Self.onePlusThreeRoundoff, gamma, up: true)
+        var sums = AllowanceSums(
+            continuous: rowUnits[row], atMinimum: 0, countedAtMinimum: 0, atMaximum: 0, countedAtMaximum: 0,
+            continuousRoom: !(tau < 0), tauFactor: Rounded.product(factor, tau, up: true), vanishingTolerance: tau == 0,
+            magnitudeFactor: Rounded.sum(Self.threeRoundoff, gamma, up: true),
+            widening: Rounded.sum(Self.twoRoundoff, gamma, up: true),
+            absolute: Double(entries.count + 3) * Double.leastNonzeroMagnitude)
+        for entry in entries where entry != excluded {
+            let a = lp.aT.values[entry]
+            if a == 0 { continue }
+            let column = Int(lp.aT.rowIndex[entry])
+            sums.add(a, integer: isInteger[column], lower: lower[column], upper: upper[column])
+        }
+        return sums
+    }
+
     // MARK: - Rule M1 for one entry
 
-    /// The bounds that one row implies for one of its columns: rule M1 of §7.3 for one entry.
+    /// The bounds that one row implies for one of its columns: rule M1 of §7.3 for one entry,
+    /// with the row's allowance, so that no point the incumbent rule admits lies outside them.
     ///
-    /// Let `a` be the entry's coefficient, `x` its column, and `L′`, `U′` the minimum and the
-    /// maximum activity of the row without that column, over the working bounds of the other
-    /// columns. Every point that satisfies the row `rl ≤ a·x + rest ≤ ru` within those
-    /// bounds has
+    /// Let `a` be the entry's coefficient, `x` its column, `L′` and `U′` the minimum and the
+    /// maximum activity of the row without that entry, over the working bounds of the other
+    /// entries (a second entry of the same column stays in), and `E′min`, `E′max` the
+    /// allowances of those two activities without the entry (`rowAllowance(row:atMinimum:without:)`).
+    /// For `a > 0`
     ///
-    ///     rl − U′ ≤ a·x ≤ ru − L′.
+    ///     lower = (rl − E′max − U′)/a,     upper = (ru + E′min − L′)/a;
     ///
-    /// For `a > 0` the result is `((rl − U′)/a, (ru − L′)/a)`. For `a < 0` the division turns
-    /// the inequalities round and the sides swap: `((ru − L′)/a, (rl − U′)/a)`.
+    /// for `a < 0` the sides swap: `lower = (ru + E′min − L′)/a`, `upper = (rl − E′max − U′)/a`.
+    /// Before the division each numerator N is widened by (2r + γ_i)·abs(N), for the rule's
+    /// r·abs(a·x) of the column's own term and for its sums.
+    ///
+    /// **Accuracy.** Every step rounds outward, the side toward −∞ for `lower` and toward +∞
+    /// for `upper`: `L′` and `U′` are `RowActivity.minActivityBelow` and `maxActivityAbove`,
+    /// rounded outward by the error the double-double sums have taken; the allowances are
+    /// rounded up; each sum, difference, product and quotient after them is rounded away from
+    /// the bound it stands for.
     ///
     /// The result is what the row says and nothing more. It is not rounded for an integer
     /// column and not compared with the column's working bounds: it may be weaker than they
@@ -269,33 +562,22 @@ public struct LinearPropagator: Sendable {
     /// bound when
     /// - the row side it comes from is infinite, whichever way, or NaN. A side that is
     ///   infinite the wrong way (`ru == -.infinity`, `rl == .infinity`) makes the row
-    ///   infeasible, which is not for a bound to say: the propagation reports such a row by
-    ///   a test of its own;
+    ///   infeasible, which is not for a bound to say: `propagate(workLimit:)` reports such a
+    ///   row by a test of its own;
     /// - the residual activity it needs is infinite, which is `RowActivity`'s "unknown":
-    ///   another column of the row has a counted contribution on that side (an infinite or
-    ///   NaN bound, or a product above `RowActivity.largestSummedContribution`). The
-    ///   column's own contribution never stands in the way: when it is the row's only
-    ///   counted one, the residual is finite and the bound exists;
-    /// - the coefficient is zero or NaN, or the quotient is too large for a double.
-    ///
-    /// **Accuracy.** Every step rounds outward, so that the result is never inside the bound
-    /// it stands for. `L′` and `U′` are `RowActivity.minActivityBelow` and
-    /// `maxActivityAbove`: the row's double-double sum less the entry's exact product,
-    /// taken down for `L′` and up for `U′`, first to a double and then by the error
-    /// allowance of the sum, which is what the double-double additions have themselves
-    /// rounded away over the row's history. They are exact when that allowance is 0 and the
-    /// residual is a double, however much the entry's own contribution dominates the row's
-    /// sum. The two differences are rounded the same way, `ru − L′` toward +∞ and `rl − U′`
-    /// toward −∞, and are exact when the exact difference is a double. The quotients are
-    /// rounded to nearest, which costs no point with double coordinates: for a real number
-    /// r, with RD(r) and RU(r) the doubles next below and next above it,
-    /// {doubles ≤ r} = {doubles ≤ RD(r)} ⊆ {doubles ≤ RU(r)}, and the nearest double RN(r)
-    /// is one of the two. A lower bound is the mirror image.
-    ///
-    /// So no point with double coordinates that satisfies the row within the other columns'
-    /// bounds lies outside the result. The price is a bound that is weaker than the exact
-    /// one by a few units in the last place of the residual over abs(a): next to nothing
-    /// for a row of moderate activity, and visible for one whose activity is near 1e15.
+    ///   another entry of the row has a counted contribution on that side. The entry's own
+    ///   contribution never stands in the way: when it is the row's only counted one, the
+    ///   residual is finite and the bound exists;
+    /// - the allowance is not finite (`rowAllowance(row:atMinimum:without:)` says when): `+∞`
+    ///   when another entry's bound on that side, or its coefficient, is infinite or NaN, at
+    ///   τ = +∞, or when a sum of finite terms overflows at a τ above −∞; −∞ at τ = −∞; NaN at
+    ///   τ = −∞ with a magnitude sum that overflows, or for a NaN τ. At τ = ±0 its τ part is 0
+    ///   whatever S, so an S that overflows takes no bound away there;
+    /// - the coefficient is 0, NaN or infinite: such an entry offers no bound on either side
+    ///   (from an infinite one the quotient would be ±5e-324, and [0, 0] for an integer
+    ///   column, a value at which the rule computes ∞·0 = NaN and rejects every point; such a
+    ///   row is outside the promise already, its Σ abs(a_ij·x_j) overflowing wherever x_j ≠ 0);
+    /// - the quotient is too large for a double.
     ///
     /// - Parameters:
     ///   - row: A row of the problem, `0 ≤ row < lp.m`.
@@ -303,28 +585,50 @@ public struct LinearPropagator: Sendable {
     ///     into `lp.aT.rowIndex`, which holds the entry's column, and into `lp.aT.values`,
     ///     which holds its coefficient. Not a column index.
     /// - Precondition: `lp.aT.range(ofColumn: row).contains(entry)`.
-    /// - Complexity: O(1).
+    /// - Complexity: O(row length): the allowances take one pass over the row.
+    ///   `tighten(row:)` takes them in O(1) per entry instead.
     public func impliedBounds(row: Int, entry: Int) -> (lower: Double, upper: Double) {
         precondition(
             lp.aT.range(ofColumn: row).contains(entry),
             "LinearPropagator.impliedBounds: `entry` is not a position of the row in `lp.aT`")
-        let column = Int(lp.aT.rowIndex[entry])
-        let a = lp.aT.values[entry]
-        // The residuals rounded outward: the nearest ones can lie inside by half an ulp, and
-        // the bound would then cut off points that satisfy the row.
+        let sums = allowanceSums(row: row, without: entry)
+        return impliedBounds(
+            row: row, column: Int(lp.aT.rowIndex[entry]), coefficient: lp.aT.values[entry],
+            allowanceAtMinimum: sums.allowance(atMinimum: true), allowanceAtMaximum: sums.allowance(atMinimum: false),
+            widening: sums.widening)
+    }
+
+    /// `impliedBounds(row:entry:)` with the allowances E′min, E′max and the widening factor
+    /// 2r + γ_i given. O(1).
+    private func impliedBounds(
+        row: Int, column: Int, coefficient a: Double, allowanceAtMinimum: Double, allowanceAtMaximum: Double,
+        widening: Double
+    ) -> (lower: Double, upper: Double) {
+        // A coefficient that is 0, NaN or infinite offers no bound.
+        guard a.isFinite && a != 0 else { return (-.infinity, .infinity) }
         let residualMinimum = activity.minActivityBelow(
             row, withoutEntry: a, lower: lower[column], upper: upper[column])
         let residualMaximum = activity.maxActivityAbove(
             row, withoutEntry: a, lower: lower[column], upper: upper[column])
-        // rl − U′ ≤ a·x ≤ ru − L′, each difference rounded away from the other.
-        let most = Self.difference(lp.ru[row], residualMinimum, roundedUp: true)
-        let least = Self.difference(lp.rl[row], residualMaximum, roundedUp: false)
-        // A NaN or zero coefficient takes the second branch, where every quotient is NaN or
-        // infinite and so no bound.
-        if a > 0 {
-            return (Self.finite(least / a, or: -.infinity), Self.finite(most / a, or: .infinity))
+        // rl − E′max − U′ ≤ a·x ≤ ru + E′min − L′, each side rounded away from the other.
+        var most = Rounded.difference(
+            Rounded.sum(lp.ru[row], allowanceAtMinimum, up: true), residualMinimum, up: true)
+        var least = Rounded.difference(
+            Rounded.difference(lp.rl[row], allowanceAtMaximum, up: false), residualMaximum, up: false)
+        if most.isFinite { most = Rounded.sum(most, Rounded.product(widening, Swift.abs(most), up: true), up: true) }
+        if least.isFinite {
+            least = Rounded.difference(least, Rounded.product(widening, Swift.abs(least), up: true), up: false)
         }
-        return (Self.finite(most / a, or: -.infinity), Self.finite(least / a, or: .infinity))
+        if a > 0 {
+            return (
+                Self.finite(Rounded.quotient(least, a, up: false), or: -.infinity),
+                Self.finite(Rounded.quotient(most, a, up: true), or: .infinity)
+            )
+        }
+        return (
+            Self.finite(Rounded.quotient(most, a, up: false), or: -.infinity),
+            Self.finite(Rounded.quotient(least, a, up: true), or: .infinity)
+        )
     }
 
     // MARK: - Which bounds are taken
@@ -372,12 +676,12 @@ public struct LinearPropagator: Sendable {
     /// `old` is the column's working bound on that side. Four things happen in this order.
     ///
     /// 1. **Rounding.** For an integer column `new` is rounded inward to an integer, with
-    ///    the integrality tolerance of `tolerances`, in the column's units: a lower bound `l`
-    ///    becomes `ceil(l − tolerance)` and an upper bound `u` becomes `floor(u + tolerance)`,
-    ///    so that 2.9999999 as an upper bound is 3 and not 2. The sum `u + tolerance` is
-    ///    rounded to nearest. From a magnitude of 2³³ on, where the doubles are further apart
-    ///    than a tolerance of 1e-6, it can reach the next integer from a whole spacing away
-    ///    instead of from within the tolerance (2³⁴ − 2⁻¹⁹ as an upper bound is taken as
+    ///    the integrality tolerance t of `tolerances`, in the column's units: a lower bound
+    ///    `l` becomes `ceil(l − t)` and an upper bound `u` becomes `floor(u + t)`, so that
+    ///    2.9999999 as an upper bound is 3 and not 2 (rule 6 of v0.1 §5.3). The sum `u + t`
+    ///    is rounded to nearest. From a magnitude of 2³³ on, where the doubles are further
+    ///    apart than a tolerance of 1e-6, it can reach the next integer from a whole spacing
+    ///    away instead of from within the tolerance (2³⁴ − 2⁻¹⁹ as an upper bound is taken as
     ///    2³⁴, 1.9e-6 past it): always outward, never inside, at the cost of one unit of
     ///    tightening at most. A value of magnitude 2⁵³ or more is an integer already and
     ///    comes back as it is. The rounded bound is what is compared with `old` and what is
@@ -386,14 +690,13 @@ public struct LinearPropagator: Sendable {
     ///    bound, `.infinity` for an upper one) the bound is taken, whatever its value.
     /// 3. **Reaching the other bound.** When the bound improves on `old` and the improvement
     ///    is at least `range`, the new bound reaches the column's other bound, which fixes
-    ///    the column, or passes it, which empties the column. It is taken whatever the
-    ///    thresholds of step 4 say: fixing a column and finding it empty are what
-    ///    propagation is for, and neither can happen twice. The rule needs a `range` that is
-    ///    finite and not negative. A range of 0 is a fixed column, and every bound that
-    ///    improves on it at all passes the other bound and is taken. A negative range is a
-    ///    column whose bounds have crossed already: there is no other bound left to reach,
-    ///    the rule is off and step 4 decides, so that an empty column is not emptied again
-    ///    and again by ever smaller steps.
+    ///    the column, or passes it. It is taken whatever the thresholds of step 4 say: fixing
+    ///    a column and finding it empty are what propagation is for, and neither can happen
+    ///    twice. The rule needs a `range` that is finite and not negative. A range of 0 is a
+    ///    fixed column, and every bound that improves on it at all passes the other bound and
+    ///    is taken. A negative range is a column whose bounds have passed each other already:
+    ///    there is no other bound left to reach, the rule is off and step 4 decides, so that
+    ///    such a column is not tightened again and again by ever smaller steps.
     /// 4. **Improving.** Otherwise the bound is taken when it improves on `old` (is larger,
     ///    for a lower bound; smaller, for an upper one) by more than
     ///    - `integerImprovement · max(1, abs(old))` for an integer column;
@@ -411,20 +714,20 @@ public struct LinearPropagator: Sendable {
     /// - `old` is NaN, or infinite the wrong way (`.infinity` for a lower bound,
     ///   `-.infinity` for an upper one): every comparison with it fails, and such a bound
     ///   is never replaced;
-    /// - the integrality tolerance is negative, NaN or infinite, for an integer column: a
-    ///   negative one would round past the bound and cut off the integer it stands on
-    ///   (`floor(3 − 0.5)` is 2), and the others have no meaning.
+    /// - the integrality tolerance is negative, not finite, or 0.5 or more, for an integer
+    ///   column: a negative one would round past the bound and cut off the integer it stands
+    ///   on (`floor(3 − 0.5)` is 2), one of 0.5 or more can round outward past the next
+    ///   integer and loosen the bound, and the others have no meaning.
     ///
     /// The column's other bound itself is not looked at, only `range`. A bound that is
-    /// taken may cross it. `tighten(row:)` then decides which crossing it is: one by
-    /// rounding, which fixes the column, or one for the propagation to report.
+    /// taken may pass it; `propagate(workLimit:)` judges the column (`crosses`).
     ///
     /// - Parameters:
     ///   - new: The candidate bound, in the column's units.
     ///   - old: The working bound it would replace, on the same side.
     ///   - range: `upper − lower` of the column's working bounds; `.infinity` when either is
-    ///     missing, negative when they have crossed. Read for step 3 on every column and
-    ///     for the threshold of a continuous one.
+    ///     missing, negative when they have passed each other. Read for step 3 on every
+    ///     column and for the threshold of a continuous one.
     ///   - integer: Whether the column is an integer column.
     ///   - lowerSide: True for a lower bound, which improves upward; false for an upper
     ///     bound, which improves downward.
@@ -461,9 +764,64 @@ public struct LinearPropagator: Sendable {
     // MARK: - Tightening by one row
 
     /// Tightens the working bounds of the columns of one row by what the row implies:
-    /// `impliedBounds(row:entry:)`, then `accepted(new:old:range:integer:lowerSide:)` for
-    /// each side, for every entry of the row in the order of the row-major form `lp.aT`,
-    /// which is ascending column.
+    /// the implied bounds of `impliedBounds(row:entry:)`, then
+    /// `accepted(new:old:range:integer:lowerSide:)` for each side, for every entry of the row
+    /// in the order of the row-major form `lp.aT`, which is ascending column.
+    ///
+    /// **The allowances in O(1) per entry.** E′ is not summed afresh for each entry, which
+    /// would make a call O(row length²). The call sums E's terms once at its start, upward,
+    /// its infinite terms counted (`rowAllowance(row:atMinimum:without:)` with nothing left
+    /// out); as it sets a column's bounds it takes the column's old terms out, rounded down,
+    /// and puts its new ones in, rounded up, so that the sums are those of the bounds the
+    /// activities use; and E′ of an entry is the sums less the entry's own terms, each term
+    /// rounded down and the difference up, `+∞` while another entry has an infinite term. The
+    /// τ part is 0 at τ = ±0, whatever the running S, as in the one-pass value.
+    /// An entry whose coefficient is 0, NaN or infinite offers no bound
+    /// (`impliedBounds(row:entry:)`); its terms, counted ones included, stay in the sums.
+    ///
+    /// **What the running sums cost** (PRP-01.4, D-M). E′ so taken is at least its exact sum,
+    /// as the one-pass value is, but it keeps the rounding of the sums it subtracts from, every
+    /// upward step after a dominant term (an entry at a bound like −10²⁰) keeping up to an ulp
+    /// of it. Per side, E′ of an entry exceeds the one-pass value by at most
+    ///
+    ///     (3r + γ_i)·(n_i + 3k + 1 + j)·ulp(H) + (1 + 3r + γ_i)·τ·(n_i + 1)·ulp(S) + 5·ulp(P),
+    ///
+    /// the factors as E rounds them; H the largest value the magnitude sum of that side held in
+    /// the call so far; k the bounds the call changed before the entry (each entry of the
+    /// column counting); j ≤ k + 1 the terms taken out (the entry's own and the k old ones)
+    /// whose products are below 2⁻⁹⁶⁸; S the running u_i + Σ abs(a_ij) over the continuous
+    /// entries; P the largest of abs(E′), abs(its τ part) and its magnitude part; an ulp never
+    /// below 2⁻¹⁰⁷⁴.
+    /// - The magnitude part counts the n_i − 1 upward additions of the start, two for each
+    ///   replaced term and one for taking the entry's own out, each less than an ulp of H, and
+    ///   what the k + 1 terms taken out leave (put in rounded up, taken out rounded down): up to
+    ///   an ulp of H each, two for a product below 2⁻⁹⁶⁸, which `Rounded.product` steps one
+    ///   place outward even when it is exact.
+    /// - The τ part is for τ > 0 only (S′ = u_i on both paths for τ < 0, and the τ part is 0 at
+    ///   τ = ±0): the n_i additions of S and the subtraction of abs(a_ik), each less than an ulp
+    ///   of S.
+    /// - The absolute part is E′'s own four upward roundings, which the one-pass value need not
+    ///   take, each less than an ulp of P and up to 1.5 for a product below 2⁻⁹⁶⁸: on
+    ///   `5e-324·x ≤ 0` with x in [1, 100] the magnitude sum keeps 2·2⁻¹⁰⁷⁴ where the one-pass
+    ///   sum is 0, E′ is 2⁻¹⁰⁷⁴ more, and the upper bound is 14.000000000000002 against the
+    ///   one-pass 13.000000000000002, a whole unit of x.
+    ///
+    /// A bound moves by the excess over abs(a_ik), widened by 2r + γ_i, and by the last places
+    /// of its own numerator. With ulp(H) ≤ 2⁻⁵²·H the magnitude part passes τ·abs(a_ik) only
+    /// where H is above τ·abs(a_ik)·2⁵²/((3r + γ_i)·(n_i + 3k + 1 + j)), for k = j = 0 and
+    /// abs(a_ik) = 1 about 6.8·10¹⁹/(n_i + 1) at τ = 1e-7; the τ part only where
+    /// (n_i + 1)·ulp(S) is above about abs(a_ik); and the absolute part only where P is above
+    /// about 2⁵²·τ·abs(a_ik)/5, or where τ·abs(a_ik) is below about 5·2⁻¹⁰⁷⁴, whatever P.
+    /// Where a running sum overflows at a τ above −∞ (S at τ > 0, with coefficients near 1e308;
+    /// a magnitude sum of finite terms at any such τ), E′ is `+∞` where the one-pass value may
+    /// be finite: on `1e308·x0 + 1e308·x1 ≤ 1` with x0 in [0, ∞) and x1 in [0, 1e-300], x0
+    /// gets no bound at τ = 1e-7, where `impliedBounds(row:entry:)` gives
+    /// 1.000000000011104e-07. At τ = −∞ such a magnitude sum makes E′ NaN, no bound either,
+    /// where the one-pass value may be −∞ (the rule admits no point there). At τ ≤ 0 the
+    /// overflow of S costs nothing: the τ part is 0 at τ = ±0 (on the same row x0 then gets
+    /// 1.000000000004442e-308, the one-pass value), and S′ = u_i on both paths for τ < 0. It is
+    /// a weakening, never a refusal; a double-double running sum would remove it, at a second
+    /// word per sum.
     ///
     /// **One entry.** The implied lower bound is offered first and the implied upper bound
     /// second, each against the column's working bound on that side and the range
@@ -472,115 +830,98 @@ public struct LinearPropagator: Sendable {
     /// left as it was and the upper side then moved, the lower side is offered once more:
     /// the threshold of a continuous column and the rule for reaching the other bound both
     /// depend on the range, and the range has just become shorter. On `0.05 ≤ x ≤ 1` with x
-    /// in [0, 100] the lower bound 0.05 is refused against a range of 100, the upper bound 1
-    /// is taken, and 0.05 is then taken against a range of 1. (The upper side needs no
-    /// second offer: it is offered after the lower one.)
+    /// in [0, 100] the lower bound 0.05 − 1e-7 is refused against a range of 100, the upper
+    /// bound 1 + 1e-7 is taken, and the lower one is then taken against a range of about 1.
+    /// (The upper side needs no second offer: it is offered after the lower one.)
     ///
     /// When either side moved, the column's bounds are set at once, both in one step,
     /// `activity` is updated from the bounds as they were, and every other row that the
     /// column enters is put on the queue; a row that is on it already keeps its place. A
     /// later entry of the row therefore sees the bounds and the activity that the earlier
-    /// entries left. That is deterministic, and it cuts off nothing: each bound is implied
-    /// by the row over working bounds that were valid when it was derived.
+    /// entries left. Each bound holds at every point the incumbent rule admits within the
+    /// bounds it was derived over (see the type's promise), so none excludes such a point.
     ///
-    /// **A crossing by rounding is a fixed column.** A row that holds with equality at
-    /// fixed columns implies bounds that cross by rounding: `x + y = 0.3` with x fixed at 0.1
-    /// and y at 0.2 implies x ≤ 0.09999999999999998. That is a fixed column, not an empty
-    /// one. A bound of a continuous column that passes the column's other bound, as it
-    /// stands at that moment, by no more than τ·max(1, abs(other)) in the column's units, or
-    /// by no more than τ in the row's units (abs(a) × crossing ≤ τ, with `a` the entry's
-    /// coefficient: the row then holds within τ at the fixed column), is set to the other
-    /// bound instead, and never past the bound it replaces; when it was there already,
-    /// nothing changes. τ is `tolerances.primalFeasibility`. A crossing beyond both is set
-    /// as it is: the column is then empty, `lower > upper`, `activity` measures those bounds
-    /// as they are, and saying that the problem is infeasible is the propagation's part,
-    /// not this function's.
-    ///
-    /// An integer column's working bounds are integers, so its rounded bound crosses by a
-    /// whole unit or not at all, and a whole unit is far inside τ·abs(other) from 1e7 on:
-    /// the rounded bound cannot be judged by these measures. When it crosses, the bound is
-    /// judged as it was before rounding, by the same two measures. Within them the column
-    /// is fixed at its other bound, never past the bound it replaces: in
-    /// `0.01·x ≤ 0.029999985` with x an integer in [3, 10] the bound 2.9999985 rounds to 2,
-    /// and x = 3 misses the row by 1.5e-8, which the row's own test allows; x is fixed at 3,
-    /// as a continuous x would be. Beyond them the rounded bound is set and the column is
-    /// empty: `0.01·x ≤ 0.025` leaves [3, 2]. A rounded bound that does not cross is set
-    /// as it is. The column's measure is the one a continuous column has, and from 1e7 on
-    /// it covers a whole unit: x fixed at 2e7 with `x ≤ 2e7 − 1` stays fixed here, where
-    /// x fixed at 100 with `x ≤ 99` is left [100, 99]. In that example the row itself is
-    /// missed by a whole unit, and `propagate(workLimit:)`, which tests a row before it
-    /// tightens it, reports the row.
+    /// **Nothing is clamped.** A bound that passes the column's other bound is set as it is,
+    /// for `propagate(workLimit:)` to judge (`crosses`); no column is fixed for a crossing. A
+    /// row that holds with equality at fixed columns no longer implies a crossing:
+    /// `x + y = 0.3` with x fixed at 0.1 and y at 0.2 implies x ≤ 0.1000002, and nothing
+    /// changes. On a column whose bounds have passed each other already a bound that is
+    /// tighter is set and none is loosened. An integer bound that rounds to zero is +0.
     ///
     /// **When the row is queued for itself.** Over real numbers a row whose own sides do
-    /// not contradict each other (`rl ≤ ru`) has nothing more to give once it was tightened:
-    /// a bound that one side of the row has put on a column enters only the activity that
-    /// the other side reads, and what that side then gives another column is never stronger
-    /// than the bound the first one was derived from. (With `rl > ru` the two sides drive a
-    /// column from both ends and each call can find more; `propagate(workLimit:)` reports
-    /// such a row before it is ever tightened, when the sides differ by more than τ.) Two
-    /// things break this, and for each the row is put on the queue again when its entries
-    /// are done (a row that is on it keeps its place):
-    /// - an integer bound that was taken strictly inside its unrounded implied value. The
-    ///   rounding moved what the row's other columns are measured against: `3u + 2v = 10`
-    ///   over integers in [0, 5] gives u ≤ 3 and v ≥ 1 in one call, u ≤ 2 and v ≥ 2 in a
-    ///   second, and nothing in a third. A bound that is its implied value, or was rounded
-    ///   outward to an integer within the tolerance, does not queue the row;
+    /// not contradict each other has nothing more to give once it was tightened: a bound
+    /// that one side of the row has put on a column enters only the activity that the other
+    /// side reads, and what that side then gives another column is never stronger than the
+    /// bound the first one was derived from. Two things break this, and for each the row is
+    /// put on the queue again when its entries are done (a row that is on it keeps its
+    /// place):
+    /// - an integer bound that was taken strictly inside its unrounded implied value, the
+    ///   value with the allowance and the widening. The rounding moved what the row's other
+    ///   columns are measured against: `3u + 2v = 10` over integers in [0, 5] gives u ≤ 3
+    ///   and v ≥ 1 in one call, u ≤ 2 and v ≥ 2 in a second, and nothing in a third. As the
+    ///   implied value carries the allowance, most integer bounds taken lie strictly inside
+    ///   it, often for a second call that finds nothing; a bound rounded outward, to the
+    ///   integer it is within the tolerance of, does not queue the row (`x ≤ 2.9999995` on an
+    ///   integer x gives 3, outside its implied value 2.9999996);
     /// - a changed column that the row holds twice, as two stored entries
     ///   (`SparseCSC.fromTriplets` sums such entries; a matrix built directly may hold
     ///   them). They are treated as two terms: for each entry the other one stays in the
-    ///   residual over the column's bounds, so the bounds found are valid, weaker than those
-    ///   of the summed coefficient, and the change moved what the other entry is measured
-    ///   against.
+    ///   residual and in the allowance, over the column's bounds, so the bounds found are
+    ///   valid, weaker than those of the summed coefficient, and the change moved what the
+    ///   other entry is measured against.
     ///
-    /// A row with `rl ≤ ru` that is not queued for itself changes nothing when it is
-    /// tightened again before another row has changed one of its columns.
+    /// A row that is not queued for itself changes nothing when it is tightened again
+    /// before another row has changed one of its columns.
     ///
     /// Edge cases. A row with no entries changes nothing. A row with one entry gives its
-    /// column `rl/a ≤ x ≤ ru/a` (turned round for `a < 0`). The row's own place on the queue
-    /// is not taken: taking a row off the queue is the caller's.
+    /// column `(rl − E′)/a ≤ x ≤ (ru + E′)/a`, widened (turned round for `a < 0`). The row's
+    /// own place on the queue is not taken: taking a row off the queue is the caller's.
     ///
     /// **Work.** `work` grows by the number of stored entries of the row, once per call and
     /// whatever was changed, and by the number of stored entries of the column for each
-    /// entry whose column's bounds changed: the update of `activity` and the queueing walk
-    /// that column once, whether one side moved or both. A bound that ends as no change
-    /// counts nothing. A column that the row holds twice and changes through both entries
-    /// is counted twice.
+    /// entry whose column's bounds changed: the update of `activity`, of the sums and the
+    /// queueing walk that column once, whether one side moved or both. A bound that ends as
+    /// no change counts nothing. A column that the row holds twice and changes through both
+    /// entries is counted twice.
     ///
     /// - Parameter row: A row of the problem, `0 ≤ row < lp.m`.
+    /// - Complexity: O(row length + the lengths of the columns it changes).
     public mutating func tighten(row: Int) {
         let entries = lp.aT.range(ofColumn: row)
         work += entries.count
+        if entries.isEmpty { return }
+        var sums = allowanceSums(row: row, without: nil)
         var again = false
         for entry in entries {
             let column = Int(lp.aT.rowIndex[entry])
             let coefficient = lp.aT.values[entry]
-            let implied = impliedBounds(row: row, entry: entry)
             let integer = isInteger[column]
-            var newLower = lower[column]
-            var newUpper = upper[column]
+            let oldLower = lower[column]
+            let oldUpper = upper[column]
+            let implied = impliedBounds(
+                row: row, column: column, coefficient: coefficient,
+                allowanceAtMinimum: sums.allowance(
+                    atMinimum: true, less: coefficient, integer: integer, lower: oldLower, upper: oldUpper),
+                allowanceAtMaximum: sums.allowance(
+                    atMinimum: false, less: coefficient, integer: integer, lower: oldLower, upper: oldUpper),
+                widening: sums.widening)
+            var newLower = oldLower
+            var newUpper = oldUpper
             var lowerMoved = false
             var upperMoved = false
-            if let side = offered(
-                implied.lower, old: newLower, other: newUpper, integer: integer, lowerSide: true,
-                coefficient: coefficient)
-            {
+            if let side = offered(implied.lower, old: newLower, other: newUpper, integer: integer, lowerSide: true) {
                 newLower = side.bound
                 lowerMoved = true
                 if side.roundedInside { again = true }
             }
-            if let side = offered(
-                implied.upper, old: newUpper, other: newLower, integer: integer, lowerSide: false,
-                coefficient: coefficient)
-            {
+            if let side = offered(implied.upper, old: newUpper, other: newLower, integer: integer, lowerSide: false) {
                 newUpper = side.bound
                 upperMoved = true
                 if side.roundedInside { again = true }
             }
             // The lower side was measured on a range that the upper bound has just shortened.
             if upperMoved && !lowerMoved,
-                let side = offered(
-                    implied.lower, old: newLower, other: newUpper, integer: integer, lowerSide: true,
-                    coefficient: coefficient)
+                let side = offered(implied.lower, old: newLower, other: newUpper, integer: integer, lowerSide: true)
             {
                 newLower = side.bound
                 if side.roundedInside { again = true }
@@ -594,6 +935,7 @@ public struct LinearPropagator: Sendable {
                 let other = Int(lp.a.rowIndex[p])
                 if other == row {
                     ownEntries += 1
+                    sums.replace(lp.a.values[p], from: (oldLower, oldUpper), to: (newLower, newUpper))
                 } else {
                     queue.enqueue(other)
                 }
@@ -604,115 +946,24 @@ public struct LinearPropagator: Sendable {
         if again { queue.enqueue(row) }
     }
 
-    /// One side of one entry of a row, offered to the column: the bound to put on that side,
-    /// or `nil` when the side stays as it is.
-    ///
-    /// `accepted` decides whether the implied bound is taken. A bound that is taken for a
-    /// continuous column is then passed through `settled`, which sets a crossing by rounding
-    /// to the other bound; when that lands on `old` the side stays as it is. An integer
-    /// column's bound goes as `accepted` rounded it, unless the rounded bound passes the
-    /// other bound: then the implied value, before rounding, is judged by `settled`
-    /// instead. A crossing by rounding fixes the column at the other bound (or leaves the
-    /// side as it is, when that is where it was); any other crossing sets the rounded bound.
+    /// One side of one entry of a row, offered to the column: the bound `accepted` takes, or
+    /// `nil` when the side stays as it is.
     ///
     /// - Parameters:
-    ///   - implied: What the row implies for this side (`impliedBounds`).
+    ///   - implied: What the row implies for this side, with the allowance and the widening.
     ///   - old: The column's bound on this side.
     ///   - other: The column's bound on the other side, as it stands now.
-    ///   - coefficient: The entry's coefficient, for the crossing in the row's units.
     /// - Returns: The bound, never equal to `old`, and whether it is an integer bound taken
     ///   strictly inside the implied value (above it on the lower side, below it on the
-    ///   upper side), which is what queues the row for itself. A column fixed at its other
-    ///   bound was not rounded inside.
+    ///   upper side), which is what queues the row for itself.
     private func offered(
-        _ implied: Double, old: Double, other: Double, integer: Bool, lowerSide: Bool, coefficient: Double
+        _ implied: Double, old: Double, other: Double, integer: Bool, lowerSide: Bool
     ) -> (bound: Double, roundedInside: Bool)? {
         // `upper − lower`, written from this side.
         let range = lowerSide ? other - old : old - other
         guard let taken = accepted(new: implied, old: old, range: range, integer: integer, lowerSide: lowerSide)
         else { return nil }
-        let tolerance = tolerances.primalFeasibility
-        if integer {
-            // False when `other` is NaN or missing: nothing is passed then.
-            let passesOther = lowerSide ? taken > other : taken < other
-            if passesOther
-                && Self.crossesByRounding(
-                    implied, other: other, lowerSide: lowerSide, rowCoefficient: coefficient, tolerance: tolerance)
-            {
-                let bound = Self.settled(
-                    implied, replacing: old, other: other, lowerSide: lowerSide, rowCoefficient: coefficient,
-                    tolerance: tolerance)
-                return bound == old ? nil : (bound, false)
-            }
-            return (taken, lowerSide ? taken > implied : taken < implied)
-        }
-        let bound = Self.settled(
-            taken, replacing: old, other: other, lowerSide: lowerSide, rowCoefficient: coefficient,
-            tolerance: tolerance)
-        return bound == old ? nil : (bound, false)
-    }
-
-    /// Whether a new bound for one side of a column passes the column's other bound by no
-    /// more than rounding: a crossing that stands for a fixed column, not for an empty one.
-    ///
-    /// The crossing is `bound − other` for a lower bound and `other − bound` for an upper
-    /// one, measured from the exact other bound (not from `old ± range`, which is rounded).
-    /// It is a crossing by rounding when, with τ = `tolerance` (the feasibility tolerance),
-    /// - it is at most τ·max(1, abs(other)), in the column's units, or
-    /// - `rowCoefficient` is given and abs(rowCoefficient) × crossing is at most τ, in the
-    ///   units of the row the bound was derived from: the row then holds within τ at the
-    ///   other bound. A caller that has no row (a bound set from outside) gives `nil`, and
-    ///   only the column's units are tested.
-    ///
-    /// False when `bound` does not pass `other`, when the crossing is larger than both
-    /// measures, when `other` is NaN or infinite (a missing bound is not passed; one that
-    /// is infinite the wrong way is passed by more than any tolerance), and when τ is NaN
-    /// or negative.
-    ///
-    /// For an integer column `bound` is the value before rounding: the rounded one crosses
-    /// by whole units, which τ·abs(other) reaches from 1e7 on whatever the row says.
-    private static func crossesByRounding(
-        _ bound: Double, other: Double, lowerSide: Bool, rowCoefficient: Double?, tolerance: Double
-    ) -> Bool {
-        let crossing = lowerSide ? bound - other : other - bound
-        // False for a NaN crossing too: every comparison with NaN is.
-        guard crossing > 0, crossing.isFinite else { return false }
-        if crossing <= tolerance * Swift.max(1, Swift.abs(other)) { return true }
-        // A NaN coefficient fails the test, as it should.
-        if let a = rowCoefficient { return Swift.abs(a) * crossing <= tolerance }
-        return false
-    }
-
-    /// A new bound for one side of a column with a crossing by rounding taken out: `bound`
-    /// itself, unless it passes the column's other bound by no more than rounding
-    /// (`crossesByRounding`); then the other bound, which fixes the column.
-    ///
-    /// In that case the result is `other`, but never past the bound it replaces: a column
-    /// whose bounds have crossed already (`other` on the far side of `old`) keeps `old`, so
-    /// that the clamp never loosens a bound. The caller treats a result equal to `old` as
-    /// no change.
-    ///
-    /// The one place where a crossing is judged: `tighten(row:)` gives the entry's
-    /// coefficient, and a caller that sets bounds from outside gives none.
-    ///
-    /// - Parameters:
-    ///   - bound: The new bound, finite, an improvement on `old`. For an integer column,
-    ///     the value before rounding.
-    ///   - old: The bound it replaces, on the same side; may be that side's infinity.
-    ///   - other: The column's bound on the other side, as it stands now.
-    ///   - lowerSide: True when `bound` is a lower bound.
-    ///   - rowCoefficient: The coefficient of the column in the row that implied `bound`,
-    ///     or `nil` when there is no such row.
-    ///   - tolerance: The feasibility tolerance τ, `tolerances.primalFeasibility`.
-    private static func settled(
-        _ bound: Double, replacing old: Double, other: Double, lowerSide: Bool, rowCoefficient: Double?,
-        tolerance: Double
-    ) -> Double {
-        guard
-            crossesByRounding(
-                bound, other: other, lowerSide: lowerSide, rowCoefficient: rowCoefficient, tolerance: tolerance)
-        else { return bound }
-        return lowerSide ? Swift.max(other, old) : Swift.min(other, old)
+        return (taken, integer && (lowerSide ? taken > implied : taken < implied))
     }
 
     /// Puts new working bounds on one column and keeps `activity` and the number of
@@ -724,31 +975,64 @@ public struct LinearPropagator: Sendable {
         lower[column] = newLower
         upper[column] = newUpper
         activity.update(column: column, from: old, to: (newLower, newUpper))
-        let wasCrossed = Self.crosses(lower: old.lower, upper: old.upper)
-        let isCrossed = Self.crosses(lower: newLower, upper: newUpper)
+        let integer = isInteger[column]
+        let feasibility = tolerances.primalFeasibility
+        let wasCrossed = Self.crosses(lower: old.lower, upper: old.upper, integer: integer, tolerance: feasibility)
+        let isCrossed = Self.crosses(lower: newLower, upper: newUpper, integer: integer, tolerance: feasibility)
         if isCrossed != wasCrossed { crossedColumns += isCrossed ? 1 : -1 }
     }
 
-    /// Whether a column with these bounds has no value left: the bounds cross
-    /// (`lower > upper`), or one of them is infinite the wrong way (`lower == .infinity`,
-    /// `upper == -.infinity`), which `>` does not see when both are the same infinity.
-    /// False when a bound is NaN, as every comparison with it is.
-    private static func crosses(lower: Double, upper: Double) -> Bool {
-        lower > upper || lower == .infinity || upper == -.infinity
+    /// Whether a column with these bounds is crossed: no value of it is admitted by the
+    /// incumbent rule within them. For a continuous column `lower − ρ(lower) > upper + ρ(upper)`,
+    /// with the room ρ(b) = τ + r·abs(b) evaluated in doubles and taken as 0 when it is below
+    /// 0 (a NaN kept), the whole evaluated in doubles in that order: the rule's two bound
+    /// tests, their room never below 0. A negative τ narrows only the bounds as given, and a
+    /// bound that `tighten` or `setBounds` set holds at every admitted point the promise
+    /// covers, which may lie on it: with the rule's own room, `x ≤ 1` on [0, 10] at τ = −0.5
+    /// would be reported crossed once `tighten` set x ≤ 0.5000000000055518, although x = 0.5
+    /// is admitted. So at τ < 0 the test can pass bounds that admit no point (given [0, 0.8]
+    /// at τ = −0.5), which `.consistent` does not claim. This room, like E's τ part at τ < 0,
+    /// weakens each evaluation only: at the same working bounds no test is tighter for it; the
+    /// end state of `propagate(workLimit:)` can still differ either way, through the
+    /// thresholds of `tighten(row:)`, which no admitted point notices. For τ ≥ 0 the room is
+    /// the rule's own. For an integer column `lower > upper`: sound whatever its bounds are,
+    /// as it never reports a region that holds an integer (they are integers or infinite when
+    /// the initializer, `accepted` or `setBounds` rounded them, but not after `setBounds` with
+    /// an unusable integrality tolerance, nor after the initializer at a NaN τ, with a NaN
+    /// bound given, or with a reading kept as given). For
+    /// either a bound infinite the wrong way, `lower == .infinity` or `upper == -.infinity`,
+    /// which neither comparison sees when both bounds are the same infinity. A continuous
+    /// column whose bounds pass each other by less is not crossed and is used as it stands.
+    /// False when a bound is NaN, as every comparison with it is, and for every finite
+    /// continuous column when τ is NaN. `tolerance` is τ, `tolerances.primalFeasibility`; r is
+    /// `roundoff`.
+    private static func crosses(lower: Double, upper: Double, integer: Bool, tolerance: Double) -> Bool {
+        if lower == .infinity || upper == -.infinity { return true }
+        if integer { return lower > upper }
+        let below = tolerance + roundoff * Swift.abs(lower)
+        let above = tolerance + roundoff * Swift.abs(upper)
+        return lower - (below < 0 ? 0 : below) > upper + (above < 0 ? 0 : above)
     }
 
-    /// Whether the two sides of a row `rl ≤ aᵀx ≤ ru` contradict each other, so that no
-    /// activity satisfies the row within the feasibility tolerance `tolerance`, whatever
-    /// the columns do: `rl − ru` is above the tolerance, or a side is infinite the wrong
-    /// way (`ru == -.infinity`, `rl == .infinity`), which the difference does not show when
-    /// both sides are the same infinity.
+    /// Whether the two sides of a row `rl ≤ aᵀx ≤ ru` contradict each other, so that the
+    /// incumbent rule admits no activity between them, whatever the columns do: a side is
+    /// infinite the wrong way (`ru == -.infinity`, `rl == .infinity`), or
     ///
-    /// False when a side is NaN (a NaN side is no side), and when the sides differ by the
-    /// tolerance or less: such a row is left to the rule that fixes a column. False for
-    /// every finite pair when the tolerance is NaN. A negative tolerance makes an equality
-    /// row contradict itself, as it makes it fail the activity test.
-    private static func sidesContradict(rl: Double, ru: Double, tolerance: Double) -> Bool {
-        rl - ru > tolerance || ru == -.infinity || rl == .infinity
+    ///     rl − ru > 2·τ·u_i + 2r·(abs(rl) + abs(ru)) + 2·ulp(max(abs(rl), abs(ru))),
+    ///
+    /// evaluated in doubles from left to right: the rule's slack τ·u_i + r·Σ abs(a_ij·x_j) on
+    /// each side, with Σ abs(a_ij·x_j) ≤ abs(rl) + abs(ru), and the rounding of the rule's own
+    /// `rl − slack` and `ru + slack`. A point whose Σ abs(a_ij·x_j) is larger than
+    /// abs(rl) + abs(ru) has a larger slack and is not protected by this test (§8.2: outside
+    /// the promise). `unit` is u_i, `tolerance` is τ.
+    ///
+    /// False when a side is NaN (a NaN side is no side), for sides that are infinite the
+    /// right way, and for every finite pair when τ is NaN.
+    private static func sidesContradict(rl: Double, ru: Double, unit: Double, tolerance: Double) -> Bool {
+        if ru == -.infinity || rl == .infinity { return true }
+        return rl - ru
+            > 2 * tolerance * unit + 2 * roundoff * (Swift.abs(rl) + Swift.abs(ru))
+            + 2 * Swift.max(Swift.abs(rl), Swift.abs(ru)).ulp
     }
 
     // MARK: - Propagation
@@ -757,22 +1041,20 @@ public struct LinearPropagator: Sendable {
     public enum Result: Sendable, Equatable {
         /// The queue is empty and nothing was found wrong. No row has anything left to give
         /// under the rules of `tighten(row:)`: tightening any row once more changes no bound
-        /// and queues nothing. That is shown for rows with `rl ≤ ru`; a row with `rl − ru`
-        /// above the feasibility tolerance never gets here (it is `.infeasible`), and one
-        /// whose sides differ the wrong way by the tolerance or less ends with a column
-        /// fixed between them. It does not say that the problem has a solution: a row
-        /// without an integer point can end here (`2x + 2y = −9` over integers).
+        /// and queues nothing. It does not say that the problem has a point the incumbent rule
+        /// admits: a row without an integer point can end here (`2x + 2y = −9` over integers).
         case consistent
-        /// No point within the working bounds satisfies the problem (rows within the
-        /// feasibility tolerance). `row` is the row that shows it:
-        /// - a row whose own sides contradict each other, or whose activity range lies
-        ///   outside its sides: that row;
-        /// - a column whose bounds were crossed by the tightening of a row: that row, on
-        ///   the call that crossed it and on every later call while a column is crossed;
-        /// - a column whose bounds crossed before any tightening crossed one (the problem's
-        ///   own bounds, the initializer's rounding of an integer column, a caller's
-        ///   change): the first row stored for the lowest such column, and `nil` when that
-        ///   column enters no row.
+        /// The incumbent rule admits no point within the working bounds (§8.2; the exceptions
+        /// the promise names aside). `row` is the row that shows it:
+        /// - a row whose own sides contradict each other: the lowest such row, before
+        ///   anything else;
+        /// - a row whose activity range lies beyond its sides by more than its allowance:
+        ///   that row;
+        /// - a column crossed by the tightening of a row: that row, on the call that crossed
+        ///   it and on every later call while a column is crossed;
+        /// - a column crossed before any tightening crossed one (the problem's own bounds,
+        ///   the initializer's reading of an integer column, a caller's change): the first
+        ///   row stored for the lowest such column, and `nil` when that column enters no row.
         case infeasible(row: Int?)
         /// The work limit was passed while rows were still queued. The bounds found so far
         /// are valid, the rows not yet examined are still on the queue, and another call
@@ -781,42 +1063,38 @@ public struct LinearPropagator: Sendable {
     }
 
     /// Propagates the queued rows, first in first out, until the queue is empty, a row or a
-    /// column shows that the working bounds hold no point, or the work limit is passed.
+    /// column shows that the incumbent rule admits no point within the working bounds, or
+    /// the work limit is passed.
     ///
     /// Before the queue, and before any bound moves, two things that no row of the queue
     /// would show:
-    /// 1. A row whose own sides contradict each other: `rl − ru > τ`, `ru == -.infinity` or
-    ///    `rl == .infinity`. The activity tests below cannot see the first while the row's
-    ///    columns have room (its activity range holds values above `rl` and values below
-    ///    `ru`), nor the others when the activity is infinite as well. Tightened, such a
-    ///    row drives a column from both ends until the crossing is small enough to pass for
-    ///    rounding, and the column is fixed at a point that misses the row by the whole
-    ///    contradiction. The lowest such row is reported; it was found by the initializer.
-    ///    Sides that differ the wrong way by τ or less are left to that rule: the column is
-    ///    fixed between them.
-    /// 2. A column whose bounds cross already: `lower > upper`, `lower == .infinity` or
-    ///    `upper == -.infinity`. The row named is the one whose tightening crossed a
-    ///    column, when an earlier call reported one; else the first row of the lowest
-    ///    crossed column (see `Result`).
+    /// 1. A row whose own sides contradict each other (`sidesContradict`): the activity
+    ///    tests below cannot see `rl > ru` while the row's columns have room (its activity
+    ///    range holds values above `rl` and values below `ru`), nor a side infinite the wrong
+    ///    way when the activity is infinite as well. The lowest such row is reported; it was
+    ///    found by the initializer.
+    /// 2. A column that is crossed (`crosses`). The row named is the one whose tightening
+    ///    crossed a column, when an earlier call reported one; else the first row of the
+    ///    lowest crossed column (see `Result`).
     ///
-    /// Then, for the row at the front of the queue, with τ = `tolerances.primalFeasibility`
-    /// in the units of the row's activity:
+    /// Then, for the row at the front of the queue:
     /// 1. **It is tested**, before it is tightened: it is infeasible when its minimum
-    ///    activity over the working bounds is above `ru + τ`, or its maximum activity below
-    ///    `rl − τ`. The row then stays at the front of the queue and nothing is changed, so
-    ///    a later call reports it again. The activities are `RowActivity.minActivityBelow`
-    ///    and `maxActivityAbove` of the whole row, rounded outward, so that the rounding of
-    ///    the sums never fails a row that holds. An activity that is infinite ("unknown")
-    ///    passes, a row side that is NaN is no side, and a side that is infinite the right
-    ///    way is none either: every such comparison is false. So is every comparison when
-    ///    τ is NaN, and no row is then found infeasible by its activity.
+    ///    activity over the working bounds is above `ru + E` rounded up or its maximum activity
+    ///    below `rl − E` rounded down, E the allowance of that activity over all the row's
+    ///    stored entries (`rowAllowance(row:atMinimum:without:)`); that rounding keeps
+    ///    `.infeasible` sound. The row then stays at the front of the queue and nothing is
+    ///    changed, so a later call reports it again. The activities are
+    ///    `RowActivity.minActivityBelow` and `maxActivityAbove` of the whole row, rounded
+    ///    outward, so that the rounding of the sums never fails a row that holds. An activity
+    ///    that is infinite ("unknown") passes, a row side that is NaN is no side, and a side
+    ///    that is infinite the right way is none either. An allowance of `+∞` fails no row,
+    ///    and neither does one that is NaN (a NaN τ, or τ = −∞ with a magnitude sum that
+    ///    overflows; `rowAllowance(row:atMinimum:without:)` lists the corners). At τ = ±0 E's
+    ///    τ part is 0 whatever S, so a row whose S overflows is still tested there.
     /// 2. It is taken off the queue and **tightened** (`tighten(row:)`), which queues the
     ///    rows that have something new to look at.
-    /// 3. When that left a column with crossing bounds, the row is reported, and kept, so
-    ///    that later calls name it too. A crossing by rounding does not get here: `tighten`
-    ///    sets it to a fixed column. Two tests keep that from hiding a row that fails by
-    ///    more than τ: step 1, for a row that the bounds of its columns contradict, and the
-    ///    test of the row's own sides before the queue, for a row that contradicts itself.
+    /// 3. When that left a column crossed, the row is reported, and kept, so that later calls
+    ///    name it too.
     ///
     /// **The limit.** `workLimit` is the work this call may do, in the units of `work`
     /// (matrix nonzeros visited), counted from the value `work` has when the call starts.
@@ -846,15 +1124,10 @@ public struct LinearPropagator: Sendable {
         if let row = contradictingRow { return .infeasible(row: row) }
         if crossedColumns > 0 { return .infeasible(row: crossingRow ?? rowOfTheFirstCrossedColumn()) }
         let workAtStart = work
-        let tolerance = tolerances.primalFeasibility
         while let row = queue.first {
             if work - workAtStart > workLimit { return .limit }
             // Tested first: what the row cannot satisfy must not be tightened away.
-            if activity.minActivityBelow(row) > lp.ru[row] + tolerance
-                || activity.maxActivityAbove(row) < lp.rl[row] - tolerance
-            {
-                return .infeasible(row: row)
-            }
+            if rowFails(row) { return .infeasible(row: row) }
             _ = queue.dequeue()
             tighten(row: row)
             if crossedColumns > 0 {
@@ -865,11 +1138,33 @@ public struct LinearPropagator: Sendable {
         return .consistent
     }
 
-    /// The row that stands for the lowest column whose bounds cross: the first row stored
-    /// for that column in `lp.a`, or `nil` when the column has no entry (or no column
-    /// crosses). O(n), and only asked when a column does cross.
+    /// The row test of `propagate(workLimit:)`: whether the minimum activity of `row`,
+    /// rounded down, is above `ru + E` rounded up, or its maximum, rounded up, below `rl − E`
+    /// rounded down (which keeps `.infeasible` sound), E the allowance of that activity over
+    /// every stored entry; an E that is NaN decides nothing. O(row length), and nothing is
+    /// summed when no side can fail (both activities infinite, or the sides that face them).
+    private func rowFails(_ row: Int) -> Bool {
+        let minimum = activity.minActivityBelow(row)
+        let maximum = activity.maxActivityAbove(row)
+        // False for a NaN side: a NaN side is no side.
+        let testsMinimum = minimum > -.infinity && lp.ru[row] < .infinity
+        let testsMaximum = maximum < .infinity && lp.rl[row] > -.infinity
+        if !testsMinimum && !testsMaximum { return false }
+        let sums = allowanceSums(row: row, without: nil)
+        if testsMinimum && minimum > Rounded.sum(lp.ru[row], sums.allowance(atMinimum: true), up: true) {
+            return true
+        }
+        return testsMaximum
+            && maximum < Rounded.difference(lp.rl[row], sums.allowance(atMinimum: false), up: false)
+    }
+
+    /// The row that stands for the lowest crossed column (`crosses`): the first row stored
+    /// for that column in `lp.a`, or `nil` when the column has no entry (or no column is
+    /// crossed). O(n), and only asked when a column is crossed.
     private func rowOfTheFirstCrossedColumn() -> Int? {
-        for j in 0..<lp.n where Self.crosses(lower: lower[j], upper: upper[j]) {
+        let feasibility = tolerances.primalFeasibility
+        for j in 0..<lp.n
+        where Self.crosses(lower: lower[j], upper: upper[j], integer: isInteger[j], tolerance: feasibility) {
             let entries = lp.a.range(ofColumn: j)
             return entries.isEmpty ? nil : Int(lp.a.rowIndex[entries.lowerBound])
         }
@@ -883,24 +1178,21 @@ public struct LinearPropagator: Sendable {
     /// bound the smaller of the two upper bounds. Nothing is loosened, and a given bound
     /// that is no tighter than the working one changes nothing on its side.
     ///
-    /// **Integer columns.** A finite bound given to an integer column is rounded inward to
-    /// an integer first, with the integrality tolerance of `tolerances` and by the rounding
-    /// of the initializer: a lower bound `l` counts as `ceil(l − tolerance)`, an upper bound
-    /// `u` as `floor(u + tolerance)`; 0.5 as a lower bound is 1, 2.9999999 is 3. As there, a
-    /// tolerance that is negative, NaN or infinite rounds nothing. When no integer is left
-    /// between the bounds they cross and are set as they are.
+    /// The caller's bounds are a region, not data the incumbent rule measures: the promise
+    /// covers the admitted points inside them (§8.2).
     ///
-    /// **Continuous columns.** A given bound that passes the column's other bound by no
-    /// more than τ·max(1, abs(other)), τ being the feasibility tolerance, is set to the other
-    /// bound, never past the bound it replaces: a crossing by rounding is a fixed column
-    /// (the rule and the helper of `tighten(row:)`; there is no row here, so only the
-    /// column's units are tested). The lower bound is taken first, against the working upper
-    /// bound, and the upper bound second, against the lower bound as it then stands:
-    /// [0.30000000000000004, 0.3] given to a column in [0, 1] fixes it at
-    /// 0.30000000000000004, where the initializer puts a column that has those bounds in
-    /// the problem. A larger crossing is set as it is, [0.4, 0.3], and
-    /// `propagate(workLimit:)` then reports the column: with its first row, or with `nil`
-    /// when it enters no row.
+    /// **Integer columns.** A finite bound given to an integer column is rounded inward to
+    /// an integer first, with the integrality tolerance t of `tolerances` (rule 6 of v0.1
+    /// §5.3), not read with the rule's allowance as the initializer reads the problem's: a
+    /// lower bound `l` counts as `ceil(l − t)`, an upper bound `u` as `floor(u + t)`; 0.5 as
+    /// a lower bound is 1, 2.9999999 is 3, and a bound that rounds to zero is +0. A t that is
+    /// negative, not finite, or 0.5 or more rounds nothing, and the bounds are taken as given.
+    /// When no integer is left between the bounds they pass each other and are set as they
+    /// are.
+    ///
+    /// **Continuous columns.** The given bounds are taken as they are. Nothing is clamped: a
+    /// column whose bounds pass each other is left so, and `propagate(workLimit:)` judges it
+    /// (`crosses`): [0.30000000000000004, 0.3] is no crossing, [0.4, 0.3] is.
     ///
     /// **When a bound changed**, one or both: `activity` is updated, every row the column
     /// enters is put on the queue, in the order the column stores them (a row that is on it
@@ -924,7 +1216,6 @@ public struct LinearPropagator: Sendable {
         let integer = isInteger[column]
         let oldLower = lower[column]
         let oldUpper = upper[column]
-        let feasibility = tolerances.primalFeasibility
         var newLower = oldLower
         var newUpper = oldUpper
         var changed = false
@@ -934,33 +1225,16 @@ public struct LinearPropagator: Sendable {
             : givenLower
         // False when either is NaN: a NaN bound given is ignored, and one that is held stays.
         if offeredLower > oldLower {
-            let bound =
-                integer
-                ? offeredLower
-                : Self.settled(
-                    offeredLower, replacing: oldLower, other: oldUpper, lowerSide: true, rowCoefficient: nil,
-                    tolerance: feasibility)
-            // `settled` gives the bound it replaces when the column was fixed there already.
-            if bound != oldLower {
-                newLower = bound
-                changed = true
-            }
+            newLower = offeredLower
+            changed = true
         }
         let offeredUpper =
             integer
             ? Self.givenToAnIntegerColumn(givenUpper, lowerSide: false, tolerance: tolerances.integrality)
             : givenUpper
         if offeredUpper < oldUpper {
-            let bound =
-                integer
-                ? offeredUpper
-                : Self.settled(
-                    offeredUpper, replacing: oldUpper, other: newLower, lowerSide: false, rowCoefficient: nil,
-                    tolerance: feasibility)
-            if bound != oldUpper {
-                newUpper = bound
-                changed = true
-            }
+            newUpper = offeredUpper
+            changed = true
         }
         if !changed { return }
         install(column: column, lower: newLower, upper: newUpper)
@@ -976,13 +1250,12 @@ public struct LinearPropagator: Sendable {
     /// intersection with the working bounds, with the same queueing and the same count of
     /// work (the column's length, once, when a bound changed).
     ///
-    /// A value inside the working bounds gives [value, value]. A continuous column given a
-    /// value that is outside its bounds by no more than τ·max(1, abs(bound)) is fixed at the
-    /// bound it passed. A value further outside leaves the column crossed, [5, 1] for 5 on a
-    /// column in [0, 1], and so does a value of an integer column that is not within the
-    /// integrality tolerance of an integer: 0.5 gives [1, 0]. `propagate(workLimit:)`
-    /// reports a crossed column. A NaN value changes nothing; an infinite one leaves the
-    /// column no value.
+    /// A value inside the working bounds gives [value, value]. A value outside them leaves
+    /// the column with bounds that pass each other, [5, 1] for 5 on a column in [0, 1], and
+    /// so does a value of an integer column that is not within the integrality tolerance of
+    /// an integer: 0.5 gives [1, 0]. `propagate(workLimit:)` judges such a column
+    /// (`crosses`): 1.00000005 on a continuous column in [0, 1] is no crossing. A NaN value
+    /// changes nothing; an infinite one leaves the column no value.
     ///
     /// - Parameters:
     ///   - column: The column, `0 ≤ column < lp.n`.
@@ -998,38 +1271,49 @@ public struct LinearPropagator: Sendable {
         queue.dequeue()
     }
 
-    /// `x − y` rounded outward: to the nearest double that is not below the exact difference
-    /// when `up`, not above it otherwise. The exact difference when that is a double.
-    ///
-    /// When `x`, `y` or their rounded difference is not finite the result is that
-    /// difference as IEEE 754 gives it, `±∞` or NaN: the caller reads any of them as "no
-    /// bound".
-    private static func difference(_ x: Double, _ y: Double, roundedUp up: Bool) -> Double {
-        let rounded = x - y
-        if !rounded.isFinite { return rounded }
-        // Knuth's two-sum of `x` and `−y`: `error` is the exact difference less `rounded`.
-        let shifted = rounded - x
-        let error = (x - (rounded - shifted)) + (-y - shifted)
-        // Written so that an error that is NaN (an overflow inside the two-sum, at the very
-        // top of the range) moves the result outward, which is the safe side.
-        if up {
-            return error <= 0 ? rounded : rounded.nextUp
-        }
-        return error >= 0 ? rounded : rounded.nextDown
-    }
-
     /// `value` when it is finite, and `noBound` when it is infinite or NaN.
     private static func finite(_ value: Double, or noBound: Double) -> Double {
         value.isFinite ? value : noBound
     }
 
-    /// A bound given for one side of an integer column, by the problem or by the caller, as
-    /// the column takes it: a finite bound rounded inward to an integer (`roundedInward`
-    /// with the integrality tolerance `tolerance`), and the bound as it was given when
-    /// there is nothing to round (an infinite bound; a NaN one stays what it is) or the
-    /// rounding gives nothing (a tolerance that is negative, NaN or infinite, or a result
-    /// that would not be finite). The one way a given bound of an integer column is read:
-    /// the initializer and `setBounds(column:lower:upper:)` both use it.
+    /// The integrality tolerance as a rounding uses it: `tolerance` when 0 ≤ tolerance < 0.5,
+    /// `nil` otherwise (negative, NaN, infinite, or so large that a rounding can pass the
+    /// next integer outward).
+    private static func usableIntegrality(_ tolerance: Double) -> Double? {
+        tolerance >= 0 && tolerance < 0.5 ? tolerance : nil
+    }
+
+    /// A finite bound of an integer column of the problem, read as the incumbent rule reads
+    /// it (`init`): `ceil(min(l − (τ + r·abs(l)), l − t))` for a lower bound,
+    /// `floor(max(u + (τ + r·abs(u)), u + t))` for an upper one, the second term left out when
+    /// `integrality` is `nil`. +0 for a result of 0; −∞ for a lower result of −∞ and +∞ for an
+    /// upper result of +∞ (at τ = +∞); the bound as given when it is not finite, or when the
+    /// result is NaN or infinite the other way.
+    private static func readByTheRule(
+        _ bound: Double, lowerSide: Bool, feasibility: Double, integrality: Double?
+    ) -> Double {
+        guard bound.isFinite else { return bound }
+        let rounded: Double
+        if lowerSide {
+            let byTheRule = bound - (feasibility + roundoff * Swift.abs(bound))
+            let reach = integrality.map { Swift.min(byTheRule, bound - $0) } ?? byTheRule
+            rounded = reach.rounded(.up)
+        } else {
+            let byTheRule = bound + (feasibility + roundoff * Swift.abs(bound))
+            let reach = integrality.map { Swift.max(byTheRule, bound + $0) } ?? byTheRule
+            rounded = reach.rounded(.down)
+        }
+        if rounded == (lowerSide ? -.infinity : .infinity) { return rounded }
+        guard rounded.isFinite else { return bound }
+        return rounded == 0 ? 0 : rounded
+    }
+
+    /// A bound given by the caller for one side of an integer column, as the column takes it:
+    /// a finite bound rounded inward to an integer (`roundedInward` with the integrality
+    /// tolerance `tolerance`), and the bound as it was given when there is nothing to round
+    /// (an infinite bound; a NaN one stays what it is) or the rounding gives nothing (a
+    /// tolerance that is negative, not finite or 0.5 or more, or a result that would not be
+    /// finite).
     private static func givenToAnIntegerColumn(_ bound: Double, lowerSide: Bool, tolerance: Double) -> Double {
         guard bound.isFinite, let rounded = roundedInward(bound, lowerSide: lowerSide, tolerance: tolerance)
         else { return bound }
@@ -1038,21 +1322,70 @@ public struct LinearPropagator: Sendable {
 
     /// A finite bound of an integer column rounded inward to an integer: `ceil(bound −
     /// tolerance)` for a lower bound and `floor(bound + tolerance)` for an upper one, so
-    /// that a bound within `tolerance` of an integer is that integer (rule 6 of §5.3, in
-    /// the column's units). The one rounding of the initializer and of `accepted`.
+    /// that a bound within `tolerance` of an integer is that integer (rule 6 of v0.1 §5.3,
+    /// in the column's units). The rounding of `accepted` and of `setBounds`.
     ///
     /// A bound that rounds to zero is +0, never −0: `ceil(0 − tolerance)` is −0 in doubles,
     /// and a working bound of −0 would print and divide as a different number from the 0
     /// the caller gave.
     ///
-    /// `nil` when the tolerance is negative, NaN or infinite (a negative one would round
-    /// past the bound and cut off the integer it stands on, the others have no meaning), and
-    /// when the result is not finite: the sum can overflow at the very top of the range.
+    /// `nil` when the tolerance is negative, not finite, or 0.5 or more (a negative one
+    /// would round past the bound and cut off the integer it stands on, one of 0.5 or more
+    /// can round outward past the next integer, the others have no meaning), and when the
+    /// result is not finite: the sum can overflow at the very top of the range.
     private static func roundedInward(_ bound: Double, lowerSide: Bool, tolerance: Double) -> Double? {
-        // `>=` fails for a NaN tolerance as well as for a negative one.
-        guard tolerance >= 0, tolerance.isFinite else { return nil }
+        guard let tolerance = usableIntegrality(tolerance) else { return nil }
         let rounded = lowerSide ? (bound - tolerance).rounded(.up) : (bound + tolerance).rounded(.down)
         if rounded == 0 { return 0 }
         return rounded.isFinite ? rounded : nil
+    }
+}
+
+/// One operation of doubles rounded toward +∞ (`up`) or toward −∞ instead of to nearest: the
+/// nearest result, or its neighbour on the side asked for when an error-free transformation
+/// shows that the exact result lies beyond it. An exact result comes back as it is. A result
+/// that is not finite (an operand that is not, an overflow) is the IEEE 754 one, which every
+/// caller reads as "no bound" or as an infinite allowance.
+private enum Rounded {
+    static func sum(_ x: Double, _ y: Double, up: Bool) -> Double {
+        let s = x + y
+        if !s.isFinite { return s }
+        // Knuth's two-sum: `error` is the exact sum less `s`. Written so that an error that
+        // is NaN moves the result outward.
+        let shifted = s - x
+        let error = (x - (s - shifted)) + (y - shifted)
+        if up { return error <= 0 ? s : s.nextUp }
+        return error >= 0 ? s : s.nextDown
+    }
+
+    static func difference(_ x: Double, _ y: Double, up: Bool) -> Double {
+        sum(x, -y, up: up)
+    }
+
+    static func product(_ x: Double, _ y: Double, up: Bool) -> Double {
+        let p = x * y
+        if !p.isFinite { return p }
+        if x == 0 || y == 0 { return p }
+        // Below 2⁻⁹⁶⁸ the remainder may not be a double; the exact product lies within half
+        // a spacing of `p`, so one step outward holds it.
+        if Swift.abs(p) < 0x1p-968 { return up ? p.nextUp : p.nextDown }
+        // The remainder by FMA: the exact product less `p`.
+        let error = (-p).addingProduct(x, y)
+        if up { return error <= 0 ? p : p.nextUp }
+        return error >= 0 ? p : p.nextDown
+    }
+
+    static func quotient(_ x: Double, _ y: Double, up: Bool) -> Double {
+        let q = x / y
+        if !q.isFinite { return q }
+        if x == 0 { return q }
+        // As for the product: near the bottom of the range the remainder may not be a double.
+        if Swift.abs(x) < 0x1p-968 || Swift.abs(q) < 0x1p-968 { return up ? q.nextUp : q.nextDown }
+        // x − q·y by FMA, exact; the exact quotient less `q` has the sign of remainder/y.
+        let remainder = x.addingProduct(-q, y)
+        if remainder == 0 { return q }
+        let above = (remainder > 0) == (y > 0)
+        if up { return above ? q.nextUp : q }
+        return above ? q : q.nextDown
     }
 }

@@ -1,0 +1,13 @@
+# After A1 to A4 (refine's two warnings read after the loop). swift test --skip-build --filter 'ZTronLPSimplexTests\.(ResidualRefinementTests|ResidualRefinementFindingTests|ResidualCorrectionTests|RefinementTests)'. Red here: A5's two (repaired next), the STB-04.7 finding kept red, and the existing demonstration_underTheFloorTheRefinedViolationIsSometimesAboveTheUnrefinedOne, turned red by A3 (see REPORT)
+✔ Test theViolationTheWarningNamesIsTheAnswers(_:) with 2 test cases passed after 0.191 seconds.
+✔ Test onTheFamilyTheViolationTheWarningNamesIsTheAnswers() passed after 0.191 seconds.
+✘ Test demonstration_underTheFloorTheRefinedViolationIsSometimesAboveTheUnrefinedOne() recorded an issue at RefinementTests.swift:517:9: Expectation failed: above > 0
+↳ in no run of the family is the refined violation above the unrefined one
+↳ above > 0 → false
+↳   above → 0
+✘ Test demonstration_underTheFloorTheRefinedViolationIsSometimesAboveTheUnrefinedOne() failed after 0.458 seconds with 1 issue.
+↳ /// Why "not above" is read to the floor. Compared as plain numbers, the violation with the
+↳ /// pass is above the one without it in some runs of the family, and in every one of them
+↳ /// it is under the largest rounding floor.
+✔ Test theMoveTheWarningNamesIsTheAnswers() passed after 0.610 seconds.
+# A4-green.full: ✘ Test run with 37 tests in 4 suites failed after 3.602 seconds with 5 issues.

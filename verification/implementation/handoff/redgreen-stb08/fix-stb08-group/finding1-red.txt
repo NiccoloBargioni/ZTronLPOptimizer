@@ -1,0 +1,13 @@
+# Finding 1, red on the tests-only state (release): swift test -c release --filter MIPLIB2017StabilityTests
+uptime before:  7:39  up 3 days, 19 hrs, 3 users, load averages: 7.42 43.48 64.13
+uptime after:  7:44  up 3 days, 19:06, 3 users, load averages: 14.86 24.91 48.53
+◇ Suite MIPLIB2017StabilityTests started.
+◇ Test aPointThatHoldsEveryRowWithSlackPassesTheRecordCheck() started.
+✘ Test aPointThatHoldsEveryRowWithSlackPassesTheRecordCheck() recorded an issue at MIPLIB2017StabilityTests.swift:193:9: Expectation failed: violation.rows == worst.excess
+✘ Test aPointThatHoldsEveryRowWithSlackPassesTheRecordCheck() failed after 0.021 seconds with 1 issue.
+✘ Suite MIPLIB2017StabilityTests failed after 95.865 seconds with 1 issue.
+✘ Test run with 10 tests in 1 suite failed after 95.866 seconds with 1 issue.
+↳ // The record's number is the measure of §4.3 on the problem as given.
+↳ gt2, every row with slack: record 0.0, measured -0.9999999999990905
+↳ violation.rows == worst.excess → false
+↳   violation.rows → 0.0

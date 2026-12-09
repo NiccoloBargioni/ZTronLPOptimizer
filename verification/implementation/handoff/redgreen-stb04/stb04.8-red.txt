@@ -1,0 +1,164 @@
+Building for debugging...
+Build complete! (3,58 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CrossoverRefinementTests started.
+◇ Test demonstration_withoutThePassTheCrossoverVertexMissesRowsTheAnswerMeets() started.
+◇ Test demonstration_onSomeModelsTheAnswerStaysAboveTheFloorAndFarUnderTheThreshold() started.
+◇ Test theCrossoverVertexIsRefined() started.
+◇ Test theCrossoverEndsInTheEnginesRefinementPass() started.
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 6, equality: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182418800010470, 4607182418800115758, 4607182418798692445, 4607182418801735282, 4607182418796233527, 4607182418800761645]
+↳   bits(crossed.refined.primal) → [4607182418800011310, 4607182418800103324, 4607182418798863248, 4607182418801511453, 4607182418796729753, 4607182418800663631]
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 6, equalityFree: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182418800010491, 4607182418800115439, 4607182418798696679, 4607182418801729867, 4607182418796245339, 4607182418800759338]
+↳   bits(crossed.refined.primal) → [4607182418800011310, 4607182418800103324, 4607182418798863248, 4607182418801511453, 4607182418796729753, 4607182418800663631]
+✘ Test demonstration_onSomeModelsTheAnswerStaysAboveTheFloorAndFarUnderTheThreshold() recorded an issue at CrossoverRefinementTests.swift:163:13: Expectation failed: violation.rows <= 1e-11
+↳ order 7, equality: 1.3742870397237539e-08, the floor is 1.7763568394002505e-15
+↳ violation.rows <= 1e-11 → false
+↳   violation.rows → 1.3742870397237539e-08
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 6, covering: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182418800010470, 4607182418800115758, 4607182418798692445, 4607182418801735282, 4607182418796233527, 4607182418800761645]
+↳   bits(crossed.refined.primal) → [4607182418800011310, 4607182418800103324, 4607182418798863248, 4607182418801511453, 4607182418796729753, 4607182418800663631]
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 6, packing: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182418800019700, 4607182418799888652, 4607182418800445708, 4607182418797821383, 4607182418801214661, 4607182418799083595]
+↳   bits(crossed.refined.primal) → [4607182418800011310, 4607182418800103324, 4607182418798863248, 4607182418801511453, 4607182418796729753, 4607182418800663631]
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 7, equality: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607178779527603331, 4607252292830451271, 4605872280728215297, 4609677919890878726, 0, 4611025490483744583, 4604684422204676526]
+↳   bits(crossed.refined.primal) → [4607182418799965529, 4607182418801043941, 4607182418780343138, 4607182418838120228, 4607182418660688025, 4607182418860090113, 4607182418760633063]
+✘ Test demonstration_withoutThePassTheCrossoverVertexMissesRowsTheAnswerMeets() recorded an issue at CrossoverRefinementTests.swift:142:13: Expectation failed: refined <= 1e-12
+↳ order 7, equality: 1.3742870397237539e-08 with the pass
+↳ refined <= 1e-12 → false
+↳   refined → 1.3742870397237539e-08
+✘ Test demonstration_onSomeModelsTheAnswerStaysAboveTheFloorAndFarUnderTheThreshold() recorded an issue at CrossoverRefinementTests.swift:163:13: Expectation failed: violation.rows <= 1e-11
+↳ order 8, equality: 9.009755164157696e-10, the floor is 1.7763568394002505e-15
+↳ violation.rows <= 1e-11 → false
+↳   violation.rows → 9.009755164157696e-10
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 7, equalityFree: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182418799887265, 4607182418802620423, 4607182418749770044, 4607182418897833626, 4607182418440934855, 4607182418955315342, 4607182418697948101]
+↳   bits(crossed.refined.primal) → [4607182418799965529, 4607182418801043941, 4607182418780343138, 4607182418838120228, 4607182418660688025, 4607182418860090113, 4607182418760633063]
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 7, covering: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607184314254403983, 4607030782449029227, 4607913522635328077, 4600313292098293561, 4612040468397797104, 0, 4608660873223262361]
+↳   bits(crossed.refined.primal) → [4607182418799965529, 4607182418801043941, 4607182418780343138, 4607182418838120228, 4607182418660688025, 4607182418860090113, 4607182418760633063]
+✘ Test demonstration_onSomeModelsTheAnswerStaysAboveTheFloorAndFarUnderTheThreshold() recorded an issue at CrossoverRefinementTests.swift:163:13: Expectation failed: violation.rows <= 1e-11
+↳ order 9, equality: 3.0169663434165273e-09, the floor is 1.7763568394002505e-15
+↳ violation.rows <= 1e-11 → false
+↳   violation.rows → 3.0169663434165273e-09
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 7, packing: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607179143454838168, 4607247925703635368, 4605919071372657601, 4609638927687184679, 0, 4611073528878682890, 4604627649556118376]
+↳   bits(crossed.refined.primal) → [4607182418799965529, 4607182418801043941, 4607182418780343138, 4607182418838120228, 4607182418660688025, 4607182418860090113, 4607182418760633063]
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 8, equality: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182793725094978, 4607144626353274816, 4607418621587153409, 4604707913451534410, 4610430207027466645, 0, 4610334938511209275, 4605427769623270584]
+↳   bits(crossed.refined.primal) → [4607182418799521728, 4607182418813315795, 4607182418452572093, 4607182419740318500, 4607182413736647567, 4607182422382311113, 4607182413701367870, 4607182419519283095]
+✘ Test demonstration_withoutThePassTheCrossoverVertexMissesRowsTheAnswerMeets() recorded an issue at CrossoverRefinementTests.swift:142:13: Expectation failed: refined <= 1e-12
+↳ order 8, equality: 9.009755164157696e-10 with the pass
+↳ refined <= 1e-12 → false
+↳   refined → 9.009755164157696e-10
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 8, equalityFree: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182418799536556, 4607182418812861600, 4607182418465294592, 4607182419704437107, 4607182413935016800, 4607182422239463685, 4607182413907201424, 4607182419489988692]
+↳   bits(crossed.refined.primal) → [4607182418799521728, 4607182418813315795, 4607182418452572093, 4607182419740318500, 4607182413736647567, 4607182422382311113, 4607182413701367870, 4607182419519283095]
+✘ Test demonstration_onSomeModelsTheAnswerStaysAboveTheFloorAndFarUnderTheThreshold() recorded an issue at CrossoverRefinementTests.swift:163:13: Expectation failed: violation.rows <= 1e-11
+↳ order 10, equality: 6.100350447013625e-09, the floor is 1.7763568394002505e-15
+↳ violation.rows <= 1e-11 → false
+↳   violation.rows → 6.100350447013625e-09
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 8, covering: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607181504697058150, 4607206585397077330, 4606557043827345699, 4608863511282157821, 0, 4612608184065545206, 0, 4608449879691151329]
+↳   bits(crossed.refined.primal) → [4607182418799521728, 4607182418813315795, 4607182418452572093, 4607182419740318500, 4607182413736647567, 4607182422382311113, 4607182413701367870, 4607182419519283095]
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 8, packing: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182418799701912, 4607182418808204656, 4607182418591016960, 4607182419355965368, 4607182415846151161, 4607182420867564553, 4607182415883057508, 4607182419208499434]
+↳   bits(crossed.refined.primal) → [4607182418799521728, 4607182418813315795, 4607182418452572093, 4607182419740318500, 4607182413736647567, 4607182422382311113, 4607182413701367870, 4607182419519283095]
+✔ Test theCrossoverVertexIsRefined() passed after 0.082 seconds.
+✘ Test demonstration_onSomeModelsTheAnswerStaysAboveTheFloorAndFarUnderTheThreshold() failed after 0.082 seconds with 4 issues.
+↳ /// Where the violation stays above the largest rounding floor it is still far under the
+↳ /// reporting threshold: order 10 in the two equality forms, about 3.0e-13 against a floor
+↳ /// of 1.8e-15. It is the simplex's own case (`ResidualRefinementTests`,
+↳ /// `demonstration_whereTheViolationStaysAboveTheFloorTheResidualIsUnderIt`): a basic
+↳ /// logical outside its bound by less than the tolerance, which a correction of the
+↳ /// residual does not reach. The row's test reads `max(1e-6, floor)` and passes on it.
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 9, equality: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607180936908774836, 4607220295602712810, 4606269188873343921, 4609341942064664687, 0, 4610397584756942428, 4609438549005823075, 0, 4608979100381668824]
+↳   bits(crossed.refined.primal) → [4607182418797219753, 4607182418895966309, 4607182415565087586, 4607182430313460895, 4607182334520970191, 4607182504697817949, 4607182221763114468, 4607182478242395561, 4607182389452643385]
+✘ Test demonstration_withoutThePassTheCrossoverVertexMissesRowsTheAnswerMeets() recorded an issue at CrossoverRefinementTests.swift:142:13: Expectation failed: refined <= 1e-12
+↳ order 9, equality: 3.0169663434165273e-09 with the pass
+↳ refined <= 1e-12 → false
+↳   refined → 3.0169663434165273e-09
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 9, equalityFree: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182418796318982, 4607182418928807805, 4607182414409237840, 4607182434560770679, 4607182302652055498, 4607182537825947393, 4607182144537790210, 4607182501854396186, 4607182377662191400]
+↳   bits(crossed.refined.primal) → [4607182418797219753, 4607182418895966309, 4607182415565087586, 4607182430313460895, 4607182334520970191, 4607182504697817949, 4607182221763114468, 4607182478242395561, 4607182389452643385]
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 9, covering: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182418797467368, 4607182418888895352, 4607182415769642832, 4607182429675704460, 4607182338673767417, 4607182500887584437, 4607182229706736125, 4607182476047152986, 4607182390452025180]
+↳   bits(crossed.refined.primal) → [4607182418797219753, 4607182418895966309, 4607182415565087586, 4607182430313460895, 4607182334520970191, 4607182504697817949, 4607182221763114468, 4607182478242395561, 4607182389452643385]
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 9, packing: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607181455992516672, 4607207413802749628, 4606544986240104918, 4608876780055507738, 0, 4612596438416073953, 0, 4608486318113248248, 4607140352218597186]
+↳   bits(crossed.refined.primal) → [4607182299435931407, 4607186596540968677, 4607039447271524841, 4607697116164823977, 4603380677695416678, 4611085539013186380, 0, 4609913464325294937, 4605828275525073638]
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 10, equality: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182554487165558, 4607183295020199904, 4606964033885589971, 4608309968379890526, 0, 4613437027343431905, 0, 0, 4612952151015190745, 4601483827039452804]
+↳   bits(crossed.refined.primal) → [4607182431664861383, 4607180189953419481, 4607206193254149191, 4606749722550383476, 4608214991508213889, 4600327700742607128, 4611764132830268778, 0, 4609546810543914411, 4606142523573729787]
+✘ Test demonstration_withoutThePassTheCrossoverVertexMissesRowsTheAnswerMeets() recorded an issue at CrossoverRefinementTests.swift:142:13: Expectation failed: refined <= 1e-12
+↳ order 10, equality: 6.100350447013625e-09 with the pass
+↳ refined <= 1e-12 → false
+↳   refined → 6.100350447013625e-09
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 10, equalityFree: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182431664774252, 4607180189964168802, 4607206193172369220, 4606749723591943422, 4608214989850479866, 4600327711693081769, 4611764131808115043, 0, 4609546811423821842, 4606142522854094926]
+↳   bits(crossed.refined.primal) → [4607182431664861383, 4607180189953419481, 4607206193254149191, 4606749722550383476, 4608214991508213889, 4600327700742607128, 4611764132830268778, 0, 4609546810543914411, 4606142523573729787]
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 10, covering: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607182457119556436, 4607185873663580944, 4606933221019071854, 4608338315469376988, 0, 4613420892265173835, 0, 0, 4612977183188942736, 4601350723257098567]
+↳   bits(crossed.refined.primal) → [4607181951573122264, 4607197441097680572, 4606716478323850079, 4608658388446736245, 0, 4612688060698694293, 4601889953841191597, 0, 4612190365931745936, 4603538917144990388]
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() recorded an issue at CrossoverRefinementTests.swift:118:13: Expectation failed: bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal)
+↳ order 10, packing: the crossover's vertex is not the refined engine's
+↳ bits(crossed.viaRunCrossover.primal) == bits(crossed.refined.primal) → false
+↳   bits(crossed.viaRunCrossover.primal) → [4607180761128747188, 4607221643814427535, 4606291030675771255, 4609226065573622858, 0, 4612068780571171499, 0, 4611925540766068732, 0, 4608805846045664470]
+↳   bits(crossed.refined.primal) → [4607182393932115348, 4607183495885074784, 4607136463345839696, 4607391515539140122, 4605186499534997261, 4609926803353328248, 0, 4611535018557779457, 4602545566822673402, 4607684931690392412]
+✘ Test demonstration_withoutThePassTheCrossoverVertexMissesRowsTheAnswerMeets() failed after 0.165 seconds with 4 issues.
+↳ /// What the pass is worth on this path, measured. Without it the crossover's vertex misses
+↳ /// a row of the problem as given by more than 1e-10 on several models of the family (the
+↳ /// equality forms of orders 7 to 10: 9.0e-10 to 1.4e-8); the answer of the solve misses no
+↳ /// row by more than 1e-12 on any of the 20.
+✘ Test theCrossoverEndsInTheEnginesRefinementPass() failed after 0.168 seconds with 20 issues.
+↳ /// The crossover ends in the engine's pass. The vertex `runCrossover` returns is, bit for
+↳ /// bit, the one an engine run by the same steps returns with the pass, and it is not the
+↳ /// one that engine returns under `faults.skipRefinement`; the answer of the public solve
+↳ /// is that vertex. Red against a crossover whose engine skips the pass.
+✘ Suite CrossoverRefinementTests failed after 0.168 seconds with 28 issues.
+✘ Test run with 4 tests in 1 suite failed after 0.168 seconds with 28 issues.
+Note: Some test targets reported failures:
+  - ZTronLPInteriorPointTests (Swift Testing)

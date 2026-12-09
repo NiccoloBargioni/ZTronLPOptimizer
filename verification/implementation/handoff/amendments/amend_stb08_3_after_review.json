@@ -1,0 +1,10 @@
+{
+  "step": "STB-08.3",
+  "cells": [
+    {
+      "old": "37 iterations every time, `finalMu` from 8e-14 to 9.7e-13). | Sonnet 5.5 · medium",
+      "add": " **After the group's review and its fix cycle (2026-12-09): three of the four pass.** `neos-3135526-osun` ends optimal with its rows at 4.8e-10 (the crossover's vertex is now measured on the problem before scaling and solved again without scaling) and its case is in the main suite; `neos-3421095-cinca` still fails on purpose: its bad runs answer `noSolution(stoppedBy: timeLimit)` after 60 s where they returned a wrong `optimal`, and the test reads the stopped iterate as an accepted point (§13.17 item 22 (d)). See row STB-08.4 and the notes (\"The review of group STB-08\")."
+    }
+  ],
+  "note": "After the review of the group and its fix cycle: neos-3135526-osun passes (optimal, rows at 4.8e-10) and its case moved into the main suite; neos-3421095-cinca still fails on purpose (bad runs now answer noSolution at the 60 s limit; the test reads the stopped iterate as an accepted point)."
+}

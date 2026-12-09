@@ -1,0 +1,142 @@
+diff -ruN base/Tests/ZTronLPSimplexTests/PhaseOneBoundsTests.swift new/Tests/ZTronLPSimplexTests/PhaseOneBoundsTests.swift
+--- base/Tests/ZTronLPSimplexTests/PhaseOneBoundsTests.swift	2026-12-09 03:10:19
++++ new/Tests/ZTronLPSimplexTests/PhaseOneBoundsTests.swift	2026-12-09 03:16:55
+@@ -159,3 +159,138 @@
+         }
+     }
+ }
++
++// MARK: - Taking the boxes off (`removePhaseOneBounds`, STB-05.2): the review's fix cycle
++
++extension PhaseOneBoundsTests {
++    /// The sentence on the objective in `removePhaseOneBounds`'s doc: the cᵀx of
++    /// `removal_keeps_status_rule_unless_boxed` is for the costs `d` belongs to and without the
++    /// constant, and `objectiveValue()` is not that number. On `fiveKinds` with the constant 5
++    /// and the costs (0, 2, −3, 1, −1), which are dual feasible for the true bounds on the
++    /// all-logical basis (free 0, lower-only 2, upper-only −3, boxed 1 at its lower bound,
++    /// fixed −1), cᵀx under the boxes is 0, `objectiveValue()` is 5, and the removal leaves
++    /// nothing to flip.
++    @Test func demonstration_theObjectiveValueUnderTheBoxesCarriesTheConstant() throws {
++        let given = Self.fiveKinds(c: [0, 2, -3, 1, -1])
++        let lp = CompiledLP(
++            a: given.a, c: given.c, c0: 5, sense: given.sense, xl: given.xl, xu: given.xu, rl: given.rl, ru: given.ru)
++        var engine = try Self.engine(on: lp)
++        let start = engine.restoreDualFeasibilityByFlipping()
++        #expect(start.remaining == 0 && !start.flipped, "\(start)")
++        engine.installPhaseOneBounds()
++        engine.computePrimals()
++        let (cost, x) = (engine.cost, engine.x)
++        let subproblem = zip(cost, x).reduce(0.0) { $0 + $1.0 * $1.1 }
++        let objective = engine.objectiveValue()
++        #expect(subproblem == 0 && objective == 5, "cᵀx \(subproblem), objectiveValue() \(objective)")
++        engine.removePhaseOneBounds()
++        let flips = engine.restoreDualFeasibilityByFlipping()
++        #expect(flips.remaining == 0 && !flips.flipped, "\(flips)")
++    }
++
++    /// The sentence on the factorization in `removePhaseOneBounds`'s doc: `computeDuals` does
++    /// not check `hasFactor`, so the caller must factor the basis before it reads d. Made by
++    /// hand as `exchange` leaves a failed update: under the boxes column 0 enters at position 0
++    /// (the logical of row 0 leaves) and the factorization refuses the update (a zero pivot).
++    /// `head` is the new basis, `factor` still the slack basis's. After the removal,
++    /// `computeDuals` gives y = −c_B = (−3, 0, 0, 0, 0) from the old factors, so d = 1 for
++    /// column 1 and −3 for the logical of row 0; after `refactorize` it gives the basis's own
++    /// y = (3, 0, 0, 0, 0), d = −5 and 3.
++    @Test func demonstration_computeDualsSolvesWithTheOldFactorsAfterAFailedUpdate() throws {
++        var engine = try Self.engine(on: Self.fiveKinds(c: [3, -2, 5, 1, -1]))
++        engine.installPhaseOneBounds()
++        for i in 0..<engine.m { engine.alpha[i] = 0 }
++        let updated = engine.exchange(q: 0, r: 0, leavingStatus: .atLower)
++        let (factored, entered) = (engine.hasFactor, engine.head[0])
++        #expect(!updated && !factored && entered == 0, "updated \(updated), hasFactor \(factored), head[0] \(entered)")
++        engine.removePhaseOneBounds()
++        engine.computeDuals()
++        let stale = (column: engine.d[1], logical: engine.d[5])
++        try engine.refactorize()
++        engine.computeDuals()
++        let fresh = (column: engine.d[1], logical: engine.d[5])
++        #expect(abs(stale.column - 1) <= 1e-12 && abs(stale.logical + 3) <= 1e-12, "old factors: \(stale)")
++        #expect(abs(fresh.column + 5) <= 1e-12 && abs(fresh.logical - 3) <= 1e-12, "refactored: \(fresh)")
++    }
++
++    /// The hash of the basis after the removal is the one `rebuildHash()` counts, for all 16
++    /// (before, after) pairs of nonbasic statuses (the row's tests reach 9; review of STB-05.2,
++    /// C). Made by hand: under the boxes every nonbasic of the five kinds is given each of the
++    /// four statuses, with d = 1 and d = −1, so that after the removal the kinds give `.free`,
++    /// `.atLower`, `.atUpper`, `.atLower` or `.atUpper` (boxed), and `.fixed`.
++    @Test func theHashFollowsEveryPairOfStatusesOnRemoval() throws {
++        var pairs = Set<String>()
++        for before in [BasisStatus.atLower, .atUpper, .fixed, .free] {
++            for d in [1.0, -1.0] {
++                for logicals in [false, true] {
++                    var engine = try Self.engine(on: Self.fiveKinds(c: [0, 0, 0, 0, 0]), structuralBasis: logicals)
++                    let first = logicals ? 5 : 0
++                    engine.installPhaseOneBounds()
++                    for j in first..<first + 5 {
++                        engine.status[j] = before
++                        engine.placeNonbasic(j)
++                        engine.d[j] = d
++                    }
++                    engine.rebuildHash()
++                    engine.removePhaseOneBounds()
++                    let (hash, after) = (engine.basisHash, engine.status)
++                    engine.rebuildHash()
++                    let rebuilt = engine.basisHash
++                    let name = "\(before), d = \(d), \(logicals ? "logicals" : "columns"): \(Array(after[first..<first + 5]))"
++                    #expect(hash == rebuilt, "\(name)")
++                    for j in first..<first + 5 { pairs.insert("\(before) → \(after[j])") }
++                }
++            }
++        }
++        #expect(pairs.count == 16, "\(pairs.sorted())")
++    }
++
++    /// The boxed column (3, true bounds [−4, 6]) and the boxed logical (8, [−2, 9]) with the
++    /// reduced cost `d` at the removal: their status and value afterwards.
++    private static func removal(d: Double, logicals: Bool) throws -> (status: BasisStatus, x: Double, given: Double, tolerance: Double) {
++        var engine = try engine(on: fiveKinds(c: [0, 0, 0, 0, 0]), structuralBasis: logicals)
++        let j = logicals ? 8 : 3
++        engine.installPhaseOneBounds()
++        engine.d[j] = d
++        let given = engine.d[j]
++        engine.removePhaseOneBounds()
++        return (engine.status[j], engine.x[j], given, engine.tol.dualFeasibility)
++    }
++
++    /// On removal a boxed one with a reduced cost of −0.0 goes to its lower bound, like 0:
++    /// `−0.0 >= 0` holds in IEEE 754, as `0 ≤ d` gives the lower bound in
++    /// `removal_boxed_status_by_sign` (`verification/lean/DualPhaseOne.lean`).
++    @Test func aBoxedOneWithAReducedCostOfMinusZeroGoesToItsLowerBound() throws {
++        for (logicals, lower) in [(false, -4.0), (true, -2.0)] {
++            let removed = try Self.removal(d: -0.0, logicals: logicals)
++            #expect(removed.given == 0 && removed.given.sign == .minus, "\(removed.given)")
++            #expect(removed.status == .atLower && removed.x == lower, "logicals \(logicals): \(removed.status) at \(removed.x)")
++        }
++    }
++
++    /// What the code does on removal with a boxed one whose reduced cost is not a number:
++    /// `.nan >= 0` is false, so it goes to its upper bound. Nothing promises a status for NaN;
++    /// this shows today's behaviour, not that it is right.
++    @Test func demonstration_aBoxedOneWithAReducedCostThatIsNotANumberGoesToItsUpperBound() throws {
++        for (logicals, upper) in [(false, 6.0), (true, 9.0)] {
++            let removed = try Self.removal(d: .nan, logicals: logicals)
++            #expect(removed.given.isNaN, "\(removed.given)")
++            #expect(removed.status == .atUpper && removed.x == upper, "logicals \(logicals): \(removed.status) at \(removed.x)")
++        }
++    }
++
++    /// What the code does on removal with a boxed one whose reduced cost is negative but inside
++    /// the dual feasibility tolerance (an open question for the owner, from the review of
++    /// STB-05.2): d = −1e-12 sends it to its upper bound (6; 9 for the logical), though it sat at
++    /// 0 in its box and its lower bound (−4; −2) is nearer. Within the tolerance it is dual
++    /// feasible at either bound. Whether it should take the bound nearest its value is not
++    /// decided: this shows today's behaviour, not that it is right.
++    @Test func demonstration_aBoxedOneWithATinyNegativeReducedCostGoesToItsUpperBound() throws {
++        for (logicals, lower, upper) in [(false, -4.0, 6.0), (true, -2.0, 9.0)] {
++            let removed = try Self.removal(d: -1e-12, logicals: logicals)
++            #expect(abs(removed.given) <= removed.tolerance, "d \(removed.given), tolerance \(removed.tolerance)")
++            #expect(abs(0 - lower) < abs(upper - 0), "the lower bound is the nearer to 0")
++            #expect(removed.status == .atUpper && removed.x == upper, "logicals \(logicals): \(removed.status) at \(removed.x)")
++        }
++    }
++}

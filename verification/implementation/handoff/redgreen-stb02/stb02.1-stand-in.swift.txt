@@ -1,0 +1,13 @@
+    /// STAND-IN (STB-02.1, red run): the choice as `solveReduced` makes it today, whatever the
+    /// second run concludes is the result.
+    package static func resolved(
+        first: SimplexOutcome, firstViolation: UnscaledViolation, second: SimplexOutcome,
+        secondViolation: UnscaledViolation?, certified: Bool
+    ) -> (outcome: SimplexOutcome, warning: String?) {
+        var again = second
+        again.iterations += first.iterations
+        again.phase1Iterations += first.phase1Iterations
+        again.refactorizations += first.refactorizations
+        again.warnings = first.warnings + again.warnings
+        return (again, nil)
+    }

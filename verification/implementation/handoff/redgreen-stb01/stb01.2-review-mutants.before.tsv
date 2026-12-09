@@ -1,0 +1,13 @@
+mutant	verdict	what	code	mutated to	tests that failed
+G1	SURVIVED	review 2: the row's limit 40% looser	limit = tau * Swift.max(1, size[i])	limit = 1.4 * tau * Swift.max(1, size[i])	
+G2	SURVIVED	review 2: the column's limit 90% looser	let allowed = tau * largest	let allowed = 1.9 * tau * largest	
+G3	SURVIVED	review 2: the objective's limit 90% looser	let limit = tau > 0 ? -tau * Swift.max(1, magnitude) : 0	let limit = tau > 0 ? -1.9 * tau * Swift.max(1, magnitude) : 0	
+G4	SURVIVED	review 3: a row is refused for a sum that is not finite, not for its size	guard size[i] < .infinity else {	guard activity[i].isFinite else {	
+G5	SURVIVED	review 4: a sum that is not a number passes the upper side	if above && !(activity[i] <= limit)	if above && activity[i] > limit	
+G6	killed	a sum that is not a number passes the lower side	if below && !(activity[i] >= -limit)	if below && activity[i] < -limit	theSumsOfARowHaveTheLimitsOfDoubles
+C1	not in this code	an entry at the tolerance fails, lower bound			
+C2	not in this code	an entry at the tolerance fails, upper bound			
+C3	not in this code	with no tolerance the scaled entry is read, its sign lost to an underflow			
+C4	not in this code	review 1: the entry as given compared with the rounded product of τ and the largest			
+C5	not in this code	review 1, upper bound: the same			
+C6	not in this code	a lower bound stops a rising entry			

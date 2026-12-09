@@ -1,0 +1,115 @@
+diff -ruN base/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift new/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift
+--- base/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift	2026-12-09 03:53:48
++++ new/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift	2026-12-09 04:02:15
+@@ -582,7 +582,8 @@
+     /// is what refutes dual feasibility for the true bounds
+     /// (`negative_value_refutes_dual_feasibility`); on the row's model it is the point
+     /// (1, 1, 0) with the objective −1 (`spec_example_subproblem_minimum`). The run inside
+-    /// `runDualPhaseOne` is that run: it has its number of pivots.
++    /// `runDualPhaseOne` makes as many pivots from the same start; that it ends where this run
++    /// ends is `PhaseOneRunTests.theFunctionHandsOnWhereTheSubproblemsRunEnded`.
+     @Test func theResultRestsOnTheSubproblemsOptimum() async throws {
+         for (lp, scaled) in Self.unboundedCases {
+             var gate = WorkGate(deadline: .none)
+diff -ruN base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift
+--- base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	2026-12-09 03:53:48
++++ new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	2026-12-09 04:01:36
+@@ -25,10 +25,12 @@
+         denseLP(c: [-1, 2], rows: [[1, -1]], rl: [-inf], ru: [1])
+     }
+ 
+-    /// An engine on `lp` without presolve or scaling, on the all-logical basis, factored, with
+-    /// the values and the reduced costs of that basis, as `DualPhaseOneTests.engine(on:_:)`.
+-    private static func engine(on lp: CompiledLP) throws -> SimplexEngine {
+-        let strategy = Simplex(.dual, presolve: false, scaling: .none)
++    /// An engine on `lp` without presolve, scaled as `strategy` asks (by default not at all), on
++    /// the all-logical basis, factored, with the values and the reduced costs of that basis, as
++    /// `DualPhaseOneTests.engine(on:_:)`.
++    private static func engine(
++        on lp: CompiledLP, _ strategy: Simplex = Simplex(.dual, presolve: false, scaling: .none)
++    ) throws -> SimplexEngine {
+         let working = Scaler.scale(lp, mode: strategy.scaling)
+         var engine = SimplexEngine(lp: working, strategy: strategy, factorization: strategy.makeFactorization(rows: working.m))
+         try engine.refactorize()
+@@ -189,5 +191,81 @@
+         let counted = engine.phase1Iterations
+         #expect(result == .dualFeasible && counted == 1, "\(result), \(counted)")
+         #expect(phases.count == 1 && phases.first?.iteration == 100 && phases.first?.phase == 2, "\(phases)")
++    }
++}
++
++// MARK: - The `.dualInfeasible` result (STB-05.4): the review's fix cycle
++
++extension PhaseOneRunTests {
++    /// The verdict's threshold, from above and from below (review of STB-05.4, finding 1):
++    /// minimize c·x with x − y ≤ 1 and x, y ≥ 0. With c = −1e-5 the subproblem's optimum is
++    /// −1e-5 at (1, 1, 0), one pivot (y enters, the row's logical leaves), and the basis it hands
++    /// on leaves x lower-only with d = −1e-5, 100 times the tolerance 1e-7: `.dualInfeasible`.
++    /// With c = −1e-8 the dual infeasibility left is inside the tolerance: `.dualFeasible`.
++    @Test func aSmallDualInfeasibilityIsAVerdict() async throws {
++        for (cost, expected, left) in [(-1e-5, SimplexEngine.PhaseOneResult.dualInfeasible, 1e-5), (-1e-8, .dualFeasible, 0)] {
++            var engine = try Self.engine(on: denseLP(c: [cost, 0], rows: [[1, -1]], rl: [-inf], ru: [1]))
++            var gate = WorkGate(deadline: .none)
++            let result = try await engine.runDualPhaseOne(iterationLimit: 100, gate: &gate)
++            let iterations = engine.iterations
++            let remaining = engine.restoreDualFeasibilityByFlipping().remaining
++            #expect(result == expected && iterations == 1, "c = \(cost): \(result) after \(iterations)")
++            #expect(abs(remaining - left) <= 1e-15, "c = \(cost): remaining \(remaining)")
++        }
++    }
++
++    /// The case of `DualPhaseOneTests.unboundedCases` meant for an engine that scales (review of
++    /// STB-05.4, finding 2): x − 16·y ≤ 1 with the default scaling (row 1/4, columns 4 and
++    /// 1/4) is worked on as the matrix (1, −1), the row's upper bound 0.25 and the costs
++    /// (−4, 0). Under the boxes the subproblem ends at (1, 1, 0) in the scaled space with the
++    /// objective −4; phase 1 then says `.dualInfeasible`, and the primal method's ray, unscaled,
++    /// is (4, 0.25), along which x − 16·y stays 0 and the objective falls by 4.
++    @Test func theSixteenthsAreWorkedOnScaled() async throws {
++        let lp = DualPhaseOneTests.unboundedExample(yUnit: 16)
++        let strategy = DualPhaseOneTests.strategy(scaled: true)
++        var gate = WorkGate(deadline: .none)
++        var subproblem = try Self.engine(on: lp, strategy)
++        let (entries, ru, costs) = (subproblem.lp.a.values, subproblem.lp.ru, subproblem.lp.c)
++        #expect(entries == [1, -1] && ru == [0.25] && costs == [-4, 0], "\(entries), \(ru), \(costs)")
++        subproblem.installPhaseOneBounds()
++        let ended = try await subproblem.runDual(iterationLimit: 100, cutoff: nil, gate: &gate)
++        let (x, objective) = (subproblem.x, subproblem.objectiveValue())
++        #expect(ended == .optimal && x == [1, 1, 0] && objective == -4, "\(ended), \(x), \(objective)")
++
++        var engine = try Self.engine(on: lp, strategy)
++        let result = try await engine.runDualPhaseOne(iterationLimit: 100, gate: &gate)
++        let decided = try await engine.runPrimal(iterationLimit: 100, gate: &gate)
++        let ray = engine.makeOutcome(.unbounded, dualFeasible: false, primalFeasible: true).primalRay ?? []
++        #expect(result == .dualInfeasible && decided == .unbounded && ray == [4, 0.25], "\(result), \(decided), \(ray)")
++    }
++
++    /// What `runDualPhaseOne` hands on is where the subproblem's run ended (review of STB-05.4,
++    /// C), on the row's model and in sixteenths on an engine that scales. A second engine runs
++    /// the dual method under the boxes from the same start to its optimum and is then taken
++    /// through what the function does after its run: the basis factored if it has no factors,
++    /// the duals of the true costs, `removePhaseOneBounds`. Its pivot count, basis, statuses,
++    /// values and reduced costs are those the function leaves, and the function's result is
++    /// `.dualInfeasible`. (Installing the boxes again after the function and expecting
++    /// `.optimal` at once fails on correct code: the logical, with d = 0, is placed at −1, not
++    /// at 0 where the run left it, and y = 2 is then outside [0, 1].)
++    @Test func theFunctionHandsOnWhereTheSubproblemsRunEnded() async throws {
++        for (lp, scaled) in DualPhaseOneTests.unboundedCases {
++            let strategy = DualPhaseOneTests.strategy(scaled: scaled)
++            var gate = WorkGate(deadline: .none)
++            var engine = try Self.engine(on: lp, strategy)
++            let result = try await engine.runDualPhaseOne(iterationLimit: 100, gate: &gate)
++
++            var subproblem = try Self.engine(on: lp, strategy)
++            subproblem.installPhaseOneBounds()
++            let ended = try await subproblem.runDual(iterationLimit: 100, cutoff: nil, gate: &gate)
++            if !subproblem.hasFactor { try subproblem.refactorize() }
++            await subproblem.computeDualsAsync()
++            subproblem.removePhaseOneBounds()
++            let name = "scaled \(scaled)"
++            #expect(result == .dualInfeasible && ended == .optimal, "\(name): \(result), \(ended)")
++            #expect(engine.iterations == subproblem.iterations && engine.iterations > 0, "\(name): \(engine.iterations), \(subproblem.iterations)")
++            #expect(engine.head == subproblem.head && engine.status == subproblem.status, "\(name): \(engine.head) \(engine.status)")
++            #expect(engine.x == subproblem.x && engine.d == subproblem.d, "\(name): x \(engine.x), \(subproblem.x); d \(engine.d), \(subproblem.d)")
++        }
+     }
+ }

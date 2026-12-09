@@ -1,0 +1,20 @@
+// The check of STB-01.3 as the row worded it before amend_stb01_given.py, in
+// Sources/ZTronLPSimplex/SimplexEngine+Driver.swift. stb01.3-red-run.txt is the run of
+// UnboundedClaimTests on it: 5 tests red, 11 issues (and 24 known issues of finding F1).
+
+    /// AS THE ROW WORDS IT (red run of STB-01.3): `given`, else `lp`.
+    func problemAsGiven() -> CompiledLP {
+        given ?? lp
+    }
+
+    /// AS THE ROW WORDS IT (red run of STB-01.3): `rayCheck` of `outcome.primalRay` on `given`,
+    /// else on `lp`.
+    package mutating func unboundedIsVerified(_ outcome: SimplexOutcome) -> Bool {
+        if faults.rejectedRays > 0 {
+            faults.rejectedRays -= 1
+            return false
+        }
+        guard let ray = outcome.primalRay else { return false }
+        return problemAsGiven().rayCheck(ray, tolerance: config.tolerances.dualFeasibility) == nil
+    }
+

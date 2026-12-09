@@ -55,7 +55,7 @@ extension SimplexEngine {
     /// follows; the push changes the basis and nothing else, so it cannot do harm.
     mutating func pushDuals(_ duals: [Double], iterationLimit: Int, gate: inout WorkGate) async throws {
         guard duals.count == m, m > 0 else { return }
-        if costsPerturbed || boundsPerturbed || artificialBounds { restoreTrueData() }
+        if costsPerturbed || boundsPerturbed || artificialBounds || phaseOneBounds { restoreTrueData() }
         if !hasFactor { try refactorize() }
         computePrimals()
         guard primalInfeasibility().max == 0 else { return }

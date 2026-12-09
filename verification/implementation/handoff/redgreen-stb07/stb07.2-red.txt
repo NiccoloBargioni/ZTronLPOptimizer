@@ -1,0 +1,90 @@
+Building for debugging...
+Build complete! (18,21 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite BoundShiftTests started.
+◇ Test demonstration_repeatedShiftsOfOneBoundAddUp() started.
+◇ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() started.
+◇ Test thePushGoesToTheLowestBasicVariableOnABound() started.
+◇ Test theLimitIsInclusiveAndRelativeToTheBound() started.
+◇ Test smallExcessesAreAbsorbed() started.
+◇ Test whatTheMeasureDoesNotCountIsNotShifted() started.
+◇ Test nothingIsPushedWithoutABasicVariableOnABoundOrOutsidePhaseTwo() started.
+◇ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() started.
+◇ Test noExcessWithoutAFiniteBoundAFiniteValueAndABasicVariable() started.
+◇ Test theDriftHookMovesABasicVariable() started.
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:353:9: Expectation failed: pushed == [true, true, true, true, false]
+↳ [false, false, false, false, false]
+↳ pushed == [true, true, true, true, false] → false
+↳   pushed → [false, false, false, false, false]
+✔ Test demonstration_repeatedShiftsOfOneBoundAddUp() passed after 0.001 seconds.
+✔ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() passed after 0.001 seconds.
+✔ Test smallExcessesAreAbsorbed() passed after 0.001 seconds.
+✔ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() passed after 0.001 seconds.
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:364:29: Expectation failed: values[step] == expected[step]
+↳ push 1: [1.00000005, 1.0, 8.0, 5.0, 7.0]
+↳ values[step] == expected[step] → false
+↳   values[step] → [1.00000005, 1.0, 8.0, 5.0, 7.0]
+↳   expected[step] → [0.999995, 1.0, 8.0, 5.0, 7.0]
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:364:29: Expectation failed: values[step] == expected[step]
+↳ push 2: [1.00000005, 1.0, 8.0, 5.0, 7.0]
+↳ values[step] == expected[step] → false
+↳   values[step] → [1.00000005, 1.0, 8.0, 5.0, 7.0]
+↳   expected[step] → [0.999995, 1.000005, 8.0, 5.0, 7.0]
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:364:29: Expectation failed: values[step] == expected[step]
+↳ push 3: [1.00000005, 1.0, 8.0, 5.0, 7.0]
+↳ values[step] == expected[step] → false
+↳   values[step] → [1.00000005, 1.0, 8.0, 5.0, 7.0]
+↳   expected[step] → [0.999995, 1.000005, 8.000005, 5.0, 7.0]
+✔ Test noExcessWithoutAFiniteBoundAFiniteValueAndABasicVariable() passed after 0.001 seconds.
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:364:29: Expectation failed: values[step] == expected[step]
+↳ push 4: [1.00000005, 1.0, 8.0, 5.0, 7.0]
+↳ values[step] == expected[step] → false
+↳   values[step] → [1.00000005, 1.0, 8.0, 5.0, 7.0]
+↳   expected[step] → [0.999995, 1.000005, 8.000005, 4.999995, 7.0]
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:364:29: Expectation failed: values[step] == expected[step]
+↳ push 5: [1.00000005, 1.0, 8.0, 5.0, 7.0]
+↳ values[step] == expected[step] → false
+↳   values[step] → [1.00000005, 1.0, 8.0, 5.0, 7.0]
+↳   expected[step] → [0.999995, 1.000005, 8.000005, 4.999995, 7.0]
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:366:9: Expectation failed: after.count == 4 && after.stream == stream && after.logical == -3
+↳ (count: 0, stream: 6491869447898551928, logical: -3.0)
+↳ after.count == 4 && after.stream == stream && after.logical == -3 → false
+↳   after.count == 4 && after.stream == stream → false
+↳   after.logical == -3 → <not evaluated>
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() failed after 0.002 seconds with 7 issues.
+↳ /// Which variable is pushed, and how: the one at the lowest basis position that sits on a
+↳ /// finite working bound within the feasibility tolerance, to the amount past that bound —
+↳ /// above an upper bound, below a lower one, below the lower one of a fixed variable. A
+↳ /// value 5e-8 inside its bound sits on it. A nonbasic variable on its bound (the last
+↳ /// logical) is never pushed, and with no basic variable on a bound nothing is, and the
+↳ /// answer is false. The engine's random stream is not drawn from.
+✔ Test theLimitIsInclusiveAndRelativeToTheBound() passed after 0.002 seconds.
+✔ Test whatTheMeasureDoesNotCountIsNotShifted() passed after 0.002 seconds.
+✔ Test nothingIsPushedWithoutABasicVariableOnABoundOrOutsidePhaseTwo() passed after 0.002 seconds.
+✘ Test theDriftHookMovesABasicVariable() recorded an issue at BoundShiftTests.swift:328:17: Expectation failed: run.drifts >= 1
+↳ seed 1, .none: 0 pushes
+↳ run.drifts >= 1 → false
+↳   run.drifts → 0
+✘ Test theDriftHookMovesABasicVariable() recorded an issue at BoundShiftTests.swift:328:17: Expectation failed: run.drifts >= 1
+↳ seed 1, .geometricEquilibration: 0 pushes
+↳ run.drifts >= 1 → false
+↳   run.drifts → 0
+✘ Test theDriftHookMovesABasicVariable() recorded an issue at BoundShiftTests.swift:328:17: Expectation failed: run.drifts >= 1
+↳ seed 101, .none: 0 pushes
+↳ run.drifts >= 1 → false
+↳   run.drifts → 0
+✘ Test theDriftHookMovesABasicVariable() recorded an issue at BoundShiftTests.swift:328:17: Expectation failed: run.drifts >= 1
+↳ seed 101, .geometricEquilibration: 0 pushes
+↳ run.drifts >= 1 → false
+↳   run.drifts → 0
+✘ Test theDriftHookMovesABasicVariable() failed after 0.010 seconds with 4 issues.
+↳ /// The row's test (STB-07.2). Under `(every: 5, amount: 5e-6)` the primal run of the
+↳ /// first two members of the family, on the problem as given and on its scaled copy,
+↳ /// records at least one push in the engine's counter `injectedDrifts`, no more than one
+↳ /// per five iterations, and still ends optimal at the known optimum.
+✘ Suite BoundShiftTests failed after 0.010 seconds with 11 issues.
+✘ Test run with 10 tests in 1 suite failed after 0.010 seconds with 11 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

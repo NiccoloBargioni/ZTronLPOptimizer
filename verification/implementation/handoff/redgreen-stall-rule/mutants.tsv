@@ -1,0 +1,3 @@
+id	file	change	filter	result	record
+V0	Sources/ZTronLPSimplex/SimplexEngine+Dual.swift	the dual loop's repair reverted: `if progress > bestProgressValue + 1e-9 * (1 + Swift.abs(bestProgressValue))`	StallRuleTests	killed by theDualLoopDoesNotPerturbARunThatKeepsGrowing (both arguments), and by nothing else of the suite	records/mutant-V0-stallrule.txt
+V1	Sources/ZTronLPSimplex/SimplexEngine+Primal.swift	the primal loop's repair reverted: `if progress < bestProgressValue - 1e-9 * (1 + Swift.abs(bestProgressValue))`	StallRuleTests	killed by thePrimalLoopDoesNotPerturbARunThatKeepsFalling (both arguments), and by nothing else of the suite	records/mutant-V1-stallrule.txt

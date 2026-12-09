@@ -1,0 +1,182 @@
+Building for debugging...
+[Computing dependencies]
+[Pre-planning 1 / 1231]
+[Planning deferred tasks]
+[1 / 1]
+[1 / 59] ZTronLPInteriorPointTests-product
+[8 / 102] ZTronLPInteriorPoint
+[27 / 56] ZTronLPCPSATTests-product
+[32 / 49] ZTronLPTestSupportTests-product
+[32 / 47] ZTronLPOptimizerTests-product
+[33 / 52]
+[37 / 52] ZTronLPOptimizerTests-product
+[47 / 55] ZTronLPOptimizerTests-product
+[51 / 55] ZTronLPOptimizerTests-product
+Build complete! (3,24 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ViolationRecordTests started.
+◇ Test demonstration_theRootAnalysisOfBranchAndBoundHasAPointAndNoViolation() started.
+◇ Test theInteriorPointsOwnRecordsCarryTheirViolation() started.
+◇ Test everyEngineReportsItsViolation() started.
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:90:17: Expectation failed: analysis.violation != nil
+↳ .lite, .optimal: a point and no violation
+↳ analysis.violation != nil → false
+↳   analysis.violation → nil
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:92:21: Expectation failed: analysis.violation == Self.measured(lp, at: x)
+↳ .lite, .optimal
+↳ analysis.violation == Self.measured(lp, at: x) → false
+↳   analysis.violation → nil
+↳   Self.measured(lp, at: x) → Violation(bounds: 0.0, rows: 0.0)
+↳     bounds → 0.0
+↳     rows → 0.0
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:90:17: Expectation failed: analysis.violation != nil
+↳ .none, .optimal: a point and no violation
+↳ analysis.violation != nil → false
+↳   analysis.violation → nil
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:92:21: Expectation failed: analysis.violation == Self.measured(lp, at: x)
+↳ .none, .optimal
+↳ analysis.violation == Self.measured(lp, at: x) → false
+↳   analysis.violation → nil
+↳   Self.measured(lp, at: x) → Violation(bounds: 0.0, rows: 0.0)
+↳     bounds → 0.0
+↳     rows → 0.0
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:90:17: Expectation failed: analysis.violation != nil
+↳ .lite, .unbounded: a point and no violation
+↳ analysis.violation != nil → false
+↳   analysis.violation → nil
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:92:21: Expectation failed: analysis.violation == Self.measured(lp, at: x)
+↳ .lite, .unbounded
+↳ analysis.violation == Self.measured(lp, at: x) → false
+↳   analysis.violation → nil
+↳   Self.measured(lp, at: x) → Violation(bounds: 0.0, rows: 0.0)
+↳     bounds → 0.0
+↳     rows → 0.0
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:90:17: Expectation failed: analysis.violation != nil
+↳ .none, .unbounded: a point and no violation
+↳ analysis.violation != nil → false
+↳   analysis.violation → nil
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:92:21: Expectation failed: analysis.violation == Self.measured(lp, at: x)
+↳ .none, .unbounded
+↳ analysis.violation == Self.measured(lp, at: x) → false
+↳   analysis.violation → nil
+↳   Self.measured(lp, at: x) → Violation(bounds: 0.0, rows: 0.0)
+↳     bounds → 0.0
+↳     rows → 0.0
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:90:17: Expectation failed: analysis.violation != nil
+↳ .lite, .unbounded: a point and no violation
+↳ analysis.violation != nil → false
+↳   analysis.violation → nil
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:92:21: Expectation failed: analysis.violation == Self.measured(lp, at: x)
+↳ .lite, .unbounded
+↳ analysis.violation == Self.measured(lp, at: x) → false
+↳   analysis.violation → nil
+↳   Self.measured(lp, at: x) → Violation(bounds: 0.0, rows: 0.0)
+↳     bounds → 0.0
+↳     rows → 0.0
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:90:17: Expectation failed: analysis.violation != nil
+↳ .none, .unbounded: a point and no violation
+↳ analysis.violation != nil → false
+↳   analysis.violation → nil
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:92:21: Expectation failed: analysis.violation == Self.measured(lp, at: x)
+↳ .none, .unbounded
+↳ analysis.violation == Self.measured(lp, at: x) → false
+↳   analysis.violation → nil
+↳   Self.measured(lp, at: x) → Violation(bounds: 0.0, rows: 0.0)
+↳     bounds → 0.0
+↳     rows → 0.0
+✔ Test demonstration_theRootAnalysisOfBranchAndBoundHasAPointAndNoViolation() passed after 0.007 seconds.
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:107:9: Expectation failed: analysis.violation != nil
+↳ a point and no violation
+↳ analysis.violation != nil → false
+↳   analysis.violation → nil
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() recorded an issue at ViolationRecordTests.swift:109:13: Expectation failed: analysis.violation == Self.measured(rows, at: x)
+↳ analysis.violation == Self.measured(rows, at: x) → false
+↳   analysis.violation → nil
+↳   Self.measured(rows, at: x) → Violation(bounds: 0.0, rows: 0.0)
+↳     bounds → 0.0
+↳     rows → 0.0
+✘ Test theInteriorPointsOwnRecordsCarryTheirViolation() failed after 0.007 seconds with 14 issues.
+↳ /// The records `InteriorPoint` builds with a point and without the simplex, besides the
+↳ /// interior optimum of the test above: a model presolve solves completely (its optimum,
+↳ /// and "unbounded" along a column that is in no row), and "unbounded" for such a column
+↳ /// beside rows that the iterations solve.
+✘ Test everyEngineReportsItsViolation() recorded an issue at ViolationRecordTests.swift:63:13: Expectation failed: answer.violation != nil
+↳ InteriorPoint(crossover: .none): a point and no violation
+↳ answer.violation != nil → false
+↳   answer.violation → nil
+✘ Test everyEngineReportsItsViolation() recorded an issue at ViolationRecordTests.swift:66:17: Expectation failed: answer.violation == Self.measured(lp, at: x)
+↳ InteriorPoint(crossover: .none)
+↳ answer.violation == Self.measured(lp, at: x) → false
+↳   answer.violation → nil
+↳   Self.measured(lp, at: x) → Violation(bounds: 0.0, rows: 0.0)
+↳     bounds → 0.0
+↳     rows → 0.0
+✘ Test everyEngineReportsItsViolation() recorded an issue at ViolationRecordTests.swift:63:13: Expectation failed: answer.violation != nil
+↳ BranchAndBound: a point and no violation
+↳ answer.violation != nil → false
+↳   answer.violation → nil
+✘ Test everyEngineReportsItsViolation() recorded an issue at ViolationRecordTests.swift:66:17: Expectation failed: answer.violation == Self.measured(lp, at: x)
+↳ BranchAndBound
+↳ answer.violation == Self.measured(lp, at: x) → false
+↳   answer.violation → nil
+↳   Self.measured(lp, at: x) → Violation(bounds: 0.0, rows: 0.0)
+↳     bounds → 0.0
+↳     rows → 0.0
+✘ Test everyEngineReportsItsViolation() recorded an issue at ViolationRecordTests.swift:63:13: Expectation failed: answer.violation != nil
+↳ CPSAT: a point and no violation
+↳ answer.violation != nil → false
+↳   answer.violation → nil
+✘ Test everyEngineReportsItsViolation() recorded an issue at ViolationRecordTests.swift:66:17: Expectation failed: answer.violation == Self.measured(lp, at: x)
+↳ CPSAT
+↳ answer.violation == Self.measured(lp, at: x) → false
+↳   answer.violation → nil
+↳   Self.measured(lp, at: x) → Violation(bounds: 0.0, rows: 0.0)
+↳     bounds → 0.0
+↳     rows → 0.0
+✘ Test everyEngineReportsItsViolation() failed after 0.009 seconds with 6 issues.
+↳ /// The row's test: the four strategies, and the interior point without crossover, whose
+↳ /// answer is the interior point's own record and not a copy of the simplex's.
+✘ Suite ViolationRecordTests failed after 0.009 seconds with 20 issues.
+✘ Test run with 3 tests in 1 suite failed after 0.009 seconds with 20 issues.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite StoppedCrossoverRecordTests started.
+◇ Test everyOtherRecordIsAnsweredAsItIs() started.
+◇ Test aFeasibleStopRecordIsAnsweredAsNoSolutionWithTheSameReason() started.
+◇ Test aStoppedCrossoverHasNoViolation() started.
+✔ Test everyOtherRecordIsAnsweredAsItIs() passed after 0.001 seconds.
+✔ Test aFeasibleStopRecordIsAnsweredAsNoSolutionWithTheSameReason() passed after 0.001 seconds.
+✘ Test aStoppedCrossoverHasNoViolation() recorded an issue at StoppedCrossoverTests.swift:112:13: Expectation failed: answer.violation == nil
+↳ .timeLimit: Optional(ZTronLPCore.Violation(bounds: 0.25, rows: 3e-09))
+↳ answer.violation == nil → false
+↳   answer.violation → Violation(bounds: 0.25, rows: 3e-09)
+↳     some → Violation(bounds: 0.25, rows: 3e-09)
+↳       bounds → 0.25
+↳       rows → 3e-09
+✘ Test aStoppedCrossoverHasNoViolation() recorded an issue at StoppedCrossoverTests.swift:112:13: Expectation failed: answer.violation == nil
+↳ .cancelled: Optional(ZTronLPCore.Violation(bounds: 0.25, rows: 3e-09))
+↳ answer.violation == nil → false
+↳   answer.violation → Violation(bounds: 0.25, rows: 3e-09)
+↳     some → Violation(bounds: 0.25, rows: 3e-09)
+↳       bounds → 0.25
+↳       rows → 3e-09
+✘ Test aStoppedCrossoverHasNoViolation() recorded an issue at StoppedCrossoverTests.swift:112:13: Expectation failed: answer.violation == nil
+↳ .iterationLimit: Optional(ZTronLPCore.Violation(bounds: 0.25, rows: 3e-09))
+↳ answer.violation == nil → false
+↳   answer.violation → Violation(bounds: 0.25, rows: 3e-09)
+↳     some → Violation(bounds: 0.25, rows: 3e-09)
+↳       bounds → 0.25
+↳       rows → 3e-09
+✘ Test aStoppedCrossoverHasNoViolation() failed after 0.001 seconds with 3 issues.
+↳ /// Step STB-04.3 (review of STB-04.1, finding 1). The record handed in is the simplex's,
+↳ /// which carries the violation of its point since STB-04.2. The answer of `.noSolution`
+↳ /// has no point, so it has no violation either. A record of any other status is answered
+↳ /// as it is, its violation with it.
+✘ Suite StoppedCrossoverRecordTests failed after 0.001 seconds with 3 issues.
+✘ Test run with 3 tests in 1 suite failed after 0.001 seconds with 3 issues.
+Note: Some test targets reported failures:
+  - ZTronLPOptimizerTests (Swift Testing)
+  - ZTronLPInteriorPointTests (Swift Testing)

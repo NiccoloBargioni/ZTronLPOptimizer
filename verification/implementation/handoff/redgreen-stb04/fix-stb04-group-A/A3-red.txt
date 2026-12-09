@@ -1,0 +1,201 @@
+# Tests-only state: base Sources plus the declarations the tests need (SimplexFaultInjection.skipResidualRefinement, SimplexEngine.residualRefinementFall, CompiledLP.roundingFloorUnits; none of them read). swift test --skip-build --filter '<Target>\.'
+✘ Test theRowMeasureIsRightToTheRowsRoundingFloor() recorded an issue at ViolationTests.swift:295:9: Expectation failed: measured.rows <= floor
+↳ a row that holds is reported missed by 0.0010986328125; the floor is 0.0009765625
+↳ measured.rows <= floor → false
+↳   measured.rows → 0.0010986328125
+↳   floor → 0.0009765625
+✘ Test theRowMeasureIsRightToTheRowsRoundingFloor() recorded an issue at ViolationTests.swift:307:9: Expectation failed: reported >= missedBy - floor
+↳ a row missed by 0.0010000000000005838 is reported missed by 0.0
+↳ reported >= missedBy - floor → false
+↳   reported → 0.0
+↳   missedBy - floor → 2.3437500000583755e-05
+✘ Test theRowMeasureIsRightToTheRowsRoundingFloor() recorded an issue at ViolationTests.swift:313:9: Expectation failed: Violation(of: x, on: both).rows == 5e-4
+↳ Violation(bounds: 0.0, rows: 0.0010986328125)
+↳ Violation(of: x, on: both).rows == 5e-4 → false
+↳   Violation(of: x, on: both).rows → 0.0010986328125
+↳   5e-4 → 0.0005
+✘ Test theRowMeasureIsTheExactExcessToHalfTheFloor() recorded an issue at ViolationTests.swift:363:13: Expectation failed: abs(measured - excess) <= floor / 2
+↳ trial 54, 148 small terms: measured 0.0010653376379528012, exact 0.002371441288175558, floor 0.0009765625
+↳ abs(measured - excess) <= floor / 2 → false
+↳   abs(measured - excess) → 0.0013061036502227566
+↳   floor / 2 → 0.00048828125
+✘ Test theRowMeasureIsTheExactExcessToHalfTheFloor() recorded an issue at ViolationTests.swift:363:13: Expectation failed: abs(measured - excess) <= floor / 2
+↳ trial 65, 100 small terms: measured 0.0015797180045158399, exact 0.0027255866885175315, floor 0.001953125
+↳ abs(measured - excess) <= floor / 2 → false
+↳   abs(measured - excess) → 0.0011458686840016916
+↳   floor / 2 → 0.0009765625
+✘ Test theRowMeasureIsTheExactExcessToHalfTheFloor() recorded an issue at ViolationTests.swift:363:13: Expectation failed: abs(measured - excess) <= floor / 2
+↳ trial 74, 77 small terms: measured 0.0007018420939974845, exact 0.0014066339565148348, floor 0.0009765625
+↳ abs(measured - excess) <= floor / 2 → false
+↳   abs(measured - excess) → 0.0007047918625173503
+↳   floor / 2 → 0.00048828125
+✘ Test theRowMeasureIsTheExactExcessToHalfTheFloor() recorded an issue at ViolationTests.swift:363:13: Expectation failed: abs(measured - excess) <= floor / 2
+↳ trial 90, 85 small terms: measured 0.0030184892258416363, exact 0.0017672446467685004, floor 0.001953125
+↳ abs(measured - excess) <= floor / 2 → false
+↳   abs(measured - excess) → 0.001251244579073136
+↳   floor / 2 → 0.0009765625
+✘ Test theRowMeasureIsTheExactExcessToHalfTheFloor() recorded an issue at ViolationTests.swift:363:13: Expectation failed: abs(measured - excess) <= floor / 2
+↳ trial 101, 66 small terms: measured 0.00148863465713589, exact 0.0017348443335115627, floor 0.00048828125
+↳ abs(measured - excess) <= floor / 2 → false
+↳   abs(measured - excess) → 0.00024620967637567276
+↳   floor / 2 → 0.000244140625
+✘ Test theRowMeasureIsTheExactExcessToHalfTheFloor() recorded an issue at ViolationTests.swift:363:13: Expectation failed: abs(measured - excess) <= floor / 2
+↳ trial 190, 49 small terms: measured 0.0036951745517921353, exact 0.004893929920890566, floor 0.001953125
+↳ abs(measured - excess) <= floor / 2 → false
+↳   abs(measured - excess) → 0.0011987553690984308
+↳   floor / 2 → 0.0009765625
+✘ Test theRowMeasureIsTheExactExcessToHalfTheFloor() recorded an issue at ViolationTests.swift:363:13: Expectation failed: abs(measured - excess) <= floor / 2
+↳ trial 273, 77 small terms: measured 0.002912494251170905, exact 0.002372771185324083, floor 0.0009765625
+↳ abs(measured - excess) <= floor / 2 → false
+↳   abs(measured - excess) → 0.0005397230658468221
+↳   floor / 2 → 0.00048828125
+✘ Test theRowMeasureIsTheExactExcessToHalfTheFloor() recorded an issue at ViolationTests.swift:363:13: Expectation failed: abs(measured - excess) <= floor / 2
+↳ trial 328, 79 small terms: measured 0.0014595714362641843, exact 0.000923308708991704, floor 0.0009765625
+↳ abs(measured - excess) <= floor / 2 → false
+↳   abs(measured - excess) → 0.0005362627272724803
+↳   floor / 2 → 0.00048828125
+✘ Test theRowMeasureIsRightToTheRowsRoundingFloor() failed after 2.764 seconds with 3 issues.
+↳ /// The review's test, in its three parts, at the point of ones.
+✘ Test theRowMeasureIsTheExactExcessToHalfTheFloor() failed after 3.094 seconds with 8 issues.
+↳ /// The measure against an exact oracle, in doubles. Rows with up to three pairs of terms of
+↳ /// about 1e12 that cancel, and up to 150 small terms between them, the order in which a
+↳ /// plain sum loses the most: the row's lower bound is set within four floors of its exact
+↳ /// activity, so that some rows hold and some are missed. The excess the measure reports is
+↳ /// the exact excess (`ExactSum`) to within half the row's rounding floor on every row; a
+↳ /// plain sum is off by more on rows of eight small terms or more.
+↳ ///
+↳ /// What this tests and the Lean file does not prove: the additions of the low part, and the
+↳ /// final sum of the two parts, round in doubles. The assumption is that they cost at most a
+↳ /// rounding of the activity and a term of second order, under a quarter of the floor.
+# testsonly-ZTronLPCoreTests.txt.full: ✘ Test run with 516 tests in 38 suites failed after 10.191 seconds with 43 issues (including 18 known issues).
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:595:13: Expectation failed: (holds.violation?.rows ?? .infinity) <= floor
+↳ presolve true: Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.0010986328125))
+↳ (holds.violation?.rows ?? .infinity) <= floor → false
+↳   (holds.violation?.rows ?? .infinity) → 0.0010986328125
+↳   floor → 0.0009765625
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:598:13: Expectation failed: Self.roundingWarnings(holds).isEmpty
+↳ presolve true: ["a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ Self.roundingWarnings(holds).isEmpty → false
+↳   Self.roundingWarnings(holds) → ["a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳   isEmpty → false
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:602:13: Expectation failed: both.violation?.rows == 5e-4
+↳ presolve true: Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.0010986328125))
+↳ both.violation?.rows == 5e-4 → false
+↳   both.violation?.rows → 0.0010986328125
+↳     some → 0.0010986328125
+↳   5e-4 → 0.0005
+↳     some → 0.0005
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:606:13: Expectation failed: Self.words(in: text).contains("pair")
+↳ presolve true: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ Self.words(in: text).contains("pair") → false
+↳   Self.words(in: text) → ["a", "bound", "of", "row", "wide", "is", "exceeded", "by", "0.0010986328125", "in", "absolute", "terms", "more", "than", "1e-06", "at", "a", "point", "that", "is", "within", "the", "feasibility", "tolerance", "relative", "to", "the", "size", "of", "the", "row\'s", "terms", "the", "rounding", "floor", "of", "that", "row", "is", "0.0009765625"]
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:607:13: Expectation failed: !Self.words(in: text).contains("wide")
+↳ presolve true: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ !Self.words(in: text).contains("wide") → true
+↳   Self.words(in: text).contains("wide") → false
+↳     Self.words(in: text) → ["a", "bound", "of", "row", "wide", "is", "exceeded", "by", "0.0010986328125", "in", "absolute", "terms", "more", "than", "1e-06", "at", "a", "point", "that", "is", "within", "the", "feasibility", "tolerance", "relative", "to", "the", "size", "of", "the", "row\'s", "terms", "the", "rounding", "floor", "of", "that", "row", "is", "0.0009765625"]
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:608:13: Expectation failed: Self.numbers(in: text).contains(5e-4)
+↳ presolve true: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ Self.numbers(in: text).contains(5e-4) → false
+↳   Self.numbers(in: text) → [0.0010986328125, 1e-06, 0.0009765625]
+↳   5e-4 → 0.0005
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:595:13: Expectation failed: (holds.violation?.rows ?? .infinity) <= floor
+↳ presolve false: Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.0010986328125))
+↳ (holds.violation?.rows ?? .infinity) <= floor → false
+↳   (holds.violation?.rows ?? .infinity) → 0.0010986328125
+↳   floor → 0.0009765625
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:598:13: Expectation failed: Self.roundingWarnings(holds).isEmpty
+↳ presolve false: ["a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ Self.roundingWarnings(holds).isEmpty → false
+↳   Self.roundingWarnings(holds) → ["a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳   isEmpty → false
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:602:13: Expectation failed: both.violation?.rows == 5e-4
+↳ presolve false: Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.0010986328125))
+↳ both.violation?.rows == 5e-4 → false
+↳   both.violation?.rows → 0.0010986328125
+↳     some → 0.0010986328125
+↳   5e-4 → 0.0005
+↳     some → 0.0005
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:606:13: Expectation failed: Self.words(in: text).contains("pair")
+↳ presolve false: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ Self.words(in: text).contains("pair") → false
+↳   Self.words(in: text) → ["a", "bound", "of", "row", "wide", "is", "exceeded", "by", "0.0010986328125", "in", "absolute", "terms", "more", "than", "1e-06", "at", "a", "point", "that", "is", "within", "the", "feasibility", "tolerance", "relative", "to", "the", "size", "of", "the", "row\'s", "terms", "the", "rounding", "floor", "of", "that", "row", "is", "0.0009765625"]
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:607:13: Expectation failed: !Self.words(in: text).contains("wide")
+↳ presolve false: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ !Self.words(in: text).contains("wide") → true
+↳   Self.words(in: text).contains("wide") → false
+↳     Self.words(in: text) → ["a", "bound", "of", "row", "wide", "is", "exceeded", "by", "0.0010986328125", "in", "absolute", "terms", "more", "than", "1e-06", "at", "a", "point", "that", "is", "within", "the", "feasibility", "tolerance", "relative", "to", "the", "size", "of", "the", "row\'s", "terms", "the", "rounding", "floor", "of", "that", "row", "is", "0.0009765625"]
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:608:13: Expectation failed: Self.numbers(in: text).contains(5e-4)
+↳ presolve false: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ Self.numbers(in: text).contains(5e-4) → false
+↳   Self.numbers(in: text) → [0.0010986328125, 1e-06, 0.0009765625]
+↳   5e-4 → 0.0005
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:595:13: Expectation failed: (holds.violation?.rows ?? .infinity) <= floor
+↳ presolve true: Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.0010986328125))
+↳ (holds.violation?.rows ?? .infinity) <= floor → false
+↳   (holds.violation?.rows ?? .infinity) → 0.0010986328125
+↳   floor → 0.0009765625
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:598:13: Expectation failed: Self.roundingWarnings(holds).isEmpty
+↳ presolve true: ["a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ Self.roundingWarnings(holds).isEmpty → false
+↳   Self.roundingWarnings(holds) → ["a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳   isEmpty → false
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:602:13: Expectation failed: both.violation?.rows == 5e-4
+↳ presolve true: Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.0010986328125))
+↳ both.violation?.rows == 5e-4 → false
+↳   both.violation?.rows → 0.0010986328125
+↳     some → 0.0010986328125
+↳   5e-4 → 0.0005
+↳     some → 0.0005
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:606:13: Expectation failed: Self.words(in: text).contains("pair")
+↳ presolve true: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ Self.words(in: text).contains("pair") → false
+↳   Self.words(in: text) → ["a", "bound", "of", "row", "wide", "is", "exceeded", "by", "0.0010986328125", "in", "absolute", "terms", "more", "than", "1e-06", "at", "a", "point", "that", "is", "within", "the", "feasibility", "tolerance", "relative", "to", "the", "size", "of", "the", "row\'s", "terms", "the", "rounding", "floor", "of", "that", "row", "is", "0.0009765625"]
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:607:13: Expectation failed: !Self.words(in: text).contains("wide")
+↳ presolve true: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ !Self.words(in: text).contains("wide") → true
+↳   Self.words(in: text).contains("wide") → false
+↳     Self.words(in: text) → ["a", "bound", "of", "row", "wide", "is", "exceeded", "by", "0.0010986328125", "in", "absolute", "terms", "more", "than", "1e-06", "at", "a", "point", "that", "is", "within", "the", "feasibility", "tolerance", "relative", "to", "the", "size", "of", "the", "row\'s", "terms", "the", "rounding", "floor", "of", "that", "row", "is", "0.0009765625"]
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:608:13: Expectation failed: Self.numbers(in: text).contains(5e-4)
+↳ presolve true: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ Self.numbers(in: text).contains(5e-4) → false
+↳   Self.numbers(in: text) → [0.0010986328125, 1e-06, 0.0009765625]
+↳   5e-4 → 0.0005
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:595:13: Expectation failed: (holds.violation?.rows ?? .infinity) <= floor
+↳ presolve false: Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.0010986328125))
+↳ (holds.violation?.rows ?? .infinity) <= floor → false
+↳   (holds.violation?.rows ?? .infinity) → 0.0010986328125
+↳   floor → 0.0009765625
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:598:13: Expectation failed: Self.roundingWarnings(holds).isEmpty
+↳ presolve false: ["a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ Self.roundingWarnings(holds).isEmpty → false
+↳   Self.roundingWarnings(holds) → ["a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳   isEmpty → false
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:602:13: Expectation failed: both.violation?.rows == 5e-4
+↳ presolve false: Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.0010986328125))
+↳ both.violation?.rows == 5e-4 → false
+↳   both.violation?.rows → 0.0010986328125
+↳     some → 0.0010986328125
+↳   5e-4 → 0.0005
+↳     some → 0.0005
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:606:13: Expectation failed: Self.words(in: text).contains("pair")
+↳ presolve false: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ Self.words(in: text).contains("pair") → false
+↳   Self.words(in: text) → ["a", "bound", "of", "row", "wide", "is", "exceeded", "by", "0.0010986328125", "in", "absolute", "terms", "more", "than", "1e-06", "at", "a", "point", "that", "is", "within", "the", "feasibility", "tolerance", "relative", "to", "the", "size", "of", "the", "row\'s", "terms", "the", "rounding", "floor", "of", "that", "row", "is", "0.0009765625"]
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:607:13: Expectation failed: !Self.words(in: text).contains("wide")
+↳ presolve false: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ !Self.words(in: text).contains("wide") → true
+↳   Self.words(in: text).contains("wide") → false
+↳     Self.words(in: text) → ["a", "bound", "of", "row", "wide", "is", "exceeded", "by", "0.0010986328125", "in", "absolute", "terms", "more", "than", "1e-06", "at", "a", "point", "that", "is", "within", "the", "feasibility", "tolerance", "relative", "to", "the", "size", "of", "the", "row\'s", "terms", "the", "rounding", "floor", "of", "that", "row", "is", "0.0009765625"]
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:608:13: Expectation failed: Self.numbers(in: text).contains(5e-4)
+↳ presolve false: a bound of row wide is exceeded by 0.0010986328125 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ Self.numbers(in: text).contains(5e-4) → false
+↳   Self.numbers(in: text) → [0.0010986328125, 1e-06, 0.0009765625]
+↳   5e-4 → 0.0005
+✘ Test theRecordAndTheWarningMeasureRowsRightToTheirFloor(_:) with 2 test cases failed after 0.967 seconds with 24 issues.
+↳ /// The closing review of group STB-04, finding 2, end to end. The record's row measure, and
+↳ /// the activities the warning reads, are right to the row's rounding floor: the row that
+↳ /// holds is not reported missed and earns no warning; beside the row `pair`, missed by 5e-4,
+↳ /// the warning names `pair` and the violation 5e-4. With and without presolve (a record of
+↳ /// `case .solved`, and `postsolved`'s).
+# testsonly-ZTronLPSimplexTests.txt.full: ✘ Test run with 257 tests in 44 suites failed after 21.343 seconds with 170 issues (including 89 known issues).

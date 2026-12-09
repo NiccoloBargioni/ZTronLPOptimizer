@@ -1,0 +1,81 @@
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift new/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift	2026-12-09 06:56:28
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift	2026-12-09 07:16:01
+@@ -56,24 +56,21 @@
+     /// The budget against the dual loop's stall perturbation (`runDual`, under `.onStall` and
+     /// `.automatic`, `waitsForAStall`; `.automatic`'s perturbation at the start waits for the
+     /// entry after phase 1). Both stall rules are read at a check made when the run's
+-    /// iteration count is a multiple of 100, and both start counting at the call of
+-    /// `runDual`, which is phase 1's start. The one counts pivots without growth: `stallWindow` since the last check at which
+-    /// the subproblem's objective grew by more than `stallProgress` relative, the first check
+-    /// counting as growth. The other, as written, counts every pivot from the call: its
+-    /// reference starts at −∞, from which its test of growth (a comparison with NaN) never
+-    /// succeeds, so it fires at the first check 1,000 pivots after the call if more than 0.3
+-    /// of the basic variables sit on a bound. The budget counts every pivot from the call too,
+-    /// and is tested at the top of the loop, before the next pivot. So with m + n under 1,000
+-    /// the budget always ends phase 1 first; at exactly 1,000, a perturbation made after the
+-    /// last pivot is dropped as phase 1 ends. Above 1,000 the perturbation comes first if the
+-    /// subproblem goes 1,000 pivots without growth inside the budget (or is that degenerate
+-    /// at pivot 1,000), and the budget, which it does not reset, still ends phase 1 if the
+-    /// perturbed subproblem has not ended by then. On `israel` under `.onStall`, with a test's
+-    /// hook in place of the budget: the objective last grows at the check of pivot 100, the
+-    /// perturbation comes after pivot 1,100, and phase 1 ends at 1,325; a limit of 1,000 ends
+-    /// phase 1 before the perturbation, one of 1,100 right after it, and one of 1,400 lets it
+-    /// end on its own (`demonstration_onIsraelTheStallPerturbationComesAfterPivot1100`,
+-    /// `demonstration_theFirstStallRuleOfTheDualLoopSeesNoGrowthFromItsStart`).
++    /// iteration count is a multiple of 100, and both count pivots without growth: 1,000
++    /// (`stallWindow`) since the last check at which the subproblem's objective grew by more
++    /// than 1e-9 relative (`stallProgress`), the first check after the call counting as
++    /// growth; the first rule also asks that more than 0.3 of the basic variables sit on a
++    /// bound. (Until the repair of `StallRuleTests` the first rule never saw growth and
++    /// counted every pivot from the call.) The budget counts every pivot from the call, and is
++    /// tested at the top of the loop, before the next pivot. So with m + n of at most 1,000
++    /// the budget always ends phase 1 first. Above 1,000 the perturbation comes first if the
++    /// subproblem goes 1,000 pivots without growth inside the budget, and the budget, which it
++    /// does not reset, still ends phase 1 if the perturbed subproblem has not ended by then.
++    /// On `israel` under `.onStall`, with a test's hook in place of the budget: the objective
++    /// last grows at the check of pivot 100, the perturbation comes after pivot 1,100, and
++    /// phase 1 ends at 1,325; a limit of 1,000 ends phase 1 before the perturbation, one of
++    /// 1,100 right after it, and one of 1,400 lets it end on its own
++    /// (`demonstration_onIsraelTheStallPerturbationComesAfterPivot1100`).
+     static var phaseOneBudgetFactor: Int { 1 }
+ 
+     /// The iterations without growth of its objective after which the dual method reads its
+@@ -687,7 +684,13 @@
+             // Stall detection, every 100 iterations: the dual objective should keep growing.
+             if iterations % 100 == 0 {
+                 let progress = objectiveValue()
+-                if progress > bestProgressValue + 1e-9 * (1 + Swift.abs(bestProgressValue)) {
++                // Progress is growth by more than 1e-9 relative since the last check that
++                // showed it. As in the second rule below, the comparison is written so that
++                // the first check (no reference yet: −∞ + ∞ is NaN, and nothing is ≤ NaN)
++                // counts as progress. Written `progress > threshold` it never did: the
++                // reference stayed at −∞, and the rule counted every pivot from the call,
++                // progress or not (`StallRuleTests`).
++                if !(progress <= bestProgressValue + 1e-9 * (1 + Swift.abs(bestProgressValue))) {
+                     bestProgressValue = progress
+                     lastProgressIteration = iterations
+                 } else if iterations - lastProgressIteration >= 1_000, config.perturbation.waitsForAStall,
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift new/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift	2026-12-09 06:49:50
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift	2026-12-09 07:16:16
+@@ -887,10 +887,17 @@
+                 }
+             }
+ 
+-            // Stall detection, every 100 iterations.
++            // Stall detection, every 100 iterations: the objective of the phase should keep
++            // falling.
+             if iterations % 100 == 0 {
+                 let progress = phase == 1 ? primalInfeasibility().sum : objectiveValue()
+-                if progress < bestProgressValue - 1e-9 * (1 + Swift.abs(bestProgressValue)) {
++                // Progress is a fall by more than 1e-9 relative since the last check that
++                // showed it. The comparison is written so that the first check of a phase (no
++                // reference yet: ∞ − ∞ is NaN, and nothing is ≥ NaN) counts as progress.
++                // Written `progress < threshold` it never did: the reference stayed at ∞, and
++                // the rule counted every pivot from the start of the phase, progress or not
++                // (`StallRuleTests`).
++                if !(progress >= bestProgressValue - 1e-9 * (1 + Swift.abs(bestProgressValue))) {
+                     bestProgressValue = progress
+                     lastProgressIteration = iterations
+                 } else if iterations - lastProgressIteration >= 1_000, config.perturbation.waitsForAStall,

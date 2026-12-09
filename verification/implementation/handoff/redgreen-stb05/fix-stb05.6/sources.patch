@@ -1,0 +1,17 @@
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine.swift new/Sources/ZTronLPSimplex/SimplexEngine.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 04:32:30
++++ new/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 05:06:25
+@@ -35,9 +35,10 @@
+     /// The pivots the refinement pass may spend; `nil` is its own bound. A test sets 0 to see
+     /// the pass give up and the run return to the basis it started from.
+     package var refinementIterationLimit: Int? = nil
+-    /// The iterations dual phase 1 may spend on its subproblem before it gives up and the
+-    /// ±1e6 boxes take over (`runDualFromAnyStart`); `nil` is the run's own iteration cap,
+-    /// after which nothing can take over. A test sets 0 to see the fallback.
++    /// The iterations dual phase 1 may spend on its subproblem, counted from the call
++    /// (`runDualFromAnyStart`): the smaller of it and what is left of the run's cap. If phase 1
++    /// stops at a hook below what is left, the ±1e6 boxes take over; at the cap nothing takes
++    /// over. `nil` is the run's own iteration cap. A test sets 0 to see the fallback.
+     package var phaseOneIterationLimit: Int? = nil
+     /// Raises a cancellation at the start of the refinement pass's own pivoting, so a test can
+     /// see that the run keeps the answer it had and returns without refactoring.

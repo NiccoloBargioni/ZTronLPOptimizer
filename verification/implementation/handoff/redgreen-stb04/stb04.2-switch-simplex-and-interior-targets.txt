@@ -1,0 +1,1690 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 20] ZTronLPMetal
+[1 / 45] ZTronLPTestSupportTests-product
+[1 / 68] ZTronLPCoreTests-product
+[1 / 104] InternalCollectionsUtilities
+[1 / 101] ZTronLPCore
+[1 / 92]
+[2 / 89] _AtomicsShims
+[12 / 40] ZTronLPSimplexTests-product
+[15 / 40] ZTronLPMetalTests-product
+[16 / 40] ZTronLPMetal-product
+[17 / 40] ZTronLPTestSupportTests-product
+[17 / 42] ZTronLPInteriorPoint-product
+[19 / 42] ZTronLPMetal-product
+[22 / 43] ZTronLPCore-product
+[29 / 48] ZTronLPSimplexTests-product
+[30 / 48] ZTronLPSimplexTests-product
+[32 / 48] ZTronLPOptimizerTests-product
+[40 / 49] ZTronLPInteriorPointTests-product
+[45 / 51] ZTronLPConditioningTests-product
+[53 / 54] ZTronLPCoreTests-product
+[55 / 57] ZTronLPBranchAndBoundTests-product
+Build complete! (3,63 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnscaledResolveTests started.
+◇ Suite SimplexConstructedOptimaTests started.
+◇ Suite ScalingOptimalityTests started.
+◇ Suite ChoiceBookkeepingTests started.
+◇ Suite NearMissTests started.
+◇ Suite PostsolvedBasisTests started.
+◇ Suite UnboundedClaimTests started.
+◇ Suite DualStallTests started.
+◇ Suite CheckedDualBoundFindingTests started.
+◇ Suite LintFindingTests started.
+◇ Suite SimplexCrossedBoundsTests started.
+◇ Suite RefinementTests started.
+◇ Suite SecondRunTests started.
+◇ Suite ChosenAnswerTests started.
+◇ Suite ScaledInputTests started.
+◇ Suite SimplexTerminationTests started.
+◇ Suite FalseInfeasibilityTests started.
+◇ Suite InfeasibilityCertificateGateTests started.
+◇ Suite UnscaledViolationTests started.
+◇ Suite SimplexStopTests started.
+◇ Suite RefinementBasisSwapTests started.
+◇ Suite FactorizationChoiceTests started.
+◇ Suite RefinementUnprovedVertexTests started.
+◇ Suite CheckedDualBoundTests started.
+◇ Suite SmallPivotTests started.
+◇ Suite KernelSeamTests started.
+◇ Suite SimplexBasicsTests started.
+◇ Suite SimplexViolationTests started.
+◇ Suite ToleranceConsistencyTests started.
+◇ Suite PlantedProbeLPTests started.
+◇ Suite WarmStartTests started.
+◇ Suite UnboundedObjectiveTests started.
+◇ Suite UnenterableColumnTests started.
+◇ Suite ReportedDualSignTests started.
+◇ Suite NetlibSimplexTests started.
+◇ Suite AnswerCheckTests started.
+◇ Suite KeptAnswerTests started.
+◇ Test theViolationNamedIsTheOneOfTheAnswerReturned() started.
+◇ Test constructedOptima(_:) started.
+◇ Test eachRowReadsOnlyWhatBelongsToIt() started.
+◇ Test badlyScaledInstances() started.
+◇ Test aSecondRunAfterAPresolveThatRemovedAColumn() started.
+◇ Test aSolveStoppedInItsSecondRunIsHeardOnce(presolve:) started.
+◇ Test noAnswerBeyondTheLimitComesBackAsOptimal() started.
+◇ Suite SimplexEngineTests started.
+◇ Test optimalHoldsOnTheProblemAsGiven(_:) started.
+◇ Test theRecordListsTheWarningsInTheOrderTheyWereMade() started.
+◇ Test aSolveWithoutASecondRunKeepsTheCountersOfItsOnlyRun(_:) started.
+◇ Test everyConfigurationAgreesOnConstructedOptima() started.
+◇ Test theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test theSecondRunSharesTheIterationCapOfTheSolve() started.
+◇ Test aBoundWithinTenAllowancesIsNear() started.
+◇ Test countersAndWarningsSurviveTheChoice(_:) started.
+◇ Test aFeasiblePointIsNotDroppedAtAnIterationLimit() started.
+◇ Test theInputsAreNotMixed() started.
+◇ Test thePhaseOneCountIsTheSumOfBothRuns(_:) started.
+◇ Test aCleanAnswerIsNearAndOneThatIsNoNumberIsNot() started.
+◇ Test withoutPresolveTheSameBasesComeBack(_:) started.
+◇ Test aRunWithACutoffAndALimitChecksItsClaimToo(_:) started.
+◇ Test theLimitIsTenTimesTheTolerances() started.
+◇ Test theBasisOfAPresolvedOptimumIsOptimal(_:) started.
+◇ Test aClaimIsCheckedOnWhatPresolveLeft(_:) started.
+◇ Test makeEngineKeepsTheProblemBeforeScaling() started.
+◇ Test aRowTheScaledTolerancesResolveIsSolvedOnce(_:) started.
+◇ Test aReducedCostWithinTenAllowancesIsNear() started.
+◇ Test aRejectedCheckReadsNothing() started.
+◇ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) started.
+◇ Test theLimitMovesWithTheTolerances() started.
+◇ Test theRetryStartsWhereTheClaimWasMadeWithTheSameMethod() started.
+◇ Test anUnboundedThatFollowsASecondOpinionIsCheckedToo(_:) started.
+◇ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) started.
+◇ Test aTrueRayIsVerified(_:) started.
+◇ Test anOutcomeWithoutARayIsNotVerified() started.
+◇ Test presolveChangesSomeOfTheFamily() started.
+◇ Test theRuleDoesNotCarryOverFromWhatPresolveLeaves() started.
+◇ Test theProblemAsGivenCarriesTheBoundsTheEngineHolds() started.
+◇ Test tolerancesRefinedCannotRaiseThePivotTolerance() started.
+◇ Test onlyAnUnboundedOutcomeCarriesAPrimalRay() started.
+◇ Test aProblemOfAnotherShapeVerifiesNothing() started.
+◇ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) started.
+◇ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+◇ Test theToleranceIsTheStrategysDualOne() started.
+◇ Test aTrueClaimOfTheSecondEngineStands(_:) started.
+◇ Test aForcingRowCarriesNoRay() started.
+◇ Test findingF1TheEnginesTrueRaysAreRefused(_:) started.
+◇ Test theEnginesOfAWholeSolveCheckOnThePresolvedProblem(_:) started.
+◇ Test aShortRunIsNotPerturbed() started.
+◇ Test theHookRejectsTheNextChecksAndNoMore() started.
+◇ Test aPresolveThatRunsHandsOnAProblemWithoutFactors() started.
+◇ Test aProblemThatArrivesScaledIsCheckedInTheEnginesSpace(_:) started.
+◇ Test aNodesBoundsArePartOfTheProblem(_:) started.
+◇ Test aSecondPassThatIsStoppedLeavesTheTolerancesAsTheyWere(_:) started.
+◇ Test withoutTheProblemBeforeScalingTheRayIsTakenIntoTheEnginesSpace(_:) started.
+◇ Test aDualDegenerateStallIsPerturbed() started.
+◇ Test theTestsOwnMeasuresRefuseWhatIsNoNumber() started.
+◇ Test withAPerturbationTheFamilysAnswersKeepTheirPoint(_:) started.
+◇ Test aCopyWithFactorsOfOneIsTheProblemItself() started.
+◇ Test publicUnboundedAnswersCarryACheckedRay(_:) started.
+◇ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) started.
+◇ Test theFamilyIsUnboundedByConstruction() started.
+◇ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) started.
+◇ Test aClaimMadeOnPerturbedBoundsIsRepeatedToo(_:) started.
+◇ Test anUnverifiedRayIsRetriedOnce(_:) started.
+◇ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) started.
+◇ Test afterARetryTheEngineIsAsItWas(_:) started.
+◇ Test perturbingFromTheStartSolvesTheSameProblem() started.
+◇ Test anOutcomeThatDoesNotClaimUnboundedIsNotVerified() started.
+◇ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() started.
+◇ Test aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) started.
+◇ Test theClaimIsCheckedOnTheProblemAsGiven() started.
+◇ Test aFailureOfTheEngineCarriesNoBound(_:) started.
+◇ Test theEngineOfAWholeSolveKeepsTheProblemBeforeScaling() started.
+◇ Test aProblemWithCrossedBoundsIsInfeasible(_:) started.
+◇ Test theEngineItselfReportsCrossedBounds() started.
+◇ Test theRayOfAnOrdinaryModelHolds(_:) started.
+◇ Test findingTheTestsOfTheSecondRunBreakTwoRulesOfTheLint() started.
+◇ Test theTimeLimitOfASolveHoldsForItsSecondRun(_:) started.
+◇ Test control_consistentBoundsAreUntouched(_:) started.
+◇ Test onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) started.
+◇ Test anInfeasibleOutcomeCarriesNoBound(_:) started.
+◇ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) started.
+◇ Test aHealthySecondRunIsTakenWithoutAWord(_:c1:) started.
+◇ Test aBoundChangeThatCrossesIsInfeasible() started.
+◇ Test theWarningsOfTheFirstRunComeFirst(_:) started.
+◇ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) started.
+◇ Test theSecondRunStopsWithTheSolve(_:) started.
+◇ Test aFailedSecondRunKeepsANearFirstAnswer(_:) started.
+◇ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) started.
+◇ Test aCertifiedClaimOfTheSecondRunIsReturned(_:) started.
+◇ Test aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) started.
+◇ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() started.
+◇ Test theAnswerKeptCarriesACheckedBound(_:) started.
+◇ Test anInfeasibleClaimWithoutARayIsProvedByACrossedBound() started.
+◇ Test theAnswersAreMeasuredAtTheTolerancesHandedIn() started.
+◇ Test theRayIsCheckedAtTheTolerancesOfTheStrategy() started.
+◇ Test anOptimalSecondAnswerIsMeasuredOnTheProblem() started.
+◇ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() started.
+◇ Test aFirstAnswerThatViolatesNothingIsKept() started.
+◇ Test theListenerOfASolveHearsItsSecondRun(_:) started.
+◇ Test theLimitIsInTheTolerancesOfTheStrategy(_:) started.
+◇ Test aProblemThatCarriesFactorsIsNotMeasured() started.
+◇ Test theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test bothEnginesOfASolveHaveItsResources() started.
+◇ Test theSecondEngineHasTheResourcesOfTheContext() started.
+◇ Test theSecondRunIsStillReached(_:) started.
+◇ Test theSecondEngineReportsToTheSinkOfTheSolve(_:) started.
+◇ Test whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+◇ Test kleeMintyUnscaledIsNotInfeasible() started.
+◇ Test bealeCyclingExampleTerminates(_:) started.
+◇ Test degenerateInstanceTerminates(_:) started.
+◇ Test aScaledCopyHasTheSameOptimum(_:) started.
+◇ Test iterationLimitIsAResult(_:) started.
+◇ Test anIllConditionedEqualitySystemIsNotInfeasible() started.
+◇ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) started.
+◇ Test anOptimalAnswerHasNothingToReport() started.
+◇ Test kleeMintyTerminates(_:) started.
+◇ Test aFeasibleProblemNeverLeavesTheEngineAsInfeasible(_:) started.
+◇ Test aValueThatIsNotFiniteViolatesEverything() started.
+◇ Test theToleranceIsAbsoluteUpToOneAndRelativeBeyond() started.
+◇ Test aProvenInfeasibilityKeepsItsRay(_:) started.
+◇ Test withoutThePassTheVertexIsOnlyOptimalWithinTheTolerances(_:) started.
+◇ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) started.
+◇ Test aPassThatCannotFinishLeavesTheAnswerAsItWas(_:) started.
+◇ Test anUnprovenInfeasibilityIsNotReported(_:) started.
+◇ Test theVertexOfTheFindingIsNotOptimalUnscaled() started.
+◇ Test aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) started.
+◇ Test theConditionEstimateDoesNotNeedADenseBasis() started.
+◇ Test wellConditionedProblemsAreLeftAlone() started.
+◇ Test automaticPicksByRowCountOnly() started.
+◇ Test aRowNothingCanRepairStillProvesInfeasibility(_:) started.
+◇ Test aStopInsideThePassKeepsTheAnswerAndRefactorsNothing(_:) started.
+◇ Test aStoppedDualRunReportsACheckedBound(_:) started.
+◇ Test aDualFeasibleStopCarriesABoundWhenCostsAreNotPerturbed() started.
+◇ Test runsWithAnIterationBudgetAreNotRefined() started.
+◇ Test aBasisTheFactorizationAcceptsIsLookedAtAsBefore() started.
+◇ Test aRowThatOnlyASmallEntryCanRepairIsNotAProofOfInfeasibility(_:) started.
+◇ Test aSolveWhoseLimitHasPassedBuildsNoEngine(_:) started.
+◇ Test anUnboundedOutcomeCarriesNoBound(_:) started.
+◇ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test anOptimalRunsBoundIsItsObjective(_:) started.
+◇ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+◇ Test integerColumnsAreRelaxedWithAWarning() started.
+◇ Test aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) started.
+◇ Test infeasibleProblemCarriesADualRay(_:) started.
+◇ Test emptyColumnWithImprovingCostIsUnbounded(_:) started.
+◇ Test anAnswerThatFailsTheCheckIsANumericalFailure() started.
+◇ Test anOptimalNodesBoundIsItsObjective() started.
+◇ Test onRequestAnInfeasibleAnswerCarriesTheViolationOfItsPoint(_:) started.
+◇ Test aRunStoppedOnAFaceCarriesNoBoundOfTheFace() started.
+◇ Test aRecomputedVertexThePassCannotRefineIsStillMeasured() started.
+◇ Test demonstration_anInfeasibleAnswerReturnsAPointAndNoViolation(_:) started.
+◇ Test anExplicitChoiceIgnoresTheRowCount() started.
+◇ Test textbookProblem(_:) started.
+◇ Test problemWithoutRows(_:) started.
+◇ Test aPointThatIsNotAnOptimumCarriesItsViolationToo(_:) started.
+◇ Test infeasibilityFoundByPresolveStillCarriesARay(_:) started.
+◇ Test aModelPresolveSolvesCarriesItsViolation(_:) started.
+◇ Test theSwitchDefaultsToTheRowAndLeavesTheOtherAnswersAlone(_:) started.
+◇ Test boundsRangesAndFreeColumns(_:) started.
+◇ Test anHonestKernelLeadsToTheSameOptimum(_:) started.
+◇ Test primalPointWarmStart(_:) started.
+◇ Test theDefaultsAreConsistentAsTheyAre() started.
+◇ Test lowerFeasibilityTolerancesPullTheOthersDown() started.
+◇ Test simplexAnswersCarryTheirViolation(_:) started.
+◇ Test thePolicyGatesTheKernel() started.
+◇ Test unboundedProblemCarriesAPrimalRay(_:) started.
+◇ Test aSingularWarmBasisIsRepaired() started.
+◇ Test basisWarmStartAfterEditingCosts(_:) started.
+◇ Test aBasisThatDoesNotFitIsIgnoredWithAWarning() started.
+◇ Test theSignRuleIsTheEngines() started.
+◇ Test parallelPricingGivesTheSameAnswer(_:) started.
+◇ Test triangularCrashStillSolves(_:) started.
+◇ Test incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test triangularCrashCutsPhase1OnAStructuredModel() started.
+◇ Test engineLevelAnalysisHasNoObjective() started.
+◇ Test basisWarmStartAfterEditingRightHandSides(_:) started.
+◇ Test unboundedResultHasNoObjective(_:) started.
+◇ Test aLyingKernelIsDisabledAndTheSolveIsStillRight() started.
+◇ Test seed1356IsTheProblemOfTheFinding() started.
+◇ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) started.
+◇ Test aPivotTheEngineTakesGivesTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .primal to constructedOptima(_:) started.
+◇ Test control_minimizationTwin(_:) started.
+◇ Test case passing 1 argument method → .dual to constructedOptima(_:) started.
+◇ Test maximizationReportsItsOwnSense(_:) started.
+◇ Test case passing 1 argument presolve → false to aSolveStoppedInItsSecondRunIsHeardOnce(presolve:) started.
+◇ Test case passing 1 argument presolve → true to aSolveStoppedInItsSecondRunIsHeardOnce(presolve:) started.
+◇ Test case passing 1 argument method → .dual to optimalHoldsOnTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .primal to optimalHoldsOnTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .dual to aSolveWithoutASecondRunKeepsTheCountersOfItsOnlyRun(_:) started.
+━ Test theRecordListsTheWarningsInTheOrderTheyWereMade() recorded a known issue at UnscaledResolveTests.swift:1732:13: Expectation failed: record.warnings == made
+↳ ["the solve went on without scaling", "a warning of the scaled run", "a warning of the second run", "the table\'s warning"]
+↳ the record lists the solve's own warnings before the first run's, not in the order made
+↳ record.warnings == made → false
+↳   record.warnings → ["the solve went on without scaling", "a warning of the scaled run", "a warning of the second run", "the table\'s warning"]
+↳   made → ["a warning of the scaled run", "the solve went on without scaling", "a warning of the second run", "the table\'s warning"]
+◇ Test case passing 1 argument method → .primal to aSolveWithoutASecondRunKeepsTheCountersOfItsOnlyRun(_:) started.
+◇ Test case passing 2 arguments line → clean optimal, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → clean optimal, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → optimal with a violation beyond the limit, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 2 arguments line → optimal with a violation beyond the limit, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → optimal with a violation within the limit, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → optimal with a violation within the limit, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → iteration limit, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → iteration limit, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → cancelled, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → cancelled, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → deadline, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 1 argument method → .dual to countersAndWarningsSurviveTheChoice(_:) started.
+◇ Test case passing 2 arguments line → deadline, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → cutoff, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 1 argument method → .primal to countersAndWarningsSurviveTheChoice(_:) started.
+◇ Test case passing 2 arguments line → cutoff, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → numerical failure, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 1 argument method → .dual to thePhaseOneCountIsTheSumOfBothRuns(_:) started.
+◇ Test case passing 2 arguments line → numerical failure, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 1 argument method → .primal to thePhaseOneCountIsTheSumOfBothRuns(_:) started.
+◇ Test case passing 2 arguments line → certified infeasible, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test primalReachesThePublishedOptimum(_:) started.
+◇ Test primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 2 arguments line → certified infeasible, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 2 arguments line → certified unbounded, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → certified unbounded, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → uncertified infeasible, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 1 argument method → .primal to withoutPresolveTheSameBasesComeBack(_:) started.
+◇ Test case passing 2 arguments line → uncertified infeasible, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 1 argument method → .dual to withoutPresolveTheSameBasesComeBack(_:) started.
+◇ Test case passing 1 argument method → .primal to aRunWithACutoffAndALimitChecksItsClaimToo(_:) started.
+◇ Test case passing 1 argument method → .dual to aRunWithACutoffAndALimitChecksItsClaimToo(_:) started.
+◇ Test case passing 2 arguments line → uncertified unbounded, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → uncertified unbounded, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 1 argument method → .primal to aClaimIsCheckedOnWhatPresolveLeft(_:) started.
+◇ Test case passing 1 argument method → .dual to aClaimIsCheckedOnWhatPresolveLeft(_:) started.
+◇ Test case passing 1 argument method → .dual to aRowTheScaledTolerancesResolveIsSolvedOnce(_:) started.
+◇ Test case passing 1 argument method → .primal to theBasisOfAPresolvedOptimumIsOptimal(_:) started.
+◇ Test case passing 1 argument method → .primal to aRowTheScaledTolerancesResolveIsSolvedOnce(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) started.
+◇ Test case passing 1 argument method → .dual to theBasisOfAPresolvedOptimumIsOptimal(_:) started.
+◇ Test case passing 1 argument method → .dual to findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) started.
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ dual, alone: ray [1.0], excess Optional(0.0)
+↳ STB-01 finding F1 (thin_empty_column_is_refused): presolve's own ray, an exact one, fails the rule of §4.1
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ primal, alone: ray [1.0], excess Optional(0.0)
+↳ STB-01 finding F1 (thin_empty_column_is_refused): presolve's own ray, an exact one, fails the rule of §4.1
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:1605:9: Expectation failed: one == other
+↳ dual, alone: .unbounded with presolve, .optimal without
+↳ STB-01 finding F1 at presolve: a fall below the dual tolerance is unbounded to presolve and optimal to the engine
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:1605:9: Expectation failed: one == other
+↳ primal, alone: .unbounded with presolve, .optimal without
+↳ STB-01 finding F1 at presolve: a fall below the dual tolerance is unbounded to presolve and optimal to the engine
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ dual, beside a feasible rest: ray [0.0, 0.0, 1.0], excess Optional(0.0)
+↳ STB-01 finding F1 (thin_empty_column_is_refused): presolve's own ray, an exact one, fails the rule of §4.1
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ primal, beside a feasible rest: ray [0.0, 0.0, 1.0], excess Optional(0.0)
+↳ STB-01 finding F1 (thin_empty_column_is_refused): presolve's own ray, an exact one, fails the rule of §4.1
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:1605:9: Expectation failed: one == other
+↳ dual, beside a feasible rest: .unbounded with presolve, .optimal without
+↳ STB-01 finding F1 at presolve: a fall below the dual tolerance is unbounded to presolve and optimal to the engine
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+◇ Test case passing 1 argument method → .primal to findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) started.
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:1605:9: Expectation failed: one == other
+↳ primal, beside a feasible rest: .unbounded with presolve, .optimal without
+↳ STB-01 finding F1 at presolve: a fall below the dual tolerance is unbounded to presolve and optimal to the engine
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+◇ Test case passing 1 argument method → .dual to findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) started.
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:455:9: Expectation failed: !verified
+↳ primal
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ !verified → <not evaluated>
+↳   verified → <not evaluated>
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, presolve true
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ status != .unbounded → false
+↳   status → .unbounded
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:455:9: Expectation failed: !verified
+↳ dual
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ !verified → <not evaluated>
+↳   verified → <not evaluated>
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, presolve true
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ status != .unbounded → false
+↳   status → .unbounded
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, presolve false
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ status != .unbounded → false
+↳   status → .unbounded
+◇ Test case passing 1 argument method → .primal to aTrueRayIsVerified(_:) started.
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, presolve false
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ status != .unbounded → false
+↳   status → .unbounded
+◇ Test case passing 1 argument method → .dual to aTrueRayIsVerified(_:) started.
+◇ Test case passing 1 argument method → .primal to anUnboundedThatFollowsASecondOpinionIsCheckedToo(_:) started.
+◇ Test case passing 1 argument method → .dual to anUnboundedThatFollowsASecondOpinionIsCheckedToo(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) started.
+━ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ primal, no scaling, presolve: ray [1.0, -5e-13], excess Optional(4.9999999999999996e-05)
+↳ STB-01 finding F5 (m7h_instance_below_the_floor): the public ray is not checked on the problem as given
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 4.9999999999999996e-05
+↳     some → 4.9999999999999996e-05
+◇ Test case passing 1 argument method → .dual to findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) started.
+━ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ dual, no scaling, presolve: ray [1.0, -5e-13], excess Optional(4.9999999999999996e-05)
+↳ STB-01 finding F5 (m7h_instance_below_the_floor): the public ray is not checked on the problem as given
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 4.9999999999999996e-05
+↳     some → 4.9999999999999996e-05
+◇ Test case passing 1 argument method → .primal to aTrueClaimOfTheSecondEngineStands(_:) started.
+◇ Test case passing 1 argument method → .dual to aTrueClaimOfTheSecondEngineStands(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF1TheEnginesTrueRaysAreRefused(_:) started.
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+◇ Test case passing 1 argument method → .dual to findingF1TheEnginesTrueRaysAreRefused(_:) started.
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+◇ Test case passing 1 argument method → .primal to theEnginesOfAWholeSolveCheckOnThePresolvedProblem(_:) started.
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-3, ratio 1e5, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-3, ratio 1e5, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-3, ratio 1e5, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-3, ratio 1e5, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 0.05, ratio 1e6, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .dual to theEnginesOfAWholeSolveCheckOnThePresolvedProblem(_:) started.
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 0.05, ratio 1e6, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 0.05, ratio 1e6, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 0.05, ratio 1e6, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .primal to findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3, as an inequality
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-3, ratio 1e5, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-3, ratio 1e5, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-3, ratio 1e5
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-3, ratio 1e5, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-3, ratio 1e5, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-3, ratio 1e5: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 0.05, ratio 1e6, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 0.05, ratio 1e6, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 0.05, ratio 1e6
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 0.05, ratio 1e6: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .dual to findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 0.05, ratio 1e6, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 0.05, ratio 1e6, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+◇ Test case passing 1 argument method → .primal to aProblemThatArrivesScaledIsCheckedInTheEnginesSpace(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .dual to aProblemThatArrivesScaledIsCheckedInTheEnginesSpace(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3, as an inequality
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .primal to aNodesBoundsArePartOfTheProblem(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-3, ratio 1e5
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+◇ Test case passing 1 argument method → .dual to aNodesBoundsArePartOfTheProblem(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-3, ratio 1e5: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 0.05, ratio 1e6
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+◇ Test case passing 1 argument method → .primal to aSecondPassThatIsStoppedLeavesTheTolerancesAsTheyWere(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 0.05, ratio 1e6: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .primal to withAPerturbationTheFamilysAnswersKeepTheirPoint(_:) started.
+◇ Test case passing 1 argument method → .primal to withoutTheProblemBeforeScalingTheRayIsTakenIntoTheEnginesSpace(_:) started.
+◇ Test case passing 1 argument method → .dual to withAPerturbationTheFamilysAnswersKeepTheirPoint(_:) started.
+◇ Test case passing 1 argument method → .dual to withoutTheProblemBeforeScalingTheRayIsTakenIntoTheEnginesSpace(_:) started.
+◇ Test case passing 1 argument method → .dual to aSecondPassThatIsStoppedLeavesTheTolerancesAsTheyWere(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) started.
+◇ Test case passing 1 argument method → .dual to findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) started.
+━ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, perturbation always, presolve true
+↳ STB-01 finding F4 (m10a_no_feasible_point): a claim made on perturbed bounds is verified without its point
+↳ status != .unbounded → false
+↳   status → .unbounded
+━ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, perturbation always, presolve false
+↳ STB-01 finding F4 (m10a_no_feasible_point): a claim made on perturbed bounds is verified without its point
+↳ status != .unbounded → false
+↳   status → .unbounded
+◇ Test case passing 1 argument method → .primal to publicUnboundedAnswersCarryACheckedRay(_:) started.
+━ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, perturbation always, presolve true
+↳ STB-01 finding F4 (m10a_no_feasible_point): a claim made on perturbed bounds is verified without its point
+↳ status != .unbounded → false
+↳   status → .unbounded
+━ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, perturbation always, presolve false
+↳ STB-01 finding F4 (m10a_no_feasible_point): a claim made on perturbed bounds is verified without its point
+↳ status != .unbounded → false
+↳   status → .unbounded
+◇ Test case passing 1 argument method → .dual to publicUnboundedAnswersCarryACheckedRay(_:) started.
+◇ Test case passing 1 argument method → .primal to aClaimMadeOnPerturbedBoundsIsRepeatedToo(_:) started.
+◇ Test case passing 1 argument method → .dual to aClaimMadeOnPerturbedBoundsIsRepeatedToo(_:) started.
+◇ Test case passing 1 argument method → .primal to anUnverifiedRayIsRetriedOnce(_:) started.
+◇ Test case passing 1 argument method → .dual to anUnverifiedRayIsRetriedOnce(_:) started.
+◇ Test case passing 1 argument method → .primal to aWithdrawnClaimLeavesPresolvesOwnProof(_:) started.
+◇ Test case passing 1 argument method → .dual to aWithdrawnClaimLeavesPresolvesOwnProof(_:) started.
+◇ Test theCheckMeasuresRowsBoundsAndReducedCostsFromTheIterates() started.
+◇ Test case passing 1 argument method → .primal to afterARetryTheEngineIsAsItWas(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) started.
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, no scaling, presolve true
+↳ STB-01 findings F2 and F3 at the engine (m7b_passes_reduced): a direction that crosses a bound within the tolerance is verified
+↳ status != .unbounded → false
+↳   status → .unbounded
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, no scaling, presolve false
+↳ STB-01 findings F2 and F3 at the engine (m7b_passes_reduced): a direction that crosses a bound within the tolerance is verified
+↳ status != .unbounded → false
+↳   status → .unbounded
+◇ Test case passing 1 argument method → .dual to findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) started.
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, no scaling, presolve true
+↳ STB-01 findings F2 and F3 at the engine (m7b_passes_reduced): a direction that crosses a bound within the tolerance is verified
+↳ status != .unbounded → false
+↳   status → .unbounded
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, no scaling, presolve false
+↳ STB-01 findings F2 and F3 at the engine (m7b_passes_reduced): a direction that crosses a bound within the tolerance is verified
+↳ status != .unbounded → false
+↳   status → .unbounded
+◇ Test case passing 1 argument method → .dual to afterARetryTheEngineIsAsItWas(_:) started.
+◇ Test case passing 1 argument method → .primal to aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .dual to aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .dual to aFailureOfTheEngineCarriesNoBound(_:) started.
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ certificate refused, dual: .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established") with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+◇ Test case passing 1 argument method → .primal to aFailureOfTheEngineCarriesNoBound(_:) started.
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ certificate refused, primal: .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established") with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+◇ Test case passing 1 argument method → .primal to aProblemWithCrossedBoundsIsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .dual to aProblemWithCrossedBoundsIsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .dual to theTimeLimitOfASolveHoldsForItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .primal to control_consistentBoundsAreUntouched(_:) started.
+◇ Test case passing 1 argument method → .primal to theTimeLimitOfASolveHoldsForItsSecondRun(_:) started.
+━ Test findingTheTestsOfTheSecondRunBreakTwoRulesOfTheLint() recorded a known issue at LintFindingTests.swift:30:9: Expectation failed: locks.isEmpty
+↳ a lock on lines [1633] (rule C6)
+↳ Scripts/lint.sh exits 1: the class Heard of UnscaledResolveTests.swift holds a lock (rule C6) and declares unchecked sendability without its invariant (rule C3)
+↳ locks.isEmpty → false
+↳   locks → [1633]
+↳   isEmpty → false
+━ Test findingTheTestsOfTheSecondRunBreakTwoRulesOfTheLint() recorded a known issue at LintFindingTests.swift:33:9: Expectation failed: bare.isEmpty
+↳ unchecked sendability without its invariant on lines [1632] (rule C3)
+↳ Scripts/lint.sh exits 1: the class Heard of UnscaledResolveTests.swift holds a lock (rule C6) and declares unchecked sendability without its invariant (rule C3)
+↳ bare.isEmpty → false
+↳   bare → [1632]
+↳   isEmpty → false
+◇ Test case passing 1 argument method → .dual to control_consistentBoundsAreUntouched(_:) started.
+◇ Test case passing 1 argument method → .dual to onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) started.
+◇ Test case passing 1 argument method → .primal to onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) started.
+◇ Test case passing 1 argument method → .primal to theRayOfAnOrdinaryModelHolds(_:) started.
+◇ Test case passing 1 argument method → .dual to theRayOfAnOrdinaryModelHolds(_:) started.
+◇ Test case passing 1 argument method → .dual to anInfeasibleOutcomeCarriesNoBound(_:) started.
+◇ Test case passing 1 argument method → .primal to anInfeasibleOutcomeCarriesNoBound(_:) started.
+◇ Test case passing 1 argument method → .dual to aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) started.
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ the engine, primal: .infeasible with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ the engine, dual: .infeasible with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ unbounded inside the drop limit, dual: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 0.0
+↳     some → 0.0
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:282:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .dual: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 0.0
+↳     some → 0.0
+◇ Test case passing 1 argument method → .primal to aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) started.
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:235:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .primal: .infeasible with the bound 1.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 1.0
+↳     some → 1.0
+◇ Test case passing 2 arguments method → .dual, c1 → 5e-07 to aHealthySecondRunIsTakenWithoutAWord(_:c1:) started.
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:235:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .dual: .infeasible with the bound 1.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 1.0
+↳     some → 1.0
+◇ Test case passing 2 arguments method → .dual, c1 → 1.0 to aHealthySecondRunIsTakenWithoutAWord(_:c1:) started.
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ unbounded inside the drop limit, primal: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 0.0
+↳     some → 0.0
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:282:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .primal: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 0.0
+↳     some → 0.0
+◇ Test case passing 1 argument method → .dual to theWarningsOfTheFirstRunComeFirst(_:) started.
+◇ Test case passing 1 argument method → .primal to theWarningsOfTheFirstRunComeFirst(_:) started.
+◇ Test case passing 2 arguments method → .primal, c1 → 5e-07 to aHealthySecondRunIsTakenWithoutAWord(_:c1:) started.
+◇ Test case passing 2 arguments method → .primal, c1 → 1.0 to aHealthySecondRunIsTakenWithoutAWord(_:c1:) started.
+◇ Test case passing 1 argument method → .dual to theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .primal to theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to theSecondRunStopsWithTheSolve(_:) started.
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:265:9: Expectation failed: bound <= optimum + 1e-7 * (1 + abs(optimum))
+↳ .dual: the analysis reports the bound -10.0, the optimum is -510.0
+↳ bound <= optimum + 1e-7 * (1 + abs(optimum)) → false
+↳   bound → -10.0
+↳   optimum + 1e-7 * (1 + abs(optimum)) → -509.9999489
+◇ Test case passing 1 argument method → .primal to theSecondRunStopsWithTheSolve(_:) started.
+◇ Test case passing 1 argument method → .dual to aCertifiedClaimOfTheSecondRunIsReturned(_:) started.
+◇ Test case passing 2 arguments method → .dual, c1 → 5e-07 to whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) started.
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:265:9: Expectation failed: bound <= optimum + 1e-7 * (1 + abs(optimum))
+↳ .primal: the analysis reports the bound -10.0, the optimum is -510.0
+↳ bound <= optimum + 1e-7 * (1 + abs(optimum)) → false
+↳   bound → -10.0
+↳   optimum + 1e-7 * (1 + abs(optimum)) → -509.9999489
+◇ Test case passing 1 argument method → .primal to aCertifiedClaimOfTheSecondRunIsReturned(_:) started.
+◇ Test case passing 1 argument method → .dual to aFailedSecondRunKeepsANearFirstAnswer(_:) started.
+◇ Test case passing 2 arguments method → .dual, c1 → 1.0 to whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) started.
+◇ Test case passing 1 argument method → .primal to aFailedSecondRunKeepsANearFirstAnswer(_:) started.
+◇ Test case passing 2 arguments method → .primal, c1 → 5e-07 to whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) started.
+◇ Test case passing 1 argument method → .dual to aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) started.
+◇ Test case passing 2 arguments method → .primal, c1 → 1.0 to whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) started.
+◇ Test case passing 1 argument method → .primal to aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) started.
+◇ Test case passing 1 argument method → .dual to theAnswerKeptCarriesACheckedBound(_:) started.
+◇ Test case passing 1 argument method → .primal to theAnswerKeptCarriesACheckedBound(_:) started.
+◇ Test case passing 1 argument method → .dual to theListenerOfASolveHearsItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .dual to theLimitIsInTheTolerancesOfTheStrategy(_:) started.
+◇ Test case passing 1 argument method → .primal to theListenerOfASolveHearsItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .primal to theLimitIsInTheTolerancesOfTheStrategy(_:) started.
+◇ Test case passing 1 argument method → .dual to theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test case passing 1 argument method → .primal to theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test case passing 1 argument method → .dual to theSecondEngineReportsToTheSinkOfTheSolve(_:) started.
+◇ Test case passing 1 argument method → .dual to theSecondRunIsStillReached(_:) started.
+◇ Test case passing 1 argument method → .primal to theSecondEngineReportsToTheSinkOfTheSolve(_:) started.
+◇ Test case passing 1 argument method → .primal to theSecondRunIsStillReached(_:) started.
+◇ Test case passing 1 argument method → .dual to whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+◇ Test case passing 1 argument method → .primal to whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+◇ Test case passing 1 argument method → .primal to bealeCyclingExampleTerminates(_:) started.
+◇ Test case passing 1 argument method → .dual to bealeCyclingExampleTerminates(_:) started.
+◇ Test case passing 1 argument method → .primal to degenerateInstanceTerminates(_:) started.
+◇ Test case passing 1 argument method → .dual to degenerateInstanceTerminates(_:) started.
+◇ Test case passing 1 argument method → .primal to aScaledCopyHasTheSameOptimum(_:) started.
+◇ Test case passing 1 argument method → .primal to iterationLimitIsAResult(_:) started.
+◇ Test case passing 1 argument method → .dual to aScaledCopyHasTheSameOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to iterationLimitIsAResult(_:) started.
+◇ Test case passing 1 argument method → .primal to findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) started.
+━ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) recorded a known issue with 1 argument method → .primal at ScaledInputTests.swift:69:9: Expectation failed: arrived.rayCheck(ray) == nil
+↳ presolve off: ray [0.03125, 32.0], excess Optional(0.9990234375)
+↳ Simplex.solve on a scaled input, presolve off: the ray is of the space before the first scaling
+↳ arrived.rayCheck(ray) == nil → false
+↳   arrived.rayCheck(ray) → 0.9990234375
+↳     some → 0.9990234375
+◇ Test case passing 1 argument method → .dual to findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) started.
+━ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) recorded a known issue with 1 argument method → .dual at ScaledInputTests.swift:69:9: Expectation failed: arrived.rayCheck(ray) == nil
+↳ presolve off: ray [0.03125, 32.0], excess Optional(0.9990234375)
+↳ Simplex.solve on a scaled input, presolve off: the ray is of the space before the first scaling
+↳ arrived.rayCheck(ray) == nil → false
+↳   arrived.rayCheck(ray) → 0.9990234375
+↳     some → 0.9990234375
+◇ Test case passing 1 argument method → .primal to kleeMintyTerminates(_:) started.
+◇ Test case passing 1 argument method → .dual to kleeMintyTerminates(_:) started.
+◇ Test case passing 1 argument method → .primal to aFeasibleProblemNeverLeavesTheEngineAsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .primal to aProvenInfeasibilityKeepsItsRay(_:) started.
+◇ Test case passing 1 argument method → .dual to aFeasibleProblemNeverLeavesTheEngineAsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .dual to aProvenInfeasibilityKeepsItsRay(_:) started.
+◇ Test case passing 1 argument method → .primal to withoutThePassTheVertexIsOnlyOptimalWithinTheTolerances(_:) started.
+◇ Test case passing 1 argument method → .primal to findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) started.
+━ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) recorded a known issue with 1 argument method → .primal at ScaledInputTests.swift:24:9: Expectation failed: abs((value ?? .nan) - 36) < 1e-9
+↳ scaled, presolve off: objective Optional(192.9375)
+↳ Simplex.solve on a scaled input, presolve off: the point and the objective are of two spaces
+↳ abs((value ?? .nan) - 36) < 1e-9 → false
+↳   abs((value ?? .nan) - 36) → 156.9375
+↳   1e-9 → 1e-09
+◇ Test case passing 1 argument method → .dual to withoutThePassTheVertexIsOnlyOptimalWithinTheTolerances(_:) started.
+◇ Test case passing 1 argument method → .dual to findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to aPassThatCannotFinishLeavesTheAnswerAsItWas(_:) started.
+◇ Test case passing 1 argument method → .dual to aPassThatCannotFinishLeavesTheAnswerAsItWas(_:) started.
+━ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) recorded a known issue with 1 argument method → .dual at ScaledInputTests.swift:24:9: Expectation failed: abs((value ?? .nan) - 36) < 1e-9
+↳ scaled, presolve off: objective Optional(192.9375)
+↳ Simplex.solve on a scaled input, presolve off: the point and the objective are of two spaces
+↳ abs((value ?? .nan) - 36) < 1e-9 → false
+↳   abs((value ?? .nan) - 36) → 156.9375
+↳   1e-9 → 1e-09
+◇ Test case passing 1 argument method → .primal to anUnprovenInfeasibilityIsNotReported(_:) started.
+◇ Test case passing 1 argument method → .dual to anUnprovenInfeasibilityIsNotReported(_:) started.
+◇ Test case passing 1 argument naming → false to aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) started.
+◇ Test case passing 1 argument naming → true to aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) started.
+◇ Test case passing 1 argument method → .primal to aRowNothingCanRepairStillProvesInfeasibility(_:) started.
+◇ Test case passing 1 argument method → .dual to aRowNothingCanRepairStillProvesInfeasibility(_:) started.
+◇ Test case passing 1 argument perturbation → .onStall to aStoppedDualRunReportsACheckedBound(_:) started.
+◇ Test case passing 1 argument method → .primal to aStopInsideThePassKeepsTheAnswerAndRefactorsNothing(_:) started.
+◇ Test case passing 1 argument perturbation → .always to aStoppedDualRunReportsACheckedBound(_:) started.
+◇ Test case passing 1 argument method → .dual to aStopInsideThePassKeepsTheAnswerAndRefactorsNothing(_:) started.
+◇ Test case passing 1 argument method → .primal to aRowThatOnlyASmallEntryCanRepairIsNotAProofOfInfeasibility(_:) started.
+◇ Test case passing 1 argument method → .primal to aSolveWhoseLimitHasPassedBuildsNoEngine(_:) started.
+◇ Test case passing 1 argument method → .dual to aRowThatOnlyASmallEntryCanRepairIsNotAProofOfInfeasibility(_:) started.
+◇ Test case passing 1 argument method → .dual to aSolveWhoseLimitHasPassedBuildsNoEngine(_:) started.
+◇ Test case passing 1 argument method → .dual to anUnboundedOutcomeCarriesNoBound(_:) started.
+◇ Test case passing 1 argument method → .primal to anUnboundedOutcomeCarriesNoBound(_:) started.
+◇ Test case passing 1 argument index → 0 to theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test case passing 1 argument index → 1 to theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test case passing 1 argument method → .dual to anOptimalRunsBoundIsItsObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to anOptimalRunsBoundIsItsObjective(_:) started.
+◇ Test case passing 1 argument stop → false to aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) started.
+◇ Test case passing 1 argument naming → false to aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+◇ Test case passing 1 argument stop → true to aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) started.
+◇ Test case passing 1 argument method → .primal to infeasibleProblemCarriesADualRay(_:) started.
+◇ Test case passing 1 argument method → .dual to infeasibleProblemCarriesADualRay(_:) started.
+◇ Test case passing 1 argument method → .primal to emptyColumnWithImprovingCostIsUnbounded(_:) started.
+◇ Test case passing 1 argument naming → true to aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+◇ Test case passing 1 argument method → .dual to emptyColumnWithImprovingCostIsUnbounded(_:) started.
+◇ Test case passing 1 argument method → .primal to onRequestAnInfeasibleAnswerCarriesTheViolationOfItsPoint(_:) started.
+◇ Test case passing 1 argument method → .dual to onRequestAnInfeasibleAnswerCarriesTheViolationOfItsPoint(_:) started.
+◇ Test case passing 1 argument method → .primal to demonstration_anInfeasibleAnswerReturnsAPointAndNoViolation(_:) started.
+◇ Test case passing 1 argument method → .dual to demonstration_anInfeasibleAnswerReturnsAPointAndNoViolation(_:) started.
+◇ Test case passing 1 argument method → .primal to textbookProblem(_:) started.
+◇ Test case passing 1 argument method → .dual to textbookProblem(_:) started.
+◇ Test case passing 1 argument method → .primal to infeasibilityFoundByPresolveStillCarriesARay(_:) started.
+◇ Test case passing 1 argument method → .dual to infeasibilityFoundByPresolveStillCarriesARay(_:) started.
+◇ Test case passing 1 argument method → .primal to aModelPresolveSolvesCarriesItsViolation(_:) started.
+◇ Test case passing 1 argument method → .primal to aPointThatIsNotAnOptimumCarriesItsViolationToo(_:) started.
+◇ Test case passing 1 argument method → .dual to aModelPresolveSolvesCarriesItsViolation(_:) started.
+◇ Test case passing 1 argument method → .primal to problemWithoutRows(_:) started.
+◇ Test case passing 1 argument method → .primal to theSwitchDefaultsToTheRowAndLeavesTheOtherAnswersAlone(_:) started.
+◇ Test case passing 1 argument method → .dual to aPointThatIsNotAnOptimumCarriesItsViolationToo(_:) started.
+◇ Test case passing 1 argument method → .dual to theSwitchDefaultsToTheRowAndLeavesTheOtherAnswersAlone(_:) started.
+◇ Test case passing 1 argument method → .dual to problemWithoutRows(_:) started.
+◇ Test case passing 1 argument name → "share2b" to anHonestKernelLeadsToTheSameOptimum(_:) started.
+◇ Test case passing 1 argument name → "israel" to anHonestKernelLeadsToTheSameOptimum(_:) started.
+◇ Test case passing 1 argument name → "share2b" to primalPointWarmStart(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to anHonestKernelLeadsToTheSameOptimum(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to primalPointWarmStart(_:) started.
+◇ Test case passing 1 argument name → "israel" to primalPointWarmStart(_:) started.
+◇ Test case passing 1 argument method → .primal to boundsRangesAndFreeColumns(_:) started.
+◇ Test case passing 1 argument method → .dual to boundsRangesAndFreeColumns(_:) started.
+◇ Test case passing 1 argument name → "beaconfd" to primalPointWarmStart(_:) started.
+◇ Test case passing 1 argument method → .primal to simplexAnswersCarryTheirViolation(_:) started.
+◇ Test case passing 1 argument method → .dual to simplexAnswersCarryTheirViolation(_:) started.
+◇ Test case passing 1 argument method → .primal to unboundedProblemCarriesAPrimalRay(_:) started.
+◇ Test case passing 1 argument method → .dual to unboundedProblemCarriesAPrimalRay(_:) started.
+◇ Test case passing 1 argument name → "share2b" to basisWarmStartAfterEditingCosts(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to basisWarmStartAfterEditingCosts(_:) started.
+◇ Test case passing 1 argument method → .primal to parallelPricingGivesTheSameAnswer(_:) started.
+◇ Test case passing 1 argument name → "israel" to basisWarmStartAfterEditingCosts(_:) started.
+◇ Test case passing 1 argument name → "sc105" to triangularCrashStillSolves(_:) started.
+◇ Test case passing 1 argument method → .dual to parallelPricingGivesTheSameAnswer(_:) started.
+◇ Test case passing 2 arguments name → "share2b", method → .primal to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 1 argument name → "beaconfd" to basisWarmStartAfterEditingCosts(_:) started.
+◇ Test case passing 1 argument method → .primal to control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to triangularCrashStillSolves(_:) started.
+◇ Test case passing 1 argument method → .dual to unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test case passing 2 arguments name → "share2b", method → .dual to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 1 argument method → .dual to control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test case passing 1 argument name → "stocfor1" to triangularCrashStillSolves(_:) started.
+◇ Test case passing 2 arguments name → "scagr7", method → .primal to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 1 argument name → "share2b" to triangularCrashStillSolves(_:) started.
+◇ Test case passing 2 arguments name → "scagr7", method → .dual to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 2 arguments name → "israel", method → .primal to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 1 argument name → "afiro" to triangularCrashStillSolves(_:) started.
+◇ Test case passing 2 arguments name → "israel", method → .dual to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 1 argument method → .primal to unboundedResultHasNoObjective(_:) started.
+◇ Test case passing 1 argument method → .dual to unboundedResultHasNoObjective(_:) started.
+◇ Test case passing 2 arguments name → "beaconfd", method → .primal to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test case passing 1 argument name → "share2b" to basisWarmStartAfterEditingRightHandSides(_:) started.
+◇ Test case passing 2 arguments name → "beaconfd", method → .dual to incrementalWarmStartAfterABoundChange(_:_:) started.
+◇ Test theLimitRefusesAnAnswerCloseToTheOptimum(_:) started.
+◇ Test theLimitKeepsAnAnswerFarFromTheOptimum(_:) started.
+◇ Test aFailedSecondRunKeepsANearMissAndNotAFarOne(_:) started.
+◇ Test aHealthySecondRunIsTaken(_:) started.
+◇ Test case passing 1 argument name → "scagr7" to basisWarmStartAfterEditingRightHandSides(_:) started.
+◇ Test case passing 1 argument method → .primal to findingAColumnThatMayNotEnterIsReadAsOptimality(_:) started.
+━ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded a known issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 5e-12, presolve true: objective 0.0, the optimum is -200000000000.0
+↳ a column whose only pivot is below 1e-11 is set aside, and the primal loop answers optimal
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+━ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded a known issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 5e-12, presolve false: objective 0.0, the optimum is -200000000000.0
+↳ a column whose only pivot is below 1e-11 is set aside, and the primal loop answers optimal
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+━ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded a known issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 2e-12, presolve true: objective 0.0, the optimum is -500000000000.0
+↳ a column whose only pivot is below 1e-11 is set aside, and the primal loop answers optimal
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+━ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded a known issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 2e-12, presolve false: objective 0.0, the optimum is -500000000000.0
+↳ a column whose only pivot is below 1e-11 is set aside, and the primal loop answers optimal
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+◇ Test case passing 1 argument method → .dual to findingAColumnThatMayNotEnterIsReadAsOptimality(_:) started.
+◇ Test case passing 1 argument name → "israel" to basisWarmStartAfterEditingRightHandSides(_:) started.
+━ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded a known issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 5e-12, presolve true: objective 0.0, the optimum is -200000000000.0
+↳ a column whose only pivot is below 1e-11 is set aside, and the primal loop answers optimal
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+━ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded a known issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 5e-12, presolve false: objective 0.0, the optimum is -200000000000.0
+↳ a column whose only pivot is below 1e-11 is set aside, and the primal loop answers optimal
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+━ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded a known issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 2e-12, presolve true: objective 0.0, the optimum is -500000000000.0
+↳ a column whose only pivot is below 1e-11 is set aside, and the primal loop answers optimal
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+━ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded a known issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 2e-12, presolve false: objective 0.0, the optimum is -500000000000.0
+↳ a column whose only pivot is below 1e-11 is set aside, and the primal loop answers optimal
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+◇ Test case passing 1 argument name → "beaconfd" to basisWarmStartAfterEditingRightHandSides(_:) started.
+◇ Test case passing 1 argument method → .primal to aPivotTheEngineTakesGivesTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to aPivotTheEngineTakesGivesTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .primal to control_minimizationTwin(_:) started.
+◇ Test case passing 1 argument method → .dual to control_minimizationTwin(_:) started.
+◇ Test case passing 1 argument method → .primal to maximizationReportsItsOwnSense(_:) started.
+◇ Test case passing 1 argument method → .dual to maximizationReportsItsOwnSense(_:) started.
+✔ Test theViolationNamedIsTheOneOfTheAnswerReturned() passed after 0.448 seconds.
+✔ Test eachRowReadsOnlyWhatBelongsToIt() passed after 0.448 seconds.
+◇ Test timeLimitIsAResult(_:) started.
+◇ Test eventsAreOrderedAndFinishOnce(_:) started.
+◇ Test threeResidualFailuresEndTheSolve(_:) started.
+◇ Test engineHotPathKeepsTheFactorization() started.
+◇ Test iterationLimitOnTheEngineReturnsLimit() started.
+◇ Test cancellationIsAResultAndTheStrategyIsReusable(_:) started.
+✔ Test noAnswerBeyondTheLimitComesBackAsOptimal() passed after 0.448 seconds.
+✔ Test aSolveStoppedInItsSecondRunIsHeardOnce(presolve:) with 2 test cases passed after 0.448 seconds.
+✔ Test aSecondRunAfterAPresolveThatRemovedAColumn() passed after 0.448 seconds.
+━ Test theRecordListsTheWarningsInTheOrderTheyWereMade() passed after 0.448 seconds with 1 known issue.
+✔ Test aSolveWithoutASecondRunKeepsTheCountersOfItsOnlyRun(_:) with 2 test cases passed after 0.448 seconds.
+✔ Test theTableOfOutcomes(_:firstIsNear:) with 24 test cases passed after 0.448 seconds.
+✔ Test aBoundWithinTenAllowancesIsNear() passed after 0.448 seconds.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to dualWithoutPresolveOrScaling(_:) started.
+✔ Test optimalHoldsOnTheProblemAsGiven(_:) with 2 test cases passed after 0.482 seconds.
+✔ Test theInputsAreNotMixed() passed after 0.482 seconds.
+✔ Test countersAndWarningsSurviveTheChoice(_:) with 2 test cases passed after 0.482 seconds.
+✔ Test thePhaseOneCountIsTheSumOfBothRuns(_:) with 2 test cases passed after 0.482 seconds.
+✔ Test aCleanAnswerIsNearAndOneThatIsNoNumberIsNot() passed after 0.482 seconds.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to primalReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to primalWithoutPresolveOrScaling(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to dualReachesThePublishedOptimum(_:) started.
+✔ Test withoutPresolveTheSameBasesComeBack(_:) with 2 test cases passed after 0.598 seconds.
+✔ Test aRunWithACutoffAndALimitChecksItsClaimToo(_:) with 2 test cases passed after 0.598 seconds.
+✔ Test theLimitIsTenTimesTheTolerances() passed after 0.598 seconds.
+✔ Test makeEngineKeepsTheProblemBeforeScaling() passed after 0.598 seconds.
+✔ Test aClaimIsCheckedOnWhatPresolveLeft(_:) with 2 test cases passed after 0.598 seconds.
+✔ Test aReducedCostWithinTenAllowancesIsNear() passed after 0.598 seconds.
+✔ Test theBasisOfAPresolvedOptimumIsOptimal(_:) with 2 test cases passed after 0.598 seconds.
+✔ Test aRejectedCheckReadsNothing() passed after 0.598 seconds.
+✔ Test aRowTheScaledTolerancesResolveIsSolvedOnce(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test theLimitMovesWithTheTolerances() passed after 0.598 seconds.
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) with 2 test cases passed after 0.598 seconds with 8 known issues.
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) with 2 test cases passed after 0.598 seconds with 6 known issues.
+✔ Test presolveChangesSomeOfTheFamily() passed after 0.598 seconds.
+✔ Test theRuleDoesNotCarryOverFromWhatPresolveLeaves() passed after 0.598 seconds.
+✔ Test anOutcomeWithoutARayIsNotVerified() passed after 0.598 seconds.
+✔ Test theProblemAsGivenCarriesTheBoundsTheEngineHolds() passed after 0.598 seconds.
+✔ Test tolerancesRefinedCannotRaiseThePivotTolerance() passed after 0.598 seconds.
+✔ Test aProblemOfAnotherShapeVerifiesNothing() passed after 0.598 seconds.
+✔ Test onlyAnUnboundedOutcomeCarriesAPrimalRay() passed after 0.598 seconds.
+━ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) with 2 test cases passed after 0.598 seconds with 2 known issues.
+✔ Test theToleranceIsTheStrategysDualOne() passed after 0.598 seconds.
+✔ Test aTrueClaimOfTheSecondEngineStands(_:) with 2 test cases passed after 0.598 seconds.
+✔ Test aForcingRowCarriesNoRay() passed after 0.598 seconds.
+✔ Test theEnginesOfAWholeSolveCheckOnThePresolvedProblem(_:) with 2 test cases passed after 0.598 seconds.
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) with 2 test cases passed after 0.598 seconds with 32 known issues.
+✔ Test aShortRunIsNotPerturbed() passed after 0.598 seconds.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) with 2 test cases passed after 0.599 seconds with 16 known issues.
+✔ Test aPresolveThatRunsHandsOnAProblemWithoutFactors() passed after 0.599 seconds.
+✔ Test aProblemThatArrivesScaledIsCheckedInTheEnginesSpace(_:) with 2 test cases passed after 0.598 seconds.
+✔ Test aNodesBoundsArePartOfTheProblem(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test theHookRejectsTheNextChecksAndNoMore() passed after 0.599 seconds.
+✔ Test theTestsOwnMeasuresRefuseWhatIsNoNumber() passed after 0.598 seconds.
+✔ Test withoutTheProblemBeforeScalingTheRayIsTakenIntoTheEnginesSpace(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aSecondPassThatIsStoppedLeavesTheTolerancesAsTheyWere(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test anUnboundedThatFollowsASecondOpinionIsCheckedToo(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aCopyWithFactorsOfOneIsTheProblemItself() passed after 0.599 seconds.
+━ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) with 2 test cases passed after 0.599 seconds with 4 known issues.
+✔ Test theFamilyIsUnboundedByConstruction() passed after 0.599 seconds.
+✔ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) with 2 test cases passed after 0.599 seconds.
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) with 2 test cases passed after 0.599 seconds with 4 known issues.
+✔ Test anOutcomeThatDoesNotClaimUnboundedIsNotVerified() passed after 0.599 seconds.
+✔ Test aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test theClaimIsCheckedOnTheProblemAsGiven() passed after 0.599 seconds.
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) with 2 test cases failed after 0.599 seconds with 2 issues.
+↳ /// FINDING (to decide). The same problem with the engine's certificate refused on demand:
+↳ /// the engine reports a numerical failure, which claims nothing, and it now carries the
+↳ /// bound 1. `Simplex.secondRun` clears the bound of a failure it reports itself; the
+↳ /// engine's own does not.
+✔ Test aProblemWithCrossedBoundsIsInfeasible(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test theEngineOfAWholeSolveKeepsTheProblemBeforeScaling() passed after 0.599 seconds.
+✔ Test theEngineItselfReportsCrossedBounds() passed after 0.599 seconds.
+✔ Test control_consistentBoundsAreUntouched(_:) with 2 test cases passed after 0.599 seconds.
+━ Test findingTheTestsOfTheSecondRunBreakTwoRulesOfTheLint() passed after 0.599 seconds with 2 known issues.
+✔ Test theRayOfAnOrdinaryModelHolds(_:) with 2 test cases passed after 0.599 seconds.
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) with 2 test cases failed after 0.599 seconds with 4 issues.
+↳ /// FOUND by the second reader of STB-03.3 (`handoff/review-stb03-3/report-second-reader.md`),
+↳ /// its case as proposed: costs −1000 and 1000 − 1e-5 on x1 − x2 = 0 with x ≥ 0. Along
+↳ /// (1, 1) the objective falls by 1e-5 per unit: the problem is unbounded, and no number is
+↳ /// a bound of it. At y = −1000 the second reduced cost is −1e-5, beyond the engine's dual
+↳ /// tolerance and inside the drop limit of STB-03.2 (1e-7·1000): the checked bound drops it
+↳ /// and gives 0 (§13.17 item 13 (b), now reached through the engine). The run does not end
+↳ /// `.unbounded`: its ray is refused and it ends as a numerical failure, which this test
+↳ /// does not ask about. The outcome and the analysis carry the bound 0.
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) with 2 test cases failed after 0.599 seconds with 4 issues.
+↳ /// FINDING (to decide). x + y ≥ 1 with x, y ≤ 0.25 and costs 1, 1: the outcome of this
+↳ /// infeasible problem now carries the bound 1, and the public analysis reports it beside
+↳ /// the status `.infeasible`. The number is no false claim (a problem with no point has no
+↳ /// value below it), but it was `nil` before the step.
+✔ Test aHealthySecondRunIsTakenWithoutAWord(_:c1:) with 4 test cases passed after 0.599 seconds.
+✔ Test theWarningsOfTheFirstRunComeFirst(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aBoundChangeThatCrossesIsInfeasible() passed after 0.599 seconds.
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) with 2 test cases failed after 0.599 seconds with 2 issues.
+↳ /// REVIEW FINDING 2. The outcome's bound of a kept answer is checked since STB-03.3
+↳ /// (`theAnswerKeptCarriesACheckedBound`), but no caller sees it: the analysis of an optimal
+↳ /// answer reports its objective as its bound. On the model of that test the analysis says
+↳ /// that about −10 is a bound of an optimum of −510 (§13.17 item 12 (a), not repaired).
+✔ Test theSecondRunStopsWithTheSolve(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aCertifiedClaimOfTheSecondRunIsReturned(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) with 4 test cases passed after 0.599 seconds.
+✔ Test aFailedSecondRunKeepsANearFirstAnswer(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() passed after 0.599 seconds.
+✔ Test theAnswerKeptCarriesACheckedBound(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test anInfeasibleClaimWithoutARayIsProvedByACrossedBound() passed after 0.599 seconds.
+✔ Test theAnswersAreMeasuredAtTheTolerancesHandedIn() passed after 0.599 seconds.
+✔ Test anOptimalSecondAnswerIsMeasuredOnTheProblem() passed after 0.599 seconds.
+✔ Test theRayIsCheckedAtTheTolerancesOfTheStrategy() passed after 0.599 seconds.
+✔ Test aFirstAnswerThatViolatesNothingIsKept() passed after 0.599 seconds.
+✔ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() passed after 0.599 seconds.
+✔ Test theLimitIsInTheTolerancesOfTheStrategy(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test theListenerOfASolveHearsItsSecondRun(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aProblemThatCarriesFactorsIsNotMeasured() passed after 0.599 seconds.
+✔ Test theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test bothEnginesOfASolveHaveItsResources() passed after 0.599 seconds.
+✔ Test theSecondEngineReportsToTheSinkOfTheSolve(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test theSecondEngineHasTheResourcesOfTheContext() passed after 0.599 seconds.
+✔ Test theSecondRunIsStillReached(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test bealeCyclingExampleTerminates(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aScaledCopyHasTheSameOptimum(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test kleeMintyUnscaledIsNotInfeasible() passed after 0.599 seconds.
+━ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) with 2 test cases passed after 0.599 seconds with 2 known issues.
+✔ Test anOptimalAnswerHasNothingToReport() passed after 0.599 seconds.
+✔ Test aValueThatIsNotFiniteViolatesEverything() passed after 0.599 seconds.
+✔ Test theToleranceIsAbsoluteUpToOneAndRelativeBeyond() passed after 0.599 seconds.
+✔ Test aProvenInfeasibilityKeepsItsRay(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aFeasibleProblemNeverLeavesTheEngineAsInfeasible(_:) with 2 test cases passed after 0.599 seconds.
+━ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) with 2 test cases passed after 0.599 seconds with 2 known issues.
+✔ Test iterationLimitIsAResult(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test withoutThePassTheVertexIsOnlyOptimalWithinTheTolerances(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test anUnprovenInfeasibilityIsNotReported(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test theVertexOfTheFindingIsNotOptimalUnscaled() passed after 0.599 seconds.
+✔ Test aPassThatCannotFinishLeavesTheAnswerAsItWas(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test automaticPicksByRowCountOnly() passed after 0.599 seconds.
+✔ Test aRowNothingCanRepairStillProvesInfeasibility(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aStopInsideThePassKeepsTheAnswerAndRefactorsNothing(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test theConditionEstimateDoesNotNeedADenseBasis() passed after 0.599 seconds.
+✔ Test aRowThatOnlyASmallEntryCanRepairIsNotAProofOfInfeasibility(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aBasisTheFactorizationAcceptsIsLookedAtAsBefore() passed after 0.599 seconds.
+✔ Test runsWithAnIterationBudgetAreNotRefined() passed after 0.599 seconds.
+✔ Test integerColumnsAreRelaxedWithAWarning() passed after 0.599 seconds.
+✔ Test aRecomputedVertexOutsideTheTolerancesIsNotTheAnswer(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test infeasibleProblemCarriesADualRay(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test emptyColumnWithImprovingCostIsUnbounded(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aRunStoppedOnAFaceCarriesNoBoundOfTheFace() passed after 0.599 seconds.
+✔ Test anAnswerThatFailsTheCheckIsANumericalFailure() passed after 0.599 seconds.
+✔ Test onRequestAnInfeasibleAnswerCarriesTheViolationOfItsPoint(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aRecomputedVertexThePassCannotRefineIsStillMeasured() passed after 0.599 seconds.
+✔ Test anExplicitChoiceIgnoresTheRowCount() passed after 0.599 seconds.
+✔ Test demonstration_anInfeasibleAnswerReturnsAPointAndNoViolation(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test textbookProblem(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test infeasibilityFoundByPresolveStillCarriesARay(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aModelPresolveSolvesCarriesItsViolation(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test problemWithoutRows(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test aPointThatIsNotAnOptimumCarriesItsViolationToo(_:) with 2 test cases passed after 0.600 seconds.
+✔ Test boundsRangesAndFreeColumns(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test theDefaultsAreConsistentAsTheyAre() passed after 0.599 seconds.
+✔ Test lowerFeasibilityTolerancesPullTheOthersDown() passed after 0.599 seconds.
+✔ Test unboundedProblemCarriesAPrimalRay(_:) with 2 test cases passed after 0.600 seconds.
+✔ Test thePolicyGatesTheKernel() passed after 0.600 seconds.
+✔ Test aSingularWarmBasisIsRepaired() passed after 0.600 seconds.
+✔ Test theSignRuleIsTheEngines() passed after 0.599 seconds.
+✔ Test aBasisThatDoesNotFitIsIgnoredWithAWarning() passed after 0.600 seconds.
+✔ Test control_boundedVariantKeepsItsObjective(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test unboundedThroughAnEmptyColumnHasNoObjective(_:) with 2 test cases passed after 0.599 seconds.
+✔ Test engineLevelAnalysisHasNoObjective() passed after 0.599 seconds.
+✔ Test unboundedResultHasNoObjective(_:) with 2 test cases passed after 0.599 seconds.
+◇ Test case passing 1 argument method → .dual to theLimitRefusesAnAnswerCloseToTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .primal to theLimitRefusesAnAnswerCloseToTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to theLimitKeepsAnAnswerFarFromTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .primal to theLimitKeepsAnAnswerFarFromTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to aFailedSecondRunKeepsANearMissAndNotAFarOne(_:) started.
+◇ Test case passing 1 argument method → .primal to aFailedSecondRunKeepsANearMissAndNotAFarOne(_:) started.
+◇ Test case passing 1 argument method → .dual to aHealthySecondRunIsTaken(_:) started.
+◇ Test case passing 1 argument method → .primal to aHealthySecondRunIsTaken(_:) started.
+✔ Test seed1356IsTheProblemOfTheFinding() passed after 0.601 seconds.
+━ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) with 2 test cases passed after 0.601 seconds with 8 known issues.
+✔ Test aPivotTheEngineTakesGivesTheOptimum(_:) with 2 test cases passed after 0.601 seconds.
+✔ Test control_minimizationTwin(_:) with 2 test cases passed after 0.601 seconds.
+✔ Test maximizationReportsItsOwnSense(_:) with 2 test cases passed after 0.601 seconds.
+◇ Test case passing 1 argument method → .primal to timeLimitIsAResult(_:) started.
+◇ Test case passing 1 argument method → .dual to timeLimitIsAResult(_:) started.
+◇ Test case passing 1 argument method → .primal to eventsAreOrderedAndFinishOnce(_:) started.
+◇ Test case passing 1 argument method → .dual to eventsAreOrderedAndFinishOnce(_:) started.
+◇ Test case passing 1 argument method → .primal to threeResidualFailuresEndTheSolve(_:) started.
+◇ Test case passing 1 argument method → .dual to threeResidualFailuresEndTheSolve(_:) started.
+◇ Test case passing 1 argument method → .primal to cancellationIsAResultAndTheStrategyIsReusable(_:) started.
+◇ Test case passing 1 argument method → .dual to cancellationIsAResultAndTheStrategyIsReusable(_:) started.
+━ Test aFeasiblePointIsNotDroppedAtAnIterationLimit() recorded a known issue at UnscaledResolveTests.swift:1748:13: Expectation failed: solved.primal != nil && solved.status == .feasible(stoppedBy: .iterationLimit)
+↳ .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳ a feasible point of the scaled run is dropped when the second run stops at its limit
+↳ solved.primal != nil && solved.status == .feasible(stoppedBy: .iterationLimit) → false
+↳   solved.primal != nil → true
+↳   solved.status == .feasible(stoppedBy: .iterationLimit) → false
+✔ Test theCheckMeasuresRowsBoundsAndReducedCostsFromTheIterates() passed after 0.561 seconds.
+✔ Test theLimitRefusesAnAnswerCloseToTheOptimum(_:) with 2 test cases passed after 0.347 seconds.
+✔ Test theLimitKeepsAnAnswerFarFromTheOptimum(_:) with 2 test cases passed after 0.347 seconds.
+✔ Test aFailedSecondRunKeepsANearMissAndNotAFarOne(_:) with 2 test cases passed after 0.347 seconds.
+✔ Test aHealthySecondRunIsTaken(_:) with 2 test cases passed after 0.347 seconds.
+✔ Suite UnscaledResolveTests passed after 0.782 seconds.
+✔ Test timeLimitIsAResult(_:) with 2 test cases passed after 0.333 seconds.
+✔ Suite NearMissTests passed after 0.782 seconds.
+✔ Suite ScalingOptimalityTests passed after 0.797 seconds.
+✔ Suite PostsolvedBasisTests passed after 0.839 seconds.
+━ Test aFeasiblePointIsNotDroppedAtAnIterationLimit() passed after 0.840 seconds with 1 known issue.
+✔ Suite SimplexCrossedBoundsTests passed after 0.843 seconds.
+━ Suite LintFindingTests passed after 0.843 seconds with 2 known issues.
+✔ Suite ChosenAnswerTests passed after 0.843 seconds.
+━ Suite ScaledInputTests passed after 0.843 seconds with 4 known issues.
+✔ Suite UnscaledViolationTests passed after 0.843 seconds.
+✔ Test afterARetryTheEngineIsAsItWas(_:) with 2 test cases passed after 0.842 seconds.
+✔ Suite InfeasibilityCertificateGateTests passed after 0.843 seconds.
+✔ Suite FactorizationChoiceTests passed after 0.843 seconds.
+✔ Suite SmallPivotTests passed after 0.843 seconds.
+✔ Suite SimplexBasicsTests passed after 0.843 seconds.
+✔ Suite RefinementUnprovedVertexTests passed after 0.843 seconds.
+✔ Suite ToleranceConsistencyTests passed after 0.843 seconds.
+✔ Suite UnboundedObjectiveTests passed after 0.843 seconds.
+✔ Suite PlantedProbeLPTests passed after 0.843 seconds.
+━ Suite UnenterableColumnTests passed after 0.843 seconds with 8 known issues.
+✔ Suite ReportedDualSignTests passed after 0.843 seconds.
+✔ Suite AnswerCheckTests passed after 0.866 seconds.
+✔ Suite KeptAnswerTests passed after 0.993 seconds.
+✔ Test iterationLimitOnTheEngineReturnsLimit() passed after 0.606 seconds.
+✔ Test anIllConditionedEqualitySystemIsNotInfeasible() passed after 1.053 seconds.
+✔ Test triangularCrashCutsPhase1OnAStructuredModel() passed after 1.063 seconds.
+✔ Suite FalseInfeasibilityTests passed after 1.231 seconds.
+✔ Test anUnboundedOutcomeCarriesNoBound(_:) with 2 test cases passed after 1.230 seconds.
+✔ Test onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) with 2 test cases passed after 1.406 seconds.
+✔ Test theRetryStartsWhereTheClaimWasMadeWithTheSameMethod() passed after 1.733 seconds.
+━ Test theSecondRunSharesTheIterationCapOfTheSolve() recorded a known issue at UnscaledResolveTests.swift:1760:13: Expectation failed: solved.iterations <= 150
+↳ 151
+↳ the second run has the whole iteration cap again
+↳ solved.iterations <= 150 → false
+↳   solved.iterations → 151
+━ Test theSecondRunSharesTheIterationCapOfTheSolve() passed after 2.032 seconds with 1 known issue.
+✔ Test aTrueRayIsVerified(_:) with 2 test cases passed after 2.036 seconds.
+✔ Test aLyingKernelIsDisabledAndTheSolveIsStillRight() passed after 2.166 seconds.
+━ Suite ChoiceBookkeepingTests passed after 2.177 seconds with 3 known issues.
+✔ Test kleeMintyTerminates(_:) with 2 test cases passed after 2.175 seconds.
+✔ Test aClaimMadeOnPerturbedBoundsIsRepeatedToo(_:) with 2 test cases passed after 2.186 seconds.
+✔ Test engineHotPathKeepsTheFactorization() passed after 2.060 seconds.
+✔ Test perturbingFromTheStartSolvesTheSameProblem() passed after 2.507 seconds.
+✔ Test threeResidualFailuresEndTheSolve(_:) with 2 test cases passed after 2.152 seconds.
+✔ Test withAPerturbationTheFamilysAnswersKeepTheirPoint(_:) with 2 test cases passed after 2.955 seconds.
+✔ Test publicUnboundedAnswersCarryACheckedRay(_:) with 2 test cases passed after 3.210 seconds.
+✔ Test theTimeLimitOfASolveHoldsForItsSecondRun(_:) with 2 test cases passed after 3.549 seconds.
+✔ Test triangularCrashStillSolves(_:) with 5 test cases passed after 3.551 seconds.
+✔ Suite SecondRunTests passed after 3.608 seconds.
+✔ Test primalPointWarmStart(_:) with 4 test cases passed after 3.735 seconds.
+✔ Test basisWarmStartAfterEditingRightHandSides(_:) with 4 test cases passed after 4.231 seconds.
+✔ Test anHonestKernelLeadsToTheSameOptimum(_:) with 3 test cases passed after 4.232 seconds.
+✔ Test anUnverifiedRayIsRetriedOnce(_:) with 2 test cases passed after 4.680 seconds.
+━ Suite UnboundedClaimTests passed after 4.728 seconds with 72 known issues.
+✔ Test basisWarmStartAfterEditingCosts(_:) with 4 test cases passed after 5.495 seconds.
+STB-03.3 always: 66 of 90 runs stopped, 1 with a bound
+✔ Test simplexAnswersCarryTheirViolation(_:) with 2 test cases passed after 5.622 seconds.
+✘ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() recorded an issue at CheckedDualBoundTests.swift:77:9: Expectation failed: counts.withoutABound == 0
+↳ .always: 24 of 25 stopped runs that are dual feasible carry no bound
+↳ counts.withoutABound == 0 → false
+↳   counts.withoutABound → 24
+✘ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() failed after 5.761 seconds with 1 issue.
+↳ /// FINDING (a cost of the checked bound). With costs perturbed from the first iteration,
+↳ /// 24 of the 25 stops the engine calls dual feasible carry no bound; before the step each
+↳ /// carried its objective. The cause is not looked into: the multipliers held are those of
+↳ /// the perturbed costs, and "dual feasible" is said of them.
+✘ Suite CheckedDualBoundFindingTests failed after 5.803 seconds with 13 issues.
+STB-03.3 onStall: 68 of 90 runs stopped, 29 with a bound
+✔ Test aDualFeasibleStopCarriesABoundWhenCostsAreNotPerturbed() passed after 5.881 seconds.
+✔ Test aStoppedDualRunReportsACheckedBound(_:) with 2 test cases passed after 5.883 seconds.
+✔ Test incrementalWarmStartAfterABoundChange(_:_:) with 8 test cases passed after 6.367 seconds.
+✔ Suite WarmStartTests passed after 6.405 seconds.
+✔ Test badlyScaledInstances() passed after 7.071 seconds.
+STB-03.3 nodes: 25 optimal, 0 without a bound
+✔ Test anOptimalNodesBoundIsItsObjective() passed after 7.574 seconds.
+✔ Test theSwitchDefaultsToTheRowAndLeavesTheOtherAnswersAlone(_:) with 2 test cases passed after 7.699 seconds.
+✔ Suite SimplexViolationTests passed after 7.730 seconds.
+✔ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) with 2 test cases passed after 8.061 seconds.
+✔ Suite RefinementBasisSwapTests passed after 8.082 seconds.
+✔ Test anOptimalRunsBoundIsItsObjective(_:) with 2 test cases passed after 9.034 seconds.
+✔ Suite CheckedDualBoundTests passed after 9.053 seconds.
+✔ Test dualReachesThePublishedOptimum(_:) with 13 test cases passed after 10.152 seconds.
+✔ Test dualWithoutPresolveOrScaling(_:) with 13 test cases passed after 10.316 seconds.
+✔ Test parallelPricingGivesTheSameAnswer(_:) with 2 test cases passed after 10.627 seconds.
+✔ Suite KernelSeamTests passed after 10.644 seconds.
+✔ Test everyConfigurationAgreesOnConstructedOptima() passed after 11.679 seconds.
+✔ Test wellConditionedProblemsAreLeftAlone() passed after 12.272 seconds.
+✔ Suite RefinementTests passed after 12.280 seconds.
+✔ Test aDualDegenerateStallIsPerturbed() passed after 12.677 seconds.
+✔ Suite DualStallTests passed after 12.683 seconds.
+✔ Test eventsAreOrderedAndFinishOnce(_:) with 2 test cases passed after 15.999 seconds.
+✔ Test cancellationIsAResultAndTheStrategyIsReusable(_:) with 2 test cases passed after 16.005 seconds.
+✔ Suite SimplexEngineTests passed after 16.454 seconds.
+✔ Test primalReachesThePublishedOptimum(_:) with 13 test cases passed after 16.737 seconds.
+✔ Test primalWithoutPresolveOrScaling(_:) with 13 test cases passed after 16.813 seconds.
+✔ Suite NetlibSimplexTests passed after 16.824 seconds.
+✔ Test constructedOptima(_:) with 2 test cases passed after 17.387 seconds.
+✔ Suite SimplexConstructedOptimaTests passed after 17.388 seconds.
+✔ Test aSolveWhoseLimitHasPassedBuildsNoEngine(_:) with 2 test cases passed after 22.854 seconds.
+✔ Suite SimplexStopTests passed after 22.856 seconds.
+✔ Test degenerateInstanceTerminates(_:) with 2 test cases passed after 27.838 seconds.
+✔ Suite SimplexTerminationTests passed after 27.839 seconds.
+✘ Test run with 202 tests in 38 suites failed after 27.840 seconds with 102 issues (including 89 known issues).
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite LargeMagnitudeTests started.
+◇ Suite StoppedCrossoverTests started.
+◇ Suite InteriorPointThreadsTests started.
+◇ Suite InteriorPointStopTests started.
+◇ Suite UnexplainedViolationTests started.
+◇ Suite InteriorFeasibilityTests started.
+◇ Suite InteriorPointTests started.
+◇ Suite InfeasibleModelTests started.
+◇ Suite CrossoverUnboundedClaimTests started.
+◇ Suite StalledVerdictTests started.
+◇ Suite PostsolvedCrossoverBasisTests started.
+◇ Suite BadlyScaledTests started.
+◇ Suite StoppedCrossoverRecordTests started.
+◇ Suite NonConvergenceVerdictTests started.
+◇ Suite CheckedBoundTests started.
+◇ Suite NetlibInteriorPointTests started.
+◇ Suite InteriorIllConditionedTests started.
+◇ Suite NonConvergenceTests started.
+◇ Suite BadlyScaledWithoutCrossoverTests started.
+◇ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() started.
+◇ Test ordinaryMagnitudesAreUntouched() started.
+◇ Test theDefaultReachesTheOptimum() started.
+◇ Suite InteriorPointCheckTests started.
+◇ Test theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test aSmallProblemOpensNoParallelRegion() started.
+◇ Test theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Suite InteriorObjectiveTests started.
+◇ Test aViolatedBoundOrRowIsReportedWithItsSize() started.
+◇ Test halfAUnitIsNotExplainedByRightHandSidesOfAHundredMillion() started.
+◇ Test whatIsNotANumberOrDoesNotFitIsAViolation() started.
+◇ Test anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test aLargeRowDoesNotHideAViolationInASmallOne() started.
+◇ Test eventsReportEveryIterationAndFinishOnce() started.
+◇ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() started.
+◇ Test infeasibleAndUnboundedAreReportedWithoutLooping() started.
+◇ Test choleskyFailuresFallBackToLDLT() started.
+◇ Test textbookProblemWithDualsAndBounds() started.
+◇ Test sparsePathAgreesWithTheSimplex() started.
+◇ Test iterationCapIsAResult() started.
+◇ Test cancellationAndTimeLimitAreResults() started.
+◇ Test denseColumnsAreDetectedAndWarnedAbout() started.
+◇ Test crossoverLeavesAnOptimalBasisOnADegenerateFace() started.
+◇ Suite InteriorPointVerdictSourceTests started.
+◇ Test constructedOptima() started.
+◇ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() started.
+◇ Test theInteriorPointChecksOnWhatPresolveLeft() started.
+◇ Test theInteriorPointAnswersTheUnboundedFamily() started.
+◇ Test theEngineOfACrossoverChecksOnThePresolvedProblem() started.
+◇ Test aTrueClaimOfACrossoverOnAProblemThatArrivedScaledStands() started.
+◇ Test noMemberOfTheFamilyIsCalledInfeasible() started.
+◇ Test findingF1TheInteriorPointWithdrawsATrueClaim() started.
+◇ Test onTheReviewsModelTheInteriorPointAnswersUnbounded() started.
+◇ Test theReportedInstanceIsSolved() started.
+◇ Test freeColumnsRangesAndUpperBounds() started.
+◇ Test aFeasiblePointHasNone() started.
+◇ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() started.
+◇ Test aWellScaledInstanceIsUntouched() started.
+◇ Test everyInstanceHasTheSolutionOne() started.
+◇ Test theToleranceIsTheStrategysOwn() started.
+◇ Test withoutCrossoverNothingIsClaimed() started.
+◇ Test aFeasibleStopRecordIsAnsweredAsNoSolutionWithTheSameReason() started.
+◇ Test thePlantedOptimaAreTheReportedOnes() started.
+◇ Test theConstantAndTheSenseAreCountedOnceAtAStop() started.
+◇ Test anInfeasibleModelIsProvenInfeasible() started.
+◇ Test anUnboundedModelGetsARay() started.
+◇ Test aWellConditionedMemberConvergesAsBefore() started.
+◇ Test aWithdrawnClaimOfTheCrossoverLeavesPresolvesOwnProof() started.
+◇ Test everyOtherRecordIsAnsweredAsItIs() started.
+◇ Test aStopDuringTheIterationsGivesAValidBound() started.
+◇ Test theDefaultFinishesWithTheSimplex() started.
+◇ Test aStopBeforeTheFirstIterateHoldsZeroOrTheStartingPoint() started.
+◇ Test aConvergedRunWhoseCrossoverIsStoppedGivesAValidBound() started.
+◇ Test crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test aStopInPresolveOrScalingHasNoBound() started.
+◇ Test whatPresolveRemovesIsCountedOnceAtAStop() started.
+◇ Test anUnboundedModelGetsNoBoundAtAStop() started.
+◇ Test convergesWithinFortyIterations(_:) started.
+◇ Test whatConvergesOrStallsIsUntouched() started.
+◇ Test aStopInTheFinishingSimplexFallsBackToTheIteratesDuals() started.
+◇ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() started.
+◇ Test aStoppedInteriorPointBoundIsValid() started.
+◇ Test aResidualAboveTheCeilingIsNotBlamedOnTheModel() started.
+◇ Test theModelsAreFeasible() started.
+◇ Test theSimplexFinishesWhatTheIterationCouldNot() started.
+◇ Test aBoundThroughAStoppedCrossoverIsValid() started.
+◇ Test case passing 1 argument dense → true to aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test case passing 1 argument threads → 2 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument threads → 1 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument dense → false to aStopRaisedDuringAnIterationEndsThatIteration(_:) started.
+◇ Test case passing 1 argument dense → true to theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test case passing 1 argument threads → 3 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument dense → false to theGateIsAskedInsideEveryIteration(_:) started.
+◇ Test case passing 1 argument threads → 4 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument threads → 8 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument threads → 12 to theNormalEquationsAreFormedWithinTheBudget(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to anOptimalInteriorPointSatisfiesTheModel(_:) started.
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 1e-05, ratio 1000.0, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 1e-05, ratio 1000.0, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 1e-05, ratio 1000.0, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 1e-05, ratio 1000.0, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 0.001, ratio 100000.0, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 0.001, ratio 100000.0, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 0.05, ratio 1000000.0, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 0.05, ratio 1000000.0, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "afiro", rows: 27, columns: 32, optimalObjective: -464.75314286, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to crossoverLiteReachesAVertexCheaply(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50a", rows: 50, columns: 48, optimalObjective: -64.575077059, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test theSameDualsProveLessInsideALargerBox() started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc50b", rows: 50, columns: 48, optimalObjective: -70.0, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test theOptimumWithItsDualsIsAccepted() started.
+◇ Test aDualThatPushesOnAMissingBoundIsRefused() started.
+◇ Test aFeasiblePointThatIsNotOptimalIsRefusedByItsGap() started.
+◇ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() started.
+◇ Test everyCaseIsInfeasibleByItsCertificate() started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "sc105", rows: 105, columns: 103, optimalObjective: -52.202061212, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test theFeasibleTwinsAreSolvedAsBefore() started.
+◇ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() started.
+◇ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() started.
+◇ Test aLargeBoxDoesNotChangeTheReportedOptimum() started.
+◇ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "kb2", rows: 43, columns: 41, optimalObjective: -1749.9001299, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "adlittle", rows: 56, columns: 97, optimalObjective: 225494.96316, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "blend", rows: 74, columns: 83, optimalObjective: -30.812149846, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "share2b", rows: 96, columns: 79, optimalObjective: -415.73224074, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "stocfor1", rows: 117, columns: 111, optimalObjective: -41131.976219, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "scagr7", rows: 129, columns: 140, optimalObjective: -2331389.8243, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "beaconfd", rows: 173, columns: 262, optimalObjective: 33592.485807, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "israel", rows: 174, columns: 142, optimalObjective: -896644.82186, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+◇ Test case passing 1 argument instance → ReferenceInstance(name: "degen2", rows: 444, columns: 534, optimalObjective: -1435.178, pureInteger: false) to convergesWithinFortyIterations(_:) started.
+✔ Test withoutCrossoverTheRunIsNotBlamedOnTheModel() passed after 0.531 seconds.
+✔ Test theDefaultReachesTheOptimum() passed after 0.531 seconds.
+✔ Test aViolatedBoundOrRowIsReportedWithItsSize() passed after 0.531 seconds.
+✔ Test ordinaryMagnitudesAreUntouched() passed after 0.531 seconds.
+✔ Test halfAUnitIsNotExplainedByRightHandSidesOfAHundredMillion() passed after 0.543 seconds.
+✔ Test whatIsNotANumberOrDoesNotFitIsAViolation() passed after 0.543 seconds.
+✔ Test aLargeRowDoesNotHideAViolationInASmallOne() passed after 0.543 seconds.
+✔ Test eventsReportEveryIterationAndFinishOnce() passed after 0.547 seconds.
+✔ Test infeasibleAndUnboundedAreReportedWithoutLooping() passed after 0.547 seconds.
+✔ Test textbookProblemWithDualsAndBounds() passed after 0.547 seconds.
+✔ Test denseColumnsAreDetectedAndWarnedAbout() passed after 0.553 seconds.
+◇ Test presolveDecidesWithoutACertificate() started.
+◇ Test theIterationLimitIsALimitWithEitherSetting() started.
+✔ Test theInteriorPointChecksOnWhatPresolveLeft() passed after 0.554 seconds.
+✔ Test theEngineOfACrossoverChecksOnThePresolvedProblem() passed after 0.554 seconds.
+✔ Test aTrueClaimOfACrossoverOnAProblemThatArrivedScaledStands() passed after 0.554 seconds.
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() passed after 0.554 seconds with 8 known issues.
+✔ Test theReportedInstanceIsSolved() passed after 0.554 seconds.
+✔ Test freeColumnsRangesAndUpperBounds() passed after 0.554 seconds.
+✔ Test aFeasiblePointHasNone() passed after 0.554 seconds.
+✔ Test theCrossoverBasisOfAPresolvedOptimumIsOptimal() passed after 0.554 seconds.
+✔ Test theToleranceIsTheStrategysOwn() passed after 0.554 seconds.
+✔ Test withoutCrossoverNothingIsClaimed() passed after 0.554 seconds.
+✔ Test thePlantedOptimaAreTheReportedOnes() passed after 0.554 seconds.
+✔ Test anInfeasibleModelIsProvenInfeasible() passed after 0.554 seconds.
+✔ Test anUnboundedModelGetsARay() passed after 0.554 seconds.
+✔ Test aWellConditionedMemberConvergesAsBefore() passed after 0.554 seconds.
+✔ Test aWithdrawnClaimOfTheCrossoverLeavesPresolvesOwnProof() passed after 0.554 seconds.
+✔ Test everyOtherRecordIsAnsweredAsItIs() passed after 0.554 seconds.
+✔ Test aFeasibleStopRecordIsAnsweredAsNoSolutionWithTheSameReason() passed after 0.554 seconds.
+✔ Test everyInstanceHasTheSolutionOne() passed after 0.555 seconds.
+✔ Test whatConvergesOrStallsIsUntouched() passed after 0.555 seconds.
+✔ Test theModelsAreFeasible() passed after 0.559 seconds.
+✔ Test theSameDualsProveLessInsideALargerBox() passed after 0.378 seconds.
+✔ Test aDualThatPushesOnAMissingBoundIsRefused() passed after 0.370 seconds.
+✔ Test aFeasiblePointThatIsNotOptimalIsRefusedByItsGap() passed after 0.370 seconds.
+✔ Test theOptimumWithItsDualsIsAccepted() passed after 0.370 seconds.
+✔ Test everyCaseIsInfeasibleByItsCertificate() passed after 0.370 seconds.
+✔ Test theFeasibleTwinsAreSolvedAsBefore() passed after 0.394 seconds.
+✔ Test anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded() passed after 0.381 seconds.
+✔ Test crossoverLiteNeverCallsAnInfeasibleModelOptimal() passed after 0.381 seconds.
+✔ Suite LargeMagnitudeTests passed after 0.884 seconds.
+✔ Suite UnexplainedViolationTests passed after 0.884 seconds.
+✔ Test ordinaryBoundsAndTheDefaultStrategyAreUnaffected() passed after 0.405 seconds.
+✔ Test presolveDecidesWithoutACertificate() passed after 0.350 seconds.
+✔ Test theIterationLimitIsALimitWithEitherSetting() passed after 0.350 seconds.
+✔ Suite PostsolvedCrossoverBasisTests passed after 0.904 seconds.
+✔ Suite NonConvergenceVerdictTests passed after 0.904 seconds.
+✔ Suite StoppedCrossoverRecordTests passed after 0.904 seconds.
+✔ Test onTheReviewsModelTheInteriorPointAnswersUnbounded() passed after 0.903 seconds.
+✔ Suite InteriorPointCheckTests passed after 1.034 seconds.
+✔ Test withoutCrossoverAnInfeasibleModelIsNotCalledOptimal() passed after 0.574 seconds.
+✔ Test aLargeBoxDoesNotChangeTheReportedOptimum() passed after 0.588 seconds.
+✔ Suite InteriorPointVerdictSourceTests passed after 1.067 seconds.
+✔ Test optimalWithoutCrossoverIsAStatementAboutTolerancesOnly() passed after 1.072 seconds.
+✔ Test aSolveWhoseLimitHasPassedSetsNoWorkerUp() passed after 1.073 seconds.
+✔ Test theSimplexFinishesWhatTheIterationCouldNot() passed after 1.072 seconds.
+✔ Suite InfeasibleModelTests passed after 1.188 seconds.
+✔ Suite InteriorObjectiveTests passed after 1.212 seconds.
+✔ Test aSmallProblemOpensNoParallelRegion() passed after 1.212 seconds.
+✔ Suite InteriorIllConditionedTests passed after 1.223 seconds.
+✔ Suite NonConvergenceTests passed after 1.223 seconds.
+✔ Test crossoverLeavesAnOptimalBasisOnADegenerateFace() passed after 1.343 seconds.
+✔ Test iterationCapIsAResult() passed after 1.610 seconds.
+aStopInPresolveOrScalingHasNoBound: 10 of 10 runs stopped in presolve or scaling answer without a bound
+aStopBeforeTheFirstIterateHoldsZeroOrTheStartingPoint: 4 of 4 runs stopped before the starting point report the bound of y = 0; 8 of 8 runs stopped after it, with 0 iterations, report another valid bound
+✔ Test aStopInPresolveOrScalingHasNoBound() passed after 1.858 seconds.
+✔ Test aStopBeforeTheFirstIterateHoldsZeroOrTheStartingPoint() passed after 1.860 seconds.
+✔ Test aWellScaledInstanceIsUntouched() passed after 2.051 seconds.
+✔ Test aStopRaisedDuringAnIterationEndsThatIteration(_:) with 2 test cases passed after 2.585 seconds.
+✔ Test theNormalEquationsAreFormedWithinTheBudget(_:) with 6 test cases passed after 2.850 seconds.
+✔ Suite InteriorPointThreadsTests passed after 2.935 seconds.
+✔ Test anOptimalInteriorPointSatisfiesTheModel(_:) with 13 test cases passed after 4.233 seconds.
+✔ Test convergesWithinFortyIterations(_:) with 13 test cases passed after 4.238 seconds.
+✔ Suite InteriorFeasibilityTests passed after 4.266 seconds.
+anUnboundedModelGetsNoBoundAtAStop: 25 of 32 runs stop at their limit; their bounded twins report a bound at 20 of them
+✔ Test anUnboundedModelGetsNoBoundAtAStop() passed after 4.782 seconds.
+whatPresolveRemovesIsCountedOnceAtAStop: presolve changes 12 of 12 models, 12 optima confirmed by a free run; presolve on: 36 of 36 runs stop, 20 with a bound closer than the share (12 of them maximizing); presolve off: 36 stop, 14 with such a bound
+✔ Test whatPresolveRemovesIsCountedOnceAtAStop() passed after 6.365 seconds.
+✔ Test cancellationAndTimeLimitAreResults() passed after 6.510 seconds.
+✔ Test theInteriorPointAnswersTheUnboundedFamily() passed after 6.581 seconds.
+━ Suite CrossoverUnboundedClaimTests passed after 6.614 seconds with 8 known issues.
+theConstantAndTheSenseAreCountedOnceAtAStop: 16 of 16 optima confirmed by a free run; 48 of 48 runs stop at their limit; with a bound closer than the constant: min+ 11, min- 4, max+ 9, max- 6, max>0 9
+✔ Test theConstantAndTheSenseAreCountedOnceAtAStop() passed after 6.708 seconds.
+✔ Test theGateIsAskedInsideEveryIteration(_:) with 2 test cases passed after 6.711 seconds.
+✔ Suite InteriorPointStopTests passed after 6.742 seconds.
+aConvergedRunWhoseCrossoverIsStoppedGivesAValidBound: 4 of 12 models taken; 4 answer .noSolution beside the stopped crossover, 4 of them with a bound; 0 return the interior solution
+✔ Test aConvergedRunWhoseCrossoverIsStoppedGivesAValidBound() passed after 6.803 seconds.
+✔ Test choleskyFailuresFallBackToLDLT() passed after 7.558 seconds.
+✔ Test aResidualAboveTheCeilingIsNotBlamedOnTheModel() passed after 7.715 seconds.
+✔ Suite BadlyScaledWithoutCrossoverTests passed after 7.725 seconds.
+aStoppedInteriorPointBoundIsValid: 43 of 60 runs stop at their limit, 31 of them with a bound (2 of a maximizing model, 0 with a positive maximum); presolve changes 5 of 20 models
+✔ Test aStoppedInteriorPointBoundIsValid() passed after 7.897 seconds.
+aStopDuringTheIterationsGivesAValidBound: cancelled (of 24 each) default 24 (17 with a bound), presolve off 24 (17 with a bound), crossover none 24 (17 with a bound); at a limit (of 16 each) presolve off 16 (14 with a bound), crossover none 16 (14 with a bound)
+✔ Test aStopDuringTheIterationsGivesAValidBound() passed after 8.066 seconds.
+✔ Test theDefaultFinishesWithTheSimplex() passed after 8.086 seconds.
+✔ Suite BadlyScaledTests passed after 8.087 seconds.
+✔ Test constructedOptima() passed after 8.684 seconds.
+✔ Test noMemberOfTheFamilyIsCalledInfeasible() passed after 15.668 seconds.
+✔ Suite StalledVerdictTests passed after 15.669 seconds.
+✔ Test sparsePathAgreesWithTheSimplex() passed after 15.809 seconds.
+✔ Suite InteriorPointTests passed after 15.809 seconds.
+✔ Test crossoverLiteReachesAVertexCheaply(_:) with 13 test cases passed after 19.178 seconds.
+✔ Suite NetlibInteriorPointTests passed after 19.179 seconds.
+aStopInTheFinishingSimplexFallsBackToTheIteratesDuals: 9 of 9 runs stop in the finishing simplex (6 answered .noSolution by it, 3 stopped at a feasible vertex); 0 carry the crossover's duals, 9 report the bound of the iterate; 9 report a bound other than the simplex's own; 3 maximizing with a bound
+✔ Test aStopInTheFinishingSimplexFallsBackToTheIteratesDuals() passed after 22.561 seconds.
+aBoundThroughAStoppedCrossoverIsValid: 8 of 60 runs stop in the finishing simplex, 8 of them with a bound, 0 with the crossover's duals
+✔ Test aBoundThroughAStoppedCrossoverIsValid() passed after 32.153 seconds.
+✔ Suite CheckedBoundTests passed after 32.154 seconds.
+✔ Test aLimitInsideTheFinishingSimplexIsNeverAnsweredFeasible() passed after 32.588 seconds.
+✔ Suite StoppedCrossoverTests passed after 32.589 seconds.
+━ Test run with 77 tests in 22 suites passed after 32.589 seconds with 8 known issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

@@ -38,6 +38,9 @@ struct BranchRecord: Sendable, Hashable {
     let up: Bool
     /// The distance the branched variable had to move to satisfy the branch, in (0, 1).
     let fraction: Double
+    /// The objective of the parent's LP, from which the node's gain is measured; `nil` falls
+    /// back to the parent's state, and without one no gain is recorded.
+    var parentObjective: Double? = nil
 }
 
 /// A node of the search tree.
@@ -45,7 +48,11 @@ struct Node<State: Sendable>: Sendable {
     let id: Int
     /// Full path from the root, one entry per changed column, length ≤ depth plus the fixings.
     let changes: [BoundChange]
-    /// Parent LP objective (valid lower bound for min).
+    /// A lower bound of the node's box, in the minimization form: the bound its parent
+    /// computed (`NodeLPResult.nodeBound`: the larger of the parent's own bound and its
+    /// checked bound, at most its objective), or a probe's bound where that is larger
+    /// (`TreeSearch.expand`). −∞ where nothing above the node was checked. Not the parent's
+    /// LP objective, which is not checked (STB-03.5).
     let bound: Double
     let depth: Int
     /// Pseudocost-based best-estimate.
@@ -140,6 +147,9 @@ actor SearchTree<State: Sendable> {
     /// integer columns; 0 otherwise.
     let objectiveStep: Double
     let started: UInt64
+    /// −1 for a maximizing model: the tree is in the minimization form, and the numbers its
+    /// warnings name are multiplied by `flip` to be in the model's sense.
+    let flip: Double
 
     // MARK: Shared, lock-free (rule C5)
 
@@ -177,11 +187,16 @@ actor SearchTree<State: Sendable> {
     /// at the cutoff and what the workers closed at the slack cutoff or left unexplored (the
     /// `pruned` of `finish` and `begin`). The proven bound can never exceed it.
     private var prunedBound = Double.infinity
+    /// Set when `checkBound` refuses the bound of the parts (STB-03.6), for the rest of the
+    /// search: nothing is proven from then on (closing review of group STB-03, finding 2).
+    private var boundRefused = false
+    private var boundRefusalWarned = false
 
     init(
         columns: Int, selection: NodeSelection, deterministic: Bool, gap: Gap, nodeLimit: Int?,
-        memoryBudget: Int, objectiveStep: Double, started: UInt64
+        memoryBudget: Int, objectiveStep: Double, started: UInt64, flip: Double = 1
     ) {
+        self.flip = flip
         self.selection = selection
         self.deterministic = deterministic
         self.gap = gap
@@ -257,6 +272,8 @@ actor SearchTree<State: Sendable> {
             inFlight += 1
             inFlightBounds[dive.id] = dive.bound
         }
+        // The parts changed: this is where the proven bound is raised (STB-03.6).
+        checkBound()
         // What ends a search by itself comes first: a search that ends with the node that
         // reaches the limit reports its end, not the limit.
         if !closed { checkGap() }
@@ -407,19 +424,84 @@ actor SearchTree<State: Sendable> {
             // Dive while depth < maxDepth and the child bound is within 10% of the global best bound.
             guard child.depth < maxDepth else { return false }
             let best = Swift.min(open.min?.node.bound ?? .infinity, inFlightBounds.values.min() ?? .infinity, child.bound)
-            return child.bound <= best + 0.1 * Swift.max(Swift.abs(best), 1e-9)
+            // A child at the best bound is within it, also at −∞, where the margin's sum is
+            // not a number (closing review of group STB-03, finding 8).
+            return child.bound <= best || child.bound <= best + 0.1 * Swift.max(Swift.abs(best), 1e-9)
         }
     }
 
     // MARK: - Bounds, gap, memory
 
-    /// The proven lower bound: the smallest bound of any node that is still open or in
-    /// flight, never above the incumbent.
+    /// The proven lower bound: what the parts of the search prove (`partsBound`), never above
+    /// the incumbent. Once the parts have contradicted the incumbent (`checkBound`), −∞:
+    /// nothing is proven.
     var provenBound: Double {
-        var bound = Swift.min(prunedBound, incumbent.objective)
+        boundRefused ? -.infinity : Swift.min(partsBound, incumbent.objective)
+    }
+
+    /// The smallest bound of every part of the search: the nodes still open or in flight and
+    /// what left the search unexplored. `+∞` when there is no such part.
+    private var partsMinimum: Double {
+        var bound = prunedBound
         if let top = bestOpenBound() { bound = Swift.min(bound, top) }
         if let flying = inFlightBounds.values.min() { bound = Swift.min(bound, flying) }
         return bound
+    }
+
+    /// What the parts prove of the whole problem: their smallest bound. Under an objective
+    /// step, when every part is at or above the cutoff, `+∞`: a point of theirs lies at or
+    /// above the cutoff, so on the lattice of the objective's values at or above the
+    /// incumbent's objective, and the incumbent is the bound. The tree's own prunes and the
+    /// workers' closes (`TreeSearch.handedOver`) then agree, and a finite bound handed over
+    /// below the cutoff stays (closing review of group STB-03, finding 1;
+    /// `verification/lean/AcceptedBound.lean`, `reported_is_a_lower_bound`).
+    private var partsBound: Double {
+        let minimum = partsMinimum
+        if objectiveStep > 0, minimum >= cutoff { return .infinity }
+        return minimum
+    }
+
+    /// A bound on the whole problem, as far as it agrees with the incumbent (§4.4, STB-03.6):
+    /// a bound above the incumbent's objective by more than the gap's slack says that the
+    /// incumbent does not exist. It is a contradiction — the bound or the incumbent's
+    /// objective is wrong, or the incumbent's point was admitted within a tolerance and lies
+    /// outside the problem the bound is of (a valid bound is then refused: the review's T1) —
+    /// and it is not used: `nil`, and one warning for the search, which
+    /// names both numbers in the model's sense (the first refused pair; closing review of
+    /// group STB-03, finding 10). Without an incumbent (`+∞`) every bound is returned.
+    func acceptedBound(_ bound: Double, incumbent: Double) -> Double? {
+        guard bound > incumbent + gap.slack(for: incumbent) else { return bound }
+        if !boundRefusalWarned {
+            boundRefusalWarned = true
+            warnings.append(
+                "a proven bound of \(flip * bound) is \(flip < 0 ? "below" : "above") the incumbent's objective of "
+                    + "\(flip * incumbent) by more than the gap; the bound was not used")
+        }
+        return nil
+    }
+
+    /// Called where the proven bound is raised (a node is finished: `absorb`) and where the
+    /// incumbent comes down to it (`offerIncumbent`, `incumbentArrived`), before the gap is
+    /// tested. Before the root is recorded there are no parts.
+    ///
+    /// Slack cutoff: every part carries a bound of its own points, and the incumbent lies in
+    /// one of them, so the smallest of them is at most its objective, up to the tolerances
+    /// a point is admitted within. Objective step: where a node is finished, nothing is
+    /// checked. What a worker closes at the step cutoff hands over nothing (`handedOver`),
+    /// so the parts left can say nothing about the incumbent's own part, and the end of a
+    /// healthy search would look like a contradiction (`AcceptedBound.absorb_check_unsound_under_step`).
+    /// Where an incumbent arrives the check is sound: it comes from a node in flight, and a
+    /// part closed at an earlier step cutoff holds no point below the earlier incumbent
+    /// (`check_at_an_arriving_incumbent_is_sound`).
+    ///
+    /// A refused bound leaves nothing proven, for the rest of the search. The check reads the
+    /// smallest part only: a part whose bound is false is not seen while a smaller one exists,
+    /// so neither a bound accepted before the refusal nor one accepted after it is known to be
+    /// a bound (closing review of group STB-03, finding 2; `verification/lean/AcceptedBound.lean`,
+    /// `held_bound_is_no_bound`, `accepted_after_refusal_is_no_bound`).
+    private func checkBound(incumbentArrived: Bool = false) {
+        guard !boundRefused, nodesProcessed > 0, objectiveStep == 0 || incumbentArrived else { return }
+        if acceptedBound(partsMinimum, incumbent: incumbent.objective) == nil { boundRefused = true }
     }
 
     private func bestOpenBound() -> Double? {
@@ -464,17 +546,23 @@ actor SearchTree<State: Sendable> {
     }
 
     private func checkGap() {
-        if incumbent.objective < .infinity, open.count + inFlight > 0 {
-            let bound = provenBound
-            // Slack cutoff: "within the gap" is the pruning test itself, so a bound handed over
-            // by a prune exactly at the cutoff counts as closed, without a second rounding.
-            let within = objectiveStep > 0
-                ? incumbent.objective - bound <= gap.slack(for: incumbent.objective)
-                : bound >= cutoff
-            if within {
-                close(.gapReached)
-            }
+        if open.count + inFlight > 0, boundWithinGap {
+            close(.gapReached)
         }
+    }
+
+    /// Whether the proven bound confirms the incumbent within the gap; false without an
+    /// incumbent. It closes a search that still has nodes (`checkGap`), and it is what a tree
+    /// run empty is judged by (§4.4): outside the gap the incumbent is the best point found,
+    /// not a proven optimum.
+    var boundWithinGap: Bool {
+        guard incumbent.objective < .infinity else { return false }
+        let bound = provenBound
+        // Slack cutoff: "within the gap" is the pruning test itself, so a bound handed over by
+        // a prune exactly at the cutoff counts as closed, without a second rounding.
+        return objectiveStep > 0
+            ? incumbent.objective - bound <= gap.slack(for: incumbent.objective)
+            : bound >= cutoff
     }
 
     private func checkMemory() {
@@ -521,6 +609,7 @@ actor SearchTree<State: Sendable> {
         let events: [SolverEvent] = [.newIncumbent(objective: reportedObjective, node: node, source: source)]
         // Queued in the turn that accepts the solution; `deliver(to:)` hands it to the listener.
         pendingEvents.append(contentsOf: events)
+        checkBound(incumbentArrived: true)
         if !closed { checkGapAndMemory() }
         wake()
         return events
@@ -622,7 +711,7 @@ actor SearchTree<State: Sendable> {
             closeReason: closeReason ?? .complete, incumbent: incumbent, provenBound: provenBound,
             relativeGap: relativeGap, nodesProcessed: nodesProcessed, nodesOpen: nodesOpen,
             lpIterations: lpIterations, incumbentHistory: incumbentHistory, warnings: warnings,
-            waiters: waiters.count)
+            waiters: waiters.count, boundWithinGap: boundWithinGap)
     }
 }
 
@@ -639,4 +728,6 @@ struct TreeSummary: Sendable {
     let warnings: [String]
     /// Continuations still parked; always 0 after the search (rule L4).
     let waiters: Int
+    /// Whether `provenBound` confirms the incumbent within the gap (`SearchTree.boundWithinGap`).
+    let boundWithinGap: Bool
 }

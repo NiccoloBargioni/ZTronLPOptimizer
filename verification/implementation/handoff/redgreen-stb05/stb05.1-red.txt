@@ -1,0 +1,295 @@
+Building for debugging...
+Build complete! (14,12 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite DualPhaseOneTests started.
+◇ Test theBoxIsChosenByTheTrueBounds() started.
+◇ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() started.
+◇ Test theNextRunSolvesTheTrueProblem() started.
+◇ Test aStoppedRunIsConcludedOnTheTrueBounds() started.
+◇ Test phaseOneBoxesFollowTheTable() started.
+◇ Test theTrueDataComesBackFromTheBoxes() started.
+◇ Test theObjectiveIsMinusTheWeightedDualInfeasibility() started.
+◇ Test aCutoffDoesNotEndARunUnderTheBoxes() started.
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:61:9: Expectation failed: SimplexEngine.phase1FreeBox == 1000
+↳ SimplexEngine.phase1FreeBox == 1000 → false
+↳   SimplexEngine.phase1FreeBox → 0.0
+↳   1000 → 1000.0
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:68:13: Expectation failed: flag
+↳ flag → <not evaluated>
+✘ Test theBoxIsChosenByTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:146:9: Expectation failed: lower[0] == -1000 && upper[0] == 1000
+↳ [-1000000.0, 1000000.0]
+↳ lower[0] == -1000 && upper[0] == 1000 → false
+↳   lower[0] == -1000 → false
+↳   upper[0] == 1000 → <not evaluated>
+✘ Test theObjectiveIsMinusTheWeightedDualInfeasibility() recorded an issue at DualPhaseOneTests.swift:131:13: Expectation failed: abs(objective - value) <= 1e-9
+↳ structural basis false: 2.0
+↳ abs(objective - value) <= 1e-9 → false
+↳   abs(objective - value) → 3009.0
+↳   1e-9 → 1e-09
+✔ Test theTrueDataComesBackFromTheBoxes() passed after 0.001 seconds.
+✘ Test theBoxIsChosenByTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:147:9: Expectation failed: lower[1] == 0 && upper[1] == 0 && status[1] == .fixed && x[1] == 0
+↳ [2.0, 8.0] .atLower
+↳ lower[1] == 0 && upper[1] == 0 && status[1] == .fixed && x[1] == 0 → false
+↳   lower[1] == 0 && upper[1] == 0 && status[1] == .fixed → false
+↳   x[1] == 0 → <not evaluated>
+✔ Test aStoppedRunIsConcludedOnTheTrueBounds() passed after 0.001 seconds.
+✘ Test aCutoffDoesNotEndARunUnderTheBoxes() recorded an issue at DualPhaseOneTests.swift:203:9: Expectation failed: status != .cutoff
+↳ .cutoff
+↳ status != .cutoff → false
+↳   status → .cutoff
+✘ Test theBoxIsChosenByTheTrueBounds() failed after 0.001 seconds with 2 issues.
+↳ /// The table reads the true bounds. Working bounds that are not the true ones (as a
+↳ /// perturbation or the ±1e6 boxes leave them) do not change a column's kind, and the
+↳ /// bounds of a branch-and-bound node are true bounds: a lower-only column the node boxes
+↳ /// gets [0, 0].
+✔ Test theNextRunSolvesTheTrueProblem() passed after 0.001 seconds.
+✘ Test aCutoffDoesNotEndARunUnderTheBoxes() failed after 0.001 seconds with 1 issue.
+↳ /// The dual method does not measure the objective of the subproblem against a cutoff,
+↳ /// which is a value of the true problem's objective: under the boxes the first vertex has
+↳ /// the objective −1, above a cutoff of −100, and the run goes on.
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis false, variable 0: [-inf, inf]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis false, variable 5: [-inf, inf]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis false, variable 1: [2.0, inf]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test theObjectiveIsMinusTheWeightedDualInfeasibility() recorded an issue at DualPhaseOneTests.swift:131:13: Expectation failed: abs(objective - value) <= 1e-9
+↳ structural basis true: -10.0
+↳ abs(objective - value) <= 1e-9 → false
+↳   abs(objective - value) → 3010.0
+↳   1e-9 → 1e-09
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis false, variable 6: [3.0, inf]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:99:17: Expectation failed: Array(status[nonbasic..<nonbasic + 5]) == expected.status
+↳ d = -3.0, columns: [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic]
+↳ Array(status[nonbasic..<nonbasic + 5]) == expected.status → false
+↳   Array(status[nonbasic..<nonbasic + 5]) → [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳   expected.status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.fixed]
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis false, variable 2: [-inf, 3.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test theObjectiveIsMinusTheWeightedDualInfeasibility() failed after 0.001 seconds with 2 issues.
+↳ /// With every nonbasic placed by the rule, the objective of the basis's vertex is
+↳ /// −Σ w·(true dual infeasibility), w = `phase1FreeBox` for a free variable and 1 for a
+↳ /// one-sided one (`phase_one_objective_formula`): never positive, and negative on a basis
+↳ /// that is not dual feasible for the true bounds (`phase_one_objective_nonpositive`,
+↳ /// `phase_one_objective_zero_iff_dual_feasible`). On the all-logical basis that is
+↳ /// −(1000·3 + 2 + 5); on the basis of the structural columns the row duals are
+↳ /// (3, −5, 15, 16, −17) and it is −(1000·3 + 5 + 15).
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis false, variable 7: [-inf, 7.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis false, variable 3: [-4.0, 6.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis false, variable 8: [-2.0, 9.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:100:17: Expectation failed: Array(x[nonbasic..<nonbasic + 5]) == expected.x
+↳ d = -3.0, columns: [0.0, 2.0, 3.0, -4.0, 5.0, 2.0, 8.0, 7.0, 1.0, 5.0]
+↳ Array(x[nonbasic..<nonbasic + 5]) == expected.x → false
+↳   Array(x[nonbasic..<nonbasic + 5]) → [0.0, 2.0, 3.0, -4.0, 5.0]
+↳   expected.x → [1000.0, 1.0, 0.0, 0.0, 0.0]
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis false, variable 4: [5.0, 5.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis false, variable 9: [4.0, 4.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:105:17: Expectation failed: engine.restoreDualFeasibilityByFlipping().remaining == 0
+↳ d = -3.0, columns
+↳ engine.restoreDualFeasibilityByFlipping().remaining == 0 → false
+↳   engine.restoreDualFeasibilityByFlipping().remaining → 3.0
+↳   0 → 0.0
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:78:13: Expectation failed: after.remaining == 0 && !after.flipped
+↳ structural basis false: (remaining: 5.0, flipped: false)
+↳ after.remaining == 0 && !after.flipped → false
+↳   after.remaining == 0 → false
+↳   !after.flipped → <not evaluated>
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:99:17: Expectation failed: Array(status[nonbasic..<nonbasic + 5]) == expected.status
+↳ d = -3.0, logicals: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳ Array(status[nonbasic..<nonbasic + 5]) == expected.status → false
+↳   Array(status[nonbasic..<nonbasic + 5]) → [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳   expected.status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.fixed]
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:68:13: Expectation failed: flag
+↳ flag → <not evaluated>
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:100:17: Expectation failed: Array(x[nonbasic..<nonbasic + 5]) == expected.x
+↳ d = -3.0, logicals: [-1.0, 1.0, 1.0, -6.0, 4.0, 0.0, 3.0, 7.0, -2.0, 4.0]
+↳ Array(x[nonbasic..<nonbasic + 5]) == expected.x → false
+↳   Array(x[nonbasic..<nonbasic + 5]) → [0.0, 3.0, 7.0, -2.0, 4.0]
+↳   expected.x → [1000.0, 1.0, 0.0, 0.0, 0.0]
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis true, variable 0: [-inf, inf]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:105:17: Expectation failed: engine.restoreDualFeasibilityByFlipping().remaining == 0
+↳ d = -3.0, logicals
+↳ engine.restoreDualFeasibilityByFlipping().remaining == 0 → false
+↳   engine.restoreDualFeasibilityByFlipping().remaining → 3.0
+↳   0 → 0.0
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis true, variable 5: [-inf, inf]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis true, variable 1: [2.0, inf]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis true, variable 6: [3.0, inf]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis true, variable 2: [-inf, 3.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis true, variable 7: [-inf, 7.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis true, variable 3: [-4.0, 6.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis true, variable 8: [-2.0, 9.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:99:17: Expectation failed: Array(status[nonbasic..<nonbasic + 5]) == expected.status
+↳ d = -1e-09, columns: [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic]
+↳ Array(status[nonbasic..<nonbasic + 5]) == expected.status → false
+↳   Array(status[nonbasic..<nonbasic + 5]) → [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳   expected.status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.fixed]
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis true, variable 4: [5.0, 5.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:72:21: Expectation failed: lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper
+↳ structural basis true, variable 9: [4.0, 4.0]
+↳ lower == Self.boxes[kind].lower && upper == Self.boxes[kind].upper → false
+↳   lower == Self.boxes[kind].lower → false
+↳   upper == Self.boxes[kind].upper → <not evaluated>
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:100:17: Expectation failed: Array(x[nonbasic..<nonbasic + 5]) == expected.x
+↳ d = -1e-09, columns: [0.0, 2.0, 3.0, -4.0, 5.0, 2.0, 8.0, 7.0, 1.0, 5.0]
+↳ Array(x[nonbasic..<nonbasic + 5]) == expected.x → false
+↳   Array(x[nonbasic..<nonbasic + 5]) → [0.0, 2.0, 3.0, -4.0, 5.0]
+↳   expected.x → [1000.0, 1.0, 0.0, 0.0, 0.0]
+✘ Test phaseOneBoxesFollowTheTable() recorded an issue at DualPhaseOneTests.swift:78:13: Expectation failed: after.remaining == 0 && !after.flipped
+↳ structural basis true: (remaining: 15.0, flipped: false)
+↳ after.remaining == 0 && !after.flipped → false
+↳   after.remaining == 0 → false
+↳   !after.flipped → <not evaluated>
+✘ Test phaseOneBoxesFollowTheTable() failed after 0.001 seconds with 25 issues.
+↳ /// The row's test (STB-05.1). On the all-logical basis the reduced costs are the costs: a
+↳ /// free column with d = 3, a lower-only one with d = −2 and an upper-only one with d = 5
+↳ /// are dual infeasibilities that no flip repairs, the largest of them 5. On the basis of
+↳ /// the structural columns the reduced costs of the logicals are the row duals
+↳ /// (3, −5, 15, 16, −17), and the largest is 15. On both, every column and every logical,
+↳ /// basic or not, gets the box of the table, and nothing is left to flip
+↳ /// (`placement_is_dual_feasible_in_the_box`).
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:99:17: Expectation failed: Array(status[nonbasic..<nonbasic + 5]) == expected.status
+↳ d = -1e-09, logicals: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳ Array(status[nonbasic..<nonbasic + 5]) == expected.status → false
+↳   Array(status[nonbasic..<nonbasic + 5]) → [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳   expected.status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.fixed]
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:100:17: Expectation failed: Array(x[nonbasic..<nonbasic + 5]) == expected.x
+↳ d = -1e-09, logicals: [-1.0, 1.0, 1.0, -6.0, 4.0, 0.0, 3.0, 7.0, -2.0, 4.0]
+↳ Array(x[nonbasic..<nonbasic + 5]) == expected.x → false
+↳   Array(x[nonbasic..<nonbasic + 5]) → [0.0, 3.0, 7.0, -2.0, 4.0]
+↳   expected.x → [1000.0, 1.0, 0.0, 0.0, 0.0]
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:99:17: Expectation failed: Array(status[nonbasic..<nonbasic + 5]) == expected.status
+↳ d = 0.0, columns: [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic]
+↳ Array(status[nonbasic..<nonbasic + 5]) == expected.status → false
+↳   Array(status[nonbasic..<nonbasic + 5]) → [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳   expected.status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.fixed]
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:100:17: Expectation failed: Array(x[nonbasic..<nonbasic + 5]) == expected.x
+↳ d = 0.0, columns: [0.0, 2.0, 3.0, -4.0, 5.0, 2.0, 8.0, 7.0, 1.0, 5.0]
+↳ Array(x[nonbasic..<nonbasic + 5]) == expected.x → false
+↳   Array(x[nonbasic..<nonbasic + 5]) → [0.0, 2.0, 3.0, -4.0, 5.0]
+↳   expected.x → [-1000.0, 0.0, -1.0, 0.0, 0.0]
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:99:17: Expectation failed: Array(status[nonbasic..<nonbasic + 5]) == expected.status
+↳ d = 0.0, logicals: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳ Array(status[nonbasic..<nonbasic + 5]) == expected.status → false
+↳   Array(status[nonbasic..<nonbasic + 5]) → [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳   expected.status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.fixed]
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:100:17: Expectation failed: Array(x[nonbasic..<nonbasic + 5]) == expected.x
+↳ d = 0.0, logicals: [-1.0, 1.0, 1.0, -6.0, 4.0, 0.0, 3.0, 7.0, -2.0, 4.0]
+↳ Array(x[nonbasic..<nonbasic + 5]) == expected.x → false
+↳   Array(x[nonbasic..<nonbasic + 5]) → [0.0, 3.0, 7.0, -2.0, 4.0]
+↳   expected.x → [-1000.0, 0.0, -1.0, 0.0, 0.0]
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:99:17: Expectation failed: Array(status[nonbasic..<nonbasic + 5]) == expected.status
+↳ d = 2.0, columns: [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic]
+↳ Array(status[nonbasic..<nonbasic + 5]) == expected.status → false
+↳   Array(status[nonbasic..<nonbasic + 5]) → [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳   expected.status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.fixed]
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:100:17: Expectation failed: Array(x[nonbasic..<nonbasic + 5]) == expected.x
+↳ d = 2.0, columns: [0.0, 2.0, 3.0, -4.0, 5.0, 2.0, 8.0, 7.0, 1.0, 5.0]
+↳ Array(x[nonbasic..<nonbasic + 5]) == expected.x → false
+↳   Array(x[nonbasic..<nonbasic + 5]) → [0.0, 2.0, 3.0, -4.0, 5.0]
+↳   expected.x → [-1000.0, 0.0, -1.0, 0.0, 0.0]
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:105:17: Expectation failed: engine.restoreDualFeasibilityByFlipping().remaining == 0
+↳ d = 2.0, columns
+↳ engine.restoreDualFeasibilityByFlipping().remaining == 0 → false
+↳   engine.restoreDualFeasibilityByFlipping().remaining → 2.0
+↳   0 → 0.0
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:99:17: Expectation failed: Array(status[nonbasic..<nonbasic + 5]) == expected.status
+↳ d = 2.0, logicals: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳ Array(status[nonbasic..<nonbasic + 5]) == expected.status → false
+↳   Array(status[nonbasic..<nonbasic + 5]) → [ZTronLPCore.BasisStatus.free, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed]
+↳   expected.status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.fixed, ZTronLPCore.BasisStatus.fixed]
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:100:17: Expectation failed: Array(x[nonbasic..<nonbasic + 5]) == expected.x
+↳ d = 2.0, logicals: [-1.0, 1.0, 1.0, -6.0, 4.0, 0.0, 3.0, 7.0, -2.0, 4.0]
+↳ Array(x[nonbasic..<nonbasic + 5]) == expected.x → false
+↳   Array(x[nonbasic..<nonbasic + 5]) → [0.0, 3.0, 7.0, -2.0, 4.0]
+↳   expected.x → [-1000.0, 0.0, -1.0, 0.0, 0.0]
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() recorded an issue at DualPhaseOneTests.swift:105:17: Expectation failed: engine.restoreDualFeasibilityByFlipping().remaining == 0
+↳ d = 2.0, logicals
+↳ engine.restoreDualFeasibilityByFlipping().remaining == 0 → false
+↳   engine.restoreDualFeasibilityByFlipping().remaining → 2.0
+↳   0 → 0.0
+✘ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() failed after 0.002 seconds with 20 issues.
+↳ /// The placement rule of the row, for a nonbasic column and a nonbasic logical of each
+↳ /// kind and each sign of d, 0 included: fixed at 0 on a [0, 0] box, else at the lower end
+↳ /// of the box if d ≥ 0 and at the upper end if d < 0 (the `place` of the Lean file, which
+↳ /// knows no tolerance: a d of −1e-9, inside the dual feasibility tolerance, is negative).
+↳ /// The basic ones keep their status, the hash of the basis follows the statuses, and
+↳ /// nothing is left to flip (`placement_is_dual_feasible_in_the_box`).
+✘ Suite DualPhaseOneTests failed after 0.003 seconds with 50 issues.
+✘ Test run with 8 tests in 1 suite failed after 0.003 seconds with 50 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

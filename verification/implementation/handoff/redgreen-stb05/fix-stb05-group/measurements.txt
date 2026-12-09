@@ -1,0 +1,39 @@
+# Measurements of the group STB-05 closing review's fix cycle (2026-12-09), debug build, on the tree before
+# the STB-06 kits landed unless noted. The measuring tests are measure-group-test.swift.txt and
+# measure-stall-test.swift.txt (removed from the package after the run).
+
+israel, no presolve, no scaling, cap 600 (DualPhaseOneTests.dualRun):
+  .off      hook 0: optimal 228      budget: optimal 544 = 316 + 228, phase 1 316, 1 install
+  .onStall  hook 0: optimal 228      budget: optimal 544 = 316 + 228, phase 1 316, 1 install
+  .always   hook 0: optimal 223      budget: optimal 539 = 316 + 223, phase 1 316, 1 install
+israel .off cap 5,000: hook 1 optimal 229 (1 install); hook 316 optimal 544 (1 install)
+  under mutant R0 (restart dropped): hook 1 noSolution(iterationLimit) at 5,000; hook 316 optimal after 4,994;
+  cap 600 with the budget, all three settings: noSolution(iterationLimit) at 600.
+
+israel subproblem (.off), engine: objective at the start -3,593; after runDual to 100: -0.99999999998; then to 300: -1.0000000000007.
+israel subproblem (.onStall), single runDual calls: limit 999 / 1,000 / 1,099 not perturbed (degeneracy 0.069 at 1,000,
+  0.201 at 1,099); limit 1,100 perturbed. Through the driver with the hook: 1,000 -> phase 1 1,000, falls back, optimal 1,228;
+  1,100 -> phase 1 1,100, falls back, optimal 1,328; 1,400 -> phase 1 1,325, no install, optimal 1,499; .off 1,400 -> 1,400,
+  falls back, optimal 1,628.
+First stall rule, netlib 13 models x {no scaling, default scaling}, subproblem or dual-feasible start, runDual to 900 / 1,000:
+  only israel unscaled reaches 1,000 pivots (degeneracy 0.069); every other run ends optimal within 139 pivots. No witness of
+  the first rule firing on a growing run.
+
+Family (runDualFromAnyStart, cap 10,000): all 20 optimal, no install; phase-1 pivots p and total:
+  (p, total) = (6,7) (7,7) (6,11) (2,13) (6,12) (5,6) (5,7) (3,7) (11,12) (8,11) (5,7) (4,6) (3,5) (6,12) (7,10) (3,4) (5,12) (5,11) (12,14) (4,6)
+  15 with total >= p + 2. Unbounded LPs of STB-05.4: LP 0 dual phase 1 2 pivots, primal 0 more; LP 1 dual phase 1 1 pivot
+  (.dualInfeasible), primal 2 more (.unbounded). phaseTwoRunsUnderTheRunsCap shows 16 (15 + LP 1), 1 after a hand-over.
+
+aNodeThatEntersPhaseOneKeepsItsBounds: optimal, x (1.25, 0.25), objective -0.75, phase 1 1 iteration, no install, y in [0.25, 3].
+  Under mutant N0: optimal, x (1, 0), objective -1, y in [0, inf].
+
+Walk as branch and bound solves it (iteration limit max(1,000, 10 (m+n)), cutoff from the walk's incumbent less the default
+  gap's slack): 2,214 node LPs, 0 not dual feasible after the flips, 0 entering, 0 with phase-1 iterations, 0 installs;
+  186 at the cutoff, 0 at the limit, 56 incumbents.
+
+theFallbackMovesOnlyWhatIsDualInfeasible (israel, default perturbation of that tree, cap 10,000): phase 1 stopped at 316;
+  moved 24, dual infeasible 24, both 24; then optimal after 544, equal to the engine's own start (iterations, head, x).
+
+Re-measured on the re-synced tree (STB-06 kits landed; default perturbation now .automatic), cap 600:
+  .off 228 / 544; .onStall 228 / 544; .always 223 / 539; .automatic 223 / 539 (hook 0 / budget; phase 1 316, 1 install);
+  .off cap 5,000: hook 1 -> 229, hook 316 -> 544. (measure-israel-new-tree.txt)

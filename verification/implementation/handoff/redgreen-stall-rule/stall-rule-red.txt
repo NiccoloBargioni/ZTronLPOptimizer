@@ -1,0 +1,53 @@
+Building for debugging...
+Build complete! (9,27 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite StallRuleTests started.
+◇ Test demonstration_aReferenceAtInfinityGivesANaNThreshold() started.
+◇ Test thePrimalWitnessFallsAtEveryCheck() started.
+◇ Test thePrimalLoopDoesNotPerturbARunThatKeepsFalling(_:) started.
+◇ Test theDualLoopDoesNotPerturbARunThatKeepsGrowing(_:) started.
+◇ Test case passing 1 argument perturbation → .onStall to theDualLoopDoesNotPerturbARunThatKeepsGrowing(_:) started.
+◇ Test case passing 1 argument perturbation → .automatic to theDualLoopDoesNotPerturbARunThatKeepsGrowing(_:) started.
+◇ Test theDualWitnessGrowsAtEveryCheck() started.
+◇ Test case passing 1 argument perturbation → .onStall to thePrimalLoopDoesNotPerturbARunThatKeepsFalling(_:) started.
+◇ Test case passing 1 argument perturbation → .automatic to thePrimalLoopDoesNotPerturbARunThatKeepsFalling(_:) started.
+✔ Test demonstration_aReferenceAtInfinityGivesANaNThreshold() passed after 0.016 seconds.
+✘ Test theDualLoopDoesNotPerturbARunThatKeepsGrowing(_:) recorded an issue with 1 argument perturbation → .onStall at StallRuleTests.swift:71:9: Expectation failed: !engine.costsPerturbed && engine.cost == engine.trueCost
+↳ the costs were perturbed by pivot 1100
+↳ !engine.costsPerturbed && engine.cost == engine.trueCost → false
+↳   !engine.costsPerturbed → false
+↳   engine.cost == engine.trueCost → <not evaluated>
+✘ Test theDualLoopDoesNotPerturbARunThatKeepsGrowing(_:) recorded an issue with 1 argument perturbation → .automatic at StallRuleTests.swift:71:9: Expectation failed: !engine.costsPerturbed && engine.cost == engine.trueCost
+↳ the costs were perturbed by pivot 1100
+↳ !engine.costsPerturbed && engine.cost == engine.trueCost → false
+↳   !engine.costsPerturbed → false
+↳   engine.cost == engine.trueCost → <not evaluated>
+✘ Test theDualLoopDoesNotPerturbARunThatKeepsGrowing(_:) with 2 test cases failed after 6.807 seconds with 2 issues.
+↳ /// The dual loop does not perturb a run that grows at every check. On the covering
+↳ /// witness the dual method runs 1,100 pivots, through the checks at 1,000 and 1,100, with
+↳ /// its objective growing by at least 100 at every check and 0.4 of the basic variables on a
+↳ /// bound (`StallRuleTests.theDualWitnessGrowsAtEveryCheck`): no check is 1,000 pivots
+↳ /// without progress, and the costs must still be the problem's.
+✘ Test thePrimalLoopDoesNotPerturbARunThatKeepsFalling(_:) recorded an issue with 1 argument perturbation → .automatic at StallRuleTests.swift:84:9: Expectation failed: !engine.boundsPerturbed && engine.lower == engine.trueLower && engine.upper == engine.trueUpper
+↳ the bounds were perturbed by pivot 1100
+↳ !engine.boundsPerturbed && engine.lower == engine.trueLower && engine.upper == engine.trueUpper → false
+↳   !engine.boundsPerturbed && engine.lower == engine.trueLower → false
+↳   engine.upper == engine.trueUpper → <not evaluated>
+✘ Test thePrimalLoopDoesNotPerturbARunThatKeepsFalling(_:) recorded an issue with 1 argument perturbation → .onStall at StallRuleTests.swift:84:9: Expectation failed: !engine.boundsPerturbed && engine.lower == engine.trueLower && engine.upper == engine.trueUpper
+↳ the bounds were perturbed by pivot 1100
+↳ !engine.boundsPerturbed && engine.lower == engine.trueLower && engine.upper == engine.trueUpper → false
+↳   !engine.boundsPerturbed && engine.lower == engine.trueLower → false
+↳   engine.upper == engine.trueUpper → <not evaluated>
+✘ Test thePrimalLoopDoesNotPerturbARunThatKeepsFalling(_:) with 2 test cases failed after 7.112 seconds with 2 issues.
+↳ /// Its mirror in the primal loop: on the packing witness the primal method runs 1,100
+↳ /// pivots with its objective falling by at least 100 at every check and 0.4 of the basic
+↳ /// variables on a bound (`StallRuleTests.thePrimalWitnessFallsAtEveryCheck`), and the
+↳ /// bounds must still be the problem's.
+✔ Test thePrimalWitnessFallsAtEveryCheck() passed after 7.176 seconds.
+✔ Test theDualWitnessGrowsAtEveryCheck() passed after 7.220 seconds.
+✘ Suite StallRuleTests failed after 7.221 seconds with 4 issues.
+✘ Test run with 5 tests in 1 suite failed after 7.221 seconds with 4 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

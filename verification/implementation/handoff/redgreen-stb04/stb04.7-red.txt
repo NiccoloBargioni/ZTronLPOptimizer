@@ -1,0 +1,907 @@
+Building for debugging...
+[Computing dependencies]
+[Provisioning 3 / 45]
+[Using on-disk description]
+[1 / 1]
+[1 / 46] ZTronLPSimplexTests-product
+[1 / 103] HeapModule
+[2 / 57] ZTronLPSimplex
+[3 / 60]
+[5 / 60] ZTronLPSimplex
+[12 / 69] ZTronLPInteriorPoint
+[16 / 73] ZTronLPInteriorPoint
+[20 / 76] ZTronLPCPSAT
+[22 / 77] ZTronLPBranchAndBound
+[24 / 78] ZTronLPBranchAndBound
+[31 / 84] ZTronLPOptimizer
+[33 / 85] ZTronLPCPSAT
+[34 / 85] ZTronLPOptimizer
+[37 / 87] ZTronLPBenchmarks-product
+[39 / 88] ZTronLPBenchmarks-product
+[41 / 90] ZTronLPSimplex
+[51 / 83] ZTronLPIntegrationTests-product
+[56 / 82] ZTronLPIntegrationTests-product
+[56 / 84] ZTronLPOptimizer-product
+[66 / 89] ZTronLPLivenessTests-product
+[71 / 101] ZTronLPBranchAndBoundTests-product
+[73 / 101] ZTronLPSimplexTests-product
+[76 / 111] ZTronLPLivenessTests-product
+[86 / 115] ZTronLPInteriorPointTests-product
+[90 / 115] ZTronLPInteriorPointTests-product
+[92 / 116] ZTronLPSimplexTests-product
+[95 / 119] ZTronLPIntegrationTests-product
+[96 / 119] ZTronLPSimplexTests-product
+[100 / 122] ZTronLPSimplexTests-product
+[104 / 122] ZTronLPInteriorPointTests-product
+[108 / 124] ZTronLPLivenessTests-product
+[114 / 126] ZTronLPLivenessTests-product
+[117 / 126] ZTronLPCPSATTests-product
+[118 / 127] ZTronLPSimplexTests-product
+[120 / 127] ZTronLPBranchAndBoundTests-product
+[122 / 127] ZTronLPBranchAndBoundTests-product
+[124 / 128] ZTronLPBranchAndBoundTests-product
+[124 / 128] ZTronLPSimplexTests-product
+[126 / 128] ZTronLPSimplexTests-product
+Build complete! (15,69 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite RoundingFloorWarningTests started.
+◇ Suite ResidualRefinementFindingTests started.
+◇ Suite ResidualRefinementTests started.
+◇ Test theNumbersOfATextAreReadWhole() started.
+◇ Test aColumnsAllowanceGrowsWithItsValue() started.
+◇ Test theRuleIsTheSolvesOwnTolerances(_:) started.
+◇ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) started.
+◇ Test theNumbersOfTheWarningAreTheViolationAndTheFloor() started.
+◇ Test afterAPresolveThatReducesTheWarningIsMeasuredOnTheProblemAsGiven(_:) started.
+◇ Test aLargeTermRowEarnsTheWarning(_:) started.
+◇ Test aRowsAllowanceIsTakenFromItsTermsAtThePoint() started.
+◇ Test postsolvedAddsTheWarningWhenHandedTheRule() started.
+◇ Test anInfeasibleAnswerWithoutAViolationHasNoWarning(_:) started.
+◇ Test demonstration_withoutPresolveTheModelOfFinding1IsAnsweredInfeasible(_:) started.
+◇ Test demonstration_aRunStoppedAtAPrimalFeasiblePointGetsTheWarning(_:) started.
+◇ Test demonstration_aRowWhoseTermsOverflowIsWarnedWithAFloorOfNaN() started.
+◇ Test theFloorPrintedIsTheNamedRowsOwn() started.
+◇ Test demonstration_aCoordinateOfMinusInfinityAtItsInfiniteLowerBoundEarnsNoWarning() started.
+◇ Test aPointEarnsItAboveTheThresholdAndInsideTheRule() started.
+◇ Test theWarningNamesTheRowTheViolationAndTheFloor() started.
+◇ Test ofSeveralRowsTheWarningNamesTheOneMissedByMost() started.
+◇ Test aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun() started.
+◇ Test aLargeTermRowIsMetAfterThePass(_:) started.
+◇ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() started.
+◇ Test demonstration_underTheFloorTheRefinedViolationIsSometimesAboveTheUnrefinedOne() started.
+◇ Test whereACallCorrectsNothingTheLoopChangesNothing() started.
+◇ Test aDisturbedVertexIsRefinedByTheLoop() started.
+◇ Test aRunThatKeepsItsBasisEndsOnTheRefinedVertex() started.
+◇ Test onTheFamilyTheLastCorrectionLeavesNoMoreThanTheLastResidualReturned() started.
+◇ Test theResidualIsRefinedToTheFloor() started.
+◇ Test demonstration_whereTheViolationStaysAboveTheFloorTheResidualIsUnderIt() started.
+◇ Test aPassThatGivesUpEndsOnTheRefinedVertex() started.
+◇ Test case passing 1 argument method → .primal to theRuleIsTheSolvesOwnTolerances(_:) started.
+◇ Test case passing 1 argument method → .primal to demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) started.
+◇ Test case passing 1 argument method → .dual to demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) started.
+◇ Test case passing 1 argument method → .dual to theRuleIsTheSolvesOwnTolerances(_:) started.
+◇ Test case passing 1 argument method → .primal to afterAPresolveThatReducesTheWarningIsMeasuredOnTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .dual to afterAPresolveThatReducesTheWarningIsMeasuredOnTheProblemAsGiven(_:) started.
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:550:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ presolve true
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.00014550781250000002
+↳   Violation.reportThreshold → 1e-06
+◇ Test case passing 1 argument method → .primal to aLargeTermRowEarnsTheWarning(_:) started.
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:551:13: Expectation failed: Self.roundingWarnings(analysis).isEmpty
+↳ presolve true: ["a bound of row balance is exceeded by 0.00014550781250000002 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ Self.roundingWarnings(analysis).isEmpty → false
+↳   Self.roundingWarnings(analysis) → ["a bound of row balance is exceeded by 0.00014550781250000002 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳   isEmpty → false
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:550:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ presolve false
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.00014550781250000002
+↳   Violation.reportThreshold → 1e-06
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:551:13: Expectation failed: Self.roundingWarnings(analysis).isEmpty
+↳ presolve false: ["a bound of row balance is exceeded by 0.00014550781250000002 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ Self.roundingWarnings(analysis).isEmpty → false
+↳   Self.roundingWarnings(analysis) → ["a bound of row balance is exceeded by 0.00014550781250000002 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳   isEmpty → false
+◇ Test case passing 1 argument method → .dual to aLargeTermRowEarnsTheWarning(_:) started.
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:550:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ presolve true
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.00014550781250000002
+↳   Violation.reportThreshold → 1e-06
+◇ Test case passing 1 argument method → .primal to anInfeasibleAnswerWithoutAViolationHasNoWarning(_:) started.
+◇ Test case passing 1 argument method → .dual to anInfeasibleAnswerWithoutAViolationHasNoWarning(_:) started.
+◇ Test case passing 1 argument method → .primal to demonstration_withoutPresolveTheModelOfFinding1IsAnsweredInfeasible(_:) started.
+◇ Test case passing 1 argument method → .dual to demonstration_withoutPresolveTheModelOfFinding1IsAnsweredInfeasible(_:) started.
+◇ Test case passing 1 argument method → .primal to demonstration_aRunStoppedAtAPrimalFeasiblePointGetsTheWarning(_:) started.
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:551:13: Expectation failed: Self.roundingWarnings(analysis).isEmpty
+↳ presolve true: ["a bound of row balance is exceeded by 0.00014550781250000002 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ Self.roundingWarnings(analysis).isEmpty → false
+↳   Self.roundingWarnings(analysis) → ["a bound of row balance is exceeded by 0.00014550781250000002 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳   isEmpty → false
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:550:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ presolve false
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.00014550781250000002
+↳   Violation.reportThreshold → 1e-06
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:551:13: Expectation failed: Self.roundingWarnings(analysis).isEmpty
+↳ presolve false: ["a bound of row balance is exceeded by 0.00014550781250000002 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ Self.roundingWarnings(analysis).isEmpty → false
+↳   Self.roundingWarnings(analysis) → ["a bound of row balance is exceeded by 0.00014550781250000002 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳   isEmpty → false
+◇ Test case passing 1 argument method → .dual to demonstration_aRunStoppedAtAPrimalFeasiblePointGetsTheWarning(_:) started.
+◇ Test case passing 1 argument method → .primal to aLargeTermRowIsMetAfterThePass(_:) started.
+✘ Test aLargeTermRowIsMetAfterThePass(_:) recorded an issue with 1 argument method → .primal at RefinementTests.swift:689:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ with the pass: Optional(ZTronLPCore.Violation(bounds: 8.881784197001252e-16, rows: 0.00014550781250000002))
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.00014550781250000002
+↳   Violation.reportThreshold → 1e-06
+◇ Test case passing 1 argument method → .dual to aLargeTermRowIsMetAfterThePass(_:) started.
+✘ Test aLargeTermRowIsMetAfterThePass(_:) recorded an issue with 1 argument method → .dual at RefinementTests.swift:689:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ with the pass: Optional(ZTronLPCore.Violation(bounds: 8.881784197001252e-16, rows: 0.00014550781250000002))
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.00014550781250000002
+↳   Violation.reportThreshold → 1e-06
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, equality, primal: 1.5333333330850666e-06 → 1.5333333330850666e-06
+↳ after <= 1e-6 * before → false
+↳   after → 1.5333333330850666e-06
+↳   1e-6 * before → 1.5333333330850665e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, equality, dual: 2.4666666670225547e-06 → 2.4666666670225547e-06
+↳ after <= 1e-6 * before → false
+↳   after → 2.4666666670225547e-06
+↳   1e-6 * before → 2.4666666670225548e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, equalityFree, primal: 8.666666666804861e-07 → 8.666666666804861e-07
+↳ after <= 1e-6 * before → false
+↳   after → 8.666666666804861e-07
+↳   1e-6 * before → 8.666666666804861e-13
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, equalityFree, dual: 7.261183252135399e-07 → 7.261183252135399e-07
+↳ after <= 1e-6 * before → false
+↳   after → 7.261183252135399e-07
+↳   1e-6 * before → 7.261183252135398e-13
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, covering, primal: 1.1333333330439582e-06 → 1.1333333330439582e-06
+↳ after <= 1e-6 * before → false
+↳   after → 1.1333333330439582e-06
+↳   1e-6 * before → 1.1333333330439581e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, covering, dual: 2.4666666670225547e-06 → 2.4666666670225547e-06
+↳ after <= 1e-6 * before → false
+↳   after → 2.4666666670225547e-06
+↳   1e-6 * before → 2.4666666670225548e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, packing, primal: 1.1333333337285958e-06 → 1.1333333337285958e-06
+↳ after <= 1e-6 * before → false
+↳   after → 1.1333333337285958e-06
+↳   1e-6 * before → 1.1333333337285957e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, packing, dual: 1.1333333337285958e-06 → 1.1333333337285958e-06
+↳ after <= 1e-6 * before → false
+↳   after → 1.1333333337285958e-06
+↳   1e-6 * before → 1.1333333337285957e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, equality, primal: 8.442227505316821e-06 → 8.442227505316821e-06
+↳ after <= 1e-6 * before → false
+↳   after → 8.442227505316821e-06
+↳   1e-6 * before → 8.442227505316822e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, equality, dual: 9.899575217395474e-06 → 9.899575217395474e-06
+↳ after <= 1e-6 * before → false
+↳   after → 9.899575217395474e-06
+↳   1e-6 * before → 9.899575217395474e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, equalityFree, primal: 9.09877638867669e-06 → 9.09877638867669e-06
+↳ after <= 1e-6 * before → false
+↳   after → 9.09877638867669e-06
+↳   1e-6 * before → 9.09877638867669e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, equalityFree, dual: 3.0008657535972833e-06 → 3.0008657535972833e-06
+↳ after <= 1e-6 * before → false
+↳   after → 3.0008657535972833e-06
+↳   1e-6 * before → 3.000865753597283e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, covering, primal: 5.972692915565961e-06 → 5.972692915565961e-06
+↳ after <= 1e-6 * before → false
+↳   after → 5.972692915565961e-06
+↳   1e-6 * before → 5.972692915565961e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, covering, dual: 1.3850263501137154e-05 → 1.3850263501137154e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.3850263501137154e-05
+↳   1e-6 * before → 1.3850263501137153e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, packing, primal: 1.1773277973728381e-05 → 1.1773277973728381e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.1773277973728381e-05
+↳   1e-6 * before → 1.177327797372838e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, packing, dual: 1.1773277973728381e-05 → 1.1773277973728381e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.1773277973728381e-05
+↳   1e-6 * before → 1.177327797372838e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, equality, primal: 1.1875516985044134e-05 → 1.1875516985044134e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.1875516985044134e-05
+↳   1e-6 * before → 1.1875516985044134e-11
+✔ Test theNumbersOfATextAreReadWhole() passed after 0.093 seconds.
+✔ Test aColumnsAllowanceGrowsWithItsValue() passed after 0.093 seconds.
+✔ Test theRuleIsTheSolvesOwnTolerances(_:) with 2 test cases passed after 0.093 seconds.
+✔ Test theNumbersOfTheWarningAreTheViolationAndTheFloor() passed after 0.093 seconds.
+✔ Test afterAPresolveThatReducesTheWarningIsMeasuredOnTheProblemAsGiven(_:) with 2 test cases passed after 0.093 seconds.
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) with 2 test cases failed after 0.093 seconds with 8 issues.
+↳ /// Demonstration, shown as it is. x is in [0, 1], y in [1, 2], and `balance`,
+↳ /// 1e12·x − 1e12·y ≥ 1e-3, asks x − y ≥ 1e-15 where x ≤ 1 ≤ y: no point satisfies it. The
+↳ /// answer is "optimal", and its point has x a few units in the last place above its upper
+↳ /// bound, inside the feasibility tolerance. The record says so: `violation.bounds` is that
+↳ /// excess. Since STB-04.7 the residual refinement that ends the engine's pass moves x until
+↳ /// the row is met: the row is not missed by more than the threshold and has no warning.
+↳ /// Before that step it was missed by more, and had the warning (the run without the pass
+↳ /// still shows it: `aLargeTermRowIsMetAfterThePass` in `ResidualRefinementTests`). Whether
+↳ /// a point may be returned outside a column bound at all is the owner's question. (The
+↳ /// three findings noticed with it are failing tests in `LargeTermRowFindingTests`.)
+✔ Test aRowsAllowanceIsTakenFromItsTermsAtThePoint() passed after 0.093 seconds.
+✔ Test postsolvedAddsTheWarningWhenHandedTheRule() passed after 0.093 seconds.
+✔ Test anInfeasibleAnswerWithoutAViolationHasNoWarning(_:) with 2 test cases passed after 0.093 seconds.
+✔ Test demonstration_withoutPresolveTheModelOfFinding1IsAnsweredInfeasible(_:) with 2 test cases passed after 0.093 seconds.
+✔ Test demonstration_aRowWhoseTermsOverflowIsWarnedWithAFloorOfNaN() passed after 0.093 seconds.
+✔ Test theFloorPrintedIsTheNamedRowsOwn() passed after 0.093 seconds.
+✔ Test demonstration_aRunStoppedAtAPrimalFeasiblePointGetsTheWarning(_:) with 2 test cases passed after 0.093 seconds.
+✔ Test aPointEarnsItAboveTheThresholdAndInsideTheRule() passed after 0.093 seconds.
+✔ Test demonstration_aCoordinateOfMinusInfinityAtItsInfiniteLowerBoundEarnsNoWarning() passed after 0.093 seconds.
+✔ Test theWarningNamesTheRowTheViolationAndTheFloor() passed after 0.093 seconds.
+✔ Test ofSeveralRowsTheWarningNamesTheOneMissedByMost() passed after 0.093 seconds.
+✘ Test aLargeTermRowIsMetAfterThePass(_:) with 2 test cases failed after 0.093 seconds with 2 issues.
+↳ /// The loop, seen in a record. x is in [0, 1], y in [1, 2], and the row is
+↳ /// 1e12·x − 1e12·y ≥ 1e-3: one unit in the last place of x is 2.2e-4 in the row. The run
+↳ /// without the pass returns the row missed by more than 1e-6. With the pass x is moved
+↳ /// until the row is met to 1e-6, and stays within 8 units in the last place of its bound.
+✔ Test whereACallCorrectsNothingTheLoopChangesNothing() passed after 0.093 seconds.
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, equality, dual: 1.0428787278295321e-05 → 1.0428787278295321e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.0428787278295321e-05
+↳   1e-6 * before → 1.0428787278295321e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, equalityFree, primal: 1.1003310675662725e-05 → 1.1003310675662725e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.1003310675662725e-05
+↳   1e-6 * before → 1.1003310675662723e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, equalityFree, dual: 9.927856961933995e-07 → 9.927856961933995e-07
+↳ after <= 1e-6 * before → false
+↳   after → 9.927856961933995e-07
+↳   1e-6 * before → 9.927856961933994e-13
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, covering, primal: 9.287972045515317e-06 → 9.287972045515317e-06
+↳ after <= 1e-6 * before → false
+↳   after → 9.287972045515317e-06
+↳   1e-6 * before → 9.287972045515316e-12
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, covering, dual: 1.2635811439933578e-05 → 1.2635811439933578e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2635811439933578e-05
+↳   1e-6 * before → 1.2635811439933577e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, packing, primal: 1.039189562677532e-05 → 1.039189562677532e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.039189562677532e-05
+↳   1e-6 * before → 1.0391895626775319e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, packing, dual: 1.039189562677532e-05 → 1.039189562677532e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.039189562677532e-05
+↳   1e-6 * before → 1.0391895626775319e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, equality, primal: 1.2723466133437062e-05 → 1.2723466133437062e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2723466133437062e-05
+↳   1e-6 * before → 1.2723466133437062e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, equality, dual: 1.0597347201180518e-05 → 1.0597347201180518e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.0597347201180518e-05
+↳   1e-6 * before → 1.0597347201180517e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, equalityFree, primal: 1.2723466133437062e-05 → 1.2723466133437062e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2723466133437062e-05
+↳   1e-6 * before → 1.2723466133437062e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, equalityFree, dual: 3.162743510528584e-06 → 3.162743510528584e-06
+↳ after <= 1e-6 * before → false
+↳   after → 3.162743510528584e-06
+↳   1e-6 * before → 3.1627435105285838e-12
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, equality, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999999999979527, 1.0000000000282012, 0.9999999998135436, 1.0000000004771126, 0.49999999973989234, 0.5000000001015188, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, covering, primal: 1.2371345457624767e-05 → 1.2371345457624767e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2371345457624767e-05
+↳   1e-6 * before → 1.2371345457624766e-11
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, equality, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999999999998566, 1.0000000000196216, 0.9999999998701404, 1.0000000003333371, 0.4999999998176128, 0.5000000000714391, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, covering, dual: 1.0597347201180518e-05 → 1.0597347201180518e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.0597347201180518e-05
+↳   1e-6 * before → 1.0597347201180517e-11
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, equalityFree, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999999999979596, 1.0000000000281029, 0.999999999814208, 1.0000000004753873, 0.49999999974084336, 0.5000000001011445, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, packing, primal: 9.749969814639543e-06 → 9.749969814639543e-06
+↳ after <= 1e-6 * before → false
+↳   after → 9.749969814639543e-06
+↳   1e-6 * before → 9.749969814639542e-12
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, equalityFree, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999999999979576, 1.0000000000294251, 0.9999999997996906, 1.0000000005231706, 0.49999999971042275, 0.5000000001143493, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, covering, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999999999979576, 1.0000000000294247, 0.999999999799693, 1.000000000523166, 0.49999999971042475, 0.5000000001143488, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, packing, dual: 9.749969814639543e-06 → 9.749969814639543e-06
+↳ after <= 1e-6 * before → false
+↳   after → 9.749969814639543e-06
+↳   1e-6 * before → 9.749969814639542e-12
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, covering, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999999999998566, 1.0000000000196216, 0.9999999998701404, 1.0000000003333371, 0.4999999998176128, 0.5000000000714391, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, packing, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999999999984601, 1.0000000000218334, 0.9999999998529299, 1.0000000003813678, 0.4999999997899943, 0.5000000000826105, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, equality, primal: 1.358493604177628e-05 → 1.358493604177628e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.358493604177628e-05
+↳   1e-6 * before → 1.3584936041776278e-11
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, packing, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999999999984601, 1.0000000000218334, 0.9999999998529299, 1.0000000003813678, 0.4999999997899943, 0.5000000000826105, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, equality, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0009469696983953, 0.9818181817985578, 1.1704545455784023, 0.35064935036497474, 1.085937500116877, 0.0, 0.6624999999725475, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539618119974, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳   byHand[name] → [2.000946969697838, 0.9818181818067202, 1.1704545455250173, 0.3506493504904517, 1.0859375000644342, 0.0, 0.6624999999851483, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539618119975, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳     some → [2.000946969697838, 0.9818181818067202, 1.1704545455250173, 0.3506493504904517, 1.0859375000644342, 0.0, 0.6624999999851483, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539618119975, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, equality, dual: 1.3612821442910733e-05 → 1.3612821442910733e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.3612821442910733e-05
+↳   1e-6 * before → 1.3612821442910733e-11
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, equality, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0009469696987128, 0.981818181795662, 1.1704545455913362, 0.3506493503433761, 1.0859375001233749, 0.0, 0.6624999999717719, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539618119974, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳   byHand[name] → [2.000946969697838, 0.9818181818067202, 1.1704545455250173, 0.3506493504904517, 1.0859375000644342, 0.0, 0.6624999999851483, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539618119975, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳     some → [2.000946969697838, 0.9818181818067202, 1.1704545455250173, 0.3506493504904517, 1.0859375000644342, 0.0, 0.6624999999851483, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539618119975, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, equalityFree, primal: 1.2866088004309572e-05 → 1.2866088004309572e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2866088004309572e-05
+↳   1e-6 * before → 1.2866088004309572e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, equalityFree, dual: 1.0532421612946351e-05 → 1.0532421612946351e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.0532421612946351e-05
+↳   1e-6 * before → 1.0532421612946351e-11
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, equalityFree, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.001458333334266, 0.9719999999891729, 1.262500000045852, 0.0, 1.402343749869261, -0.26999999979484585, 0.7502499999075082, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539583333332, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳   byHand[name] → [2.0014583333338716, 0.9719999999940385, 1.262500000024525, 0.0, 1.4023437499324387, -0.26999999989517254, 0.750249999953164, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539583333333, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳     some → [2.0014583333338716, 0.9719999999940385, 1.262500000024525, 0.0, 1.4023437499324387, -0.26999999989517254, 0.750249999953164, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539583333333, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, equalityFree, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999999999984892, 1.0000000002919662, 0.9999999972435262, 1.0000000105669202, 0.4999999904135678, 0.5000000082179817, 0.49999999731868766, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳   byHand[name] → [1.9999999999884805, 1.0000000002279361, 0.9999999978157172, 1.0000000084605256, 0.49999999226566555, 0.50000000666941, 0.49999999781372967, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳     some → [1.9999999999884805, 1.0000000002279361, 0.9999999978157172, 1.0000000084605256, 0.49999999226566555, 0.50000000666941, 0.49999999781372967, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, covering, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0008417508415484, 0.9831649831665514, 1.1623376623321522, 0.36868686869296513, 1.0787037037030809, 0.0, 0.6641414141409889, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.492352161760533, 6.55901875901876, 5.841070041070042]
+↳   byHand[name] → [2.000841750841511, 0.9831649831677071, 1.1623376623226465, 0.3686868687179325, 1.0787037036919587, 0.0, 0.664141414143847, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.492352161760532, 6.55901875901876, 5.841070041070042]
+↳     some → [2.000841750841511, 0.9831649831677071, 1.1623376623226465, 0.3686868687179325, 1.0787037036919587, 0.0, 0.664141414143847, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.492352161760532, 6.55901875901876, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, covering, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0007716049373157, 0.9841269841399963, 1.156249999918179, 0.3827160495702671, 1.0729166665896408, 0.0, 0.6655092592773467, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488255, 5.841070041070042]
+↳   byHand[name] → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+↳     some → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, packing, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.000771604937284, 0.9841269841403407, 1.1562499999159845, 0.38271604957566435, 1.0729166665872487, 0.0, 0.6655092592779854, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+↳   byHand[name] → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+↳     some → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, covering, primal: 1.302257080461571e-05 → 1.302257080461571e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.302257080461571e-05
+↳   1e-6 * before → 1.302257080461571e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, covering, dual: 1.3612821442910733e-05 → 1.3612821442910733e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.3612821442910733e-05
+↳   1e-6 * before → 1.3612821442910733e-11
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, packing, primal: 1.2412915491302175e-05 → 1.2412915491302175e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2412915491302175e-05
+↳   1e-6 * before → 1.2412915491302173e-11
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, packing, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.000771604937284, 0.9841269841403407, 1.1562499999159845, 0.38271604957566435, 1.0729166665872487, 0.0, 0.6655092592779854, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+↳   byHand[name] → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+↳     some → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+✘ Test aDisturbedVertexIsRefinedByTheLoop() recorded an issue at RefinementTests.swift:587:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, packing, dual: 1.2412915491302175e-05 → 1.2412915491302175e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2412915491302175e-05
+↳   1e-6 * before → 1.2412915491302173e-11
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, equality, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0001356668003827, 0.9963369963693333, 1.0480769228220055, 0.7388414062705769, 1.7051282042575435, 0.0, 0.8564814818134321, 0.39926739910116765, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403372520996, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [2.0001356668013126, 0.9963369963559358, 1.0480769229152682, 0.738841406021827, 1.7051282045123672, 0.0, 0.8564814817344346, 0.3992673991369272, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403372520995, 6.412498612498613, 5.802974802974804]
+↳     some → [2.0001356668013126, 0.9963369963559358, 1.0480769229152682, 0.738841406021827, 1.7051282045123672, 0.0, 0.8564814817344346, 0.3992673991369272, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403372520995, 6.412498612498613, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, equality, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.000135666799564, 0.9963369963889873, 1.0480769226272049, 0.7388414069564809, 1.705128203370116, 0.0, 0.8564814822196527, 0.39926739888301793, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403372520996, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [2.0001356668013126, 0.9963369963559358, 1.0480769229152682, 0.738841406021827, 1.7051282045123672, 0.0, 0.8564814817344346, 0.3992673991369272, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403372520995, 6.412498612498613, 5.802974802974804]
+↳     some → [2.0001356668013126, 0.9963369963559358, 1.0480769229152682, 0.738841406021827, 1.7051282045123672, 0.0, 0.8564814817344346, 0.3992673991369272, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403372520995, 6.412498612498613, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, equalityFree, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9998075998013638, 1.0051948052973696, 0.9318181810612768, 1.3703703721491762, 0.0, 1.209090906405707, -0.005555552092067997, 0.6428571415168833, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403377072929, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [1.999807599804271, 1.0051948052512933, 0.9318181813930758, 1.3703703713827806, 0.0, 1.2090909075367073, -0.005555553539559175, 0.6428571420734938, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403377072929, 6.412498612498613, 5.802974802974804]
+↳     some → [1.999807599804271, 1.0051948052512933, 0.9318181813930758, 1.3703703713827806, 0.0, 1.2090909075367073, -0.005555553539559175, 0.6428571420734938, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403377072929, 6.412498612498613, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, equalityFree, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999999999512157, 1.0000000013696557, 0.9999999815987619, 1.0000001015090256, 0.9999997229277321, 0.5000001980610064, 0.49999985791024965, 0.5000000403489735, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403374403376, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [1.999999999889937, 1.000000002952835, 0.9999999614258211, 1.0000002087887845, 0.999999437853022, 0.5000003977144952, 0.4999997169680944, 0.5000000798545327, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403374403376, 6.412498612498613, 5.802974802974804]
+↳     some → [1.999999999889937, 1.000000002952835, 0.9999999614258211, 1.0000002087887845, 0.999999437853022, 0.5000003977144952, 0.4999997169680944, 0.5000000798545327, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403374403376, 6.412498612498613, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, covering, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9997970283689057, 1.005366062504065, 0.9305694305928879, 1.3732775160998123, 0.0, 1.2047619047751574, 0.0, 0.6407164264254223, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.74617604754896, 8.159018759018759, 7.174403376339536, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [1.9997970283689632, 1.0053660625032752, 0.9305694305974006, 1.3732775160922386, 0.0, 1.2047619047785614, 0.0, 0.6407164264239055, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.74617604754896, 8.159018759018759, 7.174403376339535, 6.412498612498613, 5.802974802974804]
+↳     some → [1.9997970283689632, 1.0053660625032752, 0.9305694305974006, 1.3732775160922386, 0.0, 1.2047619047785614, 0.0, 0.6407164264239055, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.74617604754896, 8.159018759018759, 7.174403376339535, 6.412498612498613, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, covering, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0016709216713586, 0.9687024086989292, 1.2812437562543313, 0.0, 2.5917378917136324, 0.0, 0.48974747476797736, 0.5892551892431491, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159019091325007, 7.174403606839504, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [2.0016709216709545, 0.9687024087022108, 1.2812437562440755, 0.0, 2.5917378917386062, 0.0, 0.48974747474561703, 0.5892551892566442, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159019091325007, 7.174403606839505, 6.412498612498613, 5.802974802974804]
+↳     some → [2.0016709216709545, 0.9687024087022108, 1.2812437562440755, 0.0, 2.5917378917386062, 0.0, 0.48974747474561703, 0.5892551892566442, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159019091325007, 7.174403606839505, 6.412498612498613, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, packing, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9997978620033685, 1.0053571428409005, 0.93061224498033, 1.3732142855867442, 0.0, 1.20478571433752, 0.0, 0.6407069970628207, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018756073857, 7.174403374403376, 6.412498611689574, 5.802974802974804]
+↳   byHand[name] → [1.9997978620023666, 1.0053571428520396, 0.9306122449247651, 1.3732142856717595, 0.0, 1.2047857143035352, 0.0, 0.6407069970769312, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.15901875607386, 7.174403374403376, 6.412498611689575, 5.802974802974804]
+↳     some → [1.9997978620023666, 1.0053571428520396, 0.9306122449247651, 1.3732142856717595, 0.0, 1.2047857143035352, 0.0, 0.6407069970769312, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.15901875607386, 7.174403374403376, 6.412498611689575, 5.802974802974804]
+✘ Test aDisturbedVertexIsRefinedByTheLoop() failed after 0.259 seconds with 40 issues.
+↳ /// The loop corrects. On a vertex whose basic values were moved off it, the residual it
+↳ /// leaves is a millionth of the one it found or less, and only basic values have moved.
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, packing, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9997978620033685, 1.0053571428409005, 0.93061224498033, 1.3732142855867442, 0.0, 1.20478571433752, 0.0, 0.6407069970628207, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018756073857, 7.174403374403376, 6.412498611689574, 5.802974802974804]
+↳   byHand[name] → [1.9997978620023666, 1.0053571428520396, 0.9306122449247651, 1.3732142856717595, 0.0, 1.2047857143035352, 0.0, 0.6407069970769312, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.15901875607386, 7.174403374403376, 6.412498611689575, 5.802974802974804]
+↳     some → [1.9997978620023666, 1.0053571428520396, 0.9306122449247651, 1.3732142856717595, 0.0, 1.2047857143035352, 0.0, 0.6407069970769312, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.15901875607386, 7.174403374403376, 6.412498611689575, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, equality, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9998065426594496, 1.0052192705984895, 0.9315684310329573, 1.3711843723667274, 0.0, 1.2064935054442172, 0.0, 0.6381475683475216, 0.5014577250074869, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831948522454, 6.945831945831946, 6.302974802974804, 5.773563053344053]
+↳   byHand[name] → [1.9998065426603164, 1.0052192705789926, 0.9315684311949205, 1.371184371981199, 0.0, 1.2064935058175248, 0.0, 0.6381475677385062, 0.5014577253653599, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831948522455, 6.945831945831946, 6.302974802974804, 5.7735630533440565]
+↳     some → [1.9998065426603164, 1.0052192705789926, 0.9315684311949205, 1.371184371981199, 0.0, 1.2064935058175248, 0.0, 0.6381475677385062, 0.5014577253653599, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831948522455, 6.945831945831946, 6.302974802974804, 5.7735630533440565]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, equality, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999518338816784, 1.0007670900316863, 0.9981030875507684, 0.9530219775596318, 1.3476731606639367, 0.0, 1.2119755243531043, 0.0, 0.6382751177769418, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.77440337168395, 7.745831945831947, 6.94583194707285, 6.302974802974804, 5.773563038268921]
+↳   byHand[name] → [1.9999518338811826, 1.0007670900418462, 0.9981030874610017, 0.9530219778446454, 1.3476731603344971, 0.0, 1.2119755244468076, 0.0, 0.6382751177452267, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403371683949, 7.745831945831947, 6.9458319470728505, 6.302974802974804, 5.773563038268921]
+↳     some → [1.9999518338811826, 1.0007670900418462, 0.9981030874610017, 0.9530219778446454, 1.3476731603344971, 0.0, 1.2119755244468076, 0.0, 0.6382751177452267, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403371683949, 7.745831945831947, 6.9458319470728505, 6.302974802974804, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, equalityFree, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9998065426594496, 1.0052192705984895, 0.9315684310329573, 1.3711843723667274, 0.0, 1.2064935054442172, 0.0, 0.6381475683475216, 0.5014577250074869, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831948522454, 6.945831945831946, 6.302974802974804, 5.773563053344053]
+↳   byHand[name] → [1.9998065426603164, 1.0052192705789926, 0.9315684311949205, 1.371184371981199, 0.0, 1.2064935058175248, 0.0, 0.6381475677385062, 0.5014577253653599, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831948522455, 6.945831945831946, 6.302974802974804, 5.7735630533440565]
+↳     some → [1.9998065426603164, 1.0052192705789926, 0.9315684311949205, 1.371184371981199, 0.0, 1.2064935058175248, 0.0, 0.6381475677385062, 0.5014577253653599, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831948522455, 6.945831945831946, 6.302974802974804, 5.7735630533440565]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, equalityFree, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999999999195497, 1.0000000279207513, 0.9999995251440588, 1.0000034033130847, 0.9999874757872526, 0.5000128215059066, 0.4999852404247377, 0.5000089330832408, 0.4999977889558645, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831945831947, 6.945831945831946, 6.302974802974804, 5.773563038268921]
+↳   byHand[name] → [1.9999999993787958, 1.0000000213049358, 0.9999996408506429, 1.0000025564980104, 0.9999906431461286, 0.5000095365715925, 0.49998906225468276, 0.5000065994296864, 0.49999837089348237, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831945831947, 6.945831945831946, 6.302974802974804, 5.773563038268921]
+↳     some → [1.9999999993787958, 1.0000000213049358, 0.9999996408506429, 1.0000025564980104, 0.9999906431461286, 0.5000095365715925, 0.49998906225468276, 0.5000065994296864, 0.49999837089348237, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831945831947, 6.945831945831946, 6.302974802974804, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, covering, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9997920446861608, 1.0054639238928944, 0.9297924293612084, 1.3750915760141513, 0.0, 1.2030303022445694, 0.0, 0.6435299406364982, 0.49834790991361966, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831952545648, 6.945831951585111, 6.302974802974804, 5.773563038268921]
+↳   byHand[name] → [1.9997920446870592, 1.0054639238777172, 0.9297924294708171, 1.3750915757742739, 0.0, 1.2030303024554239, 0.0, 0.6435299403107454, 0.498347910101387, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831952545647, 6.94583195158511, 6.302974802974804, 5.773563038268921]
+↳     some → [1.9997920446870592, 1.0054639238777172, 0.9297924294708171, 1.3750915757742739, 0.0, 1.2030303024554239, 0.0, 0.6435299403107454, 0.498347910101387, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831952545647, 6.94583195158511, 6.302974802974804, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, covering, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999518338816784, 1.0007670900316863, 0.9981030875507684, 0.9530219775596318, 1.3476731606639367, 0.0, 1.2119755243531043, 0.0, 0.6382751177769418, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.77440337168395, 7.745831945831947, 6.94583194707285, 6.302974802974804, 5.773563038268921]
+↳   byHand[name] → [1.9999518338811826, 1.0007670900418462, 0.9981030874610017, 0.9530219778446454, 1.3476731603344971, 0.0, 1.2119755244468076, 0.0, 0.6382751177452267, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403371683949, 7.745831945831947, 6.9458319470728505, 6.302974802974804, 5.773563038268921]
+↳     some → [1.9999518338811826, 1.0007670900418462, 0.9981030874610017, 0.9530219778446454, 1.3476731603344971, 0.0, 1.2119755244468076, 0.0, 0.6382751177452267, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403371683949, 7.745831945831947, 6.9458319470728505, 6.302974802974804, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, packing, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9997862137877307, 1.0055500055269753, 0.929230769384241, 1.376223775908679, 0.0, 1.202153846405548, 0.0, 0.6447619043987644, 0.4976648353684959, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403369849525, 7.745831945831947, 6.945831945831946, 6.302974799913029, 5.773563038268921]
+↳   byHand[name] → [1.9997862137890658, 1.0055500055046267, 0.9292307695444985, 1.376223775560488, 0.0, 1.2021538467074442, 0.0, 0.6447619039377657, 0.497664835632884, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403369849525, 7.745831945831947, 6.945831945831946, 6.302974799913028, 5.773563038268921]
+↳     some → [1.9997862137890658, 1.0055500055046267, 0.9292307695444985, 1.376223775560488, 0.0, 1.2021538467074442, 0.0, 0.6447619039377657, 0.497664835632884, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403369849525, 7.745831945831947, 6.945831945831946, 6.302974799913028, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, packing, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9997862137877307, 1.0055500055269753, 0.929230769384241, 1.376223775908679, 0.0, 1.202153846405548, 0.0, 0.6447619043987644, 0.4976648353684959, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403369849525, 7.745831945831947, 6.945831945831946, 6.302974799913029, 5.773563038268921]
+↳   byHand[name] → [1.9997862137890658, 1.0055500055046267, 0.9292307695444985, 1.376223775560488, 0.0, 1.2021538467074442, 0.0, 0.6447619039377657, 0.497664835632884, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403369849525, 7.745831945831947, 6.945831945831946, 6.302974799913028, 5.773563038268921]
+↳     some → [1.9997862137890658, 1.0055500055046267, 0.9292307695444985, 1.376223775560488, 0.0, 1.2021538467074442, 0.0, 0.6447619039377657, 0.497664835632884, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403369849525, 7.745831945831947, 6.945831945831946, 6.302974799913028, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, equality, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.000019028589898, 1.000738101188688, 0.9725150133170164, 1.2563186813334997, 0.0, 1.385416666664965, 0.0, 0.0, 1.286394557820365, 0.21333667395755354, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.34583195068618, 8.27916527916528, 7.445831943393595, 6.773563038268922, 6.218007482713365, 5.75017121321133]
+↳   byHand[name] → [2.0000190285909603, 1.0007381011762346, 0.9725150133862701, 1.2563186812117064, 0.0, 1.3854166667309893, 0.0, 0.0, 1.286394557720628, 0.21333667402362913, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.34583195068618, 8.27916527916528, 7.445831943393594, 6.773563038268922, 6.218007482713365, 5.750171213211331]
+↳     some → [2.0000190285909603, 1.0007381011762346, 0.9725150133862701, 1.2563186812117064, 0.0, 1.3854166667309893, 0.0, 0.0, 1.286394557720628, 0.21333667402362913, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.34583195068618, 8.27916527916528, 7.445831943393594, 6.773563038268922, 6.218007482713365, 5.750171213211331]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, equality, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9996608819326447, 1.0082617449192213, 0.9040519001465868, 1.447604351061127, 0.0, 1.089608307853239, 0.0, 1.0486154723290233, 0.0, 0.6819929101408738, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.2791652888086, 7.445831945831946, 6.773563017155276, 6.218007454073807, 5.750171225403424]
+↳   byHand[name] → [1.9996608819336248, 1.0082617449048743, 0.904051900240414, 1.447604350872208, 0.0, 1.0896083079919996, 0.0, 1.0486154721928784, 0.0, 0.6819929101929743, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.2791652888086, 7.445831945831946, 6.773563017155276, 6.218007454073806, 5.750171225403424]
+↳     some → [1.9996608819336248, 1.0082617449048743, 0.904051900240414, 1.447604350872208, 0.0, 1.0896083079919996, 0.0, 1.0486154721928784, 0.0, 0.6819929101929743, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.2791652888086, 7.445831945831946, 6.773563017155276, 6.218007454073806, 5.750171225403424]
+✔ Test demonstration_whereTheViolationStaysAboveTheFloorTheResidualIsUnderIt() passed after 0.292 seconds.
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, equalityFree, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9996259362884492, 1.0087995644044065, 0.9004480913483461, 1.4549531350393123, 0.0, 1.0841544118170792, 0.0, 1.053978734297689, 0.0, 0.679941842828835, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831932687448, 8.27916527916528, 7.445831951518023, 6.773563038268922, 6.218007482713365, 5.7501712502793625]
+↳   byHand[name] → [1.999625936289045, 1.0087995643989465, 0.9004480913721862, 1.4549531350061493, 0.0, 1.0841544118291329, 0.0, 1.0539787342921398, 0.0, 0.6799418428295645, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831932687446, 8.27916527916528, 7.445831951518022, 6.773563038268922, 6.218007482713365, 5.750171250279363]
+↳     some → [1.999625936289045, 1.0087995643989465, 0.9004480913721862, 1.4549531350061493, 0.0, 1.0841544118291329, 0.0, 1.0539787342921398, 0.0, 0.6799418428295645, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831932687446, 8.27916527916528, 7.445831951518022, 6.773563038268922, 6.218007482713365, 5.750171250279363]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, equalityFree, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999947972589678, 1.0002289257596158, 0.99505512302279, 1.045453469333216, 0.7812530736655828, 0.8028826983500738, 0.0, 0.9857168502067174, 0.24385910988217774, 0.5565483870471175, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.27916527916528, 7.445831945831946, 6.773563038271302, 6.218007482713365, 5.750171225403424]
+↳   byHand[name] → [1.9999947966303866, 1.0002289451478017, 0.9950548340174825, 1.0454552206186587, 0.7812480624224261, 0.8028858287556734, 0.0, 0.9857126518135098, 0.24386320252938723, 0.5565471272230272, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.27916527916528, 7.445831945831946, 6.773563038271298, 6.218007482713365, 5.750171225403424]
+↳     some → [1.9999947966303866, 1.0002289451478017, 0.9950548340174825, 1.0454552206186587, 0.7812480624224261, 0.8028858287556734, 0.0, 0.9857126518135098, 0.24386320252938723, 0.5565471272230272, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.27916527916528, 7.445831945831946, 6.773563038271298, 6.218007482713365, 5.750171225403424]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, covering, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0000170172966816, 1.0007671337739532, 0.972333488850502, 1.256660618783539, 0.0, 1.3852193762075846, 0.0, 0.0, 1.2866961688767105, 0.21313793372543796, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.34583194986433, 8.27916527916528, 7.445831945831946, 6.773563043975057, 6.218007491816643, 5.750171225403424]
+↳   byHand[name] → [2.0000170172984753, 1.0007671337443766, 0.9723334890543238, 1.2566606183684177, 0.0, 1.385219376478362, 0.0, 0.0, 1.286696168402459, 0.21313793404974193, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831949864328, 8.27916527916528, 7.445831945831946, 6.773563043975055, 6.218007491816641, 5.750171225403424]
+↳     some → [2.0000170172984753, 1.0007671337443766, 0.9723334890543238, 1.2566606183684177, 0.0, 1.385219376478362, 0.0, 0.0, 1.286696168402459, 0.21313793404974193, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831949864328, 8.27916527916528, 7.445831945831946, 6.773563043975055, 6.218007491816641, 5.750171225403424]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, covering, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9996608819326447, 1.0082617449192213, 0.9040519001465868, 1.447604351061127, 0.0, 1.089608307853239, 0.0, 1.0486154723290233, 0.0, 0.6819929101408738, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.2791652888086, 7.445831945831946, 6.773563017155276, 6.218007454073807, 5.750171225403424]
+↳   byHand[name] → [1.9996608819336248, 1.0082617449048743, 0.904051900240414, 1.447604350872208, 0.0, 1.0896083079919996, 0.0, 1.0486154721928784, 0.0, 0.6819929101929743, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.2791652888086, 7.445831945831946, 6.773563017155276, 6.218007454073806, 5.750171225403424]
+↳     some → [1.9996608819336248, 1.0082617449048743, 0.904051900240414, 1.447604350872208, 0.0, 1.0896083079919996, 0.0, 1.0486154721928784, 0.0, 0.6819929101929743, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.2791652888086, 7.445831945831946, 6.773563017155276, 6.218007454073806, 5.750171225403424]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, packing, primal, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999631923042571, 1.008709702751062, 0.9010360385842857, 1.4537807393600266, 0.0, 1.0849902698295557, 0.0, 1.0531846422269835, 0.0, 0.6802366310170213, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831934750736, 8.27916527916528, 7.445831945831946, 6.773563025493912, 6.21800746321487, 5.750171225403424]
+↳   byHand[name] → [1.9996319230466915, 1.0087097026871248, 0.9010360390154918, 1.4537807384759798, 0.0, 1.0849902704913283, 0.0, 1.0531846415718524, 0.0, 0.6802366312689047, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831934750738, 8.27916527916528, 7.445831945831946, 6.77356302549391, 6.218007463214869, 5.750171225403424]
+↳     some → [1.9996319230466915, 1.0087097026871248, 0.9010360390154918, 1.4537807384759798, 0.0, 1.0849902704913283, 0.0, 1.0531846415718524, 0.0, 0.6802366312689047, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831934750738, 8.27916527916528, 7.445831945831946, 6.77356302549391, 6.218007463214869, 5.750171225403424]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, packing, dual, disturbed: false
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999631923042571, 1.008709702751062, 0.9010360385842857, 1.4537807393600266, 0.0, 1.0849902698295557, 0.0, 1.0531846422269835, 0.0, 0.6802366310170213, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831934750736, 8.27916527916528, 7.445831945831946, 6.773563025493912, 6.21800746321487, 5.750171225403424]
+↳   byHand[name] → [1.9996319230466915, 1.0087097026871248, 0.9010360390154918, 1.4537807384759798, 0.0, 1.0849902704913283, 0.0, 1.0531846415718524, 0.0, 0.6802366312689047, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831934750738, 8.27916527916528, 7.445831945831946, 6.77356302549391, 6.218007463214869, 5.750171225403424]
+↳     some → [1.9996319230466915, 1.0087097026871248, 0.9010360390154918, 1.4537807384759798, 0.0, 1.0849902704913283, 0.0, 1.0531846415718524, 0.0, 0.6802366312689047, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831934750738, 8.27916527916528, 7.445831945831946, 6.77356302549391, 6.218007463214869, 5.750171225403424]
+✘ Test aPassThatGivesUpEndsOnTheRefinedVertex() recorded an issue at RefinementTests.swift:671:9: Expectation failed: moved > 0
+↳ the pass left every vertex it returned to as the unrefined run has it
+↳ moved > 0 → false
+↳   moved → 0
+✘ Test aPassThatGivesUpEndsOnTheRefinedVertex() failed after 0.329 seconds with 1 issue.
+↳ /// `refine` calls the loop where the pass gives up and the run returns to the basis it
+↳ /// started from: the iterates are those of the unrefined run, on a fresh factorization of
+↳ /// its basis, after the loop, bit for bit; and in some runs the loop has moved them.
+✔ Test demonstration_underTheFloorTheRefinedViolationIsSometimesAboveTheUnrefinedOne() passed after 0.409 seconds.
+✔ Test theResidualIsRefinedToTheFloor() passed after 0.432 seconds.
+✘ Test aRunThatKeepsItsBasisEndsOnTheRefinedVertex() recorded an issue at RefinementTests.swift:650:9: Expectation failed: moved > 0
+↳ the pass left every vertex it kept as the unrefined run has it
+↳ moved > 0 → false
+↳   moved → 0
+✘ Test aRunThatKeepsItsBasisEndsOnTheRefinedVertex() failed after 0.443 seconds with 1 issue.
+↳ /// `refine` calls the loop on the vertex of a basis that is optimal at the tighter
+↳ /// tolerances as well. Where the run with the pass makes no pivot more than the run
+↳ /// without it, its iterates are those of the unrefined run after the loop, bit for bit;
+↳ /// and in some of those runs the loop has moved them.
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, equality, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999969999979528, 1.0000020000282013, 0.9999979998135438, 1.000002000477113, 0.4999984997398926, 0.5000015001015189, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, equality, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999996999998566, 0.9999980000196216, 1.0000019998701404, 0.9999980003333369, 0.5000014998176125, 0.5000015000714392, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, equalityFree, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999969999979597, 1.000002000028103, 1.0000019998142078, 1.0000020004753878, 0.4999984997408436, 0.49999850010114444, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, equalityFree, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999969999979577, 1.0000020000294252, 1.0000019997996903, 0.9999980005231701, 0.5000014997104225, 0.4999985001143492, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, covering, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999969999979577, 1.0000020000294247, 0.9999979997996932, 1.0000020005231665, 0.5000014997104245, 0.49999850011434865, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, covering, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999996999998566, 0.9999980000196216, 1.0000019998701404, 0.9999980003333369, 0.5000014998176125, 0.5000015000714392, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, packing, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0000029999984603, 0.9999980000218334, 1.0000019998529297, 0.9999980003813674, 0.49999849978999455, 0.5000015000826106, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 6, packing, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0000029999984603, 0.9999980000218334, 1.0000019998529297, 0.9999980003813674, 0.49999849978999455, 0.5000015000826106, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳   byHand[name] → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+↳     some → [1.999999999998646, 1.0000000000190772, 0.9999999998718625, 1.0000000003317446, 0.4999999998174985, 0.5000000000717452, 4.8999999999999995, 6.371428571428571, 4.871428571428571, 3.9825396825396826, 3.3825396825396825, 5.892352092352093]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, equality, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0009439687514257, 0.9818201636167396, 1.170456716032948, 0.3506507010143251, 1.085939586054377, 0.0, 0.6624983374725475, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382534235580356, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳   byHand[name] → [2.000946969697838, 0.9818181818067202, 1.1704545455250173, 0.3506493504904517, 1.0859375000644342, 0.0, 0.6624999999851483, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539618119975, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳     some → [2.000946969697838, 0.9818181818067202, 1.1704545455250173, 0.3506493504904517, 1.0859375000644342, 0.0, 0.6624999999851483, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539618119975, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, equality, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0009499706456824, 0.9818201636138438, 1.1704567160458819, 0.3506479996940257, 1.085939586060875, 0.0, 0.6624983374717719, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382534235580356, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳   byHand[name] → [2.000946969697838, 0.9818181818067202, 1.1704545455250173, 0.3506493504904517, 1.0859375000644342, 0.0, 0.6624999999851483, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539618119975, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳     some → [2.000946969697838, 0.9818181818067202, 1.1704545455250173, 0.3506493504904517, 1.0859375000644342, 0.0, 0.6624999999851483, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539618119975, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, equalityFree, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0014553318759325, 0.9720019719891728, 1.262502262545852, 0.0, 1.402346152213011, -0.26999872979484607, 0.7502482496575082, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382534200793749, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳   byHand[name] → [2.0014583333338716, 0.9719999999940385, 1.262500000024525, 0.0, 1.4023437499324387, -0.26999999989517254, 0.750249999953164, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539583333333, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳     some → [2.0014583333338716, 0.9719999999940385, 1.262500000024525, 0.0, 1.4023437499324387, -0.26999999989517254, 0.750249999953164, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539583333333, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, equalityFree, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999996999984892, 1.0000020002919665, 1.0000019972435235, 0.9999980105669096, 0.5000014904135582, 0.49999850821797354, 0.5000014973186849, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳   byHand[name] → [1.9999999999884805, 1.0000000002279361, 0.9999999978157172, 1.0000000084605256, 0.49999999226566555, 0.50000000666941, 0.49999999781372967, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+↳     some → [1.9999999999884805, 1.0000000002279361, 0.9999999978157172, 1.0000000084605256, 0.49999999226566555, 0.50000000666941, 0.49999999781372967, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.55901875901876, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, covering, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0008387499997977, 0.9831669663315346, 1.16233549999449, 0.36868550000609646, 1.0787057824067845, 0.0, 0.664143078282403, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.492360654112695, 6.55901875901876, 5.841070041070042]
+↳   byHand[name] → [2.000841750841511, 0.9831649831677071, 1.1623376623226465, 0.3686868687179325, 1.0787037036919587, 0.0, 0.664141414143847, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.492352161760532, 6.55901875901876, 5.841070041070042]
+↳     some → [2.000841750841511, 0.9831649831677071, 1.1623376623226465, 0.3686868687179325, 1.0787037036919587, 0.0, 0.664141414143847, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.492352161760532, 6.55901875901876, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, covering, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0007746057089206, 0.9841289682669805, 1.156252156168179, 0.38271466685421757, 1.0729187395063073, 0.0, 0.6655075937680874, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559011120469576, 5.841070041070042]
+↳   byHand[name] → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+↳     some → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, packing, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.000774605708889, 0.9841250000133566, 1.1562521561659844, 0.38271743229171395, 1.0729187395039153, 0.0, 0.6655075937687261, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.5590111204695765, 5.841070041070042]
+↳   byHand[name] → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+↳     some → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 7, packing, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.000774605708889, 0.9841250000133566, 1.1562521561659844, 0.38271743229171395, 1.0729187395039153, 0.0, 0.6655075937687261, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.5590111204695765, 5.841070041070042]
+↳   byHand[name] → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+↳     some → [2.0007716049372877, 0.9841269841399113, 1.1562499999204117, 0.38271604956259503, 1.0729166665935335, 0.0, 0.6655092592762024, 5.185714285714285, 6.871428571428571, 5.315873015873016, 4.382539682539683, 7.4923520923520925, 6.559018679488256, 5.841070041070042]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, equality, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0001326666647157, 0.9963389927063296, 1.0480789708989282, 0.7388396674291706, 1.7051309093857479, 0.0, 0.8564833382949139, 0.39926599983376854, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174395198117623, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [2.0001356668013126, 0.9963369963559358, 1.0480769229152682, 0.738841406021827, 1.7051282045123672, 0.0, 0.8564814817344346, 0.3992673991369272, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403372520995, 6.412498612498613, 5.802974802974804]
+↳     some → [2.0001356668013126, 0.9963369963559358, 1.0480769229152682, 0.738841406021827, 1.7051282045123672, 0.0, 0.8564814817344346, 0.3992673991369272, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403372520995, 6.412498612498613, 5.802974802974804]
+✘ Test onTheFamilyTheLastCorrectionLeavesNoMoreThanTheLastResidualReturned() recorded an issue at RefinementTests.swift:624:9: Expectation failed: raised.isEmpty
+↳ the last correction raised the residual in 80 of 80 runs, among them ["order 6, equality, primal: 1.2952601954561936e-16 → 4.599495387826388e-16", "order 6, equality, dual: 1.2952601954561936e-16 → 3.9756557836427884e-16", "order 6, equalityFree, primal: 1.2952601954561936e-16 → 3.5897211130384356e-16", "order 6, equalityFree, dual: 1.2952601954561936e-16 → 6.259543148264688e-16"]
+↳ raised.isEmpty → false
+↳   raised → ["order 6, equality, primal: 1.2952601954561936e-16 → 4.599495387826388e-16", "order 6, equality, dual: 1.2952601954561936e-16 → 3.9756557836427884e-16", "order 6, equalityFree, primal: 1.2952601954561936e-16 → 3.5897211130384356e-16", "order 6, equalityFree, dual: 1.2952601954561936e-16 → 6.259543148264688e-16", "order 6, covering, primal: 1.2952601954561936e-16 → 7.560090119968444e-16", "order 6, covering, dual: 1.2952601954561936e-16 → 3.9756557836427884e-16", "order 6, packing, primal: 1.2952601954561936e-16 → 3.2387112068347133e-16", "order 6, packing, dual: 1.2952601954561936e-16 → 3.2387112068347133e-16", "order 7, equality, primal: 3.7898152972750646e-16 → 6.931679272121056e-16", "order 7, equality, dual: 3.7898152972750646e-16 → 4.731865052307076e-16", "order 7, equalityFree, primal: 6.169304485890233e-17 → 6.676338251296616e-16", "order 7, equalityFree, dual: 5.551115173944952e-17 → 7.041986039632406e-16", "order 7, covering, primal: 3.403589205646446e-16 → 1.8206562867340233e-15", "order 7, covering, dual: 3.704325784765475e-16 → 1.1658448220677933e-15", "order 7, packing, primal: 3.704325784765475e-16 → 3.828242563625057e-16", "order 7, packing, dual: 3.704325784765475e-16 → 3.828242563625057e-16", "order 8, equality, primal: 3.8700976446234396e-16 → 1.4909616267726807e-15", "order 8, equality, dual: 3.8700976446234396e-16 → 5.334067009164005e-16", "order 8, equalityFree, primal: 2.417575847908329e-16 → 7.329875045962223e-16", "order 8, equalityFree, dual: 1.5966064517904855e-16 → 5.975819663980852e-16", "order 8, covering, primal: 2.7361159496964456e-16 → 1.494095806391567e-15", "order 8, covering, dual: 6.983791987455421e-16 → 1.6187003637428752e-15", "order 8, packing, primal: 1.8383994251244157e-16 → 1.7357269894109882e-15", "order 8, packing, dual: 1.8383994251244157e-16 → 1.7357269894109882e-15", "order 9, equality, primal: 4.196227929646298e-16 → 1.3121956355626575e-15", "order 9, equality, dual: 3.811318334796051e-16 → 1.6534432297369422e-15", "order 9, equalityFree, primal: 4.196227929646298e-16 → 1.3121956355626575e-15", "order 9, equalityFree, dual: 3.5572160214155787e-16 → 7.533275259346728e-16", "order 9, covering, primal: 2.714125989974999e-16 → 1.1475016770579479e-15", "order 9, covering, dual: 3.811318334796051e-16 → 1.6534432297369422e-15", "order 9, packing, primal: 2.99516741606133e-16 → 4.762905660786641e-16", "order 9, packing, dual: 2.99516741606133e-16 → 4.762905660786641e-16", "order 10, equality, primal: 7.544782194267678e-16 → 1.2744915288978103e-15", "order 10, equality, dual: 4.972641839652683e-16 → 6.398092560863453e-16", "order 10, equalityFree, primal: 1.008542860820338e-15 → 1.3573509296226323e-15", "order 10, equalityFree, dual: 3.246292627187762e-16 → 2.5494325245009288e-15", "order 10, covering, primal: 5.707987741164412e-16 → 2.6201159409966662e-15", "order 10, covering, dual: 4.972641839652683e-16 → 6.398092560863453e-16", "order 10, packing, primal: 3.699842117058918e-16 → 1.267067588919293e-15", "order 10, packing, dual: 3.699842117058918e-16 → 1.267067588919293e-15", "order 6, equality, primal, disturbed: 1.2952601954561936e-16 → 1.5333333330850666e-06", "order 6, equality, dual, disturbed: 1.2952601954561936e-16 → 2.4666666670225547e-06", "order 6, equalityFree, primal, disturbed: 1.2952601954561936e-16 → 8.666666666804861e-07", "order 6, equalityFree, dual, disturbed: 1.2952601954561936e-16 → 7.261183252135399e-07", "order 6, covering, primal, disturbed: 1.2952601954561936e-16 → 1.1333333330439582e-06", "order 6, covering, dual, disturbed: 1.2952601954561936e-16 → 2.4666666670225547e-06", "order 6, packing, primal, disturbed: 1.2952601954561936e-16 → 1.1333333337285958e-06", "order 6, packing, dual, disturbed: 1.2952601954561936e-16 → 1.1333333337285958e-06", "order 7, equality, primal, disturbed: 3.7898152972750646e-16 → 8.442227505316821e-06", "order 7, equality, dual, disturbed: 3.7898152972750646e-16 → 9.899575217395474e-06", "order 7, equalityFree, primal, disturbed: 6.169304485890233e-17 → 9.09877638867669e-06", "order 7, equalityFree, dual, disturbed: 5.551115173944952e-17 → 3.0008657535972833e-06", "order 7, covering, primal, disturbed: 3.403589205646446e-16 → 5.972692915565961e-06", "order 7, covering, dual, disturbed: 3.704325784765475e-16 → 1.3850263501137154e-05", "order 7, packing, primal, disturbed: 3.704325784765475e-16 → 1.1773277973728381e-05", "order 7, packing, dual, disturbed: 3.704325784765475e-16 → 1.1773277973728381e-05", "order 8, equality, primal, disturbed: 3.8700976446234396e-16 → 1.1875516985044134e-05", "order 8, equality, dual, disturbed: 3.8700976446234396e-16 → 1.0428787278295321e-05", "order 8, equalityFree, primal, disturbed: 2.406011024735151e-16 → 1.1003310675662725e-05", "order 8, equalityFree, dual, disturbed: 1.5966064517904855e-16 → 9.927856961933995e-07", "order 8, covering, primal, disturbed: 2.7361159496964456e-16 → 9.287972045515317e-06", "order 8, covering, dual, disturbed: 6.983791987455421e-16 → 1.2635811439933578e-05", "order 8, packing, primal, disturbed: 1.8383994251244157e-16 → 1.039189562677532e-05", "order 8, packing, dual, disturbed: 1.8383994251244157e-16 → 1.039189562677532e-05", "order 9, equality, primal, disturbed: 4.196227929646298e-16 → 1.2723466133437062e-05", "order 9, equality, dual, disturbed: 3.811318334796051e-16 → 1.0597347201180518e-05", "order 9, equalityFree, primal, disturbed: 4.196227929646298e-16 → 1.2723466133437062e-05", "order 9, equalityFree, dual, disturbed: 3.5572160214155787e-16 → 3.162743510528584e-06", "order 9, covering, primal, disturbed: 2.714125989974999e-16 → 1.2371345457624767e-05", "order 9, covering, dual, disturbed: 3.811318334796051e-16 → 1.0597347201180518e-05", "order 9, packing, primal, disturbed: 2.99516741606133e-16 → 9.749969814639543e-06", "order 9, packing, dual, disturbed: 2.99516741606133e-16 → 9.749969814639543e-06", "order 10, equality, primal, disturbed: 7.544782194267678e-16 → 1.358493604177628e-05", "order 10, equality, dual, disturbed: 4.972641839652683e-16 → 1.3612821442910733e-05", "order 10, equalityFree, primal, disturbed: 1.008542860820338e-15 → 1.2866088004309572e-05", "order 10, equalityFree, dual, disturbed: 3.246292627187762e-16 → 1.0532421612946351e-05", "order 10, covering, primal, disturbed: 5.707987741164412e-16 → 1.302257080461571e-05", "order 10, covering, dual, disturbed: 4.972641839652683e-16 → 1.3612821442910733e-05", "order 10, packing, primal, disturbed: 3.699842117058918e-16 → 1.2412915491302175e-05", "order 10, packing, dual, disturbed: 3.699842117058918e-16 → 1.2412915491302175e-05"]
+↳   isEmpty → false
+✘ Test onTheFamilyTheLastCorrectionLeavesNoMoreThanTheLastResidualReturned() failed after 0.477 seconds with 1 issue.
+↳ /// What the last call leaves. No call measures the correction of the last one, and in
+↳ /// general the residual it leaves is not determined by what the calls returned
+↳ /// (`result_residual_not_determined_by_measurements` in
+↳ /// `verification/lean/ResidualRefinementLoop.lean`). On the vertices of the family, as the
+↳ /// runs leave them and moved off the vertex, it is no more than the last residual a call
+↳ /// returned.
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, equality, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.000138666935231, 0.9963350000519909, 1.0480789707041276, 0.738839668115074, 1.7051254982419126, 0.0, 0.8564833387011349, 0.3992687981504168, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174395198117623, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [2.0001356668013126, 0.9963369963559358, 1.0480769229152682, 0.738841406021827, 1.7051282045123672, 0.0, 0.8564814817344346, 0.3992673991369272, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403372520995, 6.412498612498613, 5.802974802974804]
+↳     some → [2.0001356668013126, 0.9963369963559358, 1.0480769229152682, 0.738841406021827, 1.7051282045123672, 0.0, 0.8564814817344346, 0.3992673991369272, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403372520995, 6.412498612498613, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, equalityFree, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999804599993764, 1.005196810492175, 0.9318162492430957, 1.370368001778804, 0.0, 1.2090931154966134, -0.005554546536515905, 0.6428587843740249, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174395202669552, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [1.999807599804271, 1.0051948052512933, 0.9318181813930758, 1.3703703713827806, 0.0, 1.2090909075367073, -0.005555553539559175, 0.6428571420734938, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403377072929, 6.412498612498613, 5.802974802974804]
+↳     some → [1.999807599804271, 1.0051948052512933, 0.9318181813930758, 1.3703703713827806, 0.0, 1.2090909075367073, -0.005555553539559175, 0.6428571420734938, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403377072929, 6.412498612498613, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, equalityFree, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999969999512157, 1.0000020013696571, 1.0000019815987435, 0.9999981015089241, 0.9999977229280091, 0.5000016980612044, 0.4999983579103917, 0.5000015403490139, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403374403376, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [1.999999999889937, 1.000000002952835, 0.9999999614258211, 1.0000002087887845, 0.999999437853022, 0.5000003977144952, 0.4999997169680944, 0.5000000798545327, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403374403376, 6.412498612498613, 5.802974802974804]
+↳     some → [1.999999999889937, 1.000000002952835, 0.9999999614258211, 1.0000002087887845, 0.999999437853022, 0.5000003977144952, 0.4999997169680944, 0.5000000798545327, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, 7.174403374403376, 6.412498612498613, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, covering, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9997940285718774, 1.0053640571380025, 0.9305675000234573, 1.3732798893773284, 0.0, 1.2047641095370623, 0.0, 0.6407180671418486, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.7461817937250075, 8.159018759018759, 7.17439520193616, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [1.9997970283689632, 1.0053660625032752, 0.9305694305974006, 1.3732775160922386, 0.0, 1.2047619047785614, 0.0, 0.6407164264239055, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.74617604754896, 8.159018759018759, 7.174403376339535, 6.412498612498613, 5.802974802974804]
+↳     some → [1.9997970283689632, 1.0053660625032752, 0.9305694305974006, 1.3732775160922386, 0.0, 1.2047619047785614, 0.0, 0.6407164264239055, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.74617604754896, 8.159018759018759, 7.174403376339535, 6.412498612498613, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, covering, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0016739233422802, 0.9687004399965206, 1.2812460374980876, 0.0, 2.591734299975741, 0.0, 0.48974896451545213, 0.5892567784983384, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159009932305915, 7.174395432435897, 6.412498612498613, 5.802974802974804]
+↳   byHand[name] → [2.0016709216709545, 0.9687024087022108, 1.2812437562440755, 0.0, 2.5917378917386062, 0.0, 0.48974747474561703, 0.5892551892566442, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159019091325007, 7.174403606839505, 6.412498612498613, 5.802974802974804]
+↳     some → [2.0016709216709545, 0.9687024087022108, 1.2812437562440755, 0.0, 2.5917378917386062, 0.0, 0.48974747474561703, 0.5892551892566442, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159019091325007, 7.174403606839505, 6.412498612498613, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, packing, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9997948622055064, 1.0053591481980433, 0.930614175592575, 1.3732119123724587, 0.0, 1.2047835095518056, 0.0, 0.6407086377698178, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159027915092613, 7.174403374403376, 6.4124911991909626, 5.802974802974804]
+↳   byHand[name] → [1.9997978620023666, 1.0053571428520396, 0.9306122449247651, 1.3732142856717595, 0.0, 1.2047857143035352, 0.0, 0.6407069970769312, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.15901875607386, 7.174403374403376, 6.412498611689575, 5.802974802974804]
+↳     some → [1.9997978620023666, 1.0053571428520396, 0.9306122449247651, 1.3732142856717595, 0.0, 1.2047857143035352, 0.0, 0.6407069970769312, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.15901875607386, 7.174403374403376, 6.412498611689575, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 8, packing, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9997948622055064, 1.0053591481980433, 0.930614175592575, 1.3732119123724587, 0.0, 1.2047835095518056, 0.0, 0.6407086377698178, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159027915092613, 7.174403374403376, 6.4124911991909626, 5.802974802974804]
+↳   byHand[name] → [1.9997978620023666, 1.0053571428520396, 0.9306122449247651, 1.3732142856717595, 0.0, 1.2047857143035352, 0.0, 0.6407069970769312, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.15901875607386, 7.174403374403376, 6.412498611689575, 5.802974802974804]
+↳     some → [1.9997978620023666, 1.0053571428520396, 0.9306122449247651, 1.3732142856717595, 0.0, 1.2047857143035352, 0.0, 0.6407069970769312, 5.435714285714285, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.15901875607386, 7.174403374403376, 6.412498611689575, 5.802974802974804]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, equality, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9998035428529068, 1.00522127581776, 0.9315664994645263, 1.3711867435510998, 0.0, 1.2064957119377226, 0.0, 0.63814920649509, 0.5014562235497618, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745823202690506, 6.945831945831946, 6.302974802974804, 5.7735698269071065]
+↳   byHand[name] → [1.9998065426603164, 1.0052192705789926, 0.9315684311949205, 1.371184371981199, 0.0, 1.2064935058175248, 0.0, 0.6381475677385062, 0.5014577253653599, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831948522455, 6.945831945831946, 6.302974802974804, 5.7735630533440565]
+↳     some → [1.9998065426603164, 1.0052192705789926, 0.9315684311949205, 1.371184371981199, 0.0, 1.2064935058175248, 0.0, 0.6381475677385062, 0.5014577253653599, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831948522455, 6.945831945831946, 6.302974802974804, 5.7735630533440565]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, equality, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999548338335122, 1.0007650892645963, 0.9981050856538559, 0.9530200245376542, 1.347670812990776, 0.0, 1.2119777363286286, 0.0, 0.638273479501824, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774413146087323, 7.745831945831947, 6.945839892904797, 6.302974802974804, 5.773563038268921]
+↳   byHand[name] → [1.9999518338811826, 1.0007670900418462, 0.9981030874610017, 0.9530219778446454, 1.3476731603344971, 0.0, 1.2119755244468076, 0.0, 0.6382751177452267, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403371683949, 7.745831945831947, 6.9458319470728505, 6.302974802974804, 5.773563038268921]
+↳     some → [1.9999518338811826, 1.0007670900418462, 0.9981030874610017, 0.9530219778446454, 1.3476731603344971, 0.0, 1.2119755244468076, 0.0, 0.6382751177452267, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403371683949, 7.745831945831947, 6.9458319470728505, 6.302974802974804, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, equalityFree, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9998035428529068, 1.00522127581776, 0.9315664994645263, 1.3711867435510998, 0.0, 1.2064957119377226, 0.0, 0.63814920649509, 0.5014562235497618, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745823202690506, 6.945831945831946, 6.302974802974804, 5.7735698269071065]
+↳   byHand[name] → [1.9998065426603164, 1.0052192705789926, 0.9315684311949205, 1.371184371981199, 0.0, 1.2064935058175248, 0.0, 0.6381475677385062, 0.5014577253653599, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831948522455, 6.945831945831946, 6.302974802974804, 5.7735630533440565]
+↳     some → [1.9998065426603164, 1.0052192705789926, 0.9315684311949205, 1.371184371981199, 0.0, 1.2064935058175248, 0.0, 0.6381475677385062, 0.5014577253653599, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831948522455, 6.945831945831946, 6.302974802974804, 5.7735630533440565]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, equalityFree, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0000029991954964, 1.000002027920779, 0.9999975251445337, 1.0000014033096813, 0.9999854757997768, 0.5000113214930851, 0.4999867404099781, 0.5000104330921739, 0.4999992889536535, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831945831947, 6.945831945831946, 6.302974802974804, 5.773563038268921]
+↳   byHand[name] → [1.9999999993787958, 1.0000000213049358, 0.9999996408506429, 1.0000025564980104, 0.9999906431461286, 0.5000095365715925, 0.49998906225468276, 0.5000065994296864, 0.49999837089348237, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831945831947, 6.945831945831946, 6.302974802974804, 5.773563038268921]
+↳     some → [1.9999999993787958, 1.0000000213049358, 0.9999996408506429, 1.0000025564980104, 0.9999906431461286, 0.5000095365715925, 0.49998906225468276, 0.5000065994296864, 0.49999837089348237, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831945831947, 6.945831945831946, 6.302974802974804, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, covering, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999789044894116, 1.0054659293568182, 0.9297943591536378, 1.3750892009225752, 0.0, 1.2030325052748716, 0.0, 0.6435315841664387, 0.49834641156570975, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745823206713695, 6.945839897417063, 6.302974802974804, 5.773563038268921]
+↳   byHand[name] → [1.9997920446870592, 1.0054639238777172, 0.9297924294708171, 1.3750915757742739, 0.0, 1.2030303024554239, 0.0, 0.6435299403107454, 0.498347910101387, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831952545647, 6.94583195158511, 6.302974802974804, 5.773563038268921]
+↳     some → [1.9997920446870592, 1.0054639238777172, 0.9297924294708171, 1.3750915757742739, 0.0, 1.2030303024554239, 0.0, 0.6435299403107454, 0.498347910101387, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403374403374, 7.745831952545647, 6.94583195158511, 6.302974802974804, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, covering, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9999548338335122, 1.0007650892645963, 0.9981050856538559, 0.9530200245376542, 1.347670812990776, 0.0, 1.2119777363286286, 0.0, 0.638273479501824, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774413146087323, 7.745831945831947, 6.945839892904797, 6.302974802974804, 5.773563038268921]
+↳   byHand[name] → [1.9999518338811826, 1.0007670900418462, 0.9981030874610017, 0.9530219778446454, 1.3476731603344971, 0.0, 1.2119755244468076, 0.0, 0.6382751177452267, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403371683949, 7.745831945831947, 6.9458319470728505, 6.302974802974804, 5.773563038268921]
+↳     some → [1.9999518338811826, 1.0007670900418462, 0.9981030874610017, 0.9530219778446454, 1.3476731603344971, 0.0, 1.2119755244468076, 0.0, 0.6382751177452267, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403371683949, 7.745831945831947, 6.9458319470728505, 6.302974802974804, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, packing, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9997892135739446, 1.0055479999769696, 0.9292326986150103, 1.376226152132455, 0.0, 1.2021560485593943, 0.0, 0.6447602596368599, 0.4976633377036605, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774413144252895, 7.745831945831947, 6.945831945831946, 6.302967496938229, 5.773563038268921]
+↳   byHand[name] → [1.9997862137890658, 1.0055500055046267, 0.9292307695444985, 1.376223775560488, 0.0, 1.2021538467074442, 0.0, 0.6447619039377657, 0.497664835632884, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403369849525, 7.745831945831947, 6.945831945831946, 6.302974799913028, 5.773563038268921]
+↳     some → [1.9997862137890658, 1.0055500055046267, 0.9292307695444985, 1.376223775560488, 0.0, 1.2021538467074442, 0.0, 0.6447619039377657, 0.497664835632884, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403369849525, 7.745831945831947, 6.945831945831946, 6.302974799913028, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 9, packing, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9997892135739446, 1.0055479999769696, 0.9292326986150103, 1.376226152132455, 0.0, 1.2021560485593943, 0.0, 0.6447602596368599, 0.4976633377036605, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774413144252895, 7.745831945831947, 6.945831945831946, 6.302967496938229, 5.773563038268921]
+↳   byHand[name] → [1.9997862137890658, 1.0055500055046267, 0.9292307695444985, 1.376223775560488, 0.0, 1.2021538467074442, 0.0, 0.6447619039377657, 0.497664835632884, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403369849525, 7.745831945831947, 6.945831945831946, 6.302974799913028, 5.773563038268921]
+↳     some → [1.9997862137890658, 1.0055500055046267, 0.9292307695444985, 1.376223775560488, 0.0, 1.2021538467074442, 0.0, 0.6447619039377657, 0.497664835632884, 5.657936507936507, 7.715873015873016, 6.079509379509379, 10.159018759018759, 8.774403369849525, 7.745831945831947, 6.945831945831946, 6.302974799913028, 5.773563038268921]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, equality, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.0000160285708692, 1.0007401019267892, 0.9725169858320297, 1.256320937652181, 0.0, 1.3854142812482984, 0.0, 0.0, 1.2863922714258071, 0.21333546062087957, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.34584229651813, 8.27916527916528, 7.4458403892255385, 6.773563038268922, 6.218007482713365, 5.750164463040117]
+↳   byHand[name] → [2.0000190285909603, 1.0007381011762346, 0.9725150133862701, 1.2563186812117064, 0.0, 1.3854166667309893, 0.0, 0.0, 1.286394557720628, 0.21333667402362913, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.34583195068618, 8.27916527916528, 7.445831943393594, 6.773563038268922, 6.218007482713365, 5.750171213211331]
+↳     some → [2.0000190285909603, 1.0007381011762346, 0.9725150133862701, 1.2563186812117064, 0.0, 1.3854166667309893, 0.0, 0.0, 1.286394557720628, 0.21333667402362913, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.34583195068618, 8.27916527916528, 7.445831943393594, 6.773563038268922, 6.218007482713365, 5.750171213211331]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, equality, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9996578822717628, 1.0082637531809662, 0.9040499960946866, 1.447606798665478, 0.0, 1.089610397461547, 0.0, 1.0486175209444957, 0.0, 0.6819912281479636, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.27915600964331, 7.445831945831946, 6.773555243592258, 6.218014672081261, 5.750171225403424]
+↳   byHand[name] → [1.9996608819336248, 1.0082617449048743, 0.904051900240414, 1.447604350872208, 0.0, 1.0896083079919996, 0.0, 1.0486154721928784, 0.0, 0.6819929101929743, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.2791652888086, 7.445831945831946, 6.773563017155276, 6.218007454073806, 5.750171225403424]
+↳     some → [1.9996608819336248, 1.0082617449048743, 0.904051900240414, 1.447604350872208, 0.0, 1.0896083079919996, 0.0, 1.0486154721928784, 0.0, 0.6819929101929743, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.2791652888086, 7.445831945831946, 6.773563017155276, 6.218007454073806, 5.750171225403424]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, equalityFree, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999622936662513, 1.008801573203971, 0.9004499917964375, 1.4549506800861773, 0.0, 1.0841523276626674, 0.0, 1.0539807882764232, 0.0, 0.6799401628869921, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345842278519381, 8.27916527916528, 7.445840397349974, 6.773563038268922, 6.218007482713365, 5.750164500108112]
+↳   byHand[name] → [1.999625936289045, 1.0087995643989465, 0.9004480913721862, 1.4549531350061493, 0.0, 1.0841544118291329, 0.0, 1.0539787342921398, 0.0, 0.6799418428295645, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831932687446, 8.27916527916528, 7.445831951518022, 6.773563038268922, 6.218007482713365, 5.750171250279363]
+↳     some → [1.999625936289045, 1.0087995643989465, 0.9004480913721862, 1.4549531350061493, 0.0, 1.0841544118291329, 0.0, 1.0539787342921398, 0.0, 0.6799418428295645, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831932687446, 8.27916527916528, 7.445831951518022, 6.773563038268922, 6.218007482713365, 5.750171250279363]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, equalityFree, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999997797253765, 1.00022692553069, 0.995057118077913, 1.0454514238797468, 0.7812512924125091, 0.8028845012327721, 0.0, 0.9857188359235676, 0.24386035374128762, 0.5565468304987304, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.27916527916528, 7.445831945831946, 6.773555264708263, 6.218007482713365, 5.750171225403424]
+↳   byHand[name] → [1.9999947966303866, 1.0002289451478017, 0.9950548340174825, 1.0454552206186587, 0.7812480624224261, 0.8028858287556734, 0.0, 0.9857126518135098, 0.24386320252938723, 0.5565471272230272, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.27916527916528, 7.445831945831946, 6.773563038271298, 6.218007482713365, 5.750171225403424]
+↳     some → [1.9999947966303866, 1.0002289451478017, 0.9950548340174825, 1.0454552206186587, 0.7812480624224261, 0.8028858287556734, 0.0, 0.9857126518135098, 0.24386320252938723, 0.5565471272230272, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.27916527916528, 7.445831945831946, 6.773563038271298, 6.218007482713365, 5.750171225403424]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, covering, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [2.000014017279664, 1.0007651330068195, 0.9723315165170131, 1.2566628754441578, 0.0, 1.3852217614269609, 0.0, 0.0, 1.2866938821805416, 0.21313914686337168, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.34584229569628, 8.27916527916528, 7.445831945831946, 6.773555270412013, 6.218014709824135, 5.750171225403424]
+↳   byHand[name] → [2.0000170172984753, 1.0007671337443766, 0.9723334890543238, 1.2566606183684177, 0.0, 1.385219376478362, 0.0, 0.0, 1.286696168402459, 0.21313793404974193, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831949864328, 8.27916527916528, 7.445831945831946, 6.773563043975055, 6.218007491816641, 5.750171225403424]
+↳     some → [2.0000170172984753, 1.0007671337443766, 0.9723334890543238, 1.2566606183684177, 0.0, 1.385219376478362, 0.0, 0.0, 1.286696168402459, 0.21313793404974193, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831949864328, 8.27916527916528, 7.445831945831946, 6.773563043975055, 6.218007491816641, 5.750171225403424]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, covering, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.9996578822717628, 1.0082637531809662, 0.9040499960946866, 1.447606798665478, 0.0, 1.089610397461547, 0.0, 1.0486175209444957, 0.0, 0.6819912281479636, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.27915600964331, 7.445831945831946, 6.773555243592258, 6.218014672081261, 5.750171225403424]
+↳   byHand[name] → [1.9996608819336248, 1.0082617449048743, 0.904051900240414, 1.447604350872208, 0.0, 1.0896083079919996, 0.0, 1.0486154721928784, 0.0, 0.6819929101929743, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.2791652888086, 7.445831945831946, 6.773563017155276, 6.218007454073806, 5.750171225403424]
+↳     some → [1.9996608819336248, 1.0082617449048743, 0.904051900240414, 1.447604350872208, 0.0, 1.0896083079919996, 0.0, 1.0486154721928784, 0.0, 0.6819929101929743, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831945831945, 8.2791652888086, 7.445831945831946, 6.773563017155276, 6.218007454073806, 5.750171225403424]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, packing, primal, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999634922674494, 1.0087117114607649, 0.9010341375482471, 1.4537782855792873, 0.0, 1.084988184839286, 0.0, 1.0531866954116258, 0.0, 0.6802349507803902, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345842280582671, 8.27916527916528, 7.445831945831946, 6.773555251930887, 6.218014681222333, 5.750171225403424]
+↳   byHand[name] → [1.9996319230466915, 1.0087097026871248, 0.9010360390154918, 1.4537807384759798, 0.0, 1.0849902704913283, 0.0, 1.0531846415718524, 0.0, 0.6802366312689047, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831934750738, 8.27916527916528, 7.445831945831946, 6.77356302549391, 6.218007463214869, 5.750171225403424]
+↳     some → [1.9996319230466915, 1.0087097026871248, 0.9010360390154918, 1.4537807384759798, 0.0, 1.0849902704913283, 0.0, 1.0531846415718524, 0.0, 0.6802366312689047, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831934750738, 8.27916527916528, 7.445831945831946, 6.77356302549391, 6.218007463214869, 5.750171225403424]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() recorded an issue at RefinementTests.swift:570:17: Expectation failed: engine.x == byHand[name]
+↳ order 10, packing, dual, disturbed: true
+↳ engine.x == byHand[name] → false
+↳   engine.x → [1.999634922674494, 1.0087117114607649, 0.9010341375482471, 1.4537782855792873, 0.0, 1.084988184839286, 0.0, 1.0531866954116258, 0.0, 0.6802349507803902, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345842280582671, 8.27916527916528, 7.445831945831946, 6.773555251930887, 6.218014681222333, 5.750171225403424]
+↳   byHand[name] → [1.9996319230466915, 1.0087097026871248, 0.9010360390154918, 1.4537807384759798, 0.0, 1.0849902704913283, 0.0, 1.0531846415718524, 0.0, 0.6802366312689047, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831934750738, 8.27916527916528, 7.445831945831946, 6.77356302549391, 6.218007463214869, 5.750171225403424]
+↳     some → [1.9996319230466915, 1.0087097026871248, 0.9010360390154918, 1.4537807384759798, 0.0, 1.0849902704913283, 0.0, 1.0531846415718524, 0.0, 0.6802366312689047, 5.8579365079365076, 8.07950937950938, 6.412842712842712, 10.774403374403374, 9.345831934750738, 8.27916527916528, 7.445831945831946, 6.77356302549391, 6.218007463214869, 5.750171225403424]
+✘ Test theCorrectionIsRepeatedWhileTheResidualFallsByFour() failed after 0.524 seconds with 80 issues.
+↳ /// The loop is the row's sentence: a first call, a second one, and a third when the
+↳ /// residual the second call returns is at most a quarter of the one the first returned.
+↳ /// On the vertices of the family, as the runs leave them and moved off the vertex, the
+↳ /// loop leaves the iterates those calls leave, bit for bit; both lengths occur.
+✘ Suite ResidualRefinementTests failed after 0.526 seconds with 125 issues.
+✔ Test aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun() passed after 0.650 seconds.
+✔ Suite ResidualRefinementFindingTests passed after 0.652 seconds.
+✔ Test aLargeTermRowEarnsTheWarning(_:) with 2 test cases passed after 0.829 seconds.
+✘ Suite RoundingFloorWarningTests failed after 0.831 seconds with 8 issues.
+✘ Test run with 29 tests in 3 suites failed after 0.832 seconds with 133 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

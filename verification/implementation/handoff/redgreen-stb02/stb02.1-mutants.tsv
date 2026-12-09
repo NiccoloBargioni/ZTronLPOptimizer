@@ -1,0 +1,31 @@
+mutant	what it changes	verdict	tests that fail
+baseline	the function as built	GREEN	
+R1	an optimal second answer with a violation of its own is taken	KILLED	eachRowReadsOnlyWhatBelongsToIt,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+R2	a clean optimal second answer is not taken	KILLED	eachRowReadsOnlyWhatBelongsToIt,theInputsAreNotMixed,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned,whatIsKeptIsTheScaledAnswerHoweverFarFromTheOptimum
+R3	a second run at its iteration limit is the answer	KILLED	eachRowReadsOnlyWhatBelongsToIt,theInputsAreNotMixed,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+R4	a second run at a cutoff is the answer	KILLED	eachRowReadsOnlyWhatBelongsToIt,theTableOfOutcomes
+R5	a cancelled second run is the answer	KILLED	theTableOfOutcomes
+R6	a second run stopped by the deadline is the answer	KILLED	eachRowReadsOnlyWhatBelongsToIt,theTableOfOutcomes
+R7	a second run that failed is the answer	KILLED	eachRowReadsOnlyWhatBelongsToIt,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned,whatIsKeptIsTheScaledAnswerHoweverFarFromTheOptimum
+R8	an unproved infeasibility is the answer	KILLED	eachRowReadsOnlyWhatBelongsToIt,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+R9	a proved infeasibility is not taken	KILLED	eachRowReadsOnlyWhatBelongsToIt,theTableOfOutcomes
+R10	an unproved unboundedness is the answer	KILLED	eachRowReadsOnlyWhatBelongsToIt,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+R11	a proved unboundedness is not taken	KILLED	eachRowReadsOnlyWhatBelongsToIt,theTableOfOutcomes
+R12	the certificate of a claim is read the wrong way round	KILLED	eachRowReadsOnlyWhatBelongsToIt,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+R13	the two answers are swapped	KILLED	eachRowReadsOnlyWhatBelongsToIt,theInputsAreNotMixed,theTableOfOutcomes,whatIsKeptIsTheScaledAnswerHoweverFarFromTheOptimum
+C1	the iterations of the first run are lost	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+C2	the iterations of the second run are lost	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+C3	the phase 1 iterations are those of the answer returned	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+C4	the refactorizations are those of the answer returned	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+C5	the engines' warnings are those of the answer returned	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+C6	the second run's warnings come first	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+W1	the violation named beside a violated second answer is the second run's	KILLED	theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+W2	the second run's own violation is not said	KILLED	theViolationNamedIsTheOneOfTheAnswerReturned
+W3	the reason of the second run's failure is not said	KILLED	theViolationNamedIsTheOneOfTheAnswerReturned
+W4	the bound violation that remains is not named	KILLED	theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+W5	the reduced cost that remains is not named	KILLED	theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned,whatIsKeptIsTheScaledAnswerHoweverFarFromTheOptimum
+W6	the warning of a kept answer does not say ill-conditioned	KILLED	theTableOfOutcomes
+W7	the unverified claim is not named	KILLED	theTableOfOutcomes
+W8	an unproved infeasibility is called unbounded	KILLED	theTableOfOutcomes
+W9	an unproved unboundedness is called infeasible	KILLED	theTableOfOutcomes
+W10	the violation left beside an unverified claim is not named	KILLED	theViolationNamedIsTheOneOfTheAnswerReturned

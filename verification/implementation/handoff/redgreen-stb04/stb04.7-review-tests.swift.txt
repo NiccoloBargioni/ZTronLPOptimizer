@@ -1,0 +1,127 @@
+
+// MARK: - After the review of STB-04.7 (2026-12-09)
+
+/// An engine on `lp` as it is given: no presolve, no scaling.
+private func plainEngine(_ lp: CompiledLP, _ method: Simplex.Method) -> SimplexEngine {
+    let strategy = Simplex(method, presolve: false, scaling: .none)
+    let unscaled = Scaler.scale(lp, mode: .none)
+    return SimplexEngine(lp: unscaled, strategy: strategy, factorization: strategy.makeFactorization(rows: unscaled.m))
+}
+
+extension ResidualRefinementTests {
+    /// Demonstration for the review's finding 3. Read as a sum — the violation with the pass is
+    /// at most the unrefined one plus the largest rounding floor — the row's words hold of
+    /// every run that keeps its basis on Hilbert LPs of orders 6 to 14, the run included that
+    /// fails `aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun`, which reads
+    /// them as a maximum.
+    @Test func demonstration_readAsASumTheRowsWordsHoldOnOrders6To14() async throws {
+        var plain: [String: SimplexAnalysis] = [:]
+        try await onHilbertRuns(orders: 6...14, configure: unrefined) { name, _, _, analysis in
+            plain[name] = analysis
+        }
+        var kept = 0
+        var aboveTheMaximum = 0
+        try await onHilbertRuns(orders: 6...14, configure: refined) { name, lp, _, analysis in
+            guard let before = plain[name], analysis.basis == before.basis, analysis.iterations == before.iterations else { return }
+            guard let violation = analysis.violation, let unrefined = before.violation, let x = analysis.primal else { return }
+            kept += 1
+            let floor = largestFloor(of: lp, at: x)
+            #expect(
+                violation.rows <= unrefined.rows + floor,
+                "\(name): \(violation.rows) with the pass, \(unrefined.rows) without it, the floor is \(floor)")
+            if violation.rows > max(unrefined.rows, floor) { aboveTheMaximum += 1 }
+        }
+        #expect(kept > 0, "no run keeps its basis")
+        #expect(aboveTheMaximum > 0, "no run is above the maximum of the unrefined violation and the floor")
+    }
+}
+
+extension ResidualRefinementFindingTests {
+    /// The review's finding 1. `refine` judges the vertex, then the loop moves its basic values,
+    /// and nothing compares them with their bounds again. Two equations whose matrix has a
+    /// condition number of 2.7e10, started on the basis of both columns, which is optimal as
+    /// it stands. On wide bounds the pass moves the second column by more than twice the
+    /// feasibility tolerance. With that column's bound set on the value the run without the
+    /// pass computes, on the side the pass moves it to, the run without the pass is optimal
+    /// with every value inside its bounds and both rows met. What should hold: the run with
+    /// the pass leaves no basic value outside a bound by more than the tolerance.
+    @Test(arguments: bothMethods)
+    func afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_ method: Simplex.Method) async throws {
+        let rows = [[1.3113825612459489, 0.7653535352582266], [1.3162673499331454, 0.7682044123410995]]
+        let b = [4.153472193008351, 4.16894352454849]
+        let bothColumns = WarmStart.basis(Basis(status: [.basic, .basic, .fixed, .fixed], basic: [0, 1]))
+        /// The run on the bounds given, with or without the pass: the two columns' values, the
+        /// largest excess of a basic value over a bound beyond the tolerance, the violation.
+        func run(xl: [Double], xu: [Double], pass: Bool) async throws -> (x: [Double], excess: Double, violation: Violation) {
+            let lp = denseLP(c: [1, 1], rows: rows, rl: b, ru: b, xl: xl, xu: xu)
+            var engine = plainEngine(lp, method)
+            engine.faults.skipRefinement = !pass
+            var gate = WorkGate(deadline: .none)
+            let outcome = try await engine.run(method: method, warmStart: bothColumns, cutoff: nil, iterationLimit: nil, gate: &gate)
+            #expect(outcome.status == .optimal, "\(outcome.status)")
+            #expect(engine.head == [0, 1], "the basis is the two columns; \(engine.head)")
+            let x = Array(engine.x[0..<2])
+            return (x, engine.primalInfeasibility().max, Violation(of: x, on: lp))
+        }
+        let tolerance = Simplex(method, presolve: false, scaling: .none).tolerances.primalFeasibility
+        let computed = try await run(xl: [0, 0], xu: [10, 10], pass: false)
+        let corrected = try await run(xl: [0, 0], xu: [10, 10], pass: true)
+        let moved = corrected.x[1] - computed.x[1]
+        #expect(abs(moved) > 2 * tolerance, "on wide bounds the pass moves the second column by \(moved)")
+
+        var xl = [0.0, 0.0]
+        var xu = [10.0, 10.0]
+        if moved < 0 { xl[1] = computed.x[1] } else { xu[1] = computed.x[1] }
+        let without = try await run(xl: xl, xu: xu, pass: false)
+        #expect(without.excess == 0 && without.violation.bounds == 0, "without the pass: \(without)")
+        #expect(without.violation.rows <= 1e-12, "without the pass: \(without)")
+
+        let with = try await run(xl: xl, xu: xu, pass: true)
+        #expect(with.excess == 0, "with the pass a basic value is \(with.excess) outside its bound; the tolerance is \(tolerance)")
+        #expect(with.violation.bounds <= tolerance, "with the pass: \(with.violation)")
+    }
+
+    /// The review's finding 4. The loop asks for a factorization of the basis (`hasFactor`),
+    /// not for one without updates, which `warnIfIllConditioned` asks for. After an accepted
+    /// pass the factorization can carry updates (the methods stop refactoring to verify
+    /// "optimal" after their eighth verification), and a solve on updated factors is a solve
+    /// with another matrix. No run of these tests ends there, so the state is made by hand: an
+    /// update that changes no column (the column of position 0 enters in its own place).
+    /// What should hold: the loop does not solve on a factorization that carries updates. It
+    /// leaves the iterates as they are, or the factorization is made afresh first.
+    @Test func theLoopDoesNotSolveOnAFactorizationThatCarriesUpdates() async throws {
+        let lp = InstanceGenerator.hilbert(order: 8, form: .equality).lp
+        try await withVertex(lp, .dual, configure: unrefined) { engine, _ in
+            engine.ftranColumn(Int(engine.head[0]))
+            try engine.factor.update(alpha: engine.alpha, leaving: 0)
+            #expect(engine.factor.updatesSinceRefactor == 1)
+            let start = engine.x
+            engine.refineResidual()
+            #expect(
+                engine.x == start || engine.factor.updatesSinceRefactor == 0,
+                "the loop moved the iterates on a factorization with \(engine.factor.updatesSinceRefactor) update")
+        }
+    }
+
+    /// The review's finding 6 (and finding 3 of the review of STB-04.6). A residual that is
+    /// finite can have a correction that is not: the solve multiplies it by the inverse. The
+    /// logical of a row is moved to 1e305, where its row's residual is about 1e305, finite.
+    /// What should hold: the loop writes no value that is not finite into the iterates.
+    @Test func aFiniteResidualLeavesEveryValueFinite() async throws {
+        let lp = InstanceGenerator.hilbert(order: 8, form: .equality).lp
+        try await withVertex(lp, .dual, configure: unrefined) { engine, _ in
+            guard let row = (0..<engine.m).first(where: { engine.pos[engine.n + $0] < 0 }) else {
+                Issue.record("every logical is basic")
+                return
+            }
+            engine.x[engine.n + row] = 1e305
+            #expect(largest(residual(of: engine)).isFinite, "the residual is finite before the loop")
+            let before = engine.x
+            #expect(before.indices.filter { !before[$0].isFinite }.isEmpty, "every value is finite before the loop")
+            engine.refineResidual()
+            let after = engine.x
+            let notFinite = after.indices.filter { !after[$0].isFinite }
+            #expect(notFinite.isEmpty, "after the loop the values of columns \(notFinite) are not finite")
+        }
+    }
+}

@@ -1,0 +1,121 @@
+# Tests-only state: base Sources plus the declarations the tests need (SimplexFaultInjection.skipResidualRefinement, SimplexEngine.residualRefinementFall, CompiledLP.roundingFloorUnits; none of them read). swift test --skip-build --filter '<Target>\.'
+✘ Test theViolationTheWarningNamesIsTheAnswers(_:) recorded an issue with 1 argument method → .primal at RefinementTests.swift:1051:17: Expectation failed: violation >= excess.largest
+↳ the warning names 4.999999969612645e-09; a basic value of the answer is 2.5594246821913913e-06 outside its bound
+↳ violation >= excess.largest → false
+↳   violation → 4.999999969612645e-09
+↳   excess.largest → 2.5594246821913913e-06
+✘ Test theViolationTheWarningNamesIsTheAnswers(_:) recorded an issue with 1 argument method → .dual at RefinementTests.swift:1051:17: Expectation failed: violation >= excess.largest
+↳ the warning names 4.999999969612645e-09; a basic value of the answer is 2.5594246821913913e-06 outside its bound
+↳ violation >= excess.largest → false
+↳   violation → 4.999999969612645e-09
+↳   excess.largest → 2.5594246821913913e-06
+✘ Test theMoveTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1095:17: Expectation failed: named >= moved
+↳ order 7, covering, primal: the warning names 0.5000000015398927; the answer moved by 0.50000000666941
+↳ named >= moved → false
+↳   named → 0.5000000015398927
+↳   moved → 0.50000000666941
+✘ Test theMoveTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1095:17: Expectation failed: named >= moved
+↳ order 8, equality, dual: the warning names 0.499999984079075; the answer moved by 0.5000003977144952
+↳ named >= moved → false
+↳   named → 0.499999984079075
+↳   moved → 0.5000003977144952
+✘ Test theMoveTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1095:17: Expectation failed: named >= moved
+↳ order 8, covering, dual: the warning names 1.0000000117591432; the answer moved by 1.0000002087887845
+↳ named >= moved → false
+↳   named → 1.0000000117591432
+↳   moved → 1.0000002087887845
+✘ Test theMoveTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1095:17: Expectation failed: named >= moved
+↳ order 9, equality, primal: the warning names 0.571428421220972; the answer moved by 0.5714285676871647
+↳ named >= moved → false
+↳   named → 0.571428421220972
+↳   moved → 0.5714285676871647
+✘ Test theMoveTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1095:17: Expectation failed: named >= moved
+↳ order 9, equality, dual: the warning names 0.15014566470079632; the answer moved by 0.15014570266094088
+↳ named >= moved → false
+↳   named → 0.15014566470079632
+↳   moved → 0.15014570266094088
+✘ Test theMoveTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1095:17: Expectation failed: named >= moved
+↳ order 9, equalityFree, primal: the warning names 0.571428421220972; the answer moved by 0.5714285676871647
+↳ named >= moved → false
+↳   named → 0.571428421220972
+↳   moved → 0.5714285676871647
+✘ Test theMoveTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1095:17: Expectation failed: named >= moved
+↳ order 9, covering, dual: the warning names 0.15014566470079632; the answer moved by 0.15014570266094088
+↳ named >= moved → false
+↳   named → 0.15014566470079632
+↳   moved → 0.15014570266094088
+✘ Test theMoveTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1095:17: Expectation failed: named >= moved
+↳ order 10, packing, primal: the warning names 0.778408177184069; the answer moved by 0.7784084476681713
+↳ named >= moved → false
+↳   named → 0.778408177184069
+↳   moved → 0.7784084476681713
+✘ Test theMoveTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1095:17: Expectation failed: named >= moved
+↳ order 10, packing, dual: the warning names 0.778408177184069; the answer moved by 0.7784084476681713
+↳ named >= moved → false
+↳   named → 0.778408177184069
+↳   moved → 0.7784084476681713
+✘ Test onTheFamilyTheViolationTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1068:17: Expectation failed: violation >= excess.largest
+↳ order 8, equality, primal: the warning names 1.882379585538274e-09; a basic value of the answer is 1.882380473716694e-09 outside its bound
+↳ violation >= excess.largest → false
+↳   violation → 1.882379585538274e-09
+↳   excess.largest → 1.882380473716694e-09
+✘ Test onTheFamilyTheViolationTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1068:17: Expectation failed: violation >= excess.largest
+↳ order 8, equality, dual: the warning names 1.882379585538274e-09; a basic value of the answer is 1.882380473716694e-09 outside its bound
+↳ violation >= excess.largest → false
+↳   violation → 1.882379585538274e-09
+↳   excess.largest → 1.882380473716694e-09
+✘ Test theViolationTheWarningNamesIsTheAnswers(_:) with 2 test cases failed after 0.967 seconds with 2 issues.
+↳ /// Closing review of group STB-04, finding 3: the number in `refine`'s warning "a violation
+↳ /// of … remains" is the answer's. The two equations with costs (0, 0), so that the tightened
+↳ /// dual tolerance is 1e-10, and the second column's bound 5e-9 inside the value the run
+↳ /// without the pass computes, on the side the loop moves it to: the vertex is feasible at
+↳ /// 1e-7 and misses by 5e-9 at the tightened tolerance; the pass has nothing to pivot on
+↳ /// (both logicals are fixed) and gives up. What should hold: the violation the warning names
+↳ /// is at least the largest excess of a basic value of the answer as the run returns it.
+✘ Test theMoveTheWarningNamesIsTheAnswers() failed after 0.967 seconds with 9 issues.
+↳ /// Closing review of group STB-04, finding 3 (mutant (c) of the review of STB-04.7, finding
+↳ /// 5): the number in `refine`'s warning of how far an accepted pass "moved the solution by
+↳ /// up to" is the answer's. On the Hilbert family, where the run without the pass ends on a
+↳ /// fresh factorization (so that the pass starts from its vertex) and the run with it carries
+↳ /// the warning, the number is at least the largest relative move of a structural value from
+↳ /// that vertex to the answer as the run returns it.
+✘ Test onTheFamilyTheViolationTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1068:17: Expectation failed: violation >= excess.largest
+↳ order 9, equality, primal: the warning names 1.5075132253628e-08; a basic value of the answer is 1.5075135806341677e-08 outside its bound
+↳ violation >= excess.largest → false
+↳   violation → 1.5075132253628e-08
+↳   excess.largest → 1.5075135806341677e-08
+✘ Test onTheFamilyTheViolationTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1068:17: Expectation failed: violation >= excess.largest
+↳ order 9, equality, dual: the warning names 2.719422909081004e-09; a basic value of the answer is 2.7194246854378434e-09 outside its bound
+↳ violation >= excess.largest → false
+↳   violation → 2.719422909081004e-09
+↳   excess.largest → 2.7194246854378434e-09
+✘ Test onTheFamilyTheViolationTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1068:17: Expectation failed: violation >= excess.largest
+↳ order 9, equalityFree, primal: the warning names 1.5075132253628e-08; a basic value of the answer is 1.5075135806341677e-08 outside its bound
+↳ violation >= excess.largest → false
+↳   violation → 1.5075132253628e-08
+↳   excess.largest → 1.5075135806341677e-08
+✘ Test onTheFamilyTheViolationTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1068:17: Expectation failed: violation >= excess.largest
+↳ order 9, covering, dual: the warning names 2.719422909081004e-09; a basic value of the answer is 2.7194246854378434e-09 outside its bound
+↳ violation >= excess.largest → false
+↳   violation → 2.719422909081004e-09
+↳   excess.largest → 2.7194246854378434e-09
+✘ Test onTheFamilyTheViolationTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1068:17: Expectation failed: violation >= excess.largest
+↳ order 10, equality, dual: the warning names 2.8639558280474375e-08; a basic value of the answer is 2.8639559168652795e-08 outside its bound
+↳ violation >= excess.largest → false
+↳   violation → 2.8639558280474375e-08
+↳   excess.largest → 2.8639559168652795e-08
+✘ Test onTheFamilyTheViolationTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1068:17: Expectation failed: violation >= excess.largest
+↳ order 10, equalityFree, primal: the warning names 2.4875938642310302e-08; a basic value of the answer is 2.4875939530488722e-08 outside its bound
+↳ violation >= excess.largest → false
+↳   violation → 2.4875938642310302e-08
+↳   excess.largest → 2.4875939530488722e-08
+✘ Test onTheFamilyTheViolationTheWarningNamesIsTheAnswers() recorded an issue at RefinementTests.swift:1068:17: Expectation failed: violation >= excess.largest
+↳ order 10, covering, dual: the warning names 2.8639558280474375e-08; a basic value of the answer is 2.8639559168652795e-08 outside its bound
+↳ violation >= excess.largest → false
+↳   violation → 2.8639558280474375e-08
+↳   excess.largest → 2.8639559168652795e-08
+✘ Test onTheFamilyTheViolationTheWarningNamesIsTheAnswers() failed after 1.229 seconds with 9 issues.
+↳ /// Closing review of group STB-04, finding 3, on the Hilbert family: where the pass gives up
+↳ /// and `refine` warns that a violation remains, the violation it names is at least the
+↳ /// largest excess of a basic value of the answer as the run returns it.
+# testsonly-ZTronLPSimplexTests.txt.full: ✘ Test run with 257 tests in 44 suites failed after 21.343 seconds with 170 issues (including 89 known issues).

@@ -1,0 +1,21 @@
+# STB-01 at its close: supportcase35 (MIPLIB 2017, 6,334 x 12,941; the relaxation's optimum is -76,800), dual simplex.
+# The wrong 'unbounded' of the first sweep (MIPLIB2017-SWEEP-REPORT.md; specification v0.2 section 2.3, RC6) is what the group was written for.
+#
+# 1. With the panel runner as it was found (Scripts/miplib/.build/release/Runner of Dec 3, built before the group;
+#    run-panel.py does not rebuild it):
+#      python3 -I Scripts/miplib/run-panel.py --only supportcase35 --strategy dual --limit 60 --label stb01-close full
+| `supportcase35` | stability | 6334×12941 | best -448328 | unbounded ✗ 13.5s |
+#
+# 2. After 'swift build -c release --package-path Scripts/miplib' (the working tree at the end of STB-01.5):
+#      python3 -I Scripts/miplib/run-panel.py --only supportcase35 --strategy dual --limit 120 --label stb01-close full
+| `supportcase35` | stability | 6334×12941 | best -448328 | — numericalFailure 14.3s |
+{"class": "stability", "instance": "supportcase35", "iterations": 5304, "iterationsPerSecond": 371.5219278124226, "label": "stb01-close", "limit": 120.0, "peakRSSBytes": 44220416, "phase1Iterations": 0, "refactorizations": 113, "seconds": 14.276411708, "short": "dual", "status": "numericalFailure(\"an unbounded ray could not be verified\")", "strategy": "Simplex(.dual)", "wall": 14.276906499999313, "warnings": 4}
+#
+# 3. The same solve in a debug build (a scratch test on the extracted MPS file, Simplex(.dual).solve(lp.relaxed())):
+SC35 read 6334x12941; presolved 5182x12940
+SC35 status=numericalFailure("an unbounded ray could not be verified") iterations=5304 objective=nil
+SC35 warning: the basis that is optimal for the scaled problem is not optimal for the problem as given: unscaled, a bound is exceeded by 0.0 and a reduced cost has the wrong sign by 2.384186186648261e-07, beyond the tolerances; solved again without scaling, from that basis
+SC35 warning: the solution is optimal within the tolerances, but a violation of 5.960464521947983e-08 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned
+SC35 warning: the dual method concluded that the problem is unbounded with a ray that does not pass the check on the problem as given (CompiledLP.rayCheck); it runs once more from the same basis, factored afresh, with a pivot tolerance of 1e-06
+#
+# The claim is withdrawn; the answer is a numerical failure, not yet the optimum (STB-02: the first answer is kept; STB-08.2: supportcase35IsBounded).

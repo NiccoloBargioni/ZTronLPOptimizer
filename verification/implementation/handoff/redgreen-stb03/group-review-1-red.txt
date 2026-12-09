@@ -1,0 +1,33 @@
+# Red round of the fix pass of the closing review of group STB-03, before any source change (Tue Dec  8 02:53:44 CET 2026)
+# (second run: the first, group-review-red-run-first.txt, had two mistakes in test scripts: the down side of OptimalAnswerFindingTests' engine, and too few checks in withNothingRefusedTheBoundIsTheSmallestPart)
+# swift test --filter 'ZTronLPBranchAndBoundTests\.(GroupReview|AcceptedBound|ObjectiveStepBound|NodeBoundFinding|PlungingFinding|ProbePseudocost|RefusalWarning|OptimalAnswer|BoundThroughTheLayers|PartsAccounting)'
+# extract for finding 1 from group-review-red-run.txt
+◇ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() started.
+◇ Test aSearchStoppedByALimitUnderAStepReportsItsSmallestOpenBound() started.
+◇ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() started.
+◇ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() started.
+◇ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() started.
+✘ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() recorded an issue at AcceptedBoundTests.swift:131:9: Expectation failed: await tree.warnings.count == 1
+↳ await tree.warnings.count == 1 → <not evaluated>
+◇ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() started.
+✘ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() recorded an issue at AcceptedBoundTests.swift:132:9: Expectation failed: await tree.closeReason != .gapReached
+↳ await tree.closeReason != .gapReached → <not evaluated>
+✘ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() recorded an issue at GroupReviewFindingTests.swift:263:9: Expectation failed: await tree.provenBound == 10
+↳ await tree.provenBound == 10 → <not evaluated>
+✘ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() failed after 0.003 seconds with 2 issues.
+✔ Test aSearchStoppedByALimitUnderAStepReportsItsSmallestOpenBound() passed after 0.003 seconds.
+✘ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() recorded an issue at GroupReviewFindingTests.swift:232:9: Expectation failed: bound <= 0.7
+↳ the bound reported is 2.0; the tree proved 0.7
+↳ bound <= 0.7 → false
+↳   bound → 2.0
+✔ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() passed after 0.003 seconds.
+✘ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() recorded an issue at GroupReviewFindingTests.swift:247:9: Expectation failed: analysis.bound == nil
+↳ the bound reported is 2.0; nothing was proven
+↳ analysis.bound == nil → false
+↳   analysis.bound → 2.0
+↳     some → 2.0
+✘ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() failed after 0.004 seconds with 1 issue.
+✘ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() failed after 0.004 seconds with 1 issue.
+✘ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() failed after 0.005 seconds with 1 issue.
+✘ Test run with 61 tests in 16 suites failed after 1.722 seconds with 20 issues.
+# end of run Tue Dec  8 02:53:52 CET 2026

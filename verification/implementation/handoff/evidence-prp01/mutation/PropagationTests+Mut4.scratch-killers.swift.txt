@@ -1,0 +1,147 @@
+// Scratch killing tests of the mutation run on the third build (not for the repository). Values from
+// the prototype (amended.py, rule "second" with U, Swift activity, rounding and running sums) and from
+// Python fractions (mut/m4/values2.py, du_proto.py, m53b.py, pin28b.py).
+import Testing
+@testable import ZTronLPCore
+
+fileprivate let m4Roundoff = 1e4 * Double.ulpOfOne
+
+fileprivate func m4Tolerances(_ feasibility: Double) -> Tolerances {
+    var t = Tolerances()
+    t.primalFeasibility = feasibility
+    return t
+}
+
+fileprivate func m4OneRow(
+    _ c: [Double], rl: Double, ru: Double, xl: [Double], xu: [Double], integer: [Int32] = []
+) -> CompiledLP {
+    let n = c.count
+    return CompiledLP(
+        a: SparseCSC(rows: 1, cols: Int32(n), colStart: Array(0...n), rowIndex: [Int32](repeating: 0, count: n), values: c),
+        c: [Double](repeating: 0, count: n), xl: xl, xu: xu, rl: [rl], ru: [ru], integerColumns: integer)
+}
+
+fileprivate func m4Drained(_ lp: CompiledLP, _ t: Tolerances) -> LinearPropagator {
+    var p = LinearPropagator(lp, tolerances: t)
+    while p.nextRow() != nil {}
+    return p
+}
+
+/// IncumbentRule.admits (Sources/ZTronLPBranchAndBound/IncumbentRule.swift), verbatim logic.
+fileprivate func m4Admits(_ point: [Double], on lp: CompiledLP, feasibility: Double) -> Bool {
+    guard point.count == lp.n else { return false }
+    for column in lp.integerColumns {
+        let v = point[Int(column)]
+        if v != v.rounded() { return false }
+    }
+    for j in 0..<lp.n {
+        let v = point[j]
+        guard v.isFinite else { return false }
+        if v < lp.xl[j] - (feasibility + m4Roundoff * Swift.abs(lp.xl[j])) { return false }
+        if v > lp.xu[j] + (feasibility + m4Roundoff * Swift.abs(lp.xu[j])) { return false }
+    }
+    var activity = [Double](repeating: 0, count: lp.m)
+    var magnitude = [Double](repeating: 0, count: lp.m)
+    var largest = [Double](repeating: 0, count: lp.m)
+    let a = lp.a
+    for j in 0..<lp.n {
+        let v = point[j]
+        for p in a.colStart[j]..<a.colStart[j + 1] {
+            let i = Int(a.rowIndex[p])
+            let term = a.values[p] * v
+            activity[i] += term
+            magnitude[i] += Swift.abs(term)
+            largest[i] = Swift.max(largest[i], Swift.abs(a.values[p]))
+        }
+    }
+    for i in 0..<lp.m {
+        let unit = largest[i] > 0 ? Swift.min(1, largest[i]) : 1
+        let slack = feasibility * unit + m4Roundoff * magnitude[i]
+        if !(activity[i] >= lp.rl[i] - slack && activity[i] <= lp.ru[i] + slack) { return false }
+    }
+    return true
+}
+
+@Suite("Mutation run 4: killing tests")
+struct PropagationTestsMut4 {
+    /// M286, M287, M288 (D-U applied below a threshold). At τ = 2⁻¹⁰⁷⁴ the τ part is not 0: on
+    /// `x − 1e300·y ≤ 0`, x in [0, 1], y in [0, 0], the rule admits y = 2⁻¹⁰⁷⁴ (its room) and so
+    /// x = 4.940656458434406e-24 (bisection on the rule). E′ of x is τ·(1 + 1e300)·(1 + 3r + γ) ≈ 9.9e-24;
+    /// the build gives 9.881312916868823e-24 on both paths.
+    @Test func k1SubnormalToleranceKeepsTheTauPart() {
+        let tiny = Double.leastNonzeroMagnitude
+        let lp = m4OneRow([1, -1e300], rl: -.infinity, ru: 0, xl: [0, 0], xu: [1, 0])
+        let t = m4Tolerances(tiny)
+        let largest = 4.940656458434406e-24
+        #expect(m4Admits([largest, tiny], on: lp, feasibility: tiny))
+        let implied = LinearPropagator(lp, tolerances: t).impliedBounds(row: 0, entry: 0)
+        #expect(implied.upper >= largest, "impliedBounds upper \(implied.upper)")
+        var p = m4Drained(lp, t)
+        p.tighten(row: 0)
+        #expect(p.upper[0] >= largest, "tighten upper \(p.upper[0])")
+    }
+
+    /// M282 (D-U dropped in the one-pass E′ of impliedBounds only). `1e308·(x0 + x1 + x2) ≤ 1`, x0 in
+    /// [0, ∞), x1, x2 in [0, 1e-300]: S′ of x0 = 1 + 2·1e308 overflows; at τ = ±0 the τ part is 0
+    /// (D-U), E′ = 6·2⁻¹⁰⁷⁴ and the upper bound is 1.0000000000044425e-308 (prototype with U; without U
+    /// it is +∞). (1.00000000000222e-308, 0, 0) is admitted.
+    @Test func k2OnePassAllowanceAtZeroToleranceWithOverflowingS() {
+        let inf = Double.infinity
+        let lp = m4OneRow([1e308, 1e308, 1e308], rl: -inf, ru: 1, xl: [0, 0, 0], xu: [inf, 1e-300, 1e-300])
+        for tau in [0.0, -0.0] {
+            #expect(m4Admits([1.00000000000222e-308, 0, 0], on: lp, feasibility: tau))
+            let implied = LinearPropagator(lp, tolerances: m4Tolerances(tau)).impliedBounds(row: 0, entry: 0)
+            #expect(implied.upper == 1.0000000000044425e-308, "τ = \(tau): upper \(implied.upper)")
+        }
+    }
+
+    /// M23 (an old term taken out of the running sum rounded up). τ = −2⁻³⁶, the row
+    /// `0.1·xj + xk + 0.1·xp ≤ 0`, rl = 9.95, xj integer in [−48, 48], xk in [0, 10], xp fixed at 12.
+    /// xj's lower bound rises to −12 (term 0.1·48 out, 0.1·12 in), then xk's upper bound is taken.
+    /// Every implementation of PRP-01.4's text (terms put in rounded up, taken out rounded down, sums
+    /// upward in any order) has E′min(xk) ≥ (1 − 3r − γ)·τ·u + (3r + γ)·(RU(0.1·12) + RU(0.1·12) +
+    /// (RU(0.1·48) − RD(0.1·48))) + 6·2⁻¹⁰⁷⁴, L′ = 0 exactly, so upper(xk) ≥ RU(that·(1 + 2r + γ)) =
+    /// 0x1.94733333b01ffp-40 (Python fractions). Build 0x1.94733333b021cp-40.
+    @Test func k3OldTermLeavesItsRoundingInTheRunningSum() {
+        let lp = m4OneRow([0.1, 1, 0.1], rl: 9.95, ru: 0, xl: [-48, 0, 12], xu: [48, 10, 12], integer: [0])
+        var p = m4Drained(lp, m4Tolerances(-0x1p-36))
+        p.tighten(row: 0)
+        #expect(p.lower[0] == -12)
+        #expect(p.upper[1] >= 0x1.94733333b01ffp-40, "xk upper \(p.upper[1]) below the conforming lower limit")
+    }
+
+    /// M25 (a new term put in rounded down) and M26 (E′ takes the entry's own term out rounded up).
+    /// τ = −2⁻³⁵, x held twice: `−1·x + 15·x + y + 0·z1 + 0·z2 ≤ 0`, x in [−0.125, 3], y fixed at 3,
+    /// z in [0, 1]. The first entry raises x's lower bound to 1.1249999999916283 (both entries'
+    /// terms replaced); the second entry's E′min holds its own new term 15·1.12499…, inexact, put in
+    /// rounded up and taken out rounded down: E′min ≥ (1 − 3r − γ)·τ + (3r + γ)·(3 + 3 + RU(t) − RD(t)) +
+    /// 8·2⁻¹⁰⁷⁴, L′ = −3 + 3 = 0, so upper(x) ≥ 0x1.97eeeeef15f94p-41 (Python fractions). Build
+    /// 0x1.97eeeeef15f9dp-41.
+    @Test func k4NewTermIsPutInRoundedUp() {
+        let lp = CompiledLP(
+            a: SparseCSC(rows: 1, cols: 4, colStart: [0, 2, 3, 4, 5], rowIndex: [0, 0, 0, 0, 0], values: [-1, 15, 1, 0, 0]),
+            c: [0, 0, 0, 0], xl: [-0.125, 3, 0, 0], xu: [3, 3, 1, 1], rl: [-.infinity], ru: [0], integerColumns: [])
+        var p = m4Drained(lp, m4Tolerances(-0x1p-35))
+        p.tighten(row: 0)
+        #expect(p.lower[0] == 1.1249999999916283)
+        #expect(p.upper[0] >= 0x1.97eeeeef15f94p-41, "x upper \(p.upper[0]) below the conforming lower limit")
+    }
+
+    /// M28 (S′ = S − abs(a) rounded down). Bit pin: `0.8·x0 + 13·x1 ≤ 0`, x0 in [0, 10], x1 fixed at 0,
+    /// τ = 2⁻²³: S = 14.8 in either order, S′ = RU(14.8 − 0.8) = 14.000000000000002 (the exact 14
+    /// rounded down under M28); the upper bound of x0 is 2.0861625671618365e-06.
+    @Test func k5RunningContinuousDifferenceIsRoundedUp() {
+        let lp = m4OneRow([0.8, 13], rl: -.infinity, ru: 0, xl: [0, 0], xu: [10, 0])
+        var p = m4Drained(lp, m4Tolerances(0x1p-23))
+        p.tighten(row: 0)
+        #expect(p.upper[0] == 2.0861625671618365e-06, "x0 upper \(p.upper[0])")
+    }
+
+    /// M53 (an exact quotient stepped outward). Bit pin: `2·x ≥ 1`, x in [0, 10], τ = 0: the widened
+    /// numerator divided by 2 is exact; the lower bound is 0.4999999999977792.
+    @Test func k6ExactQuotientIsNotStepped() {
+        let lp = m4OneRow([2], rl: 1, ru: .infinity, xl: [0], xu: [10])
+        let implied = LinearPropagator(lp, tolerances: m4Tolerances(0)).impliedBounds(row: 0, entry: 0)
+        #expect(implied.lower == 0.4999999999977792, "lower \(implied.lower)")
+    }
+}

@@ -1,0 +1,113 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 2] ZTronLPCore
+[1 / 76] ZTronLPOptimizer
+[2 / 7] ZTronLPCoreTests-product
+[5 / 10] ZTronLPCoreTests-product
+[12 / 16] ZTronLPCoreTests-product
+Build complete! (3,63 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite DualBoundTests started.
+◇ Test integralityIsNotRead() started.
+◇ Test eachMultiplierLeansOnItsOwnSide() started.
+◇ Test theBoundOfASmallProblem() started.
+◇ Test aFeasiblePointAloneBoundsTheMinimumFromAboveOnly() started.
+◇ Test theSumsCarryWhatTheirAdditionsRoundAway() started.
+◇ Test aReducedCostWhosePartsCancelExactlyNeedsNoBound() started.
+◇ Test findingB1TheBoundIsAboveTheMinimumByItsOwnRounding() started.
+◇ Test aSumThatIsNotFiniteIsNoBound() started.
+◇ Test weakDualityHolds() started.
+◇ Test whatIsNoMultiplierVectorGivesNoBound() started.
+◇ Test aReducedCostThatSumsToZeroOnlyInDoublesStillNeedsItsBound() started.
+◇ Test aMaximizationIsBoundedInItsMinimizationForm() started.
+◇ Test aReducedCostThatIsOffMovesTheBound() started.
+◇ Test aProductTooSmallForADoubleIsNotZero() started.
+◇ Test aRoundedProductInATermDoesNotMoveTheBound() started.
+◇ Test theLowPartOfAReducedCostCarriesWhatItsProductRoundsAway() started.
+◇ Test aNeededBoundThatIsMissingGivesNoBound() started.
+◇ Test theNumbersOfTheRoundingTestsAreTheOnesOfTheProofs() started.
+◇ Test aPositionStoredTwiceCountsTwice() started.
+◇ Test aRoundedProductInAReducedCostDoesNotMoveTheBound() started.
+◇ Test aReducedCostIsUsedWithAllItCarries() started.
+◇ Test onWholeNumbersTheBoundIsTheFormula() started.
+◇ Test aBoundThatIsNotFiniteIsMissing() started.
+◇ Test aZeroMultiplierNeedsNoBound() started.
+◇ Test aProblemWithNothingInItIsItsConstant() started.
+✘ Test findingB1TheBoundIsAboveTheMinimumByItsOwnRounding() recorded an issue at DualBoundTests.swift:547:9: Expectation failed: last.dualBound(y: [])?.bound ?? inf <= 9_999_999_999_999_998
+↳ last.dualBound(y: [])?.bound ?? inf <= 9_999_999_999_999_998 → false
+↳   last.dualBound(y: [])?.bound ?? inf → 1e+16
+↳   9_999_999_999_999_998 → 9.999999999999998e+15
+✘ Test findingB1TheBoundIsAboveTheMinimumByItsOwnRounding() recorded an issue at DualBoundTests.swift:549:9: Expectation failed: second.dualBound(y: cancellingY)?.bound ?? inf <= 0
+↳ second.dualBound(y: cancellingY)?.bound ?? inf <= 0 → false
+↳   second.dualBound(y: cancellingY)?.bound ?? inf → 4.0
+↳   0 → 0.0
+✘ Test aReducedCostThatSumsToZeroOnlyInDoublesStillNeedsItsBound() recorded an issue at DualBoundTests.swift:513:13: Expectation failed: result == nil || result!.droppedMultipliers > 0
+↳ // Once small multipliers are dropped on a missing bound, this one is said to be.
+↳ free, the reduced cost is −2^-60: Optional((bound: 4.0, droppedMultipliers: 0.0))
+↳ result == nil || result!.droppedMultipliers > 0 → false
+↳   result == nil → false
+↳   result!.droppedMultipliers > 0 → false
+✘ Test aReducedCostThatSumsToZeroOnlyInDoublesStillNeedsItsBound() recorded an issue at DualBoundTests.swift:513:13: Expectation failed: result == nil || result!.droppedMultipliers > 0
+↳ // Once small multipliers are dropped on a missing bound, this one is said to be.
+↳ no upper bound, the reduced cost is −2^-60: Optional((bound: 4.0, droppedMultipliers: 0.0))
+↳ result == nil || result!.droppedMultipliers > 0 → false
+↳   result == nil → false
+↳   result!.droppedMultipliers > 0 → false
+✔ Test theSumsCarryWhatTheirAdditionsRoundAway() passed after 0.001 seconds.
+✔ Test integralityIsNotRead() passed after 0.001 seconds.
+✔ Test aFeasiblePointAloneBoundsTheMinimumFromAboveOnly() passed after 0.001 seconds.
+✘ Test aReducedCostThatSumsToZeroOnlyInDoublesStillNeedsItsBound() recorded an issue at DualBoundTests.swift:513:13: Expectation failed: result == nil || result!.droppedMultipliers > 0
+↳ // Once small multipliers are dropped on a missing bound, this one is said to be.
+↳ no lower bound, the reduced cost is 2^-60: Optional((bound: 4.0, droppedMultipliers: 0.0))
+↳ result == nil || result!.droppedMultipliers > 0 → false
+↳   result == nil → false
+↳   result!.droppedMultipliers > 0 → false
+✔ Test eachMultiplierLeansOnItsOwnSide() passed after 0.001 seconds.
+✔ Test whatIsNoMultiplierVectorGivesNoBound() passed after 0.001 seconds.
+✔ Test aReducedCostWhosePartsCancelExactlyNeedsNoBound() passed after 0.001 seconds.
+✔ Test theBoundOfASmallProblem() passed after 0.001 seconds.
+✔ Test aReducedCostThatIsOffMovesTheBound() passed after 0.001 seconds.
+✔ Test aMaximizationIsBoundedInItsMinimizationForm() passed after 0.001 seconds.
+✔ Test theLowPartOfAReducedCostCarriesWhatItsProductRoundsAway() passed after 0.001 seconds.
+✔ Test aSumThatIsNotFiniteIsNoBound() passed after 0.001 seconds.
+✔ Test aPositionStoredTwiceCountsTwice() passed after 0.001 seconds.
+✔ Test theNumbersOfTheRoundingTestsAreTheOnesOfTheProofs() passed after 0.001 seconds.
+✔ Test aReducedCostIsUsedWithAllItCarries() passed after 0.001 seconds.
+✔ Test aRoundedProductInATermDoesNotMoveTheBound() passed after 0.001 seconds.
+✘ Test findingB1TheBoundIsAboveTheMinimumByItsOwnRounding() failed after 0.001 seconds with 2 issues.
+✔ Test aProblemWithNothingInItIsItsConstant() passed after 0.001 seconds.
+✔ Test aZeroMultiplierNeedsNoBound() passed after 0.001 seconds.
+✔ Test aNeededBoundThatIsMissingGivesNoBound() passed after 0.001 seconds.
+✔ Test aBoundThatIsNotFiniteIsMissing() passed after 0.001 seconds.
+✘ Test aReducedCostThatSumsToZeroOnlyInDoublesStillNeedsItsBound() failed after 0.001 seconds with 3 issues.
+↳ /// `uncertain_zero_unsound`, `uncertain_zero_one_side`, `uncertain_zero_mirror`: a
+↳ /// reduced cost that is not zero, and reads zero in doubles, still needs the bound it
+↳ /// leans on. Where that bound is missing there is no bound: with the column passed over
+↳ /// the function answers 4, above the minimum 0.
+✔ Test aRoundedProductInAReducedCostDoesNotMoveTheBound() passed after 0.001 seconds.
+✘ Test aProductTooSmallForADoubleIsNotZero() recorded an issue at DualBoundTests.swift:524:9: Expectation failed: tiny.dualBound(y: [0x1p-600]) == nil
+↳ tiny.dualBound(y: [0x1p-600]) == nil → false
+↳   tiny.dualBound(y: [0x1p-600]) → (bound: 0.0, droppedMultipliers: 0.0)
+↳     some → (bound: 0.0, droppedMultipliers: 0.0)
+↳       bound → 0.0
+↳       droppedMultipliers → 0.0
+✘ Test aProductTooSmallForADoubleIsNotZero() recorded an issue at DualBoundTests.swift:528:9: Expectation failed: rounded.dualBound(y: [factor]) == nil
+↳ rounded.dualBound(y: [factor]) == nil → false
+↳   rounded.dualBound(y: [factor]) → (bound: 0.0, droppedMultipliers: 0.0)
+↳     some → (bound: 0.0, droppedMultipliers: 0.0)
+↳       bound → 0.0
+↳       droppedMultipliers → 0.0
+✘ Test aProductTooSmallForADoubleIsNotZero() failed after 0.001 seconds with 2 issues.
+↳ /// `dualBound_none_iff`, where a product is too small for a double: 2^-600 · 2^-600 is
+↳ /// not zero, and neither is the reduced cost it leaves on a free column. The same for a
+↳ /// product whose rounding is too small to be a double: (1 + 2^-52)²·2^-1000 is
+↳ /// 2^-1104 above the double it rounds to.
+✔ Test onWholeNumbersTheBoundIsTheFormula() passed after 0.010 seconds.
+✔ Test weakDualityHolds() passed after 0.132 seconds.
+✘ Suite DualBoundTests failed after 0.132 seconds with 7 issues.
+✘ Test run with 25 tests in 1 suite failed after 0.132 seconds with 7 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)

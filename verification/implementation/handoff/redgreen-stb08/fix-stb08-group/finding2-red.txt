@@ -1,0 +1,27 @@
+# Finding 2, red on the tests-only state (debug): swift test --filter ZTronLPInteriorPointTests.StoppedCrossoverAnswerTests
+uptime before:  7:38  up 3 days, 19 hrs, 3 users, load averages: 4.56 47.49 66.35
+uptime after:  7:39  up 3 days, 19 hrs, 3 users, load averages: 5.60 46.29 65.70
+◇ Suite StoppedCrossoverAnswerTests started.
+◇ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() started.
+◇ Test anInteriorSolutionThatPassesTheCheckStaysOptimalBesideAStoppedCrossover() started.
+✘ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() recorded an issue at StoppedCrossoverAnswerTests.swift:87:17: Expectation failed: objective <= optimum + 1e-6 * (1 + abs(optimum))
+✘ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() recorded an issue at StoppedCrossoverAnswerTests.swift:87:17: Expectation failed: objective <= optimum + 1e-6 * (1 + abs(optimum))
+anInteriorSolutionThatPassesTheCheckStaysOptimalBesideAStoppedCrossover: 3 of 3 runs stopped the crossover
+✔ Test anInteriorSolutionThatPassesTheCheckStaysOptimalBesideAStoppedCrossover() passed after 4.095 seconds.
+✘ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() recorded an issue at StoppedCrossoverAnswerTests.swift:87:17: Expectation failed: objective <= optimum + 1e-6 * (1 + abs(optimum))
+anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap: 3 of 3 runs stopped the crossover, 0 answered .noSolution
+✘ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() failed after 5.917 seconds with 3 issues.
+✘ Suite StoppedCrossoverAnswerTests failed after 5.917 seconds with 4 issues.
+✘ Test run with 4 tests in 1 suite failed after 5.917 seconds with 4 issues.
+✘ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() recorded an issue at StoppedCrossoverAnswerTests.swift:87:17: Expectation failed: objective <= optimum + 1e-6 * (1 + abs(optimum))
+↳ 30, z ≥ −1e9: objective 5.576181650161743, optimum 2.0
+↳ objective <= optimum + 1e-6 * (1 + abs(optimum)) → false
+↳   objective → 5.576181650161743
+✘ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() recorded an issue at StoppedCrossoverAnswerTests.swift:87:17: Expectation failed: objective <= optimum + 1e-6 * (1 + abs(optimum))
+↳ 60, |z| ≤ 1e9: objective 0.027981996536254883, optimum 0.0
+↳ objective <= optimum + 1e-6 * (1 + abs(optimum)) → false
+↳   objective → 0.027981996536254883
+✘ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() recorded an issue at StoppedCrossoverAnswerTests.swift:87:17: Expectation failed: objective <= optimum + 1e-6 * (1 + abs(optimum))
+↳ 60, |z| ≤ 1e6: objective 0.0024522809544578195, optimum 0.0
+↳ objective <= optimum + 1e-6 * (1 + abs(optimum)) → false
+↳   objective → 0.0024522809544578195

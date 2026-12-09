@@ -1,0 +1,17 @@
+# Finding 1 repaired (no override at .complete; under a step what reaches the cutoff contributes nothing, wherever recorded) and the check at an arriving incumbent under a step, after findings 3 and 2 (Tue Dec  8 02:56:05 CET 2026)
+# swift test --filter 'ZTronLPBranchAndBoundTests\.(GroupReview|AcceptedBound|ObjectiveStepBound|NodeBoundFinding|PlungingFinding|ProbePseudocost|RefusalWarning|OptimalAnswer|BoundThroughTheLayers|PartsAccounting|CheckedNode)'
+# extract for finding 1 from group-review-1-green-run.txt
+◇ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() started.
+◇ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() started.
+◇ Test aSearchStoppedByALimitUnderAStepReportsItsSmallestOpenBound() started.
+◇ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() started.
+◇ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() started.
+✔ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() passed after 0.004 seconds.
+✔ Test aSearchStoppedByALimitUnderAStepReportsItsSmallestOpenBound() passed after 0.004 seconds.
+◇ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() started.
+✔ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() passed after 0.004 seconds.
+✔ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() passed after 0.004 seconds.
+✔ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() passed after 0.012 seconds.
+✔ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() passed after 0.008 seconds.
+✘ Test run with 75 tests in 20 suites failed after 1.793 seconds with 8 issues.
+# end of run Tue Dec  8 02:56:15 CET 2026

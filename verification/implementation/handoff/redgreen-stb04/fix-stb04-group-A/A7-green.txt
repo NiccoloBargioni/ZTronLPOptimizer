@@ -1,0 +1,70 @@
+# After A1 to A7 (Simplex.roundingFloorWarning: a coordinate that is not finite earns no warning; the rows a presolve removed are not judged again by the engine's rule, on the path of case .solved and of postsolved). swift test --skip-build --filter 'ZTronLPSimplexTests\.(RoundingFloorWarning|LargeTermRow)'. LargeTermRowFindingTests stays red by decision (not what §4.3 says; see REPORT)
+✘ Test theStatusOfAModelDoesNotDependOnPresolve(_:) recorded an issue with 1 argument method → .primal at LargeTermRowFindingTests.swift:38:13: Expectation failed: with.status == without.status
+↳ 10·x ≥ 10.00000105 with x fixed at 1, default tolerances: .optimal with presolve, .infeasible without
+↳ with.status == without.status → false
+↳   with.status → .optimal
+↳   without.status → .infeasible
+✘ Test aBasisWithAConditionEstimateOfOneIsNotCalledIllConditioned(_:) recorded an issue with 1 argument method → .dual at LargeTermRowFindingTests.swift:80:9: Expectation failed: blamed.isEmpty
+↳ ["the optimal basis is ill-conditioned (condition estimate 1.0): the values may be wrong by about 2.220446049250313e-16 relative"]
+↳ blamed.isEmpty → false
+↳   blamed → ["the optimal basis is ill-conditioned (condition estimate 1.0): the values may be wrong by about 2.220446049250313e-16 relative"]
+↳   isEmpty → false
+✘ Test theStatusOfAModelDoesNotDependOnPresolve(_:) recorded an issue with 1 argument method → .dual at LargeTermRowFindingTests.swift:38:13: Expectation failed: with.status == without.status
+↳ 10·x ≥ 10.00000105 with x fixed at 1, default tolerances: .optimal with presolve, .infeasible without
+↳ with.status == without.status → false
+↳   with.status → .optimal
+↳   without.status → .infeasible
+✘ Test aViolationThatNothingCanMoveIsNotBlamedOnConditioning(_:) recorded an issue with 1 argument method → .primal at LargeTermRowFindingTests.swift:61:9: Expectation failed: blamed.isEmpty
+↳ ["the solution is optimal within the tolerances, but a violation of 9.094947017729282e-07 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+↳ blamed.isEmpty → false
+↳   blamed → ["the solution is optimal within the tolerances, but a violation of 9.094947017729282e-07 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+↳   isEmpty → false
+✘ Test aBasisWithAConditionEstimateOfOneIsNotCalledIllConditioned(_:) recorded an issue with 1 argument method → .primal at LargeTermRowFindingTests.swift:80:9: Expectation failed: blamed.isEmpty
+↳ ["the optimal basis is ill-conditioned (condition estimate 1.0): the values may be wrong by about 2.220446049250313e-16 relative"]
+↳ blamed.isEmpty → false
+↳   blamed → ["the optimal basis is ill-conditioned (condition estimate 1.0): the values may be wrong by about 2.220446049250313e-16 relative"]
+↳   isEmpty → false
+✘ Test aViolationThatNothingCanMoveIsNotBlamedOnConditioning(_:) recorded an issue with 1 argument method → .dual at LargeTermRowFindingTests.swift:61:9: Expectation failed: blamed.isEmpty
+↳ ["the solution is optimal within the tolerances, but a violation of 9.094947017729282e-07 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+↳ blamed.isEmpty → false
+↳   blamed → ["the solution is optimal within the tolerances, but a violation of 9.094947017729282e-07 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+↳   isEmpty → false
+✘ Test theStatusOfAModelDoesNotDependOnPresolve(_:) recorded an issue with 1 argument method → .primal at LargeTermRowFindingTests.swift:38:13: Expectation failed: with.status == without.status
+↳ 1e12·x − 1e12·y ≥ 1.5e-4 with x and y fixed at 1, tolerance 1e-16: .optimal with presolve, .infeasible without
+↳ with.status == without.status → false
+↳   with.status → .optimal
+↳   without.status → .infeasible
+✘ Test theStatusOfAModelDoesNotDependOnPresolve(_:) recorded an issue with 1 argument method → .dual at LargeTermRowFindingTests.swift:38:13: Expectation failed: with.status == without.status
+↳ 1e12·x − 1e12·y ≥ 1.5e-4 with x and y fixed at 1, tolerance 1e-16: .optimal with presolve, .infeasible without
+↳ with.status == without.status → false
+↳   with.status → .optimal
+↳   without.status → .infeasible
+✔ Test aPointWithACoordinateOfPlusInfinityEarnsNoWarning() passed after 0.004 seconds.
+✔ Test anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_:) with 2 test cases passed after 0.004 seconds.
+✘ Test aBasisWithAConditionEstimateOfOneIsNotCalledIllConditioned(_:) with 2 test cases failed after 0.004 seconds with 2 issues.
+↳ /// The same basis, the identity of order 1, at a feasibility tolerance of 1e-16, where the
+↳ /// row 1e12·x − 1e12·y ≥ 5e-5 is accepted. The engine warns that "the optimal basis is
+↳ /// ill-conditioned (condition estimate 1.0)": `warnIfIllConditioned` compares ten times the
+↳ /// condition estimate times the machine epsilon with the tolerance, and below 2.2e-15 every
+↳ /// basis exceeds it, the best conditioned one too. What should hold: a basis whose condition
+↳ /// estimate is 1 is not said to be ill-conditioned.
+✘ Test aViolationThatNothingCanMoveIsNotBlamedOnConditioning(_:) with 2 test cases failed after 0.004 seconds with 2 issues.
+↳ /// x and y are fixed at 1, so the basis is the logical column of the one row, the identity
+↳ /// of order 1, and there is nothing to pivot on. At a feasibility tolerance of 1e-5 the row
+↳ /// 1e12·x − 1e12·y ≥ 1e6 is accepted (it is allowed 1e-5 · 2e12 = 2e7), and the engine's
+↳ /// refinement, which finds the row still missed at its tighter tolerances, adds the warning
+↳ /// "… a violation … remains that pivoting at tighter tolerances could not remove: the
+↳ /// problem is ill-conditioned" (`SimplexEngine.refine`). The violation remains because
+↳ /// both columns are fixed. What should hold: such an answer is not said to be
+↳ /// ill-conditioned.
+✘ Test theStatusOfAModelDoesNotDependOnPresolve(_:) with 2 test cases failed after 0.004 seconds with 4 issues.
+↳ /// The same model, the same tolerances, and two statuses: "optimal" with presolve,
+↳ /// "infeasible" without it. Presolve substitutes the fixed columns and accepts the row that
+↳ /// is left empty within the tolerance times (1 + t), t the sum of the magnitudes it moved
+↳ /// into the row's bound (`PresolveWorkspace.emptyRowViolation`); the engine, which gets the
+↳ /// row as it is when presolve is off, refuses it. Two models: the one of the review's
+↳ /// finding 1 at the default tolerances, and the large-term row missed by 1.5e-4 at a
+↳ /// feasibility tolerance of 1e-16. What should hold: the status does not depend on presolve.
+✔ Test anOptimumWhoseRowPresolveAcceptedEarnsTheWarningAfterAReducingPresolve(_:) with 2 test cases passed after 0.004 seconds.
+✔ Test withoutPresolveThatModelIsNotAnOptimum(_:) with 2 test cases passed after 0.004 seconds.
+# A7-green.full: ✘ Test run with 26 tests in 3 suites failed after 0.369 seconds with 8 issues.

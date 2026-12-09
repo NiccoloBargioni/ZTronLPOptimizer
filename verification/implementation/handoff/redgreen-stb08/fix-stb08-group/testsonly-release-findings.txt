@@ -1,0 +1,59 @@
+uptime before:  7:45  up 3 days, 19:06, 3 users, load averages: 14.07 24.58 48.27
+Wed Dec  9 07:45:03 CET 2026
+Building for production...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 2]
+[1 / 2] ZTronLPCPSATTests-product
+Build complete! (1,59 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite MIPLIB2017StabilityFindingTests started.
+◇ Test acceptedPointsAreAtTheFloor(_:) started.
+◇ Test case passing 1 argument item → neos-3135526-osun, interiorPoint to acceptedPointsAreAtTheFloor(_:) started.
+STB-08.3 neos-3135526-osun interiorPoint: status optimal, objective Optional(0.0), 0.38161125 s, violation Optional(ZTronLPCore.Violation(bounds: 1.0749999854453574e-10, rows: 5.374999927226787e-05)), worst row R1288 excess 5.374999927226787e-05 floor 2.710505431213761e-20, warnings ["the model has integer columns; the interior-point engine solves its LP relaxation"]
+✘ Test acceptedPointsAreAtTheFloor(_:) recorded an issue with 1 argument item → neos-3135526-osun, interiorPoint at MIPLIB2017StabilityTests.swift:196:13: Expectation failed: result.warnings.contains { $0.contains(named) }
+↳ neos-3135526-osun: row R1288 is missed by 5.374999927226787e-05, above max(1e-6, floor 2.710505431213761e-20), and no warning names it: ["the model has integer columns; the interior-point engine solves its LP relaxation"]
+↳ result.warnings.contains { $0.contains(named) } → <not evaluated>
+✘ Test acceptedPointsAreAtTheFloor(_:) with 1 test case failed after 0.436 seconds with 1 issue.
+◇ Test acceptedPointsOfCincaAreAtTheFloorOnEveryRun() started.
+STB-08.3 neos-3421095-cinca interiorPoint: status optimal, objective Optional(36590350.0), 0.180553125 s, violation Optional(ZTronLPCore.Violation(bounds: 1.0861366756116156e-32, rows: 1.078614296587748e-11)), worst row R0228 excess 1.078614296587748e-11 floor 4.656612873077393e-10, warnings ["the model has integer columns; the interior-point engine solves its LP relaxation", "the interior point stalled (primal residual 1.359785563925911e-10, dual residual 2.9503755380820963e-17, tolerance 1e-08): the problem is ill-conditioned; the simplex finished from its last iterate"]
+STB-08.3 neos-3421095-cinca interiorPoint: status optimal, objective Optional(36590350.0), 0.367517042 s, violation Optional(ZTronLPCore.Violation(bounds: 1.6499051215794386e-32, rows: 1.0899216509552455e-11)), worst row R0216 excess 1.0899216509552455e-11 floor 4.656612873077393e-10, warnings ["the model has integer columns; the interior-point engine solves its LP relaxation", "the interior point stalled (primal residual 1.358441000411296e-10, dual residual 1.1368683771992195e-16, tolerance 1e-08): the problem is ill-conditioned; the simplex finished from its last iterate"]
+STB-08.3 neos-3421095-cinca interiorPoint: status optimal, objective Optional(36590350.00000001), 0.366234125 s, violation Optional(ZTronLPCore.Violation(bounds: 1.0657456162663941e-16, rows: 92.18777694797777)), worst row R0179 excess 92.18777694797777 floor 5.820766091346741e-11, warnings ["the model has integer columns; the interior-point engine solves its LP relaxation", "the interior point stalled (primal residual 1.3963332253709437e-10, dual residual 1.1368683771992195e-16, tolerance 1e-08): the problem is ill-conditioned; the simplex finished from its last iterate", "the vertex of the optimal basis, recomputed on a fresh factorization, is not optimal at the run\'s tolerances and the refinement pass could not repair it; the answer is the one reached on the updated factorization, which is an optimal point within the tolerances when measured without a factorization: the problem is badly scaled or ill-conditioned"]
+✘ Test acceptedPointsOfCincaAreAtTheFloorOnEveryRun() recorded an issue at MIPLIB2017StabilityTests.swift:196:13: Expectation failed: result.warnings.contains { $0.contains(named) }
+↳ neos-3421095-cinca: row R0179 is missed by 92.18777694797777, above max(1e-6, floor 5.820766091346741e-11), and no warning names it: ["the model has integer columns; the interior-point engine solves its LP relaxation", "the interior point stalled (primal residual 1.3963332253709437e-10, dual residual 1.1368683771992195e-16, tolerance 1e-08): the problem is ill-conditioned; the simplex finished from its last iterate", "the vertex of the optimal basis, recomputed on a fresh factorization, is not optimal at the run\'s tolerances and the refinement pass could not repair it; the answer is the one reached on the updated factorization, which is an optimal point within the tolerances when measured without a factorization: the problem is badly scaled or ill-conditioned"]
+↳ result.warnings.contains { $0.contains(named) } → <not evaluated>
+STB-08.3 neos-3421095-cinca interiorPoint: status optimal, objective Optional(36590350.0), 0.491741792 s, violation Optional(ZTronLPCore.Violation(bounds: 2.690295228432683e-32, rows: 2.6437006968831265e-11)), worst row R0227 excess 2.6437006968831265e-11 floor 4.656612873077393e-10, warnings ["the model has integer columns; the interior-point engine solves its LP relaxation", "the interior point stalled (primal residual 1.352999722688026e-10, dual residual 2.842170942998049e-17, tolerance 1e-08): the problem is ill-conditioned; the simplex finished from its last iterate"]
+STB-08.3 neos-3421095-cinca interiorPoint: status optimal, objective Optional(36590350.0), 0.242285416 s, violation Optional(ZTronLPCore.Violation(bounds: 2.524354896707238e-29, rows: 2.0657115473960718e-11)), worst row R0207 excess 2.0657115473960718e-11 floor 4.656612873077393e-10, warnings ["the model has integer columns; the interior-point engine solves its LP relaxation", "the interior point stalled (primal residual 1.4189119860963712e-10, dual residual 1.1368683771992195e-16, tolerance 1e-08): the problem is ill-conditioned; the simplex finished from its last iterate"]
+✘ Test acceptedPointsOfCincaAreAtTheFloorOnEveryRun() failed after 1.919 seconds with 1 issue.
+↳ /// `neos-3421095-cinca` with the interior point does not return the same point twice: on
+↳ /// about every other run the point misses a row by 47 to 107 (floor 3e-14 to 1.5e-11) and the
+↳ /// record has no warning naming the row; on the others the worst row is missed by 1e-11, under
+↳ /// its floor. So the row's test is run five times here, and every run must be at the floor.
+◇ Test aStoppedRunClaimsNoBoundAboveTheOptimum() started.
+STB-08.4 shiftreg5-1: status optimal, objective Optional(520.8398881238337), bound Optional(520.8398881238337), iterations 33, 60.056770666 s, warnings ["the model has integer columns; the interior-point engine solves its LP relaxation", "crossover-lite ended with noSolution(stoppedBy: ZTronLPCore.StopReason.timeLimit); returning the interior solution"]
+✘ Test aStoppedRunClaimsNoBoundAboveTheOptimum() recorded an issue at MIPLIB2017StabilityFindingTests.swift:58:13: Expectation failed: bound <= optimum + 1e-6
+↳ shiftreg5-1: bound 520.8398881238337 above the optimum 520.2562364680399, status .optimal
+↳ bound <= optimum + 1e-6 → false
+↳   bound → 520.8398881238337
+↳   optimum + 1e-6 → 520.2562374680399
+✘ Test aStoppedRunClaimsNoBoundAboveTheOptimum() failed after 60.991 seconds with 1 issue.
+↳ /// `shiftreg5-1` stopped by its limit: the interior point reported the bound 520.84, the
+↳ /// objective of its own interior solution, which it returned beside a crossover simplex that
+↳ /// was stopped; the optimum is 520.2562364680399 (§2.3 RC6, §4.4). The problem is a
+↳ /// minimization, so a bound is a lower bound and must not exceed the optimum. A run that
+↳ /// returns no bound is within the row. The run must have been stopped by the limit, in the
+↳ /// interior point or in its crossover: a run that finishes inside the limit does not reach
+↳ /// the case of the row (review of group STB-08, finding 7).
+✘ Suite MIPLIB2017StabilityFindingTests failed after 63.348 seconds with 3 issues.
+↳ /// Findings of group STB-08: the tests of the stability rows that fail on the code as it stands,
+↳ /// written as the rows state them, with no `withKnownIssue`. They are red on purpose, in a suite
+↳ /// of their own so that `--filter MIPLIB2017StabilityTests` stays green. When the code is
+↳ /// repaired, a test moves into `MIPLIB2017StabilityTests` (the helpers it uses are that suite's:
+↳ /// `Self.` becomes `MIPLIB2017StabilityTests.` here, and back there).
+✘ Test run with 3 tests in 1 suite failed after 63.348 seconds with 3 issues.
+Note: Some test targets reported failures:
+  - ZTronLPIntegrationTests (Swift Testing)
+Wed Dec  9 07:46:13 CET 2026
+uptime after:  7:46  up 3 days, 19:07, 3 users, load averages: 12.51 22.08 45.47

@@ -1,0 +1,174 @@
+STB-02.3, a problem that arrives scaled: red on the step's first build, before the guard.
+The table measured both answers on a problem that carries scale factors of its own (presolve off):
+the solve of ScaledInputTests ends in a numerical failure where it ended .optimal before the step
+(with the objective of the known issue), and the new test of the measuring function fails.
+
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 53] ZTronLPSimplexTests-product
+[2 / 8] ZTronLPSimplexTests-product
+[5 / 11] ZTronLPSimplexTests-product
+[10 / 14] ZTronLPSimplexTests-product
+[12 / 14] ZTronLPSimplexTests-product
+Build complete! (4,36 s)
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✘ Test aProblemThatCarriesFactorsIsNotMeasured() recorded an issue at UnscaledResolveTests.swift:1386:13: Expectation failed: got.warning == nil
+↳ .numericalFailure("the basis is singular"): the scaled run's answer is not returned: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0), and the run without scaling, which was to repair it, ended in a numerical failure: the basis is singular
+↳ got.warning == nil → false
+↳   got.warning → "the scaled run's answer is not returned: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0), and the run without scaling, which was to repair it, ended in a numerical failure: the basis is singular"
+↳     some → "the scaled run's answer is not returned: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0), and the run without scaling, which was to repair it, ended in a numerical failure: the basis is singular"
+✘ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) recorded an issue with 1 argument method → .primal at ScaledInputTests.swift:53:9: Expectation failed: analysis.status == .optimal
+↳ analysis.status == .optimal → false
+↳   analysis.status → .numericalFailure("neither the scaled run nor the run without scaling ended in an answer that holds on the problem as given")
+↳     numericalFailure → "neither the scaled run nor the run without scaling ended in an answer that holds on the problem as given"
+━ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) recorded a known issue with 1 argument method → .primal at ScaledInputTests.swift:69:9: Expectation failed: arrived.rayCheck(ray) == nil
+↳ presolve off: ray [0.03125, 32.0], excess Optional(0.9990234375)
+↳ Simplex.solve on a scaled input, presolve off: the ray is of the space before the first scaling
+↳ arrived.rayCheck(ray) == nil → false
+↳   arrived.rayCheck(ray) → 0.9990234375
+↳     some → 0.9990234375
+✘ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) recorded an issue with 1 argument method → .dual at ScaledInputTests.swift:53:9: Expectation failed: analysis.status == .optimal
+↳ analysis.status == .optimal → false
+↳   analysis.status → .numericalFailure("neither the scaled run nor the run without scaling ended in an answer that holds on the problem as given")
+↳     numericalFailure → "neither the scaled run nor the run without scaling ended in an answer that holds on the problem as given"
+━ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) recorded a known issue with 1 argument method → .primal at ScaledInputTests.swift:24:9: Expectation failed: abs((value ?? .nan) - 36) < 1e-9
+↳ scaled, presolve off: objective nil
+↳ Simplex.solve on a scaled input, presolve off: the point and the objective are of two spaces
+↳ abs((value ?? .nan) - 36) < 1e-9 → false
+↳   abs((value ?? .nan) - 36) → nan
+↳   1e-9 → 1e-09
+━ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) recorded a known issue with 1 argument method → .dual at ScaledInputTests.swift:24:9: Expectation failed: abs((value ?? .nan) - 36) < 1e-9
+↳ scaled, presolve off: objective nil
+↳ Simplex.solve on a scaled input, presolve off: the point and the objective are of two spaces
+↳ abs((value ?? .nan) - 36) < 1e-9 → false
+↳   abs((value ?? .nan) - 36) → nan
+↳   1e-9 → 1e-09
+━ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) recorded a known issue with 1 argument method → .dual at ScaledInputTests.swift:69:9: Expectation failed: arrived.rayCheck(ray) == nil
+↳ presolve off: ray [0.03125, 32.0], excess Optional(0.9990234375)
+↳ Simplex.solve on a scaled input, presolve off: the ray is of the space before the first scaling
+↳ arrived.rayCheck(ray) == nil → false
+↳   arrived.rayCheck(ray) → 0.9990234375
+↳     some → 0.9990234375
+━ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) with 2 test cases passed after 0.001 seconds with 2 known issues.
+✘ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) with 2 test cases failed after 0.001 seconds with 4 issues (including 2 known issues).
+↳ /// The finding: with the presolve off the engine's copy composes the factors, the point
+↳ /// comes back in the space before the first scaling, and the objective is read on the
+↳ /// problem that arrived: 192.9375 where the optimum is 36.
+✔ Test aScaledCopyHasTheSameOptimum(_:) with 2 test cases passed after 0.001 seconds.
+✘ Suite ScaledInputTests failed after 0.001 seconds with 6 issues (including 4 known issues).
+✘ Test aProblemThatCarriesFactorsIsNotMeasured() recorded an issue at UnscaledResolveTests.swift:1385:13: Expectation failed: UnscaledResolveTests.isTheAnswer(of: second, got.outcome)
+↳ .optimal: .numericalFailure("neither the scaled run nor the run without scaling ended in an answer that holds on the problem as given")
+↳ UnscaledResolveTests.isTheAnswer(of: second, got.outcome) → false
+↳   second → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: true, x: [10.0, 10.0], y: [0.0], d: [1e-05, -1.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 12, phase1Iterations: 6, refactorizations: 4, degeneracy: 0.0, warnings: ["a warning of the run without scaling"])
+↳     status → .optimal
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → true
+↳     dualFeasible → true
+↳     x → [10.0, 10.0]
+↳     y → [0.0]
+↳     d → [1e-05, -1.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 12
+↳     phase1Iterations → 6
+↳     refactorizations → 4
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the run without scaling"]
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("neither the scaled run nor the run without scaling ended in an answer that holds on the problem as given"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [10.0, 10.0], y: [0.0], d: [1e-05, -1.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .numericalFailure("neither the scaled run nor the run without scaling ended in an answer that holds on the problem as given")
+↳       numericalFailure → "neither the scaled run nor the run without scaling ended in an answer that holds on the problem as given"
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [10.0, 10.0]
+↳     y → [0.0]
+↳     d → [1e-05, -1.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test aProblemThatCarriesFactorsIsNotMeasured() recorded an issue at UnscaledResolveTests.swift:1386:13: Expectation failed: got.warning == nil
+↳ .optimal: no answer is returned as optimal: on the problem as given the scaled run's misses by more than 10.0 times the tolerances (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0), and so does the one of the run without scaling (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0); the problem is ill-conditioned or badly scaled, and its status is not established
+↳ got.warning == nil → false
+↳   got.warning → "no answer is returned as optimal: on the problem as given the scaled run's misses by more than 10.0 times the tolerances (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0), and so does the one of the run without scaling (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0); the problem is ill-conditioned or badly scaled, and its status is not established"
+↳     some → "no answer is returned as optimal: on the problem as given the scaled run's misses by more than 10.0 times the tolerances (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0), and so does the one of the run without scaling (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0); the problem is ill-conditioned or badly scaled, and its status is not established"
+✘ Test aProblemThatCarriesFactorsIsNotMeasured() recorded an issue at UnscaledResolveTests.swift:1385:13: Expectation failed: UnscaledResolveTests.isTheAnswer(of: second, got.outcome)
+↳ .unbounded: .numericalFailure("an unbounded ray could not be verified")
+↳ UnscaledResolveTests.isTheAnswer(of: second, got.outcome) → false
+↳   second → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 12, phase1Iterations: 6, refactorizations: 4, degeneracy: 0.0, warnings: ["a warning of the run without scaling"])
+↳     status → .unbounded
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → true
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 12
+↳     phase1Iterations → 6
+↳     refactorizations → 4
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the run without scaling"]
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("an unbounded ray could not be verified"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .numericalFailure("an unbounded ray could not be verified")
+↳       numericalFailure → "an unbounded ray could not be verified"
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test aProblemThatCarriesFactorsIsNotMeasured() recorded an issue at UnscaledResolveTests.swift:1386:13: Expectation failed: got.warning == nil
+↳ .unbounded: the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0); the status of the problem is not established
+↳ got.warning == nil → false
+↳   got.warning → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0); the status of the problem is not established"
+↳     some → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 9.999999998835847, a reduced cost of the wrong sign by 0.0); the status of the problem is not established"
+✘ Test aProblemThatCarriesFactorsIsNotMeasured() failed after 0.003 seconds with 5 issues.
+↳ /// A problem that carries scale factors of its own is not a problem before scaling (§4.1):
+↳ /// an outcome's values are in the space before those factors, which is not the space of its
+↳ /// numbers, so what an answer "violates" there is no violation and no ray is one of it.
+↳ /// Nothing is measured on such a problem: the second run's outcome comes back as it ended,
+↳ /// with the counters and the warnings of both runs and no word of the table, as before
+↳ /// STB-02.3. The control is the same pair of answers on the problem without factors.
+↳ ///
+↳ /// A solve reaches this only with a problem that arrives scaled and the presolve off, the
+↳ /// finding of `ScaledInputTests`, which is older than this group and the owner's to decide:
+↳ /// `findingAScaledInputWithoutPresolveReportsAnotherObjective` holds what the solve
+↳ /// answers there, and it is what it was.
+✘ Suite ChosenAnswerTests failed after 0.003 seconds with 5 issues.
+✘ Test run with 4 tests in 2 suites failed after 0.003 seconds with 11 issues (including 4 known issues).
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

@@ -1,0 +1,271 @@
+diff -ruN base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift
+--- base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	2026-12-09 04:05:54
++++ new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	2026-12-09 04:50:53
+@@ -134,8 +134,9 @@
+     /// vertex of the run one pivot at a time (`DualPhaseOneTests.steppedSubproblem`), 18 of the
+     /// 20 runs pass 1,000, and the largest value is 9,219 (seed 501, scaled; measured
+     /// 2026-12-09): a free column at ±1,000 times coefficients of 0.5 to 4 puts basic logicals
+-    /// in the thousands. None passes 1e5, a loose ceiling: the values stay far below the 1e6
+-    /// of the artificial bounds.
++    /// in the thousands. None passes 1e5, a loose ceiling that holds only because the family's
++    /// spread-out LPs (those marked `scaled`) run on an engine that scales: without scaling the
++    /// largest value is 323,384 (`demonstration_withoutScalingBasicValuesPass1e5`).
+     @Test func demonstration_basicValuesPassTheFreeBoxDuringTheRun() async throws {
+         var above = 0
+         var largest = 0.0
+@@ -148,6 +149,23 @@
+         #expect(above >= 1 && largest < 1e5, "\(above) of the 20 runs pass 1,000; the largest value is \(largest)")
+     }
+ 
++    /// The same reading with every LP of the family on an engine that does not scale
++    /// (`DualPhaseOneTests.strategy(scaled: false)`, the spread-out LPs included): 19 of the 20
++    /// runs pass 1,000, and the largest value is 323,384 (measured 2026-12-09). That is above
++    /// the ceiling of 1e5 that holds when the spread-out LPs are scaled, and below the 1e6 of
++    /// the artificial bounds.
++    @Test func demonstration_withoutScalingBasicValuesPass1e5() async throws {
++        var above = 0
++        var largest = 0.0
++        for member in DualPhaseOneTests.family {
++            let stepped = try await DualPhaseOneTests.steppedSubproblem(
++                of: member.instance.lp, DualPhaseOneTests.strategy(scaled: false))
++            largest = max(largest, stepped.largest)
++            if stepped.largest > 1000 { above += 1 }
++        }
++        #expect(above == 19 && largest > 1e5 && largest < 1e6, "\(above) of the 20 runs pass 1,000; the largest value is \(largest)")
++    }
++
+     // MARK: For the owner (demonstrations of today's behaviour, review of STB-05.3)
+ 
+     /// What the code does when the run reaches a dual-feasible basis on its last allowed pivot:
+@@ -266,6 +284,131 @@
+             #expect(engine.iterations == subproblem.iterations && engine.iterations > 0, "\(name): \(engine.iterations), \(subproblem.iterations)")
+             #expect(engine.head == subproblem.head && engine.status == subproblem.status, "\(name): \(engine.head) \(engine.status)")
+             #expect(engine.x == subproblem.x && engine.d == subproblem.d, "\(name): x \(engine.x), \(subproblem.x); d \(engine.d), \(subproblem.d)")
++        }
++    }
++}
++
++// MARK: - Phase 1 in the dual method's start (STB-05.5): the review's fix cycle
++
++extension PhaseOneRunTests {
++    /// minimize x + y with x + 2y = 1, x free and y ≥ 0, the review's model. It is unbounded
++    /// (x = 1 − 2y gives the objective 1 − y). The all-logical basis is neither primal feasible
++    /// (the row's logical is 0, its bounds 1) nor, with d_x = 1 on a free column, dual
++    /// feasible, so the dual method's start reaches phase 1.
++    private static func staleLimitExample() -> CompiledLP {
++        denseLP(c: [1, 1], rows: [[1, 2]], rl: [1], ru: [1], xl: [-inf, 0])
++    }
++
++    /// How far an engine's values and reduced costs are from those of its basis: the largest
++    /// row residual |a_i·x − x_(n+i)| (B·x_B + N·x_N = 0 in the engine's logical form), and
++    /// the largest move of a value and of a reduced cost when the basis is factored afresh and
++    /// both are recomputed on the engine's costs. The engine is left refactored.
++    private static func distanceFromItsBasis(_ engine: inout SimplexEngine) throws -> (rows: Double, values: Double, duals: Double) {
++        let activity = engine.lp.rowActivity(Array(engine.x[0..<engine.n]))
++        let rows = (0..<engine.m).map { abs(activity[$0] - engine.x[engine.n + $0]) }.max() ?? 0
++        let (x, d) = (engine.x, engine.d)
++        try engine.refactorize()
++        engine.computePrimals()
++        engine.computeDuals()
++        let values = zip(x, engine.x).map { abs($0 - $1) }.max() ?? .infinity
++        let duals = zip(d, engine.d).map { abs($0 - $1) }.max() ?? .infinity
++        return (rows, values, duals)
++    }
++
++    /// What the tree returns on the review's model with one iteration allowed and no hook:
++    /// phase 1 makes its pivot and spends the cap, and the start ends at the limit in the state
++    /// phase 1 left (STB-05.6), on the true data: the point (1, 0), which satisfies the row,
++    /// with objective 1. Before STB-05.6 a spent cap went on to the ±1e6 boxes, and their
++    /// removal left x at its value inside them, 1 − 2·10⁶: the row violated by 2·10⁶ (measured
++    /// with STB-05.6's `return` at a spent cap taken out, 2026-12-09).
++    @Test func aCapSpentInsidePhaseOneReturnsThePointPhaseOneLeft() async throws {
++        let analysis = try await Simplex(.dual, maxIterations: 1, presolve: false, scaling: .none).solve(Self.staleLimitExample())
++        let violation = analysis.violation.map { max($0.rows, $0.bounds) } ?? .infinity
++        let (x, objective) = (analysis.primal ?? [], analysis.objectiveValue ?? .nan)
++        #expect(analysis.status == .feasible(stoppedBy: .iterationLimit), "\(analysis.status)")
++        #expect(violation <= 1e-9 && x == [1, 0] && objective == 1, "violation \(violation), x \(x), objective \(objective)")
++    }
++
++    /// The review's finding 1, through a whole run: with the hook at 0 phase 1 gives up before
++    /// its first pivot, the ±1e6 boxes go on with the one iteration of the cap left, and the
++    /// dual method stops inside them after one pivot: y enters at (1 + 10⁶)/2 with x at −10⁶.
++    /// The removal puts x at 0, and the values are those of the basis again: y = 0.5, the row
++    /// holds. (Without a recomputation y stays at 500,000.5 and the row is off by 10⁶.)
++    @Test func aLimitInsideTheBigBoxesReturnsAConsistentPoint() async throws {
++        let strategy = Simplex(.dual, maxIterations: 1, presolve: false, scaling: .none)
++        let run = try await DualPhaseOneTests.dualRun(Self.staleLimitExample(), strategy, phaseOneIterationLimit: 0)
++        let violation = run.analysis.violation.map { max($0.rows, $0.bounds) } ?? .infinity
++        let x = run.analysis.primal ?? []
++        #expect(run.analysis.status == .feasible(stoppedBy: .iterationLimit) && run.installs == 1 && !run.leftABox, "\(run.analysis.status), \(run.installs), \(run.leftABox)")
++        #expect(violation <= 1e-9, "violation \(violation), x \(x), objective \(String(describing: run.analysis.objectiveValue))")
++    }
++
++    /// The same at the engine: where the start stops at the limit, B·x_B + N·x_N = 0 to 1e-9,
++    /// and the values and the reduced costs are those a fresh factorization of the basis gives.
++    /// Two stops with a cap of 1: inside phase 1 (no hook; the start returns at once), and
++    /// inside the ±1e6 boxes (the hook at 0).
++    @Test func aStartStoppedAtTheLimitLeavesTheValuesOfItsBasis() async throws {
++        for hook in [nil, 0] as [Int?] {
++            var engine = try Self.engine(on: Self.staleLimitExample())
++            engine.faults.phaseOneIterationLimit = hook
++            var gate = WorkGate(deadline: .none)
++            let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: 1, gate: &gate)
++            let (installs, iterations, boxed) = (engine.artificialBoundInstalls, engine.iterations, engine.artificialBounds || engine.phaseOneBounds)
++            let name = "hook \(String(describing: hook))"
++            #expect(status == .iterationLimit && iterations == 1 && installs == (hook == nil ? 0 : 1) && !boxed, "\(name): \(status), \(iterations), \(installs), \(boxed)")
++            #expect(engine.lower == engine.trueLower && engine.upper == engine.trueUpper && engine.cost == engine.trueCost, "\(name)")
++            let distance = try Self.distanceFromItsBasis(&engine)
++            #expect(distance.rows <= 1e-9 && distance.values <= 1e-9 && distance.duals <= 1e-9, "\(name): \(distance)")
++        }
++    }
++
++    /// The second half of finding 1: under `perturbation: .always` the dual method perturbs the
++    /// costs when it starts inside the ±1e6 boxes (the control, made by hand, shows it), and the
++    /// start puts the true costs back after the removal. The reduced costs it leaves are then
++    /// those of the true costs, as a fresh factorization recomputes them, to 1e-9, and not those
++    /// of the perturbed costs the run inside the boxes left.
++    @Test func aStartStoppedInsideTheBigBoxesLeavesTheReducedCostsOfTheTrueCosts() async throws {
++        let strategy = Simplex(.dual, perturbation: .always, presolve: false, scaling: .none)
++        var gate = WorkGate(deadline: .none)
++        var control = try Self.engine(on: Self.staleLimitExample(), strategy)
++        control.installArtificialBounds()
++        let inside = try await control.runDual(iterationLimit: 1, cutoff: nil, gate: &gate)
++        #expect(inside == .iterationLimit && control.costsPerturbed, "\(inside), \(control.costsPerturbed)")
++
++        var engine = try Self.engine(on: Self.staleLimitExample(), strategy)
++        engine.faults.phaseOneIterationLimit = 0
++        let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: 1, gate: &gate)
++        let (installs, iterations, perturbed) = (engine.artificialBoundInstalls, engine.iterations, engine.costsPerturbed)
++        #expect(status == .iterationLimit && iterations == 1 && installs == 1, "\(status), \(iterations), \(installs)")
++        #expect(!perturbed && engine.cost == engine.trueCost)
++        let distance = try Self.distanceFromItsBasis(&engine)
++        #expect(distance.rows <= 1e-9 && distance.values <= 1e-9 && distance.duals <= 1e-9, "\(distance)")
++    }
++
++    /// The review's finding 2. A basis phase 1 leaves dual infeasible goes to the primal method.
++    /// On the second unbounded model of `DualPhaseOneTests.unboundedThroughPhaseOne` (a column z
++    /// and the row z ≥ 1) that basis is primal infeasible, and the primal method makes phase-1
++    /// pivots of its own: the run's count of phase-1 iterations is the subproblem's and more.
++    /// On the first model the basis handed on is primal feasible, and the count is the
++    /// subproblem's.
++    @Test func theHandOverToThePrimalMethodAddsItsOwnPhaseOne() async throws {
++        for (lp, handsOnAFeasibleBasis) in DualPhaseOneTests.unboundedThroughPhaseOne {
++            let strategy = Simplex(.dual, presolve: false)
++            var start = try Self.engine(on: lp, strategy)
++            if start.restoreDualFeasibilityByFlipping().flipped { start.computePrimals() }
++            var gate = WorkGate(deadline: .none)
++            let result = try await start.runDualPhaseOne(iterationLimit: 100, gate: &gate)
++            let (subproblem, handedOn) = (start.phase1Iterations, start.primalInfeasibility().max)
++            let run = try await DualPhaseOneTests.dualRun(lp, strategy)
++            let counted = run.analysis.phase1Iterations
++            let name = "hands on a feasible basis \(handsOnAFeasibleBasis)"
++            #expect(result == .dualInfeasible && subproblem > 0 && (handedOn == 0) == handsOnAFeasibleBasis, "\(name): \(result), \(subproblem), \(handedOn)")
++            #expect(run.analysis.status == .unbounded && run.installs == 0, "\(name): \(run.analysis.status), \(run.installs)")
++            if handsOnAFeasibleBasis {
++                #expect(counted == subproblem, "\(name): \(counted), the subproblem's \(subproblem)")
++            } else {
++                #expect(counted > subproblem, "\(name): \(counted), the subproblem's \(subproblem)")
++            }
+         }
+     }
+ }
+diff -ruN base/Tests/ZTronLPSimplexTests/RefinementTests.swift new/Tests/ZTronLPSimplexTests/RefinementTests.swift
+--- base/Tests/ZTronLPSimplexTests/RefinementTests.swift	2026-12-09 04:35:53
++++ new/Tests/ZTronLPSimplexTests/RefinementTests.swift	2026-12-09 04:50:53
+@@ -790,17 +790,30 @@
+     }
+ }
+ 
+-/// Findings of STB-04.7 that are not repaired. Each test says what should hold and fails on
+-/// the code as it stands.
+-@Suite struct ResidualRefinementFindingTests {
++// MARK: - After the review of STB-04.7 (2026-12-09)
++
++/// An engine on `lp` as it is given: no presolve, no scaling.
++private func plainEngine(_ lp: CompiledLP, _ method: Simplex.Method) -> SimplexEngine {
++    let strategy = Simplex(method, presolve: false, scaling: .none)
++    let unscaled = Scaler.scale(lp, mode: .none)
++    return SimplexEngine(lp: unscaled, strategy: strategy, factorization: strategy.makeFactorization(rows: unscaled.m))
++}
++
++extension ResidualRefinementTests {
+     /// The row's words, on Hilbert LPs of orders 6 to 14: a run with the pass that keeps the
+-    /// basis of the run without it should report a row violation that is at most the unrefined
+-    /// one, or at most the largest rounding floor (the reading of the row's test: a maximum).
+-    /// The run that fails (order 13, free columns, the dual method) is above the unrefined one
+-    /// by one unit in the last place, an eighth of the floor: read as "the unrefined one plus
+-    /// the floor" the words hold (`demonstration_readAsASumTheRowsWordsHoldOnOrders6To14`).
+-    /// In that run `refine` does not refactor at its entry, so the two runs differ by the loop
+-    /// alone; in a run where it does they would differ by the recomputed vertex as well.
++    /// basis of the run without it reports a row violation that is at most the unrefined one,
++    /// or at most the largest rounding floor (the reading of the row's test: a maximum).
++    /// Written as a finding of STB-04.7, in a suite of findings, and red until STB-05.5: one
++    /// run failed it (order 13, free columns, the dual method), above the unrefined violation
++    /// by one unit in the last place, an eighth of the floor. Since STB-05.5 that run reaches
++    /// its optimum through dual phase 1, in 25 iterations where it took 26, at a vertex where
++    /// the two violations are equal, and no run of orders 6 to 14 fails it (measured
++    /// 2026-12-09). It passes because its only witness is gone; nothing was repaired, and the
++    /// property is not proved: the put-back of the loop (`refineResidual`) compares the basic
++    /// values' excess over their bounds, not the row violation, so a correction that raises
++    /// the violation is kept. In the run that failed `refine` did not refactor at its entry,
++    /// so the two runs differed by the loop alone; in a run where it does they would differ by
++    /// the recomputed vertex as well.
+     @Test func aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun() async throws {
+         var plain: [String: SimplexAnalysis] = [:]
+         try await onHilbertRuns(orders: 6...14, configure: unrefined) { name, _, _, analysis in
+@@ -818,42 +831,33 @@
+         }
+         #expect(kept > 0, "no run keeps its basis")
+     }
+-}
+ 
+-// MARK: - After the review of STB-04.7 (2026-12-09)
+-
+-/// An engine on `lp` as it is given: no presolve, no scaling.
+-private func plainEngine(_ lp: CompiledLP, _ method: Simplex.Method) -> SimplexEngine {
+-    let strategy = Simplex(method, presolve: false, scaling: .none)
+-    let unscaled = Scaler.scale(lp, mode: .none)
+-    return SimplexEngine(lp: unscaled, strategy: strategy, factorization: strategy.makeFactorization(rows: unscaled.m))
+-}
+-
+-extension ResidualRefinementTests {
+-    /// Demonstration for the review's finding 3. Read as a sum — the violation with the pass is
+-    /// at most the unrefined one plus the largest rounding floor — the row's words hold of
+-    /// every run that keeps its basis on Hilbert LPs of orders 6 to 14, the run included that
+-    /// fails `aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun`, which reads
+-    /// them as a maximum.
+-    @Test func demonstration_readAsASumTheRowsWordsHoldOnOrders6To14() async throws {
++    /// Demonstration for the review's finding 3 (review of STB-04.7), as it stands since
++    /// STB-05.5. The row's words can be read two ways: the violation with the pass is at most
++    /// the larger of the unrefined one and the largest rounding floor (a maximum, the reading
++    /// of the row's test), or at most their sum, which is the looser reading: a run above the
++    /// maximum can be under the sum. Before STB-05.5 one run that keeps its basis on Hilbert
++    /// LPs of orders 6 to 14 was above the maximum and under the sum (order 13, free columns,
++    /// the dual method), so the words held only read as a sum. Since STB-05.5 no run that keeps
++    /// its basis is above either (16 of the 72 runs keep it; measured 2026-12-09).
++    @Test func demonstration_onOrders6To14NoRunIsAboveEitherReading() async throws {
+         var plain: [String: SimplexAnalysis] = [:]
+         try await onHilbertRuns(orders: 6...14, configure: unrefined) { name, _, _, analysis in
+             plain[name] = analysis
+         }
+         var kept = 0
+         var aboveTheMaximum = 0
++        var aboveTheSum = 0
+         try await onHilbertRuns(orders: 6...14, configure: refined) { name, lp, _, analysis in
+             guard let before = plain[name], analysis.basis == before.basis, analysis.iterations == before.iterations else { return }
+             guard let violation = analysis.violation, let unrefined = before.violation, let x = analysis.primal else { return }
+             kept += 1
+             let floor = largestFloor(of: lp, at: x)
+-            #expect(
+-                violation.rows <= unrefined.rows + floor,
+-                "\(name): \(violation.rows) with the pass, \(unrefined.rows) without it, the floor is \(floor)")
+             if violation.rows > max(unrefined.rows, floor) { aboveTheMaximum += 1 }
++            if violation.rows > unrefined.rows + floor { aboveTheSum += 1 }
+         }
+-        #expect(kept > 0, "no run keeps its basis")
+-        #expect(aboveTheMaximum > 0, "no run is above the maximum of the unrefined violation and the floor")
++        #expect(kept == 16, "\(kept) runs keep their basis")
++        #expect(aboveTheMaximum == 0 && aboveTheSum == 0, "above the maximum \(aboveTheMaximum), above the sum \(aboveTheSum)")
+     }
+ }
+ 

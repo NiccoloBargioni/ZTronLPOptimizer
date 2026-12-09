@@ -1,0 +1,8 @@
+@unchecked Sendable occurrences (rule C3):
+  Sources/ZTronLPNumerics/Sparse.swift:329
+  Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1626
+lint: Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1626: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  2 in total
+lint: blocking primitive matching /NS(Recursive)?Lock|os_unfair_lock|OSAllocatedUnfairLock|pthread_(mutex|rwlock|cond)_/ (rule C6):
+Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1627:        private let lock = NSLock()
+exit 1 (2026-12-07, at the close of STB-03.1; both lines are in Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift, class Heard, added by the review fixes of STB-02.4 after that step's snapshot; no file of STB-03.1 is named; the finding is a test: Tests/ZTronLPSimplexTests/LintFindingTests.swift)

@@ -1,0 +1,58 @@
+Building for debugging...
+[Computing dependencies]
+[Provisioning 3 / 45]
+[Pre-planning 1 / 1231]
+[Planning 1076 / 1231]
+[Planning deferred tasks]
+[Constructing 1789 / 2700]
+[Starting]
+[5 / 58]
+[8 / 17] ZTronLPBranchAndBoundTests-product
+[17 / 26] ZTronLPBranchAndBoundTests-product
+[22 / 26] ZTronLPBranchAndBoundTests-product
+[24 / 26] ZTronLPBranchAndBoundTests-product
+[26 / 26] ZTronLPBranchAndBoundTests-product
+[32 / 34] ZTronLPConditioningTests-product
+[40 / 40] ZTronLPCoreTests-product
+[45 / 46] ZTronLPIntegrationTests-product
+[52 / 53] ZTronLPLivenessTests-product
+[58 / 61] ZTronLPNumericsTests-product
+[63 / 64] ZTronLPOptimizerTests-product
+[69 / 70] ZTronLPTestSupportTests-product
+Build complete! (17,53 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnverifiedRootClaimTests started.
+◇ Test aBoundedProblemIsNotAnsweredUnbounded(_:) started.
+◇ Test case passing 1 argument method → .primal to aBoundedProblemIsNotAnsweredUnbounded(_:) started.
+◇ Test case passing 1 argument method → .dual to aBoundedProblemIsNotAnsweredUnbounded(_:) started.
+✘ Test aBoundedProblemIsNotAnsweredUnbounded(_:) recorded an issue with 1 argument method → .primal at UnverifiedRootClaimTests.swift:31:9: Expectation failed: analysis.status != .unbounded
+↳ .unbounded
+↳ analysis.status != .unbounded → false
+↳   analysis.status → .unbounded
+✘ Test aBoundedProblemIsNotAnsweredUnbounded(_:) recorded an issue with 1 argument method → .dual at UnverifiedRootClaimTests.swift:31:9: Expectation failed: analysis.status != .unbounded
+↳ .unbounded
+↳ analysis.status != .unbounded → false
+↳   analysis.status → .unbounded
+✘ Test aBoundedProblemIsNotAnsweredUnbounded(_:) recorded an issue with 1 argument method → .primal at UnverifiedRootClaimTests.swift:32:9: Expectation failed: analysis.root.status == .numericalFailure(Self.unverified)
+↳ .unbounded
+↳ analysis.root.status == .numericalFailure(Self.unverified) → false
+↳   analysis.root.status → .unbounded
+↳   .numericalFailure(Self.unverified) → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test aBoundedProblemIsNotAnsweredUnbounded(_:) recorded an issue with 1 argument method → .dual at UnverifiedRootClaimTests.swift:32:9: Expectation failed: analysis.root.status == .numericalFailure(Self.unverified)
+↳ .unbounded
+↳ analysis.root.status == .numericalFailure(Self.unverified) → false
+↳   analysis.root.status → .unbounded
+↳   .numericalFailure(Self.unverified) → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test aBoundedProblemIsNotAnsweredUnbounded(_:) with 2 test cases failed after 0.003 seconds with 4 issues.
+↳ /// A bounded problem is not answered "unbounded". With one equilibration pass the engine's
+↳ /// copy hides the fall of x, the root LP claims "unbounded" along (0, 1, 0), and the check
+↳ /// on the problem as given withdraws the claim (`k2b_fails_given`, `k2c_passes_scaled`).
+↳ /// Until STB-01.4 the answer of the search was `.unbounded`.
+✘ Suite UnverifiedRootClaimTests failed after 0.003 seconds with 4 issues.
+✘ Test run with 1 test in 1 suite failed after 0.003 seconds with 4 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

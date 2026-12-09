@@ -1,0 +1,12 @@
+mutant	verdict	what	file	tests that failed
+N1	KILLED, also by tests older than the step	a node LP's numerical failure is read as the claim it withdrew	NodeLPStrategy.swift	new: aNodeLPThatWithdrawsItsClaimIsALimit, nodeResultReadsAWithdrawnClaimAsALimit, theInteriorPointsNodeEngineHandsOverALimitToo; older: aBoundedProblemIsNotAnsweredUnbounded, findingF1BranchAndBoundWithdrawsATrueClaim
+N2	KILLED, also by tests older than the step	a node LP's numerical failure is read as infeasible	NodeLPStrategy.swift	new: aNodeLPThatWithdrawsItsClaimIsALimit, nodeResultReadsAWithdrawnClaimAsALimit, theInteriorPointsNodeEngineHandsOverALimitToo; older: findingF1BranchAndBoundWithdrawsATrueClaim
+N3	KILLED, by the step alone	a probe whose LP fails numerically calls the child infeasible	NodeLPStrategy.swift	new: aProbeOfAWithdrawnClaimGivesNoBound
+N4	KILLED, by the step alone	a probe whose LP is unbounded calls the child infeasible	NodeLPStrategy.swift	new: aProbeOfAWithdrawnClaimGivesNoBound
+S11	KILLED, also by tests older than the step	the engine's ray is not mapped back to the problem as given	Simplex.swift	older: theInteriorPointChecksOnWhatPresolveLeft
+S12	KILLED, by the step alone	presolve's own ray points the other way (nothing left for an engine)	Simplex.swift	new: publicUnboundedAnswersCarryACheckedRay
+S13	KILLED, also by tests older than the step	presolve's own ray points the other way (after an engine's run)	Simplex.swift	older: aWithdrawnClaimLeavesPresolvesOwnProof, aWithdrawnClaimOfTheCrossoverLeavesPresolvesOwnProof, emptyColumnWithImprovingCostIsUnbounded
+S14	KILLED, by the step alone	presolve's own unbounded answer carries no point	Simplex.swift	new: publicUnboundedAnswersCarryACheckedRay
+S15	KILLED, by the step alone	an engine's unbounded answer carries no point	Simplex.swift	new: publicUnboundedAnswersCarryACheckedRay
+P1	KILLED, also by tests older than the step	a removed column takes its value in a ray, as in a point	Presolve.swift	new: aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven; older: aClaimIsCheckedOnWhatPresolveLeft, anEmptyColumnThatImprovesForeverIsRecordedNotDecided, theInteriorPointChecksOnWhatPresolveLeft
+P2	SURVIVED	a ray's entries are not put back in their own columns	Presolve.swift	

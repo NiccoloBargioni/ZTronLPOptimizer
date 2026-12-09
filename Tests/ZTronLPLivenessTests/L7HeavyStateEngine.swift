@@ -49,9 +49,11 @@ struct HeavyStateEngine: NodeLPStrategy {
         case .unbounded: outcome = .unbounded
         case .limit: outcome = .limit
         }
+        // The simplex's checked bound goes with its answer (§4.4): without it nothing the
+        // search finds is proven, and its answer is `.feasible(stoppedBy: .searchExhausted)`.
         return NodeLPResult(
             outcome: outcome, state: State(basis: result.state, isRoot: isRoot, approximateBytes: stateBytes),
-            iterations: result.iterations)
+            iterations: result.iterations, dualBound: result.dualBound)
     }
 
     func solveRoot(_ w: inout SimplexEngine, gate: inout WorkGate) async throws -> NodeLPResult<State> {

@@ -1,0 +1,143 @@
+Building for debugging...
+Build complete! (3,78 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite StartPerturbationTests started.
+◇ Test everyOtherStartIsPerturbedLikeAColdStart() started.
+◇ Test phaseOneIsNotPerturbedAndPhaseTwoIs() started.
+◇ Test aNodeStartFollowsOnStall() started.
+◇ Test aProblemWithoutNonbasicColumnsHasTheShareZero() started.
+◇ Test aNodeStartThroughSolveFollowsOnStall() started.
+◇ Test onlyAutomaticCountsAStartPerturbation() started.
+◇ Test automaticAnswersAStallAsOnStallDoes() started.
+◇ Test aSecondOpinionOfTheDualMethodIsItsStart() started.
+◇ Test aDegenerateStartIsPerturbedAtOnce() started.
+◇ Test aRunWithACutoffIsNotPerturbedAtItsStart() started.
+◇ Test nodeStartsAreNotPerturbed() started.
+◇ Test theCleanUpAfterABoundPerturbationIsNotAStart() started.
+◇ Test theDefaultIsStillOnStall() started.
+◇ Test theStartPerturbationKeepsTheStartDualFeasible() started.
+◇ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() started.
+◇ Test aDualStallIsAnsweredUnderAutomatic() started.
+◇ Test thePrimalMethodRunsAsUnderOnStall() started.
+◇ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() started.
+◇ Test aRunPerturbsItsStartOnce() started.
+◇ Test aboveTheShareIsTheIntegerRule() started.
+◇ Test aNodeStartWhoseBasisDoesNotFitIsIgnoredWithAWarning() started.
+◇ Test theShareIsThirtyPercent() started.
+◇ Test aStartFeasibleWithinTheDefaultToleranceBecomesExactlyFeasible() started.
+◇ Test theFallbackInsideTheBigBoxesIsTheStart() started.
+◇ Test theShareCountsFixedAndFreeColumnsAndLogicals() started.
+◇ Test threeOfTenDoNotPerturbAndFourOfTenDo() started.
+✘ Test nodeStartsAreNotPerturbed() recorded an issue at StartPerturbationTests.swift:495:13: Expectation failed: fresh.starts == 0
+↳ cost 0.0: 1
+↳ fresh.starts == 0 → false
+↳   fresh.starts → 1
+✘ Test nodeStartsAreNotPerturbed() recorded an issue at StartPerturbationTests.swift:507:13: Expectation failed: rootStarts == (cost == 0 ? 1 : 0) && hotStarts == 0
+↳ cost 0.0: 1, 1
+↳ rootStarts == (cost == 0 ? 1 : 0) && hotStarts == 0 → false
+↳   rootStarts == (cost == 0 ? 1 : 0) → true
+↳   hotStarts == 0 → false
+✘ Test aNodeStartThroughSolveFollowsOnStall() recorded an issue at StartPerturbationTests.swift:587:17: Expectation failed: automatic.iterations == onStall.iterations
+↳ cost 0.0, configuration 0: 1, 2
+↳ automatic.iterations == onStall.iterations → false
+↳   automatic.iterations → 1
+↳   onStall.iterations → 2
+✘ Test aNodeStartThroughSolveFollowsOnStall() recorded an issue at StartPerturbationTests.swift:588:17: Expectation failed: automatic.basis == onStall.basis && automatic.primal == onStall.primal
+↳ cost 0.0, configuration 0
+↳ automatic.basis == onStall.basis && automatic.primal == onStall.primal → false
+↳   automatic.basis == onStall.basis → false
+↳   automatic.primal == onStall.primal → <not evaluated>
+✘ Test aNodeStartFollowsOnStall() recorded an issue at StartPerturbationTests.swift:527:13: Expectation failed: automatic.outcome.iterations == onStall.outcome.iterations
+↳ cost 0.0: 1, 2
+↳ automatic.outcome.iterations == onStall.outcome.iterations → false
+↳   automatic.outcome.iterations → 1
+↳   onStall.outcome.iterations → 2
+✘ Test aNodeStartFollowsOnStall() recorded an issue at StartPerturbationTests.swift:528:13: Expectation failed: automatic.outcome.basis == onStall.outcome.basis && automatic.outcome.x == onStall.outcome.x
+↳ automatic.outcome.basis == onStall.outcome.basis && automatic.outcome.x == onStall.outcome.x → false
+↳   automatic.outcome.basis == onStall.outcome.basis → false
+↳   automatic.outcome.x == onStall.outcome.x → <not evaluated>
+✘ Test aNodeStartThroughSolveFollowsOnStall() recorded an issue at StartPerturbationTests.swift:587:17: Expectation failed: automatic.iterations == onStall.iterations
+↳ cost 0.0, configuration 1: 1, 2
+↳ automatic.iterations == onStall.iterations → false
+↳   automatic.iterations → 1
+↳   onStall.iterations → 2
+✘ Test aNodeStartThroughSolveFollowsOnStall() recorded an issue at StartPerturbationTests.swift:588:17: Expectation failed: automatic.basis == onStall.basis && automatic.primal == onStall.primal
+↳ cost 0.0, configuration 1
+↳ automatic.basis == onStall.basis && automatic.primal == onStall.primal → false
+↳   automatic.basis == onStall.basis → false
+↳   automatic.primal == onStall.primal → <not evaluated>
+✘ Test nodeStartsAreNotPerturbed() recorded an issue at StartPerturbationTests.swift:495:13: Expectation failed: fresh.starts == 0
+↳ cost 1.0: 1
+↳ fresh.starts == 0 → false
+↳   fresh.starts → 1
+✘ Test nodeStartsAreNotPerturbed() recorded an issue at StartPerturbationTests.swift:507:13: Expectation failed: rootStarts == (cost == 0 ? 1 : 0) && hotStarts == 0
+↳ cost 1.0: 0, 1
+↳ rootStarts == (cost == 0 ? 1 : 0) && hotStarts == 0 → false
+↳   rootStarts == (cost == 0 ? 1 : 0) → true
+↳   hotStarts == 0 → false
+✔ Test automaticAnswersAStallAsOnStallDoes() passed after 0.028 seconds.
+✔ Test aProblemWithoutNonbasicColumnsHasTheShareZero() passed after 0.029 seconds.
+✔ Test aSecondOpinionOfTheDualMethodIsItsStart() passed after 0.029 seconds.
+✔ Test aDegenerateStartIsPerturbedAtOnce() passed after 0.029 seconds.
+✔ Test theDefaultIsStillOnStall() passed after 0.029 seconds.
+✔ Test theCleanUpAfterABoundPerturbationIsNotAStart() passed after 0.029 seconds.
+✔ Test theStartPerturbationKeepsTheStartDualFeasible() passed after 0.029 seconds.
+✔ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() passed after 0.029 seconds.
+✔ Test phaseOneIsNotPerturbedAndPhaseTwoIs() passed after 0.029 seconds.
+✔ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() passed after 0.029 seconds.
+✔ Test everyOtherStartIsPerturbedLikeAColdStart() passed after 0.029 seconds.
+✔ Test onlyAutomaticCountsAStartPerturbation() passed after 0.029 seconds.
+✘ Test nodeStartsAreNotPerturbed() failed after 0.029 seconds with 4 issues.
+↳ /// The row's test. The assignment LP, with every cost 0 and with every cost 1, re-solved
+↳ /// from its own optimal basis with one bound change, as a node of branch and bound is:
+↳ /// the start is not perturbed, on a fresh engine and on the engine that solved the root
+↳ /// (the hot start, which keeps the factorization), and the node is solved to the optimum
+↳ /// of the root, which another assignment attains.
+✔ Test theShareIsThirtyPercent() passed after 0.029 seconds.
+✔ Test aStartFeasibleWithinTheDefaultToleranceBecomesExactlyFeasible() passed after 0.029 seconds.
+✔ Test aRunPerturbsItsStartOnce() passed after 0.029 seconds.
+✔ Test theShareCountsFixedAndFreeColumnsAndLogicals() passed after 0.029 seconds.
+✔ Test threeOfTenDoNotPerturbAndFourOfTenDo() passed after 0.029 seconds.
+✔ Test aNodeStartWhoseBasisDoesNotFitIsIgnoredWithAWarning() passed after 0.033 seconds.
+✔ Test aboveTheShareIsTheIntegerRule() passed after 0.046 seconds.
+✘ Test aNodeStartThroughSolveFollowsOnStall() failed after 0.047 seconds with 4 issues.
+↳ /// A node's start handed to `Simplex.solve` is a node's start to the engine: the solve
+↳ /// puts the bound changes into the problem and keeps the kind of the start. Under
+↳ /// `.automatic` the solve is the one under `.onStall`, iteration for iteration, with and
+↳ /// without presolve and scaling. (As a `.basis` start the node with every cost 0 takes 1
+↳ /// iteration, perturbed; as a node's it takes the 2 of `.onStall`.)
+✔ Test aRunWithACutoffIsNotPerturbedAtItsStart() passed after 0.060 seconds.
+✔ Test theFallbackInsideTheBigBoxesIsTheStart() passed after 3.051 seconds.
+✔ Test thePrimalMethodRunsAsUnderOnStall() passed after 7.232 seconds.
+✔ Test aDualStallIsAnsweredUnderAutomatic() passed after 7.251 seconds.
+✘ Test aNodeStartFollowsOnStall() recorded an issue at StartPerturbationTests.swift:542:9: Expectation failed: unperturbed.automatic.starts == 0 && cold.starts == 1
+↳ 1, 1
+↳ unperturbed.automatic.starts == 0 && cold.starts == 1 → false
+↳   unperturbed.automatic.starts == 0 → false
+↳   cold.starts == 1 → <not evaluated>
+✘ Test aNodeStartFollowsOnStall() recorded an issue at StartPerturbationTests.swift:544:9: Expectation failed: unperturbed.automatic.outcome.iterations == unperturbed.onStall.outcome.iterations
+↳ 89, 187
+↳ unperturbed.automatic.outcome.iterations == unperturbed.onStall.outcome.iterations → false
+↳   unperturbed.automatic.outcome.iterations → 89
+↳   unperturbed.onStall.outcome.iterations → 187
+✘ Test aNodeStartFollowsOnStall() recorded an issue at StartPerturbationTests.swift:545:9: Expectation failed: cold.outcome.iterations != unperturbed.automatic.outcome.iterations
+↳ 89
+↳ cold.outcome.iterations != unperturbed.automatic.outcome.iterations → false
+↳   cold.outcome.iterations → 89
+↳   unperturbed.automatic.outcome.iterations → 89
+✘ Test aNodeStartFollowsOnStall() failed after 7.398 seconds with 5 issues.
+↳ /// "It follows `.onStall`": the node's run under `.automatic` is the run under
+↳ /// `.onStall`, iteration for iteration, on both LPs (with every cost 0 it takes 2
+↳ /// iterations; perturbed at the start it would take 1). On the planted LP of
+↳ /// `aDualStallIsAnsweredUnderAutomatic`, started as a node from the all-logical basis with
+↳ /// no bound change: with dense LU and equilibration the stall is answered inside the
+↳ /// node's run, which takes the 1,749 iterations of `.onStall` where `.off` ends at the
+↳ /// iteration limit; with sparse QR and no scaling, where a cold start is perturbed once at
+↳ /// the start of phase 2 and takes 89 iterations, the node's is not, and takes the 187 of
+↳ /// `.onStall`.
+✘ Suite StartPerturbationTests failed after 7.398 seconds with 13 issues.
+✘ Test run with 26 tests in 1 suite failed after 7.398 seconds with 13 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

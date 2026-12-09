@@ -1,0 +1,80 @@
+Building for debugging...
+Build complete! (5,59 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite StartPerturbationTests started.
+◇ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() started.
+◇ Test theStartPerturbationKeepsTheStartDualFeasible() started.
+◇ Test aNodeStartFollowsOnStall() started.
+◇ Test aCleanUpOfMoreThanTwentyIterationsEndsOptimal() started.
+◇ Test theCleanUpOfTheBoundsHasNoCapOfItsOwnEither() started.
+◇ Test aDegenerateStartIsPerturbedAtOnce() started.
+◇ Test aNodeStartWhoseBasisDoesNotFitIsIgnoredWithAWarning() started.
+◇ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() started.
+◇ Test aSecondOpinionOfTheDualMethodIsItsStart() started.
+◇ Test automaticAnswersAStallAsOnStallDoes() started.
+◇ Test phaseOneIsNotPerturbedAndPhaseTwoIs() started.
+◇ Test aRunWithACutoffIsNotPerturbedAtItsStart() started.
+◇ Test aStartFeasibleWithinTheDefaultToleranceBecomesExactlyFeasible() started.
+◇ Test nodeStartsAreNotPerturbed() started.
+◇ Test theShareIsThirtyPercent() started.
+◇ Test theFallbackInsideTheBigBoxesIsTheStart() started.
+◇ Test threeOfTenDoNotPerturbAndFourOfTenDo() started.
+◇ Test aNodeStartThroughSolveFollowsOnStall() started.
+◇ Test theCleanUpFindsTheTrueOptimum() started.
+◇ Test aLongCleanUpIsNotAFailure() started.
+◇ Test onlyAutomaticCountsAStartPerturbation() started.
+◇ Test aRunPerturbsItsStartOnce() started.
+◇ Test aCleanUpIsLongPastFiveHundredIterationsOrATenthOfTheRows() started.
+◇ Test everyOtherStartIsPerturbedLikeAColdStart() started.
+◇ Test theDefaultIsAutomatic() started.
+◇ Test aboveTheShareIsTheIntegerRule() started.
+◇ Test aDualStallIsAnsweredUnderAutomatic() started.
+◇ Test theShareCountsFixedAndFreeColumnsAndLogicals() started.
+◇ Test aProblemWithoutNonbasicColumnsHasTheShareZero() started.
+◇ Test theCleanUpAfterABoundPerturbationIsNotAStart() started.
+◇ Test thePrimalMethodRunsAsUnderOnStall() started.
+◇ Test aCleanUpEndsAtTheRunsIterationLimit() started.
+✘ Test theDefaultIsAutomatic() recorded an issue at StartPerturbationTests.swift:33:9: Expectation failed: Simplex().perturbation == .automatic && Simplex(.primal).perturbation == .automatic
+↳ Simplex().perturbation == .automatic && Simplex(.primal).perturbation == .automatic → false
+↳   Simplex().perturbation == .automatic → false
+↳   Simplex(.primal).perturbation == .automatic → <not evaluated>
+✔ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() passed after 0.050 seconds.
+✔ Test aSecondOpinionOfTheDualMethodIsItsStart() passed after 0.051 seconds.
+✔ Test automaticAnswersAStallAsOnStallDoes() passed after 0.051 seconds.
+✔ Test phaseOneIsNotPerturbedAndPhaseTwoIs() passed after 0.051 seconds.
+✔ Test aNodeStartWhoseBasisDoesNotFitIsIgnoredWithAWarning() passed after 0.051 seconds.
+✔ Test aStartFeasibleWithinTheDefaultToleranceBecomesExactlyFeasible() passed after 0.051 seconds.
+✔ Test aDegenerateStartIsPerturbedAtOnce() passed after 0.051 seconds.
+✔ Test theShareIsThirtyPercent() passed after 0.051 seconds.
+✔ Test theStartPerturbationKeepsTheStartDualFeasible() passed after 0.051 seconds.
+✔ Test theCleanUpFindsTheTrueOptimum() passed after 0.051 seconds.
+✔ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() passed after 0.051 seconds.
+✔ Test threeOfTenDoNotPerturbAndFourOfTenDo() passed after 0.051 seconds.
+✔ Test aCleanUpIsLongPastFiveHundredIterationsOrATenthOfTheRows() passed after 0.051 seconds.
+✔ Test onlyAutomaticCountsAStartPerturbation() passed after 0.051 seconds.
+✘ Test theDefaultIsAutomatic() failed after 0.051 seconds with 1 issue.
+↳ /// The default of `Simplex.init` is `.automatic` (STB-06.5; until then it was `.onStall`,
+↳ /// and the step that added the case left it so).
+✔ Test everyOtherStartIsPerturbedLikeAColdStart() passed after 0.051 seconds.
+✔ Test aRunPerturbsItsStartOnce() passed after 0.051 seconds.
+✔ Test theShareCountsFixedAndFreeColumnsAndLogicals() passed after 0.051 seconds.
+✔ Test aProblemWithoutNonbasicColumnsHasTheShareZero() passed after 0.051 seconds.
+✔ Test theCleanUpAfterABoundPerturbationIsNotAStart() passed after 0.051 seconds.
+✔ Test aRunWithACutoffIsNotPerturbedAtItsStart() passed after 0.065 seconds.
+✔ Test aNodeStartThroughSolveFollowsOnStall() passed after 0.065 seconds.
+✔ Test aboveTheShareIsTheIntegerRule() passed after 0.064 seconds.
+✔ Test nodeStartsAreNotPerturbed() passed after 0.086 seconds.
+✔ Test theCleanUpOfTheBoundsHasNoCapOfItsOwnEither() passed after 0.088 seconds.
+✔ Test aCleanUpEndsAtTheRunsIterationLimit() passed after 0.193 seconds.
+✔ Test aCleanUpOfMoreThanTwentyIterationsEndsOptimal() passed after 0.273 seconds.
+✔ Test theFallbackInsideTheBigBoxesIsTheStart() passed after 3.722 seconds.
+✔ Test aLongCleanUpIsNotAFailure() passed after 4.435 seconds.
+✔ Test aDualStallIsAnsweredUnderAutomatic() passed after 7.983 seconds.
+✔ Test thePrimalMethodRunsAsUnderOnStall() passed after 8.072 seconds.
+✔ Test aNodeStartFollowsOnStall() passed after 8.176 seconds.
+✘ Suite StartPerturbationTests failed after 8.176 seconds with 1 issue.
+✘ Test run with 32 tests in 1 suite failed after 8.176 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

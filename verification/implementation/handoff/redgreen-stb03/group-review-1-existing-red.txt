@@ -1,0 +1,39 @@
+# the two corrected assertions on the code before the repair of finding 1 (SearchTree.partsBound without its step filter; the override of BranchAndBound plays no part in these tree-level tests)
+# swift test --filter 'ZTronLPBranchAndBoundTests\.(SearchTreeTests/nodesWorseThanTheIncumbentArePruned|NodeLimitBoundaryTests/theNodeThatEndsTheSearchAtTheLimitEndsIt)'
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite SearchTreeTests started.
+◇ Suite NodeLimitBoundaryTests started.
+◇ Test nodesWorseThanTheIncumbentArePruned() started.
+◇ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() started.
+✘ Test nodesWorseThanTheIncumbentArePruned() recorded an issue at SearchTreeTests.swift:85:9: Expectation failed: summary.closeReason == .gapReached && summary.provenBound == 8
+↳ // Corrected by the closing review of group STB-03, finding 1: the parts left, 7.5 and
+↳ // 8, are at or above the step cutoff 7 + 8e-9, so they prove 8 and the gap closes while
+↳ // they are open. The assertion read `.complete && provenBound >= 7.5`, the tree's bound
+↳ // then being the smallest part whatever the cutoff. Its replacement was recorded red on
+↳ // the code before the repair (`redgreen-stb03/group-review-1-existing-red.txt`).
+↳ summary.closeReason == .gapReached && summary.provenBound == 8 → false
+↳   summary.closeReason == .gapReached → false
+↳   summary.provenBound == 8 → <not evaluated>
+✘ Test nodesWorseThanTheIncumbentArePruned() failed after 0.001 seconds with 1 issue.
+✘ Suite SearchTreeTests failed after 0.001 seconds with 1 issue.
+✘ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() recorded an issue at NodeLimitBoundaryTests.swift:121:9: Expectation failed: reasons == [.complete, .gapReached, .gapReached]
+↳ [Optional(ZTronLPBranchAndBound.CloseReason.complete), Optional(ZTronLPBranchAndBound.CloseReason.complete), Optional(ZTronLPBranchAndBound.CloseReason.gapReached)]
+↳ reasons == [.complete, .gapReached, .gapReached] → false
+↳   reasons → [Optional(ZTronLPBranchAndBound.CloseReason.complete), Optional(ZTronLPBranchAndBound.CloseReason.complete), Optional(ZTronLPBranchAndBound.CloseReason.gapReached)]
+↳   [.complete, .gapReached, .gapReached] → [Optional(ZTronLPBranchAndBound.CloseReason.complete), Optional(ZTronLPBranchAndBound.CloseReason.gapReached), Optional(ZTronLPBranchAndBound.CloseReason.gapReached)]
+✘ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() recorded an issue at NodeLimitBoundaryTests.swift:122:9: Expectation failed: summary.nodesProcessed == 2 && summary.nodesOpen == 1 && summary.provenBound == 5
+↳ summary.nodesProcessed == 2 && summary.nodesOpen == 1 && summary.provenBound == 5 → false
+↳   summary.nodesProcessed == 2 && summary.nodesOpen == 1 → false
+↳   summary.provenBound == 5 → <not evaluated>
+✘ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() failed after 0.001 seconds with 2 issues.
+✘ Suite NodeLimitBoundaryTests failed after 0.001 seconds with 2 issues.
+↳ /// Finding B4-08. A node limit stops a search that still has work. A search that ends by
+↳ /// itself with the very node that reaches the limit reports its end, not the limit.
+✘ Test run with 2 tests in 2 suites failed after 0.001 seconds with 3 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)
+Building for debugging...
+Build complete! (3,46 s)
+# source restored, sha256 unchanged: b870b2c0ee58c772c5eedb815562f772c797c438882e007211c300bb33cf3c7d

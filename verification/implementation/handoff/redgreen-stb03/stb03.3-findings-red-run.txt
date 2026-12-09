@@ -1,0 +1,56 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[2 / 8] ZTronLPSimplexTests-product
+[5 / 11] ZTronLPSimplexTests-product
+[12 / 14] ZTronLPSimplexTests-product
+Build complete! (2,03 s)
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ the engine, dual: .infeasible with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ certificate refused, primal: .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established") with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ certificate refused, dual: .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established") with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ the engine, primal: .infeasible with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:134:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .dual: .infeasible with the bound 1.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 1.0
+↳     some → 1.0
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:134:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .primal: .infeasible with the bound 1.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 1.0
+↳     some → 1.0
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) with 2 test cases failed after 0.002 seconds with 2 issues.
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) with 2 test cases failed after 0.002 seconds with 4 issues.
+✔ Test anUnboundedOutcomeCarriesNoBound(_:) with 2 test cases passed after 0.072 seconds.
+STB-03.3 always: 66 of 90 runs stopped, 1 with a bound
+✘ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() recorded an issue at CheckedDualBoundTests.swift:77:9: Expectation failed: counts.withoutABound == 0
+↳ .always: 24 of 25 stopped runs that are dual feasible carry no bound
+↳ counts.withoutABound == 0 → false
+↳   counts.withoutABound → 24
+✘ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() failed after 0.531 seconds with 1 issue.
+✘ Suite CheckedDualBoundFindingTests failed after 0.531 seconds with 7 issues.
+STB-03.3 onStall: 68 of 90 runs stopped, 29 with a bound
+✔ Test aStoppedDualRunReportsACheckedBound(_:) with 2 test cases passed after 0.538 seconds.
+✔ Test aDualFeasibleStopCarriesABoundWhenCostsAreNotPerturbed() passed after 0.543 seconds.
+✔ Suite CheckedDualBoundTests passed after 0.543 seconds.
+✘ Test run with 6 tests in 2 suites failed after 0.543 seconds with 7 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

@@ -1,0 +1,17 @@
+# red run, tests-only state (base sources), scratch copy: swift test --filter 'StartPerturbationTests/(aStopOfAPerturbedRunIsConcludedOnTheTrueCosts|aStopOnPerturbedCostsIsJudgedOnTheTrueCosts|theSecondRunOfANodesSolveIsNotPerturbedAtItsStart)'
+✘ Test aStopOnPerturbedCostsIsJudgedOnTheTrueCosts() recorded an issue at StartPerturbationTests.swift:872:13: Expectation failed: !infeasible.dualFeasible
+✘ Test aStopOnPerturbedCostsIsJudgedOnTheTrueCosts() recorded an issue at StartPerturbationTests.swift:872:13: Expectation failed: !infeasible.dualFeasible
+✘ Test aStopOnPerturbedCostsIsJudgedOnTheTrueCosts() recorded an issue at StartPerturbationTests.swift:875:9: Expectation failed: infeasible.d == [-5e-7, 0, 1, 0]
+✘ Test aStopOnPerturbedCostsIsJudgedOnTheTrueCosts() recorded an issue at StartPerturbationTests.swift:877:9: Expectation failed: healthy.dualFeasible && healthy.d == [0, 0, 1, 0]
+✘ Test aStopOnPerturbedCostsIsJudgedOnTheTrueCosts() failed after 0.002 seconds with 4 issues.
+✘ Test aStopOfAPerturbedRunIsConcludedOnTheTrueCosts() recorded an issue at StartPerturbationTests.swift:841:9: Expectation failed: largest <= 1e-9
+✘ Test aStopOfAPerturbedRunIsConcludedOnTheTrueCosts() recorded an issue at StartPerturbationTests.swift:848:9: Expectation failed: beforeAPivot.outcome.d.allSatisfy { $0 == 0 } && beforeAPivot.outcome.dualFeasible
+✘ Test aStopOfAPerturbedRunIsConcludedOnTheTrueCosts() failed after 0.046 seconds with 2 issues.
+✘ Suite StartPerturbationTests failed after 0.047 seconds with 9 issues.
+✘ Test run with 3 tests in 1 suite failed after 0.047 seconds with 9 issues.
+↳ factored: true, d = [4.803931750530252e-07, 6.677006687341542e-07, 1.0000014322965287, 0.0]
+↳ factored: false, d = [4.803931750530252e-07, 6.677006687341542e-07, 1.0000014322965287, 0.0]
+↳ [4.803931750530252e-07, 6.677006687341542e-07, 1.0000014322965287, 0.0]
+↳ true, [9.803926848566827e-07, 6.677006687341542e-07, 1.0000014322965287, 0.0]
+↳ the outcome's reduced costs differ from those of the true costs by 0.00013745582397373994 (relative)
+↳ [9.803926848566827e-07, 6.677006687341542e-07, 7.161482643251208e-07, 5.210346355076499e-07, 6.301332257810485e-07, 5.359958117739379e-07, 9.11541532678693e-07, 5.649648915352207e-07]

@@ -4,11 +4,16 @@ import ZTronLPCore
 
 extension Simplex {
     /// What an answer violates on the unscaled problem beyond the tolerances; both absolute.
-    struct UnscaledViolation: Sendable, Equatable {
+    package struct UnscaledViolation: Sendable, Equatable {
         /// The largest excess over a column bound or a row bound.
-        var primal: Double
+        package var primal: Double
         /// The largest reduced cost of the wrong sign at a nonbasic column or row.
-        var dual: Double
+        package var dual: Double
+
+        package init(primal: Double, dual: Double) {
+            self.primal = primal
+            self.dual = dual
+        }
     }
 
     /// Measures an optimal outcome, its unscaled values and its basis, on `lp`, the problem
@@ -25,7 +30,11 @@ extension Simplex {
     ///
     /// An answer with a value that is not finite violates everything. An outcome whose arrays
     /// do not fit `lp` is not an answer to it and is not measured.
-    static func unscaledViolation(
+    ///
+    /// `Simplex.solve` measures its scaled run's answer with it, and so does the interior
+    /// point's crossover (`InteriorPoint.runCrossover`), whose engine also works on a scaled copy
+    /// of the presolved problem.
+    package static func unscaledViolation(
         of outcome: SimplexOutcome, on lp: CompiledLP, tolerances: Tolerances
     ) -> UnscaledViolation? {
         let n = lp.n
@@ -82,8 +91,36 @@ extension Simplex {
         return UnscaledViolation(primal: worstPrimal, dual: worstDual)
     }
 
+    /// How many times the tolerances an answer may miss on the problem as given and still be
+    /// returned as optimal, with a warning (specification v0.2 §4.2, §4.9).
+    ///
+    /// **A choice, and potentially a problematic one** (the owner's decision of 2026-12-06;
+    /// §13.17 of the specification). It bounds the violation of what is returned as optimal,
+    /// not its distance from the optimum, and it can be wrong both ways. An answer within it
+    /// can be far from the optimum: the distance is the violation of a reduced cost times how
+    /// far its column can still move (`KeptAnswerTests.theLimitKeepsAnAnswerFarFromTheOptimum`:
+    /// 5 tolerances, 500 above the optimum). An answer beyond it can be as good as the optimum
+    /// (`theLimitRefusesAnAnswerCloseToTheOptimum`: 100 tolerances, 1e-8 above it). The number
+    /// is one decade; the answer the rule was written for, the scaled optimum of
+    /// `supportcase35`, misses by 2.384 tolerances.
+    package static let nearMissFactor = 10.0
+
+    /// Whether `outcome`, an optimal answer, is near on `lp`, the problem before scaling: it
+    /// violates nothing at `nearMissFactor` times the feasibility tolerances. The measure is
+    /// `unscaledViolation`'s, asked again: an excess within ten times its allowance is one
+    /// within the allowance of ten times the tolerance
+    /// (`verification/lean/UnscaledResolve.lean`, `a3_near_iff_clean_scaled`). An answer that
+    /// holds is near, and one with a value that is not finite is not. An outcome whose arrays
+    /// do not fit `lp` is not measured, as there, and counts as holding.
+    package static func isNear(_ outcome: SimplexOutcome, on lp: CompiledLP, tolerances: Tolerances) -> Bool {
+        var relaxed = tolerances
+        relaxed.primalFeasibility *= nearMissFactor
+        relaxed.dualFeasibility *= nearMissFactor
+        return unscaledViolation(of: outcome, on: lp, tolerances: relaxed) == nil
+    }
+
     /// The warning of a run whose scaled optimum did not hold on the problem as given.
-    static func unscaledWarning(_ violation: UnscaledViolation) -> String {
+    package static func unscaledWarning(_ violation: UnscaledViolation) -> String {
         "the basis that is optimal for the scaled problem is not optimal for the problem as given: unscaled, a bound "
             + "is exceeded by \(violation.primal) and a reduced cost has the wrong sign by \(violation.dual), beyond "
             + "the tolerances; solved again without scaling, from that basis"

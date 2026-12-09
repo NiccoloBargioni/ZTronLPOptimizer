@@ -1,0 +1,392 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[2 / 8] ZTronLPCoreTests-product
+[5 / 11] ZTronLPCoreTests-product
+[12 / 14] ZTronLPCoreTests-product
+Build complete! (3,02 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite RayCheckTests started.
+◇ Test theSumsOfARowHaveTheLimitsOfDoubles() started.
+◇ Test theLengthOfTheRayDoesNotMatter() started.
+◇ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() started.
+◇ Test aWrongSignWithinTheToleranceIsNoExcess() started.
+◇ Test theWorstExcessCountsColumnsRowsAndTheObjective() started.
+◇ Test aBoundThatIsNotMissingIsPresent() started.
+◇ Test aRayThatLeavesABoundIsRefused() started.
+◇ Test aRayAlongAnImprovingColumnHolds() started.
+◇ Test rowsBoundTheRay() started.
+◇ Test withoutAToleranceTheTestsAreTheExactConditions() started.
+◇ Test findingF3ADirectionThatARowStopsPasses() started.
+◇ Test theWorstExcessIsTheLargest() started.
+◇ Test aRowBoundThatIsNotMissingIsPresent() started.
+◇ Test theLengthOfTheRayDoesNotMatterToTheRows() started.
+◇ Test withinTheToleranceADirectionBesideTheRayPasses() started.
+◇ Test whatIsNoRayIsRefused() started.
+◇ Test aRowWithinItsToleranceIsNoExcess() started.
+◇ Test anEntryAtTheToleranceIsWithinIt() started.
+◇ Test everyRowIsReadAndTheWorstExcessIsTheLargest() started.
+◇ Test withoutAToleranceARowIsItsExactCondition() started.
+◇ Test theObjectiveMustFallBeyondTheSizeOfItsTerms() started.
+◇ Test awayFromItsRayAnEqualityRefuses() started.
+◇ Test theScalingDoesNotLoseTheSignOfAnEntry() started.
+◇ Test findingF1ATrueRayIsRefused() started.
+◇ Test theSumsOfTheObjectiveHaveTheLimitsOfDoubles() started.
+◇ Test withoutAToleranceAnObjectiveThatFallsWithoutMeasureHolds() started.
+◇ Test aRayThatLeavesARowIsRefused() started.
+✘ Test theSumsOfARowHaveTheLimitsOfDoubles() recorded an issue at RayCheckTests.swift:456:9: Expectation failed: thirds.rayCheck([1, 1, 1], tolerance: 0) != nil
+↳ thirds.rayCheck([1, 1, 1], tolerance: 0) != nil → false
+↳   thirds.rayCheck([1, 1, 1], tolerance: 0) → nil
+✘ Test theWorstExcessCountsColumnsRowsAndTheObjective() recorded an issue at RayCheckTests.swift:364:9: Expectation failed: check(cost: 0, [1, -0.5]) == 1
+↳ // The row leaves by 1, the column by 0.5, the objective does not fall: 0.
+↳ check(cost: 0, [1, -0.5]) == 1 → false
+↳   check(cost: 0, [1, -0.5]) → 0.5
+↳     some → 0.5
+↳   1 → 1.0
+↳     some → 1.0
+✘ Test aRowBoundThatIsNotMissingIsPresent() recorded an issue at RayCheckTests.swift:326:9: Expectation failed: Self.besideARow(.nan, inf, -0.25) == 0.25
+↳ Self.besideARow(.nan, inf, -0.25) == 0.25 → false
+↳   Self.besideARow(.nan, inf, -0.25) → nil
+↳     some → 0.25
+━ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() recorded a known issue at RayCheckTests.swift:500:9: Expectation failed: lp.rayCheck([1, -1e-7]) != nil
+↳ STB-01 finding F2 (c2_unsound): §4.1 passes a direction that gains only by crossing a bound
+↳ lp.rayCheck([1, -1e-7]) != nil → false
+↳   lp.rayCheck([1, -1e-7]) → nil
+━ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() recorded a known issue at RayCheckTests.swift:502:9: Expectation failed: lp.rayCheck([1, -5e-8]) != nil
+↳ // Not a matter of meeting the limit exactly: half the tolerance passes as well.
+↳ STB-01 finding F2 (c2_unsound): §4.1 passes a direction that gains only by crossing a bound
+↳ lp.rayCheck([1, -5e-8]) != nil → false
+↳   lp.rayCheck([1, -5e-8]) → nil
+✘ Test aRowBoundThatIsNotMissingIsPresent() recorded an issue at RayCheckTests.swift:327:9: Expectation failed: Self.besideARow(inf, inf, -0.25) == 0.25
+↳ Self.besideARow(inf, inf, -0.25) == 0.25 → false
+↳   Self.besideARow(inf, inf, -0.25) → nil
+↳     some → 0.25
+✘ Test rowsBoundTheRay() recorded an issue at RayCheckTests.swift:250:9: Expectation failed: lp.rayCheck([1, 0]) == 1
+↳ // Along (1, 0) the row rises by 1 for each unit, and it has an upper bound.
+↳ lp.rayCheck([1, 0]) == 1 → false
+↳   lp.rayCheck([1, 0]) → nil
+↳   1 → 1.0
+↳     some → 1.0
+✘ Test theSumsOfARowHaveTheLimitsOfDoubles() recorded an issue at RayCheckTests.swift:463:9: Expectation failed: vast(-inf, 1, tolerance: tau) == inf
+↳ vast(-inf, 1, tolerance: tau) == inf → false
+↳   vast(-inf, 1, tolerance: tau) → nil
+━ Test findingF3ADirectionThatARowStopsPasses() recorded a known issue at RayCheckTests.swift:513:9: Expectation failed: lp.rayCheck([1, 0]) != nil
+↳ STB-01 finding F3 (e1_row_unsound): §4.1 passes a direction that a row stops
+↳ lp.rayCheck([1, 0]) != nil → false
+↳   lp.rayCheck([1, 0]) → nil
+✘ Test theLengthOfTheRayDoesNotMatterToTheRows() recorded an issue at RayCheckTests.swift:437:13: Expectation failed: lp.rayCheck([4 * k, 3 * k]) == 0.25
+↳ 9.332636185032189e-302
+↳ lp.rayCheck([4 * k, 3 * k]) == 0.25 → false
+↳   lp.rayCheck([4 * k, 3 * k]) → nil
+↳     some → 0.25
+✘ Test theWorstExcessCountsColumnsRowsAndTheObjective() recorded an issue at RayCheckTests.swift:371:9: Expectation failed: check(cost: -1, [1, 0]) == 1
+↳ // The row alone.
+↳ check(cost: -1, [1, 0]) == 1 → false
+↳   check(cost: -1, [1, 0]) → nil
+↳   1 → 1.0
+↳     some → 1.0
+✘ Test aRowBoundThatIsNotMissingIsPresent() recorded an issue at RayCheckTests.swift:328:9: Expectation failed: Self.besideARow(-inf, .nan, 0.25) == 0.25
+↳ Self.besideARow(-inf, .nan, 0.25) == 0.25 → false
+↳   Self.besideARow(-inf, .nan, 0.25) → nil
+↳     some → 0.25
+✘ Test theSumsOfARowHaveTheLimitsOfDoubles() recorded an issue at RayCheckTests.swift:464:9: Expectation failed: vast(-inf, 1, tolerance: 0) == inf
+↳ vast(-inf, 1, tolerance: 0) == inf → false
+↳   vast(-inf, 1, tolerance: 0) → nil
+✘ Test theLengthOfTheRayDoesNotMatterToTheRows() recorded an issue at RayCheckTests.swift:437:13: Expectation failed: lp.rayCheck([4 * k, 3 * k]) == 0.25
+↳ 0.125
+↳ lp.rayCheck([4 * k, 3 * k]) == 0.25 → false
+↳   lp.rayCheck([4 * k, 3 * k]) → nil
+↳     some → 0.25
+✘ Test aRowBoundThatIsNotMissingIsPresent() recorded an issue at RayCheckTests.swift:329:9: Expectation failed: Self.besideARow(-inf, -inf, 0.25) == 0.25
+↳ Self.besideARow(-inf, -inf, 0.25) == 0.25 → false
+↳   Self.besideARow(-inf, -inf, 0.25) → nil
+↳     some → 0.25
+✘ Test theSumsOfARowHaveTheLimitsOfDoubles() recorded an issue at RayCheckTests.swift:469:9: Expectation failed: vast(0, inf, tolerance: tau) == inf
+↳ vast(0, inf, tolerance: tau) == inf → false
+↳   vast(0, inf, tolerance: tau) → nil
+✘ Test theLengthOfTheRayDoesNotMatterToTheRows() recorded an issue at RayCheckTests.swift:437:13: Expectation failed: lp.rayCheck([4 * k, 3 * k]) == 0.25
+↳ 1024.0
+↳ lp.rayCheck([4 * k, 3 * k]) == 0.25 → false
+↳   lp.rayCheck([4 * k, 3 * k]) → nil
+↳     some → 0.25
+✘ Test theLengthOfTheRayDoesNotMatterToTheRows() recorded an issue at RayCheckTests.swift:437:13: Expectation failed: lp.rayCheck([4 * k, 3 * k]) == 0.25
+↳ 1.0715086071862673e+301
+↳ lp.rayCheck([4 * k, 3 * k]) == 0.25 → false
+↳   lp.rayCheck([4 * k, 3 * k]) → nil
+↳     some → 0.25
+✘ Test rowsBoundTheRay() recorded an issue at RayCheckTests.swift:262:9: Expectation failed: tied.rayCheck([1, 0]) == 1
+↳ // Any other direction leaves the row on one side or the other, by the difference of
+↳ // its entries on the scaled ray.
+↳ tied.rayCheck([1, 0]) == 1 → false
+↳   tied.rayCheck([1, 0]) → nil
+↳   1 → 1.0
+↳     some → 1.0
+✘ Test aRowWithinItsToleranceIsNoExcess() recorded an issue at RayCheckTests.swift:382:9: Expectation failed: Self.besideARow(0, inf, -2 * tau) == 2 * tau
+↳ Self.besideARow(0, inf, -2 * tau) == 2 * tau → false
+↳   Self.besideARow(0, inf, -2 * tau) → nil
+↳   2 * tau → 2e-07
+✘ Test rowsBoundTheRay() recorded an issue at RayCheckTests.swift:263:9: Expectation failed: tied.rayCheck([0, 1]) == 1
+↳ tied.rayCheck([0, 1]) == 1 → false
+↳   tied.rayCheck([0, 1]) → nil
+↳   1 → 1.0
+↳     some → 1.0
+✘ Test everyRowIsReadAndTheWorstExcessIsTheLargest() recorded an issue at RayCheckTests.swift:347:9: Expectation failed: check([falls, rises, still, unbound]) == 0.75
+↳ check([falls, rises, still, unbound]) == 0.75 → false
+↳   check([falls, rises, still, unbound]) → nil
+↳     some → 0.75
+✘ Test rowsBoundTheRay() recorded an issue at RayCheckTests.swift:264:9: Expectation failed: tied.rayCheck([1, 0.5]) == 0.5
+↳ tied.rayCheck([1, 0.5]) == 0.5 → false
+↳   tied.rayCheck([1, 0.5]) → nil
+↳     some → 0.5
+✘ Test theLengthOfTheRayDoesNotMatterToTheRows() recorded an issue at RayCheckTests.swift:442:13: Expectation failed: lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } == true
+↳ 3.0
+↳ lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } == true → false
+↳   lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } → nil
+↳     some → true
+✘ Test rowsBoundTheRay() recorded an issue at RayCheckTests.swift:265:9: Expectation failed: tied.rayCheck([0.5, 1]) == 0.5
+↳ tied.rayCheck([0.5, 1]) == 0.5 → false
+↳   tied.rayCheck([0.5, 1]) → nil
+↳     some → 0.5
+✘ Test theLengthOfTheRayDoesNotMatterToTheRows() recorded an issue at RayCheckTests.swift:442:13: Expectation failed: lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } == true
+↳ 0.1
+↳ lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } == true → false
+↳   lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } → nil
+↳     some → true
+✘ Test everyRowIsReadAndTheWorstExcessIsTheLargest() recorded an issue at RayCheckTests.swift:348:9: Expectation failed: check([rises, falls, still, unbound]) == 0.75
+↳ check([rises, falls, still, unbound]) == 0.75 → false
+↳   check([rises, falls, still, unbound]) → nil
+↳     some → 0.75
+✘ Test rowsBoundTheRay() recorded an issue at RayCheckTests.swift:266:9: Expectation failed: tied.rayCheck([4, 3]) == 0.25
+↳ tied.rayCheck([4, 3]) == 0.25 → false
+↳   tied.rayCheck([4, 3]) → nil
+↳     some → 0.25
+✘ Test theLengthOfTheRayDoesNotMatterToTheRows() recorded an issue at RayCheckTests.swift:442:13: Expectation failed: lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } == true
+↳ 1e-300
+↳ lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } == true → false
+↳   lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } → nil
+↳     some → true
+✘ Test awayFromItsRayAnEqualityRefuses() recorded an issue at RayCheckTests.swift:281:13: Expectation failed: tied.rayCheck(ray) != nil
+↳ [1.0, 0.9999997]
+↳ tied.rayCheck(ray) != nil → false
+↳   tied.rayCheck(ray) → nil
+✘ Test everyRowIsReadAndTheWorstExcessIsTheLargest() recorded an issue at RayCheckTests.swift:349:9: Expectation failed: check([unbound, still, falls]) == 0.5
+↳ check([unbound, still, falls]) == 0.5 → false
+↳   check([unbound, still, falls]) → nil
+↳     some → 0.5
+✘ Test awayFromItsRayAnEqualityRefuses() recorded an issue at RayCheckTests.swift:281:13: Expectation failed: tied.rayCheck(ray) != nil
+↳ [0.9999997, 1.0]
+↳ tied.rayCheck(ray) != nil → false
+↳   tied.rayCheck(ray) → nil
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:420:13: Expectation failed: Self.besideARow(0, inf, -5e-8, tolerance: tolerance) == 5e-8
+↳ 0.0
+↳ Self.besideARow(0, inf, -5e-8, tolerance: tolerance) == 5e-8 → false
+↳   Self.besideARow(0, inf, -5e-8, tolerance: tolerance) → nil
+↳   5e-8 → 5e-08
+↳     some → 5e-08
+✘ Test awayFromItsRayAnEqualityRefuses() recorded an issue at RayCheckTests.swift:281:13: Expectation failed: tied.rayCheck(ray) != nil
+↳ [1.0, 0.999]
+↳ tied.rayCheck(ray) != nil → false
+↳   tied.rayCheck(ray) → nil
+✘ Test theSumsOfARowHaveTheLimitsOfDoubles() recorded an issue at RayCheckTests.swift:474:13: Expectation failed: lp.rayCheck([1, 1], tolerance: tolerance) == inf
+↳ 1e-07
+↳ lp.rayCheck([1, 1], tolerance: tolerance) == inf → false
+↳   lp.rayCheck([1, 1], tolerance: tolerance) → nil
+✘ Test theLengthOfTheRayDoesNotMatterToTheRows() recorded an issue at RayCheckTests.swift:442:13: Expectation failed: lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } == true
+↳ 1e+300
+↳ lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } == true → false
+↳   lp.rayCheck([4 * k, 3 * k]).map { abs($0 - 0.25) <= 1e-15 } → nil
+↳     some → true
+✘ Test aRowWithinItsToleranceIsNoExcess() recorded an issue at RayCheckTests.swift:384:9: Expectation failed: Self.besideARow(-inf, 0, 2 * tau) == 2 * tau
+↳ Self.besideARow(-inf, 0, 2 * tau) == 2 * tau → false
+↳   Self.besideARow(-inf, 0, 2 * tau) → nil
+↳   2 * tau → 2e-07
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:421:13: Expectation failed: Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) == 5e-8
+↳ 0.0
+↳ Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) == 5e-8 → false
+↳   Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) → nil
+↳   5e-8 → 5e-08
+↳     some → 5e-08
+✘ Test awayFromItsRayAnEqualityRefuses() recorded an issue at RayCheckTests.swift:281:13: Expectation failed: tied.rayCheck(ray) != nil
+↳ [0.999, 1.0]
+↳ tied.rayCheck(ray) != nil → false
+↳   tied.rayCheck(ray) → nil
+✘ Test rowsBoundTheRay() recorded an issue at RayCheckTests.swift:267:9: Expectation failed: tied.rayCheck([3, 4]) == 0.25
+↳ tied.rayCheck([3, 4]) == 0.25 → false
+↳   tied.rayCheck([3, 4]) → nil
+↳     some → 0.25
+✘ Test awayFromItsRayAnEqualityRefuses() recorded an issue at RayCheckTests.swift:288:13: Expectation failed: tied.rayCheck(ray, tolerance: 0) != nil
+↳ [1.0, 0.99999999]
+↳ tied.rayCheck(ray, tolerance: 0) != nil → false
+↳   tied.rayCheck(ray, tolerance: 0) → nil
+✘ Test awayFromItsRayAnEqualityRefuses() recorded an issue at RayCheckTests.swift:288:13: Expectation failed: tied.rayCheck(ray, tolerance: 0) != nil
+↳ [0.99999999, 1.0]
+↳ tied.rayCheck(ray, tolerance: 0) != nil → false
+↳   tied.rayCheck(ray, tolerance: 0) → nil
+━ Test findingF1ATrueRayIsRefused() recorded a known issue at RayCheckTests.swift:490:9: Expectation failed: lp.rayCheck([1, 1000]) == nil
+↳ STB-01 finding F1 (c3_incomplete): the objective test of §4.1 refuses an exact ray
+↳ lp.rayCheck([1, 1000]) == nil → false
+↳   lp.rayCheck([1, 1000]) → 0.0
+↳     some → 0.0
+✘ Test theSumsOfARowHaveTheLimitsOfDoubles() recorded an issue at RayCheckTests.swift:474:13: Expectation failed: lp.rayCheck([1, 1], tolerance: tolerance) == inf
+↳ 0.0
+↳ lp.rayCheck([1, 1], tolerance: tolerance) == inf → false
+↳   lp.rayCheck([1, 1], tolerance: tolerance) → nil
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:422:13: Expectation failed: Self.besideARow(0, 0, 1e-300, tolerance: tolerance) == 1e-300
+↳ 0.0
+↳ Self.besideARow(0, 0, 1e-300, tolerance: tolerance) == 1e-300 → false
+↳   Self.besideARow(0, 0, 1e-300, tolerance: tolerance) → nil
+↳     some → 1e-300
+✘ Test aRowWithinItsToleranceIsNoExcess() recorded an issue at RayCheckTests.swift:392:9: Expectation failed: Self.besideARow(0, inf, -0.5 * tau, tolerance: 0.1 * tau) == 0.5 * tau
+↳ Self.besideARow(0, inf, -0.5 * tau, tolerance: 0.1 * tau) == 0.5 * tau → false
+↳   Self.besideARow(0, inf, -0.5 * tau, tolerance: 0.1 * tau) → nil
+↳   0.5 * tau → 5e-08
+✘ Test awayFromItsRayAnEqualityRefuses() recorded an issue at RayCheckTests.swift:288:13: Expectation failed: tied.rayCheck(ray, tolerance: 0) != nil
+↳ [1.0, 0.9999999999999999]
+↳ tied.rayCheck(ray, tolerance: 0) != nil → false
+↳   tied.rayCheck(ray, tolerance: 0) → nil
+✔ Test aRayAlongAnImprovingColumnHolds() passed after 0.001 seconds.
+✔ Test theLengthOfTheRayDoesNotMatter() passed after 0.001 seconds.
+✘ Test awayFromItsRayAnEqualityRefuses() recorded an issue at RayCheckTests.swift:288:13: Expectation failed: tied.rayCheck(ray, tolerance: 0) != nil
+↳ [0.9999999999999999, 1.0]
+↳ tied.rayCheck(ray, tolerance: 0) != nil → false
+↳   tied.rayCheck(ray, tolerance: 0) → nil
+✔ Test aBoundThatIsNotMissingIsPresent() passed after 0.001 seconds.
+✔ Test aWrongSignWithinTheToleranceIsNoExcess() passed after 0.001 seconds.
+✔ Test aRayThatLeavesABoundIsRefused() passed after 0.001 seconds.
+✔ Test theWorstExcessIsTheLargest() passed after 0.001 seconds.
+✘ Test aRowWithinItsToleranceIsNoExcess() recorded an issue at RayCheckTests.swift:402:9: Expectation failed: rising(by: 20 * tau).map { abs($0 - 20 * tau) <= 1e-15 } == true
+↳ rising(by: 20 * tau).map { abs($0 - 20 * tau) <= 1e-15 } == true → false
+↳   rising(by: 20 * tau).map { abs($0 - 20 * tau) <= 1e-15 } → nil
+↳     some → true
+✔ Test withoutAToleranceTheTestsAreTheExactConditions() passed after 0.001 seconds.
+✔ Test withinTheToleranceADirectionBesideTheRayPasses() passed after 0.001 seconds.
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:420:13: Expectation failed: Self.besideARow(0, inf, -5e-8, tolerance: tolerance) == 5e-8
+↳ -1.0
+↳ Self.besideARow(0, inf, -5e-8, tolerance: tolerance) == 5e-8 → false
+↳   Self.besideARow(0, inf, -5e-8, tolerance: tolerance) → nil
+↳   5e-8 → 5e-08
+↳     some → 5e-08
+━ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() passed after 0.001 seconds with 2 known issues.
+━ Test findingF3ADirectionThatARowStopsPasses() passed after 0.001 seconds with 1 known issue.
+✔ Test whatIsNoRayIsRefused() passed after 0.001 seconds.
+✔ Test anEntryAtTheToleranceIsWithinIt() passed after 0.001 seconds.
+✘ Test theWorstExcessCountsColumnsRowsAndTheObjective() failed after 0.001 seconds with 2 issues.
+↳ /// The columns, the rows and the objective are one list of tests: the result is the
+↳ /// largest excess among them.
+✘ Test aRowBoundThatIsNotMissingIsPresent() failed after 0.001 seconds with 4 issues.
+↳ /// A row bound that is not the missing one is a bound, as a column's is.
+✘ Test aRayThatLeavesARowIsRefused() recorded an issue at RayCheckTests.swift:310:9: Expectation failed: Self.besideARow(0, inf, -0.25) == 0.25
+↳ Self.besideARow(0, inf, -0.25) == 0.25 → false
+↳   Self.besideARow(0, inf, -0.25) → nil
+↳     some → 0.25
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:421:13: Expectation failed: Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) == 5e-8
+↳ -1.0
+↳ Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) == 5e-8 → false
+↳   Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) → nil
+↳   5e-8 → 5e-08
+↳     some → 5e-08
+✘ Test aRowWithinItsToleranceIsNoExcess() recorded an issue at RayCheckTests.swift:409:9: Expectation failed: falling(by: 20 * tau).map { abs($0 - 20 * tau) <= 1e-15 } == true
+↳ falling(by: 20 * tau).map { abs($0 - 20 * tau) <= 1e-15 } == true → false
+↳   falling(by: 20 * tau).map { abs($0 - 20 * tau) <= 1e-15 } → nil
+↳     some → true
+✔ Test theObjectiveMustFallBeyondTheSizeOfItsTerms() passed after 0.001 seconds.
+✘ Test everyRowIsReadAndTheWorstExcessIsTheLargest() failed after 0.001 seconds with 3 issues.
+↳ /// Each row is read with its own coefficients and its own bounds, and the result is the
+↳ /// largest excess over the rows, wherever the row stands.
+✘ Test theLengthOfTheRayDoesNotMatterToTheRows() failed after 0.001 seconds with 8 issues.
+↳ /// `rowRecedes_scale_iff`: the rows read the ray scaled to a largest entry of 1, as the
+↳ /// columns do, so a ray and its positive multiples get one answer.
+━ Test findingF1ATrueRayIsRefused() passed after 0.001 seconds with 1 known issue.
+✔ Test withoutAToleranceAnObjectiveThatFallsWithoutMeasureHolds() passed after 0.001 seconds.
+✘ Test rowsBoundTheRay() failed after 0.001 seconds with 7 issues.
+↳ /// The step's check. `g1_diagonal_ray`, `g2_row_stops`, `g3_equality_rays`.
+✔ Test theSumsOfTheObjectiveHaveTheLimitsOfDoubles() passed after 0.001 seconds.
+✘ Test theSumsOfARowHaveTheLimitsOfDoubles() failed after 0.001 seconds with 6 issues.
+↳ /// `rowPasses_of_rowRecedes` says that a row never refuses an exact ray; in doubles that
+↳ /// holds as far as the row's sums can be read. A demonstration of where it ends.
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:422:13: Expectation failed: Self.besideARow(0, 0, 1e-300, tolerance: tolerance) == 1e-300
+↳ -1.0
+↳ Self.besideARow(0, 0, 1e-300, tolerance: tolerance) == 1e-300 → false
+↳   Self.besideARow(0, 0, 1e-300, tolerance: tolerance) → nil
+↳     some → 1e-300
+✘ Test awayFromItsRayAnEqualityRefuses() failed after 0.001 seconds with 8 issues.
+↳ /// `g4_equality_within_tolerance`, `g3_equality_rays`: on the tied row a direction whose
+↳ /// scaled entries differ by more than 2τ is refused, and with no tolerance every direction
+↳ /// but a multiple of (1, 1) is.
+✔ Test theScalingDoesNotLoseTheSignOfAnEntry() passed after 0.001 seconds.
+✘ Test aRowWithinItsToleranceIsNoExcess() failed after 0.001 seconds with 5 issues.
+↳ /// The row's tolerance is τ·s_i with s_i = max(1, Σ |a_ij·r_j|) on the scaled ray: what a
+↳ /// row does within it is no excess, and beyond it the excess is the whole amount
+↳ /// (`row_excess_lower`, `row_excess_upper`: an excess of a row is always above τ).
+✘ Test aRayThatLeavesARowIsRefused() recorded an issue at RayCheckTests.swift:312:9: Expectation failed: Self.besideARow(-inf, 3, 0.25) == 0.25
+↳ Self.besideARow(-inf, 3, 0.25) == 0.25 → false
+↳   Self.besideARow(-inf, 3, 0.25) → nil
+↳     some → 0.25
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:420:13: Expectation failed: Self.besideARow(0, inf, -5e-8, tolerance: tolerance) == 5e-8
+↳ -inf
+↳ Self.besideARow(0, inf, -5e-8, tolerance: tolerance) == 5e-8 → false
+↳   Self.besideARow(0, inf, -5e-8, tolerance: tolerance) → nil
+↳   5e-8 → 5e-08
+↳     some → 5e-08
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:421:13: Expectation failed: Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) == 5e-8
+↳ -inf
+↳ Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) == 5e-8 → false
+↳   Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) → nil
+↳   5e-8 → 5e-08
+↳     some → 5e-08
+✘ Test aRayThatLeavesARowIsRefused() recorded an issue at RayCheckTests.swift:314:9: Expectation failed: Self.besideARow(2, 2, 0.25) == 0.25
+↳ Self.besideARow(2, 2, 0.25) == 0.25 → false
+↳   Self.besideARow(2, 2, 0.25) → nil
+↳     some → 0.25
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:422:13: Expectation failed: Self.besideARow(0, 0, 1e-300, tolerance: tolerance) == 1e-300
+↳ -inf
+↳ Self.besideARow(0, 0, 1e-300, tolerance: tolerance) == 1e-300 → false
+↳   Self.besideARow(0, 0, 1e-300, tolerance: tolerance) → nil
+↳     some → 1e-300
+✘ Test aRayThatLeavesARowIsRefused() recorded an issue at RayCheckTests.swift:315:9: Expectation failed: Self.besideARow(2, 2, -0.25) == 0.25
+↳ Self.besideARow(2, 2, -0.25) == 0.25 → false
+↳   Self.besideARow(2, 2, -0.25) → nil
+↳     some → 0.25
+✘ Test aRayThatLeavesARowIsRefused() recorded an issue at RayCheckTests.swift:316:9: Expectation failed: Self.besideARow(-1, 1, 0.25) == 0.25
+↳ Self.besideARow(-1, 1, 0.25) == 0.25 → false
+↳   Self.besideARow(-1, 1, 0.25) → nil
+↳     some → 0.25
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:420:13: Expectation failed: Self.besideARow(0, inf, -5e-8, tolerance: tolerance) == 5e-8
+↳ nan
+↳ Self.besideARow(0, inf, -5e-8, tolerance: tolerance) == 5e-8 → false
+↳   Self.besideARow(0, inf, -5e-8, tolerance: tolerance) → nil
+↳   5e-8 → 5e-08
+↳     some → 5e-08
+✘ Test aRayThatLeavesARowIsRefused() recorded an issue at RayCheckTests.swift:317:9: Expectation failed: Self.besideARow(-1, 1, -0.25) == 0.25
+↳ Self.besideARow(-1, 1, -0.25) == 0.25 → false
+↳   Self.besideARow(-1, 1, -0.25) → nil
+↳     some → 0.25
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:421:13: Expectation failed: Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) == 5e-8
+↳ nan
+↳ Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) == 5e-8 → false
+↳   Self.besideARow(-inf, 0, 5e-8, tolerance: tolerance) → nil
+↳   5e-8 → 5e-08
+↳     some → 5e-08
+✘ Test aRayThatLeavesARowIsRefused() failed after 0.001 seconds with 6 issues.
+↳ /// `row_keeps`, `row_leaves_of_lower`, `row_leaves_of_upper`: a row stops the ray on a
+↳ /// side where it has a bound, by what the ray does to it; where the bound stands does not
+↳ /// matter, and a side without one stops nothing.
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:422:13: Expectation failed: Self.besideARow(0, 0, 1e-300, tolerance: tolerance) == 1e-300
+↳ nan
+↳ Self.besideARow(0, 0, 1e-300, tolerance: tolerance) == 1e-300 → false
+↳   Self.besideARow(0, 0, 1e-300, tolerance: tolerance) → nil
+↳     some → 1e-300
+✘ Test withoutAToleranceARowIsItsExactCondition() recorded an issue at RayCheckTests.swift:427:9: Expectation failed: lp.rayCheck([1, 0], tolerance: 0) == 5e-8
+↳ lp.rayCheck([1, 0], tolerance: 0) == 5e-8 → false
+↳   lp.rayCheck([1, 0], tolerance: 0) → nil
+↳   5e-8 → 5e-08
+↳     some → 5e-08
+✘ Test withoutAToleranceARowIsItsExactCondition() failed after 0.001 seconds with 13 issues.
+↳ /// `rowPasses_zero_iff`: without a tolerance a row is its exact condition; a tolerance
+↳ /// below 0 or not a number is no tolerance for the rows either.
+✘ Suite RayCheckTests failed after 0.002 seconds with 66 issues (including 4 known issues).
+✘ Test run with 27 tests in 1 suite failed after 0.002 seconds with 66 issues (including 4 known issues).
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)

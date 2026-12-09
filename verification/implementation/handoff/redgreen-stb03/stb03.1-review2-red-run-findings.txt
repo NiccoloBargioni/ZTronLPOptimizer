@@ -1,0 +1,121 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 1]
+[2 / 8] ZTronLPCoreTests-product
+[5 / 11] ZTronLPCoreTests-product
+[11 / 13] ZTronLPCoreTests-product
+Build complete! (3,49 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite DualBoundTests started.
+◇ Test whatAProductsErrorLosesInTheLowPartIsKept() started.
+◇ Test theBoundOfASmallProblem() started.
+◇ Test theNumbersOfTheRoundingTestsAreTheOnesOfTheProofs() started.
+◇ Test aProductTooSmallForADoubleIsNotZero() started.
+◇ Test aProductAboveTheFloorIsTakenAsItIs() started.
+◇ Test aMaximizationIsBoundedInItsMinimizationForm() started.
+◇ Test aBoundThatIsNotFiniteIsMissing() started.
+◇ Test aSumThatIsNotFiniteIsNoBound() started.
+◇ Test whatMayBeOffIsNeverCountedForLessThanItIs() started.
+◇ Test whatIsNoMultiplierVectorGivesNoBound() started.
+◇ Test aReducedCostWhosePartsCancelExactlyNeedsNoBound() started.
+◇ Test whatTheLowPartLosesIsKeptWhicheverAddendLosesIt() started.
+◇ Test findingB1TheLastPlaceOfTheBoundIsRoundedToTheNearest() started.
+◇ Test integralityIsNotRead() started.
+◇ Test aReducedCostThatIsOffMovesTheBound() started.
+◇ Test onWholeNumbersTheBoundIsTheFormula() started.
+◇ Test findingB1AProductTooSmallForADoubleLeavesItsTermOut() started.
+◇ Test findingB1AReducedCostInDoubtMovesTheBoundByItsDoubt() started.
+◇ Test whatMayBeOffAddsUpEveryLoss() started.
+◇ Test aZeroMultiplierNeedsNoBound() started.
+◇ Test weakDualityHolds() started.
+◇ Test eachMultiplierLeansOnItsOwnSide() started.
+◇ Test aReducedCostIsUsedWithAllItCarries() started.
+◇ Test theLowPartOfAReducedCostCarriesWhatItsProductRoundsAway() started.
+◇ Test aReducedCostThatSumsToZeroOnlyInDoublesStillNeedsItsBound() started.
+◇ Test aRoundedProductInATermDoesNotMoveTheBound() started.
+◇ Test aPositionStoredTwiceCountsTwice() started.
+◇ Test aProblemWithNothingInItIsItsConstant() started.
+◇ Test theSumsCarryWhatTheirAdditionsRoundAway() started.
+◇ Test aNeededBoundThatIsMissingGivesNoBound() started.
+◇ Test aFeasiblePointAloneBoundsTheMinimumFromAboveOnly() started.
+◇ Test findingB2AReducedCostThatCancelsExactlyIsRefused() started.
+◇ Test aReducedCostBeyondWhatItMayBeOffByNeedsOneBound() started.
+◇ Test findingB2AReducedCostInDoubtIsRefusedBesideTheBoundItNeeds() started.
+◇ Test aRoundedProductInAReducedCostDoesNotMoveTheBound() started.
+✘ Test findingB1TheLastPlaceOfTheBoundIsRoundedToTheNearest() recorded an issue at DualBoundTests.swift:647:13: Expectation failed: bound <= 9_999_999_999_999_998
+↳ bound <= 9_999_999_999_999_998 → false
+↳   bound → 1e+16
+↳   9_999_999_999_999_998 → 9.999999999999998e+15
+✘ Test findingB1AProductTooSmallForADoubleLeavesItsTermOut() recorded an issue at DualBoundTests.swift:673:13: Expectation failed: bound <= 0
+↳ bound <= 0 → false
+↳   bound → 7.888609052210118e-31
+↳   0 → 0.0
+✘ Test findingB1AReducedCostInDoubtMovesTheBoundByItsDoubt() recorded an issue at DualBoundTests.swift:659:13: Expectation failed: bound <= 0
+↳ bound <= 0 → false
+↳   bound → 4.0
+↳   0 → 0.0
+✔ Test theNumbersOfTheRoundingTestsAreTheOnesOfTheProofs() passed after 0.001 seconds.
+✔ Test aMaximizationIsBoundedInItsMinimizationForm() passed after 0.001 seconds.
+✔ Test aProductAboveTheFloorIsTakenAsItIs() passed after 0.001 seconds.
+✔ Test whatAProductsErrorLosesInTheLowPartIsKept() passed after 0.001 seconds.
+✔ Test whatMayBeOffIsNeverCountedForLessThanItIs() passed after 0.001 seconds.
+✔ Test aProductTooSmallForADoubleIsNotZero() passed after 0.001 seconds.
+✔ Test integralityIsNotRead() passed after 0.001 seconds.
+✘ Test findingB2AReducedCostThatCancelsExactlyIsRefused() recorded an issue at DualBoundTests.swift:691:9: Expectation failed: lp.dualBound(y: [5.99, 0.588, 5.99, 0.588])?.bound == 7
+↳ lp.dualBound(y: [5.99, 0.588, 5.99, 0.588])?.bound == 7 → false
+↳   lp.dualBound(y: [5.99, 0.588, 5.99, 0.588])?.bound → nil
+↳   7 → 7.0
+↳     some → 7.0
+✔ Test theBoundOfASmallProblem() passed after 0.001 seconds.
+✔ Test whatIsNoMultiplierVectorGivesNoBound() passed after 0.001 seconds.
+✘ Test findingB2AReducedCostInDoubtIsRefusedBesideTheBoundItNeeds() recorded an issue at DualBoundTests.swift:705:9: Expectation failed: lp.dualBound(y: cancellingY)?.bound == 0
+↳ lp.dualBound(y: cancellingY)?.bound == 0 → false
+↳   lp.dualBound(y: cancellingY)?.bound → nil
+↳   0 → 0.0
+↳     some → 0.0
+✔ Test aSumThatIsNotFiniteIsNoBound() passed after 0.001 seconds.
+✔ Test whatTheLowPartLosesIsKeptWhicheverAddendLosesIt() passed after 0.001 seconds.
+✔ Test aBoundThatIsNotFiniteIsMissing() passed after 0.001 seconds.
+✔ Test aReducedCostThatIsOffMovesTheBound() passed after 0.001 seconds.
+✔ Test whatMayBeOffAddsUpEveryLoss() passed after 0.001 seconds.
+✔ Test aReducedCostWhosePartsCancelExactlyNeedsNoBound() passed after 0.001 seconds.
+✔ Test aReducedCostIsUsedWithAllItCarries() passed after 0.001 seconds.
+✔ Test eachMultiplierLeansOnItsOwnSide() passed after 0.001 seconds.
+✔ Test aZeroMultiplierNeedsNoBound() passed after 0.001 seconds.
+✔ Test theLowPartOfAReducedCostCarriesWhatItsProductRoundsAway() passed after 0.001 seconds.
+✔ Test aRoundedProductInATermDoesNotMoveTheBound() passed after 0.001 seconds.
+✔ Test aProblemWithNothingInItIsItsConstant() passed after 0.001 seconds.
+✘ Test findingB1TheLastPlaceOfTheBoundIsRoundedToTheNearest() failed after 0.001 seconds with 1 issue.
+↳ /// B1, `e8_last_place`: `min x0 + x1` over 1e16 ≤ x0 ≤ 2e16, −1 ≤ x1 ≤ 0 is 10^16 − 1,
+↳ /// which no double is. The doubles beside it are 10^16 − 2 and 10^16, and the function
+↳ /// gives the nearer one, above the minimum: the last rounding, half a unit in the last
+↳ /// place of the result.
+✔ Test aPositionStoredTwiceCountsTwice() passed after 0.001 seconds.
+✔ Test theSumsCarryWhatTheirAdditionsRoundAway() passed after 0.001 seconds.
+✔ Test aReducedCostBeyondWhatItMayBeOffByNeedsOneBound() passed after 0.001 seconds.
+✘ Test findingB1AReducedCostInDoubtMovesTheBoundByItsDoubt() failed after 0.001 seconds with 1 issue.
+↳ /// B1, `second_order_excess`: a reduced cost of −2^-60 reads zero beside the 2^-60 it
+↳ /// may be off by, on a column with both bounds, ±2^62. The bound is 4 and the minimum 0:
+↳ /// what the reduced cost is off by, times the bound of its column
+↳ /// (`boundWith_slack_le`), beside products of 2^115.
+✔ Test aFeasiblePointAloneBoundsTheMinimumFromAboveOnly() passed after 0.001 seconds.
+✘ Test findingB1AProductTooSmallForADoubleLeavesItsTermOut() failed after 0.001 seconds with 1 issue.
+↳ /// B1, `e18_tiny_product`: a product too small for a double is not seen at all.
+↳ /// `min 0·x0` with `2^-550·x0 ≥ 2^450` and −2^1000 ≤ x0 ≤ 2^1000: the minimum is 0, and
+↳ /// so is the bound at y = 2^-550, the row's 2^-100 less the reduced cost −2^-1100 on the
+↳ /// upper bound. The reduced cost reads zero, both bounds are there, and the bound is
+↳ /// 2^-100: here what the reduced cost is off by is the whole of it.
+✔ Test aRoundedProductInAReducedCostDoesNotMoveTheBound() passed after 0.001 seconds.
+✔ Test aReducedCostThatSumsToZeroOnlyInDoublesStillNeedsItsBound() passed after 0.001 seconds.
+✘ Test findingB2AReducedCostInDoubtIsRefusedBesideTheBoundItNeeds() failed after 0.001 seconds with 1 issue.
+✘ Test findingB2AReducedCostThatCancelsExactlyIsRefused() failed after 0.001 seconds with 1 issue.
+✔ Test aNeededBoundThatIsMissingGivesNoBound() passed after 0.001 seconds.
+✔ Test onWholeNumbersTheBoundIsTheFormula() passed after 0.010 seconds.
+✔ Test weakDualityHolds() passed after 0.160 seconds.
+✘ Suite DualBoundTests failed after 0.160 seconds with 5 issues.
+✘ Test run with 35 tests in 1 suite failed after 0.160 seconds with 5 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)

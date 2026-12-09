@@ -1,0 +1,332 @@
+Building for debugging...
+[Computing dependencies]
+[Pre-planning 1 / 1231]
+[Planning deferred tasks]
+[1 / 1]
+[33 / 50] ZTronLPBranchAndBoundTests-product
+[33 / 44] ZTronLPCoreTests-product
+[36 / 47] ZTronLPCoreTests-product
+[43 / 47] ZTronLPCoreTests-product
+Build complete! (3,60 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CheckedDualBoundTests started.
+◇ Test aStoppedDualRunReportsACheckedBound(_:) started.
+◇ Test case passing 1 argument perturbation → .onStall to aStoppedDualRunReportsACheckedBound(_:) started.
+◇ Test case passing 1 argument perturbation → .always to aStoppedDualRunReportsACheckedBound(_:) started.
+STB-03.3 always: 66 of 90 runs stopped, 1 with a bound
+STB-03.3 onStall: 68 of 90 runs stopped, 29 with a bound
+✔ Test aStoppedDualRunReportsACheckedBound(_:) with 2 test cases passed after 0.503 seconds.
+✔ Suite CheckedDualBoundTests passed after 0.503 seconds.
+✔ Test run with 1 test in 1 suite passed after 0.503 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite DualBoundReviewFindingTests started.
+◇ Suite DualBoundTests started.
+◇ Test aRowsMultiplierFarBeyondTheToleranceGivesNoBound() started.
+◇ Test aRowsMultiplierThatIsDroppedLeavesTheBoundAtMostTheMinimum() started.
+◇ Test aScalingChangesSomeBoundIntoAnotherBound() started.
+◇ Test eachColumnBuiltToCancelIsReportedAsDropped() started.
+◇ Test whatIsPassedOverLeavesTheBoundAtMostTheMinimum(_:) started.
+◇ Test aBoundThatIsNotFiniteIsMissing() started.
+◇ Test whatIsReportedAsDroppedIsAtLeastTheMultiplier() started.
+◇ Test fiveTestsAssertWhatTheirNamesSay() started.
+◇ Test findingB2AReducedCostInDoubtIsRefusedBesideTheBoundItNeeds() started.
+◇ Test aReducedCostThatSumsToZeroOnlyInDoublesStillNeedsItsBound() started.
+◇ Test findingB2AReducedCostThatCancelsExactlyIsRefused() started.
+◇ Test aProductTooSmallForADoubleIsNotZero() started.
+◇ Test aPositionStoredTwiceCountsTwice() started.
+◇ Test theOracleReadsTheNumbersOfTheProofs() started.
+◇ Test aProductAboveTheFloorIsTakenAsItIs() started.
+◇ Test findingTheOptimalMultipliersOfAnOpenProblemGiveNoBoundYet() started.
+◇ Test aReducedCostBeyondWhatItMayBeOffByNeedsOneBound() started.
+◇ Test findingB2ColumnsBuiltToCancelAreRefused() started.
+◇ Test theSumsCarryWhatTheirAdditionsRoundAway() started.
+◇ Test theRepairOfTheReviewChangesNoAnswerOnOrdinaryNumbers(whole:) started.
+◇ Test aRoundedProductInATermDoesNotMoveTheBound() started.
+◇ Test aProblemWithNothingInItIsItsConstant() started.
+◇ Test aMaximizationIsBoundedInItsMinimizationForm() started.
+◇ Test weakDualityHolds() started.
+◇ Test onWholeNumbersTheBoundIsTheFormula() started.
+◇ Test theBoundOfASmallProblem() started.
+◇ Test theBoundIsTheDoubleNearestToTheExactOne(bounds:) started.
+◇ Test theNumbersOfTheRoundingTestsAreTheOnesOfTheProofs() started.
+◇ Test theLimitOfARowAsWrittenIsTheToleranceItself() started.
+◇ Test findingTheDefaultToleranceIsNotReadYet() started.
+◇ Test whatMayBeOffIsNeverCountedForLessThanItIs() started.
+◇ Test theFunctionGivesANumberExactlyWhereTheFormulaHasOne() started.
+◇ Test whatAProductsErrorLosesInTheLowPartIsKept() started.
+◇ Test aYWithoutTheMultipliersOfAppendedRowsGivesNoBound() started.
+◇ Test whatIsPassedOverMustNotPutTheBoundAboveTheMinimum() started.
+◇ Test case passing 1 argument k → 2 to whatIsPassedOverLeavesTheBoundAtMostTheMinimum(_:) started.
+◇ Test case passing 1 argument k → 0 to whatIsPassedOverLeavesTheBoundAtMostTheMinimum(_:) started.
+◇ Test case passing 1 argument k → 1 to whatIsPassedOverLeavesTheBoundAtMostTheMinimum(_:) started.
+◇ Test case passing 1 argument k → 3 to whatIsPassedOverLeavesTheBoundAtMostTheMinimum(_:) started.
+✘ Test aRowsMultiplierThatIsDroppedLeavesTheBoundAtMostTheMinimum() recorded an issue at DualBoundReviewFindingTests.swift:157:9: Expectation failed: result.bound <= minimum
+↳ 0.0 where the minimum is -50000.0
+↳ result.bound <= minimum → false
+↳   result.bound → 0.0
+↳   minimum → -50000.0
+✘ Test whatIsPassedOverLeavesTheBoundAtMostTheMinimum(_:) recorded an issue with 1 argument k → 3 at DualBoundReviewFindingTests.swift:127:9: Expectation failed: result == nil || result!.bound <= minimum
+↳ case 3: Optional((bound: -9007198717870080.0, droppedMultipliers: 536870912.0))
+↳ result == nil || result!.bound <= minimum → false
+↳   result == nil → false
+↳   result!.bound <= minimum → false
+✘ Test whatIsPassedOverLeavesTheBoundAtMostTheMinimum(_:) recorded an issue with 1 argument k → 0 at DualBoundReviewFindingTests.swift:127:9: Expectation failed: result == nil || result!.bound <= minimum
+↳ case 0: Optional((bound: 4.0, droppedMultipliers: 8.673617379884037e-19))
+↳ result == nil || result!.bound <= minimum → false
+↳   result == nil → false
+↳   result!.bound <= minimum → false
+✘ Test aRowsMultiplierFarBeyondTheToleranceGivesNoBound() recorded an issue at DualBoundReviewFindingTests.swift:106:9: Expectation failed: atOne == nil
+↳ Optional((bound: 0.0, droppedMultipliers: 1e+300))
+↳ atOne == nil → false
+↳   atOne → (bound: 0.0, droppedMultipliers: 1e+300)
+↳     some → (bound: 0.0, droppedMultipliers: 1e+300)
+↳       bound → 0.0
+↳       droppedMultipliers → 1e+300
+✘ Test whatIsPassedOverLeavesTheBoundAtMostTheMinimum(_:) recorded an issue with 1 argument k → 2 at DualBoundReviewFindingTests.swift:127:9: Expectation failed: result == nil || result!.bound <= minimum
+↳ case 2: Optional((bound: 4.0, droppedMultipliers: 8.673617379884037e-19))
+↳ result == nil || result!.bound <= minimum → false
+↳   result == nil → false
+↳   result!.bound <= minimum → false
+◇ Test aZeroMultiplierNeedsNoBound() started.
+✘ Test whatIsPassedOverLeavesTheBoundAtMostTheMinimum(_:) recorded an issue with 1 argument k → 1 at DualBoundReviewFindingTests.swift:127:9: Expectation failed: result == nil || result!.bound <= minimum
+↳ case 1: Optional((bound: 4.0, droppedMultipliers: 8.673617379884037e-19))
+↳ result == nil || result!.bound <= minimum → false
+↳   result == nil → false
+↳   result!.bound <= minimum → false
+◇ Test whatTheLowPartLosesIsKeptWhicheverAddendLosesIt() started.
+◇ Test eachMultiplierLeansOnItsOwnSide() started.
+◇ Test scalingByPowersOfTwoLeavesTheBoundAsItIs() started.
+◇ Test aFeasiblePointAloneBoundsTheMinimumFromAboveOnly() started.
+◇ Test integralityIsNotRead() started.
+◇ Test aNeededBoundThatIsMissingGivesNoBound() started.
+◇ Test findingB1TheLastPlaceOfTheBoundIsRoundedToTheNearest() started.
+◇ Test aSumThatIsNotFiniteIsNoBound() started.
+◇ Test whatIsNoMultiplierVectorGivesNoBound() started.
+◇ Test theFunctionAsFirstBuiltReadsAReducedCostInDoubtAsItStands() started.
+✘ Test whatIsReportedAsDroppedIsAtLeastTheMultiplier() recorded an issue at DualBoundReviewFindingTests.swift:142:9: Expectation failed: exact.compared(to: result.droppedMultipliers) <= 0
+↳ reported 3e-10, the reduced cost is above it
+↳ exact.compared(to: result.droppedMultipliers) <= 0 → false
+↳   exact.compared(to: result.droppedMultipliers) → 1
+◇ Test findingB1AProductTooSmallForADoubleLeavesItsTermOut() started.
+◇ Test theRowAsFirstWordedIsOffByARoundingTimesTheBound() started.
+◇ Test aReducedCostIsUsedWithAllItCarries() started.
+◇ Test anInfiniteBoundNeedsAZeroMultiplier() started.
+◇ Test aReducedCostThatIsOffMovesTheBound() started.
+◇ Test whatMayBeOffAddsUpEveryLoss() started.
+━ Test findingB2AReducedCostInDoubtIsRefusedBesideTheBoundItNeeds() recorded a known issue at DualBoundTests.swift:731:9: Expectation failed: lp.dualBound(y: cancellingY)?.bound == 0
+↳ STB-03 finding B2 (refused_one_bound): a reduced cost in doubt is not met with the bound it leans on, although that bound is present (refused before STB-03.2, dropped since)
+↳ lp.dualBound(y: cancellingY)?.bound == 0 → false
+↳   lp.dualBound(y: cancellingY)?.bound → 4.0
+↳     some → 4.0
+↳   0 → 0.0
+↳     some → 0.0
+◇ Test aReducedCostWhosePartsCancelExactlyNeedsNoBound() started.
+◇ Test aRoundedProductInAReducedCostDoesNotMoveTheBound() started.
+◇ Test theLowPartOfAReducedCostCarriesWhatItsProductRoundsAway() started.
+✘ Test fiveTestsAssertWhatTheirNamesSay() recorded an issue at DualBoundReviewFindingTests.swift:78:9: Expectation failed: DualBoundTests.problem(c: [1e-12], c0: 3, xl: [-inf], xu: [inf]).dualBound(y: []) == nil
+↳ // `anInfiniteBoundNeedsAZeroMultiplier`: 1e-12 is not zero.
+↳ DualBoundTests.problem(c: [1e-12], c0: 3, xl: [-inf], xu: [inf]).dualBound(y: []) == nil → false
+↳   DualBoundTests.problem(c: [1e-12], c0: 3, xl: [-inf], xu: [inf]).dualBound(y: []) → (bound: 3.0, droppedMultipliers: 1e-12)
+↳     some → (bound: 3.0, droppedMultipliers: 1e-12)
+↳       bound → 3.0
+↳       droppedMultipliers → 1e-12
+◇ Test findingB1TheSecondOrderShowsOnTheLargestBounds(bounds:) started.
+◇ Test findingB1AReducedCostInDoubtMovesTheBoundByItsDoubt() started.
+◇ Test theRowAsFirstWordedOnTheNumbersOfTheProofs() started.
+◇ Test case passing 1 argument whole → true to theRepairOfTheReviewChangesNoAnswerOnOrdinaryNumbers(whole:) started.
+✘ Test fiveTestsAssertWhatTheirNamesSay() recorded an issue at DualBoundReviewFindingTests.swift:83:9: Expectation failed: e17.dualBound(y: [5.99, 0.588, 5.99, 0.588]) == nil
+↳ e17.dualBound(y: [5.99, 0.588, 5.99, 0.588]) == nil → false
+↳   e17.dualBound(y: [5.99, 0.588, 5.99, 0.588]) → (bound: 7.0, droppedMultipliers: 1.5046327690525283e-36)
+↳     some → (bound: 7.0, droppedMultipliers: 1.5046327690525283e-36)
+↳       bound → 7.0
+↳       droppedMultipliers → 1.5046327690525283e-36
+◇ Test case passing 1 argument whole → false to theRepairOfTheReviewChangesNoAnswerOnOrdinaryNumbers(whole:) started.
+✘ Test eachColumnBuiltToCancelIsReportedAsDropped() recorded an issue at DualBoundReviewFindingTests.swift:46:9: Expectation failed: counted.nothingDropped == 0
+↳ 805 of 2000 give their bound with nothing dropped
+↳ counted.nothingDropped == 0 → false
+↳   counted.nothingDropped → 805
+✘ Test fiveTestsAssertWhatTheirNamesSay() recorded an issue at DualBoundReviewFindingTests.swift:86:9: Expectation failed: refused > 0
+↳ 0 of 2000 refused
+↳ refused > 0 → false
+↳   refused → 0
+◇ Test case passing 1 argument big → 1.0 to theBoundIsTheDoubleNearestToTheExactOne(bounds:) started.
+◇ Test case passing 1 argument big → 1000.0 to theBoundIsTheDoubleNearestToTheExactOne(bounds:) started.
+◇ Test case passing 1 argument big → 1000000.0 to theBoundIsTheDoubleNearestToTheExactOne(bounds:) started.
+✘ Test fiveTestsAssertWhatTheirNamesSay() recorded an issue at DualBoundReviewFindingTests.swift:90:9: Expectation failed: withABound == 0
+↳ 50 of 50 give a bound
+↳ withABound == 0 → false
+↳   withABound → 50
+✘ Test fiveTestsAssertWhatTheirNamesSay() recorded an issue at DualBoundReviewFindingTests.swift:93:9: Expectation failed: small.dualBound(y: [], tolerance: 1e-8)?.bound == small.dualBound(y: [])?.bound
+↳ small.dualBound(y: [], tolerance: 1e-8)?.bound == small.dualBound(y: [])?.bound → false
+↳   small.dualBound(y: [], tolerance: 1e-8)?.bound → nil
+↳   small.dualBound(y: [])?.bound → 3.0
+↳     some → 3.0
+◇ Test case passing 1 argument big → 1000000000.0 to theBoundIsTheDoubleNearestToTheExactOne(bounds:) started.
+✘ Test aScalingChangesSomeBoundIntoAnotherBound() recorded an issue at DualBoundReviewFindingTests.swift:68:9: Expectation failed: toAnother > 0
+↳ 0 to another bound, 11 between a bound and none
+↳ toAnother > 0 → false
+↳   toAnother → 0
+◇ Test case passing 1 argument big → 1000000000000.0 to theBoundIsTheDoubleNearestToTheExactOne(bounds:) started.
+✔ Test aBoundThatIsNotFiniteIsMissing() passed after 0.225 seconds.
+━ Test whatIsPassedOverMustNotPutTheBoundAboveTheMinimum() recorded a known issue at DualBoundTests+Measured.swift:326:13: Expectation failed: result == nil || result!.bound <= minimum
+↳ case 0: Optional((bound: 4.0, droppedMultipliers: 8.673617379884037e-19))
+↳ STB-03.2, §13.17 item 13 (b): a multiplier dropped on a missing bound puts the bound above the minimum
+↳ result == nil || result!.bound <= minimum → false
+↳   result == nil → false
+↳   result!.bound <= minimum → false
+✘ Test whatIsPassedOverLeavesTheBoundAtMostTheMinimum(_:) with 4 test cases failed after 0.225 seconds with 4 issues.
+↳ /// `whatIsPassedOverMustNotPutTheBoundAboveTheMinimum` with no wrapper, one case at a
+↳ /// time. The run recorded as "before the wrappers" had that test wrapped already, and
+↳ /// its wrapper covers the four cases together: with the limit of a column taken as the
+↳ /// tolerance alone the last case gives no bound, and the other three keep the wrapper
+↳ /// satisfied.
+━ Test whatIsPassedOverMustNotPutTheBoundAboveTheMinimum() recorded a known issue at DualBoundTests+Measured.swift:326:13: Expectation failed: result == nil || result!.bound <= minimum
+↳ case 1: Optional((bound: 4.0, droppedMultipliers: 8.673617379884037e-19))
+↳ STB-03.2, §13.17 item 13 (b): a multiplier dropped on a missing bound puts the bound above the minimum
+↳ result == nil || result!.bound <= minimum → false
+↳   result == nil → false
+↳   result!.bound <= minimum → false
+✘ Test aRowsMultiplierFarBeyondTheToleranceGivesNoBound() failed after 0.225 seconds with 1 issue.
+↳ /// The doc comment says a larger multiplier gives `nil`, and names the row's limit only
+↳ /// for a tolerance below 1. At a tolerance of 1 the limit `tolerance·max(1, |y_i|)` is
+↳ /// at least `|y_i|`: no multiplier of a row is larger, and 1e300 is dropped. No other
+↳ /// test asks for a finite multiplier on a missing bound at such a tolerance.
+━ Test whatIsPassedOverMustNotPutTheBoundAboveTheMinimum() recorded a known issue at DualBoundTests+Measured.swift:326:13: Expectation failed: result == nil || result!.bound <= minimum
+↳ case 2: Optional((bound: 4.0, droppedMultipliers: 8.673617379884037e-19))
+↳ STB-03.2, §13.17 item 13 (b): a multiplier dropped on a missing bound puts the bound above the minimum
+↳ result == nil || result!.bound <= minimum → false
+↳   result == nil → false
+↳   result!.bound <= minimum → false
+━ Test whatIsPassedOverMustNotPutTheBoundAboveTheMinimum() recorded a known issue at DualBoundTests+Measured.swift:326:13: Expectation failed: result == nil || result!.bound <= minimum
+↳ case 3: Optional((bound: -9007198717870080.0, droppedMultipliers: 536870912.0))
+↳ STB-03.2, §13.17 item 13 (b): a multiplier dropped on a missing bound puts the bound above the minimum
+↳ result == nil || result!.bound <= minimum → false
+↳   result == nil → false
+↳   result!.bound <= minimum → false
+✘ Test aRowsMultiplierThatIsDroppedLeavesTheBoundAtMostTheMinimum() failed after 0.225 seconds with 1 issue.
+↳ /// `min 5e-8·x` over −1e12 ≤ x ≤ 0 and the row x ≤ 5, with the multiplier 5e-8 on the
+↳ /// row's missing lower bound. The multiplier is dropped from the row's term and stays in
+↳ /// `Aᵀy`, so the reduced cost is 0 and the bound is 0, where the minimum is −50,000. No
+↳ /// test of the suite has a row's multiplier dropped above the minimum. Taken as zero in
+↳ /// the reduced cost as well, as the review proposes, it gives the minimum.
+━ Test findingB1TheLastPlaceOfTheBoundIsRoundedToTheNearest() recorded a known issue at DualBoundTests.swift:647:13: Expectation failed: bound <= 9_999_999_999_999_998
+↳ STB-03 finding B1 (e8_last_place): the bound is rounded to the nearest double, not downwards
+↳ bound <= 9_999_999_999_999_998 → false
+↳   bound → 1e+16
+↳   9_999_999_999_999_998 → 9.999999999999998e+15
+✘ Test whatIsReportedAsDroppedIsAtLeastTheMultiplier() failed after 0.226 seconds with 1 issue.
+↳ /// The comment in the function calls the magnitude it reports "as large as it may be".
+↳ /// A reduced cost beyond doubt is reported as it reads, and the reading is a rounded
+↳ /// sum: here 0.3·1e-9, whose product rounds downwards, on a free column. The reduced
+↳ /// cost is above the 3e-10 that is reported, by 9.6e-27.
+━ Test findingB1AProductTooSmallForADoubleLeavesItsTermOut() recorded a known issue at DualBoundTests.swift:673:13: Expectation failed: bound <= 0
+↳ STB-03 finding B1 (e18_tiny_product): a reduced cost in doubt is taken as it reads where its column has both bounds
+↳ bound <= 0 → false
+↳   bound → 7.888609052210118e-31
+↳   0 → 0.0
+━ Test findingB2AReducedCostInDoubtIsRefusedBesideTheBoundItNeeds() passed after 0.279 seconds with 1 known issue.
+✔ Test aReducedCostThatSumsToZeroOnlyInDoublesStillNeedsItsBound() passed after 0.279 seconds.
+━ Test findingB1AReducedCostInDoubtMovesTheBoundByItsDoubt() recorded a known issue at DualBoundTests.swift:659:13: Expectation failed: bound <= 0
+↳ STB-03 finding B1 (second_order_excess): a reduced cost in doubt is taken as it reads where its column has both bounds
+↳ bound <= 0 → false
+↳   bound → 4.0
+↳   0 → 0.0
+◇ Test case passing 1 argument big → 1000000000000000.0 to findingB1TheSecondOrderShowsOnTheLargestBounds(bounds:) started.
+◇ Test case passing 1 argument big → 1e+18 to findingB1TheSecondOrderShowsOnTheLargestBounds(bounds:) started.
+✔ Test aPositionStoredTwiceCountsTwice() passed after 0.333 seconds.
+✔ Test aProductTooSmallForADoubleIsNotZero() passed after 0.333 seconds.
+✔ Test aProductAboveTheFloorIsTakenAsItIs() passed after 0.333 seconds.
+✔ Test findingB2AReducedCostThatCancelsExactlyIsRefused() passed after 0.333 seconds.
+✔ Test aReducedCostBeyondWhatItMayBeOffByNeedsOneBound() passed after 0.333 seconds.
+✔ Test theSumsCarryWhatTheirAdditionsRoundAway() passed after 0.333 seconds.
+✔ Test aProblemWithNothingInItIsItsConstant() passed after 0.333 seconds.
+✔ Test theOracleReadsTheNumbersOfTheProofs() passed after 0.334 seconds.
+✔ Test aMaximizationIsBoundedInItsMinimizationForm() passed after 0.333 seconds.
+✔ Test aRoundedProductInATermDoesNotMoveTheBound() passed after 0.334 seconds.
+✘ Test eachColumnBuiltToCancelIsReportedAsDropped() failed after 0.334 seconds with 1 issue.
+↳ /// The comment of `findingB2ColumnsBuiltToCancelAreRefused` says of the 2,000 columns
+↳ /// that each is dropped. The columns that were never refused read exactly zero with
+↳ /// nothing rounded away beside them, and are passed over with nothing dropped.
+✔ Test findingTheOptimalMultipliersOfAnOpenProblemGiveNoBoundYet() passed after 0.334 seconds.
+✔ Test theBoundOfASmallProblem() passed after 0.334 seconds.
+✔ Test theNumbersOfTheRoundingTestsAreTheOnesOfTheProofs() passed after 0.334 seconds.
+✔ Test onWholeNumbersTheBoundIsTheFormula() passed after 0.334 seconds.
+✔ Test theLimitOfARowAsWrittenIsTheToleranceItself() passed after 0.334 seconds.
+✔ Test findingTheDefaultToleranceIsNotReadYet() passed after 0.334 seconds.
+✔ Test findingB2ColumnsBuiltToCancelAreRefused() passed after 0.334 seconds.
+✔ Test whatMayBeOffIsNeverCountedForLessThanItIs() passed after 0.334 seconds.
+✘ Test fiveTestsAssertWhatTheirNamesSay() failed after 0.334 seconds with 5 issues.
+↳ /// Each expectation is what the name of a test of `DualBoundTests` says, asked of the
+↳ /// function. The tests themselves assert the opposite since the drop rule.
+✘ Test aScalingChangesSomeBoundIntoAnotherBound() failed after 0.334 seconds with 1 issue.
+↳ /// The comment of `scalingByPowersOfTwoLeavesTheBoundAsItIs` and the notes say that a
+↳ /// scaling can change one bound into another. On the 600 problems of that test every
+↳ /// change is between a bound and none.
+✔ Test theBoundIsTheDoubleNearestToTheExactOne(bounds:) with 5 test cases passed after 0.334 seconds.
+✔ Test whatAProductsErrorLosesInTheLowPartIsKept() passed after 0.334 seconds.
+✔ Test aYWithoutTheMultipliersOfAppendedRowsGivesNoBound() passed after 0.334 seconds.
+✔ Test aZeroMultiplierNeedsNoBound() passed after 0.333 seconds.
+━ Test whatIsPassedOverMustNotPutTheBoundAboveTheMinimum() passed after 0.334 seconds with 4 known issues.
+✔ Test whatTheLowPartLosesIsKeptWhicheverAddendLosesIt() passed after 0.333 seconds.
+✔ Test eachMultiplierLeansOnItsOwnSide() passed after 0.333 seconds.
+✔ Test aFeasiblePointAloneBoundsTheMinimumFromAboveOnly() passed after 0.333 seconds.
+━ Test findingB1TheLastPlaceOfTheBoundIsRoundedToTheNearest() passed after 0.333 seconds with 1 known issue.
+✔ Test aNeededBoundThatIsMissingGivesNoBound() passed after 0.333 seconds.
+✔ Test integralityIsNotRead() passed after 0.333 seconds.
+✔ Test aSumThatIsNotFiniteIsNoBound() passed after 0.333 seconds.
+✔ Test whatIsNoMultiplierVectorGivesNoBound() passed after 0.333 seconds.
+✔ Test theFunctionAsFirstBuiltReadsAReducedCostInDoubtAsItStands() passed after 0.333 seconds.
+━ Test findingB1AProductTooSmallForADoubleLeavesItsTermOut() passed after 0.333 seconds with 1 known issue.
+✔ Test aReducedCostIsUsedWithAllItCarries() passed after 0.333 seconds.
+✔ Test anInfiniteBoundNeedsAZeroMultiplier() passed after 0.333 seconds.
+✔ Test aReducedCostThatIsOffMovesTheBound() passed after 0.333 seconds.
+✔ Test whatMayBeOffAddsUpEveryLoss() passed after 0.333 seconds.
+✔ Test aReducedCostWhosePartsCancelExactlyNeedsNoBound() passed after 0.333 seconds.
+✔ Test theLowPartOfAReducedCostCarriesWhatItsProductRoundsAway() passed after 0.333 seconds.
+✔ Test aRoundedProductInAReducedCostDoesNotMoveTheBound() passed after 0.333 seconds.
+━ Test findingB1AReducedCostInDoubtMovesTheBoundByItsDoubt() passed after 0.333 seconds with 1 known issue.
+✔ Test theRowAsFirstWordedOnTheNumbersOfTheProofs() passed after 0.333 seconds.
+✘ Suite DualBoundReviewFindingTests failed after 0.335 seconds with 14 issues.
+━ Test theRepairOfTheReviewChangesNoAnswerOnOrdinaryNumbers(whole:) recorded a known issue with 1 argument whole → false at DualBoundTests+Measured.swift:209:13: Expectation failed: different == 0
+↳ 235
+↳ STB-03.2, §13.17 item 13 (b): with the drop rule the function gives a number where the formula has none
+↳ different == 0 → false
+↳   different → 235
+━ Test theRepairOfTheReviewChangesNoAnswerOnOrdinaryNumbers(whole:) recorded a known issue with 1 argument whole → false at DualBoundTests+Measured.swift:210:13: Expectation failed: withoutOne == 0
+↳ 235
+↳ STB-03.2, §13.17 item 13 (b): with the drop rule the function gives a number where the formula has none
+↳ withoutOne == 0 → false
+↳   withoutOne → 235
+━ Test theRepairOfTheReviewChangesNoAnswerOnOrdinaryNumbers(whole:) with 2 test cases passed after 0.349 seconds with 2 known issues.
+━ Test scalingByPowersOfTwoLeavesTheBoundAsItIs() recorded a known issue at DualBoundTests+Measured.swift:383:13: Expectation failed: moved == 0
+↳ 11 of 600
+↳ STB-03.2: what the drop rule drops depends on the scale of the problem (for STB-03.3, which asks in the scaled space)
+↳ moved == 0 → false
+↳   moved → 11
+━ Test scalingByPowersOfTwoLeavesTheBoundAsItIs() passed after 0.398 seconds with 1 known issue.
+━ Test findingB1TheSecondOrderShowsOnTheLargestBounds(bounds:) recorded a known issue with 1 argument big → 1e+18 at DualBoundTests+Measured.swift:124:13: Expectation failed: off == 0
+↳ STB-03 finding B1: the bound is the nearest double to the sum it carries, not to the exact bound
+↳ off == 0 → false
+↳   off → 49
+━ Test findingB1TheSecondOrderShowsOnTheLargestBounds(bounds:) recorded a known issue with 1 argument big → 1000000000000000.0 at DualBoundTests+Measured.swift:124:13: Expectation failed: off == 0
+↳ STB-03 finding B1: the bound is the nearest double to the sum it carries, not to the exact bound
+↳ off == 0 → false
+↳   off → 5
+━ Test findingB1TheSecondOrderShowsOnTheLargestBounds(bounds:) with 2 test cases passed after 0.402 seconds with 2 known issues.
+✔ Test weakDualityHolds() passed after 0.412 seconds.
+✔ Test theRowAsFirstWordedIsOffByARoundingTimesTheBound() passed after 0.712 seconds.
+━ Test theFunctionGivesANumberExactlyWhereTheFormulaHasOne() recorded a known issue at DualBoundTests+Measured.swift:261:13: Expectation failed: withoutOne == 0
+↳ 3365
+↳ STB-03.2, §13.17 item 13 (b): with the drop rule the function gives a number where the formula has none
+↳ withoutOne == 0 → false
+↳   withoutOne → 3365
+━ Test theFunctionGivesANumberExactlyWhereTheFormulaHasOne() passed after 1.072 seconds with 1 known issue.
+━ Suite DualBoundTests passed after 1.072 seconds with 14 known issues.
+✘ Test run with 58 tests in 2 suites failed after 1.072 seconds with 28 issues (including 14 known issues).
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)
+exit 1

@@ -1,0 +1,583 @@
+Building for debugging...
+Build complete! (4,60 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite AnswerCheckTests started.
+◇ Suite UnboundedClaimTests started.
+◇ Suite UnboundedObjectiveTests started.
+◇ Suite RefinementBasisSwapTests started.
+◇ Test theCheckMeasuresRowsBoundsAndReducedCostsFromTheIterates() started.
+◇ Test aCopyWithFactorsOfOneIsTheProblemItself() started.
+◇ Test theTestsOwnMeasuresRefuseWhatIsNoNumber() started.
+◇ Test theRetryStartsWhereTheClaimWasMadeWithTheSameMethod() started.
+◇ Test theRuleDoesNotCarryOverFromWhatPresolveLeaves() started.
+◇ Test afterARetryTheEngineIsAsItWas(_:) started.
+◇ Test aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) started.
+◇ Test control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+◇ Suite BoundShiftTests started.
+◇ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) started.
+◇ Test aTrueClaimOfTheSecondEngineStands(_:) started.
+◇ Test engineLevelAnalysisHasNoObjective() started.
+◇ Test theRayOfAnOrdinaryModelHolds(_:) started.
+◇ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+◇ Test anOutcomeWithoutARayIsNotVerified() started.
+◇ Test unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) started.
+◇ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test aTrueRayIsVerified(_:) started.
+◇ Test unboundedResultHasNoObjective(_:) started.
+◇ Test theClaimIsCheckedOnTheProblemAsGiven() started.
+◇ Test aNodesBoundsArePartOfTheProblem(_:) started.
+◇ Test anUnboundedThatFollowsASecondOpinionIsCheckedToo(_:) started.
+◇ Test theHookRejectsTheNextChecksAndNoMore() started.
+◇ Test withoutTheProblemBeforeScalingTheRayIsTakenIntoTheEnginesSpace(_:) started.
+◇ Test aSecondPassThatIsStoppedLeavesTheTolerancesAsTheyWere(_:) started.
+◇ Test onlyAnUnboundedOutcomeCarriesAPrimalRay() started.
+◇ Test theEngineOfAWholeSolveKeepsTheProblemBeforeScaling() started.
+◇ Test findingF1TheEnginesTrueRaysAreRefused(_:) started.
+◇ Test tolerancesRefinedCannotRaiseThePivotTolerance() started.
+◇ Test aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) started.
+◇ Test aForcingRowCarriesNoRay() started.
+◇ Test aClaimIsCheckedOnWhatPresolveLeft(_:) started.
+◇ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) started.
+◇ Test theToleranceIsTheStrategysDualOne() started.
+◇ Test aProblemOfAnotherShapeVerifiesNothing() started.
+◇ Test aRunWithACutoffAndALimitChecksItsClaimToo(_:) started.
+◇ Test aRejectedCheckReadsNothing() started.
+◇ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) started.
+◇ Test aClaimMadeOnPerturbedBoundsIsRepeatedToo(_:) started.
+◇ Test anOutcomeThatDoesNotClaimUnboundedIsNotVerified() started.
+◇ Test theProblemAsGivenCarriesTheBoundsTheEngineHolds() started.
+◇ Test presolveChangesSomeOfTheFamily() started.
+◇ Test aPresolveThatRunsHandsOnAProblemWithoutFactors() started.
+◇ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) started.
+◇ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) started.
+◇ Test anUnverifiedRayIsRetriedOnce(_:) started.
+◇ Test case passing 1 argument method → .primal to afterARetryTheEngineIsAsItWas(_:) started.
+◇ Test aProblemThatArrivesScaledIsCheckedInTheEnginesSpace(_:) started.
+◇ Test case passing 1 argument method → .primal to aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .dual to afterARetryTheEngineIsAsItWas(_:) started.
+◇ Test aBasisTheFactorizationAcceptsIsLookedAtAsBefore() started.
+◇ Test makeEngineKeepsTheProblemBeforeScaling() started.
+◇ Test theEnginesOfAWholeSolveCheckOnThePresolvedProblem(_:) started.
+◇ Test case passing 1 argument method → .dual to aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+◇ Test case passing 1 argument method → .primal to control_boundedVariantKeepsItsObjective(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3, as an inequality
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+◇ Test withAPerturbationTheFamilysAnswersKeepTheirPoint(_:) started.
+◇ Test case passing 1 argument method → .dual to findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-3, ratio 1e5
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-3, ratio 1e5: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 0.05, ratio 1e6
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 0.05, ratio 1e6: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .dual to control_boundedVariantKeepsItsObjective(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3, as an inequality
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+◇ Test publicUnboundedAnswersCarryACheckedRay(_:) started.
+◇ Test theFamilyIsUnboundedByConstruction() started.
+◇ Test case passing 1 argument method → .primal to findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 1e-3, ratio 1e5
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 1e-3, ratio 1e5: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:660:9: Expectation failed: verified
+↳ cost 0.05, ratio 1e6
+↳ STB-01 finding F1 (c3_incomplete): the engine's check refuses a true ray of its own
+↳ verified → <not evaluated>
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:664:9: Expectation failed: status == .unbounded
+↳ cost 0.05, ratio 1e6: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): the engine withdraws a claim it made on a true ray
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .dual to findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) started.
+━ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ primal, no scaling, presolve: ray [1.0, -5e-13], excess Optional(4.9999999999999996e-05)
+↳ STB-01 finding F5 (m7h_instance_below_the_floor): the public ray is not checked on the problem as given
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 4.9999999999999996e-05
+↳     some → 4.9999999999999996e-05
+◇ Test case passing 1 argument method → .primal to aTrueClaimOfTheSecondEngineStands(_:) started.
+◇ Test case passing 1 argument method → .dual to aTrueClaimOfTheSecondEngineStands(_:) started.
+◇ Test case passing 1 argument method → .primal to theRayOfAnOrdinaryModelHolds(_:) started.
+◇ Test case passing 1 argument method → .dual to theRayOfAnOrdinaryModelHolds(_:) started.
+◇ Test case passing 1 argument naming → false to aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+━ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ dual, no scaling, presolve: ray [1.0, -5e-13], excess Optional(4.9999999999999996e-05)
+↳ STB-01 finding F5 (m7h_instance_below_the_floor): the public ray is not checked on the problem as given
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 4.9999999999999996e-05
+↳     some → 4.9999999999999996e-05
+◇ Test case passing 1 argument naming → true to aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) started.
+◇ Test case passing 1 argument method → .primal to unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test case passing 1 argument method → .dual to unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) started.
+◇ Test case passing 1 argument method → .dual to findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) started.
+◇ Test case passing 1 argument index → 0 to theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test case passing 1 argument method → .primal to aTrueRayIsVerified(_:) started.
+◇ Test case passing 1 argument method → .primal to unboundedResultHasNoObjective(_:) started.
+◇ Test case passing 1 argument method → .dual to aTrueRayIsVerified(_:) started.
+◇ Test case passing 1 argument index → 1 to theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) started.
+◇ Test case passing 1 argument method → .dual to unboundedResultHasNoObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to aNodesBoundsArePartOfTheProblem(_:) started.
+◇ Test case passing 1 argument method → .dual to aNodesBoundsArePartOfTheProblem(_:) started.
+◇ Test case passing 1 argument method → .primal to anUnboundedThatFollowsASecondOpinionIsCheckedToo(_:) started.
+◇ Test case passing 1 argument method → .dual to anUnboundedThatFollowsASecondOpinionIsCheckedToo(_:) started.
+◇ Test case passing 1 argument method → .primal to withoutTheProblemBeforeScalingTheRayIsTakenIntoTheEnginesSpace(_:) started.
+◇ Test case passing 1 argument method → .primal to aSecondPassThatIsStoppedLeavesTheTolerancesAsTheyWere(_:) started.
+◇ Test case passing 1 argument method → .dual to aSecondPassThatIsStoppedLeavesTheTolerancesAsTheyWere(_:) started.
+◇ Test case passing 1 argument method → .dual to withoutTheProblemBeforeScalingTheRayIsTakenIntoTheEnginesSpace(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF1TheEnginesTrueRaysAreRefused(_:) started.
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ TUnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-3, ratio 1e5, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-3, ratio 1e5, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 1e-3, ratio 1e5, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 0.05, ratio 1e6, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 0.05, ratio 1e6, presolve true: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:88:9: Expectation failed: analysis.status == .unbounded
+↳ cost 0.05, ratio 1e6, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:90:25: Issue recorded
+↳ cost 0.05, ratio 1e6, presolve false: no ray
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the engine, and the claim is withdrawn
+◇ Test case passing 1 argument naming → false to aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) started.
+◇ Test case passing 1 argument naming → true to aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) started.
+◇ Test case passing 1 argument method → .primal to aClaimIsCheckedOnWhatPresolveLeft(_:) started.
+◇ Test case passing 1 argument method → .dual to aClaimIsCheckedOnWhatPresolveLeft(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) started.
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ primal, alone: ray [1.0], excess Optional(0.0)
+↳ STB-01 finding F1 (thin_empty_column_is_refused): presolve's own ray, an exact one, fails the rule of §4.1
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:1607:9: Expectation failed: one == other
+↳ primal, alone: .unbounded with presolve, .optimal without
+↳ STB-01 finding F1 at presolve: a fall below the dual tolerance is unbounded to presolve and optimal to the engine
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ primal, beside a feasible rest: ray [0.0, 0.0, 1.0], excess Optional(0.0)
+↳ STB-01 finding F1 (thin_empty_column_is_refused): presolve's own ray, an exact one, fails the rule of §4.1
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:1607:9: Expectation failed: one == other
+↳ primal, beside a feasible rest: .unbounded with presolve, .optimal without
+↳ STB-01 finding F1 at presolve: a fall below the dual tolerance is unbounded to presolve and optimal to the engine
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+◇ Test case passing 1 argument method → .dual to findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) started.
+◇ Test case passing 1 argument method → .primal to aRunWithACutoffAndALimitChecksItsClaimToo(_:) started.
+◇ Test case passing 1 argument method → .dual to aRunWithACutoffAndALimitChecksItsClaimToo(_:) started.
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ dual, alone: ray [1.0], excess Optional(0.0)
+↳ STB-01 finding F1 (thin_empty_column_is_refused): presolve's own ray, an exact one, fails the rule of §4.1
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:1607:9: Expectation failed: one == other
+↳ dual, alone: .unbounded with presolve, .optimal without
+↳ STB-01 finding F1 at presolve: a fall below the dual tolerance is unbounded to presolve and optimal to the engine
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ dual, beside a feasible rest: ray [0.0, 0.0, 1.0], excess Optional(0.0)
+↳ STB-01 finding F1 (thin_empty_column_is_refused): presolve's own ray, an exact one, fails the rule of §4.1
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:1607:9: Expectation failed: one == other
+↳ dual, beside a feasible rest: .unbounded with presolve, .optimal without
+↳ STB-01 finding F1 at presolve: a fall below the dual tolerance is unbounded to presolve and optimal to the engine
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+◇ Test case passing 1 argument method → .primal to aClaimMadeOnPerturbedBoundsIsRepeatedToo(_:) started.
+◇ Test case passing 1 argument method → .dual to aClaimMadeOnPerturbedBoundsIsRepeatedToo(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) started.
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, no scaling, presolve true
+↳ STB-01 findings F2 and F3 at the engine (m7b_passes_reduced): a direction that crosses a bound within the tolerance is verified
+↳ status != .unbounded → false
+↳   status → .unbounded
+◇ Test case passing 1 argument method → .dual to findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) started.
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, no scaling, presolve false
+↳ STB-01 findings F2 and F3 at the engine (m7b_passes_reduced): a direction that crosses a bound within the tolerance is verified
+↳ status != .unbounded → false
+↳   status → .unbounded
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, no scaling, presolve true
+↳ STB-01 findings F2 and F3 at the engine (m7b_passes_reduced): a direction that crosses a bound within the tolerance is verified
+↳ status != .unbounded → false
+↳   status → .unbounded
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, no scaling, presolve false
+↳ STB-01 findings F2 and F3 at the engine (m7b_passes_reduced): a direction that crosses a bound within the tolerance is verified
+↳ status != .unbounded → false
+↳   status → .unbounded
+◇ Test case passing 1 argument method → .primal to findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) started.
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:455:9: Expectation failed: !verified
+↳ primal
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ !verified → <not evaluated>
+↳   verified → <not evaluated>
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, presolve true
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ status != .unbounded → false
+↳   status → .unbounded
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, presolve false
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ status != .unbounded → false
+↳   status → .unbounded
+◇ Test case passing 1 argument method → .dual to findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) started.
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:455:9: Expectation failed: !verified
+↳ dual
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ !verified → <not evaluated>
+↳   verified → <not evaluated>
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, presolve true
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ status != .unbounded → false
+↳   status → .unbounded
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, presolve false
+↳ STB-01 finding F4 (j3_the_ray_alone_proves_nothing): the point of an unbounded claim is not checked
+↳ status != .unbounded → false
+↳   status → .unbounded
+◇ Test case passing 1 argument method → .primal to aWithdrawnClaimLeavesPresolvesOwnProof(_:) started.
+◇ Test case passing 1 argument method → .dual to aWithdrawnClaimLeavesPresolvesOwnProof(_:) started.
+◇ Test case passing 1 argument method → .primal to anUnverifiedRayIsRetriedOnce(_:) started.
+◇ Test case passing 1 argument method → .dual to anUnverifiedRayIsRetriedOnce(_:) started.
+✔ Test theTestsOwnMeasuresRefuseWhatIsNoNumber() passed after 0.065 seconds.
+◇ Test case passing 1 argument method → .primal to aProblemThatArrivesScaledIsCheckedInTheEnginesSpace(_:) started.
+◇ Test case passing 1 argument method → .dual to aProblemThatArrivesScaledIsCheckedInTheEnginesSpace(_:) started.
+◇ Test case passing 1 argument method → .primal to theEnginesOfAWholeSolveCheckOnThePresolvedProblem(_:) started.
+◇ Test case passing 1 argument method → .dual to theEnginesOfAWholeSolveCheckOnThePresolvedProblem(_:) started.
+✔ Test theCheckMeasuresRowsBoundsAndReducedCostsFromTheIterates() passed after 0.069 seconds.
+✔ Test theRuleDoesNotCarryOverFromWhatPresolveLeaves() passed after 0.069 seconds.
+✔ Test control_boundedVariantKeepsItsObjective(_:) with 2 test cases passed after 0.069 seconds.
+◇ Test case passing 1 argument method → .primal to withAPerturbationTheFamilysAnswersKeepTheirPoint(_:) started.
+◇ Test case passing 1 argument method → .dual to withAPerturbationTheFamilysAnswersKeepTheirPoint(_:) started.
+━ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) with 2 test cases passed after 0.074 seconds with 16 known issues.
+◇ Test case passing 1 argument method → .primal to publicUnboundedAnswersCarryACheckedRay(_:) started.
+◇ Test case passing 1 argument method → .dual to publicUnboundedAnswersCarryACheckedRay(_:) started.
+◇ Test noExcessWithoutAFiniteBoundAFiniteValueAndABasicVariable() started.
+◇ Test nothingIsPushedWithoutABasicVariableOnABoundOrOutsidePhaseTwo() started.
+◇ Test aRunThatEndsOtherwiseAlsoGetsItsTrueBoundsBack() started.
+◇ Test aRunPushedAtEveryIterationStillEnds() started.
+◇ Test aRunSolvedBeforeBoundShiftingIsStillSolved() started.
+◇ Test demonstration_afterOneShiftTheBoundsCountAsPerturbedForTheRestOfTheLoop() started.
+◇ Test theLimitIsInclusiveAndRelativeToTheBound() started.
+◇ Test anUnboundedEndUnderAShiftThatLeavesAFeasiblePointStandsAsItIs() started.
+◇ Test whatTheMeasureDoesNotCountIsNotShifted() started.
+◇ Test aWholeRunOnTheModelOfFindingOneAnswersInfeasible(_:) started.
+◇ Test shiftsAreRemovedAtTheEnd() started.
+◇ Test smallDriftStaysInPhaseTwo() started.
+◇ Test anUnboundedEndUnderAShiftOnAPointOutsideIsDecidedAgainOnTheTrueBounds() started.
+◇ Test anOptimalReachedUnderLargeDriftHoldsOnTheProblem() started.
+◇ Test whatAShiftLeavesOutsideTheTrueBoundsIsCleanedUpByTheDualMethod() started.
+◇ Test demonstration_aRealDriftIsSolvedAtTheCostOfALongCleanUp() started.
+◇ Test aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() started.
+◇ Test largeDriftStillFails() started.
+◇ Test aFixedVariableShiftedUpwardIsFixedAgainWithTheHashOfItsBasis() started.
+◇ Test thePushGoesToTheLowestBasicVariableOnABound() started.
+◇ Test largeDriftOnTheFamilyEndsAtTheOptimumOrProvesWhatItSays() started.
+◇ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() started.
+◇ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() started.
+◇ Test insideACleanUpPassNothingIsShifted() started.
+◇ Test demonstration_anExcessBeyondTheLimitIsNotAbsorbedAndPhaseOneRepairsIt() started.
+━ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) with 2 test cases passed after 0.085 seconds with 2 known issues.
+◇ Test demonstration_theFamilyNeedsNoCleanUpIteration() started.
+◇ Test largeDriftElsewhereEndsAtTheOptimumOrFails() started.
+◇ Test demonstration_repeatedShiftsOfOneBoundAddUp() started.
+◇ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() started.
+◇ Test removingTheOlderBoundPerturbationKeepsEveryStatus() started.
+◇ Test smallExcessesAreAbsorbed() started.
+✔ Test aTrueClaimOfTheSecondEngineStands(_:) with 2 test cases passed after 0.086 seconds.
+◇ Test manyAbsorbedShiftsDoNotEndTheRun() started.
+◇ Test anUnboundedEndUnderAShiftHoldsOnTheTrueBounds() started.
+◇ Test aShiftMovesBoundsAndNothingElse() started.
+◇ Test aRecomputationCanLeaveAnExcessBeyondTheLimit() started.
+◇ Test theDriftHookMovesABasicVariable() started.
+✔ Test engineLevelAnalysisHasNoObjective() passed after 0.086 seconds.
+✔ Test theRayOfAnOrdinaryModelHolds(_:) with 2 test cases passed after 0.086 seconds.
+✔ Test aBasisReplacedInsideThePassDoesNotBecomeTheAnswer(_:) with 2 test cases passed after 0.086 seconds.
+✔ Test anOutcomeWithoutARayIsNotVerified() passed after 0.086 seconds.
+✔ Test unboundedThroughAnEmptyColumnHasNoObjective(_:) with 2 test cases passed after 0.086 seconds.
+✔ Test aCopyWithFactorsOfOneIsTheProblemItself() passed after 0.086 seconds.
+✔ Test aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) with 2 test cases passed after 0.086 seconds.
+✔ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) with 2 test cases passed after 0.086 seconds.
+✔ Test unboundedResultHasNoObjective(_:) with 2 test cases passed after 0.086 seconds.
+✔ Test theClaimIsCheckedOnTheProblemAsGiven() passed after 0.086 seconds.
+✔ Test aNodesBoundsArePartOfTheProblem(_:) with 2 test cases passed after 0.086 seconds.
+✔ Test withoutTheProblemBeforeScalingTheRayIsTakenIntoTheEnginesSpace(_:) with 2 test cases passed after 0.086 seconds.
+✔ Test theHookRejectsTheNextChecksAndNoMore() passed after 0.086 seconds.
+✔ Test onlyAnUnboundedOutcomeCarriesAPrimalRay() passed after 0.086 seconds.
+✔ Test theEngineOfAWholeSolveKeepsTheProblemBeforeScaling() passed after 0.086 seconds.
+━ Test findingF1TheEnginesTrueRaysAreRefused(_:) with 2 test cases passed after 0.086 seconds with 32 known issues.
+✔ Test tolerancesRefinedCannotRaiseThePivotTolerance() passed after 0.086 seconds.
+✔ Test aReplacedBasisWhoseAnswerFailsTheCheckIsANumericalFailure(_:) with 2 test cases passed after 0.086 seconds.
+✔ Test aForcingRowCarriesNoRay() passed after 0.086 seconds.
+✔ Test aClaimIsCheckedOnWhatPresolveLeft(_:) with 2 test cases passed after 0.086 seconds.
+✔ Test theToleranceIsTheStrategysDualOne() passed after 0.086 seconds.
+━ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) with 2 test cases passed after 0.086 seconds with 8 known issues.
+✔ Test aProblemOfAnotherShapeVerifiesNothing() passed after 0.086 seconds.
+✔ Test aRunWithACutoffAndALimitChecksItsClaimToo(_:) with 2 test cases passed after 0.086 seconds.
+✔ Test aRejectedCheckReadsNothing() passed after 0.086 seconds.
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) with 2 test cases passed after 0.086 seconds with 4 known issues.
+✔ Test anOutcomeThatDoesNotClaimUnboundedIsNotVerified() passed after 0.086 seconds.
+✔ Test theProblemAsGivenCarriesTheBoundsTheEngineHolds() passed after 0.085 seconds.
+✔ Test aPresolveThatRunsHandsOnAProblemWithoutFactors() passed after 0.085 seconds.
+━ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) with 2 test cases passed after 0.085 seconds with 6 known issues.
+✔ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) with 2 test cases passed after 0.085 seconds.
+✔ Test aProblemThatArrivesScaledIsCheckedInTheEnginesSpace(_:) with 2 test cases passed after 0.085 seconds.
+✔ Test aBasisTheFactorizationAcceptsIsLookedAtAsBefore() passed after 0.085 seconds.
+✔ Test makeEngineKeepsTheProblemBeforeScaling() passed after 0.085 seconds.
+✔ Test theEnginesOfAWholeSolveCheckOnThePresolvedProblem(_:) with 2 test cases passed after 0.085 seconds.
+✔ Test presolveChangesSomeOfTheFamily() passed after 0.086 seconds.
+◇ Test case passing 1 argument method → .primal to aWholeRunOnTheModelOfFindingOneAnswersInfeasible(_:) started.
+◇ Test case passing 1 argument method → .dual to aWholeRunOnTheModelOfFindingOneAnswersInfeasible(_:) started.
+✔ Suite AnswerCheckTests passed after 0.200 seconds.
+✔ Suite UnboundedObjectiveTests passed after 0.200 seconds.
+✔ Test noExcessWithoutAFiniteBoundAFiniteValueAndABasicVariable() passed after 0.129 seconds.
+✔ Test nothingIsPushedWithoutABasicVariableOnABoundOrOutsidePhaseTwo() passed after 0.129 seconds.
+✔ Test theFamilyIsUnboundedByConstruction() passed after 0.211 seconds.
+✔ Test theLimitIsInclusiveAndRelativeToTheBound() passed after 0.129 seconds.
+✔ Test anUnboundedEndUnderAShiftThatLeavesAFeasiblePointStandsAsItIs() passed after 0.129 seconds.
+✔ Test whatTheMeasureDoesNotCountIsNotShifted() passed after 0.129 seconds.
+✔ Test aWholeRunOnTheModelOfFindingOneAnswersInfeasible(_:) with 2 test cases passed after 0.129 seconds.
+✔ Test anUnboundedEndUnderAShiftOnAPointOutsideIsDecidedAgainOnTheTrueBounds() passed after 0.129 seconds.
+✔ Test whatAShiftLeavesOutsideTheTrueBoundsIsCleanedUpByTheDualMethod() passed after 0.129 seconds.
+✔ Test aFixedVariableShiftedUpwardIsFixedAgainWithTheHashOfItsBasis() passed after 0.129 seconds.
+✔ Test thePushGoesToTheLowestBasicVariableOnABound() passed after 0.129 seconds.
+✔ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() passed after 0.129 seconds.
+✔ Test insideACleanUpPassNothingIsShifted() passed after 0.129 seconds.
+✔ Test demonstration_anExcessBeyondTheLimitIsNotAbsorbedAndPhaseOneRepairsIt() passed after 0.129 seconds.
+✔ Test demonstration_repeatedShiftsOfOneBoundAddUp() passed after 0.129 seconds.
+✔ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() passed after 0.129 seconds.
+✔ Test removingTheOlderBoundPerturbationKeepsEveryStatus() passed after 0.129 seconds.
+✔ Test smallExcessesAreAbsorbed() passed after 0.129 seconds.
+✔ Test anUnboundedEndUnderAShiftHoldsOnTheTrueBounds() passed after 0.129 seconds.
+✔ Test aShiftMovesBoundsAndNothingElse() passed after 0.129 seconds.
+✔ Test theDriftHookMovesABasicVariable() passed after 0.129 seconds.
+✔ Test aSecondPassThatIsStoppedLeavesTheTolerancesAsTheyWere(_:) with 2 test cases passed after 0.215 seconds.
+✔ Test demonstration_afterOneShiftTheBoundsCountAsPerturbedForTheRestOfTheLoop() passed after 0.200 seconds.
+✔ Test aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() passed after 0.200 seconds.
+✔ Test afterARetryTheEngineIsAsItWas(_:) with 2 test cases passed after 0.362 seconds.
+✔ Test anUnboundedThatFollowsASecondOpinionIsCheckedToo(_:) with 2 test cases passed after 0.473 seconds.
+✔ Test anOptimalReachedUnderLargeDriftHoldsOnTheProblem() passed after 0.588 seconds.
+✔ Test largeDriftStillFails() passed after 0.588 seconds.
+✔ Test aRecomputationCanLeaveAnExcessBeyondTheLimit() passed after 0.682 seconds.
+✔ Test aRunThatEndsOtherwiseAlsoGetsItsTrueBoundsBack() passed after 0.719 seconds.
+✔ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() passed after 0.812 seconds.
+✔ Test aTrueRayIsVerified(_:) with 2 test cases passed after 1.048 seconds.
+✔ Test aRunPushedAtEveryIterationStillEnds() passed after 0.995 seconds.
+✔ Test theRetryStartsWhereTheClaimWasMadeWithTheSameMethod() passed after 1.106 seconds.
+✔ Test aClaimMadeOnPerturbedBoundsIsRepeatedToo(_:) with 2 test cases passed after 1.126 seconds.
+✔ Test smallDriftStaysInPhaseTwo() passed after 1.258 seconds.
+✔ Test publicUnboundedAnswersCarryACheckedRay(_:) with 2 test cases passed after 1.612 seconds.
+✔ Test withAPerturbationTheFamilysAnswersKeepTheirPoint(_:) with 2 test cases passed after 1.694 seconds.
+✔ Test largeDriftElsewhereEndsAtTheOptimumOrFails() passed after 1.930 seconds.
+✔ Test manyAbsorbedShiftsDoNotEndTheRun() passed after 1.994 seconds.
+✔ Test demonstration_theFamilyNeedsNoCleanUpIteration() passed after 1.996 seconds.
+✔ Test shiftsAreRemovedAtTheEnd() passed after 2.004 seconds.
+✔ Test anUnverifiedRayIsRetriedOnce(_:) with 2 test cases passed after 2.350 seconds.
+━ Suite UnboundedClaimTests passed after 2.351 seconds with 68 known issues.
+✔ Test aRunSolvedBeforeBoundShiftingIsStillSolved() passed after 2.474 seconds.
+✔ Test theFindingsProblemsAreNotAnsweredAtTheirStartingPoint(_:) with 2 test cases passed after 2.745 seconds.
+✔ Suite RefinementBasisSwapTests passed after 2.746 seconds.
+✔ Test demonstration_aRealDriftIsSolvedAtTheCostOfALongCleanUp() passed after 3.005 seconds.
+✔ Test largeDriftOnTheFamilyEndsAtTheOptimumOrProvesWhatItSays() passed after 6.488 seconds.
+✔ Suite BoundShiftTests passed after 6.574 seconds.
+━ Test run with 90 tests in 5 suites passed after 6.574 seconds with 68 known issues.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CrossoverUnboundedClaimTests started.
+◇ Test theInteriorPointAnswersTheUnboundedFamily() started.
+◇ Test theEngineOfACrossoverChecksOnThePresolvedProblem() started.
+◇ Test theInteriorPointChecksOnWhatPresolveLeft() started.
+◇ Test onTheReviewsModelTheInteriorPointAnswersUnbounded() started.
+◇ Test aTrueClaimOfACrossoverOnAProblemThatArrivedScaledStands() started.
+◇ Test findingF1TheInteriorPointWithdrawsATrueClaim() started.
+◇ Test aWithdrawnClaimOfTheCrossoverLeavesPresolvesOwnProof() started.
+✔ Test theEngineOfACrossoverChecksOnThePresolvedProblem() passed after 0.002 seconds.
+✔ Test aTrueClaimOfACrossoverOnAProblemThatArrivedScaledStands() passed after 0.002 seconds.
+✔ Test aWithdrawnClaimOfTheCrossoverLeavesPresolvesOwnProof() passed after 0.002 seconds.
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 1e-05, ratio 1000.0, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 1e-05, ratio 1000.0, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✔ Test theInteriorPointChecksOnWhatPresolveLeft() passed after 0.004 seconds.
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 1e-05, ratio 1000.0, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 1e-05, ratio 1000.0, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 0.001, ratio 100000.0, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 0.001, ratio 100000.0, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 0.05, ratio 1000000.0, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+↳ cost 0.05, ratio 1000000.0, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() passed after 0.007 seconds with 8 known issues.
+✔ Test onTheReviewsModelTheInteriorPointAnswersUnbounded() passed after 0.030 seconds.
+✔ Test theInteriorPointAnswersTheUnboundedFamily() passed after 1.095 seconds.
+━ Suite CrossoverUnboundedClaimTests passed after 1.096 seconds with 8 known issues.
+━ Test run with 7 tests in 1 suite passed after 1.096 seconds with 8 known issues.

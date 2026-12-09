@@ -1,0 +1,481 @@
+diff -ruN base/Tests/ZTronLPBranchAndBoundTests/IncumbentViolationTests.swift new/Tests/ZTronLPBranchAndBoundTests/IncumbentViolationTests.swift
+--- base/Tests/ZTronLPBranchAndBoundTests/IncumbentViolationTests.swift	1970-01-01 01:00:00
++++ new/Tests/ZTronLPBranchAndBoundTests/IncumbentViolationTests.swift	2026-12-09 03:54:44
+@@ -0,0 +1,68 @@
++import Testing
++import ZTronLPCore
++import ZTronLPSimplex
++import ZTronLPTestSupport
++@testable import ZTronLPBranchAndBound
++
++// The violation branch and bound's record carries (specification v0.2 §4.3, step STB-04.3), and
++// a root point of the wrong length (review of STB-04.3, finding 4). Fix cycle of the closing
++// review of group STB-04, B3 and B6.
++
++/// max x with x in [0, 10] and the singleton row 2·x ≤ 3: no integer column. The bound-only
++/// presolve turns the row into the bound x ≤ 1.5 on the copy the search works on, and keeps the
++/// row.
++private func singletonRow() -> CompiledLP {
++    denseMIP(c: [1], rows: [[2]], rl: [-.infinity], ru: [3], xu: [10], integer: [], sense: .maximize)
++}
++
++@Suite struct IncumbentViolationTests {
++    /// B6: which problem the record's violation is measured on. A node engine that answers the
++    /// root with x = 1.6 (`FixedAnswerEngine`): on a pure LP the root's point is the answer. On
++    /// the problem handed to `solve` it misses the row by 0.2 and no bound; on the copy the
++    /// bound-only presolve tightened it is also 0.1 above the bound 1.5. What should hold: the
++    /// record measures the problem as given (§4.3). (Mutant: `on: lp` in `finished`.)
++    @Test func theAnswerIsMeasuredOnTheProblemAsGivenNotOnTheTightenedCopy() async throws {
++        let lp = singletonRow()
++        let tightened = Presolve.run(lp, tolerances: .default, mode: .boundsOnly).reduced
++        #expect(tightened.xu == [1.5], "the bound-only presolve: \(tightened.xu)")
++        let x = [1.6]
++        #expect(Violation(of: x, on: tightened).bounds > 0.09, "the tightened copy counts the bound")
++
++        let analysis = try await BranchAndBound(
++            engine: FixedAnswerEngine(x: x, objective: -1.6), heuristics: .none
++        ).solve(lp)
++        #expect(analysis.status == .optimal, "\(analysis.status)")
++        #expect(analysis.primal == x)
++        let violation = try #require(analysis.violation)
++        #expect(violation == Violation(of: x, on: lp), "\(violation)")
++        #expect(violation.bounds == 0, "\(violation)")
++        #expect(abs(violation.rows - 0.2) <= 1e-15, "\(violation)")
++    }
++}
++
++// The finding is the owner's to decide (notes of STB-04.3: "crash or refuse"); this suite fails
++// on purpose until it is.
++@Suite struct RootPointLengthFindingTests {
++    /// Review of STB-04.3, finding 4. On the pure-LP path `finished` measures the root's point
++    /// (`Violation(of:on:)`, through `CompiledLP.maxViolation`), and nothing checks its length
++    /// first, as `IncumbentRule.admits` does on the tree path. A user's node engine that breaks
++    /// its contract (`NodeLPStrategy`: n structural values) and answers with n + m values, or with
++    /// fewer than n, stops the process: the first fails the precondition of `SparseCSC.multiply`,
++    /// the second reads past the end of the point. What should hold: that LP is answered as a
++    /// failure of its engine, a numerical failure without a point, and the process goes on. The
++    /// solve runs in a child process, so that the trap of today's code fails this test and not
++    /// the run.
++    @Test func aRootPointOfTheWrongLengthIsAFailureOfThatLPAndNotACrash() async {
++        await #expect(processExitsWith: .success) {
++            let lp = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [1], ru: [.infinity], xu: [5, 5], integer: [])
++            for point in [[0.5, 0.5, 0], [1.0]] {
++                let analysis = try await BranchAndBound(
++                    engine: FixedAnswerEngine(x: point, objective: 1), heuristics: .none
++                ).solve(lp)
++                guard case .numericalFailure = analysis.status, analysis.primal == nil else {
++                    fatalError("a root point of \(point.count) values for 2 columns: \(analysis.status)")
++                }
++            }
++        }
++    }
++}
+diff -ruN base/Tests/ZTronLPInteriorPointTests/CrossoverRoundingFloorWarningTests.swift new/Tests/ZTronLPInteriorPointTests/CrossoverRoundingFloorWarningTests.swift
+--- base/Tests/ZTronLPInteriorPointTests/CrossoverRoundingFloorWarningTests.swift	1970-01-01 01:00:00
++++ new/Tests/ZTronLPInteriorPointTests/CrossoverRoundingFloorWarningTests.swift	2026-12-09 03:53:05
+@@ -0,0 +1,66 @@
++import Testing
++import ZTronLPCore
++import ZTronLPTestSupport
++@testable import ZTronLPInteriorPoint
++@testable import ZTronLPSimplex
++
++// The warning of specification v0.2 §4.3 on the vertex crossover-lite returns (fix cycle of the
++// closing review of group STB-04, B1 and B2): "A point that passes the relative rule with an
++// absolute row violation above 1e-6 adds one warning naming the row, the violation, and the
++// rounding floor of that row." The crossover's record is `Simplex.postsolved`'s, as the
++// simplex's own is; it carries the warning under the simplex's conditions, with the interior
++// point's tolerances, which are the crossover engine's, and a progress listener hears it once.
++//
++// The model is the large-term row of `RoundingFloorWarningTests`: x and y fixed at 1, the row
++// `balance` 1e12·x − 1e12·y ≥ 1e-3. The activity at (1, 1) is exactly 0, so the point misses
++// the row by exactly 1e-3; the relative rule lets it pass (1e-7 · 2e12 = 2e5); the row's rounding
++// floor is 4·ulp(2e12) = 2⁻¹⁰. In exact arithmetic the model has no feasible point. With the
++// presolve on, presolve fixes both columns and removes the row, and the answer is not a
++// crossover's; without it the interior point does not converge on it and the simplex decides
++// from its last iterate: "optimal" at (1, 1), the crossover's vertex.
++
++private func largeTermRow() -> CompiledLP {
++    CompiledLP(
++        a: SparseCSC.fromTriplets(rows: 1, cols: 2, [(row: 0, col: 0, value: 1e12), (row: 0, col: 1, value: -1e12)]),
++        c: [1, 1], xl: [1, 1], xu: [1, 1], rl: [1e-3], ru: [.infinity],
++        names: LPNames(columns: ["x", "y"], rows: ["balance"]))
++}
++
++private func roundingWarnings(_ texts: [String]) -> [String] {
++    texts.filter { $0.contains("rounding floor") }
++}
++
++@Suite struct CrossoverRoundingFloorWarningTests {
++    /// B1. What should hold: the answer is the crossover's vertex, "optimal" at (1, 1) with the
++    /// violation (0, 1e-3), and its record carries the one warning of §4.3, naming the row, the
++    /// violation and the row's floor.
++    @Test func aCrossoverVertexAboveTheThresholdCarriesTheWarning() async throws {
++        let analysis = try await InteriorPoint(presolve: false).solve(largeTermRow())
++        let crossover = try #require(analysis.crossover, "the answer is not a crossover's: \(analysis.status)")
++        #expect(crossover.status == .optimal, "the crossover: \(crossover.status)")
++        #expect(analysis.status == .optimal, "\(analysis.status)")
++        #expect(analysis.primal == [1, 1])
++        #expect(analysis.violation == Violation(bounds: 0, rows: 1e-3))
++        let warnings = roundingWarnings(analysis.warnings)
++        #expect(warnings.count == 1, "\(analysis.warnings)")
++        let text = warnings.first ?? ""
++        #expect(text.contains("balance"), "the row's name; \(text)")
++        #expect(text.contains("\(1e-3)"), "the violation; \(text)")
++        #expect(text.contains("\(0x1p-10)"), "the row's floor; \(text)")
++    }
++
++    /// B2, on the interior point's crossover. What should hold: a listener of the solve hears
++    /// the warning the record holds, once.
++    @Test func aListenerHearsTheCrossoversRoundingFloorWarningOnce() async throws {
++        let recorder = EventRecorder()
++        let analysis = try await InteriorPoint(presolve: false).solve(largeTermRow(), context: recorder.context)
++        let heard = await recorder.finish().compactMap { event -> String? in
++            if case .warning(let text) = event { return text }
++            return nil
++        }
++        #expect(analysis.crossover?.status == .optimal, "\(String(describing: analysis.crossover?.status))")
++        let held = roundingWarnings(analysis.warnings)
++        #expect(held.count == 1, "the record: \(analysis.warnings)")
++        #expect(roundingWarnings(heard) == held, "heard: \(heard); the record: \(analysis.warnings)")
++    }
++}
+diff -ruN base/Tests/ZTronLPSimplexTests/RefinementTests.swift new/Tests/ZTronLPSimplexTests/RefinementTests.swift
+--- base/Tests/ZTronLPSimplexTests/RefinementTests.swift	2026-12-09 03:39:11
++++ new/Tests/ZTronLPSimplexTests/RefinementTests.swift	2026-12-09 04:02:15
+@@ -226,9 +226,12 @@
+     }
+ }
+ 
+-/// The sum of `terms`, rounded at the end and not on the way (Shewchuk's partials, the
+-/// algorithm of Python's `math.fsum`): right to a unit in the last place of the result,
+-/// whatever cancels. It shares no code with `CompensatedSum`.
++/// The sum of `terms`, rounded at the end and not on the way: Shewchuk's partials, kept exact
++/// as in Hettinger's `msum` recipe, then added in a plain sum. Python's `math.fsum` rounds that
++/// last sum correctly; this one does not. Within a unit in the last place of the result,
++/// whatever cancels, in the 1.6 million cases of the review of STB-04.6 (finding 10; the worst
++/// was 0.72 of a unit), which is a measurement, not a proof. It shares no code with
++/// `CompensatedSum`.
+ private func sumRoundedAtTheEnd(_ terms: [Double]) -> Double {
+     var partials: [Double] = []
+     for term in terms {
+@@ -280,7 +283,8 @@
+     return worst
+ }
+ 
+-/// Moves every basic value off the vertex by a millionth of its size, with alternating signs.
++/// Moves every basic value off the vertex by 1e-6·(1 + its magnitude), with alternating signs:
++/// a millionth of its size for a large value, 1e-6 for a value at 0.
+ private func disturbBasicValues(of engine: inout SimplexEngine) {
+     for k in 0..<engine.m {
+         let j = Int(engine.head[k])
+@@ -344,7 +348,7 @@
+     }
+ 
+     /// The correction, where there is something to correct. Every basic value is moved off the
+-    /// vertex by a millionth of its size: the residual stands far above the floor, and one
++    /// vertex by 1e-6·(1 + its magnitude): the residual stands far above the floor, and one
+     /// call returns it as it was, lowers it by far more than a factor of 4, and moves the
+     /// basic values only.
+     @Test func aDisturbedVertexIsCorrectedInOneCall() async throws {
+@@ -354,7 +358,11 @@
+             let basis = engine.basis
+             let before = largest(residual(of: engine))
+             let floor = largest(floors(of: engine))
+-            #expect(before > 1000 * floor, "\(name): the disturbance leaves \(before), the largest floor is \(floor)")
++            // What one call leaves is rounding, up to a fraction of the floor (0.13 of the largest
++            // floor at most, measured at STB-04.6), so "after ≤ 1e-6·before" below can hold only
++            // where the disturbance leaves more than about 1e6 floors: the precondition asks for
++            // 1e7 (review of STB-04.6, finding 11; 1.4e8 at least, measured).
++            #expect(before > 1e7 * floor, "\(name): the disturbance leaves \(before), the largest floor is \(floor)")
+             let returned = engine.residualCorrection()
+             #expect(abs(returned - before) <= 1e-9 * before, "\(name): returned \(returned), the residual was \(before)")
+             let after = largest(residual(of: engine))
+@@ -1240,5 +1248,133 @@
+     /// factor 4 of §4.3.
+     @Test func theFallTheLoopAsksForIsTheNamedFactor() {
+         #expect(SimplexEngine.residualRefinementFall == 4)
++    }
++}
++
++// MARK: - The fix cycle of the closing review of group STB-04, B5
++
++extension ResidualCorrectionTests {
++    /// Finding 4 (b) to (d) of the review of STB-04.6: three mutants of `residualCorrection` passed
++    /// every test, because on the Hilbert family every nonbasic structural value is 0, a plain sum
++    /// already lands under the floor, and the disturbed residuals stand near 1e-6 relative. Here
++    /// one row, every column fixed: 1e12·x₀ + 0.1·(x₁ + … + x₅₀₀) + 1e31·z ≥ 0, with x at 1 and z
++    /// at 1e-31, so the basis is the row's logical and the run computes its value with a plain
++    /// sum in column order. Each 0.1 added to about 1e12 rounds away a fifth of a unit in the
++    /// last place, about 2.4e-5, and the 500 of them about 1.2e-2: some 25 times the row's floor,
++    /// 4·ulp(1e12 + 51) = 2⁻¹¹. What should hold: after one call the row is under its floor,
++    /// measured exactly. It is not with a correction built from a plain sum (b), with corrections
++    /// under 1e-12 relative left out (c: 1.2e-2 against a logical of 1e12), nor with z, whose value
++    /// is under 1e-30, left out of the sum (d: its term is 1).
++    @Test func aRowWhosePlainSumMissesByMoreThanItsFloorIsUnderItAfterOneCall() async throws {
++        let small = 500
++        let n = small + 2
++        let coefficients = [1e12] + [Double](repeating: 0.1, count: small) + [1e31]
++        let entries = coefficients.enumerated().map { (row: 0, col: $0.offset, value: $0.element) }
++        var fixed = [Double](repeating: 1, count: n)
++        fixed[n - 1] = 1e-31
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: 1, cols: n, entries), c: [Double](repeating: 0, count: n),
++            xl: fixed, xu: fixed, rl: [0], ru: [.infinity])
++        for method in bothMethods {
++            var engine = plainEngine(lp, method)
++            engine.faults.skipRefinement = true
++            var gate = WorkGate(deadline: .none)
++            let outcome = try await engine.run(method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++            #expect(outcome.status == .optimal, "\(method): \(outcome.status)")
++            #expect(engine.pos[n] >= 0, "\(method): the row's logical is basic")
++            let floor = floors(of: engine)[0]
++            let before = abs(residual(of: engine)[0])
++            #expect(before > 10 * floor, "\(method): the run's sum leaves \(before), the floor is \(floor)")
++            // A plain residual in the same order, less the logical, returns 0: the rounding is
++            // the whole of what the run's own sum left (the doc comment of `residualCorrection`).
++            var plain = 0.0
++            for (j, coefficient) in coefficients.enumerated() { plain += coefficient * engine.x[j] }
++            #expect(plain - engine.x[n] == 0, "\(method): a plain residual of \(plain - engine.x[n])")
++            _ = engine.residualCorrection()
++            let after = abs(residual(of: engine)[0])
++            #expect(after <= floor, "\(method): \(before) → \(after), the floor is \(floor)")
++        }
++    }
++}
++
++// MARK: - The fix cycle of the closing review of group STB-04, B9: two of the owner's choices
++
++extension ResidualCorrectionTests {
++    /// Finding 1 of the review of STB-04.6 (the owner's): the row's "one call lowers the
++    /// residual by a factor of 4 or more, or it was already under the floor" is false in general
++    /// for doubles. The reviewer's basis (1 b): U, unit upper triangular with −1 above the
++    /// diagonal, of order 56 to 60. Every pivot is 1, so the factorization accepts it, and its
++    /// condition number is about 2^m. The rows are U·x = s, s fixed in [−1, 1], the columns free,
++    /// the costs 0: a run started on the basis of every column is optimal there. With the basic
++    /// values set to 0 the residual is −s, far above the floors at 0; one call corrects it, and
++    /// the residual after is above a quarter of the one before, and above it (measured: from 1
++    /// to between 1.1 and 4.5 at each of the five orders).
++    @Test func demonstration_onABasisTheFactorizationAcceptsOneCallCanFailToLowerTheResidual() async throws {
++        var notLowered = 0
++        var raised = 0
++        for m in 56...60 {
++            var entries: [(row: Int, col: Int, value: Double)] = []
++            for i in 0..<m {
++                entries.append((row: i, col: i, value: 1))
++                for j in (i + 1)..<m { entries.append((row: i, col: j, value: -1)) }
++            }
++            let s = (0..<m).map { Double(($0 * 37) % 19 - 9) / 9 }
++            let lp = CompiledLP(
++                a: SparseCSC.fromTriplets(rows: m, cols: m, entries), c: [Double](repeating: 0, count: m),
++                xl: [Double](repeating: -.infinity, count: m), xu: [Double](repeating: .infinity, count: m),
++                rl: s, ru: s)
++            var engine = plainEngine(lp, .primal)
++            engine.faults.skipRefinement = true
++            let every = Basis(
++                status: [BasisStatus](repeating: .basic, count: m) + [BasisStatus](repeating: .fixed, count: m),
++                basic: (0..<m).map { Int32($0) })
++            var gate = WorkGate(deadline: .none)
++            let outcome = try await engine.run(
++                method: .primal, warmStart: .basis(every), cutoff: nil, iterationLimit: nil, gate: &gate)
++            try #require(outcome.status == .optimal, "order \(m): \(outcome.status)")
++            try #require(engine.head.sorted() == (0..<m).map { Int32($0) }, "order \(m): the basis is every column")
++            for j in 0..<m { engine.x[j] = 0 }
++            let floor = floors(of: engine)
++            let rows = residual(of: engine)
++            #expect(rows.indices.allSatisfy { abs(rows[$0]) > floor[$0] || rows[$0] == 0 }, "order \(m)")
++            let before = largest(rows)
++            _ = engine.residualCorrection()
++            let after = largest(residual(of: engine))
++            if after > before / 4 { notLowered += 1 }
++            if after > before { raised += 1 }
++        }
++        #expect(notLowered > 0, "one call lowered the residual by a factor of 4 at every order")
++        #expect(raised > 0, "one call raised the residual at no order")
++    }
++}
++
++extension ResidualRefinementTests {
++    /// Finding 8 of the review of STB-04.7 (the owner's): a run whose two feasibility
++    /// tolerances are both at `SimplexEngine.refinedTolerance` (1e-10) or under leaves `refine`
++    /// at its first line, so the residual loop never runs: with the loop and without it
++    /// (`faults.skipResidualRefinement`) the run ends on the same values, bit for bit. At the
++    /// default tolerances the loop moves them (the control). Hilbert order 8, equality form.
++    @Test func demonstration_atTheRefinedToleranceTheAnswerGetsNoResidualCorrection() async throws {
++        let lp = InstanceGenerator.hilbert(order: 8, form: .equality).lp
++        func values(_ tolerances: Tolerances, loop: Bool) async throws -> [UInt64] {
++            let strategy = Simplex(.dual, tolerances: tolerances)
++            let pre = Presolve.run(lp.relaxed(), tolerances: strategy.tolerances, mode: .full)
++            let scaled = Scaler.scale(pre.reduced, mode: strategy.scaling)
++            var engine = SimplexEngine(
++                lp: scaled, strategy: strategy, factorization: strategy.makeFactorization(rows: scaled.m))
++            engine.faults.skipResidualRefinement = !loop
++            var gate = WorkGate(deadline: .none)
++            _ = try await engine.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++            return engine.x.map(\.bitPattern)
++        }
++        var tight = Tolerances()
++        tight.primalFeasibility = SimplexEngine.refinedTolerance
++        tight.dualFeasibility = SimplexEngine.refinedTolerance
++        let tightWith = try await values(tight, loop: true)
++        let tightWithout = try await values(tight, loop: false)
++        #expect(tightWith == tightWithout, "at the refined tolerance the loop changed the values")
++        let defaultWith = try await values(Tolerances(), loop: true)
++        let defaultWithout = try await values(Tolerances(), loop: false)
++        #expect(defaultWith != defaultWithout, "at the default tolerances the loop moved nothing")
+     }
+ }
+diff -ruN base/Tests/ZTronLPSimplexTests/RoundingFloorWarningTests.swift new/Tests/ZTronLPSimplexTests/RoundingFloorWarningTests.swift
+--- base/Tests/ZTronLPSimplexTests/RoundingFloorWarningTests.swift	2026-12-09 03:39:11
++++ new/Tests/ZTronLPSimplexTests/RoundingFloorWarningTests.swift	2026-12-09 03:53:28
+@@ -716,3 +716,28 @@
+         #expect(warning == nil, "\(warning ?? "")")
+     }
+ }
++
++// The fix cycle of the closing review of group STB-04, B2 (open in the notes of STB-04.4): the
++// warning `postsolved` adds reached the record and not a progress listener, where every other
++// warning of `Simplex.solve`, that of a model presolve solves among them, reaches both.
++extension RoundingFloorWarningTests {
++    /// What should hold: a listener of the solve hears the warning the record holds, once, on
++    /// both paths: a model presolve solves (presolve on) and `postsolved`'s record (presolve off).
++    @Test(arguments: bothMethods)
++    func aListenerHearsTheRoundingFloorWarningOnce(_ method: Simplex.Method) async throws {
++        let lp = Self.largeTermRow(lower: 1e-3)
++        for presolve in [true, false] {
++            let recorder = EventRecorder()
++            let analysis = try await Simplex(method, presolve: presolve).solve(lp, context: recorder.context)
++            let heard = await recorder.finish().compactMap { event -> String? in
++                if case .warning(let text) = event { return text }
++                return nil
++            }
++            let held = Self.roundingWarnings(analysis)
++            #expect(held.count == 1, "presolve \(presolve), the record: \(analysis.warnings)")
++            #expect(
++                heard.filter { $0.contains("rounding floor") } == held,
++                "presolve \(presolve), heard: \(heard); the record: \(analysis.warnings)")
++        }
++    }
++}
+diff -ruN base/Tests/ZTronLPSimplexTests/SimplexViolationTests.swift new/Tests/ZTronLPSimplexTests/SimplexViolationTests.swift
+--- base/Tests/ZTronLPSimplexTests/SimplexViolationTests.swift	2026-12-08 14:04:07
++++ new/Tests/ZTronLPSimplexTests/SimplexViolationTests.swift	2026-12-09 03:57:14
+@@ -143,3 +143,118 @@
+         #expect(stopped.violation == Self.measured(lp.relaxed(), at: x))
+     }
+ }
++
++// The fix cycle of the closing review of group STB-04, B4: three gaps of the review of STB-04.2
++// (`verification/implementation/handoff/review-stb04-2/report.md`), each closed by a test that
++// kills the mutant the review names (`records/mutants.tsv` of the fix kit).
++extension SimplexViolationTests {
++    /// Finding 2, "measured last". A run whose "unbounded" is withdrawn twice
++    /// (`faults.rejectedRays`) ends as a numerical failure, which has no point of its own; on a
++    /// model with an empty improving column `postsolved` answers "unbounded" with the vertex the
++    /// run ended on, set after the run's own point. What should hold: the record carries the
++    /// violation of that point. (Mutant: the measure moved before the block that sets it.)
++    @Test(arguments: bothMethods)
++    func theWithdrawnClaimsPointCarriesItsViolation(_ method: Simplex.Method) async throws {
++        let lp = UnboundedClaimTests.twoRowsAndAnEmptyImprovingColumn()
++        let pre = Presolve.run(lp, mode: .full)
++        var engine = Simplex(method).makeEngine(for: pre.reduced, context: SolveContext())
++        engine.faults.rejectedRays = 2
++        let failed = try await UnboundedClaimTests.run(&engine, method)
++        #expect(failed.status == .numericalFailure(Simplex.unverifiedRay), "\(failed.status)")
++        #expect(!failed.hasPrimalPoint)
++        let analysis = Simplex.postsolved(failed, presolve: pre, original: lp, seconds: 0, warnings: [])
++        #expect(analysis.status == .unbounded, "\(analysis.status)")
++        let x = try #require(analysis.primal)
++        #expect(analysis.violation == Self.measured(lp, at: x), "\(String(describing: analysis.violation))")
++    }
++
++    /// Finding 3, "a record without a point holds none": a numerical failure through
++    /// `postsolved`, and the answer of a crossed bound, which `solve` builds before presolve.
++    /// (Mutants: a violation of (0, 0) where `postsolved` has no point; one given to the answer of
++    /// a crossed bound.)
++    @Test(arguments: bothMethods)
++    func aRecordWithoutAPointHasNoViolation(_ method: Simplex.Method) async throws {
++        let lp = UnboundedClaimTests.twoRowsAndAnEmptyImprovingColumn()
++        let pre = Presolve.run(lp, mode: .full)
++        var engine = Simplex(method).makeEngine(for: pre.reduced, context: SolveContext())
++        engine.faults.rejectedRays = 2
++        var broken = try await UnboundedClaimTests.run(&engine, method)
++        broken.status = .numericalFailure("the basis could not be factored")
++        let failure = Simplex.postsolved(broken, presolve: pre, original: lp, seconds: 0, warnings: [])
++        #expect(failure.status == .numericalFailure("the basis could not be factored"), "\(failure.status)")
++        #expect(failure.primal == nil)
++        #expect(failure.violation == nil, "\(String(describing: failure.violation))")
++
++        // x in [2, 1]: a crossed bound.
++        let crossed = denseLP(c: [1], rows: [[1]], rl: [0], ru: [5], xl: [2], xu: [1])
++        for presolve in [true, false] {
++            let analysis = try await Simplex(method, presolve: presolve).solve(crossed)
++            #expect(analysis.status == .infeasible, "presolve \(presolve): \(analysis.status)")
++            #expect(analysis.primal == nil, "presolve \(presolve)")
++            #expect(analysis.violation == nil, "presolve \(presolve): \(String(describing: analysis.violation))")
++        }
++    }
++
++    /// Finding 5: the switch's control covers optima, an unbounded answer and a model presolve
++    /// solves; this is the stop. A run stopped at an iteration limit returns its iterate, with
++    /// the iterate's violation, under both settings. (Mutant: `.measured` drops the violation of
++    /// a stopped answer.)
++    @Test(arguments: bothMethods)
++    func theSwitchLeavesAStoppedAnswerAlone(_ method: Simplex.Method) async throws {
++        let lp = try NetlibFixtures.load("share2b")
++        for setting in [Simplex.InfeasiblePointViolation.omitted, .measured] {
++            let stopped = try await Simplex(method, maxIterations: 5, infeasiblePointViolation: setting).solve(lp)
++            #expect(stopped.status.stopReason == .iterationLimit, "\(setting): \(stopped.status)")
++            let x = try #require(stopped.primal, "\(setting)")
++            #expect(stopped.violation == Self.measured(lp.relaxed(), at: x), "\(setting)")
++        }
++    }
++}
++
++// The fix cycle of the closing review of group STB-04, B9: two findings of the review of
++// STB-04.2 that are the owner's choices, shown as the code answers today. Neither is a repair
++// request; each holds the behaviour a decision would change.
++extension SimplexViolationTests {
++    /// Finding 1 (the owner's; the older finding of `ScaledInputTests`). A problem that arrives
++    /// scaled, solved with the presolve off: the point comes back in the space before the first
++    /// scaling, and the violation is measured on the problem that arrived, as the objective is
++    /// read there. The point is the optimum (2, 0.006) of the problem before scaling, where it
++    /// misses nothing; on the problem that arrived the record says rows 2.72 (measured: (0,
++    /// 2.724609375), both methods).
++    @Test(arguments: bothMethods)
++    func demonstration_aScaledInputWithoutPresolveIsMeasuredAcrossTwoSpaces(_ method: Simplex.Method) async throws {
++        let plain = ScaledInputTests.plain()
++        let arrived = Scaler.scale(plain, mode: .geometricEquilibration)
++        let analysis = try await Simplex(method, presolve: false).solve(arrived)
++        #expect(analysis.status == .optimal)
++        let x = try #require(analysis.primal)
++        let onArrived = Self.measured(arrived, at: x)
++        let onPlain = Self.measured(plain, at: x)
++        #expect(analysis.violation == onArrived, "the record measures the problem that arrived")
++        #expect(onPlain == Violation(bounds: 0, rows: 0), "\(onPlain)")
++        #expect(onArrived.rows > 1, "\(onArrived)")
++    }
++
++    /// Finding 9 (the owner's: which problem "as given" means). Under an incremental warm start
++    /// the bound changes are applied to the problem before it is solved, and the violation is
++    /// measured on that problem, not on the one handed to `solve`. Here the change widens x ≤ 1
++    /// to x ≤ 5 and the optimum is x = 5: (0, 0) on the problem with the change, a bound
++    /// exceeded by 4 on the problem as handed in.
++    @Test(arguments: bothMethods)
++    func demonstration_underAnIncrementalWarmStartTheChangedProblemIsMeasured(_ method: Simplex.Method) async throws {
++        // max x + y with x in [0, 1], y in [0, 1], x + y ≤ 10.
++        let lp = denseLP(c: [1, 1], rows: [[1, 1]], rl: [-inf], ru: [10], xu: [1, 1], sense: .maximize)
++        let first = try await Simplex(method).solve(lp)
++        #expect(first.status == .optimal)
++        let change = BoundChange(column: 0, lower: 0, upper: 5)
++        var context = SolveContext()
++        context.warmStart = .incremental(parent: first.basis, changes: [change])
++        let warm = try await Simplex(method).solve(lp, context: context)
++        #expect(warm.status == .optimal, "\(warm.status)")
++        let x = try #require(warm.primal)
++        #expect(x == [5, 1], "\(x)")
++        #expect(warm.violation == Self.measured(lp.applying([change]), at: x))
++        #expect(warm.violation == Violation(bounds: 0, rows: 0))
++        #expect(Self.measured(lp, at: x) == Violation(bounds: 4, rows: 0))
++    }
++}

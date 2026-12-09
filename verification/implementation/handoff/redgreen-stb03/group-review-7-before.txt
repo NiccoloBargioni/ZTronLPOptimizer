@@ -1,0 +1,16 @@
+# Red round of the fix pass of the closing review of group STB-03, before any source change (Tue Dec  8 02:53:44 CET 2026)
+# (second run: the first, group-review-red-run-first.txt, had two mistakes in test scripts: the down side of OptimalAnswerFindingTests' engine, and too few checks in withNothingRefusedTheBoundIsTheSmallestPart)
+# swift test --filter 'ZTronLPBranchAndBoundTests\.(GroupReview|AcceptedBound|ObjectiveStepBound|NodeBoundFinding|PlungingFinding|ProbePseudocost|RefusalWarning|OptimalAnswer|BoundThroughTheLayers|PartsAccounting)'
+# extract for finding 7 from group-review-red-run.txt
+◇ Test theSearchRunsNoCutLoop() started.
+◇ Test aValidBoundIsRefusedBesideAnIncumbentAdmittedWithinTheTolerance() started.
+◇ Test underAStepOnlyWhatReachesTheCutoffHandsOverNothing() started.
+◇ Test aNodesBoundIsCheckedNotItsParentsObjective() started.
+◇ Test theCheckReadsTheSmallestPartOnlyAndOnlyWhereItCan() started.
+✔ Test aValidBoundIsRefusedBesideAnIncumbentAdmittedWithinTheTolerance() passed after 0.003 seconds.
+✔ Test underAStepOnlyWhatReachesTheCutoffHandsOverNothing() passed after 0.004 seconds.
+✔ Test aNodesBoundIsCheckedNotItsParentsObjective() passed after 0.004 seconds.
+✔ Test theCheckReadsTheSmallestPartOnlyAndOnlyWhereItCan() passed after 0.004 seconds.
+✔ Test theSearchRunsNoCutLoop() passed after 0.034 seconds.
+✘ Test run with 61 tests in 16 suites failed after 1.722 seconds with 20 issues.
+# end of run Tue Dec  8 02:53:52 CET 2026

@@ -1,0 +1,28 @@
+Building for production...
+Build complete! (315,39 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite MIPLIB2017StabilityTests started.
+◇ Test theHelperReadsGt2() started.
+✔ Test theHelperReadsGt2() passed after 0.014 seconds.
+◇ Test aPathWithoutTheZipGivesNil() started.
+✔ Test aPathWithoutTheZipGivesNil() passed after 0.001 seconds.
+◇ Test aNameThatIsNotAMemberThrows() started.
+✔ Test aNameThatIsNotAMemberThrows() passed after 0.003 seconds.
+◇ Test theTemporaryDirectoryIsRemoved() started.
+✔ Test theTemporaryDirectoryIsRemoved() passed after 0.981 seconds.
+◇ Test supportcase35IsBounded() started.
+STB-08.2 supportcase35: status optimal, objective Optional(-76799.99999999997), iterations 5595, 12.07160375 s, warnings ["the model has integer columns; the simplex engine solves its LP relaxation", "the solution is optimal within the tolerances, but a violation of 8.940696760717515e-08 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+✔ Test supportcase35IsBounded() passed after 12.148 seconds.
+◇ Test ab67IsNotANumericalFailure() started.
+STB-08.2 ab67-40-100: status optimal, objective Optional(-11552655490.987179), iterations 3399, 43.144163083 s, warnings ["the model has integer columns; the simplex engine solves its LP relaxation", "the first optimal basis was optimal only within the tolerances; pivoting on at tolerance 1e-10 moved the solution by up to 0.27821049761285715 (relative, scaled problem): the problem is ill-conditioned or has alternative optima"]
+✔ Test ab67IsNotANumericalFailure() passed after 43.295 seconds.
+◇ Test acceptedPointsAreAtTheFloor(_:) started.
+◇ Test case passing 1 argument item → neos-585467, dualSimplex to acceptedPointsAreAtTheFloor(_:) started.
+STB-08.3 neos-585467 dualSimplex: status optimal, objective Optional(-1999711.7958687178), 5.861986833 s, violation Optional(ZTronLPCore.Violation(bounds: 1.9399734083949916e-27, rows: 5.820766091346741e-11)), worst row R2017 excess 5.820766091346741e-11 floor 1.862645149230957e-09, warnings ["the model has integer columns; the simplex engine solves its LP relaxation"]
+◇ Test case passing 1 argument item → bley_xs1, interiorPoint to acceptedPointsAreAtTheFloor(_:) started.
+STB-08.3 bley_xs1 interiorPoint: status optimal, objective Optional(2920144.920419706), 23.055449458 s, violation Optional(ZTronLPCore.Violation(bounds: 2.0679515313825692e-25, rows: 2.68663563618432e-13)), worst row c178 excess 2.68663563618432e-13 floor 3.637978807091713e-12, warnings ["the model has integer columns; the interior-point engine solves its LP relaxation", "the interior point did not converge (primal residual 118365449601519.14, dual residual 0.9098005621241729, tolerance 1e-08, 0 iteration(s)): it cannot tell an infeasible or unbounded model from an ill-conditioned one or from one with magnitudes beyond 1000000000000.0; the simplex decided from its last iterate", "the optimal basis is ill-conditioned (condition estimate 288745984.5410549): the values may be wrong by about 6.411448806110773e-08 relative"]
+✔ Test acceptedPointsAreAtTheFloor(_:) with 2 test cases passed after 29.521 seconds.
+✔ Suite MIPLIB2017StabilityTests passed after 85.965 seconds.
+✔ Test run with 7 tests in 1 suite passed after 85.965 seconds.

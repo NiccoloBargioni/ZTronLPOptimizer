@@ -1,0 +1,233 @@
+== old: 618 checks, 0 fail
+== brief: 618 checks, 112 fail
+  impliedBoundsMatchHandComputation:184  x+y<=4, x: upper == 4  expected 4  actual 4.000000200017765
+  impliedBoundsMatchHandComputation:187  x+y<=4, y: upper == 4  expected 4  actual 4.000000200017765
+  impliedBoundsMatchHandComputation:199  x-y<=4, y: lower == -4  expected -4  actual -4.000000200017765
+  impliedBoundsMatchHandComputation:209  1<=2x-4y<=10, x: lower == -1.5  expected -1.5  actual -1.5000002500199843
+  impliedBoundsMatchHandComputation:210  1<=2x-4y<=10, x: upper == 9  expected 9  actual 9.000000250066616
+  impliedBoundsMatchHandComputation:212  1<=2x-4y<=10, y: lower == -2.5  expected -2.5  actual -2.500000075011103
+  impliedBoundsMatchHandComputation:213  1<=2x-4y<=10, y: upper == 1.25  expected 1.25  actual 1.2500000750155436
+  impliedBoundsMatchHandComputation:221  1<=x+y<=1: lower == (1.0).nextDown  expected 0.9999999999999999  actual 0.999999799995559
+  impliedBoundsMatchHandComputation:222  1<=x+y<=1: upper == (1.0).nextUp  expected 1.0000000000000002  actual 1.0000002000044415
+  impliedBoundsMatchHandComputation:228  1<=-x+y<=1: lower == -(1.0).nextUp  expected -1.0000000000000002  actual -1.0000002000044415
+  impliedBoundsMatchHandComputation:229  1<=-x+y<=1: upper == -(1.0).nextDown  expected -0.9999999999999999  actual -0.999999799995559
+  impliedBoundsMatchHandComputation:250  NaN bound on y, y: upper == 4  expected 4  actual 4.000000200017765
+  anImpliedBoundKeepsEveryFeasiblePointOfALargeRow:294  large: upper == 2.5  expected 2.5  actual 133230.00000059168
+  anImpliedBoundKeepsEveryFeasiblePointOfALargeRow:305  mirrored: lower == -2.5  expected -2.5  actual -133230.00000059168
+  anImpliedBoundKeepsEveryFeasiblePointOfALargeRow:321  1e9 row: upper == 2.0000100135803223  expected 2.0000100135803223  actual 2.666175365459839
+  anImpliedBoundKeepsEveryFeasiblePointOfALargeRow:344  lossy: upper == 1 + 2^-19  expected 1.0000019073486328  actual 3650989915367752.0
+  tighteningARowQueuesItsNeighbours:612  queue.rows == [1]  expected [1]  actual [1, 0]
+  tighteningARowQueuesItsNeighbours:622  again: queue.rows == [1]  expected [1]  actual [1, 0]
+  tighteningARowQueuesItsNeighbours:629  rows 1, 2: queue.rows == [1]  expected [1]  actual [1, 0]
+  tighteningARowQueuesItsNeighbours:693  mixed row 1: lower == [0, 0, 0.5]  expected [0, 0, 0.5]  actual [0.0, 0.0, 0.49999997499777954]
+  tighteningARowQueuesItsNeighbours:694  mixed row 1: upper == [10, 3, 2.5]  expected [10, 3, 2.5]  actual [10.0, 3.0, 2.500000025011103]
+  tighteningARowQueuesItsNeighbours:698  mixed row 0: lower == [0, 0, 0.5]  expected [0, 0, 0.5]  actual [0.0, 0.0, 0.49999997499777954]
+  tighteningARowQueuesItsNeighbours:699  mixed row 0: upper == [5, 3, 2.5]  expected [5, 3, 2.5]  actual [5.00000020004219, 3.0, 2.500000025011103]
+  tighteningARowQueuesItsNeighbours:711  x>=7 on [0,5]: lower == [7]  expected [7]  actual [6.9999998999689135]
+  tighteningARowQueuesItsNeighbours:714  x>=7: minActivity(0) == 7 && maxActivity(0) == 5  expected true  actual [6.9999998999689135, 5.0]
+  tighteningARowQueuesItsNeighbours:729  x+x<=6: upper == [6]  expected [6]  actual [6.000000200026647]
+  tighteningARowQueuesItsNeighbours:732  x+x<=6: maxActivity(0) == 12  expected 12  actual 12.000000400053294
+  tighteningARowQueuesItsNeighbours:737  x+x<=6 again: upper == [6]  expected [6]  actual [6.000000200026647]
+  aBoundThatCrossesByRoundingFixesTheColumn:776  x+y=0.3: impliedBounds(0, x).upper == 0.09999999999999998  expected 0.09999999999999998  actual 0.10000020000177635
+  aBoundThatCrossesByRoundingFixesTheColumn:791  x<=-1e-12: upper == [0]  expected [0]  actual [9.999900000111024e-08]
+  aBoundThatCrossesByRoundingFixesTheColumn:799  x<=-1e-12 again: lower == [0] && upper == [0]  expected true  actual [[0.0], [9.999900000111024e-08]]
+  aBoundThatCrossesByRoundingFixesTheColumn:809  x<=-1e-3: upper == [-1e-3]  expected [-0.001]  actual [-0.0009998999999955589]
+  aBoundThatCrossesByRoundingFixesTheColumn:818  x>=1+1e-12: lower == [1] && upper == [1]  expected true  actual [[0.9999998999965591], [1.0]]
+  aBoundThatCrossesByRoundingFixesTheColumn:822  x>=1.001: lower == [1.001] && upper == [1]  expected true  actual [[1.0009998999955545], [1.0]]
+  aBoundThatCrossesByRoundingFixesTheColumn:835  5<=x<=5-1e-12: lower == [5]  expected [5]  actual [4.999999899977795]
+  aBoundThatCrossesByRoundingFixesTheColumn:836  5<=x<=5-1e-12: upper == [5]  expected [5]  actual [5.0000001000212055]
+  aBoundThatCrossesByRoundingFixesTheColumn:858  2^-17 row: impliedForX.lower == 0.3000030517578125  expected 0.3000030517578125  actual -0.5993347167995366
+  aBoundThatCrossesByRoundingFixesTheColumn:859  2^-17 row: lower - 0.3 > 1e-7 && 2^-17*(lower - 0.3) < 1e-7  expected true  actual -0.5993347167995366
+  aBoundThatCrossesByRoundingFixesTheColumn:877  1e-5 row: 0.29999 < outward.lower < 0.3  expected true  actual -0.3861496225016577
+  aBoundThatCrossesByRoundingFixesTheColumn:878  1e-5 row: 0.3 < outward.upper < 0.30002  expected true  actual 0.9861541912003443
+  aBoundThatCrossesByRoundingFixesTheColumn:891  x+y=1000000.6000023: 0.3000022 < lower[0] < 0.3000024  expected true  actual 0.3
+  aBoundThatCrossesByRoundingFixesTheColumn:904  [1e9, 1e9-1]: starts lower == [1e9] && upper == [1e9]  expected true  actual [[1000000000.0], [999999999.0]]
+  aBoundThatCrossesByRoundingFixesTheColumn:907  [1e9, 1e9-1], x<=1e9-2: upper == [1e9]  expected [1000000000.0]  actual [999999998.004441]
+  aBoundThatCrossesByRoundingFixesTheColumn:908  [1e9, 1e9-1], x<=1e9-2: queue.isEmpty  expected true  actual [1]
+  aBoundThatCrossesByRoundingFixesTheColumn:909  [1e9, 1e9-1], x<=1e9-2: work == 1  expected 1  actual 3
+  aBoundThatCrossesByRoundingFixesTheColumn:915  [1e9+1, 1e9], x>=1e9+2: lower == [1e9+1]  expected [1000000001.0]  actual [1000000001.995559]
+  aBoundThatCrossesByRoundingFixesTheColumn:916  [1e9+1, 1e9], x>=1e9+2: upper == [1e9+1]  expected [1000000001.0]  actual [1000000000.0]
+  aBoundThatCrossesByRoundingFixesTheColumn:917  [1e9+1, 1e9], x>=1e9+2: queue.isEmpty  expected true  actual [1]
+  aBoundThatCrossesByRoundingFixesTheColumn:934  [2^30, 2^30-256] 2^-40 row: upper == [2^30-256]  expected [1073741568.0]  actual [1073741312.0047685]
+  aBoundThatCrossesByRoundingFixesTheColumn:935  [2^30, 2^30-256] 2^-40 row: queue.isEmpty  expected true  actual [1]
+  aBoundThatCrossesByRoundingFixesTheColumn:936  [2^30, 2^30-256] 2^-40 row: work == 1  expected 1  actual 3
+  aBoundThatCrossesByRoundingFixesTheColumn:942  [2^30+256, 2^30] 2^-40 row: lower == [2^30+256]  expected [1073742080.0]  actual [1073742591.9952312]
+  aBoundThatCrossesByRoundingFixesTheColumn:944  [2^30+256, 2^30] 2^-40 row: queue.isEmpty  expected true  actual [1]
+  aBoundThatCrossesByRoundingFixesTheColumn:945  [2^30+256, 2^30] 2^-40 row: work == 1  expected 1  actual 3
+  aBoundThatCrossesByRoundingFixesTheColumn:955  integer [5,3], 2^-40 x <= 2^-39: upper == [3]  expected [3]  actual [2.0]
+  aBoundThatCrossesByRoundingFixesTheColumn:956  integer [5,3], 2^-40 x <= 2^-39: queue.isEmpty  expected true  actual [1, 0]
+  aBoundThatCrossesByRoundingFixesTheColumn:957  integer [5,3], 2^-40 x <= 2^-39: work == 1  expected 1  actual 3
+  aBoundThatCrossesByRoundingFixesTheColumn:970  x fixed 2e7, x<=2e7-1: upper == [2e7]  expected [20000000.0]  actual [19999999.0]
+  aBoundThatCrossesByRoundingFixesTheColumn:971  x fixed 2e7, x<=2e7-1: work == 1  expected 1  actual 2
+  aBoundThatCrossesByRoundingFixesTheColumn:996  0.01x<=0.029999985: 2.99999849 < impliedUpper < 2.99999851  expected true  actual 2.999998600013323
+  aBoundThatCrossesByRoundingFixesTheColumn:999  0.01x<=0.029999985 int [3,10]: upper == [3]  expected [3]  actual [2.0]
+  aBoundThatCrossesByRoundingFixesTheColumn:1000  0.01x<=0.029999985 int [3,10]: queue.rows == [1]  expected [1]  actual [1, 0]
+  aBoundThatCrossesByRoundingFixesTheColumn:1007  0.01x<=0.029999985 continuous: lower == [3] && upper == [3]  expected true  actual [[3.0], [2.999998600013323]]
+  aBoundThatCrossesByRoundingFixesTheColumn:1012  0.01x<=0.029999985 int fixed 3: lower == [3] && upper == [3]  expected true  actual [[3.0], [2.0]]
+  aBoundThatCrossesByRoundingFixesTheColumn:1013  0.01x<=0.029999985 int fixed 3: work == 1  expected 1  actual 2
+  aBoundThatCrossesByRoundingFixesTheColumn:1027  0.01x>=0.070000015 int [0,7]: lower == [7] && upper == [7]  expected true  actual [[8.0], [7.0]]
+  aBoundThatCrossesByRoundingFixesTheColumn:1060  0.5<=x-x<=1: lower == [0.5]  expected [0.5]  actual [0.49999979999777955]
+  aBoundThatCrossesByRoundingFixesTheColumn:1061  0.5<=x-x<=1: upper == [9.5]  expected [9.5]  actual [9.500000200108804]
+  aBoundThatCrossesByRoundingFixesTheColumn:1071  x+x<=6: upper == [6]  expected [6]  actual [6.000000200026647]
+  aRefusedSideIsOfferedAgainAfterTheOtherMoves:1088  0.05<=x<=1: lower == [0.05]  expected [0.05]  actual [0.049999899999777955]
+  aRefusedSideIsOfferedAgainAfterTheOtherMoves:1089  0.05<=x<=1: upper == [1]  expected [1]  actual [1.0000001000044412]
+  aRefusedSideIsOfferedAgainAfterTheOtherMoves:1096  0.05<=x<=1 again: lower == [0.05] && upper == [1]  expected true  actual [[0.049999899999777955], [1.0000001000044412]]
+  aRefusedSideIsOfferedAgainAfterTheOtherMoves:1111  x=5000003: queue.isEmpty  expected true  actual [0]
+  anIntegerRoundingQueuesTheRowAgain:1170  2x+3y<=6: queue.isEmpty  expected true  actual [0]
+  anIntegerRoundingQueuesTheRowAgain:1177  x<=2.9999999 int [0,10]: queue.isEmpty  expected true  actual [0]
+  propagationReachesAFixedPoint:1222  chain: upper == [5, 5, 5]  expected [5, 5, 5]  actual [5.000000100022206, 5.000000300077718, 5.000000500133231]
+  propagationReachesAFixedPoint:1250  stepped: upper == [5, 5, 5]  expected [5, 5, 5]  actual [5.000000100022206, 5.000000300077718, 5.000000500133231]
+  propagationReachesAFixedPoint:1268  0.05<=x<=1: lower == [0.05]  expected [0.05]  actual [0.049999899999777955]
+  propagationReachesAFixedPoint:1269  0.05<=x<=1: upper == [1]  expected [1]  actual [1.0000001000044412]
+  anInfeasibleRowIsReported:1328  x<=1, x in [1+5e-8,2]: lower == [1+5e-8] && upper == [1+5e-8]  expected true  actual [[1.00000005], [1.0000001000044412]]
+  anInfeasibleRowIsReported:1332  x<=1, x in [1+2e-7,2]: infeasible(0)  expected [infeasible, 0]  actual consistent
+  anInfeasibleRowIsReported:1336  x>=1, x in [0,1-5e-8]: lower == [1-5e-8] && upper == [1-5e-8]  expected true  actual [[0.999999899995559], [0.99999995]]
+  anInfeasibleRowIsReported:1338  x>=1, x in [0,1-2e-7]: infeasible(0)  expected [infeasible, 0]  actual consistent
+  anInfeasibleRowIsReported:1346  tau 1e-3: upper == [1.0005]  expected [1.0005]  actual [1.0010000000044523]
+  aRowWhoseSidesContradictIsReported:1500  0.50000005<=x<=0.5: lower == [0.50000005]  expected [0.50000005]  actual [0.4999999499977796]
+  aRowWhoseSidesContradictIsReported:1501  0.50000005<=x<=0.5: upper == [0.50000005]  expected [0.50000005]  actual [0.5000001000022206]
+  aRowWhoseSidesContradictIsReported:1514  NaN<=x<=0.4: lower == [0] && upper == [0.4]  expected true  actual [[0.0], [0.40000010000177644]]
+  aRowWhoseSidesContradictIsReported:1517  0.6<=x<=NaN: lower == [0.6] && upper == [1]  expected true  actual [[0.5999998999973354], [1.0]]
+  aRowWhoseSidesContradictIsReported:1521  0.5<=x<=0.5: lower == [0.5] && upper == [0.5]  expected true  actual [[0.49999989999777955], [0.5000001000022206]]
+  theRowTestReadsOutwardActivities:1551  ru = z0: upper == [0, fixed, z0, fixed]  expected [0, 1644299513976797.0, -0.05942802945410417, 1644299513976797.0]  actual [10.0, 1644299513976797.0, -0.05942802945410417, 1644299513976797.0]
+  theRowTestReadsOutwardActivities:1559  ru = stored: upper == [0, fixed, z0, fixed]  expected [0, 1644299513976797.0, -0.05942802945410417, 1644299513976797.0]  actual [10.0, 1644299513976797.0, -0.05942802945410417, 1644299513976797.0]
+  theRowTestReadsOutwardActivities:1567  ru = z0 two doubles down: infeasible(0)  expected [infeasible, 0]  actual consistent
+  fixingAColumnImpliesItsPartner:1622  fix(x,1), propagate: work == 4  expected 4  actual 6
+  fixingAColumnImpliesItsPartner:1628  fix(x,1) again: work == 4  expected 4  actual 6
+  fixingAColumnImpliesItsPartner:1636  fix(y,1): work == 5  expected 5  actual 7
+  fixingAColumnImpliesItsPartner:1640  fix(y,1): work == 5  expected 5  actual 7
+  fixingAColumnImpliesItsPartner:1649  fix(x,0): work == 4  expected 4  actual 6
+  fixingAColumnImpliesItsPartner:1725  ring propagate: upper == [9, 3, 4]  expected [9, 3, 4]  actual [9.000000200046632, 3, 4]
+  boundsThatCrossByRoundingAreAFixedColumn:1758  init [above, 0.3]: upper == [above]  expected [0.30000000000000004]  actual [0.3]
+  boundsThatCrossByRoundingAreAFixedColumn:1761  init: min/max activity == above  expected true  actual [0.30000000000000004, 0.3]
+  boundsThatCrossByRoundingAreAFixedColumn:1763  init after propagate: [above, above]  expected true  actual [[0.30000000000000004], [0.3]]
+  boundsThatCrossByRoundingAreAFixedColumn:1772  setBounds(above, 0.3): upper == [above]  expected [0.30000000000000004]  actual [0.3]
+  boundsThatCrossByRoundingAreAFixedColumn:1775  setBounds: min/max activity == above  expected true  actual [0.30000000000000004, 0.3]
+  boundsThatCrossByRoundingAreAFixedColumn:1815  edge.upper == endUpper  expected [1, 0.9990234374990905, 0.25, 1024, 1022.9999990463257, -1024, 3, 5]  actual [0.9990234375, 0.9990234374990905, 0.2490234375, 1023.0, 1022.9999990463257, -1025.0, 3.0, 5.0]
+  boundsThatCrossByRoundingAreAFixedColumn:1834  [0,0.3] given lower above: [0.3, 0.3]  expected true  actual [[0.30000000000000004], [0.3]]
+  boundsThatCrossByRoundingAreAFixedColumn:1838  [above,1] given upper 0.3: [above, above]  expected true  actual [[0.30000000000000004], [0.3]]
+  boundsThatCrossByRoundingAreAFixedColumn:1844  alreadyFixed: [above, above]  expected true  actual [[0.30000000100000007], [0.299999999]]
+  boundsThatCrossByRoundingAreAFixedColumn:1845  alreadyFixed: work == 0  expected 0  actual 1
+  boundsThatCrossByRoundingAreAFixedColumn:1846  alreadyFixed: queue.isEmpty  expected true  actual [0]
+  boundsThatCrossByRoundingAreAFixedColumn:1851  fix(1.00000005) on [0,1]: [1, 1]  expected true  actual [[1.00000005], [1.0]]
+  boundsThatCrossByRoundingAreAFixedColumn:1892  tau 0: infeasible(0)  expected [infeasible, 0]  actual consistent
+  boundsThatCrossByRoundingAreAFixedColumn:1892  tau nan: infeasible(0)  expected [infeasible, 0]  actual consistent
+== amended: 618 checks, 118 fail
+  aNewPropagatorHoldsTheProblemBounds:138  integrality -1e-09: kept.lower == [1.0005]  expected [1.0005]  actual [2.0]
+  aNewPropagatorHoldsTheProblemBounds:139  integrality -1e-09: kept.upper == [2.9995]  expected [2.9995]  actual [2.0]
+  aNewPropagatorHoldsTheProblemBounds:138  integrality nan: kept.lower == [1.0005]  expected [1.0005]  actual [2.0]
+  aNewPropagatorHoldsTheProblemBounds:139  integrality nan: kept.upper == [2.9995]  expected [2.9995]  actual [2.0]
+  aNewPropagatorHoldsTheProblemBounds:138  integrality inf: kept.lower == [1.0005]  expected [1.0005]  actual [2.0]
+  aNewPropagatorHoldsTheProblemBounds:139  integrality inf: kept.upper == [2.9995]  expected [2.9995]  actual [2.0]
+  impliedBoundsMatchHandComputation:184  x+y<=4, x: upper == 4  expected 4  actual 4.000000200017767
+  impliedBoundsMatchHandComputation:187  x+y<=4, y: upper == 4  expected 4  actual 4.000000200017767
+  impliedBoundsMatchHandComputation:199  x-y<=4, y: lower == -4  expected -4  actual -4.000000200017767
+  impliedBoundsMatchHandComputation:209  1<=2x-4y<=10, x: lower == -1.5  expected -1.5  actual -1.500000250019986
+  impliedBoundsMatchHandComputation:210  1<=2x-4y<=10, x: upper == 9  expected 9  actual 9.000000250066622
+  impliedBoundsMatchHandComputation:212  1<=2x-4y<=10, y: lower == -2.5  expected -2.5  actual -2.5000000750111044
+  impliedBoundsMatchHandComputation:213  1<=2x-4y<=10, y: upper == 1.25  expected 1.25  actual 1.2500000750155449
+  impliedBoundsMatchHandComputation:221  1<=x+y<=1: lower == (1.0).nextDown  expected 0.9999999999999999  actual 0.9999997999955584
+  impliedBoundsMatchHandComputation:222  1<=x+y<=1: upper == (1.0).nextUp  expected 1.0000000000000002  actual 1.000000200004442
+  impliedBoundsMatchHandComputation:228  1<=-x+y<=1: lower == -(1.0).nextUp  expected -1.0000000000000002  actual -1.000000200004442
+  impliedBoundsMatchHandComputation:229  1<=-x+y<=1: upper == -(1.0).nextDown  expected -0.9999999999999999  actual -0.9999997999955584
+  impliedBoundsMatchHandComputation:250  NaN bound on y, y: upper == 4  expected 4  actual 4.000000200017767
+  anImpliedBoundKeepsEveryFeasiblePointOfALargeRow:294  large: upper == 2.5  expected 2.5  actual 133245.00000059183
+  anImpliedBoundKeepsEveryFeasiblePointOfALargeRow:305  mirrored: lower == -2.5  expected -2.5  actual -133245.00000059183
+  anImpliedBoundKeepsEveryFeasiblePointOfALargeRow:321  1e9 row: upper == 2.0000100135803223  expected 2.0000100135803223  actual 2.6662468910335715
+  anImpliedBoundKeepsEveryFeasiblePointOfALargeRow:344  lossy: upper == 1 + 2^-19  expected 1.0000019073486328  actual 3651415864191204.5
+  tighteningARowQueuesItsNeighbours:612  queue.rows == [1]  expected [1]  actual [1, 0]
+  tighteningARowQueuesItsNeighbours:622  again: queue.rows == [1]  expected [1]  actual [1, 0]
+  tighteningARowQueuesItsNeighbours:629  rows 1, 2: queue.rows == [1]  expected [1]  actual [1, 0]
+  tighteningARowQueuesItsNeighbours:693  mixed row 1: lower == [0, 0, 0.5]  expected [0, 0, 0.5]  actual [0.0, 0.0, 0.4999999749977793]
+  tighteningARowQueuesItsNeighbours:694  mixed row 1: upper == [10, 3, 2.5]  expected [10, 3, 2.5]  actual [10.0, 3.0, 2.500000025011104]
+  tighteningARowQueuesItsNeighbours:698  mixed row 0: lower == [0, 0, 0.5]  expected [0, 0, 0.5]  actual [0.0, 0.0, 0.4999999749977793]
+  tighteningARowQueuesItsNeighbours:699  mixed row 0: upper == [5, 3, 2.5]  expected [5, 3, 2.5]  actual [5.000000200042194, 3.0, 2.500000025011104]
+  tighteningARowQueuesItsNeighbours:711  x>=7 on [0,5]: lower == [7]  expected [7]  actual [6.99999989996891]
+  tighteningARowQueuesItsNeighbours:714  x>=7: minActivity(0) == 7 && maxActivity(0) == 5  expected true  actual [6.99999989996891, 5.0]
+  tighteningARowQueuesItsNeighbours:729  x+x<=6: upper == [6]  expected [6]  actual [6.0000002000266495]
+  tighteningARowQueuesItsNeighbours:732  x+x<=6: maxActivity(0) == 12  expected 12  actual 12.000000400053299
+  tighteningARowQueuesItsNeighbours:737  x+x<=6 again: upper == [6]  expected [6]  actual [6.0000002000266495]
+  aBoundThatCrossesByRoundingFixesTheColumn:776  x+y=0.3: impliedBounds(0, x).upper == 0.09999999999999998  expected 0.09999999999999998  actual 0.10000020000177652
+  aBoundThatCrossesByRoundingFixesTheColumn:791  x<=-1e-12: upper == [0]  expected [0]  actual [9.999900000111035e-08]
+  aBoundThatCrossesByRoundingFixesTheColumn:799  x<=-1e-12 again: lower == [0] && upper == [0]  expected true  actual [[0.0], [9.999900000111035e-08]]
+  aBoundThatCrossesByRoundingFixesTheColumn:809  x<=-1e-3: upper == [-1e-3]  expected [-0.001]  actual [-0.0009998999999955584]
+  aBoundThatCrossesByRoundingFixesTheColumn:818  x>=1+1e-12: lower == [1] && upper == [1]  expected true  actual [[0.9999998999965587], [1.0]]
+  aBoundThatCrossesByRoundingFixesTheColumn:822  x>=1.001: lower == [1.001] && upper == [1]  expected true  actual [[1.000999899995554], [1.0]]
+  aBoundThatCrossesByRoundingFixesTheColumn:835  5<=x<=5-1e-12: lower == [5]  expected [5]  actual [4.999999899977793]
+  aBoundThatCrossesByRoundingFixesTheColumn:836  5<=x<=5-1e-12: upper == [5]  expected [5]  actual [5.000000100021207]
+  aBoundThatCrossesByRoundingFixesTheColumn:858  2^-17 row: impliedForX.lower == 0.3000030517578125  expected 0.3000030517578125  actual -0.5994110107448498
+  aBoundThatCrossesByRoundingFixesTheColumn:859  2^-17 row: lower - 0.3 > 1e-7 && 2^-17*(lower - 0.3) < 1e-7  expected true  actual -0.5994110107448498
+  aBoundThatCrossesByRoundingFixesTheColumn:877  1e-5 row: 0.29999 < outward.lower < 0.3  expected true  actual -0.3862078301625716
+  aBoundThatCrossesByRoundingFixesTheColumn:878  1e-5 row: 0.3 < outward.upper < 0.30002  expected true  actual 0.9862123988612586
+  aBoundThatCrossesByRoundingFixesTheColumn:891  x+y=1000000.6000023: 0.3000022 < lower[0] < 0.3000024  expected true  actual 0.3
+  aBoundThatCrossesByRoundingFixesTheColumn:904  [1e9, 1e9-1]: starts lower == [1e9] && upper == [1e9]  expected true  actual [[1000000000.0], [999999999.0]]
+  aBoundThatCrossesByRoundingFixesTheColumn:907  [1e9, 1e9-1], x<=1e9-2: upper == [1e9]  expected [1000000000.0]  actual [999999998.0044415]
+  aBoundThatCrossesByRoundingFixesTheColumn:908  [1e9, 1e9-1], x<=1e9-2: queue.isEmpty  expected true  actual [1]
+  aBoundThatCrossesByRoundingFixesTheColumn:909  [1e9, 1e9-1], x<=1e9-2: work == 1  expected 1  actual 3
+  aBoundThatCrossesByRoundingFixesTheColumn:915  [1e9+1, 1e9], x>=1e9+2: lower == [1e9+1]  expected [1000000001.0]  actual [1000000001.9955585]
+  aBoundThatCrossesByRoundingFixesTheColumn:916  [1e9+1, 1e9], x>=1e9+2: upper == [1e9+1]  expected [1000000001.0]  actual [1000000000.0]
+  aBoundThatCrossesByRoundingFixesTheColumn:917  [1e9+1, 1e9], x>=1e9+2: queue.isEmpty  expected true  actual [1]
+  aBoundThatCrossesByRoundingFixesTheColumn:934  [2^30, 2^30-256] 2^-40 row: upper == [2^30-256]  expected [1073741568.0]  actual [1073741312.004769]
+  aBoundThatCrossesByRoundingFixesTheColumn:935  [2^30, 2^30-256] 2^-40 row: queue.isEmpty  expected true  actual [1]
+  aBoundThatCrossesByRoundingFixesTheColumn:936  [2^30, 2^30-256] 2^-40 row: work == 1  expected 1  actual 3
+  aBoundThatCrossesByRoundingFixesTheColumn:942  [2^30+256, 2^30] 2^-40 row: lower == [2^30+256]  expected [1073742080.0]  actual [1073742591.9952307]
+  aBoundThatCrossesByRoundingFixesTheColumn:944  [2^30+256, 2^30] 2^-40 row: queue.isEmpty  expected true  actual [1]
+  aBoundThatCrossesByRoundingFixesTheColumn:945  [2^30+256, 2^30] 2^-40 row: work == 1  expected 1  actual 3
+  aBoundThatCrossesByRoundingFixesTheColumn:955  integer [5,3], 2^-40 x <= 2^-39: upper == [3]  expected [3]  actual [2.0]
+  aBoundThatCrossesByRoundingFixesTheColumn:956  integer [5,3], 2^-40 x <= 2^-39: queue.isEmpty  expected true  actual [1, 0]
+  aBoundThatCrossesByRoundingFixesTheColumn:957  integer [5,3], 2^-40 x <= 2^-39: work == 1  expected 1  actual 3
+  aBoundThatCrossesByRoundingFixesTheColumn:970  x fixed 2e7, x<=2e7-1: upper == [2e7]  expected [20000000.0]  actual [19999999.0]
+  aBoundThatCrossesByRoundingFixesTheColumn:971  x fixed 2e7, x<=2e7-1: work == 1  expected 1  actual 2
+  aBoundThatCrossesByRoundingFixesTheColumn:996  0.01x<=0.029999985: 2.99999849 < impliedUpper < 2.99999851  expected true  actual 2.9999986000133245
+  aBoundThatCrossesByRoundingFixesTheColumn:999  0.01x<=0.029999985 int [3,10]: upper == [3]  expected [3]  actual [2.0]
+  aBoundThatCrossesByRoundingFixesTheColumn:1000  0.01x<=0.029999985 int [3,10]: queue.rows == [1]  expected [1]  actual [1, 0]
+  aBoundThatCrossesByRoundingFixesTheColumn:1007  0.01x<=0.029999985 continuous: lower == [3] && upper == [3]  expected true  actual [[3.0], [2.9999986000133245]]
+  aBoundThatCrossesByRoundingFixesTheColumn:1012  0.01x<=0.029999985 int fixed 3: lower == [3] && upper == [3]  expected true  actual [[3.0], [2.0]]
+  aBoundThatCrossesByRoundingFixesTheColumn:1013  0.01x<=0.029999985 int fixed 3: work == 1  expected 1  actual 2
+  aBoundThatCrossesByRoundingFixesTheColumn:1027  0.01x>=0.070000015 int [0,7]: lower == [7] && upper == [7]  expected true  actual [[8.0], [7.0]]
+  aBoundThatCrossesByRoundingFixesTheColumn:1060  0.5<=x-x<=1: lower == [0.5]  expected [0.5]  actual [0.49999979999777927]
+  aBoundThatCrossesByRoundingFixesTheColumn:1061  0.5<=x-x<=1: upper == [9.5]  expected [9.5]  actual [9.500000200108813]
+  aBoundThatCrossesByRoundingFixesTheColumn:1071  x+x<=6: upper == [6]  expected [6]  actual [6.0000002000266495]
+  aRefusedSideIsOfferedAgainAfterTheOtherMoves:1088  0.05<=x<=1: lower == [0.05]  expected [0.05]  actual [0.04999989999977793]
+  aRefusedSideIsOfferedAgainAfterTheOtherMoves:1089  0.05<=x<=1: upper == [1]  expected [1]  actual [1.0000001000044416]
+  aRefusedSideIsOfferedAgainAfterTheOtherMoves:1096  0.05<=x<=1 again: lower == [0.05] && upper == [1]  expected true  actual [[0.04999989999977793], [1.0000001000044416]]
+  aRefusedSideIsOfferedAgainAfterTheOtherMoves:1111  x=5000003: queue.isEmpty  expected true  actual [0]
+  anIntegerRoundingQueuesTheRowAgain:1170  2x+3y<=6: queue.isEmpty  expected true  actual [0]
+  anIntegerRoundingQueuesTheRowAgain:1177  x<=2.9999999 int [0,10]: queue.isEmpty  expected true  actual [0]
+  propagationReachesAFixedPoint:1222  chain: upper == [5, 5, 5]  expected [5, 5, 5]  actual [5.000000100022207, 5.000000300077725, 5.000000500133243]
+  propagationReachesAFixedPoint:1250  stepped: upper == [5, 5, 5]  expected [5, 5, 5]  actual [5.000000100022207, 5.000000300077725, 5.000000500133243]
+  propagationReachesAFixedPoint:1268  0.05<=x<=1: lower == [0.05]  expected [0.05]  actual [0.04999989999977793]
+  propagationReachesAFixedPoint:1269  0.05<=x<=1: upper == [1]  expected [1]  actual [1.0000001000044416]
+  anInfeasibleRowIsReported:1328  x<=1, x in [1+5e-8,2]: lower == [1+5e-8] && upper == [1+5e-8]  expected true  actual [[1.00000005], [1.0000001000044416]]
+  anInfeasibleRowIsReported:1332  x<=1, x in [1+2e-7,2]: infeasible(0)  expected [infeasible, 0]  actual consistent
+  anInfeasibleRowIsReported:1336  x>=1, x in [0,1-5e-8]: lower == [1-5e-8] && upper == [1-5e-8]  expected true  actual [[0.9999998999955586], [0.99999995]]
+  anInfeasibleRowIsReported:1338  x>=1, x in [0,1-2e-7]: infeasible(0)  expected [infeasible, 0]  actual consistent
+  anInfeasibleRowIsReported:1346  tau 1e-3: upper == [1.0005]  expected [1.0005]  actual [1.0010000000044528]
+  aRowWhoseSidesContradictIsReported:1500  0.50000005<=x<=0.5: lower == [0.50000005]  expected [0.50000005]  actual [0.49999994999777936]
+  aRowWhoseSidesContradictIsReported:1501  0.50000005<=x<=0.5: upper == [0.50000005]  expected [0.50000005]  actual [0.5000001000022208]
+  aRowWhoseSidesContradictIsReported:1514  NaN<=x<=0.4: lower == [0] && upper == [0.4]  expected true  actual [[0.0], [0.4000001000017766]]
+  aRowWhoseSidesContradictIsReported:1517  0.6<=x<=NaN: lower == [0.6] && upper == [1]  expected true  actual [[0.599999899997335], [1.0]]
+  aRowWhoseSidesContradictIsReported:1521  0.5<=x<=0.5: lower == [0.5] && upper == [0.5]  expected true  actual [[0.49999989999777933], [0.5000001000022208]]
+  theRowTestReadsOutwardActivities:1551  ru = z0: upper == [0, fixed, z0, fixed]  expected [0, 1644299513976797.0, -0.05942802945410417, 1644299513976797.0]  actual [10.0, 1644299513976797.0, -0.05942802945410417, 1644299513976797.0]
+  theRowTestReadsOutwardActivities:1559  ru = stored: upper == [0, fixed, z0, fixed]  expected [0, 1644299513976797.0, -0.05942802945410417, 1644299513976797.0]  actual [10.0, 1644299513976797.0, -0.05942802945410417, 1644299513976797.0]
+  theRowTestReadsOutwardActivities:1567  ru = z0 two doubles down: infeasible(0)  expected [infeasible, 0]  actual consistent
+  fixingAColumnImpliesItsPartner:1622  fix(x,1), propagate: work == 4  expected 4  actual 6
+  fixingAColumnImpliesItsPartner:1628  fix(x,1) again: work == 4  expected 4  actual 6
+  fixingAColumnImpliesItsPartner:1636  fix(y,1): work == 5  expected 5  actual 7
+  fixingAColumnImpliesItsPartner:1640  fix(y,1): work == 5  expected 5  actual 7
+  fixingAColumnImpliesItsPartner:1649  fix(x,0): work == 4  expected 4  actual 6
+  fixingAColumnImpliesItsPartner:1725  ring propagate: upper == [9, 3, 4]  expected [9, 3, 4]  actual [9.000000200046635, 3, 4]
+  boundsThatCrossByRoundingAreAFixedColumn:1758  init [above, 0.3]: upper == [above]  expected [0.30000000000000004]  actual [0.3]
+  boundsThatCrossByRoundingAreAFixedColumn:1761  init: min/max activity == above  expected true  actual [0.30000000000000004, 0.3]
+  boundsThatCrossByRoundingAreAFixedColumn:1763  init after propagate: [above, above]  expected true  actual [[0.30000000000000004], [0.3]]
+  boundsThatCrossByRoundingAreAFixedColumn:1772  setBounds(above, 0.3): upper == [above]  expected [0.30000000000000004]  actual [0.3]
+  boundsThatCrossByRoundingAreAFixedColumn:1775  setBounds: min/max activity == above  expected true  actual [0.30000000000000004, 0.3]
+  boundsThatCrossByRoundingAreAFixedColumn:1815  edge.upper == endUpper  expected [1, 0.9990234374990905, 0.25, 1024, 1022.9999990463257, -1024, 3, 5]  actual [0.9990234375, 0.9990234374990905, 0.2490234375, 1023.0, 1022.9999990463257, -1025.0, 3.0, 5.0]
+  boundsThatCrossByRoundingAreAFixedColumn:1834  [0,0.3] given lower above: [0.3, 0.3]  expected true  actual [[0.30000000000000004], [0.3]]
+  boundsThatCrossByRoundingAreAFixedColumn:1838  [above,1] given upper 0.3: [above, above]  expected true  actual [[0.30000000000000004], [0.3]]
+  boundsThatCrossByRoundingAreAFixedColumn:1844  alreadyFixed: [above, above]  expected true  actual [[0.30000000100000007], [0.299999999]]
+  boundsThatCrossByRoundingAreAFixedColumn:1845  alreadyFixed: work == 0  expected 0  actual 1
+  boundsThatCrossByRoundingAreAFixedColumn:1846  alreadyFixed: queue.isEmpty  expected true  actual [0]
+  boundsThatCrossByRoundingAreAFixedColumn:1851  fix(1.00000005) on [0,1]: [1, 1]  expected true  actual [[1.00000005], [1.0]]
+  boundsThatCrossByRoundingAreAFixedColumn:1892  tau 0: infeasible(0)  expected [infeasible, 0]  actual consistent
+  boundsThatCrossByRoundingAreAFixedColumn:1892  tau nan: infeasible(0)  expected [infeasible, 0]  actual consistent

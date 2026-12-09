@@ -1,0 +1,106 @@
+diff -ruN base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift
+--- base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	2026-12-09 04:59:02
++++ new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	2026-12-09 05:05:36
+@@ -412,3 +412,86 @@
+         }
+     }
+ }
++
++// MARK: - The hook of the fallback (STB-05.6): the review's fix cycle
++
++extension PhaseOneRunTests {
++    /// The review's finding 1. The hook is counted from the call, not from the run's start:
++    /// with 7 iterations behind it, a hook of 1 gives phase 1 one pivot, after which the ±1e6
++    /// boxes take over, with the warning, and the run reaches the optimum. Read as an absolute
++    /// count, a hook of 1 would stop phase 1 before its first pivot.
++    @Test func theHookIsCountedFromTheCall() async throws {
++        let member = DualPhaseOneTests.family[0]
++        var engine = try Self.engine(on: member.instance.lp, DualPhaseOneTests.strategy(scaled: member.scaled))
++        engine.faults.phaseOneIterationLimit = 1
++        engine.iterations = 7
++        var gate = WorkGate(deadline: .none)
++        let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++        let (counted, installs, warnings) = (engine.phase1Iterations, engine.artificialBoundInstalls, engine.warnings)
++        #expect(status == .optimal && counted == 1 && installs == 1, "\(status), \(counted), \(installs)")
++        #expect(warnings == [DualPhaseOneTests.fallbackWarning], "\(warnings)")
++    }
++
++    /// The review's finding 2, demonstrated: a hook at or above what is left of the run's cap
++    /// is the cap, and at the cap nothing takes over. On the first LP of the family whose
++    /// phase 1 needs more than one pivot, entered with 7 iterations behind it and a cap of 8,
++    /// a hook of 1 (what is left) and one of 5 end the start as no hook does: at the limit
++    /// after one pivot of phase 1, with no install and no warning, on the same basis and the
++    /// same values.
++    @Test func demonstration_aHookAtOrAboveWhatIsLeftOfTheCapIsTheCap() async throws {
++        var gate = WorkGate(deadline: .none)
++        var chosen: Int? = nil
++        for (number, member) in DualPhaseOneTests.family.enumerated() {
++            var control = try Self.engine(on: member.instance.lp, DualPhaseOneTests.strategy(scaled: member.scaled))
++            _ = try await control.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++            if control.phase1Iterations >= 2 {
++                chosen = number
++                break
++            }
++        }
++        guard let number = chosen else {
++            Issue.record("no LP of the family needs two pivots of phase 1")
++            return
++        }
++        let member = DualPhaseOneTests.family[number]
++        var reference: (head: [Int32], x: [Double])? = nil
++        for hook in [nil, 1, 5] as [Int?] {
++            var engine = try Self.engine(on: member.instance.lp, DualPhaseOneTests.strategy(scaled: member.scaled))
++            engine.faults.phaseOneIterationLimit = hook
++            engine.iterations = 7
++            let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: 8, gate: &gate)
++            let (total, counted, installs, warnings) = (engine.iterations, engine.phase1Iterations, engine.artificialBoundInstalls, engine.warnings)
++            let name = "LP \(number), hook \(String(describing: hook))"
++            #expect(status == .iterationLimit && total == 8 && counted == 1, "\(name): \(status), \(total), \(counted)")
++            #expect(installs == 0 && warnings.isEmpty, "\(name): \(installs), \(warnings)")
++            if let reference {
++                #expect(engine.head == reference.head && engine.x == reference.x, "\(name)")
++            } else {
++                reference = (engine.head, engine.x)
++            }
++        }
++    }
++
++    /// Found sound in the review (B): the start can be entered with the run's cap already
++    /// passed, as after one of `drive`'s clean-ups, which run past the cap. Phase 1 then makes
++    /// no pivot, and the start returns `.iterationLimit` at once, with no install and no
++    /// warning, with or without the hook, on the true bounds and in a state that is that of its
++    /// basis.
++    @Test func aStartEnteredPastTheCapReturnsAtOnce() async throws {
++        for hook in [nil, 0] as [Int?] {
++            let member = DualPhaseOneTests.family[0]
++            var engine = try Self.engine(on: member.instance.lp, DualPhaseOneTests.strategy(scaled: member.scaled))
++            engine.faults.phaseOneIterationLimit = hook
++            engine.iterations = 9
++            var gate = WorkGate(deadline: .none)
++            let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: 8, gate: &gate)
++            let (total, counted, installs, warnings) = (engine.iterations, engine.phase1Iterations, engine.artificialBoundInstalls, engine.warnings)
++            let name = "hook \(String(describing: hook))"
++            #expect(status == .iterationLimit && total == 9 && counted == 0, "\(name): \(status), \(total), \(counted)")
++            #expect(installs == 0 && warnings.isEmpty, "\(name): \(installs), \(warnings)")
++            #expect(engine.lower == engine.trueLower && engine.upper == engine.trueUpper && engine.cost == engine.trueCost, "\(name)")
++            let distance = try Self.distanceFromItsBasis(&engine)
++            #expect(distance.rows <= 1e-9 && distance.values <= 1e-9 && distance.duals <= 1e-9, "\(name): \(distance)")
++        }
++    }
++}
+diff -ruN base/Tests/ZTronLPSimplexTests/RefinementTests.swift new/Tests/ZTronLPSimplexTests/RefinementTests.swift
+--- base/Tests/ZTronLPSimplexTests/RefinementTests.swift	2026-12-09 04:59:02
++++ new/Tests/ZTronLPSimplexTests/RefinementTests.swift	2026-12-09 05:06:27
+@@ -565,8 +565,10 @@
+     /// the record reports with the pass is never above the value of the run under
+     /// `skipRefinement` (40 runs). True since the record's measure is compensated (the fix
+     /// cycle of the closing review of group STB-04, A3); a confirmation of that family, not a
+-    /// bound: on orders 6 to 14 it fails once
+-    /// (`ResidualRefinementFindingTests.aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun`).
++    /// bound. On orders 6 to 14 one run that keeps its basis was above the larger of the
++    /// unrefined violation and the largest rounding floor until STB-05.5, and none is since
++    /// (`aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun`, in this suite: it
++    /// has no witness left, and nothing proves it).
+     @Test func onTheFamilyTheRefinedViolationIsNotAboveTheUnrefinedOne() async throws {
+         var unrefinedRecord: [String: Double] = [:]
+         try await onHilbertRuns(configure: unrefined) { name, _, _, analysis in

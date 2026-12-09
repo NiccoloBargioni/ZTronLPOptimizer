@@ -1,0 +1,84 @@
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift new/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift	2026-12-09 03:25:42
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift	2026-12-09 03:48:45
+@@ -209,18 +209,28 @@
+         /// feasible (`improving_recession_direction`). Nothing here concludes that: the
+         /// primal method decides, from this basis.
+         case dualInfeasible
+-        /// The run reached the iteration limit. The basis is the one it stopped on.
++        /// The engine's running count of iterations (`iterations`, those made before the call
++        /// included) reached the limit, after no pivot if it had reached it before the call.
++        /// The basis is the one the run stopped on, unless the factorization refused the last
++        /// update and the refactorization that followed repaired the basis (`refactorize`:
++        /// `repairBasis`, or the slack basis).
+         case iterationLimit
+     }
+ 
+-    /// Dual phase 1 by the boxed subproblem (specification v0.2 §4.5), from any basis. The
+-    /// boxes go on (`installPhaseOneBounds`) and the dual method runs on the subproblem, with
+-    /// no cutoff and no perturbation at its start. What it ended on is then measured on the
+-    /// true data, in this order: the true costs back, if a stall inside the run perturbed
+-    /// them; the basis factored, if the run left it without its factors; the reduced costs of
+-    /// the true costs; the boxes off (`removePhaseOneBounds`, which reads those reduced costs
+-    /// and recomputes x_B); the bound flips, and x_B once more if one was made.
++    /// Dual phase 1 by the boxed subproblem (specification v0.2 §4.5), from any basis. A
++    /// perturbation or shift of the costs that the caller left is taken off first: the
++    /// subproblem is solved on the true costs, on which its verdict is taken. The boxes go on
++    /// (`installPhaseOneBounds`) and the dual method runs on the subproblem, with no cutoff and
++    /// no perturbation at its start. What it ended on is then measured on the true data, in
++    /// this order: the true costs back, if a stall inside the run perturbed them; the basis
++    /// factored, if the run left it without its factors; the reduced costs of the true costs;
++    /// the boxes off (`removePhaseOneBounds`, which reads those reduced costs and recomputes
++    /// x_B); the bound flips, and x_B once more if one was made.
+     ///
++    /// `iterationLimit` is compared with the engine's running count `iterations`, which
++    /// includes the iterations made before the call: it is the count at which the run stops,
++    /// not a budget for this call.
++    ///
+     /// The verdict is what the flips leave, not the subproblem's objective. At the
+     /// subproblem's optimum the two agree in exact arithmetic
+     /// (`phase_one_objective_zero_iff_dual_feasible`); the flips are measured on the true
+@@ -234,6 +244,10 @@
+     /// then too.
+     mutating func runDualPhaseOne(iterationLimit: Int, gate: inout WorkGate) async throws -> PhaseOneResult {
+         if !hasFactor { try refactorize() }
++        if costsPerturbed {
++            cost = trueCost
++            costsPerturbed = false
++        }
+         await computeDualsAsync()
+         installPhaseOneBounds()
+         let start = iterations
+@@ -307,6 +321,7 @@
+         var stallReference = -Double.infinity
+         var stallSince = iterations
+         var stallAnswered = false
++        let started = iterations
+ 
+         while true {
+             try await gate.tick()
+@@ -552,6 +567,10 @@
+             if !exchange(q: q, r: r, leavingStatus: below ? .atLower : .atUpper) { forceRefactor = true }
+             iterations += 1
+             iterationsSinceResidualCheck += 1
++            if faults.costPerturbationAfter == iterations - started {
++                faults.costPerturbationAfter = nil
++                perturbCosts()
++            }
+             if rejectedCount > 0 {
+                 for k in 0..<m { rejectedRows[k] = false }
+                 rejectedCount = 0
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine.swift new/Sources/ZTronLPSimplex/SimplexEngine.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 03:10:29
++++ new/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 03:44:52
+@@ -52,6 +52,10 @@
+     /// failed the check, so a test can see that a second pass which does not return leaves the
+     /// engine's tolerances as they were.
+     package var stopInsideUnboundedRetry = false
++    /// The dual method perturbs its costs (`perturbCosts`) once, after this many of its own
++    /// iterations, as a stall under `.onStall` does after a thousand, so a test can see what a
++    /// perturbation made inside a run leaves. `nil`: no such perturbation.
++    package var costPerturbationAfter: Int? = nil
+     package init() {}
+ }
+ 

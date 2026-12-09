@@ -1,0 +1,14 @@
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .primal at RefinementTests.swift:834:9: Expectation failed: with.excess == 0
+↳ with the pass a basic value is 2.5544246822217787e-06 outside its bound; the tolerance is 1e-07
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .dual at RefinementTests.swift:834:9: Expectation failed: with.excess == 0
+↳ with the pass a basic value is 2.5544246822217787e-06 outside its bound; the tolerance is 1e-07
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .primal at RefinementTests.swift:835:9: Expectation failed: with.violation.bounds <= tolerance
+↳ with the pass: Violation(bounds: 2.5544246822217787e-06, rows: 0.0)
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .dual at RefinementTests.swift:835:9: Expectation failed: with.violation.bounds <= tolerance
+↳ with the pass: Violation(bounds: 2.5544246822217787e-06, rows: 0.0)
+✘ Test theLoopDoesNotSolveOnAFactorizationThatCarriesUpdates() recorded an issue at RefinementTests.swift:854:13: Expectation failed: engine.x == start || engine.factor.updatesSinceRefactor == 0
+↳ the loop moved the iterates on a factorization with 1 update
+✘ Test aFiniteResidualLeavesEveryValueFinite() recorded an issue at RefinementTests.swift:878:13: Expectation failed: notFinite.isEmpty
+↳ after the loop the values of columns [0, 2, 3, 4, 6, 7, 13] are not finite
+✘ Test aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun() recorded an issue at RefinementTests.swift:748:13: Expectation failed: violation.rows <= max(unrefined.rows, floor)
+↳ order 13, equalityFree, dual: 6.492584248007915e-13 with the pass, 6.490363801958665e-13 without it, the floor is 1.7763568394002505e-15

@@ -1,0 +1,90 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 75] ZTronLPSimplex
+Build complete! (0,75 s)
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test theLimitIsTenTimesTheTolerances() passed after 0.001 seconds.
+✔ Test anOptimalAnswerHasNothingToReport() passed after 0.002 seconds.
+✔ Test theVertexOfTheFindingIsNotOptimalUnscaled() passed after 0.002 seconds.
+✔ Test aValueThatIsNotFiniteViolatesEverything() passed after 0.002 seconds.
+✔ Test aCleanAnswerIsNearAndOneThatIsNoNumberIsNot() passed after 0.002 seconds.
+✔ Test aReducedCostWithinTenAllowancesIsNear() passed after 0.002 seconds.
+━ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) recorded a known issue with 1 argument method → .dual at ScaledInputTests.swift:24:9: Expectation failed: abs((value ?? .nan) - 36) < 1e-9
+↳ scaled, presolve off: objective Optional(192.9375)
+↳ Simplex.solve on a scaled input, presolve off: the point and the objective are of two spaces
+↳ abs((value ?? .nan) - 36) < 1e-9 → false
+↳   abs((value ?? .nan) - 36) → 156.9375
+↳   1e-9 → 1e-09
+━ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) recorded a known issue with 1 argument method → .primal at ScaledInputTests.swift:24:9: Expectation failed: abs((value ?? .nan) - 36) < 1e-9
+↳ scaled, presolve off: objective Optional(192.9375)
+↳ Simplex.solve on a scaled input, presolve off: the point and the objective are of two spaces
+↳ abs((value ?? .nan) - 36) < 1e-9 → false
+↳   abs((value ?? .nan) - 36) → 156.9375
+↳   1e-9 → 1e-09
+━ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) recorded a known issue with 1 argument method → .primal at ScaledInputTests.swift:69:9: Expectation failed: arrived.rayCheck(ray) == nil
+↳ presolve off: ray [0.03125, 32.0], excess Optional(0.9990234375)
+↳ Simplex.solve on a scaled input, presolve off: the ray is of the space before the first scaling
+↳ arrived.rayCheck(ray) == nil → false
+↳   arrived.rayCheck(ray) → 0.9990234375
+↳     some → 0.9990234375
+━ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) recorded a known issue with 1 argument method → .dual at ScaledInputTests.swift:69:9: Expectation failed: arrived.rayCheck(ray) == nil
+↳ presolve off: ray [0.03125, 32.0], excess Optional(0.9990234375)
+↳ Simplex.solve on a scaled input, presolve off: the ray is of the space before the first scaling
+↳ arrived.rayCheck(ray) == nil → false
+↳   arrived.rayCheck(ray) → 0.9990234375
+↳     some → 0.9990234375
+✔ Test theLimitMovesWithTheTolerances() passed after 0.004 seconds.
+✔ Test aBoundWithinTenAllowancesIsNear() passed after 0.004 seconds.
+✔ Test theToleranceIsAbsoluteUpToOneAndRelativeBeyond() passed after 0.005 seconds.
+✔ Test theSignRuleIsTheEngines() passed after 0.006 seconds.
+✔ Test theInputsAreNotMixed() passed after 0.007 seconds.
+✔ Test eachRowReadsOnlyWhatBelongsToIt() passed after 0.007 seconds.
+✔ Test theViolationNamedIsTheOneOfTheAnswerReturned() passed after 0.007 seconds.
+✔ Test aRowTheScaledTolerancesResolveIsSolvedOnce(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test theLimitRefusesAnAnswerCloseToTheOptimum(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test theLimitKeepsAnAnswerFarFromTheOptimum(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test theTableOfOutcomes(_:firstIsNear:) with 24 test cases passed after 0.007 seconds.
+✔ Test optimalHoldsOnTheProblemAsGiven(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test noAnswerBeyondTheLimitComesBackAsOptimal() passed after 0.007 seconds.
+✔ Test aScaledCopyHasTheSameOptimum(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test aHealthySecondRunIsTaken(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test aFailedSecondRunKeepsANearMissAndNotAFarOne(_:) with 2 test cases passed after 0.007 seconds.
+━ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) with 2 test cases passed after 0.007 seconds with 2 known issues.
+✔ Test aProblemThatCarriesFactorsIsNotMeasured() passed after 0.007 seconds.
+✔ Test aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test theAnswersAreMeasuredAtTheTolerancesHandedIn() passed after 0.007 seconds.
+━ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) with 2 test cases passed after 0.007 seconds with 2 known issues.
+✔ Test theRayIsCheckedAtTheTolerancesOfTheStrategy() passed after 0.006 seconds.
+✔ Test aFailedSecondRunKeepsANearFirstAnswer(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test theAnswerKeptCarriesItsObjectiveAsItsBound(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) with 2 test cases passed after 0.006 seconds.
+✔ Test theSecondRunStopsWithTheSolve(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() passed after 0.006 seconds.
+✔ Test theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test theLimitIsInTheTolerancesOfTheStrategy(_:) with 2 test cases passed after 0.006 seconds.
+✔ Test theWarningsOfTheFirstRunComeFirst(_:) with 2 test cases passed after 0.006 seconds.
+✔ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) with 4 test cases passed after 0.006 seconds.
+✔ Test bothEnginesOfASolveHaveItsResources() passed after 0.006 seconds.
+✔ Test theSecondEngineReportsToTheSinkOfTheSolve(_:) with 2 test cases passed after 0.006 seconds.
+✔ Test theSecondEngineHasTheResourcesOfTheContext() passed after 0.006 seconds.
+✔ Test theListenerOfASolveHearsItsSecondRun(_:) with 2 test cases passed after 0.006 seconds.
+✔ Test anInfeasibleClaimWithoutARayIsProvedByACrossedBound() passed after 0.006 seconds.
+✔ Test anOptimalSecondAnswerIsMeasuredOnTheProblem() passed after 0.006 seconds.
+✔ Test aFirstAnswerThatViolatesNothingIsKept() passed after 0.006 seconds.
+✔ Test theSecondRunIsStillReached(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() passed after 0.006 seconds.
+✔ Suite NearMissTests passed after 0.007 seconds.
+✔ Suite UnscaledViolationTests passed after 0.007 seconds.
+━ Suite ScaledInputTests passed after 0.007 seconds with 4 known issues.
+✔ Suite KeptAnswerTests passed after 0.008 seconds.
+✔ Suite UnscaledResolveTests passed after 0.007 seconds.
+✔ Suite ScalingOptimalityTests passed after 0.008 seconds.
+✔ Test aHealthySecondRunIsTakenWithoutAWord(_:c1:) with 4 test cases passed after 0.006 seconds.
+✔ Test aCertifiedClaimOfTheSecondRunIsReturned(_:) with 2 test cases passed after 0.007 seconds.
+✔ Suite ChosenAnswerTests passed after 0.008 seconds.
+✔ Test onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) with 2 test cases passed after 0.007 seconds.
+✔ Test theTimeLimitOfASolveHoldsForItsSecondRun(_:) with 2 test cases passed after 0.235 seconds.
+✔ Suite SecondRunTests passed after 0.236 seconds.
+━ Test run with 50 tests in 8 suites passed after 0.236 seconds with 4 known issues.

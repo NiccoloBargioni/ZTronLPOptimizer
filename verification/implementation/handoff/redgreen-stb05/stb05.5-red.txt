@@ -1,0 +1,370 @@
+Building for debugging...
+Build complete! (16,14 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite DualPhaseOneTests started.
+◇ Test theNextRunSolvesTheTrueProblem() started.
+◇ Test aThrowLeavesTheBoxesToTheConclusion() started.
+◇ Test withoutAFactorizationTheBasicValuesAreLeftAsTheyAre() started.
+◇ Test theBoxIsChosenByTheTrueBounds() started.
+◇ Test phaseOneReplacesTheBigBoxes() started.
+◇ Test theIterationLimitKeepsTheBigBoxes() started.
+◇ Test removingFromANegativeObjectiveGivesTheStartBack() started.
+◇ Test theSubproblemIsNotPerturbedAtItsStart() started.
+◇ Test theDualMethodGoesOnWithTheRunsCutoff() started.
+◇ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() started.
+◇ Test aCutoffDoesNotEndARunUnderTheBoxes() started.
+◇ Test removingRestoresTheTrueBounds() started.
+◇ Test thePrimalMethodDecidesFromTheBasisHandedOn() started.
+◇ Test theResultRestsOnTheSubproblemsOptimum() started.
+◇ Test phaseOneRecomputesDualsOnAFactoredBasis() started.
+◇ Test removingWithoutTheBoxesChangesNothing() started.
+◇ Test phaseOneBoxesFollowTheTable() started.
+◇ Test theTrueDataComesBackFromTheBoxes() started.
+◇ Test aBoundPerturbationIsTakenOffBeforePhaseOne() started.
+◇ Test theVerdictIsTakenOnTheTrueCosts() started.
+◇ Test anUnboundedLPGoesThroughPhaseOneToThePrimalMethod() started.
+◇ Test aFiniteLPGetsADualFeasibleBasis() started.
+◇ Test theObjectiveIsMinusTheWeightedDualInfeasibility() started.
+◇ Test anInfeasibleSubproblemIsNotAVerdict() started.
+◇ Test anUnboundedLPIsDualInfeasible() started.
+◇ Test aStoppedRunIsConcludedOnTheTrueBounds() started.
+✔ Test theBoxIsChosenByTheTrueBounds() passed after 0.002 seconds.
+✔ Test removingFromANegativeObjectiveGivesTheStartBack() passed after 0.002 seconds.
+✔ Test theSubproblemIsNotPerturbedAtItsStart() passed after 0.002 seconds.
+✔ Test withoutAFactorizationTheBasicValuesAreLeftAsTheyAre() passed after 0.002 seconds.
+✔ Test theNextRunSolvesTheTrueProblem() passed after 0.002 seconds.
+✔ Test aCutoffDoesNotEndARunUnderTheBoxes() passed after 0.002 seconds.
+✔ Test thePrimalMethodDecidesFromTheBasisHandedOn() passed after 0.002 seconds.
+✔ Test theResultRestsOnTheSubproblemsOptimum() passed after 0.002 seconds.
+✔ Test aThrowLeavesTheBoxesToTheConclusion() passed after 0.002 seconds.
+✔ Test removingRestoresTheTrueBounds() passed after 0.002 seconds.
+✔ Test theTrueDataComesBackFromTheBoxes() passed after 0.002 seconds.
+✔ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() passed after 0.002 seconds.
+✔ Test phaseOneRecomputesDualsOnAFactoredBasis() passed after 0.002 seconds.
+✔ Test removingWithoutTheBoxesChangesNothing() passed after 0.002 seconds.
+✔ Test phaseOneBoxesFollowTheTable() passed after 0.002 seconds.
+✔ Test theVerdictIsTakenOnTheTrueCosts() passed after 0.002 seconds.
+✔ Test anInfeasibleSubproblemIsNotAVerdict() passed after 0.002 seconds.
+✔ Test theObjectiveIsMinusTheWeightedDualInfeasibility() passed after 0.002 seconds.
+✔ Test aStoppedRunIsConcludedOnTheTrueBounds() passed after 0.002 seconds.
+✔ Test anUnboundedLPIsDualInfeasible() passed after 0.002 seconds.
+✘ Test anUnboundedLPGoesThroughPhaseOneToThePrimalMethod() recorded an issue at DualPhaseOneTests.swift:703:13: Expectation failed: run.analysis.status == .unbounded && run.installs == 0 && counted > 0
+↳ .unbounded, 1, 1
+↳ run.analysis.status == .unbounded && run.installs == 0 && counted > 0 → false
+↳   run.analysis.status == .unbounded && run.installs == 0 → false
+↳   counted > 0 → <not evaluated>
+✘ Test anUnboundedLPGoesThroughPhaseOneToThePrimalMethod() recorded an issue at DualPhaseOneTests.swift:703:13: Expectation failed: run.analysis.status == .unbounded && run.installs == 0 && counted > 0
+↳ .unbounded, 1, 1
+↳ run.analysis.status == .unbounded && run.installs == 0 && counted > 0 → false
+↳   run.analysis.status == .unbounded && run.installs == 0 → false
+↳   counted > 0 → <not evaluated>
+✘ Test anUnboundedLPGoesThroughPhaseOneToThePrimalMethod() failed after 0.002 seconds with 2 issues.
+↳ /// The hand-over, on the two unbounded LPs whose all-logical basis reaches phase 1:
+↳ /// phase 1 says `.dualInfeasible`, the run goes on with the primal method, from a basis
+↳ /// that is primal feasible on the one and not on the other, and answers `.unbounded` with
+↳ /// a ray that passes the check on the model. That phase 1 ran is what its iterations and
+↳ /// the absence of the ±1e6 boxes say: without presolve nothing else can answer.
+✘ Test theIterationLimitKeepsTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:735:9: Expectation failed: capped == .iterationLimit && first == 1 && total == 8 && counted == 1
+↳ .iterationLimit, 1, 8, 0
+↳ capped == .iterationLimit && first == 1 && total == 8 && counted == 1 → false
+↳   capped == .iterationLimit && first == 1 && total == 8 → true
+↳   counted == 1 → false
+✘ Test aBoundPerturbationIsTakenOffBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:754:9: Expectation failed: status == .optimal && !perturbed && counted > 0 && installs == 0
+↳ .optimal, true, 0, 1
+↳ status == .optimal && !perturbed && counted > 0 && installs == 0 → false
+↳   status == .optimal && !perturbed && counted > 0 → false
+↳   installs == 0 → <not evaluated>
+✘ Test aBoundPerturbationIsTakenOffBeforePhaseOne() failed after 0.003 seconds with 1 issue.
+↳ /// Phase 1 is called on the true bounds. A perturbation of the bounds that an earlier
+↳ /// pass left behind is taken off before the boxes go on: without that the boxes would
+↳ /// replace the perturbed bounds, the removal would bring the true ones back, and the
+↳ /// flag would still be up.
+✘ Test theIterationLimitKeepsTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:739:9: Expectation failed: whole.status == .optimal && second == 0
+↳ .optimal, 1
+↳ whole.status == .optimal && second == 0 → false
+↳   whole.status == .optimal → true
+↳   second == 0 → false
+✘ Test theIterationLimitKeepsTheBigBoxes() failed after 0.003 seconds with 2 issues.
+↳ /// The iteration limit keeps what was there before, and the cap is the run's own: it is
+↳ /// compared with the run's count of iterations, not counted from the call. With 7
+↳ /// iterations behind it and a cap of 8, phase 1 makes one pivot, the ±1e6 boxes are
+↳ /// installed, find no iteration left, and the start ends at the limit on the true
+↳ /// bounds. The count of installs is the run's: the next run of the same engine, with no
+↳ /// cap, installs none and reaches the optimum.
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 0: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 0, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 1: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 1, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 2: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 2, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 3: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 4: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 3, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 5: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 4, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 6: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 5, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 7: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 8: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 6, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 9: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 7, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 10: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 8, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 11: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 12: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 9, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 10, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 13: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 11, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 14: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 12, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 15: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 16: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 13, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 17: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 14, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 15, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 18: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() recorded an issue at DualPhaseOneTests.swift:718:13: Expectation failed: reaches && outcome.status == .cutoff
+↳ LP 19: reaches phase 1 true, .optimal
+↳ reaches && outcome.status == .cutoff → false
+↳   reaches → true
+↳   outcome.status == .cutoff → false
+✘ Test theDualMethodGoesOnWithTheRunsCutoff() failed after 0.015 seconds with 20 issues.
+↳ /// From a basis phase 1 leaves dual feasible the dual method goes on with the run's
+↳ /// cutoff: a cutoff under the optimum ends the run as `.cutoff`. (Through the ±1e6 boxes
+↳ /// the run went on with the primal method, which knows no cutoff.)
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 16, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 17, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 18, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 19, presolve true: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 0, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 1, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 2, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 3, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✔ Test aFiniteLPGetsADualFeasibleBasis() passed after 0.021 seconds.
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 4, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 5, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 6, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 7, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 8, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 9, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 10, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 11, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 12, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 13, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 14, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 15, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 16, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 17, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 18, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() recorded an issue at DualPhaseOneTests.swift:678:17: Expectation failed: run.installs == 0
+↳ LP 19, presolve false: 1
+↳ run.installs == 0 → false
+↳   run.installs → 1
+✘ Test phaseOneReplacesTheBigBoxes() failed after 0.032 seconds with 40 issues.
+↳ /// The row's test (STB-05.5). On the family of STB-05.3 the dual method reaches each
+↳ /// optimum to 1e-9 and installs the ±1e6 boxes in no run, as `Simplex(.dual)` and without
+↳ /// presolve, which leaves the family's free columns and its all-logical start as they
+↳ /// are. The count is the engine's, so each run is made on an engine prepared as
+↳ /// `Simplex.solve` prepares it (`dualRun`). The LP of STB-05.4 answers `.unbounded`.
+✘ Suite DualPhaseOneTests failed after 0.032 seconds with 65 issues.
+✘ Test run with 26 tests in 1 suite failed after 0.032 seconds with 65 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

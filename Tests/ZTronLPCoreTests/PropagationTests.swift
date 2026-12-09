@@ -1,12 +1,26 @@
 // `LinearPropagator` (specification v0.2 §8.2, group PRP-01): working column bounds, row
-// activities and a queue of rows. The expected values of these tests are worked out by hand
-// in the comments beside them.
+// activities and a queue of rows. The propagator answers to the incumbent rule of §4.1: it never
+// excludes a point that rule admits, and every implied bound and every verdict carries the
+// allowance of its row. The expected values of these tests are worked out by hand in the
+// comments beside them; a value that carries an allowance is given to the digits the hand
+// computation fixes, with the tolerance it leaves, and was checked against the prototype of the
+// rule (verification/implementation/handoff/precheck-prp01/amended.py).
+//
+// Notation: τ = 1e-7 (the default feasibility tolerance), r = 1e4·2⁻⁵² = 2.22e-12
+// (`LinearPropagator.roundoff`), u_i = min(1, largest abs(a_ij)) or 1 for a row without a
+// nonzero, γ_n = (n + 3)·2⁻⁵³/(1 − (n + 3)·2⁻⁵³) for a row of n stored entries (γ₁ = 4.4e-16,
+// γ₂ = 5.6e-16), E the allowance of a row (§8.2), E′ that of an implied bound.
 
 import Testing
 @testable import ZTronLPCore
 
 @Suite("LinearPropagator")
 struct PropagationTests {
+    /// τ: `Tolerances.default.primalFeasibility`.
+    private static let tau = 1e-7
+    /// r: the incumbent rule's allowance for rounding.
+    private static let roundoff = 1e4 * Double.ulpOfOne
+
     /// Three rows over three columns, with an infinite bound, an integer column and a row
     /// that has no entries:
     ///
@@ -25,11 +39,65 @@ struct PropagationTests {
             ru: [12, .infinity, 0], integerColumns: [1])
     }
 
+    /// A copy of `IncumbentRule.admits` (Sources/ZTronLPBranchAndBound/IncumbentRule.swift,
+    /// §4.1), operation for operation: the rule lives in a module this test target does not
+    /// import, and the propagator answers to it.
+    private static func admits(_ point: [Double], on lp: CompiledLP, feasibility: Double = tau) -> Bool {
+        guard point.count == lp.n else { return false }
+        for column in lp.integerColumns {
+            let v = point[Int(column)]
+            if v != v.rounded() { return false }
+        }
+        for j in 0..<lp.n {
+            let v = point[j]
+            guard v.isFinite else { return false }
+            if v < lp.xl[j] - (feasibility + roundoff * Swift.abs(lp.xl[j])) { return false }
+            if v > lp.xu[j] + (feasibility + roundoff * Swift.abs(lp.xu[j])) { return false }
+        }
+        var activity = [Double](repeating: 0, count: lp.m)
+        var magnitude = [Double](repeating: 0, count: lp.m)
+        var largest = [Double](repeating: 0, count: lp.m)
+        let a = lp.a
+        for j in 0..<lp.n {
+            let v = point[j]
+            for p in a.colStart[j]..<a.colStart[j + 1] {
+                let i = Int(a.rowIndex[p])
+                let term = a.values[p] * v
+                activity[i] += term
+                magnitude[i] += Swift.abs(term)
+                largest[i] = Swift.max(largest[i], Swift.abs(a.values[p]))
+            }
+        }
+        for i in 0..<lp.m {
+            let unit = largest[i] > 0 ? Swift.min(1, largest[i]) : 1
+            let slack = feasibility * unit + roundoff * magnitude[i]
+            if !(activity[i] >= lp.rl[i] - slack && activity[i] <= lp.ru[i] + slack) { return false }
+        }
+        return true
+    }
+
+    /// Whether `value` is within `tolerance` of `expected`.
+    private static func near(_ value: Double, _ expected: Double, within tolerance: Double) -> Bool {
+        Swift.abs(value - expected) <= tolerance
+    }
+
+    /// Whether two arrays hold the same doubles bit for bit, NaN included. `==` on arrays
+    /// compares the elements with `==`, under which NaN equals nothing; it is true for arrays
+    /// that hold NaN only through the shortcut for arrays that share their storage (review of
+    /// PRP-01.6, finding 7).
+    private static func sameBits(_ a: [Double], _ b: [Double]) -> Bool {
+        a.count == b.count && zip(a, b).allSatisfy { $0.bitPattern == $1.bitPattern }
+    }
+
     @Test func aNewPropagatorHoldsTheProblemBounds() {
         let lp = Self.example()
         let propagator = LinearPropagator(lp)
+        #expect(LinearPropagator.roundoff == 1e4 * Double.ulpOfOne)
+        #expect(LinearPropagator.roundoff == 0x1.388p-39)
 
-        // The problem, and the working bounds as copies of its bounds.
+        // The problem, and the working bounds as copies of its bounds. The integer column x1
+        // in [−1, 2] is read as the rule reads it: ceil(min(−1 − (τ + r), −1 − 1e-6)) = −1 and
+        // floor(max(2 + (τ + 2r), 2 + 1e-6)) = 2.
         #expect(propagator.lp == lp)
         #expect(propagator.lower == [0, -1, 0])
         #expect(propagator.upper == [4, 2, .infinity])
@@ -83,8 +151,11 @@ struct PropagationTests {
         #expect(empty.queue.rows == [])
         #expect(empty.work == 0)
 
-        // The bounds of an integer column are rounded inward, with the integrality tolerance
-        // (1e-6 by default); a continuous column keeps its bounds bit for bit.
+        // A finite bound of an integer column is read as the rule reads it: a lower bound l
+        // becomes ceil(min(l − (τ + r·abs(l)), l − t)), an upper bound u becomes
+        // floor(max(u + (τ + r·abs(u)), u + t)), t the integrality tolerance (1e-6 by default).
+        // Below 4·10⁵ the term with t is the wider. A continuous column keeps its bounds bit for
+        // bit.
         //   x0 integer in [0.5, 3.0000000001]: ceil(0.5 − 1e-6) = 1 and
         //      floor(3.0000000001 + 1e-6) = 3, so [1, 3];
         //   x1 integer in [3.2, 3.8]: ceil(3.2 − 1e-6) = 4 and floor(3.8 + 1e-6) = 3, so
@@ -119,6 +190,14 @@ struct PropagationTests {
         #expect(rounded.queue.rows == [0, 1])
         #expect(rounded.work == 0)
 
+        // From 4.05·10⁵ on the rule's τ + r·abs(b) is the wider term: an integer column in
+        // [0, 1e6 − 2e-6] starts at [0, 1000000], since τ + r·1e6 = 2.32e-6 reaches past the
+        // 2e-6 to 1e6, where 1e-6 would not. The lower bound 0 is ceil(−1e-6) = −0, read as +0.
+        let large = Self.oneRow([1], rl: -.infinity, ru: 1e7, xl: [0], xu: [1e6 - 2e-6], integerColumns: [0])
+        let reachingUp = LinearPropagator(large)
+        #expect(reachingUp.lower == [0] && reachingUp.lower[0].sign == .plus)
+        #expect(reachingUp.upper == [1_000_000])
+
         // The tolerance is the one given: with 1e-3 an upper bound of 2.9995 is 3 and a lower
         // bound of 1.0005 is 1; with the default they are floor(2.9995 + 1e-6) = 2 and
         // ceil(1.0005 − 1e-6) = 2.
@@ -129,20 +208,55 @@ struct PropagationTests {
         #expect(LinearPropagator(near, tolerances: lenient).upper == [3])
         #expect(LinearPropagator(near).lower == [2])
         #expect(LinearPropagator(near).upper == [2])
-        // A tolerance that is negative, NaN or infinite rounds nothing (`accepted` takes no
-        // integer bound with it either): the bounds stay as they were given.
-        for tolerance in [-1e-9, Double.nan, Double.infinity] {
+        // A tolerance that is negative, not finite, or 0.5 or more is left out, and the rule's
+        // own term reads the bound: ceil(1.0005 − (τ + r·1.0005)) = 2 and
+        // floor(2.9995 + (τ + r·2.9995)) = 2. (The first rule kept such bounds as given; the
+        // amended PRP-01.1 reads them with the rule's term alone.)
+        for tolerance in [-1e-9, Double.nan, Double.infinity, 0.5, 1.5] {
             var unusable = Tolerances()
             unusable.integrality = tolerance
-            let kept = LinearPropagator(near, tolerances: unusable)
-            #expect(kept.lower == [1.0005])
-            #expect(kept.upper == [2.9995])
+            let read = LinearPropagator(near, tolerances: unusable)
+            #expect(read.lower == [2], "integrality \(tolerance)")
+            #expect(read.upper == [2], "integrality \(tolerance)")
         }
+        // With an integrality tolerance of 1.5 an integer column in [0.2, 3.2] starts at
+        // [1, 3]: ceil(0.2 − (τ + 0.2r)) and floor(3.2 + (τ + 3.2r)). Rounded with the
+        // tolerance it would be [ceil(−1.3), floor(4.7)] = [−1, 4], wider than given.
+        var huge = Tolerances()
+        huge.integrality = 1.5
+        let wide = LinearPropagator(
+            Self.oneRow([1], rl: -.infinity, ru: 100, xl: [0.2], xu: [3.2], integerColumns: [0]), tolerances: huge)
+        #expect(wide.lower == [1] && wide.upper == [3])
         // A NaN bound of an integer column stays NaN, and an infinite one stays infinite.
         let odd = Self.oneRow([1, 1], rl: 0, ru: 10, xl: [.nan, -.infinity], xu: [2.5, 7.5], integerColumns: [0, 1])
         let oddBounds = LinearPropagator(odd)
         #expect(oddBounds.lower[0].isNaN && oddBounds.lower[1] == -.infinity)
         #expect(oddBounds.upper == [2, 7])
+        // A feasibility tolerance that is NaN makes the rule's term NaN, and a NaN result keeps
+        // the bound as given (a NaN τ is outside the promise).
+        var undefined = Tolerances()
+        undefined.primalFeasibility = .nan
+        let kept = LinearPropagator(near, tolerances: undefined)
+        #expect(kept.lower == [1.0005] && kept.upper == [2.9995])
+        // At a feasibility tolerance of +∞ the rule admits every value, and a lower result of
+        // −∞ and an upper result of +∞ are taken: an integer column given as [5, 3] starts at
+        // [−∞, +∞] (x = 4 is admitted; kept as given, [5, 3] would be reported crossed).
+        var infinite = Tolerances()
+        infinite.primalFeasibility = .infinity
+        let given = Self.oneRow([1], rl: -.infinity, ru: 10, xl: [5], xu: [3], integerColumns: [0])
+        #expect(Self.admits([4], on: given, feasibility: .infinity))
+        let unbounded = LinearPropagator(given, tolerances: infinite)
+        #expect(unbounded.lower == [-.infinity] && unbounded.upper == [.infinity])
+        #expect(unbounded.activity == RowActivity(lp: given, lower: [-.infinity], upper: [.infinity]))
+        // At −∞ with the integrality tolerance left out (1.5) the readings are infinite the
+        // other way, +∞ for the lower bound and −∞ for the upper, and each bound is kept as
+        // given: [3.2, 3.8] (the rule admits nothing there).
+        var none = Tolerances()
+        none.primalFeasibility = -.infinity
+        none.integrality = 1.5
+        let between = LinearPropagator(
+            Self.oneRow([1], rl: -.infinity, ru: 10, xl: [3.2], xu: [3.8], integerColumns: [0]), tolerances: none)
+        #expect(between.lower == [3.2] && between.upper == [3.8])
     }
 
     /// A problem with the one row `rl ≤ Σ coefficients[j]·x_j ≤ ru` over the column bounds
@@ -161,30 +275,54 @@ struct PropagationTests {
     }
 
     /// What row 0 of `lp` implies for `column`, by a new propagator. The entry is looked up
-    /// in the row-major form by its column.
+    /// in the row-major form by its column. The propagator's bounds are compared with the
+    /// problem's bit for bit (`sameBits`): some of these problems hold a NaN bound.
     private static func implied(_ lp: CompiledLP, column: Int) throws -> (lower: Double, upper: Double) {
         let entry = try #require(lp.aT.range(ofColumn: 0).first { Int(lp.aT.rowIndex[$0]) == column })
         let propagator = LinearPropagator(lp)
         let bounds = propagator.impliedBounds(row: 0, entry: entry)
         #expect(propagator.work == 0)
-        #expect(propagator.lower == lp.xl)
-        #expect(propagator.upper == lp.xu)
+        #expect(Self.sameBits(propagator.lower, lp.xl))
+        #expect(Self.sameBits(propagator.upper, lp.xu))
         #expect(propagator.queue.count == lp.m)
         return bounds
     }
 
     @Test func impliedBoundsMatchHandComputation() throws {
         let inf = Double.infinity
+        let tau = Self.tau
+        let r = Self.roundoff
 
-        // x + y ≤ 4 with x, y ≥ 0. Without x the row is at least 1·0 = 0, so x ≤ (4 − 0)/1 = 4;
-        // the row has no lower side, so nothing from below. The same for y.
+        // x + y ≤ 4 with x, y ≥ 0. Without x the row is at least 1·0 = 0. The allowance of
+        // that minimum without x: y is continuous, so E′ = (1 + 3r + γ₂)·τ·(u + 1) +
+        // (3r + γ₂)·abs(1·0) = 2τ(1 + 6.7e-12); the numerator 4 + E′ is widened by
+        // (2r + γ₂)·4.0000002 = 1.78e-11: x ≤ 4 + 2e-7 + 1.78e-11 = 4.000000200017767. The
+        // row has no lower side, so nothing from below. The same for y.
         let sum = Self.oneRow([1, 1], rl: -inf, ru: 4, xl: [0, 0], xu: [inf, inf])
         var bounds = try Self.implied(sum, column: 0)
         #expect(bounds.lower == -inf)
-        #expect(bounds.upper == 4)
+        #expect(Self.near(bounds.upper, 4.000000200017767, within: 1e-14))
+        #expect(bounds.upper >= 4 + 2 * tau)
         bounds = try Self.implied(sum, column: 1)
         #expect(bounds.lower == -inf)
-        #expect(bounds.upper == 4)
+        #expect(Self.near(bounds.upper, 4.000000200017767, within: 1e-14))
+        // The allowance itself: of the minimum without x, and of the whole row (the minimum
+        // 0 + 0 adds nothing to the magnitude, so both are (1 + 3r + γ₂)·τ·(u + Σ abs(a_ij))
+        // over the continuous entries summed, 2τ and 3τ, and the absolute term
+        // (2 + 3)·2⁻¹⁰⁷⁴ added last, which the upward rounding turns into one ulp:
+        // 2.0000000000133243e-07 and 3.0000000000199867e-07, each one double above the formula
+        // in doubles).
+        let gamma2 = 5 * 0x1p-53 / (1 - 5 * 0x1p-53)
+        let sumPropagator = LinearPropagator(sum)
+        let first = sum.aT.range(ofColumn: 0).lowerBound
+        let withoutX = sumPropagator.rowAllowance(row: 0, atMinimum: true, without: first)
+        #expect(Self.near(withoutX, 2.0000000000133243e-07, within: 1e-22))
+        #expect(withoutX > (1 + 3 * r + gamma2) * tau * 2)
+        let whole = sumPropagator.rowAllowance(row: 0, atMinimum: true, without: nil)
+        #expect(Self.near(whole, 3.0000000000199867e-07, within: 1e-22))
+        #expect(whole > (1 + 3 * r + gamma2) * tau * 3)
+        // The maximum is infinite, and so is its allowance (b_j = ∞).
+        #expect(sumPropagator.rowAllowance(row: 0, atMinimum: false, without: nil) == inf)
 
         // x − y ≤ 4 with x, y ≥ 0 and y unbounded above. Without x the row is at least
         // −1·(+∞): unknown, so no bound on x.
@@ -193,40 +331,49 @@ struct PropagationTests {
         #expect(bounds.lower == -inf)
         #expect(bounds.upper == inf)
         // For y the infinite contribution is its own and the row's only one: without y the
-        // row is at least 1·0 = 0, so −y ≤ 4 − 0 and, the coefficient being negative,
-        // y ≥ 4/(−1) = −4. Nothing from the row's missing lower side.
+        // row is at least 1·0 = 0, so −y ≤ 4 + E′ − 0 and, the coefficient being negative,
+        // y ≥ −4.000000200017767 (the same E′ and widening as above). Nothing from the row's
+        // missing lower side.
         bounds = try Self.implied(difference, column: 1)
-        #expect(bounds.lower == -4)
+        #expect(Self.near(bounds.lower, -4.000000200017767, within: 1e-14))
         #expect(bounds.upper == inf)
 
-        // 1 ≤ 2x − 4y ≤ 10 with 0 ≤ x ≤ 3 and −1 ≤ y ≤ 2.
+        // 1 ≤ 2x − 4y ≤ 10 with 0 ≤ x ≤ 3 and −1 ≤ y ≤ 2. Exactly:
         //   without x: −4y is in [−4·2, −4·(−1)] = [−8, 4]
         //     x ≤ (10 − (−8))/2 = 9,       x ≥ (1 − 4)/2 = −1.5
         //   without y: 2x is in [0, 6]
         //     y ≥ (10 − 0)/(−4) = −2.5,    y ≤ (1 − 6)/(−4) = 1.25
+        // With the allowance: without x, E′ = (1 + 3r + γ₂)·τ·(u + 4) + (3r + γ₂)·abs(−4·b),
+        // u = 1, b = 2 at the minimum and −1 at the maximum: 5τ + 5.3e-11 and 5τ + 2.7e-11.
+        // So x ≤ (18 + 5.000000053e-7)(1 + 4.4e-12)/2 = 9.000000250066622 and
+        // x ≥ (−3 − 5.000000027e-7)(1 + 4.4e-12)/2 = −1.500000250019986.
+        // Without y, E′ = (1 + 3r + γ₂)·τ·(1 + 2) + (3r + γ₂)·abs(2·b), b = 0 and 3:
+        // y ≥ −(10 + 3e-7)(1 + 4.4e-12)/4 = −2.5000000750111044 and
+        // y ≤ (5 + 3.0000004e-7)(1 + 4.4e-12)/4 = 1.2500000750155449.
         let ranged = Self.oneRow([2, -4], rl: 1, ru: 10, xl: [0, -1], xu: [3, 2])
         bounds = try Self.implied(ranged, column: 0)
-        #expect(bounds.lower == -1.5)
-        #expect(bounds.upper == 9)
+        #expect(Self.near(bounds.lower, -1.500000250019986, within: 1e-14))
+        #expect(Self.near(bounds.upper, 9.000000250066622, within: 1e-14))
         bounds = try Self.implied(ranged, column: 1)
-        #expect(bounds.lower == -2.5)
-        #expect(bounds.upper == 1.25)
+        #expect(Self.near(bounds.lower, -2.5000000750111044, within: 1e-14))
+        #expect(Self.near(bounds.upper, 1.2500000750155449, within: 1e-14))
 
-        // Rounding goes outward. 1 ≤ x + y ≤ 1 with −1e-17 ≤ y ≤ 1e-17 gives
-        // 1 − 1e-17 ≤ x ≤ 1 + 1e-17. Both ends round to 1.0 (the spacing of the doubles is
-        // 1.1e-16 below 1 and 2.2e-16 above), and each is moved to the neighbour of 1.0 that
-        // is on the far side of the exact value.
+        // Rounding goes outward. 1 ≤ x + y ≤ 1 with −1e-17 ≤ y ≤ 1e-17 gives exactly
+        // 1 − 1e-17 ≤ x ≤ 1 + 1e-17, and with the allowance (2τ and the widening)
+        // 0.9999997999955584 ≤ x ≤ 1.000000200004442; each end lies on the far side of the
+        // exact value. (The first rule tested the one-ulp rounding of exact bounds here; the
+        // allowance now hides it.)
         let tight = Self.oneRow([1, 1], rl: 1, ru: 1, xl: [0, -1e-17], xu: [5, 1e-17])
         bounds = try Self.implied(tight, column: 0)
-        #expect(bounds.lower == (1.0).nextDown)
-        #expect(bounds.upper == (1.0).nextUp)
-        // The same with a negative coefficient: 1 ≤ −x + y ≤ 1 gives
-        // 1 − 1e-17 ≤ −x ≤ 1 + 1e-17, that is −(1 + 1e-17) ≤ x ≤ −(1 − 1e-17). The sides
-        // swap and each still moves away from the exact value.
+        #expect(Self.near(bounds.lower, 0.9999997999955584, within: 1e-15))
+        #expect(Self.near(bounds.upper, 1.000000200004442, within: 1e-15))
+        #expect(bounds.lower < 1 - 2 * tau && bounds.upper > 1 + 2 * tau)
+        // The same with a negative coefficient: 1 ≤ −x + y ≤ 1 gives the sides swapped, each
+        // still moved away from the exact value.
         let tightNegative = Self.oneRow([-1, 1], rl: 1, ru: 1, xl: [-5, -1e-17], xu: [0, 1e-17])
         bounds = try Self.implied(tightNegative, column: 0)
-        #expect(bounds.lower == -(1.0).nextUp)
-        #expect(bounds.upper == -(1.0).nextDown)
+        #expect(Self.near(bounds.lower, -1.000000200004442, within: 1e-15))
+        #expect(Self.near(bounds.upper, -0.9999997999955584, within: 1e-15))
 
         // No bound, never NaN.
         // A NaN row side: x + y ≤ NaN says nothing.
@@ -240,16 +387,17 @@ struct PropagationTests {
         #expect(bounds.lower == -inf)
         #expect(bounds.upper == inf)
         // A NaN bound on y, x + y ≤ 4 with y ≥ NaN: y's contribution to the minimum is
-        // counted, so nothing for x; for y itself it is its own, and y ≤ (4 − 1·0)/1 = 4.
+        // counted, so nothing for x; for y itself it is its own, and y ≤ 4.000000200017767.
         let nanBound = Self.oneRow([1, 1], rl: -inf, ru: 4, xl: [0, .nan], xu: [1, 1])
         bounds = try Self.implied(nanBound, column: 0)
         #expect(bounds.lower == -inf)
         #expect(bounds.upper == inf)
         bounds = try Self.implied(nanBound, column: 1)
         #expect(bounds.lower == -inf)
-        #expect(bounds.upper == 4)
-        // A stored zero and a NaN coefficient, 0 ≤ a·x + y ≤ 4 with 0 ≤ x, y ≤ 1: nothing for x.
-        for coefficient in [0.0, Double.nan] {
+        #expect(Self.near(bounds.upper, 4.000000200017767, within: 1e-14))
+        // A coefficient that is 0, NaN or infinite, 0 ≤ a·x + y ≤ 4 with 0 ≤ x, y ≤ 1: no bound
+        // for x (from an infinite one the quotient would be ±5e-324).
+        for coefficient in [0.0, Double.nan, inf, -inf] {
             let useless = Self.oneRow([coefficient, 1], rl: 0, ru: 4, xl: [0, 0], xu: [1, 1])
             bounds = try Self.implied(useless, column: 0)
             #expect(bounds.lower == -inf)
@@ -276,7 +424,8 @@ struct PropagationTests {
 
     /// The review's finding on `impliedBounds`: a residual activity rounded to nearest moves
     /// the bound inward by up to half an ulp of the residual over abs(a), and that cuts off
-    /// points which satisfy the row. The residual has to be rounded outward.
+    /// points which satisfy the row. The residual has to be rounded outward. (The allowance
+    /// now widens these bounds by far more; what is asserted first is the point each keeps.)
     @Test func anImpliedBoundKeepsEveryFeasiblePointOfALargeRow() throws {
         let inf = Double.infinity
 
@@ -284,25 +433,25 @@ struct PropagationTests {
         // The doubles near 1e15 are 0.125 apart, and the right-hand side is one of them.
         // Without x the row is at least 1e15 + 0.0749999, which is not a double; the nearest
         // one is 1e15 + 0.125, and from it x ≤ (0.125 − 0.125)/0.05 = 0. But x = 1 satisfies
-        // the row at z = 0.0749999: 0.05 + 1e15 + 0.0749999 = 1e15 + 0.1249999. The exact
-        // bound is (0.125 − 0.0749999)/0.05 = 1.000002. Rounded down the residual is 1e15
-        // and the bound is 0.125/0.05 = 2.5: weaker than the exact one and never inside it.
+        // the row at z = 0.0749999: 0.05 + 1e15 + 0.0749999 = 1e15 + 0.1249999. Rounded down
+        // the residual is 1e15, and the bound is never inside the exact one, 1.000002. The
+        // allowance adds about (3r + γ₃)·1e15 = 6662 to the numerator: x ≤ 133245.0000006.
         let large = Self.oneRow(
             [0.05, 1, 1], rl: -inf, ru: 1e15 + 0.125, xl: [0, 1e15, 0.0749999], xu: [1, 1e15, 1])
         var bounds = try Self.implied(large, column: 0)
         #expect(bounds.upper >= 1)
-        #expect(bounds.upper == 2.5)
+        #expect(Self.near(bounds.upper, 133245.00000059183, within: 1e-8))
         #expect(bounds.lower == -inf)
 
         // The mirror image for a lower bound, every sign turned:
         // 0.05x + y + z ≥ −(1e15 + 0.125), y fixed at −1e15, z in [−1, −0.0749999], x in
-        // [−1, 0]. Without x the row is at most −1e15 − 0.0749999; rounded up that is −1e15
-        // and x ≥ −0.125/0.05 = −2.5, where the nearest double gives x ≥ 0 and cuts off x = −1.
+        // [−1, 0]. Without x the row is at most −1e15 − 0.0749999; rounded up that is −1e15,
+        // where the nearest double gives x ≥ 0 and cuts off x = −1.
         let mirrored = Self.oneRow(
             [0.05, 1, 1], rl: -(1e15 + 0.125), ru: inf, xl: [-1, -1e15, -1], xu: [0, -1e15, -0.0749999])
         bounds = try Self.implied(mirrored, column: 0)
         #expect(bounds.lower <= -1)
-        #expect(bounds.lower == -2.5)
+        #expect(Self.near(bounds.lower, -133245.00000059183, within: 1e-8))
         #expect(bounds.upper == inf)
 
         // 0.01x + y + z ≤ 1000000000.0200001, y fixed at 1e9, z in [1.0003580322223992e-07, 1],
@@ -311,14 +460,14 @@ struct PropagationTests {
         // Without x the row is at least 1e9 + 1.0003580322223992e-07, whose nearest double is
         // 1e9 + 2⁻²³: from it x ≤ 167772·2⁻²³/0.01 = 1.9999980926513672, and rounding that
         // down to an integer cuts off x = 2, which satisfies the row at the smallest z with
-        // 1e-10 to spare. The exact bound is 2.00000001. Rounded down the residual is 1e9 and
-        // the bound is 0.020000100135803223/0.01 = 2.0000100135803223.
+        // 1e-10 to spare. The exact bound is 2.00000001. With the residual rounded down and
+        // the allowance (6.7e-3 of it from 3r·1e9): x ≤ 2.6662468910335715.
         let integer = Self.oneRow(
             [0.01, 1, 1], rl: -inf, ru: 1000000000.0200001, xl: [0, 1e9, 1.0003580322223992e-07],
             xu: [10, 1e9, 1], integerColumns: [0])
         bounds = try Self.implied(integer, column: 0)
         #expect(bounds.upper >= 2)
-        #expect(bounds.upper == 2.0000100135803223)
+        #expect(Self.near(bounds.upper, 2.6662468910335715, within: 1e-12))
         #expect(bounds.lower == -inf)
 
         // What the sums themselves have lost must not land inside either (the review of
@@ -327,10 +476,9 @@ struct PropagationTests {
         // [0, 10]. The contributions of y and w cancel exactly, so without x the row is
         // exactly z₀, and x = 1 satisfies it with nothing to spare (z₀ + 2⁻³⁸ is a double).
         // The double-double sum comes out one double above z₀ with a low part of 0, so the
-        // low part gives no warning: from it x ≤ 1 − 2⁻¹⁹ = 0.9999980926513672, and rounding
-        // that down to an integer cuts off x = 1. The sum's error allowance, about one ulp of
-        // z₀, takes the residual back to z₀ and rounding down takes it one double further:
-        // x ≤ (2⁻³⁸ + 2⁻⁵⁷)/2⁻³⁸ = 1 + 2⁻¹⁹.
+        // low part gives no warning; the sum's error allowance takes the residual back below
+        // z₀. The row's allowance is far larger: 3r·2·c·1644299513976797 = 1.3e4, over
+        // 2⁻³⁸: x ≤ 3651415864191205 (the absolute term moves E′ one ulp, the bound by 0.5).
         let c = 0.6063151133477824
         let fixed = 1644299513976797.0
         let z0 = -0.05942802945410417
@@ -341,7 +489,7 @@ struct PropagationTests {
         #expect(z0.ulp == 0x1p-57)
         bounds = try Self.implied(lossy, column: 0)
         #expect(bounds.upper >= 1)
-        #expect(bounds.upper == 1 + 0x1p-19)
+        #expect(Self.near(bounds.upper, 3651415864191205.0, within: 1))
         #expect(bounds.lower == -inf)
     }
 
@@ -398,8 +546,8 @@ struct PropagationTests {
         // an improvement of exactly 1 is refused, one of 1.5 is taken.
         #expect(propagator.accepted(new: 9, old: 10, range: 1000, integer: false, lowerSide: false) == nil)
         #expect(propagator.accepted(new: 8.5, old: 10, range: 1000, integer: false, lowerSide: false) == 8.5)
-        // A range below 1 counts as 1, and so does a negative one (bounds that have crossed
-        // already): the threshold stays 1e-3. 0.0005 is refused, 0.005 is taken.
+        // A range below 1 counts as 1, and so does a negative one (bounds that have passed each
+        // other already): the threshold stays 1e-3. 0.0005 is refused, 0.005 is taken.
         for range in [0.01, -2.0] {
             #expect(propagator.accepted(new: 0.0005, old: 0, range: range, integer: false, lowerSide: true) == nil)
             #expect(
@@ -437,9 +585,9 @@ struct PropagationTests {
         #expect(propagator.accepted(new: 0, old: 0, range: 0, integer: false, lowerSide: true) == nil)
         #expect(propagator.accepted(new: 7.3, old: 7, range: 0, integer: true, lowerSide: false) == nil)
         #expect(propagator.accepted(new: -1, old: 0, range: 0, integer: false, lowerSide: true) == nil)
-        // A negative range, bounds that have crossed already: there is no other bound left to
-        // reach, the rule is off and only the thresholds decide (integer: 2 at an old bound
-        // of 2e6, so a step of 2 is refused though it is far more than the range).
+        // A negative range, bounds that have passed each other already: there is no other
+        // bound left to reach, the rule is off and only the thresholds decide (integer: 2 at an
+        // old bound of 2e6, so a step of 2 is refused though it is far more than the range).
         #expect(propagator.accepted(new: 1_999_998.2, old: 2e6, range: -3, integer: true, lowerSide: false) == nil)
 
         // A continuous column in [0, ∞): the range is infinite, the threshold is
@@ -504,17 +652,24 @@ struct PropagationTests {
         let unusable = LinearPropagator(Self.example(), tolerances: broken)
         #expect(unusable.accepted(new: 2.4, old: 10, range: 10, integer: true, lowerSide: false) == nil)
         #expect(unusable.accepted(new: 2.4, old: 10, range: 10, integer: false, lowerSide: false) == 2.4)
-        // A negative tolerance would round past the bound (floor(3 − 0.5) = 2 cuts off 3), and
-        // an infinite one has no meaning: no integer bound is taken with either.
-        for tolerance in [-0.5, -1e-9, inf, -inf] {
+        // A negative tolerance would round past the bound (floor(3 − 0.5) = 2 cuts off 3), one
+        // of 0.5 or more can round past the next integer outward (floor(2.4 + 1.5) = 3 loosens
+        // the bound 2.4 of a column in [0, 10]), and an infinite one has no meaning: no integer
+        // bound is taken with any of them. 0.49 still rounds: floor(2.4 + 0.49) = 2.
+        for tolerance in [-0.5, -1e-9, inf, -inf, 0.5, 1.5] {
             var wrong = Tolerances()
             wrong.integrality = tolerance
             let refusing = LinearPropagator(Self.example(), tolerances: wrong)
             #expect(refusing.accepted(new: 3, old: 10, range: 10, integer: true, lowerSide: false) == nil)
             #expect(refusing.accepted(new: 3, old: 0, range: 10, integer: true, lowerSide: true) == nil)
             #expect(refusing.accepted(new: 3, old: inf, range: inf, integer: true, lowerSide: false) == nil)
+            #expect(refusing.accepted(new: 2.4, old: 10, range: 10, integer: true, lowerSide: false) == nil)
             #expect(refusing.accepted(new: 3, old: 10, range: 10, integer: false, lowerSide: false) == 3)
         }
+        var almostHalf = Tolerances()
+        almostHalf.integrality = 0.49
+        let stillRounding = LinearPropagator(Self.example(), tolerances: almostHalf)
+        #expect(stillRounding.accepted(new: 2.4, old: 10, range: 10, integer: true, lowerSide: false) == 2)
     }
 
     /// The queue's own operations, on a copy of a new propagator's queue of three rows: a row
@@ -563,8 +718,8 @@ struct PropagationTests {
 
     /// A propagator over `lp` whose queue has been emptied, so that what `tighten` queues can
     /// be seen.
-    private static func drained(_ lp: CompiledLP) -> LinearPropagator {
-        var propagator = LinearPropagator(lp)
+    private static func drained(_ lp: CompiledLP, tolerances: Tolerances = .default) -> LinearPropagator {
+        var propagator = LinearPropagator(lp, tolerances: tolerances)
         for row in 0..<lp.m {
             #expect(propagator.nextRow() == row)
         }
@@ -577,10 +732,10 @@ struct PropagationTests {
     /// working bounds.
     ///
     /// The two are equal bit for bit only for data that sums exactly, which is what the tests
-    /// that use this are made of (small integers and binary fractions). `update` takes a
-    /// contribution out and puts one in where `init` adds them column by column, so for data
-    /// that rounds the two orders give double-double sums that differ in their last digits
-    /// while both are right. A test over such data compares within a tolerance instead.
+    /// that use this are made of (small integers, binary fractions, and bounds whose sums the
+    /// double-double holds exactly). `update` takes a contribution out and puts one in where
+    /// `init` adds them column by column, so for data that rounds the two orders give
+    /// double-double sums that differ in their last digits while both are right.
     private static func activityIsCurrent(_ propagator: LinearPropagator) -> Bool {
         propagator.activity == RowActivity(lp: propagator.lp, lower: propagator.lower, upper: propagator.upper)
     }
@@ -592,10 +747,12 @@ struct PropagationTests {
         //   row 0: 2x + 3y     ≤ 6
         //   row 1:  x      + z ≤ 20
         //   row 2:           z ≤ 15
-        // Row 0, entry x: without x the row is at least 3·0, so x ≤ 6/2 = 3. Entry y: without
-        // y it is at least 2·0, so y ≤ 6/3 = 2. No lower side, so nothing from below. Row 1
-        // holds x and is queued; row 2 holds neither; row 0 itself is not queued: 3 and 2 are
-        // the implied values themselves, nothing was rounded.
+        // Row 0, entry x: without x the row is at least 3·0, so x ≤ (6 + E′)(1 + 2r + γ₂)/2 =
+        // 3.00000005, E′ = (1 + 3r + γ₂)·τ·u + (3r + γ₂)·0 = τ (y is an integer column, u = 1):
+        // rounded down, 3. Entry y: y ≤ (6 + τ)(1 + 2r + γ₂)/3, rounded down, 2. No lower side,
+        // so nothing from below. Row 1 holds x and is queued; row 2 holds neither; row 0 is
+        // queued for itself, behind row 1: 3 and 2 lie strictly inside their implied values,
+        // which carry the allowance (the first rule left it off the queue).
         // Work: the 2 entries of row 0, the 2 entries of column x (rows 0 and 1) and the 1
         // entry of column y, each column once because its bounds changed: 5.
         let lp = CompiledLP(
@@ -609,24 +766,24 @@ struct PropagationTests {
         propagator.tighten(row: 0)
         #expect(propagator.lower == [0, 0, 0])
         #expect(propagator.upper == [3, 2, 10])
-        #expect(propagator.queue.rows == [1])
+        #expect(propagator.queue.rows == [1, 0])
         #expect(propagator.work == 5)
         #expect(Self.activityIsCurrent(propagator))
         // min 0, max 2·3 + 3·2 = 12 in row 0; max 3 + 10 = 13 in row 1.
         #expect(propagator.activity.maxActivity(0) == 12)
         #expect(propagator.activity.maxActivity(1) == 13)
-        // Again: nothing more to find, nothing queued, and only the row's length counted:
-        // 5 + 2 = 7. No column changed, so no column is counted.
+        // Again: nothing more to find, nothing new queued (both rows keep their places), and
+        // only the row's length counted: 5 + 2 = 7. No column changed, so no column is counted.
         propagator.tighten(row: 0)
         #expect(propagator.upper == [3, 2, 10])
-        #expect(propagator.queue.rows == [1])
+        #expect(propagator.queue.rows == [1, 0])
         #expect(propagator.work == 7)
         // Rows that change nothing queue nothing and count their own lengths, 2 and 1:
         // x + z ≤ 20 gives x ≤ 20 and z ≤ 20, z ≤ 15 gives nothing below 10.
         propagator.tighten(row: 1)
         propagator.tighten(row: 2)
         #expect(propagator.upper == [3, 2, 10])
-        #expect(propagator.queue.rows == [1])
+        #expect(propagator.queue.rows == [1, 0])
         #expect(propagator.work == 7 + 2 + 1)
 
         // With every row still queued the neighbour keeps its place: nothing is queued twice.
@@ -637,12 +794,12 @@ struct PropagationTests {
 
         // A later entry sees what an earlier one changed. 3u + 2v = 10 over integers in
         // [0, 10], and a second row holding v.
-        //   entry u: u ≤ floor(10/3) = 3; from below (10 − 2·10)/3 < 0, nothing.
-        //   entry v: v ≤ 10/2 = 5; v ≥ ceil((10 − 3·3)/2) = ceil(0.5) = 1, with u ≤ 3 as just
-        //            set (with the old u ≤ 10 it would be (10 − 30)/2 < 0, nothing).
+        //   entry u: u ≤ floor(10/3 + …) = 3; from below (10 − 2·10)/3 < 0, nothing.
+        //   entry v: v ≤ 10/2 + … rounds to 5; v ≥ ceil((10 − 3·3)/2 − …) = ceil(0.4999…) = 1,
+        //            with u ≤ 3 as just set (with the old u ≤ 10 it would be (10 − 30)/2 < 0).
         // Row 1 is queued for v. Then row 0 is queued for itself, behind it: 3 was rounded
-        // down from 10/3 and 1 was rounded up from 0.5. Work: 2 for the row, 1 for column u
-        // and 2 for column v (rows 0 and 1), counted once though both its sides moved: 5.
+        // down from 10/3 and 1 was rounded up from about 0.5. Work: 2 for the row, 1 for column
+        // u and 2 for column v (rows 0 and 1), counted once though both its sides moved: 5.
         // A second call finds more, because the bounds were rounded: u ≤ floor((10 − 2·1)/3)
         // = 2, then v ≥ ceil((10 − 3·2)/2) = 2: again 2 + 1 + 2, which makes 10. A third
         // finds nothing and counts the row alone, 12: u in [0, 2], v in [2, 5] (the integer
@@ -672,9 +829,12 @@ struct PropagationTests {
         #expect(Self.activityIsCurrent(chained))
 
         // Continuous columns, a negative coefficient, a row of one entry and an empty row.
-        //   row 0: x − y ≤ 2 with x in [0, 10], y in [0, 3]: x ≤ 2 + 3 = 5 (an improvement of 5
-        //          on a range of 10); y ≥ 0 − 2 is no better than 0.
-        //   row 1: 2 ≤ 4w ≤ 10 with w in [0, 10]: 0.5 ≤ w ≤ 2.5.
+        //   row 0: x − y ≤ 2 with x in [0, 10], y in [0, 3]: x ≤ 2 + 3 plus the allowance,
+        //          E′ = (1 + 3r + γ₂)·τ·(1 + 1) + (3r + γ₂)·abs(−1·3), widened:
+        //          5.000000200042194 (an improvement of 5 on a range of 10); y ≥ 0 − 2 − … is
+        //          no better than 0.
+        //   row 1: 2 ≤ 4w ≤ 10 with w in [0, 10]: (2 − E′)/4 ≤ w ≤ (10 + E′)/4, E′ = τ·u,
+        //          widened: 0.4999999749977793 ≤ w ≤ 2.500000025011104.
         //   row 2: no entries.
         //   row 3: x + w ≤ 100, to be queued by both.
         // Work: row 2 nothing; row 1 its 1 entry and the 2 of column w (rows 1 and 3), once
@@ -690,35 +850,39 @@ struct PropagationTests {
         #expect(several.work == 0)
         #expect(several.queue.isEmpty)
         several.tighten(row: 1)
-        #expect(several.lower == [0, 0, 0.5])
-        #expect(several.upper == [10, 3, 2.5])
+        #expect(several.lower[0] == 0 && several.lower[1] == 0)
+        #expect(Self.near(several.lower[2], 0.4999999749977793, within: 1e-15))
+        #expect(several.upper[0] == 10 && several.upper[1] == 3)
+        #expect(Self.near(several.upper[2], 2.500000025011104, within: 1e-15))
         #expect(several.queue.rows == [3])
         #expect(several.work == 3)
         several.tighten(row: 0)
-        #expect(several.lower == [0, 0, 0.5])
-        #expect(several.upper == [5, 3, 2.5])
+        #expect(Self.near(several.upper[0], 5.000000200042194, within: 1e-14))
+        #expect(several.upper[1] == 3 && several.lower[0] == 0 && several.lower[1] == 0)
         #expect(several.queue.rows == [3])
         #expect(several.work == 7)
-        #expect(Self.activityIsCurrent(several))
 
-        // A bound that crosses by more than rounding is set all the same: x ≥ 7 on x in [0, 5]
-        // leaves lower 7 above upper 5, and the activity measures exactly that.
+        // A bound that passes the other bound is set as it is: x ≥ 7 on x in [0, 5] gives
+        // x ≥ (7 − τ)(1 − 2r − γ₁) = 6.99999989996891, above the upper bound 5 (crossed: the
+        // gap is far more than 2τ), and the activity measures exactly that.
         let crossing = CompiledLP(
             a: SparseCSC.fromTriplets(rows: 1, cols: 1, [(row: 0, col: 0, value: 1)]), c: [0], xl: [0],
             xu: [5], rl: [7], ru: [inf])
         var crossed = Self.drained(crossing)
         crossed.tighten(row: 0)
-        #expect(crossed.lower == [7])
+        #expect(Self.near(crossed.lower[0], 6.99999989996891, within: 1e-14))
         #expect(crossed.upper == [5])
         #expect(Self.activityIsCurrent(crossed))
-        #expect(crossed.activity.minActivity(0) == 7 && crossed.activity.maxActivity(0) == 5)
+        #expect(crossed.activity.minActivity(0) == crossed.lower[0] && crossed.activity.maxActivity(0) == 5)
 
         // A column that the row holds twice, x + x ≤ 6 with x in [0, 10] (the summed row would
-        // give x ≤ 3). Each entry sees the other one at its lower bound 0: x ≤ 6, valid and
-        // weaker. Both entries are the column's, so no other row is queued, and the activity
-        // has both moved: max 6 + 6. The row is queued for itself: a changed column that it
-        // holds twice has moved what its other entry is measured against. Work: the row's 2
-        // entries and the column's 2, for the first entry's change; the second changes nothing.
+        // give x ≤ 3). Each entry sees the other one at its lower bound 0, in the residual and
+        // in the allowance: x ≤ (6 + 2τ(1 + 3r + γ₂))(1 + 2r + γ₂) = 6.0000002000266495, valid
+        // and weaker. Both entries are the column's, so no other row is queued, and the
+        // activity has both moved: max 2·6.0000002000266495. The row is queued for itself: a
+        // changed column that it holds twice has moved what its other entry is measured
+        // against. Work: the row's 2 entries and the column's 2, for the first entry's
+        // change; the second changes nothing (its bound is the same, no improvement).
         let twice = CompiledLP(
             a: SparseCSC(rows: 1, cols: 1, colStart: [0, 2], rowIndex: [0, 0], values: [1, 1]), c: [0],
             xl: [0], xu: [10], rl: [-inf], ru: [6])
@@ -726,15 +890,15 @@ struct PropagationTests {
         #expect(doubled.activity.maxActivity(0) == 20)
         doubled.tighten(row: 0)
         #expect(doubled.lower == [0])
-        #expect(doubled.upper == [6])
+        #expect(Self.near(doubled.upper[0], 6.0000002000266495, within: 1e-14))
         #expect(doubled.queue.rows == [0])
         #expect(doubled.work == 4)
-        #expect(doubled.activity.maxActivity(0) == 12)
-        #expect(Self.activityIsCurrent(doubled))
+        #expect(doubled.activity.maxActivity(0) == 2 * doubled.upper[0])
         // Taken off and tightened again, it changes nothing and is not queued again.
         #expect(doubled.nextRow() == 0)
+        let settled = doubled.upper
         doubled.tighten(row: 0)
-        #expect(doubled.upper == [6])
+        #expect(doubled.upper == settled)
         #expect(doubled.queue.isEmpty)
         #expect(doubled.work == 6)
     }
@@ -755,283 +919,316 @@ struct PropagationTests {
             integerColumns: integerColumns)
     }
 
-    @Test func aBoundThatCrossesByRoundingFixesTheColumn() {
+    /// Whether a column with these bounds is crossed by the rule of PRP-01.5 (§8.2), written
+    /// again here: for a continuous column `lower − ρ(lower) > upper + ρ(upper)` in doubles in
+    /// that order, with the room ρ(b) = τ + r·abs(b) taken as 0 when it is below 0 (a NaN
+    /// kept); for an integer one `lower > upper`; for either a bound infinite the wrong way.
+    private static func crossedByTheRule(_ lower: Double, _ upper: Double, integer: Bool, tau: Double = tau) -> Bool {
+        if lower == .infinity || upper == -.infinity { return true }
+        if integer { return lower > upper }
+        let below = tau + roundoff * Swift.abs(lower)
+        let above = tau + roundoff * Swift.abs(upper)
+        return lower - (below < 0 ? 0 : below) > upper + (above < 0 ? 0 : above)
+    }
+
+    /// Renamed from `aBoundThatCrossesByRoundingFixesTheColumn` (PRP-01.4 amended): no bound is
+    /// clamped and no column is fixed for a crossing any more. A bound carries the allowance of
+    /// its row and is set as it is; `propagate` judges the column by the rule of PRP-01.5.
+    @Test func anImpliedBoundCarriesTheAllowanceOfItsRow() {
         let inf = Double.infinity
         #expect(Tolerances.default.primalFeasibility == 1e-7)
 
         // x + y = 0.3 with x fixed at 0.1 and y at 0.2, and a second row over both to show
-        // what is queued. In doubles 0.1 + 0.2 is 0.30000000000000004, not 0.3: the row
-        // holds within 5.6e-17 and its implied bounds cross by rounding.
-        //   entry x: without x the row is exactly 0.2, and 0.3 − 0.2 is exactly the double
-        //            0.09999999999999998: x ≤ that, 1.4e-17 below the lower bound 0.1. It
-        //            reaches past the other bound, so `accepted` takes it; the crossing is
-        //            far below 1e-7·max(1, 0.1), so it is set to the lower bound 0.1, where
-        //            the upper bound was already: no change. From below the same value is
-        //            no better than 0.1.
-        //   entry y: 0.3 − 0.1 is exactly 0.19999999999999998, 2.8e-17 below 0.2: the same.
-        // Nothing changes, nothing is queued, and only the row's 2 entries are counted.
+        // what is queued. In doubles 0.1 + 0.2 is 0.30000000000000004; the incumbent rule
+        // admits the point. Entry x: without x the row is exactly 0.2, E′ = (1 + 3r + γ₂)·τ·
+        // (1 + 1) + (3r + γ₂)·0.2, and 0.09999979999822345 ≤ x ≤ 0.10000020000177652: no
+        // better than the fixed 0.1 on either side (the first rule implied the double
+        // 0.09999999999999998 and clamped it back to 0.1). Entry y alike. Nothing changes,
+        // nothing is queued, and only the row's 2 entries are counted.
         let sum = Self.problem([[1, 1], [1, 1]], rl: [0.3, -inf], ru: [0.3, 100], xl: [0.1, 0.2], xu: [0.1, 0.2])
-        #expect(0.3 - 0.2 == 0.09999999999999998 && 0.3 - 0.1 == 0.19999999999999998)
+        #expect(Self.admits([0.1, 0.2], on: sum))
         var fixed = Self.drained(sum)
-        #expect(fixed.impliedBounds(row: 0, entry: sum.aT.range(ofColumn: 0).lowerBound).upper == 0.09999999999999998)
+        let forX = fixed.impliedBounds(row: 0, entry: sum.aT.range(ofColumn: 0).lowerBound)
+        #expect(Self.near(forX.lower, 0.09999979999822345, within: 1e-15))
+        #expect(Self.near(forX.upper, 0.10000020000177652, within: 1e-15))
         fixed.tighten(row: 0)
         #expect(fixed.lower == [0.1, 0.2])
         #expect(fixed.upper == [0.1, 0.2])
         #expect(fixed.queue.isEmpty)
         #expect(fixed.work == 2)
 
-        // x ≤ −1e-12 with x continuous in [0, 1], and a second row holding x. The implied
-        // upper bound −1e-12 passes the lower bound 0 by 1e-12, which is no more than
-        // 1e-7·max(1, 0): x is fixed at 0. That is a change: row 1 is queued, and the work is
-        // the row's 1 entry and the column's 2.
+        // x ≤ −1e-12 with x continuous in [0, 1], and a second row holding x. With the row's
+        // allowance τ·u = 1e-7 the upper bound is 1e-7 − 1e-12 (and the widening):
+        // 9.999900000111036e-08. Not crossed (the column keeps room), not fixed (the first
+        // rule fixed it at 0). Row 1 is queued; the row's 1 entry and the column's 2.
         let barely = Self.problem([[1], [1]], rl: [-inf, -inf], ru: [-1e-12, 100], xl: [0], xu: [1])
         var pinned = Self.drained(barely)
         pinned.tighten(row: 0)
         #expect(pinned.lower == [0])
-        #expect(pinned.upper == [0])
+        #expect(Self.near(pinned.upper[0], 1e-7 - 1e-12, within: 1e-15))
+        #expect(pinned.upper[0] > 0)
+        #expect(!Self.crossedByTheRule(pinned.lower[0], pinned.upper[0], integer: false))
         #expect(pinned.queue.rows == [1])
         #expect(pinned.work == 3)
         #expect(Self.activityIsCurrent(pinned))
-        // Again: the implied −1e-12 improves on 0 and passes it, is set to the other bound 0,
-        // and that is where the upper bound is. No change.
+        #expect(Self.admits([0], on: barely))
+        // Again: the same bound, no improvement, no change.
         #expect(pinned.nextRow() == 1)
+        let first = pinned.upper
         pinned.tighten(row: 0)
-        #expect(pinned.lower == [0] && pinned.upper == [0])
+        #expect(pinned.upper == first)
         #expect(pinned.queue.isEmpty)
         #expect(pinned.work == 4)
+        var barelyPropagated = LinearPropagator(barely)
+        #expect(barelyPropagated.propagate(workLimit: .max) == .consistent)
 
-        // With x ≤ −1e-3 the crossing is 1e-3: more than 1e-7 in the column's units, and in
-        // the row's (the coefficient is 1). It is set as it is, and the column is empty.
+        // With x ≤ −1e-3 the bound is −1e-3 + 1e-7 (to 1e-12): −0.0009998999999955584, below
+        // the lower bound 0 by far more than the rule's 2τ, and the column is crossed. A new
+        // propagator says so at the row's own test, before it tightens anything.
         let clearly = Self.problem([[1], [1]], rl: [-inf, -inf], ru: [-1e-3, 100], xl: [0], xu: [1])
         var emptied = Self.drained(clearly)
         emptied.tighten(row: 0)
         #expect(emptied.lower == [0])
-        #expect(emptied.upper == [-1e-3])
+        #expect(Self.near(emptied.upper[0], -1e-3 + 1e-7, within: 1e-12))
+        #expect(Self.crossedByTheRule(emptied.lower[0], emptied.upper[0], integer: false))
         #expect(emptied.queue.rows == [1])
+        #expect(emptied.work == 3)
         #expect(Self.activityIsCurrent(emptied))
+        var clearlyPropagated = LinearPropagator(clearly)
+        #expect(clearlyPropagated.propagate(workLimit: .max) == .infeasible(row: 0))
+        #expect(clearlyPropagated.work == 0)
 
-        // The mirror image on the lower side: x ≥ 1 + 1e-12 on x in [0, 1] fixes x at 1, and
-        // x ≥ 1.001 empties the column.
+        // The mirror image on the lower side: x ≥ 1 + 1e-12 on x in [0, 1] gives
+        // x ≥ 0.9999998999965587, not crossed; x ≥ 1.001 gives x ≥ 1.000999899995554, crossed.
         let barelyAbove = Self.problem([[1]], rl: [1 + 1e-12], ru: [inf], xl: [0], xu: [1])
         var pinnedAbove = Self.drained(barelyAbove)
         pinnedAbove.tighten(row: 0)
-        #expect(pinnedAbove.lower == [1] && pinnedAbove.upper == [1])
+        #expect(Self.near(pinnedAbove.lower[0], 0.9999998999965587, within: 1e-15))
+        #expect(pinnedAbove.upper == [1])
+        #expect(!Self.crossedByTheRule(pinnedAbove.lower[0], pinnedAbove.upper[0], integer: false))
         let clearlyAbove = Self.problem([[1]], rl: [1.001], ru: [inf], xl: [0], xu: [1])
         var emptiedAbove = Self.drained(clearlyAbove)
         emptiedAbove.tighten(row: 0)
-        #expect(emptiedAbove.lower == [1.001] && emptiedAbove.upper == [1])
+        #expect(Self.near(emptiedAbove.lower[0], 1.000999899995554, within: 1e-15))
+        #expect(emptiedAbove.upper == [1])
+        #expect(Self.crossedByTheRule(emptiedAbove.lower[0], emptiedAbove.upper[0], integer: false))
 
-        // The other bound is the one that stands at that moment. 5 ≤ x ≤ 5 − 1e-12 (a row
-        // whose own sides cross by 1e-12) with x in [0, 10]. The lower side is offered first:
-        // x ≥ 5, an improvement of 5 on a range of 10, taken; it does not pass the upper
-        // bound 10. Then x ≤ 4.999999999999, which reaches past the lower bound as it now is,
-        // by 1e-12: set to 5. Against the lower bound the entry started with, 0, it would
-        // not be a crossing at all and the column would be left empty at [5, 4.999999999999].
-        // One change of the column: its 2 entries are counted once, with the row's 1.
+        // A row whose own sides cross by 1e-12, 5 ≤ x ≤ 5 − 1e-12 with x in [0, 10]. The lower
+        // side gives 4.999999899977793 (an improvement of 5 on a range of 10, taken), the upper
+        // side 5.000000100021207 (taken); x keeps the room the rule gives it. One change of
+        // the column: its 2 entries once, with the row's 1.
         let narrow = Self.problem([[1], [1]], rl: [5, -inf], ru: [5 - 1e-12, 100], xl: [0], xu: [10])
         #expect(narrow.ru[0] == 4.999999999999)
         var both = Self.drained(narrow)
         both.tighten(row: 0)
-        #expect(both.lower == [5])
-        #expect(both.upper == [5])
+        #expect(Self.near(both.lower[0], 4.999999899977793, within: 1e-14))
+        #expect(Self.near(both.upper[0], 5.000000100021207, within: 1e-14))
         #expect(both.queue.rows == [1])
         #expect(both.work == 3)
         #expect(Self.activityIsCurrent(both))
 
-        // A small coefficient: the column's units are not the row's.
-        // 2⁻¹⁷·x + y = 1000000.3000022889 with x fixed at 0.3 and y at 1000000.3. The
-        // right-hand side is the double nearest to 2⁻¹⁷·0.3 + 1000000.3; the doubles there
-        // are 1.2e-10 apart and it lies 2.3e-11 above the exact sum, so the row holds within
-        // 2.3e-11. The sums of this row are exact (2⁻¹⁷·0.3 is a double), so without x the
-        // row is exactly 1000000.3, and x ≥ (1000000.3000022889 − 1000000.3)/2⁻¹⁷ =
-        // 0.3000030517578125: a crossing of 3.1e-6 in the units of x, more than
-        // 1e-7·max(1, 0.3), but only 2⁻¹⁷·3.1e-6 = 2.3e-11 in the units of the row, far below
-        // 1e-7. It is set to the upper bound 0.3, where the lower bound was: no change. From
-        // above, x ≤ the same value, no better than 0.3. Entry y: without y the row is
-        // exactly 2⁻¹⁷·0.3, and y is bound to [1000000.3, one double above it]: nothing to
-        // take. Nothing changes, nothing is queued, and the work is the row's 2 entries.
+        // A small coefficient. 2⁻¹⁷·x + y = 1000000.3000022889 and 1e-5·x + y =
+        // 1000000.3000030001 with x fixed at 0.3 and y at 1000000.3: the allowance
+        // (3r + γ₂)·1e6 = 6.7e-6 over a coefficient of 7.6e-6 or 1e-5 leaves x free to about
+        // ±0.9: nothing changes, nothing is queued, the row's 2 entries are counted.
         let scaled = Self.problem(
             [[0x1p-17, 1], [1, 1]], rl: [1000000.3000022889, -inf], ru: [1000000.3000022889, 1e9],
             xl: [0.3, 1000000.3], xu: [0.3, 1000000.3])
         var small = Self.drained(scaled)
         let impliedForX = small.impliedBounds(row: 0, entry: scaled.aT.range(ofColumn: 0).lowerBound)
-        #expect(impliedForX.lower == 0.3000030517578125)
-        #expect(impliedForX.lower - 0.3 > 1e-7 && 0x1p-17 * (impliedForX.lower - 0.3) < 1e-7)
+        #expect(Self.near(impliedForX.lower, -0.5994110107448498, within: 1e-9))
+        #expect(Self.near(impliedForX.upper, 1.1994171142631398, within: 1e-9))
         small.tighten(row: 0)
         #expect(small.lower == [0.3, 1000000.3])
         #expect(small.upper == [0.3, 1000000.3])
         #expect(small.queue.isEmpty)
         #expect(small.work == 2)
-        // The specification's example, 1e-5·x + y = 1000000.3000030001 with the same fixed
-        // columns (the right-hand side is the double nearest to 1e-5·0.3 + 1000000.3). In
-        // exact arithmetic it implies x ≥ 0.300002284348011, a crossing of 2.3e-6 in the
-        // units of x and of 2.3e-11 in the row's. Here the sums are not exact: 1e-5·0.3 has
-        // a remainder that the sum with 1000000.3 cannot hold, the residual is taken one
-        // double outward, 1.2e-10, and that is 1.2e-5 in the units of x. The bounds found,
-        // 0.2999906… ≤ x ≤ 0.3000139…, do not cross at all. Nothing changes either way.
         let decimal = Self.problem(
             [[1e-5, 1], [1, 1]], rl: [1000000.3000030001, -inf], ru: [1000000.3000030001, 1e9],
             xl: [0.3, 1000000.3], xu: [0.3, 1000000.3])
         var lossy = Self.drained(decimal)
         let outward = lossy.impliedBounds(row: 0, entry: decimal.aT.range(ofColumn: 0).lowerBound)
-        #expect(outward.lower > 0.29999 && outward.lower < 0.3)
-        #expect(outward.upper > 0.3 && outward.upper < 0.30002)
+        #expect(Self.near(outward.lower, -0.3862078301625716, within: 1e-9))
+        #expect(Self.near(outward.upper, 0.9862123988612586, within: 1e-9))
         lossy.tighten(row: 0)
         #expect(lossy.lower == [0.3, 1000000.3])
         #expect(lossy.upper == [0.3, 1000000.3])
         #expect(lossy.queue.isEmpty)
         #expect(lossy.work == 2)
-        // With a coefficient of 1 the same crossing counts in full: x + y = 1000000.6000023
-        // (0.3 + 1000000.3 + 2.3e-6) with the same fixed columns gives x ≥ 0.3000023, and the
-        // column is left empty for the propagation to report.
+        // With a coefficient of 1: x + y = 1000000.6000023 (0.3 + 1000000.3 + 2.3e-6) with the
+        // same fixed columns. The rule admits the point (its slack τ + r·1000000.6 = 2.32e-6
+        // covers the 2.3e-6), so nothing may change. (The first rule left the column empty
+        // at x ≥ 0.3000023; that test is rewritten here.)
         let unscaled = Self.problem(
             [[1, 1]], rl: [1000000.6000023], ru: [1000000.6000023], xl: [0.3, 1000000.3], xu: [0.3, 1000000.3])
+        #expect(Self.admits([0.3, 1000000.3], on: unscaled))
         var large = Self.drained(unscaled)
         large.tighten(row: 0)
-        #expect(large.lower[0] > 0.3000022 && large.lower[0] < 0.3000024)
-        #expect(large.upper[0] == 0.3)
+        #expect(large.lower == [0.3, 1000000.3])
+        #expect(large.upper == [0.3, 1000000.3])
+        #expect(large.queue.isEmpty)
+        #expect(large.work == 2)
 
-        // The clamp never passes the bound it replaces: a column that is crossed already
-        // keeps its bound when a new one passes the other bound by rounding.
-        //
-        // Lower 1e9 and upper 1e9 − 1 with the row x ≤ 1e9 − 2. Those bounds pass each other
-        // by 1, no more than 1e-7·1e9 = 100, so the initializer (PRP-01.6) makes the column
-        // fixed at 1e9: it does not start crossed. The implied upper bound 1e9 − 2 passes the
-        // lower bound by 2, no more than 100, and is set to it, which is where the upper
-        // bound is: no change, nothing queued, the row's 1 entry counted.
+        // A column that is crossed already: a bound that is tighter is set, and none is
+        // loosened. (The first rule clamped these to the other bound or kept them.)
+        //   continuous, given [1e9, 1e9 − 1] (no clamp: it starts crossed, the rule's 2τ +
+        //   r·2e9 = 0.0044 is far below 1), row x ≤ 1e9 − 2: x ≤ 999999998.0044415.
         let crossedAlready = Self.problem([[1], [1]], rl: [-inf, -inf], ru: [1e9 - 2, 1e12], xl: [1e9], xu: [1e9 - 1])
         var kept = Self.drained(crossedAlready)
-        #expect(kept.lower == [1e9] && kept.upper == [1e9])
+        #expect(kept.lower == [1e9] && kept.upper == [1e9 - 1])
         kept.tighten(row: 0)
         #expect(kept.lower == [1e9])
-        #expect(kept.upper == [1e9])
-        #expect(kept.queue.isEmpty)
-        #expect(kept.work == 1)
-        // The mirror image: lower 1e9 + 1 above upper 1e9 starts fixed at 1e9 + 1, and
-        // x ≥ 1e9 + 2 changes nothing.
+        #expect(Self.near(kept.upper[0], 999999998.0044415, within: 1e-6))
+        #expect(kept.queue.rows == [1])
+        #expect(kept.work == 3)
+        //   the mirror, given [1e9 + 1, 1e9], row x ≥ 1e9 + 2: x ≥ 1000000001.9955585.
         let crossedBelow = Self.problem([[1], [1]], rl: [1e9 + 2, -inf], ru: [inf, 1e12], xl: [1e9 + 1], xu: [1e9])
         var keptBelow = Self.drained(crossedBelow)
         keptBelow.tighten(row: 0)
-        #expect(keptBelow.lower == [1e9 + 1])
-        #expect(keptBelow.upper == [1e9 + 1])
-        #expect(keptBelow.queue.isEmpty)
-        // A column that does start crossed: lower 2³⁰ and upper 2³⁰ − 256 pass each other by
-        // 256, more than 1e-7·2³⁰ = 107.4, and are kept. The row 2⁻⁴⁰·x ≤ 2⁻⁴⁰·(2³⁰ − 512)
-        // implies x ≤ 2³⁰ − 512 exactly (powers of two), an improvement of 256 on the old
-        // upper bound (more than 1e-3·max(1, range), the range being negative), so it is
-        // taken. It passes the lower bound by 512: more than 107.4 in the column's units, but
-        // 2⁻⁴⁰·512 = 4.7e-10 in the row's, no more than 1e-7. A crossing by rounding, so it
-        // would be set to the lower bound 2³⁰, above the upper bound it replaces. It stays at
-        // 2³⁰ − 256: no change, nothing queued, the row's 1 entry counted.
+        #expect(Self.near(keptBelow.lower[0], 1000000001.9955585, within: 1e-6))
+        #expect(keptBelow.upper == [1e9])
+        #expect(keptBelow.queue.rows == [1])
+        //   continuous in [2³⁰ + 256, 2³⁰] with x ≤ 2³⁰ − 512, and with the same row scaled by
+        //   2⁻⁴⁰: x ≤ 2³⁰ − 512 + 0.004769 (the widening (2r + γ₁)·2³⁰), the lower bound kept.
         let big = 0x1p30
         let slight = 0x1p-40
-        let crossedWide = Self.problem(
-            [[slight], [1]], rl: [-inf, -inf], ru: [slight * (big - 512), 1e12], xl: [big], xu: [big - 256])
-        var keptWide = Self.drained(crossedWide)
-        #expect(keptWide.lower == [big] && keptWide.upper == [big - 256])
-        keptWide.tighten(row: 0)
-        #expect(keptWide.lower == [big])
-        #expect(keptWide.upper == [big - 256])
-        #expect(keptWide.queue.isEmpty)
-        #expect(keptWide.work == 1)
-        // The mirror image: lower 2³⁰ + 256 above upper 2³⁰, and 2⁻⁴⁰·x ≥ 2⁻⁴⁰·(2³⁰ + 768).
+        for coefficient in [1, slight] {
+            let wide = Self.problem(
+                [[coefficient], [1]], rl: [-inf, -inf], ru: [coefficient * (big - 512), 1e12], xl: [big + 256],
+                xu: [big])
+            var keptWide = Self.drained(wide)
+            #expect(keptWide.lower == [big + 256] && keptWide.upper == [big])
+            keptWide.tighten(row: 0)
+            #expect(keptWide.lower == [big + 256])
+            #expect(Self.near(keptWide.upper[0], 1073741312.004769, within: 1e-6))
+            #expect(keptWide.queue.rows == [1])
+            #expect(keptWide.work == 3)
+        }
+        //   the mirror, [2³⁰ + 256, 2³⁰] with 2⁻⁴⁰·x ≥ 2⁻⁴⁰·(2³⁰ + 768): x ≥ 1073742591.9952307.
         let crossedWideBelow = Self.problem(
             [[slight], [1]], rl: [slight * (big + 768), -inf], ru: [inf, 1e12], xl: [big + 256], xu: [big])
         var keptWideBelow = Self.drained(crossedWideBelow)
         keptWideBelow.tighten(row: 0)
-        #expect(keptWideBelow.lower == [big + 256])
+        #expect(Self.near(keptWideBelow.lower[0], 1073742591.9952307, within: 1e-6))
         #expect(keptWideBelow.upper == [big])
-        #expect(keptWideBelow.queue.isEmpty)
-        #expect(keptWideBelow.work == 1)
-        // An integer column that starts crossed, [5, 3] (the initializer leaves integer
-        // bounds that cross as they are), and 2⁻⁴⁰·x ≤ 2⁻³⁹: x ≤ 2 improves on 3 by a unit and
-        // passes the lower bound 5 by 3, which is 2.7e-12 in the row's units. Judged before
-        // rounding it is a crossing by rounding, and the upper bound stays 3, not 5.
-        var keptWhole = Self.drained(
-            Self.problem(
-                [[slight], [1]], rl: [-inf, -inf], ru: [2 * slight, 1e12], xl: [5], xu: [3], integerColumns: [0]))
-        keptWhole.tighten(row: 0)
-        #expect(keptWhole.lower == [5])
-        #expect(keptWhole.upper == [3])
-        #expect(keptWhole.queue.isEmpty)
-        #expect(keptWhole.work == 1)
+        #expect(keptWideBelow.queue.rows == [1])
+        #expect(keptWideBelow.work == 3)
+        //   an integer column in [5, 3] (the initializer leaves crossed integer bounds as they
+        //   are) with x ≤ 2, or 2⁻⁴⁰·x ≤ 2⁻³⁹: [5, 2]. The row is queued for itself too: 2 lies
+        //   strictly inside the implied 2 plus the allowance.
+        for coefficient in [1, slight] {
+            var keptWhole = Self.drained(
+                Self.problem(
+                    [[coefficient], [1]], rl: [-inf, -inf], ru: [2 * coefficient, 1e12], xl: [5], xu: [3],
+                    integerColumns: [0]))
+            #expect(keptWhole.lower == [5] && keptWhole.upper == [3])
+            keptWhole.tighten(row: 0)
+            #expect(keptWhole.lower == [5])
+            #expect(keptWhole.upper == [2])
+            #expect(keptWhole.queue.rows == [1, 0])
+            #expect(keptWhole.work == 3)
+        }
 
-        // An integer column whose rounded bound crosses is judged as it was before rounding,
-        // by the same two measures as a continuous one (the cases below), and the column's
-        // measure grows with the bound. x integer fixed at 2e7 and x ≤ 2e7 − 1: the bound
-        // passes the lower bound by one unit, which is no more than 1e-7·2e7 = 2 in the
-        // column's units, so `tighten` leaves the column fixed: no change, the row's 1
-        // entry counted. It is `propagate` that says the row fails: it tests the row before
-        // it tightens it, and the activity 2e7 is above 2e7 − 1 + 1e-7.
+        // An integer x fixed at 2e7 with x ≤ 2e7 − 1: the implied bound is 19999999.00008893,
+        // floor(· + 1e-6) = 2e7 − 1, an improvement of 1 that reaches past the lower bound:
+        // [2e7, 2e7 − 1] (the first rule clamped it to [2e7, 2e7]). The row is queued for
+        // itself. `propagate` says the row fails before it tightens it: the activity 2e7 is
+        // above 2e7 − 1 + E.
         let whole = Self.problem([[1]], rl: [-inf], ru: [2e7 - 1], xl: [2e7], xu: [2e7], integerColumns: [0])
         var wholeKept = Self.drained(whole)
         wholeKept.tighten(row: 0)
         #expect(wholeKept.lower == [2e7])
-        #expect(wholeKept.upper == [2e7])
-        #expect(wholeKept.work == 1)
+        #expect(wholeKept.upper == [2e7 - 1])
+        #expect(wholeKept.queue.rows == [0])
+        #expect(wholeKept.work == 2)
         var wholeReported = LinearPropagator(whole)
         #expect(wholeReported.propagate(workLimit: .max) == .infeasible(row: 0))
         #expect(wholeReported.work == 0)
-        // Below 1e7 one unit is more than either measure: x integer fixed at 100 and x ≤ 99
-        // leaves [100, 99].
+        // x fixed at 100 with x ≤ 99 leaves [100, 99].
         var hundred = Self.drained(
             Self.problem([[1]], rl: [-inf], ru: [99], xl: [100], xu: [100], integerColumns: [0]))
         hundred.tighten(row: 0)
         #expect(hundred.lower == [100])
         #expect(hundred.upper == [99])
+        #expect(hundred.queue.rows == [0])
+        #expect(hundred.work == 2)
 
-        // A rounded bound of an integer column that crosses is judged as it was before it
-        // was rounded. 0.01·x ≤ 0.029999985 with x an integer in [3, 10], and a second row
-        // holding x: the row implies x ≤ 2.9999985, which rounds to floor(2.9999995) = 2 and
-        // would leave [3, 2]. Before rounding it passes the lower bound 3 by 1.5e-6: more
-        // than 1e-7·max(1, 3) in the units of x, but 0.01·1.5e-6 = 1.5e-8 in the units of the
-        // row, less than 1e-7 (x = 3 misses the row by that much, which the row's own test
-        // allows). So x is fixed at 3. Work: the row's 1 entry and the column's 2. Fixed at
-        // its other bound, the column was not rounded inside what the row implies, and the
-        // row is not queued for itself.
+        // 0.01·x ≤ 0.029999985 with x an integer in [3, 10], and a second row holding x. x = 3
+        // misses the row by 1.5e-8 and the row's allowance is τ·0.01 = 1e-9: the incumbent rule
+        // does not admit it. The implied bound is 2.9999986000133245, floor(· + 1e-6) = 2:
+        // [3, 2] (the first rule fixed x at 3). Row 1 is queued, then the row itself.
         let nearly = Self.problem(
             [[0.01], [1]], rl: [-inf, -inf], ru: [0.029999985, 100], xl: [3], xu: [10], integerColumns: [0])
+        #expect(!Self.admits([3], on: nearly))
         var roundedAway = Self.drained(nearly)
         let impliedUpper = roundedAway.impliedBounds(row: 0, entry: nearly.aT.range(ofColumn: 0).lowerBound).upper
-        #expect(impliedUpper > 2.99999849 && impliedUpper < 2.99999851)
+        #expect(Self.near(impliedUpper, 2.9999986000133245, within: 1e-12))
         roundedAway.tighten(row: 0)
         #expect(roundedAway.lower == [3])
-        #expect(roundedAway.upper == [3])
-        #expect(roundedAway.queue.rows == [1])
+        #expect(roundedAway.upper == [2])
+        #expect(roundedAway.queue.rows == [1, 0])
         #expect(roundedAway.work == 3)
         #expect(Self.activityIsCurrent(roundedAway))
-        // A continuous x is fixed at 3 by the same row, by the same measure.
+        // A continuous x in [3, 10] gets the implied bound as it is, and is crossed by the rule
+        // (3 − (τ + 3r) is above 2.9999986 + τ + r·3).
         var continuousTwin = Self.drained(
             Self.problem([[0.01], [1]], rl: [-inf, -inf], ru: [0.029999985, 100], xl: [3], xu: [10]))
         continuousTwin.tighten(row: 0)
-        #expect(continuousTwin.lower == [3] && continuousTwin.upper == [3])
-        // Fixed already, nothing changes: the clamp lands on the bound that is there.
+        #expect(continuousTwin.lower == [3])
+        #expect(Self.near(continuousTwin.upper[0], 2.9999986000133245, within: 1e-12))
+        #expect(Self.crossedByTheRule(continuousTwin.lower[0], continuousTwin.upper[0], integer: false))
+        // Fixed already, the same row leaves [3, 2]: nothing is clamped back.
         var fixedAlready = Self.drained(
             Self.problem([[0.01]], rl: [-inf], ru: [0.029999985], xl: [3], xu: [3], integerColumns: [0]))
         fixedAlready.tighten(row: 0)
-        #expect(fixedAlready.lower == [3] && fixedAlready.upper == [3])
-        #expect(fixedAlready.work == 1)
-        // 0.01·x ≤ 0.025 implies x ≤ 2.5, which passes 3 by 0.5 (0.005 in the row's units):
-        // beyond both measures, and the rounded bound 2 is set. The bounds are left [3, 2].
+        #expect(fixedAlready.lower == [3] && fixedAlready.upper == [2])
+        #expect(fixedAlready.queue.rows == [0])
+        #expect(fixedAlready.work == 2)
+        // 0.01·x ≤ 0.0299999995: x = 3 is admitted, the implied bound is 3.0000000500133246
+        // and rounds to 3: [3, 3].
+        let admitted = Self.problem(
+            [[0.01], [1]], rl: [-inf, -inf], ru: [0.0299999995, 100], xl: [3], xu: [10], integerColumns: [0])
+        #expect(Self.admits([3], on: admitted))
+        var keptAt3 = Self.drained(admitted)
+        #expect(
+            Self.near(
+                keptAt3.impliedBounds(row: 0, entry: admitted.aT.range(ofColumn: 0).lowerBound).upper,
+                3.0000000500133246, within: 1e-12))
+        keptAt3.tighten(row: 0)
+        #expect(keptAt3.lower == [3] && keptAt3.upper == [3])
+        #expect(keptAt3.queue.rows == [1, 0])
+        #expect(keptAt3.work == 3)
+        // 0.01·x ≤ 0.025 implies x ≤ 2.5000001000111043: [3, 2].
         var clearlyBelow = Self.drained(
-            Self.problem([[0.01]], rl: [-inf], ru: [0.025], xl: [3], xu: [10], integerColumns: [0]))
+            Self.problem([[0.01], [1]], rl: [-inf, -inf], ru: [0.025, 100], xl: [3], xu: [10], integerColumns: [0]))
         clearlyBelow.tighten(row: 0)
         #expect(clearlyBelow.lower == [3])
         #expect(clearlyBelow.upper == [2])
-        // The mirror image on the lower side: 0.01·x ≥ 0.070000015 with x an integer in
-        // [0, 7] implies x ≥ 7.0000015, which rounds up to 8; before rounding it passes 7 by
-        // 1.5e-8 in the row's units: fixed at 7. With 0.01·x ≥ 0.075 the bounds are [8, 7].
-        var roundedUp = Self.drained(
-            Self.problem([[0.01]], rl: [0.070000015], ru: [inf], xl: [0], xu: [7], integerColumns: [0]))
-        roundedUp.tighten(row: 0)
-        #expect(roundedUp.lower == [7] && roundedUp.upper == [7])
-        var clearlyAbove7 = Self.drained(
-            Self.problem([[0.01]], rl: [0.075], ru: [inf], xl: [0], xu: [7], integerColumns: [0]))
-        clearlyAbove7.tighten(row: 0)
-        #expect(clearlyAbove7.lower == [8] && clearlyAbove7.upper == [7])
+        #expect(clearlyBelow.queue.rows == [1, 0])
+        // The mirror image on the lower side: 0.01·x ≥ 0.070000015 and 0.01·x ≥ 0.075 with x
+        // an integer in [0, 7] give [8, 7].
+        for side in [0.070000015, 0.075] {
+            var roundedUp = Self.drained(
+                Self.problem([[0.01]], rl: [side], ru: [inf], xl: [0], xu: [7], integerColumns: [0]))
+            roundedUp.tighten(row: 0)
+            #expect(roundedUp.lower == [8] && roundedUp.upper == [7])
+            #expect(roundedUp.queue.rows == [0])
+            #expect(roundedUp.work == 2)
+        }
+        // An integer x in [3, 10] with the row x ≤ 2.9999999: with its allowance the bound is
+        // 3.000000000013325, 3 to within rounding, and rounds to 3: x stays at 3. 3 lies
+        // strictly inside the implied value, so the row is queued for itself.
+        let at3 = Self.problem([[1]], rl: [-inf], ru: [2.9999999], xl: [3], xu: [10], integerColumns: [0])
+        #expect(Self.admits([3], on: at3))
+        var stays = Self.drained(at3)
+        stays.tighten(row: 0)
+        #expect(stays.lower == [3] && stays.upper == [3])
+        #expect(stays.queue.rows == [0])
+        #expect(stays.work == 2)
 
         // An integer bound of zero is +0, never −0 (ceil(0 − 1e-6) is −0 in doubles): given,
-        // x in [0, 5], and implied, x ≥ 0 on x in [−5, 5].
+        // x in [0, 5], and implied, x ≥ 0 on x in [−5, 5] (implied −1.0000000000111034e-07,
+        // ceil(· − 1e-6) = −0).
         let givenZero = LinearPropagator(
             Self.problem([[1]], rl: [-inf], ru: [10], xl: [0], xu: [5], integerColumns: [0]))
         #expect(givenZero.lower == [0] && givenZero.lower[0].sign == .plus)
@@ -1046,69 +1243,268 @@ struct PropagationTests {
         #expect(upperZero.upper == [0] && upperZero.upper[0].sign == .plus)
 
         // A column that the row holds twice and changes through both entries is counted
-        // twice. 0.5 ≤ x − x ≤ 1 with x in [0, 10], stored as the two entries +1 and −1.
-        //   entry +1: without it the row is −x, in [−10, 0]: x ≥ 0.5 − 0 = 0.5, taken
-        //             (x ≤ 1 + 10 is no better than 10). The column's 2 entries.
-        //   entry −1: without it the row is x, in [0.5, 10]: −x ≥ 0.5 − 10, so x ≤ 9.5, taken
-        //             (−x ≤ 1 − 0.5 gives x ≥ −0.5, no better). The column's 2 entries again.
-        // With the row's own 2 entries that is 6. The row is queued for itself.
+        // twice. 0.5 ≤ x − x ≤ 1 with x in [0, 10], stored as the two entries +1 and −1:
+        // entry +1 gives x ≥ 0.49999979999777927, entry −1 (against x as just set) gives
+        // x ≤ 9.500000200108813. With the row's own 2 entries that is 6. The row is queued for
+        // itself.
         let cancelling = CompiledLP(
             a: SparseCSC(rows: 1, cols: 1, colStart: [0, 2], rowIndex: [0, 0], values: [1, -1]), c: [0],
             xl: [0], xu: [10], rl: [0.5], ru: [1])
         var twice = Self.drained(cancelling)
         twice.tighten(row: 0)
-        #expect(twice.lower == [0.5])
-        #expect(twice.upper == [9.5])
+        #expect(Self.near(twice.lower[0], 0.49999979999777927, within: 1e-15))
+        #expect(Self.near(twice.upper[0], 9.500000200108813, within: 1e-14))
         #expect(twice.work == 6)
         #expect(twice.queue.rows == [0])
-        // x + x ≤ 6 with x in [0, 10] changes the column through its first entry only (x ≤ 6
-        // from each): 2 + 2, and the row is queued once.
+        // x + x ≤ 6 with x in [0, 10] changes the column through its first entry only: 2 + 2,
+        // and the row is queued once.
         let summed = CompiledLP(
             a: SparseCSC(rows: 1, cols: 1, colStart: [0, 2], rowIndex: [0, 0], values: [1, 1]), c: [0],
             xl: [0], xu: [10], rl: [-inf], ru: [6])
         var once = Self.drained(summed)
         once.tighten(row: 0)
-        #expect(once.upper == [6])
+        #expect(Self.near(once.upper[0], 6.0000002000266495, within: 1e-14))
         #expect(once.work == 4)
         #expect(once.queue.rows == [0])
         #expect(once.queue.count == 1)
+
+        // 1·x + 5·x ≤ 5.9999993, stored as two entries of one continuous x in [1, 10]. The
+        // rule admits x = 0.9999999 (6·0.9999999 = 5.9999994 is within τ + r·6 of the side,
+        // and 0.9999999 within τ + r of the lower bound). Each entry's E′ keeps the other
+        // entry. Entry 1 sees 5·x at the lower bound 1, in L′ and in E′ = (1 + 3r + γ₂)·τ·
+        // (1 + 5) + (3r + γ₂)·5: x ≤ 0.9999999000377514, past the lower bound 1, taken.
+        // Entry 5 sees 1·x at 1 and implies about 0.9999999000000003, better by 3.7e-11: not
+        // more than the threshold 1e-3, and the range is negative, so it is refused. The
+        // bounds end at [1, 0.9999999000377514], and the point lies within τ + r·abs(bound)
+        // of both. Work: the row's 2 entries and the column's 2; the row is queued for itself.
+        let fiveTimes = CompiledLP(
+            a: SparseCSC(rows: 1, cols: 1, colStart: [0, 2], rowIndex: [0, 0], values: [1, 5]), c: [0],
+            xl: [1], xu: [10], rl: [-inf], ru: [5.9999993])
+        #expect(Self.admits([0.9999999], on: fiveTimes))
+        var shared = Self.drained(fiveTimes)
+        shared.tighten(row: 0)
+        #expect(shared.lower == [1])
+        #expect(Self.near(shared.upper[0], 0.9999999000377514, within: 1e-15))
+        let point = 0.9999999
+        #expect(point >= shared.lower[0] - (Self.tau + Self.roundoff * Swift.abs(shared.lower[0])))
+        #expect(point <= shared.upper[0] + (Self.tau + Self.roundoff * Swift.abs(shared.upper[0])))
+        #expect(!Self.crossedByTheRule(shared.lower[0], shared.upper[0], integer: false))
+        #expect(shared.queue.rows == [0])
+        #expect(shared.work == 4)
+        var sharedPropagated = LinearPropagator(fiveTimes)
+        #expect(sharedPropagated.propagate(workLimit: .max) == .consistent)
+        #expect(sharedPropagated.lower == [1])
+        #expect(Self.near(sharedPropagated.upper[0], 0.9999999000377514, within: 1e-15))
+        #expect(sharedPropagated.work == 6)
+
+        // A negative feasibility tolerance, τ = −0.5. E's τ part is (1 − 3r − γ_i)·τ·S, never
+        // below τ·S (the factor 1 + 3r + γ_i would make the negative τ more negative still),
+        // and S = u_i: at τ < 0 a continuous column has no room in E.
+        //   x ≤ 1 with x continuous in [0, 10]: the rule admits x in [0.5, 0.5000000000011102]
+        //   (the column asks x ≥ 0 + 0.5, the row x ≤ 1 − 0.5 + r·x). E′ = (1 − 3r − γ₁)·(−0.5)
+        //   + 4·2⁻¹⁰⁷⁴ = −0.499999999996669, and the widening gives x ≤ 0.5000000000055518
+        //   (with the factor 1 + 3r + γ₁, 0.49999999999888967, which excludes x = 0.5).
+        var negative = Tolerances()
+        negative.primalFeasibility = -0.5
+        let single = Self.oneRow([1], rl: -inf, ru: 1, xl: [0], xu: [10])
+        #expect(Self.admits([0.5000000000011102], on: single, feasibility: -0.5))
+        #expect(!Self.admits([Double(0.5000000000011102).nextUp], on: single, feasibility: -0.5))
+        let negativeBound = LinearPropagator(single, tolerances: negative).impliedBounds(row: 0, entry: 0).upper
+        #expect(negativeBound >= 0.5000000000011102)
+        #expect(Self.near(negativeBound, 0.5000000000055518, within: 1e-15))
+        //   One `tighten` of x + y ≤ 2.5 with x and y continuous in [0, 10]: the point
+        //   (1.5000000000044411, 0.5) is admitted, with the largest x (and its mirror). Each
+        //   entry's E′ gives the other column no room, its lower bound 0 one that `tighten`
+        //   could have set, and the bound is 2.5 − 0.5 widened: 2.0000000000122142 for both
+        //   (with τ·abs(a_ij) for the other column, 1.5000000000133245; with the factor
+        //   1 + 3r + γ₂ as well, 1.5000000000000002). Each column changes: 2 + 1 + 1.
+        let pairRow = Self.oneRow([1, 1], rl: -inf, ru: 2.5, xl: [0, 0], xu: [10, 10])
+        #expect(Self.admits([1.5000000000044411, 0.5], on: pairRow, feasibility: -0.5))
+        #expect(!Self.admits([Double(1.5000000000044411).nextUp, 0.5], on: pairRow, feasibility: -0.5))
+        var negativePair = Self.drained(pairRow, tolerances: negative)
+        negativePair.tighten(row: 0)
+        #expect(negativePair.lower == [0, 0])
+        #expect(negativePair.upper.allSatisfy { $0 >= 1.5000000000044411 })
+        #expect(negativePair.upper.allSatisfy { Self.near($0, 2.0000000000122142, within: 1e-15) })
+        #expect(negativePair.queue.isEmpty)
+        #expect(negativePair.work == 4)
+
+        // An infinite coefficient offers no bound: ∞·x0 + x1 ≤ 1 with x0 in [0, 5] and x1 in
+        // [0, 1], x0 an integer or continuous, and the same with −∞. The rule admits (1, 0) and
+        // (5, 1) (the row's slack is ∞) and rejects (0, 0) (∞·0 = NaN). The quotient from the
+        // entry would be 5e-324, giving x0 the bounds [0, 0] or [0, 5e-324]; now x0 keeps 5,
+        // and x1 gets nothing either (its E′ is +∞, the other entry's term counted). Nothing
+        // changes: the row's 2 entries.
+        for coefficient in [inf, -inf] {
+            for integerColumns in [[Int32(0)], []] {
+                let infinite = Self.oneRow(
+                    [coefficient, 1], rl: -inf, ru: 1, xl: [0, 0], xu: [5, 1], integerColumns: integerColumns)
+                #expect(Self.admits([5, 1], on: infinite))
+                #expect(!Self.admits([0, 0], on: infinite))
+                var untouched = Self.drained(infinite)
+                untouched.tighten(row: 0)
+                #expect(untouched.lower == [0, 0], "\(coefficient) \(integerColumns)")
+                #expect(untouched.upper == [5, 1], "\(coefficient) \(integerColumns)")
+                #expect(untouched.queue.isEmpty)
+                #expect(untouched.work == 2)
+            }
+        }
+    }
+
+    /// The allowance has a term for the rule's own sums in doubles, γ_i (§8.2, H-A of the
+    /// review of the first fix): rows long enough for the rule's rounding to matter; an
+    /// absolute term (n_i + 3)·2⁻¹⁰⁷⁴ for the rule's products that underflow; and at τ = 0 a τ
+    /// part of 0 whatever S′, where the double S′ overflows (D-U).
+    @Test func theAllowanceCoversTheRulesOwnSums() {
+        let inf = Double.infinity
+
+        // x0 + 0.0625·(x1 + … + x24000) ≤ 2⁴⁹ − 1250, x0 an integer in [0, 2⁵⁰] (the first
+        // column), x1 … x24000 integers in [1, 2]. The rule sums the point (2⁴⁹, 1, …, 1) in
+        // doubles from x0 on: each + 0.0625 is a tie at 2⁴⁹ and rounds back, the activity is
+        // 2⁴⁹, and 2⁴⁹ is within r·2⁴⁹ = 1250.9 of the side: admitted. Without x0 the row is
+        // at least 1500, and E′ = τ + (3r + γ)·1500 = 1.14e-7: the numerator is N = 2⁴⁹ − 2750.
+        // Widened by 2r·abs(N) = 2.5e3 alone it gives 2⁴⁹ − 250, which cuts the point off;
+        // with γ = 24004·2⁻⁵³ the widening is 4.0e3 and keeps it: x0 ≤ 562949953422562.4,
+        // rounded to 2⁴⁹ + 1250.
+        let m = 24000
+        let tall = Self.oneRow(
+            [1] + [Double](repeating: 0.0625, count: m), rl: -inf, ru: 0x1p49 - 1250,
+            xl: [0] + [Double](repeating: 1, count: m), xu: [0x1p50] + [Double](repeating: 2, count: m),
+            integerColumns: (0...Int32(m)).map { $0 })
+        #expect(Self.admits([0x1p49] + [Double](repeating: 1, count: m), on: tall))
+        var bounded = LinearPropagator(tall)
+        let firstEntry = tall.aT.range(ofColumn: 0).first { tall.aT.rowIndex[$0] == 0 }!
+        #expect(Self.near(bounded.rowAllowance(row: 0, atMinimum: true, without: firstEntry), 1.1398947624503507e-07, within: 1e-15))
+        #expect(Self.near(bounded.impliedBounds(row: 0, entry: firstEntry).upper, 562949953422562.4, within: 0.5))
+        #expect(bounded.propagate(workLimit: .max) == .consistent)
+        #expect(bounded.upper[0] >= 0x1p49)
+        #expect(bounded.upper[0] == 0x1p49 + 1250)
+        #expect(bounded.lower[0] == 0)
+        #expect(bounded.lower[1...].allSatisfy { $0 == 1 } && bounded.upper[1...].allSatisfy { $0 == 2 })
+        // The row twice (x0 queues it again: 2⁴⁹ + 1250 lies strictly inside the implied
+        // value) and the column x0 once: 24001 + 1 + 24001.
+        #expect(bounded.work == 48003)
+
+        // 2⁴⁰·x0 + 2⁻¹³·(x1 + … + x41000) ≤ 0x1.fffffffffb1e0p+39 = 2⁴⁰ − 2.44140625, every
+        // column an integer in [1, 2]. The point of ones is admitted: the rule's sum from 2⁴⁰
+        // on loses each 2⁻¹³ to a tie and comes to 2⁴⁰, within τ + r·(2⁴⁰ + 5.0049) of the
+        // side (r·2⁴⁰ = 2.44140625 exactly). The
+        // outward minimum is 2⁴⁰ + 5.0049 (the exact sum), above the side by 7.4: without γ,
+        // E = 7.3 and the row test reports the row; with γ = 41004·2⁻⁵³, E = 12.3 and it does
+        // not. x0 is held at 1, the rest keep [1, 2]; the row twice and the column once.
+        let n = 41000
+        let wide = Self.oneRow(
+            [0x1p40] + [Double](repeating: 0x1p-13, count: n), rl: -inf, ru: 0x1.fffffffffb1e0p+39,
+            xl: [Double](repeating: 1, count: n + 1), xu: [Double](repeating: 2, count: n + 1),
+            integerColumns: (0...Int32(n)).map { $0 })
+        #expect(wide.ru[0] == 0x1p40 - 2.44140625)
+        #expect(Self.admits([Double](repeating: 1, count: n + 1), on: wide))
+        var tested = LinearPropagator(wide)
+        #expect(Self.near(tested.rowAllowance(row: 0, atMinimum: true, without: nil), 12.329589943885038, within: 1e-6))
+        #expect(tested.propagate(workLimit: .max) == .consistent)
+        #expect(tested.lower.allSatisfy { $0 == 1 })
+        #expect(tested.upper[0] == 1 && tested.upper[1...].allSatisfy { $0 == 2 })
+        #expect(tested.work == 82003)
+
+        // At a feasibility tolerance of 0 the rule's products can fall below 2⁻¹⁰²² and round
+        // by up to 2⁻¹⁰⁷⁵, which no relative term covers; the absolute term does.
+        //   0.2·x ≤ 0 with x continuous in [0, ∞): the rule rounds 0.2·1e-323 to 0 and admits
+        //   x = 1e-323 (not 1.5e-323). E′ = 4·2⁻¹⁰⁷⁴, the widening and the quotient by 0.2,
+        //   each stepped up, give x ≤ 26·2⁻¹⁰⁷⁴ (without the absolute term x ≤ 0).
+        var zero = Tolerances()
+        zero.primalFeasibility = 0
+        let tiny = Double.leastNonzeroMagnitude
+        let fifth = Self.oneRow([0.2], rl: -inf, ru: 0, xl: [0], xu: [inf])
+        #expect(Self.admits([1e-323], on: fifth, feasibility: 0))
+        #expect(!Self.admits([1.5e-323], on: fifth, feasibility: 0))
+        var underflow = Self.drained(fifth, tolerances: zero)
+        underflow.tighten(row: 0)
+        #expect(underflow.upper[0] >= 1e-323)
+        #expect(underflow.upper[0] == 26 * tiny)
+        #expect(underflow.lower == [0])
+        #expect(underflow.work == 2)
+        //   d·x ≤ 0 with d = 2⁻¹⁰⁷⁴ and x in [0, 1]: d·0.5 rounds to 0 (a tie to even), so
+        //   x = 0.5 is admitted. The implied bound, 4·2⁻¹⁰⁷⁴/d widened, is above 1: the upper
+        //   bound stays 1, and nothing changes.
+        let subnormal = Self.oneRow([tiny], rl: -inf, ru: 0, xl: [0], xu: [1])
+        #expect(Self.admits([0.5], on: subnormal, feasibility: 0))
+        var untouched = Self.drained(subnormal, tolerances: zero)
+        untouched.tighten(row: 0)
+        #expect(untouched.upper[0] >= 0.5)
+        #expect(untouched.upper == [1])
+        #expect(untouched.work == 1)
+        //   0.5·x ≤ 0 with x in [0, 1]: 0.5·2⁻¹⁰⁷⁴ rounds to 0, so x = 5e-324 is admitted (not
+        //   1e-323); the upper bound is 11·2⁻¹⁰⁷⁴.
+        let halfRow = Self.oneRow([0.5], rl: -inf, ru: 0, xl: [0], xu: [1])
+        #expect(Self.admits([tiny], on: halfRow, feasibility: 0))
+        #expect(!Self.admits([2 * tiny], on: halfRow, feasibility: 0))
+        var halved = Self.drained(halfRow, tolerances: zero)
+        halved.tighten(row: 0)
+        #expect(halved.upper[0] >= tiny)
+        #expect(halved.upper[0] == 11 * tiny)
+
+        // At τ = 0 the τ part is 0 whatever S′ (D-U), in `tighten`'s running sums too.
+        //   1e308·x0 + 1e308·x1 ≤ 1 with x0 continuous in [0, ∞) and x1 continuous in
+        //   [0, 1e-300]: the running S = 1 + 2·10³⁰⁸ overflows, and less the entry's own 1e308
+        //   it stays +∞, where 0·∞ would make E′ NaN (x0 kept +∞ at a work of 2). With the τ part
+        //   0, E′ is 5·2⁻¹⁰⁷⁴ and x0 gets 1.000000000004442e-308, the value of `impliedBounds`;
+        //   the largest admitted x0 is 1.00000000000222e-308 (x1 = 0: 1e308·x0 within r·1e308·x0
+        //   of 1). x1's implied bound, about 1e-308, improves on 1e-300 by less than the
+        //   continuous threshold: it stays [0, 1e-300]. Work: the row's 2 and x0's 1.
+        let huge = Self.oneRow([1e308, 1e308], rl: -inf, ru: 1, xl: [0, 0], xu: [inf, 1e-300])
+        #expect((1 + 1e308 + 1e308) == inf && (1 + 1e308).isFinite)
+        #expect(Self.admits([1.00000000000222e-308, 0], on: huge, feasibility: 0))
+        #expect(!Self.admits([(1.00000000000222e-308).nextUp, 0], on: huge, feasibility: 0))
+        var overflowing = Self.drained(huge, tolerances: zero)
+        #expect(overflowing.impliedBounds(row: 0, entry: 0).upper == 1.000000000004442e-308)
+        overflowing.tighten(row: 0)
+        #expect(overflowing.upper[0] >= 1.00000000000222e-308)
+        #expect(overflowing.upper[0] == 1.000000000004442e-308)
+        #expect(overflowing.lower == [0, 0] && overflowing.upper[1] == 1e-300)
+        #expect(overflowing.work == 3)
     }
 
     @Test func aRefusedSideIsOfferedAgainAfterTheOtherMoves() {
         let inf = Double.infinity
 
-        // 0.05 ≤ x ≤ 1 with x continuous in [0, 100]. The lower side is offered first: 0.05
-        // improves by 0.05, not more than 1e-3·max(1, 100) = 0.1, refused. The upper side: 1
-        // improves by 99, taken, and the range is now 1. The lower side once more: 0.05 is
-        // more than 1e-3·max(1, 1) = 0.001, taken. One call gives [0.05, 1]; the column
-        // changed once, so the work is the row's 1 entry and the column's 2.
+        // 0.05 ≤ x ≤ 1 with x continuous in [0, 100]. The lower side is offered first:
+        // 0.0499999 improves by 0.05, not more than 1e-3·max(1, 100) = 0.1, refused. The upper
+        // side: 1.0000001 improves by 99, taken, and the range is now 1. The lower side once
+        // more: taken. One call gives [0.05 − 1e-7, 1 + 1e-7] to 1e-11:
+        // [0.04999989999977793, 1.0000001000044416]. The column changed once: the row's 1
+        // entry and the column's 2.
         let ranged = Self.problem([[1], [1]], rl: [0.05, -inf], ru: [1, 1000], xl: [0], xu: [100])
         var once = Self.drained(ranged)
         once.tighten(row: 0)
-        #expect(once.lower == [0.05])
-        #expect(once.upper == [1])
+        #expect(Self.near(once.lower[0], 0.05 - 1e-7, within: 1e-11))
+        #expect(Self.near(once.upper[0], 1 + 1e-7, within: 1e-11))
+        #expect(Self.near(once.lower[0], 0.04999989999977793, within: 1e-15))
+        #expect(Self.near(once.upper[0], 1.0000001000044416, within: 1e-15))
         #expect(once.queue.rows == [1])
         #expect(once.work == 3)
         #expect(Self.activityIsCurrent(once))
         // A second call has nothing left to do.
         #expect(once.nextRow() == 1)
+        let settled = (once.lower, once.upper)
         once.tighten(row: 0)
-        #expect(once.lower == [0.05] && once.upper == [1])
+        #expect(once.lower == settled.0 && once.upper == settled.1)
         #expect(once.queue.isEmpty)
         #expect(once.work == 4)
 
-        // x = 5000003 with x integer in [5000000, 5000010]. Lower side: 5000003 improves by
-        // 3, not more than 1e-6·5000000 = 5 and less than the range 10: refused. Upper side:
-        // 5000003 improves by 7, more than 1e-6·5000010 = 5.00001: taken, and the range is 3.
-        // The lower side once more: an improvement of 3 reaches the other bound: taken. The
-        // column is fixed by one call. Nothing was rounded, so the row is not queued again.
+        // x = 5000003 with x integer in [5000000, 5000010]. The implied bounds are
+        // 5000002.999977692 and 5000003.000022308. Lower side: rounded, 5000003 improves by 3,
+        // not more than 1e-6·5000000 = 5 and less than the range 10: refused. Upper side:
+        // 5000003 improves by 7, more than 5.00001: taken, and the range is 3. The lower side
+        // once more: it reaches the other bound, taken. The column is fixed by one call. Both
+        // integers lie strictly inside the implied values with the allowance, so the row is
+        // queued for itself (the first rule, without the allowance, did not queue it).
         let equation = Self.problem(
             [[1]], rl: [5_000_003], ru: [5_000_003], xl: [5_000_000], xu: [5_000_010], integerColumns: [0])
         var fixed = Self.drained(equation)
         fixed.tighten(row: 0)
         #expect(fixed.lower == [5_000_003])
         #expect(fixed.upper == [5_000_003])
-        #expect(fixed.queue.isEmpty)
+        #expect(fixed.queue.rows == [0])
         #expect(fixed.work == 2)
 
         // Only a side that the other one's move could help is offered again, and only with
@@ -1125,16 +1521,11 @@ struct PropagationTests {
 
         // 3u + 2v = 10 with u and v integers in [0, 5]; the integer points of the row are
         // (0, 5) and (2, 2).
-        //   call 1, entry u: without u the row is in [0, 10]: u ≤ 10/3, rounded down to 3
-        //                    (strictly inside 3.33: the row is to be queued again); u ≥ 0.
-        //           entry v: without v the row is in [0, 9]: v ≥ (10 − 9)/2 = 0.5, rounded
-        //                    up to 1 (strictly inside again); v ≤ 10/2 = 5, no change.
-        //   call 2, entry u: without u the row is in [2, 10]: u ≤ 8/3, rounded down to 2
-        //                    (strictly inside 2.67: queued again).
-        //           entry v: without v the row is in [0, 6]: v ≥ (10 − 6)/2 = 2, the implied
-        //                    value itself.
-        //   call 3, entry u: without u the row is in [4, 10]: u ≤ 6/3 = 2, no change.
-        //           entry v: v ≥ 2 and v ≤ 5, no change. Nothing rounded: not queued.
+        //   call 1: u ≤ 10/3 + …, rounded down to 3, and v ≥ 0.5 − …, rounded up to 1:
+        //           strictly inside, the row is queued again.
+        //   call 2: u ≤ 8/3 + …, rounded down to 2, and v ≥ 2 − …, rounded up to 2 (inside
+        //           the implied value with the allowance): queued again.
+        //   call 3: nothing changes, and the row is not queued.
         let equation = Self.problem([[3, 2]], rl: [10], ru: [10], xl: [0, 0], xu: [5, 5], integerColumns: [0, 1])
         var propagator = Self.drained(equation)
         propagator.tighten(row: 0)
@@ -1161,29 +1552,56 @@ struct PropagationTests {
         fresh.tighten(row: 0)
         #expect(fresh.queue.rows == [0])
 
-        // An integer bound that is the implied value itself does not queue the row:
-        // 2x + 3y ≤ 6 over integers in [0, 10] gives x ≤ 6/2 = 3 and y ≤ 6/3 = 2.
+        // 2x + 3y ≤ 6 over integers in [0, 10] gives x ≤ 3 and y ≤ 2, and both lie strictly
+        // inside their implied values with the allowance (3.0000000500133246 for x): the row
+        // is queued. (The first rule had no allowance: 3 was the implied value itself and the
+        // row was not queued; this assertion is rewritten.)
         let exact = Self.problem([[2, 3]], rl: [-inf], ru: [6], xl: [0, 0], xu: [10, 10], integerColumns: [0, 1])
         var unrounded = Self.drained(exact)
+        #expect(
+            Self.near(
+                unrounded.impliedBounds(row: 0, entry: exact.aT.range(ofColumn: 0).lowerBound).upper,
+                3.0000000500133246, within: 1e-12))
         unrounded.tighten(row: 0)
         #expect(unrounded.upper == [3, 2])
-        #expect(unrounded.queue.isEmpty)
-        // Nor does a bound rounded outward, to the integer it is within the tolerance of:
-        // x ≤ 2.9999999 is x ≤ 3, which is not inside the implied value.
-        let outward = Self.problem([[1]], rl: [-inf], ru: [2.9999999], xl: [0], xu: [10], integerColumns: [0])
-        var lenient = Self.drained(outward)
-        lenient.tighten(row: 0)
-        #expect(lenient.upper == [3])
-        #expect(lenient.queue.isEmpty)
+        #expect(unrounded.queue.rows == [0])
+        #expect(unrounded.work == 4)
+
+        // A bound rounded outward, to the integer it is within the tolerance of, does not
+        // queue the row; one rounded inward does. On an integer x in [0, 10]:
+        //   x ≤ 2.9999995: implied 2.999999600013324, floor(· + 1e-6) = 3, outside: not queued
+        //   x ≥ 3.0000005: implied 3.0000003999866753, ceil(· − 1e-6) = 3, outside: not queued
+        //   x ≥ 3.0000001: implied 2.999999999986675, ceil(· − 1e-6) = 3, inside: queued
+        //   x ≤ 2.9999999: implied 3.000000000013325, floor(· + 1e-6) = 3, inside: queued
+        // (The first rule queued none of the four; x ≤ 2.9999999 is rewritten. The second
+        // and the third are the lower side the review asked for.)
+        let cases: [(rl: Double, ru: Double, implied: Double, lowerSide: Bool, queued: Bool)] = [
+            (-inf, 2.9999995, 2.999999600013324, false, false),
+            (3.0000005, inf, 3.0000003999866753, true, false),
+            (3.0000001, inf, 2.999999999986675, true, true),
+            (-inf, 2.9999999, 3.000000000013325, false, true),
+        ]
+        for item in cases {
+            let lp = Self.problem([[1]], rl: [item.rl], ru: [item.ru], xl: [0], xu: [10], integerColumns: [0])
+            var one = Self.drained(lp)
+            let bounds = one.impliedBounds(row: 0, entry: 0)
+            #expect(Self.near(item.lowerSide ? bounds.lower : bounds.upper, item.implied, within: 1e-12))
+            one.tighten(row: 0)
+            #expect(item.lowerSide ? one.lower == [3] && one.upper == [10] : one.lower == [0] && one.upper == [3])
+            #expect(one.queue.rows == (item.queued ? [0] : []), "rl \(item.rl), ru \(item.ru)")
+            #expect(one.work == 2)
+        }
+
         // A continuous column is not rounded and never queues the row for itself:
-        // 3u + 2v = 10 over reals in [0, 5] gives u ≤ 10/3 and nothing else (v ≥ 0 from
-        // 10 − 3·(10/3) rounded outward is no better than 0).
+        // 3u + 2v = 10 over reals in [0, 5] gives u ≤ 3.3333334333481393 and nothing else.
         let real = Self.problem([[3, 2]], rl: [10], ru: [10], xl: [0, 0], xu: [5, 5])
         var continuous = Self.drained(real)
         continuous.tighten(row: 0)
-        #expect(continuous.upper[0] > 3.33 && continuous.upper[0] < 3.34)
+        #expect(Self.near(continuous.upper[0], 3.3333334333481393, within: 1e-14))
+        #expect(continuous.upper[1] == 5)
         #expect(continuous.lower == [0, 0])
         #expect(continuous.queue.isEmpty)
+        #expect(continuous.work == 3)
     }
 
     /// Whether tightening any row once more changes no bound and queues nothing: what
@@ -1192,7 +1610,9 @@ struct PropagationTests {
         var again = propagator
         for row in 0..<propagator.lp.m {
             again.tighten(row: row)
-            if again.lower != propagator.lower || again.upper != propagator.upper || !again.queue.isEmpty {
+            if !sameBits(again.lower, propagator.lower) || !sameBits(again.upper, propagator.upper)
+                || !again.queue.isEmpty
+            {
                 return false
             }
         }
@@ -1210,19 +1630,23 @@ struct PropagationTests {
         // Column a is in rows 0 and 2, column b in rows 0 and 1, column c in row 1.
         //   row 0: b ≤ 100, nothing.                                   work 2
         //   row 1: c ≤ 100, nothing.                                   work 4
-        //   row 2: a ≤ 5, taken; row 0 queued.                         work 4 + 1 + 2 = 7
-        //   row 0: b ≤ 5 (0 ≤ a − b with a ≤ 5), taken; row 1 queued.  work 7 + 2 + 2 = 11
-        //   row 1: c ≤ 5, taken; c is in no other row.                 work 11 + 2 + 1 = 14
+        //   row 2: a ≤ 5 + τ…, taken; row 0 queued.                    work 4 + 1 + 2 = 7
+        //   row 0: b ≤ a + 2τ…, taken; row 1 queued.                   work 7 + 2 + 2 = 11
+        //   row 1: c ≤ b + 2τ…, taken; c is in no other row.           work 11 + 2 + 1 = 14
+        // Each bound carries the allowance of its row on top of the one before:
+        // 5.000000100022207, 5.000000300077725, 5.000000500133243.
         let chain = Self.problem(
             [[1, -1, 0], [0, 1, -1], [1, 0, 0]], rl: [0, 0, -inf], ru: [inf, inf, 5], xl: [0, 0, 0],
             xu: [100, 100, 100])
+        let ends = [5.000000100022207, 5.000000300077725, 5.000000500133243]
         var propagator = LinearPropagator(chain)
         #expect(propagator.propagate(workLimit: .max) == .consistent)
         #expect(propagator.lower == [0, 0, 0])
-        #expect(propagator.upper == [5, 5, 5])
+        for j in 0..<3 {
+            #expect(Self.near(propagator.upper[j], ends[j], within: 1e-14))
+        }
         #expect(propagator.queue.isEmpty)
         #expect(propagator.work == 14)
-        #expect(Self.activityIsCurrent(propagator))
         #expect(Self.isAtAFixedPoint(propagator))
         // Nothing queued: another call has nothing to do.
         #expect(propagator.propagate(workLimit: .max) == .consistent)
@@ -1247,7 +1671,7 @@ struct PropagationTests {
         var limits = 0
         while stepped.propagate(workLimit: 1) == .limit { limits += 1 }
         #expect(limits == 4)
-        #expect(stepped.upper == [5, 5, 5])
+        #expect(stepped.upper == propagator.upper)
         #expect(stepped.work == 14)
         // A limit of 0 lets one row through as well; a negative one lets none.
         var none = LinearPropagator(chain)
@@ -1259,14 +1683,14 @@ struct PropagationTests {
         var drained = Self.drained(chain)
         #expect(drained.propagate(workLimit: -1) == .consistent)
 
-        // 0.05 ≤ x ≤ 1 with x continuous in [0, 100]: one call of `tighten` gives [0.05, 1]
-        // (the lower side is offered again after the upper one moved), so the queue is empty
-        // after the one row and nothing is left for a second look. Work: 1 + 1.
+        // 0.05 ≤ x ≤ 1 with x continuous in [0, 100]: one call of `tighten` gives
+        // [0.04999989999977793, 1.0000001000044416] (the lower side is offered again after
+        // the upper one moved), so the queue is empty after the one row. Work: 1 + 1.
         let ranged = Self.problem([[1]], rl: [0.05], ru: [1], xl: [0], xu: [100])
         var narrowed = LinearPropagator(ranged)
         #expect(narrowed.propagate(workLimit: .max) == .consistent)
-        #expect(narrowed.lower == [0.05])
-        #expect(narrowed.upper == [1])
+        #expect(Self.near(narrowed.lower[0], 0.04999989999977793, within: 1e-15))
+        #expect(Self.near(narrowed.upper[0], 1.0000001000044416, within: 1e-15))
         #expect(narrowed.work == 2)
         #expect(Self.isAtAFixedPoint(narrowed))
 
@@ -1318,32 +1742,65 @@ struct PropagationTests {
         #expect(below.work == 1)
         #expect(below.queue.rows == [1])
 
-        // Within the tolerance a row is not infeasible. x ≤ 1 with x in [1 + 5e-8, 2]: the
-        // minimum is 5e-8 above the side, less than 1e-7. The row is then tightened: x ≤ 1
-        // passes the lower bound by 5e-8, a crossing by rounding, and x is fixed at its
-        // lower bound.
-        let barely = Self.problem([[1]], rl: [-inf], ru: [1], xl: [1 + 5e-8], xu: [2])
-        var tolerated = LinearPropagator(barely)
-        #expect(tolerated.propagate(workLimit: .max) == .consistent)
-        #expect(tolerated.lower == [1 + 5e-8] && tolerated.upper == [1 + 5e-8])
-        // 2e-7 above the side is more than the tolerance.
-        let clearly = Self.problem([[1]], rl: [-inf], ru: [1], xl: [1 + 2e-7], xu: [2])
-        var refused = LinearPropagator(clearly)
+        // The row test's boundary is E itself. An integer x fixed at 3 and x ≤ 3 − f·E, with
+        // E = τ·(1 + 3r + γ₁) + (3r + γ₁)·3 + 4·2⁻¹⁰⁷⁴ = 1.0001998534737711e-7 (x is integer:
+        // no continuous entry adds to τ·u; the absolute term moves E one ulp up). At f = 0.99 the rule admits x = 3 and the row
+        // passes (then is tightened: nothing new, 1); at f = 1.01 it does not, and the row
+        // is reported before anything is done.
+        let atE = Self.problem([[1]], rl: [-inf], ru: [2.9999999009802143], xl: [3], xu: [3], integerColumns: [0])
+        let allowance = LinearPropagator(atE).rowAllowance(row: 0, atMinimum: true, without: nil)
+        #expect(Self.near(allowance, 1.0001998534737711e-7, within: 1e-21))
+        #expect(Self.near(3 - 0.99 * allowance, 2.9999999009802143, within: 1e-15))
+        #expect(Self.admits([3], on: atE))
+        var inside = LinearPropagator(atE)
+        #expect(inside.propagate(workLimit: .max) == .consistent)
+        #expect(inside.lower == [3] && inside.upper == [3])
+        #expect(inside.work == 1)
+        let pastE = Self.problem([[1]], rl: [-inf], ru: [2.999999898979815], xl: [3], xu: [3], integerColumns: [0])
+        #expect(Self.near(3 - 1.01 * allowance, 2.999999898979815, within: 1e-15))
+        #expect(!Self.admits([3], on: pastE))
+        var outside = LinearPropagator(pastE)
+        #expect(outside.propagate(workLimit: .max) == .infeasible(row: 0))
+        #expect(outside.work == 0)
+
+        // x ≤ 1 with x continuous in [lo, 2]. The row's E is (1 + 3r + γ₁)·τ·(1 + 1) +
+        // (3r + γ₁)·lo, about 2τ: the minimum lo is compared with 1 + 2τ, not 1 + τ, since
+        // x itself may lie τ below lo. At lo = 1 + 5e-8 and at lo = 1 + 2e-7 the row passes
+        // and is tightened to x ≤ 1.0000001000044416 (the column keeps room: x = 1.0000001 is
+        // admitted at lo = 1 + 2e-7; the first rule reported that problem infeasible, and
+        // fixed the first at 1 + 5e-8: both rewritten); at lo = 1 + 3e-7 it fails.
+        for lo in [1 + 5e-8, 1 + 2e-7] {
+            let barely = Self.problem([[1]], rl: [-inf], ru: [1], xl: [lo], xu: [2])
+            var tolerated = LinearPropagator(barely)
+            #expect(tolerated.propagate(workLimit: .max) == .consistent)
+            #expect(tolerated.lower == [lo])
+            #expect(Self.near(tolerated.upper[0], 1.0000001000044416, within: 1e-15))
+            #expect(tolerated.work == 2)
+        }
+        #expect(Self.admits([1.0000001], on: Self.problem([[1]], rl: [-inf], ru: [1], xl: [1 + 2e-7], xu: [2])))
+        var refused = LinearPropagator(Self.problem([[1]], rl: [-inf], ru: [1], xl: [1 + 3e-7], xu: [2]))
         #expect(refused.propagate(workLimit: .max) == .infeasible(row: 0))
-        // The same from below: x ≥ 1 with x in [0, 1 − 5e-8], and with x in [0, 1 − 2e-7].
-        var toleratedBelow = LinearPropagator(Self.problem([[1]], rl: [1], ru: [inf], xl: [0], xu: [1 - 5e-8]))
-        #expect(toleratedBelow.propagate(workLimit: .max) == .consistent)
-        #expect(toleratedBelow.lower == [1 - 5e-8] && toleratedBelow.upper == [1 - 5e-8])
-        var refusedBelow = LinearPropagator(Self.problem([[1]], rl: [1], ru: [inf], xl: [0], xu: [1 - 2e-7]))
+        #expect(refused.work == 0)
+        // The same from below: x ≥ 1 with x in [0, up], up = 1 − 5e-8 and 1 − 2e-7 pass, with
+        // x ≥ 0.9999998999955586; 1 − 3e-7 fails.
+        for up in [1 - 5e-8, 1 - 2e-7] {
+            var toleratedBelow = LinearPropagator(Self.problem([[1]], rl: [1], ru: [inf], xl: [0], xu: [up]))
+            #expect(toleratedBelow.propagate(workLimit: .max) == .consistent)
+            #expect(Self.near(toleratedBelow.lower[0], 0.9999998999955586, within: 1e-15))
+            #expect(toleratedBelow.upper == [up])
+        }
+        #expect(Self.admits([0.9999999], on: Self.problem([[1]], rl: [1], ru: [inf], xl: [0], xu: [1 - 2e-7])))
+        var refusedBelow = LinearPropagator(Self.problem([[1]], rl: [1], ru: [inf], xl: [0], xu: [1 - 3e-7]))
         #expect(refusedBelow.propagate(workLimit: .max) == .infeasible(row: 0))
         // The tolerance is the propagator's: with 1e-3, x in [1.0005, 2] passes x ≤ 1 and is
-        // fixed; with the default it does not.
+        // tightened to x ≤ 1.0010000000044528; with the default it fails.
         var loose = Tolerances()
         loose.primalFeasibility = 1e-3
         let half = Self.problem([[1]], rl: [-inf], ru: [1], xl: [1.0005], xu: [2])
         var lenient = LinearPropagator(half, tolerances: loose)
         #expect(lenient.propagate(workLimit: .max) == .consistent)
-        #expect(lenient.upper == [1.0005])
+        #expect(lenient.lower == [1.0005])
+        #expect(Self.near(lenient.upper[0], 1.0010000000044528, within: 1e-15))
         var strict = LinearPropagator(half)
         #expect(strict.propagate(workLimit: .max) == .infeasible(row: 0))
 
@@ -1388,7 +1845,8 @@ struct PropagationTests {
         var rowlessColumn = LinearPropagator(
             Self.problem([[0, 1]], rl: [-inf], ru: [10], xl: [3.2, 0], xu: [3.8, 1], integerColumns: [0]))
         #expect(rowlessColumn.propagate(workLimit: .max) == .infeasible(row: nil))
-        // Finite bounds that cross, on a continuous column: x in [2, 1].
+        // Finite bounds that cross by more than the rule's allowance, on a continuous column:
+        // x in [2, 1].
         var crossed = LinearPropagator(Self.problem([[1]], rl: [-inf], ru: [10], xl: [2], xu: [1]))
         #expect(crossed.propagate(workLimit: .max) == .infeasible(row: 0))
         // A bound that is infinite the wrong way counts as crossed, though `lower > upper`
@@ -1403,8 +1861,8 @@ struct PropagationTests {
 
         // Bounds that the tightening of a row crosses. 2x = 1 with x integer in [0, 1]: the
         // activity range [0, 2] holds 1, so the row passes its test. Tightened, it gives
-        // x ≥ ceil(0.5) = 1 and then x ≤ floor(0.5) = 0: no integer is left, and the row
-        // that crossed the bounds is reported. Work: its 1 entry and the column's 1.
+        // x ≥ ceil(0.5 − …) = 1 and then x ≤ floor(0.5 + …) = 0: no integer is left, and the
+        // row that crossed the bounds is reported. Work: its 1 entry and the column's 1.
         let odd = Self.problem([[0, 0], [2, 0]], rl: [-inf, 1], ru: [inf, 1], xl: [0, 0], xu: [1, 1], integerColumns: [0])
         var parity = LinearPropagator(odd)
         #expect(parity.propagate(workLimit: .max) == .infeasible(row: 1))
@@ -1420,9 +1878,8 @@ struct PropagationTests {
 
         // x + y ≤ 10 and 2x = 1 with x and y integers in [0, 1]. Column x is in both rows.
         //   row 0: passes its test, tightens nothing.                       work 2
-        //   row 1: activity [0, 2] holds 1, so it passes its test. Tightened: x ≥ ceil(0.5)
-        //          = 1, then x ≤ floor(0.5) = 0, which passes the lower bound by 0.5 before
-        //          rounding (1 in the row's units): set, and x is in [1, 0].
+        //   row 1: activity [0, 2] holds 1, so it passes its test. Tightened: x ≥ ceil(0.5 −
+        //          …) = 1, then x ≤ floor(0.5 + …) = 0: set, and x is in [1, 0].
         //          Work: the row's 1 entry and the column's 2.             work 5
         //          Row 0 is queued for x, row 1 for itself (the bounds were rounded).
         // The check after the tightening reports row 1, the row that crossed the column.
@@ -1448,13 +1905,11 @@ struct PropagationTests {
         let inf = Double.infinity
         #expect(Tolerances.default.primalFeasibility == 1e-7)
 
-        // Rows whose own sides leave nothing between them, by more than the tolerance. The
-        // activity test cannot see it while the columns have room: the range of the row
-        // holds values above the lower side and values below the upper side. Each is
-        // reported before the queue, with no bound changed and no work done.
-        //   1e7 + 0.5 ≤ x ≤ 1e7 + 0.4, x in [1e7, 1e7 + 1]: tightened, x ≥ 1e7 + 0.5 would be
-        //       taken and x ≤ 1e7 + 0.4 would pass it by 0.1, no more than 1e-7·1e7 = 1: a
-        //       fixed column, and a row missed by 0.1.
+        // Rows whose own sides leave nothing between them, by more than 2τ·u_i + 2r·(abs(rl)
+        // + abs(ru)) + 2·ulp(max(abs(rl), abs(ru))). The activity test cannot see it while
+        // the columns have room. Each is reported before the queue, with no bound changed and
+        // no work done.
+        //   1e7 + 0.5 ≤ x ≤ 1e7 + 0.4, x in [1e7, 1e7 + 1]: 0.1 apart, against 2e-7 + 8.9e-5.
         //   1 ≤ x + y ≤ 0.5, x and y in [0, 10].
         //   1 ≤ x + y ≤ 0, x and y free: both activities are infinite.
         //   0.6 ≤ x ≤ 0.4, x in [0, 1].
@@ -1491,16 +1946,89 @@ struct PropagationTests {
         #expect(both.propagate(workLimit: .max) == .infeasible(row: 1))
         #expect(both.work == 0)
 
-        // Sides that differ by the tolerance or less are left to the rule that fixes a
-        // column. 0.50000005 ≤ x ≤ 0.5 with x in [0, 1] (5e-8 apart): x ≥ 0.50000005 is taken;
-        // x ≤ 0.5 passes it by 5e-8 and is set to it. x is fixed at the lower side.
+        // Sides less than 2τ apart are no contradiction: the rule moves each by τ·u_i.
+        // 0.50000005 ≤ x ≤ 0.5 and 0.50000015 ≤ x ≤ 0.5 with x in [0, 1] are `.consistent`,
+        // with x in [0.49999995, 0.5000001] and in [0.50000005, 0.5000001] to 1e-11; in the
+        // second x = 0.500000075 is admitted (the first rule reported it infeasible, and fixed
+        // x at 0.50000005 in the first: both rewritten). 0.5000003 ≤ x ≤ 0.5 is infeasible.
         let close = Self.problem([[1]], rl: [0.50000005], ru: [0.5], xl: [0], xu: [1])
-        var fixed = LinearPropagator(close)
-        #expect(fixed.propagate(workLimit: .max) == .consistent)
-        #expect(fixed.lower == [0.50000005])
-        #expect(fixed.upper == [0.50000005])
-        #expect(Self.isAtAFixedPoint(fixed))
-        // The tolerance is the propagator's: with 1e-9 the same row contradicts itself.
+        var near = LinearPropagator(close)
+        #expect(near.propagate(workLimit: .max) == .consistent)
+        #expect(Self.near(near.lower[0], 0.49999995, within: 1e-11))
+        #expect(Self.near(near.upper[0], 0.5000001, within: 1e-11))
+        #expect(Self.near(near.lower[0], 0.49999994999777936, within: 1e-15))
+        #expect(Self.near(near.upper[0], 0.5000001000022208, within: 1e-15))
+        #expect(Self.isAtAFixedPoint(near))
+        let apart = Self.problem([[1]], rl: [0.50000015], ru: [0.5], xl: [0], xu: [1])
+        #expect(Self.admits([0.500000075], on: apart))
+        var stillNear = LinearPropagator(apart)
+        #expect(stillNear.propagate(workLimit: .max) == .consistent)
+        #expect(Self.near(stillNear.lower[0], 0.50000005, within: 1e-11))
+        #expect(Self.near(stillNear.upper[0], 0.5000001, within: 1e-11))
+        #expect(stillNear.work == 2)
+        var tooFar = LinearPropagator(Self.problem([[1]], rl: [0.5000003], ru: [0.5], xl: [0], xu: [1]))
+        #expect(tooFar.propagate(workLimit: .max) == .infeasible(row: 0))
+        #expect(tooFar.work == 0)
+
+        // The boundary is 2τ·u_i (plus 2r·(abs(rl) + abs(ru)) = 4.4e-12 and two ulps).
+        // ru = 0.5, x in [0, 1], u = 1: rl = 0.5 + 2e-7 and rl = 0.500000200001 (2.00001e-7
+        // apart) are consistent, x = 0.5000001 admitted in both; rl = 0.50000020001 (2.0001e-7
+        // apart) contradicts.
+        for rl in [0.5 + 2e-7, 0.500000200001] {
+            let edge = Self.problem([[1]], rl: [rl], ru: [0.5], xl: [0], xu: [1])
+            #expect(Self.admits([0.5000001], on: edge))
+            var atTheEdge = LinearPropagator(edge)
+            #expect(atTheEdge.propagate(workLimit: .max) == .consistent, "rl \(rl)")
+            #expect(Self.near(atTheEdge.upper[0], 0.5000001000022208, within: 1e-15))
+        }
+        var pastTheEdge = LinearPropagator(Self.problem([[1]], rl: [0.50000020001], ru: [0.5], xl: [0], xu: [1]))
+        #expect(pastTheEdge.propagate(workLimit: .max) == .infeasible(row: 0))
+        #expect(pastTheEdge.work == 0)
+        // With u = 0.5 (the row 0.5·x, ru = 0.25) the boundary is τ: 1.00001e-7 apart is
+        // consistent (x = 0.5000001000008898 is admitted), 1.0001e-7 apart contradicts.
+        let halfEdge = Self.problem([[0.5]], rl: [0.250000100001], ru: [0.25], xl: [0], xu: [1])
+        #expect(Self.admits([0.5000001000008898], on: halfEdge))
+        var atTheHalfEdge = LinearPropagator(halfEdge)
+        #expect(atTheHalfEdge.propagate(workLimit: .max) == .consistent)
+        var pastTheHalfEdge = LinearPropagator(
+            Self.problem([[0.5]], rl: [0.25000010001], ru: [0.25], xl: [0], xu: [1]))
+        #expect(pastTheHalfEdge.propagate(workLimit: .max) == .infeasible(row: 0))
+        #expect(pastTheHalfEdge.work == 0)
+        // The term 2r·(abs(rl) + abs(ru)) is the rule's own r·abs(a·x) on each side:
+        // 10000000.00003 ≤ x ≤ 1e7 and 10000000.00005 ≤ x ≤ 1e7 with x in [1e7 − 1, 1e7 + 1]
+        // are 3e-5 and 5e-5 apart, against 2τ + 2r·2e7 = 8.9e-5: both consistent
+        // (x = 10000000.000015 is admitted in the first).
+        let wideSides = Self.problem([[1]], rl: [10000000.00003], ru: [1e7], xl: [1e7 - 1], xu: [1e7 + 1])
+        #expect(Self.admits([10000000.000015], on: wideSides))
+        var atTenMillion = LinearPropagator(wideSides)
+        #expect(atTenMillion.propagate(workLimit: .max) == .consistent)
+        #expect(Self.near(atTenMillion.lower[0], 9999999.999985484, within: 1e-8))
+        #expect(Self.near(atTenMillion.upper[0], 10000000.000044515, within: 1e-8))
+        var fartherApart = LinearPropagator(
+            Self.problem([[1]], rl: [10000000.00005], ru: [1e7], xl: [1e7 - 1], xu: [1e7 + 1]))
+        #expect(fartherApart.propagate(workLimit: .max) == .consistent)
+        #expect(Self.near(fartherApart.lower[0], 10000000.000005485, within: 1e-8))
+
+        // The term 2·ulp is the rule's own rounding of rl − slack and ru + slack (H-F of the
+        // review): 0.5000000505022205 ≤ 0.5·x1 − 0.25·x2 ≤ 0.4999999504977796 with x1
+        // continuous in [−1.499999999, ∞) and x2 an integer in [−3, −2]. The point
+        // (−0.499999999, −3) is admitted; without the term the sides test reports the row.
+        let ulps = Self.problem(
+            [[0.5, -0.25]], rl: [0.5000000505022205], ru: [0.4999999504977796], xl: [-1.499999999, -3],
+            xu: [inf, -2], integerColumns: [1])
+        #expect(Self.admits([-0.499999999, -3], on: ulps))
+        let gap = ulps.rl[0] - ulps.ru[0]
+        let withoutUlps = 2 * Self.tau * 0.5 + 2 * Self.roundoff * (ulps.rl[0] + ulps.ru[0])
+        #expect(gap > withoutUlps)
+        var keptByTheUlps = LinearPropagator(ulps)
+        let verdict = keptByTheUlps.propagate(workLimit: .max)
+        #expect(verdict != .infeasible(row: 0) && verdict == .consistent)
+        #expect(Self.near(keptByTheUlps.lower[0], -0.49999999900777264, within: 1e-15))
+        #expect(Self.near(keptByTheUlps.upper[0], 1.0022211949278876e-09, within: 1e-15))
+        #expect(keptByTheUlps.lower[1] == -3 && keptByTheUlps.upper[1] == -2)
+        #expect(keptByTheUlps.work == 3)
+
+        // The tolerance is the propagator's: with 1e-9 the first close row contradicts itself.
         var tight = Tolerances()
         tight.primalFeasibility = 1e-9
         var refused = LinearPropagator(close, tolerances: tight)
@@ -1508,17 +2036,84 @@ struct PropagationTests {
         #expect(refused.work == 0)
 
         // A NaN side is no side and contradicts nothing: NaN ≤ x ≤ 0.4 and 0.6 ≤ x ≤ NaN on
-        // x in [0, 1] are x ≤ 0.4 and x ≥ 0.6, each alone.
+        // x in [0, 1] are x ≤ 0.4 and x ≥ 0.6, each alone, with the allowance:
+        // x ≤ 0.4000001000017766 and x ≥ 0.599999899997335.
         var upperOnly = LinearPropagator(Self.problem([[1]], rl: [.nan], ru: [0.4], xl: [0], xu: [1]))
         #expect(upperOnly.propagate(workLimit: .max) == .consistent)
-        #expect(upperOnly.lower == [0] && upperOnly.upper == [0.4])
+        #expect(upperOnly.lower == [0])
+        #expect(Self.near(upperOnly.upper[0], 0.4000001000017766, within: 1e-15))
         var lowerOnly = LinearPropagator(Self.problem([[1]], rl: [0.6], ru: [.nan], xl: [0], xu: [1]))
         #expect(lowerOnly.propagate(workLimit: .max) == .consistent)
-        #expect(lowerOnly.lower == [0.6] && lowerOnly.upper == [1])
-        // An equality row and a row with the usual sides contradict nothing.
+        #expect(Self.near(lowerOnly.lower[0], 0.599999899997335, within: 1e-15))
+        #expect(lowerOnly.upper == [1])
+        // An equality row contradicts nothing: 0.5 ≤ x ≤ 0.5 gives
+        // [0.49999989999777933, 0.5000001000022208].
         var equal = LinearPropagator(Self.problem([[1]], rl: [0.5], ru: [0.5], xl: [0], xu: [1]))
         #expect(equal.propagate(workLimit: .max) == .consistent)
-        #expect(equal.lower == [0.5] && equal.upper == [0.5])
+        #expect(Self.near(equal.lower[0], 0.49999989999777933, within: 1e-15))
+        #expect(Self.near(equal.upper[0], 0.5000001000022208, within: 1e-15))
+    }
+
+    /// `lp` with its rows in the given order: row i of the result is row `order[i]` of `lp`.
+    private static func reordered(_ lp: CompiledLP, _ order: [Int]) -> CompiledLP {
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        for (i, row) in order.enumerated() {
+            for p in lp.aT.range(ofColumn: row) {
+                entries.append((i, Int(lp.aT.rowIndex[p]), lp.aT.values[p]))
+            }
+        }
+        return CompiledLP(
+            a: SparseCSC.fromTriplets(rows: lp.m, cols: lp.n, entries), c: lp.c, xl: lp.xl, xu: lp.xu,
+            rl: order.map { lp.rl[$0] }, ru: order.map { lp.ru[$0] }, integerColumns: lp.integerColumns)
+    }
+
+    /// The first rule called these problems infeasible in one order of their rows and
+    /// consistent in the other (R1 of the review): a threshold or a clamp, not the rule,
+    /// decided.
+    @Test func theVerdictDoesNotDependOnTheOrderOfTheRows() {
+        let inf = Double.infinity
+
+        // A: 1e-3·x ≤ 3e-3 − 5e-8, B: x ≥ 3 (a row), x continuous in [0, 10]. x = 3 misses A
+        // by 5e-8 against its allowance τ·1e-3: no point is admitted.
+        //   A, B: A gives x ≤ 2.999950100013324; B then fails its test.
+        //   B, A: B gives x ≥ 2.9999998999866757; A then fails its test (the first rule fixed
+        //         x at 3 by a clamp and called it consistent).
+        let continuous = Self.problem([[1e-3], [1]], rl: [-inf, 3], ru: [3e-3 - 5e-8, inf], xl: [0], xu: [10])
+        #expect(!Self.admits([3], on: continuous) && !Self.admits([2.99995], on: continuous))
+        var ab = LinearPropagator(continuous)
+        #expect(ab.propagate(workLimit: .max) == .infeasible(row: 1))
+        #expect(Self.near(ab.upper[0], 2.999950100013324, within: 1e-14))
+        #expect(ab.work == 3)
+        var ba = LinearPropagator(Self.reordered(continuous, [1, 0]))
+        #expect(ba.propagate(workLimit: .max) == .infeasible(row: 1))
+        #expect(Self.near(ba.lower[0], 2.9999998999866757, within: 1e-14))
+        #expect(ba.upper == [10])
+        #expect(ba.work == 3)
+
+        // A: 0.01·x ≤ 0.029999985, B: x ≥ 3, x an integer in [0, 10]. x = 3 is not admitted.
+        //   A, B: A gives x ≤ 2; B fails.        B, A: B gives x ≥ 3; A fails.
+        let integer = Self.problem(
+            [[0.01], [1]], rl: [-inf, 3], ru: [0.029999985, inf], xl: [0], xu: [10], integerColumns: [0])
+        #expect(!Self.admits([3], on: integer))
+        var abInteger = LinearPropagator(integer)
+        #expect(abInteger.propagate(workLimit: .max) == .infeasible(row: 1))
+        #expect(abInteger.lower == [0] && abInteger.upper == [2])
+        #expect(abInteger.queue.rows == [1, 0])
+        #expect(abInteger.work == 3)
+        var baInteger = LinearPropagator(Self.reordered(integer, [1, 0]))
+        #expect(baInteger.propagate(workLimit: .max) == .infeasible(row: 1))
+        #expect(baInteger.lower == [3] && baInteger.upper == [10])
+        #expect(baInteger.queue.rows == [1, 0])
+        #expect(baInteger.work == 3)
+
+        // 1000·x ≤ 300 with x continuous given as [0.3 + 5e-8, 0.3]: x = 0.3 is admitted
+        // (within τ + r·0.3 of the lower bound), the bounds are kept, and it is `.consistent`.
+        let given = Self.problem([[1000]], rl: [-inf], ru: [300], xl: [0.3 + 5e-8], xu: [0.3])
+        #expect(Self.admits([0.3], on: given))
+        var kept = LinearPropagator(given)
+        #expect(kept.propagate(workLimit: .max) == .consistent)
+        #expect(kept.lower == [0.3 + 5e-8] && kept.upper == [0.3])
+        #expect(kept.work == 1)
     }
 
     @Test func theRowTestReadsOutwardActivities() {
@@ -1526,55 +2121,254 @@ struct PropagationTests {
 
         // The lossy row of `anImpliedBoundKeepsEveryFeasiblePointOfALargeRow`:
         // 2⁻³⁸·x + c·y + z − c·w with y and w fixed at the same value, z fixed at z₀ and x an
-        // integer in [0, 10]. Its true minimum is exactly z₀ (at x = 0); the stored sum is
-        // one double above z₀ with a low part of 0. With the upper side at the true minimum
-        // and a feasibility tolerance of 0 the row holds exactly at x = 0. The nearest
-        // activity, z₀ one double up, is above the side and would call the row infeasible;
-        // the outward one is not above it. The row is then tightened: without x it is at
-        // least one double below z₀, x ≤ 2⁻⁵⁷/2⁻³⁸ = 2⁻¹⁹, and x is fixed at floor(2⁻¹⁹ +
-        // 1e-6) = 0.
+        // integer in [0, 10], at a feasibility tolerance of 0. Its true minimum is exactly z₀
+        // (at x = 0); the stored sum is one double above z₀ with a low part of 0, and the
+        // outward one is not above z₀. The row's allowance at a tolerance of 0 is still
+        // 3r·Σ abs(a_ij·b_j) = 13283.77 (the rule's r·abs(a·x) terms of y and w), so the
+        // one-double gaps decide nothing and x keeps [0, 10] (2⁻³⁸·10 is far inside E):
+        //   ru at the stored sum: consistent, x in [0, 10];
+        //   ru at the true minimum: the same;
+        //   ru two doubles below the true minimum: the same. (The first rule fixed x at 0 in
+        //   the first two and called the third infeasible, "too coarse to say so": rewritten.)
         let c = 0.6063151133477824
         let fixed = 1644299513976797.0
         let z0 = -0.05942802945410417
         let step = 0x1p-38
         var exact = Tolerances()
         exact.primalFeasibility = 0
-        let lossy = Self.oneRow(
-            [step, c, 1, -c], rl: -inf, ru: z0, xl: [0, fixed, z0, fixed], xu: [10, fixed, z0, fixed],
-            integerColumns: [0])
-        var rigorous = LinearPropagator(lossy, tolerances: exact)
-        #expect(rigorous.activity.minActivity(0) == z0.nextUp)
-        #expect(rigorous.activity.minActivity(0) > lossy.ru[0])
-        #expect(rigorous.activity.minActivityBelow(0) <= lossy.ru[0])
-        #expect(rigorous.propagate(workLimit: .max) == .consistent)
-        #expect(rigorous.lower == [0, fixed, z0, fixed])
-        #expect(rigorous.upper == [0, fixed, z0, fixed])
-        // With the upper side at the stored sum, one double above the true minimum, the
-        // same: consistent, x fixed at 0 (x ≤ 2·2⁻⁵⁷/2⁻³⁸ = 2⁻¹⁸).
-        let stored = Self.oneRow(
-            [step, c, 1, -c], rl: -inf, ru: z0.nextUp, xl: [0, fixed, z0, fixed], xu: [10, fixed, z0, fixed],
-            integerColumns: [0])
-        var atStored = LinearPropagator(stored, tolerances: exact)
-        #expect(atStored.propagate(workLimit: .max) == .consistent)
-        #expect(atStored.upper == [0, fixed, z0, fixed])
-        // One double below the true minimum the row cannot hold, and at a tolerance of 0
-        // the test is too coarse to say so: the outward minimum is one double below the
-        // true one. What is given up is less than two doubles of the activity.
-        let short = Self.oneRow(
-            [step, c, 1, -c], rl: -inf, ru: z0.nextDown.nextDown, xl: [0, fixed, z0, fixed],
-            xu: [10, fixed, z0, fixed], integerColumns: [0])
-        var missed = LinearPropagator(short, tolerances: exact)
-        #expect(missed.propagate(workLimit: .max) == .infeasible(row: 0))
+        for side in [z0.nextUp, z0, z0.nextDown.nextDown] {
+            let lossy = Self.oneRow(
+                [step, c, 1, -c], rl: -inf, ru: side, xl: [0, fixed, z0, fixed], xu: [10, fixed, z0, fixed],
+                integerColumns: [0])
+            var rigorous = LinearPropagator(lossy, tolerances: exact)
+            #expect(rigorous.activity.minActivity(0) == z0.nextUp)
+            #expect(rigorous.activity.minActivityBelow(0) <= z0)
+            #expect(
+                Self.near(
+                    rigorous.rowAllowance(row: 0, atMinimum: true, without: nil), 13283.773529425804, within: 1e-8))
+            #expect(Self.admits([0, fixed, z0, fixed], on: lossy, feasibility: 0))
+            #expect(rigorous.propagate(workLimit: .max) == .consistent)
+            #expect(rigorous.lower == [0, fixed, z0, fixed])
+            #expect(rigorous.upper == [10, fixed, z0, fixed])
+            #expect(rigorous.work == 4)
+        }
+
+        // 1e-12·x + 1e-12·y ≤ 8e-12 with x an integer in [−9e26, 0] and y an integer in
+        // [8, 8], after `fix(x, 0)`. The point (0, 8) is admitted. Read at the nearest
+        // activities the row test fails, through the double-double's history: it took out the
+        // term −9e14 and the nearest minimum is above ru + E by 33 times E; the outward one
+        // is not. Work: the fix's 1 and the row's 2.
+        let history = Self.problem(
+            [[1e-12, 1e-12]], rl: [-inf], ru: [8e-12], xl: [-9e26, 8], xu: [0, 8], integerColumns: [0, 1])
+        #expect(Self.admits([0, 8], on: history))
+        var afterFix = LinearPropagator(history)
+        afterFix.fix(column: 0, value: 0)
+        #expect(afterFix.lower == [0, 8] && afterFix.upper == [0, 8])
+        #expect(afterFix.propagate(workLimit: .max) == .consistent)
+        #expect(afterFix.lower == [0, 8] && afterFix.upper == [0, 8])
+        #expect(afterFix.work == 3)
+
+        // At a feasibility tolerance of 0, 0.6063151133477824·y + z ≤ 4e-9 with y continuous
+        // in [−1644299513976797, 0] and z fixed at 4e-9, after `fix(y, 0)`: the point
+        // (0, 4e-9) is admitted, and the outward activity says so (the nearest says
+        // `.infeasible(row: 0)`).
+        let removed = Self.problem(
+            [[c, 1]], rl: [-inf], ru: [4e-9], xl: [-fixed, 4e-9], xu: [0, 4e-9])
+        #expect(Self.admits([0, 4e-9], on: removed, feasibility: 0))
+        var afterRemoval = LinearPropagator(removed, tolerances: exact)
+        afterRemoval.fix(column: 0, value: 0)
+        #expect(afterRemoval.propagate(workLimit: .max) == .consistent)
+        #expect(afterRemoval.lower == [0, 4e-9] && afterRemoval.upper == [0, 4e-9])
+        #expect(afterRemoval.work == 3)
+    }
+
+    /// The verdicts follow the rule as it is computed in doubles (§8.2, H-G and the unit u_i):
+    /// a column is crossed by the rule's own two bound tests, not by the bounds' difference,
+    /// and a row's unit is 1 when its largest coefficient is 0; at a negative, a zero and an
+    /// infinite feasibility tolerance no admitted point is lost (D-N, D-S, D-T, D-O, D-P), and at
+    /// a zero one a row whose S overflows is still tested (D-U).
+    @Test func theVerdictsFollowTheRuleAsComputed() {
+        let inf = Double.infinity
+        let tau = Self.tau
+        let r = Self.roundoff
+
+        // x continuous given as [0.3, 0.2999997999986677] with the row 0 ≤ x ≤ 1e12. The two
+        // rounded bound tests of the rule meet at x = 0.29999989999933385, which is admitted;
+        // a test of the bounds' difference, lower − upper > 2τ + r·(abs(lower) + abs(upper)),
+        // calls the column crossed by 6e-18.
+        let lower = 0.3
+        let upper = 0.2999997999986677
+        let met = Self.problem([[1]], rl: [0], ru: [1e12], xl: [lower], xu: [upper])
+        #expect(Self.admits([0.29999989999933385], on: met))
+        #expect(lower - upper > 2 * tau + r * (lower + upper))
+        #expect(!Self.crossedByTheRule(lower, upper, integer: false))
+        var atTheMeeting = LinearPropagator(met)
+        #expect(atTheMeeting.propagate(workLimit: .max) == .consistent)
+        #expect(atTheMeeting.lower == [lower] && atTheMeeting.upper == [upper])
+        #expect(atTheMeeting.work == 1)
+
+        // 0·x ≤ −5e-8 with one stored entry of value 0 and x continuous in [0, 1]: the rule's
+        // unit is 1 there (its largest coefficient is 0), so every x is admitted (0 ≤ −5e-8 +
+        // τ); with a unit of 0 the row test would fail.
+        let zero = Self.oneRow([0], rl: -inf, ru: -5e-8, xl: [0], xu: [1])
+        #expect(Self.admits([0.5], on: zero))
+        var unit = LinearPropagator(zero)
+        #expect(unit.propagate(workLimit: .max) == .consistent)
+        #expect(unit.lower == [0] && unit.upper == [1])
+        #expect(unit.work == 1)
+
+        // The crossing of a continuous column at 1e7: the rule allows τ + r·1e7 = 2.23e-5 on
+        // each side. [1e7 + 4e-5, 1e7] is not crossed (x = 1e7 + 2e-5 is admitted);
+        // [1e7 + 5e-5, 1e7] is, and is reported with the column's row before the queue.
+        let within = Self.problem([[1]], rl: [0], ru: [1e12], xl: [1e7 + 4e-5], xu: [1e7])
+        #expect(Self.admits([1e7 + 2e-5], on: within))
+        #expect(!Self.crossedByTheRule(1e7 + 4e-5, 1e7, integer: false))
+        var notCrossed = LinearPropagator(within)
+        #expect(notCrossed.propagate(workLimit: .max) == .consistent)
+        #expect(notCrossed.lower == [1e7 + 4e-5] && notCrossed.upper == [1e7])
+        #expect(notCrossed.work == 1)
+        #expect(Self.crossedByTheRule(1e7 + 5e-5, 1e7, integer: false))
+        var reported = LinearPropagator(Self.problem([[1]], rl: [0], ru: [1e12], xl: [1e7 + 5e-5], xu: [1e7]))
+        #expect(reported.propagate(workLimit: .max) == .infeasible(row: 0))
+        #expect(reported.work == 0)
+
+        // A negative feasibility tolerance. x ≤ 1 with x continuous in [0, 10] at τ = −0.5:
+        // x = 0.5 is admitted. The row test passes (E = −0.499999999996669: the τ part
+        // (1 − 3r − γ₁)·τ·u_i, the continuous column no part in it), `tighten` sets
+        // x ≤ 0.5000000000055518, and the crossing test gives each bound the room
+        // max(0, τ + r·abs(b)) = 0, so [0, 0.5000000000055518] is not crossed. (With the factor
+        // 1 + 3r + γ₁ on the negative τ the row test reports the row; with the rule's room of
+        // −0.5 the crossing test reports the bound `tighten` set.) At τ = −1e-7, x ≤ 2e-7 with
+        // x in [0, 1] alike: x = 1e-7 is admitted, x ≤ 1.0000000000111034e-07.
+        for (tolerance, side, top, upper, within) in [
+            (-0.5, 1.0, 10.0, 0.5000000000055518, 1e-15), (-1e-7, 2e-7, 1.0, 1.0000000000111034e-07, 1e-22),
+        ] {
+            var negative = Tolerances()
+            negative.primalFeasibility = tolerance
+            let lp = Self.problem([[1]], rl: [-inf], ru: [side], xl: [0], xu: [top])
+            #expect(Self.admits([-tolerance], on: lp, feasibility: tolerance), "τ = \(tolerance)")
+            var narrowed = LinearPropagator(lp, tolerances: negative)
+            #expect(narrowed.propagate(workLimit: .max) == .consistent, "τ = \(tolerance)")
+            #expect(narrowed.lower == [0], "τ = \(tolerance)")
+            #expect(narrowed.upper[0] >= -tolerance, "τ = \(tolerance)")
+            #expect(Self.near(narrowed.upper[0], upper, within: within), "τ = \(tolerance)")
+            #expect(narrowed.work == 2, "τ = \(tolerance)")
+        }
+        // Two rows that each read the bound the other set, at τ = −1e-7: x ≤ 3 and
+        // x ≥ 3 − 2e-7 with x continuous in [0, 10], in both orders. x = 2.9999999 is
+        // admitted. With τ·abs(a_ij) for the continuous entry in E, each row's test narrowed by
+        // 1e-7 once more the bound the other's `tighten` set (`.infeasible(row: 1)` at a work of
+        // 3); with no room for it: `.consistent`, x in [2.9999998999866757, 2.999999900013324],
+        // work 7 (three `tighten`s of one entry, and the column's 2 for each of the two that
+        // change it).
+        var slightly = Tolerances()
+        slightly.primalFeasibility = -1e-7
+        for (name, lp) in [
+            ("x ≤ 3 first", Self.problem([[1], [1]], rl: [-inf, 3 - 2e-7], ru: [3, inf], xl: [0], xu: [10])),
+            ("x ≥ 3 − 2e-7 first", Self.problem([[1], [1]], rl: [3 - 2e-7, -inf], ru: [inf, 3], xl: [0], xu: [10])),
+        ] {
+            #expect(Self.admits([2.9999999], on: lp, feasibility: -1e-7), "\(name)")
+            var both = LinearPropagator(lp, tolerances: slightly)
+            #expect(both.propagate(workLimit: .max) == .consistent, "\(name)")
+            #expect(Self.near(both.lower[0], 2.9999998999866757, within: 1e-15), "\(name)")
+            #expect(Self.near(both.upper[0], 2.999999900013324, within: 1e-15), "\(name)")
+            #expect(both.lower[0] <= 2.9999999 && both.upper[0] >= 2.9999999, "\(name)")
+            #expect(both.work == 7, "\(name)")
+        }
+        // At τ = −0.5: x ≤ 3 and −x + y ≤ 0 with x and y continuous in [0, 10], in both orders.
+        // The point (2.5, 2) is admitted (and y up to 2.000000000015543 at x = 2.500000000005551).
+        // y ≤ 2.000000000043304: x ≤ 2.5000000000144347 from the first row, read by the second
+        // with no room (with τ·abs(a_ij) for x, y ≤ 1.5000000000444138; the first build gave
+        // 1.500000000024428). Work 9 in one order, 11 in the other.
+        var half = Tolerances()
+        half.primalFeasibility = -0.5
+        for (name, lp, work) in [
+            ("x ≤ 3 first", Self.problem([[1, 0], [-1, 1]], rl: [-inf, -inf], ru: [3, 0], xl: [0, 0], xu: [10, 10]), 9),
+            ("−x + y ≤ 0 first", Self.problem([[-1, 1], [1, 0]], rl: [-inf, -inf], ru: [0, 3], xl: [0, 0], xu: [10, 10]), 11),
+        ] {
+            #expect(Self.admits([2.5, 2], on: lp, feasibility: -0.5), "\(name)")
+            #expect(Self.admits([2.500000000005551, 2.000000000015543], on: lp, feasibility: -0.5), "\(name)")
+            var chained = LinearPropagator(lp, tolerances: half)
+            #expect(chained.propagate(workLimit: .max) == .consistent, "\(name)")
+            #expect(Self.near(chained.upper[1], 2.000000000043304, within: 1e-15), "\(name)")
+            #expect(chained.upper[1] >= 2.000000000015543, "\(name)")
+            #expect(Self.near(chained.upper[0], 2.5000000000144347, within: 1e-15), "\(name)")
+            #expect(chained.lower[0] <= 2.5 && chained.lower[1] <= 2, "\(name)")
+            #expect(chained.work == work, "\(name)")
+        }
+
+        // A feasibility tolerance of 0, where the rule's products underflow. 0.2·x ≤ 0 and
+        // x ≥ 1e-323 with x continuous in [0, ∞), in both orders: x = 1e-323 is admitted (the
+        // rule rounds 0.2·1e-323 to 0), and neither order is `.infeasible` (x in
+        // [0, 26·2⁻¹⁰⁷⁴]; without the absolute term both orders were, at x in [0, 0]).
+        var atZero = Tolerances()
+        atZero.primalFeasibility = 0
+        let tiny = Double.leastNonzeroMagnitude
+        for (name, lp) in [
+            ("0.2·x ≤ 0 first", Self.problem([[0.2], [1]], rl: [-inf, 1e-323], ru: [0, inf], xl: [0], xu: [inf])),
+            ("x ≥ 1e-323 first", Self.problem([[1], [0.2]], rl: [1e-323, -inf], ru: [inf, 0], xl: [0], xu: [inf])),
+        ] {
+            #expect(Self.admits([1e-323], on: lp, feasibility: 0), "\(name)")
+            var underflowing = LinearPropagator(lp, tolerances: atZero)
+            let verdict = underflowing.propagate(workLimit: .max)
+            var infeasible = false
+            if case .infeasible = verdict { infeasible = true }
+            #expect(!infeasible, "\(name): \(verdict)")
+            #expect(underflowing.lower[0] <= 1e-323 && underflowing.upper[0] >= 1e-323, "\(name)")
+        }
+        // d·x ≤ 0 with d = 2⁻¹⁰⁷⁴ and x ≥ 0.25, x in [0, 1]: x = 0.25 is admitted (d·0.25
+        // rounds to 0), and the result is `.consistent`.
+        let subnormal = Self.problem([[tiny], [1]], rl: [-inf, 0.25], ru: [0, inf], xl: [0], xu: [1])
+        #expect(Self.admits([0.25], on: subnormal, feasibility: 0))
+        var withSubnormal = LinearPropagator(subnormal, tolerances: atZero)
+        #expect(withSubnormal.propagate(workLimit: .max) == .consistent)
+        #expect(withSubnormal.lower[0] <= 0.25 && withSubnormal.upper == [1])
+        // 1e308·x + 1e308·y ≤ 1e8 with x and y continuous in [1e-300, 2e-300], at τ = 0: the
+        // rule admits no point. Its column test lets x and y down to 1e-300 − r·1e-300 =
+        // 9.999999999977796e-301, and every term is positive, so the activity it computes is
+        // nondecreasing in x and y and at least 199999999.99955592 there, while the row asks at
+        // most 1e8 + r·activity. The row test's E is 0.001332378651852651 (the τ part 0 whatever
+        // S, D-U; with 0·∞ from S = 1 + 2·10³⁰⁸, which overflows, E was NaN, the row test
+        // decided nothing, and the result was `.consistent` at a work of 2): the minimum
+        // activity 2e8 is far above ru + E = 100000000.00133239, `.infeasible(row: 0)` at a
+        // work of 0 with no bound changed.
+        let overflowing = Self.problem(
+            [[1e308, 1e308]], rl: [-inf], ru: [1e8], xl: [1e-300, 1e-300], xu: [2e-300, 2e-300])
+        #expect((1 + 1e308 + 1e308) == inf)
+        let lowest = 1e-300 - (0 + r * 1e-300)
+        #expect(lowest == 9.999999999977796e-301)
+        #expect(1e308 * lowest + 1e308 * lowest == 199999999.99955592)
+        #expect(!Self.admits([lowest, lowest], on: overflowing, feasibility: 0))
+        #expect(!Self.admits([1e-300, 1e-300], on: overflowing, feasibility: 0))
+        var crowded = LinearPropagator(overflowing, tolerances: atZero)
+        #expect(crowded.rowAllowance(row: 0, atMinimum: true, without: nil) == 0.001332378651852651)
+        #expect(Self.near(crowded.activity.minActivityBelow(0), 2e8, within: 1e-6))
+        #expect(crowded.propagate(workLimit: .max) == .infeasible(row: 0))
+        #expect(crowded.work == 0)
+        #expect(crowded.lower == [1e-300, 1e-300] && crowded.upper == [2e-300, 2e-300])
+
+        // A feasibility tolerance of +∞: the rule admits every value, and an integer column
+        // given as [5, 3] starts at [−∞, +∞] (x = 4 is admitted) and is `.consistent`.
+        var infinite = Tolerances()
+        infinite.primalFeasibility = inf
+        let given = Self.problem([[1]], rl: [-inf], ru: [10], xl: [5], xu: [3], integerColumns: [0])
+        #expect(Self.admits([4], on: given, feasibility: inf))
+        var everything = LinearPropagator(given, tolerances: infinite)
+        #expect(everything.lower == [-inf] && everything.upper == [inf])
+        #expect(everything.propagate(workLimit: .max) == .consistent)
+        #expect(everything.lower == [-inf] && everything.upper == [inf])
     }
 
     @Test func aCreepingRowEndsAtTheLimit() {
         let inf = Double.infinity
 
         // 2x + 2y = −9 with x ≤ 4 and y ≥ −2 integers: no integer point (the left side is
-        // even), and no finite fixed point. Each pass gives x ≤ floor(−4.5 − y) and then
-        // y ≥ ceil(−4.5 − x): x goes down by one and y up by one, both rounded, so the row
-        // queues itself. A pass costs 4: the row's 2 entries and each column's 1.
-        //   pass 1: x ≤ floor(−2.5) = −3, y ≥ ceil(−1.5) = −1;   pass k: x ≤ −2 − k, y ≥ −2 + k.
+        // even), and no finite fixed point. Each pass gives x ≤ floor(−4.5 − y + …) and then
+        // y ≥ ceil(−4.5 − x − …): x goes down by one and y up by one, both rounded, so the
+        // row queues itself. A pass costs 4: the row's 2 entries and each column's 1. The
+        // allowance (τ + 6.7e-12·abs(2·bound), 1.4e-5 at the end) never reaches the next
+        // integer.
+        //   pass 1: x ≤ −3, y ≥ −1;   pass k: x ≤ −2 − k, y ≥ −2 + k.
         let creeping = Self.problem(
             [[2, 2]], rl: [-9], ru: [-9], xl: [-inf, -2], xu: [4, inf], integerColumns: [0, 1])
         // With a limit of 10,000: after 2,500 passes the work is 10,000, which does not pass
@@ -1587,9 +2381,9 @@ struct PropagationTests {
         #expect(limited.queue.rows == [0])
         // Without a limit the threshold of an integer column ends it: a step of one unit is
         // taken while it is more than 1e-6·abs(bound), so x stops at −1000000 (pass 999,998),
-        // where 1 is no longer more than 1e-6·1000000, and y at −2 + 999,998 = 999996. That
-        // is 999,998 passes of 4 and a last one that changes nothing, of 2: 3,999,994.
-        // `.consistent` is not a statement about the row, which has no integer point.
+        // and y at −2 + 999,998 = 999996. That is 999,998 passes of 4 and a last one that
+        // changes nothing, of 2: 3,999,994. `.consistent` is not a statement about the row,
+        // which has no integer point.
         var unlimited = LinearPropagator(creeping)
         #expect(unlimited.propagate(workLimit: .max) == .consistent)
         #expect(unlimited.upper[0] == -1_000_000)
@@ -1614,18 +2408,20 @@ struct PropagationTests {
         #expect(fixed.queue.rows == [0])
         #expect(Self.activityIsCurrent(fixed))
         // The row: its activity is between 1 + 0 and 1 + 1, so it passes the test. It implies
-        // 1 − 1 ≤ x ≤ 1 − 0, nothing new, and 1 − 1 ≤ y ≤ 1 − 1: y ≤ 0 is taken. Work: the
-        // row's 2 entries and y's 1, on top of the 1 of the fixing.
+        // nothing new for x, and y ≤ 1 − 1 + τ…, rounded to 0: taken, and strictly inside
+        // the implied value, so the row is queued for itself and looked at once more (2,
+        // nothing new). Work: 1 for the fixing, 2 + 1 for the row and y, 2 for the second
+        // look: 6 (the first rule, without the allowance, did not look again: 4).
         #expect(fixed.propagate(workLimit: .max) == .consistent)
         #expect(fixed.lower == [1, 0])
         #expect(fixed.upper == [1, 0])
-        #expect(fixed.work == 4)
+        #expect(fixed.work == 6)
         #expect(fixed.queue.isEmpty)
         #expect(Self.activityIsCurrent(fixed))
         // Fixing it there once more changes nothing: nothing queued, no work.
         fixed.fix(column: 0, value: 1)
         #expect(fixed.lower == [1, 0] && fixed.upper == [1, 0])
-        #expect(fixed.work == 4)
+        #expect(fixed.work == 6)
         #expect(fixed.queue.isEmpty)
         // A value the column no longer has: y is in [0, 0], and `fix(y, 1)` is an
         // intersection, so the lower bound 1 is set above the upper bound 0. The column's row
@@ -1633,24 +2429,25 @@ struct PropagationTests {
         // the queue, with the column's first row.
         fixed.fix(column: 1, value: 1)
         #expect(fixed.lower == [1, 1] && fixed.upper == [1, 0])
-        #expect(fixed.work == 5)
+        #expect(fixed.work == 7)
         #expect(fixed.queue.rows == [0])
         #expect(Self.activityIsCurrent(fixed))
         #expect(fixed.propagate(workLimit: .max) == .infeasible(row: 0))
-        #expect(fixed.work == 5)
+        #expect(fixed.work == 7)
 
-        // The other way: `fix(x, 0)` gives y ≥ 1 − 0 = 1.
+        // The other way: `fix(x, 0)` gives y ≥ 1, with the same second look.
         var other = LinearPropagator(pair)
         other.fix(column: 0, value: 0)
         #expect(other.lower == [0, 0] && other.upper == [0, 1])
         #expect(other.propagate(workLimit: .max) == .consistent)
         #expect(other.lower == [0, 1])
         #expect(other.upper == [0, 1])
-        #expect(other.work == 4)
+        #expect(other.work == 6)
 
-        // The value given to an integer column is rounded inward on each side, as the
-        // initializer rounds: 0.9999999 is within 1e-6 of 1 and fixes x at 1; 0.5 is
-        // ceil(0.5 − 1e-6) = 1 below and floor(0.5 + 1e-6) = 0 above, no integer, [1, 0].
+        // The value given to an integer column is rounded inward on each side by rule 6 of
+        // v0.1 §5.3 (the caller's bounds are a region, not data the rule measures): 0.9999999
+        // is within 1e-6 of 1 and fixes x at 1; 0.5 is ceil(0.5 − 1e-6) = 1 below and
+        // floor(0.5 + 1e-6) = 0 above, no integer, [1, 0].
         var near = LinearPropagator(pair)
         near.fix(column: 0, value: 0.9999999)
         #expect(near.lower == [1, 0] && near.upper == [1, 1])
@@ -1715,21 +2512,20 @@ struct PropagationTests {
         #expect(oneSided.work == 8)
         #expect(Self.activityIsCurrent(set))
         #expect(Self.activityIsCurrent(oneSided))
-        // The propagation goes on from the bounds that were set. Row 1, y + z ≤ 10: y ≤ 9 and
-        // z ≤ 10 are nothing new (2 entries). Row 2, x + z ≤ 10: x ≤ 10 − 1 = 9 is taken, an
-        // improvement of 1 on a range of 8 (2 entries and x's 2; x's other row 0 is queued
-        // already); z ≤ 8 is nothing new. Row 0, x + y ≤ 10: x ≤ 10 and y ≤ 8, nothing new
-        // (2 entries). 6 + 2 + 4 + 2 = 14.
+        // The propagation goes on from the bounds that were set. Row 1, y + z ≤ 10: nothing
+        // new (2 entries). Row 2, x + z ≤ 10: x ≤ 10 − 1 + 2τ… = 9.000000200046635 is taken,
+        // an improvement of about 1 on a range of 8 (2 entries and x's 2; x's other row 0 is
+        // queued already). Row 0, x + y ≤ 10: nothing new (2 entries). 6 + 2 + 4 + 2 = 14.
         #expect(set.propagate(workLimit: .max) == .consistent)
         #expect(set.lower == [2, 0, 1])
-        #expect(set.upper == [9, 3, 4])
+        #expect(Self.near(set.upper[0], 9.000000200046635, within: 1e-14))
+        #expect(set.upper[1] == 3 && set.upper[2] == 4)
         #expect(set.work == 14)
         #expect(set.queue.isEmpty)
-        #expect(Self.activityIsCurrent(set))
         // A bound that is infinite the wrong way is set, and leaves the column no value: y's
         // lower bound +∞. Reported with y's first row, row 0.
         set.setBounds(column: 1, lower: inf, upper: inf)
-        #expect(set.lower == [2, inf, 1] && set.upper == [9, 3, 4])
+        #expect(set.lower == [2, inf, 1] && set.upper[1] == 3)
         #expect(set.work == 16)
         #expect(set.queue.rows == [0, 1])
         #expect(set.propagate(workLimit: .max) == .infeasible(row: 0))
@@ -1743,42 +2539,69 @@ struct PropagationTests {
         #expect(alone.propagate(workLimit: .max) == .infeasible(row: nil))
     }
 
-    @Test func boundsThatCrossByRoundingAreAFixedColumn() {
+    /// Renamed from `boundsThatCrossByRoundingAreAFixedColumn` (PRP-01.6 amended): nothing is
+    /// clamped. Continuous bounds that pass each other are kept as given, by the initializer
+    /// and by `setBounds`, and `propagate` judges them by the rule of PRP-01.5: crossed only
+    /// when the rule's two bound tests cannot both hold.
+    @Test func boundsWithinTheAllowanceAreNotACrossing() {
         let inf = Double.infinity
         // 0.1 + 0.2 in doubles: the double next above 0.3.
         let above = 0.30000000000000004
         #expect(above == 0.1 + 0.2 && above == (0.3).nextUp)
 
-        // A continuous column given as [0.30000000000000004, 0.3] in the problem. The bounds
-        // pass each other by 5.6e-17, no more than 1e-7·max(1, 0.3): the initializer sets the
-        // upper bound to the lower. The row x ≤ 10 has nothing to say (its 1 entry counted).
+        // A continuous column given as [0.30000000000000004, 0.3] in the problem, with the
+        // row x ≤ 10: kept as given (the first rule fixed it at the lower bound), and
+        // `propagate` is `.consistent` (the row's 1 entry counted).
         let crossedByAnUlp = Self.problem([[1]], rl: [-inf], ru: [10], xl: [above], xu: [0.3])
         var fromTheProblem = LinearPropagator(crossedByAnUlp)
         #expect(fromTheProblem.lower == [above])
-        #expect(fromTheProblem.upper == [above])
+        #expect(fromTheProblem.upper == [0.3])
         #expect(fromTheProblem.work == 0)
         #expect(Self.activityIsCurrent(fromTheProblem))
-        #expect(fromTheProblem.activity.minActivity(0) == above && fromTheProblem.activity.maxActivity(0) == above)
+        #expect(fromTheProblem.activity.minActivity(0) == above && fromTheProblem.activity.maxActivity(0) == 0.3)
         #expect(fromTheProblem.propagate(workLimit: .max) == .consistent)
-        #expect(fromTheProblem.lower == [above] && fromTheProblem.upper == [above])
+        #expect(fromTheProblem.lower == [above] && fromTheProblem.upper == [0.3])
         #expect(fromTheProblem.work == 1)
-        // The same bounds through `setBounds` on a column in [0, 1]: the lower bound is taken
-        // first (it is far from the upper bound 1), then the upper bound 0.3 passes it by
-        // 5.6e-17 and is set to it. The column's 1 entry is counted, once for both bounds.
+        // The same bounds through `setBounds` on a column in [0, 1], in one call and in two
+        // calls in either order: kept as given, and `.consistent`. One call counts the
+        // column's 1 entry once; two calls count it twice.
         let unit = Self.problem([[1]], rl: [-inf], ru: [10], xl: [0], xu: [1])
-        var fromTheCaller = LinearPropagator(unit)
-        fromTheCaller.setBounds(column: 0, lower: above, upper: 0.3)
-        #expect(fromTheCaller.lower == [above])
-        #expect(fromTheCaller.upper == [above])
-        #expect(fromTheCaller.work == 1)
-        #expect(fromTheCaller.queue.rows == [0])
-        #expect(fromTheCaller.activity.minActivity(0) == above && fromTheCaller.activity.maxActivity(0) == above)
-        #expect(fromTheCaller.propagate(workLimit: .max) == .consistent)
-        #expect(fromTheCaller.lower == fromTheProblem.lower && fromTheCaller.upper == fromTheProblem.upper)
-        #expect(fromTheCaller.work == 2)
+        // 1000·x ≤ 300 with [0.3 + 5e-8, 0.3]: x = 0.3 is admitted; the same four ways.
+        let scaled = Self.problem([[1000]], rl: [-inf], ru: [300], xl: [0], xu: [1])
+        let scaledGiven = Self.problem([[1000]], rl: [-inf], ru: [300], xl: [0.3 + 5e-8], xu: [0.3])
+        #expect(Self.admits([0.3], on: scaledGiven))
+        var scaledFromTheProblem = LinearPropagator(scaledGiven)
+        #expect(scaledFromTheProblem.lower == [0.3 + 5e-8] && scaledFromTheProblem.upper == [0.3])
+        #expect(scaledFromTheProblem.propagate(workLimit: .max) == .consistent)
+        #expect(scaledFromTheProblem.lower == [0.3 + 5e-8] && scaledFromTheProblem.upper == [0.3])
+        #expect(scaledFromTheProblem.work == 1)
+        for (lp, low) in [(unit, above), (scaled, 0.3 + 5e-8)] {
+            var oneCall = LinearPropagator(lp)
+            oneCall.setBounds(column: 0, lower: low, upper: 0.3)
+            #expect(oneCall.lower == [low] && oneCall.upper == [0.3])
+            #expect(oneCall.work == 1)
+            #expect(oneCall.queue.rows == [0])
+            #expect(oneCall.activity.minActivity(0) == lp.a.values[0] * low)
+            #expect(oneCall.propagate(workLimit: .max) == .consistent)
+            #expect(oneCall.lower == [low] && oneCall.upper == [0.3])
+            #expect(oneCall.work == 2)
+            var lowerFirst = LinearPropagator(lp)
+            lowerFirst.setBounds(column: 0, lower: low, upper: inf)
+            lowerFirst.setBounds(column: 0, lower: -inf, upper: 0.3)
+            var upperFirst = LinearPropagator(lp)
+            upperFirst.setBounds(column: 0, lower: -inf, upper: 0.3)
+            upperFirst.setBounds(column: 0, lower: low, upper: inf)
+            for var twoCalls in [lowerFirst, upperFirst] {
+                #expect(twoCalls.lower == [low] && twoCalls.upper == [0.3])
+                #expect(twoCalls.work == 2)
+                #expect(twoCalls.propagate(workLimit: .max) == .consistent)
+                #expect(twoCalls.lower == [low] && twoCalls.upper == [0.3])
+                #expect(twoCalls.work == 3)
+            }
+        }
 
-        // [0.4, 0.3] passes by 0.1, more than 1e-7: left crossed either way, and reported
-        // before the queue with the column's first row.
+        // [0.4, 0.3] passes by 0.1, more than the rule's 2τ: left crossed either way, and
+        // reported before the queue with the column's first row.
         var crossedInTheProblem = LinearPropagator(Self.problem([[1]], rl: [-inf], ru: [10], xl: [0.4], xu: [0.3]))
         #expect(crossedInTheProblem.lower == [0.4] && crossedInTheProblem.upper == [0.3])
         #expect(crossedInTheProblem.propagate(workLimit: .max) == .infeasible(row: 0))
@@ -1791,73 +2614,95 @@ struct PropagationTests {
         #expect(crossedByTheCaller.activity.maxActivity(0) == 0.3)
         #expect(crossedByTheCaller.propagate(workLimit: .max) == .infeasible(row: 0))
         #expect(crossedByTheCaller.work == 1)
+        var crossedInTwoCalls = LinearPropagator(unit)
+        crossedInTwoCalls.setBounds(column: 0, lower: -inf, upper: 0.3)
+        crossedInTwoCalls.setBounds(column: 0, lower: 0.4, upper: inf)
+        #expect(crossedInTwoCalls.lower == [0.4] && crossedInTwoCalls.upper == [0.3])
+        #expect(crossedInTwoCalls.propagate(workLimit: .max) == .infeasible(row: 0))
+        #expect(crossedInTwoCalls.work == 2)
 
-        // Where the measure ends, with a feasibility tolerance of 2⁻¹⁰ so that the sums are
-        // exact. τ·max(1, abs(lower)) is 2⁻¹⁰ for a lower bound of 1 or of 0.25, and 1 for a
-        // lower bound of 1024. Per column: bounds as given, and whether they end fixed.
-        //   [1, 1 − 2⁻¹⁰]            passes by 2⁻¹⁰, no more than 2⁻¹⁰: fixed at 1
-        //   [1, 1 − 2⁻¹⁰ − 2⁻⁴⁰]     passes by more: kept
-        //   [0.25, 0.25 − 2⁻¹⁰]      the measure is τ·1, not τ·0.25: fixed at 0.25
-        //   [1024, 1023]             passes by 1, no more than 2⁻¹⁰·1024: fixed at 1024
-        //   [1024, 1023 − 2⁻²⁰]      passes by more: kept
-        //   [−1024, −1025]           the measure is in abs(lower): fixed at −1024
-        //   [3, 3]                   does not cross: as given
-        //   [2, 5]                   does not cross: as given
+        // Where the rule's crossing begins, with a feasibility tolerance of 2⁻¹⁰ so that the
+        // terms are exact but for r. A continuous column [l, u] is crossed when
+        // l − (2⁻¹⁰ + r·abs(l)) > u + (2⁻¹⁰ + r·abs(u)): 2τ = 2⁻⁹ apart, plus r·(abs(l) +
+        // abs(u)) = 2.2e-12 at 1 and 4.5e-9 at 1024.
+        //   [1, 1 − 2⁻⁹]                   2⁻⁹ apart: not crossed
+        //   [1, 1 − 2⁻⁹ − 2⁻³⁰]            crossed (2⁻³⁰ = 9.3e-10 > 2.2e-12)
+        //   [1024, 1024 − 2⁻⁹]             not crossed
+        //   [1024, 1024 − 2⁻⁹ − 2⁻²⁰]      crossed (9.5e-7 > 4.5e-9)
+        //   [1024, 1024 − 2⁻⁹ − 2⁻³⁰]      not crossed: the r term (4.5e-9) covers 9.3e-10
+        //   [3, 3], [2, 5]                 not crossed
+        //   [−1024, −1024 − 2⁻⁹]           not crossed
+        //   [−1024, −1024 − 2⁻⁹ − 2⁻²⁰]    crossed
+        // Kept as given by the initializer and by `setBounds`; a column in no row that is
+        // crossed is reported with no row, one that is not leaves the problem `.consistent`.
         var coarse = Tolerances()
         coarse.primalFeasibility = 0x1p-10
-        let givenLower: [Double] = [1, 1, 0.25, 1024, 1024, -1024, 3, 2]
-        let givenUpper: [Double] = [1 - 0x1p-10, 1 - 0x1p-10 - 0x1p-40, 0.25 - 0x1p-10, 1023, 1023 - 0x1p-20, -1025, 3, 5]
-        let endUpper: [Double] = [1, 1 - 0x1p-10 - 0x1p-40, 0.25, 1024, 1023 - 0x1p-20, -1024, 3, 5]
-        let rowless = [[Double]](repeating: [Double](repeating: 0, count: 8), count: 1)
-        let edge = LinearPropagator(
-            Self.problem(rowless, rl: [-inf], ru: [inf], xl: givenLower, xu: givenUpper), tolerances: coarse)
-        #expect(edge.lower == givenLower)
-        #expect(edge.upper == endUpper)
-        // The same bounds through `setBounds`, on columns without bounds: the same.
-        let free = [Double](repeating: inf, count: 8)
-        var edgeSet = LinearPropagator(
-            Self.problem(rowless, rl: [-inf], ru: [inf], xl: free.map { -$0 }, xu: free), tolerances: coarse)
-        for j in 0..<8 {
-            edgeSet.setBounds(column: j, lower: givenLower[j], upper: givenUpper[j])
+        let edges: [(lower: Double, upper: Double, crossed: Bool)] = [
+            (1, 1 - 0x1p-9, false),
+            (1, 1 - 0x1p-9 - 0x1p-30, true),
+            (1024, 1024 - 0x1p-9, false),
+            (1024, 1024 - 0x1p-9 - 0x1p-20, true),
+            (1024, 1024 - 0x1p-9 - 0x1p-30, false),
+            (3, 3, false),
+            (2, 5, false),
+            (-1024, -1024 - 0x1p-9, false),
+            (-1024, -1024 - 0x1p-9 - 0x1p-20, true),
+        ]
+        for edge in edges {
+            #expect(Self.crossedByTheRule(edge.lower, edge.upper, integer: false, tau: 0x1p-10) == edge.crossed)
+            let given = Self.problem([[0]], rl: [-inf], ru: [inf], xl: [edge.lower], xu: [edge.upper])
+            var fromTheProblem = LinearPropagator(given, tolerances: coarse)
+            #expect(fromTheProblem.lower == [edge.lower] && fromTheProblem.upper == [edge.upper])
+            #expect(
+                fromTheProblem.propagate(workLimit: .max) == (edge.crossed ? .infeasible(row: nil) : .consistent),
+                "[\(edge.lower), \(edge.upper)]")
+            var bySetBounds = LinearPropagator(
+                Self.problem([[0]], rl: [-inf], ru: [inf], xl: [-inf], xu: [inf]), tolerances: coarse)
+            bySetBounds.setBounds(column: 0, lower: edge.lower, upper: edge.upper)
+            #expect(bySetBounds.lower == [edge.lower] && bySetBounds.upper == [edge.upper])
+            #expect(
+                bySetBounds.propagate(workLimit: .max) == (edge.crossed ? .infeasible(row: nil) : .consistent),
+                "[\(edge.lower), \(edge.upper)] by setBounds")
         }
-        #expect(edgeSet.lower == edge.lower)
-        #expect(edgeSet.upper == edge.upper)
-        // Columns 1 and 4 are crossed, and none of the columns is in a row.
-        var edgeReported = edgeSet
-        #expect(edgeReported.propagate(workLimit: .max) == .infeasible(row: nil))
 
-        // The other bound is the one the column has when the given one meets it. A column in
-        // [0, 0.3] given the lower bound 0.30000000000000004 is fixed at its upper bound 0.3,
-        // and one in [0.30000000000000004, 1] given the upper bound 0.3 at its lower bound.
+        // A bound given against the column's other bound is set as it is (the first rule set
+        // it to that bound): a column in [0, 0.3] given the lower bound 0.30000000000000004,
+        // and one in [0.30000000000000004, 1] given the upper bound 0.3.
         var atTheUpper = LinearPropagator(Self.problem([[1]], rl: [-inf], ru: [10], xl: [0], xu: [0.3]))
         atTheUpper.setBounds(column: 0, lower: above, upper: inf)
-        #expect(atTheUpper.lower == [0.3] && atTheUpper.upper == [0.3])
+        #expect(atTheUpper.lower == [above] && atTheUpper.upper == [0.3])
         #expect(atTheUpper.work == 1)
         var atTheLower = LinearPropagator(Self.problem([[1]], rl: [-inf], ru: [10], xl: [above], xu: [1]))
         atTheLower.setBounds(column: 0, lower: -inf, upper: 0.3)
-        #expect(atTheLower.lower == [above] && atTheLower.upper == [above])
-        // A fixed column given a bound that passes it by rounding stays as it is: no change,
-        // no work, nothing queued. Through `fix` too: 0.3 on a column fixed one double above.
+        #expect(atTheLower.lower == [above] && atTheLower.upper == [0.3])
+        // A column given as [above, 0.3] and then bounds that pass each other by 2e-9, both
+        // tighter: both are set, [0.30000000100000007, 0.299999999], one change. `fix(0.3)`
+        // is then no tighter on either side and changes nothing. Not crossed by the rule.
         var alreadyFixed = Self.drained(crossedByAnUlp)
         alreadyFixed.setBounds(column: 0, lower: above + 1e-9, upper: above - 1e-9)
+        #expect(alreadyFixed.lower == [0.30000000100000007] && alreadyFixed.upper == [0.299999999])
+        #expect(alreadyFixed.work == 1)
+        #expect(alreadyFixed.queue.rows == [0])
         alreadyFixed.fix(column: 0, value: 0.3)
-        #expect(alreadyFixed.lower == [above] && alreadyFixed.upper == [above])
-        #expect(alreadyFixed.work == 0)
-        #expect(alreadyFixed.queue.isEmpty)
-        // `fix` at a value just outside the bounds fixes the column at the bound it passed:
-        // 1.00000005 on a column in [0, 1] passes the upper bound by 5e-8.
+        #expect(alreadyFixed.lower == [0.30000000100000007] && alreadyFixed.upper == [0.299999999])
+        #expect(alreadyFixed.work == 1)
+        #expect(alreadyFixed.propagate(workLimit: .max) == .consistent)
+        // `fix` at a value just outside the bounds: 1.00000005 on a column in [0, 1] gives
+        // [1.00000005, 1], not crossed (the first rule fixed it at 1).
         var justOutside = LinearPropagator(unit)
         justOutside.fix(column: 0, value: 1.00000005)
-        #expect(justOutside.lower == [1] && justOutside.upper == [1])
+        #expect(justOutside.lower == [1.00000005] && justOutside.upper == [1])
+        #expect(justOutside.propagate(workLimit: .max) == .consistent)
         // … and further outside it leaves the column crossed: 5 gives [5, 1].
         var outside = LinearPropagator(unit)
         outside.fix(column: 0, value: 5)
         #expect(outside.lower == [5] && outside.upper == [1])
         #expect(outside.propagate(workLimit: .max) == .infeasible(row: 0))
 
-        // An integer column is not treated this way, by either way of giving bounds: its
-        // bounds are integers, and when they cross they stay crossed whatever their size.
-        // [2e7 + 1, 2e7] passes by 1, no more than 1e-7·2e7 = 2, and is left as it is.
+        // An integer column is crossed when its bounds cross at all, whatever their size.
+        // [2e7 + 1, 2e7] given (read by the rule: ceil(min(2e7 + 1 − 4.45e-5, 2e7 + 1 − 1e-6))
+        // = 2e7 + 1 and floor(max(2e7 + 4.45e-5, 2e7 + 1e-6)) = 2e7) and through `setBounds`
+        // (rounded by rule 6): left as it is, and reported.
         var wholeInTheProblem = LinearPropagator(
             Self.problem([[1]], rl: [-inf], ru: [1e9], xl: [2e7 + 1], xu: [2e7], integerColumns: [0]))
         #expect(wholeInTheProblem.lower == [2e7 + 1] && wholeInTheProblem.upper == [2e7])
@@ -1867,14 +2712,22 @@ struct PropagationTests {
         wholeByTheCaller.setBounds(column: 0, lower: 2e7 + 1, upper: 2e7)
         #expect(wholeByTheCaller.lower == [2e7 + 1] && wholeByTheCaller.upper == [2e7])
         #expect(wholeByTheCaller.propagate(workLimit: .max) == .infeasible(row: 0))
-        // On the lower side too: 2e7 + 1 as a lower bound of an integer column in [0, 2e7]
-        // passes the upper bound by 1 and is set as it is.
         var wholeBelow = LinearPropagator(
             Self.problem([[1]], rl: [-inf], ru: [1e9], xl: [0], xu: [2e7], integerColumns: [0]))
         wholeBelow.setBounds(column: 0, lower: 2e7 + 1, upper: inf)
         #expect(wholeBelow.lower == [2e7 + 1] && wholeBelow.upper == [2e7])
+        // With an integrality tolerance of 1.5, `setBounds` of [0.2, 3.2] on an integer
+        // column in [0, 10] leaves [0.2, 3.2]: bounds given to an integer column are kept as
+        // given when the tolerance is unusable (PRP-01.6).
+        var huge = Tolerances()
+        huge.integrality = 1.5
+        var unrounded = LinearPropagator(
+            Self.problem([[1]], rl: [-inf], ru: [100], xl: [0], xu: [10], integerColumns: [0]), tolerances: huge)
+        unrounded.setBounds(column: 0, lower: 0.2, upper: 3.2)
+        #expect(unrounded.lower == [0.2] && unrounded.upper == [3.2])
+        #expect(unrounded.work == 1)
 
-        // Bounds that are infinite or NaN are no crossing by rounding: kept as given.
+        // Bounds that are infinite or NaN are kept as given.
         let odd = LinearPropagator(
             Self.problem(
                 [[0, 0, 0, 0]], rl: [-inf], ru: [inf], xl: [.nan, 0.3, inf, 5], xu: [0.3, .nan, inf, -inf]))
@@ -1882,14 +2735,20 @@ struct PropagationTests {
         #expect(odd.lower[1] == 0.3 && odd.upper[1].isNaN)
         #expect(odd.lower[2] == inf && odd.upper[2] == inf)
         #expect(odd.lower[3] == 5 && odd.upper[3] == -inf)
-        // With a feasibility tolerance of 0 nothing crosses by rounding, and with one that
-        // is NaN or negative neither: the bounds are kept, and the column is reported.
-        for tolerance in [0, -1, Double.nan] {
+        // The bounds are kept whatever the feasibility tolerance. At 0 [above, 0.3] is still
+        // within the rule's r·abs(bound) (5.6e-17 against 1.3e-12): `.consistent`. At NaN no
+        // test of the rule can fail (every comparison with NaN is false): `.consistent`. At −1
+        // each bound's room max(0, τ + r·abs(b)) is 0 and the bounds pass each other:
+        // `.infeasible` (the rule's own bound tests cannot both hold there either).
+        let verdicts: [(tolerance: Double, result: LinearPropagator.Result)] = [
+            (0, .consistent), (.nan, .consistent), (-1, .infeasible(row: 0)),
+        ]
+        for item in verdicts {
             var strict = Tolerances()
-            strict.primalFeasibility = tolerance
+            strict.primalFeasibility = item.tolerance
             var kept = LinearPropagator(crossedByAnUlp, tolerances: strict)
             #expect(kept.lower == [above] && kept.upper == [0.3])
-            #expect(kept.propagate(workLimit: .max) == .infeasible(row: 0))
+            #expect(kept.propagate(workLimit: .max) == item.result, "tolerance \(item.tolerance)")
             var keptSet = LinearPropagator(unit, tolerances: strict)
             keptSet.setBounds(column: 0, lower: above, upper: 0.3)
             #expect(keptSet.lower == [above] && keptSet.upper == [0.3])

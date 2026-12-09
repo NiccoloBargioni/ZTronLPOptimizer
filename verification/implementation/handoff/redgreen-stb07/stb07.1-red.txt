@@ -1,0 +1,313 @@
+Building for debugging...
+Build complete! (32,18 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite BoundShiftTests started.
+◇ Test smallExcessesAreAbsorbed() started.
+◇ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() started.
+◇ Test demonstration_repeatedShiftsOfOneBoundAddUp() started.
+◇ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() started.
+◇ Test noExcessWithoutAFiniteBoundAFiniteValueAndABasicVariable() started.
+◇ Test theLimitIsInclusiveAndRelativeToTheBound() started.
+◇ Test whatTheMeasureDoesNotCountIsNotShifted() started.
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:74:13: Expectation failed: small.shifted == 1 && small.unabsorbed == 0
+↳ column 0: (shifted: 0, unabsorbed: 0.0)
+↳ small.shifted == 1 && small.unabsorbed == 0 → false
+↳   small.shifted == 1 → false
+↳   small.unabsorbed == 0 → <not evaluated>
+✘ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() recorded an issue at BoundShiftTests.swift:256:13: Expectation failed: result.shifted == (shiftIt ? 1 : 0) && result.unabsorbed == 0
+↳ (shifted: 0, unabsorbed: 0.0)
+↳ result.shifted == (shiftIt ? 1 : 0) && result.unabsorbed == 0 → false
+↳   result.shifted == (shiftIt ? 1 : 0) → false
+↳   result.unabsorbed == 0 → <not evaluated>
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:228:13: Expectation failed: result.shifted == 1 && result.unabsorbed == 0
+↳ shift 1: (shifted: 0, unabsorbed: 0.0)
+↳ result.shifted == 1 && result.unabsorbed == 0 → false
+↳   result.shifted == 1 → false
+↳   result.unabsorbed == 0 → <not evaluated>
+✘ Test whatTheMeasureDoesNotCountIsNotShifted() recorded an issue at BoundShiftTests.swift:155:13: Expectation failed: measured > 0 && result.shifted == 1 && result.unabsorbed == 0 && left == 0
+↳ column 0: (shifted: 0, unabsorbed: 0.0)
+↳ measured > 0 && result.shifted == 1 && result.unabsorbed == 0 && left == 0 → false
+↳   measured > 0 && result.shifted == 1 && result.unabsorbed == 0 → false
+↳   left == 0 → <not evaluated>
+✘ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() recorded an issue at BoundShiftTests.swift:198:9: Expectation failed: result.shifted == 1 && abs(result.unabsorbed - 2e-3) <= 1e-12
+↳ (shifted: 0, unabsorbed: 0.0)
+↳ result.shifted == 1 && abs(result.unabsorbed - 2e-3) <= 1e-12 → false
+↳   result.shifted == 1 → false
+↳   abs(result.unabsorbed - 2e-3) <= 1e-12 → <not evaluated>
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+↳ column 0, side -1.0: (shifted: 0, unabsorbed: 0.0)
+↳ absorbed.shifted == 1 && absorbed.unabsorbed == 0 → false
+↳   absorbed.shifted == 1 → false
+↳   absorbed.unabsorbed == 0 → <not evaluated>
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:229:13: Expectation failed: 1 - working == Double(k) * limit
+↳ shift 1: the working bound is 0.0 below the true one
+↳ 1 - working == Double(k) * limit → false
+↳   1 - working → 0.0
+↳   Double(k) * limit → 1.1920928955078125e-05
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+↳ column 0, side -1.0: [1.0, inf]
+↳ (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column] → false
+↳   (sign < 0 ? moved.lower[column] : moved.upper[column]) → 1.0
+↳   values[column] → 0.9999880790710449
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:228:13: Expectation failed: result.shifted == 1 && result.unabsorbed == 0
+↳ shift 2: (shifted: 0, unabsorbed: 0.0)
+↳ result.shifted == 1 && result.unabsorbed == 0 → false
+↳   result.shifted == 1 → false
+↳   result.unabsorbed == 0 → <not evaluated>
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:229:13: Expectation failed: 1 - working == Double(k) * limit
+↳ shift 2: the working bound is 0.0 below the true one
+↳ 1 - working == Double(k) * limit → false
+↳   1 - working → 0.0
+↳   Double(k) * limit → 2.384185791015625e-05
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:79:13: Expectation failed: after.lower == expectedLower && after.upper == expectedUpper
+↳ column 0: (lower: [1.0, -inf, -4.0, 5.0, -inf, -inf, -inf, -inf, -inf, -3.0], upper: [inf, 1.0, 8.0, 5.0, inf, inf, inf, inf, inf, 3.0], perturbed: false)
+↳ after.lower == expectedLower && after.upper == expectedUpper → false
+↳   after.lower == expectedLower → false
+↳   after.upper == expectedUpper → <not evaluated>
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:228:13: Expectation failed: result.shifted == 1 && result.unabsorbed == 0
+↳ shift 3: (shifted: 0, unabsorbed: 0.0)
+↳ result.shifted == 1 && result.unabsorbed == 0 → false
+↳   result.shifted == 1 → false
+↳   result.unabsorbed == 0 → <not evaluated>
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+↳ column 0, side -1.0: (shifted: 0, unabsorbed: 0.0)
+↳ refused.shifted == 0 && refused.unabsorbed == excess → false
+↳   refused.shifted == 0 → true
+↳   refused.unabsorbed == excess → false
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:229:13: Expectation failed: 1 - working == Double(k) * limit
+↳ shift 3: the working bound is 0.0 below the true one
+↳ 1 - working == Double(k) * limit → false
+↳   1 - working → 0.0
+↳   Double(k) * limit → 3.5762786865234375e-05
+✘ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() recorded an issue at BoundShiftTests.swift:202:9: Expectation failed: after.lower == Self.trueLower && after.upper == expectedUpper && after.perturbed
+↳ (lower: [1.0, -inf, -4.0, 5.0, -inf, -inf, -inf, -inf, -inf, -3.0], upper: [inf, 1.0, 8.0, 5.0, inf, inf, inf, inf, inf, 3.0], perturbed: false)
+↳ after.lower == Self.trueLower && after.upper == expectedUpper && after.perturbed → false
+↳   after.lower == Self.trueLower && after.upper == expectedUpper → false
+↳   after.perturbed → <not evaluated>
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:228:13: Expectation failed: result.shifted == 1 && result.unabsorbed == 0
+↳ shift 4: (shifted: 0, unabsorbed: 0.0)
+↳ result.shifted == 1 && result.unabsorbed == 0 → false
+↳   result.shifted == 1 → false
+↳   result.unabsorbed == 0 → <not evaluated>
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:229:13: Expectation failed: 1 - working == Double(k) * limit
+↳ shift 4: the working bound is 0.0 below the true one
+↳ 1 - working == Double(k) * limit → false
+↳   1 - working → 0.0
+↳   Double(k) * limit → 4.76837158203125e-05
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:228:13: Expectation failed: result.shifted == 1 && result.unabsorbed == 0
+↳ shift 5: (shifted: 0, unabsorbed: 0.0)
+↳ result.shifted == 1 && result.unabsorbed == 0 → false
+↳   result.shifted == 1 → false
+↳   result.unabsorbed == 0 → <not evaluated>
+✘ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() recorded an issue at BoundShiftTests.swift:257:13: Expectation failed: working.0 == values[Self.fixed] && working.1 == 5
+↳ working interval (5.0, 5.0)
+↳ working.0 == values[Self.fixed] && working.1 == 5 → false
+↳   working.0 == values[Self.fixed] → false
+↳   working.1 == 5 → <not evaluated>
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+↳ column 1, side 1.0: (shifted: 0, unabsorbed: 0.0)
+↳ absorbed.shifted == 1 && absorbed.unabsorbed == 0 → false
+↳   absorbed.shifted == 1 → false
+↳   absorbed.unabsorbed == 0 → <not evaluated>
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:229:13: Expectation failed: 1 - working == Double(k) * limit
+↳ shift 5: the working bound is 0.0 below the true one
+↳ 1 - working == Double(k) * limit → false
+↳   1 - working → 0.0
+↳   Double(k) * limit → 5.9604644775390625e-05
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+↳ column 1, side 1.0: [-inf, 1.0]
+↳ (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column] → false
+↳   (sign < 0 ? moved.lower[column] : moved.upper[column]) → 1.0
+↳   values[column] → 1.000011920928955
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:80:13: Expectation failed: after.perturbed
+↳ column 0: a shift is a bound perturbation
+↳ after.perturbed → false
+↳   after → (lower: [1.0, -inf, -4.0, 5.0, -inf, -inf, -inf, -inf, -inf, -3.0], upper: [inf, 1.0, 8.0, 5.0, inf, inf, inf, inf, inf, 3.0], perturbed: false)
+↳     lower → [1.0, -inf, -4.0, 5.0, -inf, -inf, -inf, -inf, -inf, -3.0]
+↳     upper → [inf, 1.0, 8.0, 5.0, inf, inf, inf, inf, inf, 3.0]
+↳     perturbed → false
+↳   perturbed → false
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:233:9: Expectation failed: distance == 5 * limit && distance > 5.9e-5 && feasible == 0
+↳ distance 0.0
+↳ distance == 5 * limit && distance > 5.9e-5 && feasible == 0 → false
+↳   distance == 5 * limit && distance > 5.9e-5 → false
+↳   feasible == 0 → <not evaluated>
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:82:13: Expectation failed: left == 0
+↳ column 0: infeasibility 5.000000000032756e-06 after the shift
+↳ left == 0 → false
+↳   left → 5.000000000032756e-06
+↳   0 → 0.0
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() failed after 0.001 seconds with 11 issues.
+↳ /// A property the owner must know, not a defect: the excess is measured from the working
+↳ /// bound of the moment, so shifts of the same bound add up. Five values, each at the
+↳ /// limit below the working bound it finds (100 tolerances of 2⁻²³: 1.19e-5), are five
+↳ /// shifts that are each allowed, and they leave the working bound of a true bound of 1
+↳ /// at 1 − 5.96e-5: five limits away, not one (`repeated_shifts_reach_k_times_the_limit`;
+↳ /// the claim that it stays within one limit is refuted,
+↳ /// `repeated_shifts_stay_within_the_limit_of_the_true_bound`). The variable is basic and
+↳ /// its value, 5.96e-5 below its true bound, is feasible for the working bounds. Removing
+↳ /// the perturbation puts the true bound back.
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+↳ column 1, side 1.0: (shifted: 0, unabsorbed: 0.0)
+↳ refused.shifted == 0 && refused.unabsorbed == excess → false
+↳   refused.shifted == 0 → true
+↳   refused.unabsorbed == excess → false
+✘ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() recorded an issue at BoundShiftTests.swift:207:9: Expectation failed: infinite.shifted == 1 && infinite.unabsorbed == .infinity
+↳ (shifted: 0, unabsorbed: 0.0)
+↳ infinite.shifted == 1 && infinite.unabsorbed == .infinity → false
+↳   infinite.shifted == 1 → false
+↳   infinite.unabsorbed == .infinity → <not evaluated>
+✔ Test noExcessWithoutAFiniteBoundAFiniteValueAndABasicVariable() passed after 0.001 seconds.
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:87:13: Expectation failed: large.shifted == 0 && abs(large.unabsorbed - 1e-3) <= 1e-12
+↳ column 0: (shifted: 0, unabsorbed: 0.0)
+↳ large.shifted == 0 && abs(large.unabsorbed - 1e-3) <= 1e-12 → false
+↳   large.shifted == 0 → true
+↳   abs(large.unabsorbed - 1e-3) <= 1e-12 → false
+✘ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() recorded an issue at BoundShiftTests.swift:267:13: Expectation failed: updated && leftAs == (shiftIt ? .atLower : .fixed)
+↳ shifted true: left as .fixed
+↳ updated && leftAs == (shiftIt ? .atLower : .fixed) → false
+↳   updated → true
+↳   leftAs == (shiftIt ? .atLower : .fixed) → false
+✘ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() recorded an issue at BoundShiftTests.swift:209:9: Expectation failed: kept.lower == Self.trueLower && kept.upper == expectedUpper
+↳ kept.lower == Self.trueLower && kept.upper == expectedUpper → false
+↳   kept.lower == Self.trueLower → true
+↳   kept.upper == expectedUpper → false
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+↳ column 2, side -1.0: (shifted: 0, unabsorbed: 0.0)
+↳ absorbed.shifted == 1 && absorbed.unabsorbed == 0 → false
+↳   absorbed.shifted == 1 → false
+↳   absorbed.unabsorbed == 0 → <not evaluated>
+✘ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() failed after 0.001 seconds with 3 issues.
+↳ /// A shift makes a fixed variable not fixed until the true bounds are back
+↳ /// (`fixed_variable_shift`: the claim that it stays fixed is refuted). One side moves and
+↳ /// the working interval holds the true value (`fixed_variable_shift_true_form`). What
+↳ /// reads `lower == upper` on the working bounds in the primal loop is `exchange`: a fixed
+↳ /// variable that leaves the basis is labelled fixed, and a shifted one gets the status of
+↳ /// the bound it leaves at. With the true bounds back it sits on its one value again; its
+↳ /// status in the engine stays that of a bound, which names an existing true bound
+↳ /// (`status_names_a_true_bound`), and the basis a run reports calls it fixed
+↳ /// (`cleanedStatuses`).
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+↳ column 2, side -1.0: [-4.0, 8.0]
+↳ (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column] → false
+↳   (sign < 0 ? moved.lower[column] : moved.upper[column]) → -4.0
+↳   values[column] → -4.00004768371582
+✘ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() failed after 0.001 seconds with 4 issues.
+↳ /// Several excesses at once are judged one by one: the one within its limit is absorbed
+↳ /// whatever the others are, and `unabsorbed` is the largest of those that are not (here
+↳ /// 1e-3 below a lower bound and 2e-3 above an upper one). An infinite value is an
+↳ /// excess without limit.
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:74:13: Expectation failed: small.shifted == 1 && small.unabsorbed == 0
+↳ column 1: (shifted: 0, unabsorbed: 0.0)
+↳ small.shifted == 1 && small.unabsorbed == 0 → false
+↳   small.shifted == 1 → false
+↳   small.unabsorbed == 0 → <not evaluated>
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:79:13: Expectation failed: after.lower == expectedLower && after.upper == expectedUpper
+↳ column 1: (lower: [1.0, -inf, -4.0, 5.0, -inf, -inf, -inf, -inf, -inf, -3.0], upper: [inf, 1.0, 8.0, 5.0, inf, inf, inf, inf, inf, 3.0], perturbed: false)
+↳ after.lower == expectedLower && after.upper == expectedUpper → false
+↳   after.lower == expectedLower → true
+↳   after.upper == expectedUpper → false
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+↳ column 2, side -1.0: (shifted: 0, unabsorbed: 0.0)
+↳ refused.shifted == 0 && refused.unabsorbed == excess → false
+↳   refused.shifted == 0 → true
+↳   refused.unabsorbed == excess → false
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:80:13: Expectation failed: after.perturbed
+↳ column 1: a shift is a bound perturbation
+↳ after.perturbed → false
+↳   after → (lower: [1.0, -inf, -4.0, 5.0, -inf, -inf, -inf, -inf, -inf, -3.0], upper: [inf, 1.0, 8.0, 5.0, inf, inf, inf, inf, inf, 3.0], perturbed: false)
+↳     lower → [1.0, -inf, -4.0, 5.0, -inf, -inf, -inf, -inf, -inf, -3.0]
+↳     upper → [inf, 1.0, 8.0, 5.0, inf, inf, inf, inf, inf, 3.0]
+↳     perturbed → false
+↳   perturbed → false
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+↳ column 2, side 1.0: (shifted: 0, unabsorbed: 0.0)
+↳ absorbed.shifted == 1 && absorbed.unabsorbed == 0 → false
+↳   absorbed.shifted == 1 → false
+↳   absorbed.unabsorbed == 0 → <not evaluated>
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:82:13: Expectation failed: left == 0
+↳ column 1: infeasibility 5.000000000032756e-06 after the shift
+↳ left == 0 → false
+↳   left → 5.000000000032756e-06
+↳   0 → 0.0
+✘ Test whatTheMeasureDoesNotCountIsNotShifted() recorded an issue at BoundShiftTests.swift:155:13: Expectation failed: measured > 0 && result.shifted == 1 && result.unabsorbed == 0 && left == 0
+↳ column 1: (shifted: 0, unabsorbed: 0.0)
+↳ measured > 0 && result.shifted == 1 && result.unabsorbed == 0 && left == 0 → false
+↳   measured > 0 && result.shifted == 1 && result.unabsorbed == 0 → false
+↳   left == 0 → <not evaluated>
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+↳ column 2, side 1.0: [-4.0, 8.0]
+↳ (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column] → false
+↳   (sign < 0 ? moved.lower[column] : moved.upper[column]) → 8.0
+↳   values[column] → 8.00009536743164
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:87:13: Expectation failed: large.shifted == 0 && abs(large.unabsorbed - 1e-3) <= 1e-12
+↳ column 1: (shifted: 0, unabsorbed: 0.0)
+↳ large.shifted == 0 && abs(large.unabsorbed - 1e-3) <= 1e-12 → false
+↳   large.shifted == 0 → true
+↳   abs(large.unabsorbed - 1e-3) <= 1e-12 → false
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+↳ column 2, side 1.0: (shifted: 0, unabsorbed: 0.0)
+↳ refused.shifted == 0 && refused.unabsorbed == excess → false
+↳   refused.shifted == 0 → true
+↳   refused.unabsorbed == excess → false
+✘ Test smallExcessesAreAbsorbed() failed after 0.002 seconds with 10 issues.
+↳ /// The row's test (STB-07.1). An excess of 5e-6 on a bound of 1, below a lower bound and
+↳ /// above an upper one, is within 100 tolerances of 1e-7: the working bound moves to the
+↳ /// value and no other bound moves, so the interval only widened (`shift_only_widens`) and
+↳ /// holds the value (`shift_makes_value_feasible`); nothing is left unabsorbed, no
+↳ /// infeasibility is left, and the bounds count as perturbed. An excess of 1e-3 moves
+↳ /// nothing and is returned.
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+↳ column 3, side -1.0: (shifted: 0, unabsorbed: 0.0)
+↳ absorbed.shifted == 1 && absorbed.unabsorbed == 0 → false
+↳   absorbed.shifted == 1 → false
+↳   absorbed.unabsorbed == 0 → <not evaluated>
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+↳ column 3, side -1.0: [5.0, 5.0]
+↳ (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column] → false
+↳   (sign < 0 ? moved.lower[column] : moved.upper[column]) → 5.0
+↳   values[column] → 4.999940395355225
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+↳ column 3, side -1.0: (shifted: 0, unabsorbed: 0.0)
+↳ refused.shifted == 0 && refused.unabsorbed == excess → false
+↳   refused.shifted == 0 → true
+↳   refused.unabsorbed == excess → false
+✘ Test whatTheMeasureDoesNotCountIsNotShifted() recorded an issue at BoundShiftTests.swift:155:13: Expectation failed: measured > 0 && result.shifted == 1 && result.unabsorbed == 0 && left == 0
+↳ column 2: (shifted: 0, unabsorbed: 0.0)
+↳ measured > 0 && result.shifted == 1 && result.unabsorbed == 0 && left == 0 → false
+↳   measured > 0 && result.shifted == 1 && result.unabsorbed == 0 → false
+↳   left == 0 → <not evaluated>
+✘ Test whatTheMeasureDoesNotCountIsNotShifted() failed after 0.002 seconds with 3 issues.
+↳ /// The shift and the measure that calls it agree on what an excess is
+↳ /// (`primalInfeasibility`: a violation above the feasibility tolerance). Where the measure
+↳ /// finds nothing — a value inside its bounds, on a bound, outside one by exactly the
+↳ /// tolerance — the shift moves nothing and the bounds do not count as perturbed; just
+↳ /// beyond the tolerance the measure finds the excess and the shift absorbs it.
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+↳ column 3, side 1.0: (shifted: 0, unabsorbed: 0.0)
+↳ absorbed.shifted == 1 && absorbed.unabsorbed == 0 → false
+↳   absorbed.shifted == 1 → false
+↳   absorbed.unabsorbed == 0 → <not evaluated>
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+↳ column 3, side 1.0: [5.0, 5.0]
+↳ (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column] → false
+↳   (sign < 0 ? moved.lower[column] : moved.upper[column]) → 5.0
+↳   values[column] → 5.000059604644775
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+↳ column 3, side 1.0: (shifted: 0, unabsorbed: 0.0)
+↳ refused.shifted == 0 && refused.unabsorbed == excess → false
+↳   refused.shifted == 0 → true
+↳   refused.unabsorbed == excess → false
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() failed after 0.002 seconds with 18 issues.
+↳ /// The limit is 100 tolerances times max(1, |bound|), and an excess of exactly that much
+↳ /// is absorbed: at every finite bound of the model (1, 1, −4, 8 and both sides of the
+↳ /// fixed 5) the value at that distance moves the bound, by the limit and no further
+↳ /// (`one_shift_moves_a_bound_by_at_most_the_limit`), and the next value beyond it moves
+↳ /// nothing and is returned. The tolerance is a power of two, so the limit and both
+↳ /// values are exact.
+✘ Suite BoundShiftTests failed after 0.002 seconds with 49 issues.
+✘ Test run with 7 tests in 1 suite failed after 0.002 seconds with 49 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

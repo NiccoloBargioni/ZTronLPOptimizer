@@ -1,0 +1,114 @@
+Building for debugging...
+Build complete! (18,85 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite StartPerturbationTests started.
+◇ Test everyOtherStartIsPerturbedLikeAColdStart() started.
+◇ Test aRunPerturbsItsStartOnce() started.
+◇ Test phaseOneIsNotPerturbedAndPhaseTwoIs() started.
+◇ Test aProblemWithoutNonbasicColumnsHasTheShareZero() started.
+◇ Test aNodeStartWhoseBasisDoesNotFitIsIgnoredWithAWarning() started.
+◇ Test theStartPerturbationKeepsTheStartDualFeasible() started.
+◇ Test aRunWithACutoffIsNotPerturbedAtItsStart() started.
+◇ Test thePrimalMethodRunsAsUnderOnStall() started.
+◇ Test aCleanUpEndsAtTheRunsIterationLimit() started.
+◇ Test theFallbackInsideTheBigBoxesIsTheStart() started.
+◇ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() started.
+◇ Test theShareIsThirtyPercent() started.
+◇ Test aDegenerateStartIsPerturbedAtOnce() started.
+◇ Test aboveTheShareIsTheIntegerRule() started.
+◇ Test aDualStallIsAnsweredUnderAutomatic() started.
+◇ Test nodeStartsAreNotPerturbed() started.
+◇ Test theCleanUpAfterABoundPerturbationIsNotAStart() started.
+◇ Test threeOfTenDoNotPerturbAndFourOfTenDo() started.
+◇ Test aCleanUpOfMoreThanTwentyIterationsEndsOptimal() started.
+◇ Test theCleanUpFindsTheTrueOptimum() started.
+◇ Test automaticAnswersAStallAsOnStallDoes() started.
+◇ Test aNodeStartThroughSolveFollowsOnStall() started.
+◇ Test theShareCountsFixedAndFreeColumnsAndLogicals() started.
+◇ Test aCleanUpIsLongPastFiveHundredIterationsOrATenthOfTheRows() started.
+◇ Test aNodeStartFollowsOnStall() started.
+◇ Test theCleanUpOfTheBoundsHasNoCapOfItsOwnEither() started.
+◇ Test theDefaultIsStillOnStall() started.
+◇ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() started.
+◇ Test aStartFeasibleWithinTheDefaultToleranceBecomesExactlyFeasible() started.
+◇ Test aLongCleanUpIsNotAFailure() started.
+◇ Test aSecondOpinionOfTheDualMethodIsItsStart() started.
+◇ Test onlyAutomaticCountsAStartPerturbation() started.
+✘ Test aCleanUpIsLongPastFiveHundredIterationsOrATenthOfTheRows() recorded an issue at StartPerturbationTests.swift:742:9: Expectation failed: SimplexEngine.longCleanUpIterations == 500
+↳ SimplexEngine.longCleanUpIterations == 500 → false
+↳   SimplexEngine.longCleanUpIterations → 0
+✘ Test aCleanUpIsLongPastFiveHundredIterationsOrATenthOfTheRows() recorded an issue at StartPerturbationTests.swift:744:9: Expectation failed: thresholds == [500, 500, 500, 501, 8_000]
+↳ [0, 0, 0, 0, 0]
+↳ thresholds == [500, 500, 500, 501, 8_000] → false
+↳   thresholds → [0, 0, 0, 0, 0]
+↳   [500, 500, 500, 501, 8_000] → [500, 500, 500, 501, 8000]
+✔ Test aProblemWithoutNonbasicColumnsHasTheShareZero() passed after 0.049 seconds.
+✔ Test aRunPerturbsItsStartOnce() passed after 0.049 seconds.
+✔ Test phaseOneIsNotPerturbedAndPhaseTwoIs() passed after 0.049 seconds.
+✔ Test aNodeStartWhoseBasisDoesNotFitIsIgnoredWithAWarning() passed after 0.049 seconds.
+✔ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() passed after 0.049 seconds.
+✔ Test theShareIsThirtyPercent() passed after 0.049 seconds.
+✔ Test theStartPerturbationKeepsTheStartDualFeasible() passed after 0.051 seconds.
+✔ Test everyOtherStartIsPerturbedLikeAColdStart() passed after 0.051 seconds.
+✔ Test aDegenerateStartIsPerturbedAtOnce() passed after 0.051 seconds.
+✔ Test theCleanUpAfterABoundPerturbationIsNotAStart() passed after 0.051 seconds.
+✔ Test threeOfTenDoNotPerturbAndFourOfTenDo() passed after 0.051 seconds.
+✔ Test theCleanUpFindsTheTrueOptimum() passed after 0.051 seconds.
+✔ Test automaticAnswersAStallAsOnStallDoes() passed after 0.051 seconds.
+✔ Test theShareCountsFixedAndFreeColumnsAndLogicals() passed after 0.051 seconds.
+✘ Test aCleanUpIsLongPastFiveHundredIterationsOrATenthOfTheRows() failed after 0.051 seconds with 2 issues.
+↳ /// When a clean-up is reported as long: past 500 iterations, the cap it had, or past a
+↳ /// tenth of the rows where that is more (§4.6: max(500, m / 10)).
+✔ Test theDefaultIsStillOnStall() passed after 0.051 seconds.
+✔ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() passed after 0.051 seconds.
+✔ Test aStartFeasibleWithinTheDefaultToleranceBecomesExactlyFeasible() passed after 0.051 seconds.
+✔ Test aboveTheShareIsTheIntegerRule() passed after 0.051 seconds.
+✔ Test aSecondOpinionOfTheDualMethodIsItsStart() passed after 0.051 seconds.
+✔ Test nodeStartsAreNotPerturbed() passed after 0.051 seconds.
+✔ Test aNodeStartThroughSolveFollowsOnStall() passed after 0.084 seconds.
+✔ Test onlyAutomaticCountsAStartPerturbation() passed after 0.094 seconds.
+✔ Test aRunWithACutoffIsNotPerturbedAtItsStart() passed after 0.094 seconds.
+✔ Test theCleanUpOfTheBoundsHasNoCapOfItsOwnEither() passed after 0.105 seconds.
+✘ Test aCleanUpEndsAtTheRunsIterationLimit() recorded an issue at StartPerturbationTests.swift:721:13: Expectation failed: stopped.status == .iterationLimit && stopped.iterations == limit
+↳ .dual: .optimal after 105 of 69
+↳ stopped.status == .iterationLimit && stopped.iterations == limit → false
+↳   stopped.status == .iterationLimit → false
+↳   stopped.iterations == limit → <not evaluated>
+✘ Test aCleanUpEndsAtTheRunsIterationLimit() recorded an issue at StartPerturbationTests.swift:721:13: Expectation failed: stopped.status == .iterationLimit && stopped.iterations == limit
+↳ .primal: .optimal after 60 of 45
+↳ stopped.status == .iterationLimit && stopped.iterations == limit → false
+↳   stopped.status == .iterationLimit → false
+↳   stopped.iterations == limit → <not evaluated>
+✘ Test aCleanUpEndsAtTheRunsIterationLimit() failed after 0.244 seconds with 2 issues.
+↳ /// The clean-up runs to the run's own iteration limit, and ending there is the run's
+↳ /// "iteration limit", not a failure and not more iterations than the caller allowed. The
+↳ /// limit is set in the middle of the clean-up, for the clean-up of the costs (the dual
+↳ /// method on the near ties of order 20) and for the clean-up of the bounds (the primal
+↳ /// method on 30 blocks, a clean-up of 30 pivots).
+✔ Test aCleanUpOfMoreThanTwentyIterationsEndsOptimal() passed after 0.343 seconds.
+✔ Test theFallbackInsideTheBigBoxesIsTheStart() passed after 4.256 seconds.
+✘ Test aLongCleanUpIsNotAFailure() recorded an issue at StartPerturbationTests.swift:683:9: Expectation failed: whole.status == .optimal && reference.status == .optimal
+↳ .numericalFailure("the clean-up after cost perturbation exceeded 500 iterations"), .optimal
+↳ whole.status == .optimal && reference.status == .optimal → false
+↳   whole.status == .optimal → false
+↳   reference.status == .optimal → <not evaluated>
+✘ Test aLongCleanUpIsNotAFailure() recorded an issue at StartPerturbationTests.swift:686:9: Expectation failed: warnings.count == 1 && warnings.first?.hasSuffix(" iterations, more than the 500 past which it is reported") == true
+↳ []
+↳ warnings.count == 1 && warnings.first?.hasSuffix(" iterations, more than the 500 past which it is reported") == true → false
+↳   warnings.count == 1 → false
+↳   warnings.first?.hasSuffix(" iterations, more than the 500 past which it is reported") == true → <not evaluated>
+✘ Test aLongCleanUpIsNotAFailure() failed after 4.771 seconds with 2 issues.
+↳ /// The row's test. The assignment LP of order 80 with near ties has a clean-up of more
+↳ /// than 500 iterations (590, after 169 of the dual method), the cap that made seven runs
+↳ /// of the sweep fail. With no budget of its own (`nil`, the default) the run ends optimal,
+↳ /// on the optimum the unperturbed run finds, and says once that the clean-up was long.
+↳ /// With a budget of 20 it fails with the message it had.
+✔ Test thePrimalMethodRunsAsUnderOnStall() passed after 9.285 seconds.
+✔ Test aDualStallIsAnsweredUnderAutomatic() passed after 9.358 seconds.
+✔ Test aNodeStartFollowsOnStall() passed after 9.400 seconds.
+✘ Suite StartPerturbationTests failed after 9.400 seconds with 6 issues.
+✘ Test run with 32 tests in 1 suite failed after 9.400 seconds with 6 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

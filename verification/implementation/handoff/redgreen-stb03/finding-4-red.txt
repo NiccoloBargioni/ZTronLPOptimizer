@@ -1,0 +1,219 @@
+Building for debugging...
+Build complete! (31,14 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite SearchExhaustedTests started.
+◇ Suite OptimalAnswerFindingTests started.
+◇ Test aBoundHandedOverExactlyAtTheCutoffIsWithinTheGap() started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() started.
+◇ Test withoutAnIncumbentNoBoundIsWithinTheGap() started.
+◇ Test afterARefusedBoundATreeRunEmptyIsFeasibleNotOptimal(_:) started.
+◇ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() started.
+◇ Test aTreeRunEmptyWithItsBoundOutsideTheGapIsFeasibleNotOptimal() started.
+◇ Test withAnEngineGivingNoCheckedBoundTheAnswerIsFeasibleWithoutABound() started.
+◇ Test theFinishedEventCarriesTheStatus() started.
+◇ Test aBoundJustOutsideTheGapIsNotOptimal() started.
+◇ Test aTreeRunEmptyWithoutAnIncumbentIsInfeasible() started.
+◇ Test aMaximizingSearchIsJudgedInItsOwnSense() started.
+◇ Test underAnObjectiveStepABoundBelowTheCutoffIsNotOptimal() started.
+◇ Test aBoundWithinTheGapIsOptimal(_:_:) started.
+◇ Test aSearchStoppedByALimitIsNamedByTheLimit() started.
+◇ Test underAnObjectiveStepATreeClosedAtTheCutoffIsOptimal() started.
+◇ Test case passing 1 argument engine → "dual" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test case passing 1 argument engine → "primal" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test case passing 1 argument maximizing → false to afterARefusedBoundATreeRunEmptyIsFeasibleNotOptimal(_:) started.
+◇ Test case passing 1 argument engine → "unchecked" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() recorded an issue at GroupReviewOpenFindingTests.swift:113:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, bound -inf, gap inf
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() recorded an issue at GroupReviewOpenFindingTests.swift:92:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, objective 1.5, bound 0.3, gap 0.7999999999999999
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+◇ Test case passing 1 argument maximizing → true to afterARefusedBoundATreeRunEmptyIsFeasibleNotOptimal(_:) started.
+✘ Test afterARefusedBoundATreeRunEmptyIsFeasibleNotOptimal(_:) recorded an issue with 1 argument maximizing → false at SearchExhaustedTests.swift:96:9: Expectation failed: analysis.status == exhausted
+↳ .optimal
+↳ analysis.status == exhausted → false
+↳   analysis.status → .optimal
+↳   exhausted → .feasible(stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳       stoppedBy → .searchExhausted
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() recorded an issue at GroupReviewOpenFindingTests.swift:102:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, objective 1.5, bound -inf, gap inf
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+✘ Test withoutAnIncumbentNoBoundIsWithinTheGap() recorded an issue at SearchExhaustedTests.swift:222:9: Expectation failed: !summary.boundWithinGap
+↳ !summary.boundWithinGap → true
+↳   summary.boundWithinGap → false
+↳     summary → TreeSummary(closeReason: ZTronLPBranchAndBound.CloseReason.complete, incumbent: ZTronLPBranchAndBound.Incumbent(objective: inf, x: nil), provenBound: 3.0, relativeGap: nil, nodesProcessed: 1, nodesOpen: 0, lpIterations: 0, incumbentHistory: [], warnings: [], waiters: 0, boundWithinGap: true)
+↳       closeReason → .complete
+↳       incumbent → Incumbent(objective: inf, x: nil)
+↳         objective → inf
+↳         x → nil
+↳       provenBound → 3.0
+↳       relativeGap → nil
+↳       nodesProcessed → 1
+↳       nodesOpen → 0
+↳       lpIterations → 0
+↳       incumbentHistory → []
+↳       warnings → []
+↳       waiters → 0
+↳       boundWithinGap → true
+↳     boundWithinGap → true
+✘ Test aTreeRunEmptyWithItsBoundOutsideTheGapIsFeasibleNotOptimal() recorded an issue at SearchExhaustedTests.swift:51:9: Expectation failed: analysis.status == exhausted
+↳ .optimal
+↳ analysis.status == exhausted → false
+↳   analysis.status → .optimal
+↳   exhausted → .feasible(stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳       stoppedBy → .searchExhausted
+✘ Test aTreeRunEmptyWithItsBoundOutsideTheGapIsFeasibleNotOptimal() recorded an issue at SearchExhaustedTests.swift:52:9: Expectation failed: analysis.status.hasSolution && !analysis.status.isOptimal
+↳ analysis.status.hasSolution && !analysis.status.isOptimal → false
+↳   analysis.status.hasSolution → true
+↳   !analysis.status.isOptimal → false
+✘ Test withAnEngineGivingNoCheckedBoundTheAnswerIsFeasibleWithoutABound() recorded an issue at SearchExhaustedTests.swift:66:9: Expectation failed: analysis.status == exhausted
+↳ .optimal
+↳ analysis.status == exhausted → false
+↳   analysis.status → .optimal
+↳   exhausted → .feasible(stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳       stoppedBy → .searchExhausted
+✘ Test aTreeRunEmptyWithItsBoundOutsideTheGapIsFeasibleNotOptimal() recorded an issue at SearchExhaustedTests.swift:53:9: Expectation failed: analysis.status.stopReason == .searchExhausted
+↳ analysis.status.stopReason == .searchExhausted → false
+↳   analysis.status.stopReason → nil
+↳     some → .searchExhausted
+✘ Test afterARefusedBoundATreeRunEmptyIsFeasibleNotOptimal(_:) recorded an issue with 1 argument maximizing → true at SearchExhaustedTests.swift:96:9: Expectation failed: analysis.status == exhausted
+↳ .optimal
+↳ analysis.status == exhausted → false
+↳   analysis.status → .optimal
+↳   exhausted → .feasible(stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳       stoppedBy → .searchExhausted
+✘ Test aBoundHandedOverExactlyAtTheCutoffIsWithinTheGap() recorded an issue at SearchExhaustedTests.swift:211:9: Expectation failed: !below.boundWithinGap
+↳ !below.boundWithinGap → true
+↳   below.boundWithinGap → false
+↳     below → TreeSummary(closeReason: ZTronLPBranchAndBound.CloseReason.complete, incumbent: ZTronLPBranchAndBound.Incumbent(objective: 1.5, x: Optional([0.0])), provenBound: 1.4998499999999997, relativeGap: Optional(0.00010000000000021103), nodesProcessed: 2, nodesOpen: 0, lpIterations: 0, incumbentHistory: [ZTronLPBranchAndBound.IncumbentEvent(objective: 1.5, node: 0, seconds: 5.333e-06, source: "test")], warnings: [], waiters: 0, boundWithinGap: true)
+↳       closeReason → .complete
+↳       incumbent → Incumbent(objective: 1.5, x: Optional([0.0]))
+↳         objective → 1.5
+↳         x → [0.0]
+↳           some → [0.0]
+↳       provenBound → 1.4998499999999997
+↳       relativeGap → 0.00010000000000021103
+↳         some → 0.00010000000000021103
+↳       nodesProcessed → 2
+↳       nodesOpen → 0
+↳       lpIterations → 0
+↳       incumbentHistory → [ZTronLPBranchAndBound.IncumbentEvent(objective: 1.5, node: 0, seconds: 5.333e-06, source: "test")]
+↳       warnings → []
+↳       waiters → 0
+↳       boundWithinGap → true
+↳     boundWithinGap → true
+✘ Test theFinishedEventCarriesTheStatus() recorded an issue at SearchExhaustedTests.swift:108:9: Expectation failed: finished == [exhausted]
+↳ [ZTronLPCore.SolveStatus.optimal]
+↳ finished == [exhausted] → false
+↳   finished → [ZTronLPCore.SolveStatus.optimal]
+↳   [exhausted] → [ZTronLPCore.SolveStatus.feasible(stoppedBy: ZTronLPCore.StopReason.searchExhausted)]
+✘ Test aBoundJustOutsideTheGapIsNotOptimal() recorded an issue at SearchExhaustedTests.swift:76:9: Expectation failed: analysis.status == exhausted
+↳ .optimal
+↳ analysis.status == exhausted → false
+↳   analysis.status → .optimal
+↳   exhausted → .feasible(stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳       stoppedBy → .searchExhausted
+✘ Test theFinishedEventCarriesTheStatus() recorded an issue at SearchExhaustedTests.swift:109:9: Expectation failed: analysis.status == exhausted
+↳ analysis.status == exhausted → false
+↳   analysis.status → .optimal
+↳   exhausted → .feasible(stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳       stoppedBy → .searchExhausted
+◇ Test case passing 2 arguments checked → 1.5, maximizing → false to aBoundWithinTheGapIsOptimal(_:_:) started.
+✘ Test underAnObjectiveStepABoundBelowTheCutoffIsNotOptimal() recorded an issue at SearchExhaustedTests.swift:123:9: Expectation failed: analysis.status == exhausted
+↳ .optimal
+↳ analysis.status == exhausted → false
+↳   analysis.status → .optimal
+↳   exhausted → .feasible(stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳       stoppedBy → .searchExhausted
+◇ Test case passing 2 arguments checked → 1.5, maximizing → true to aBoundWithinTheGapIsOptimal(_:_:) started.
+◇ Test case passing 2 arguments checked → 1.4999, maximizing → false to aBoundWithinTheGapIsOptimal(_:_:) started.
+◇ Test case passing 2 arguments checked → 1.4999, maximizing → true to aBoundWithinTheGapIsOptimal(_:_:) started.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() failed after 0.002 seconds with 1 issue.
+↳ /// The refusing search run to its end (`RefusedBoundSearch`, the dive answered infeasible):
+↳ /// the bound was refused, the tree runs empty, and the answer is `.optimal` with no bound.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() failed after 0.002 seconds with 1 issue.
+↳ /// Every LP of the search gives the valid, weak checked bound 0.3: the leaves hand over
+↳ /// 0.3, the tree runs empty, and the answer is `.optimal` with the bound 0.3 beside the
+↳ /// objective 1.5.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() failed after 0.002 seconds with 1 issue.
+↳ /// An engine that gives no checked bound: the root's bound is −∞, so is every leaf's, and
+↳ /// the answer is `.optimal` with no bound and a gap of infinity.
+✘ Test afterARefusedBoundATreeRunEmptyIsFeasibleNotOptimal(_:) with 2 test cases failed after 0.002 seconds with 2 issues.
+↳ /// After a refused bound the search has proven nothing (finding 2), and a tree run empty
+↳ /// is then no proof either: the answer is the incumbent, without a bound, with the one
+↳ /// warning. Both senses.
+✘ Test withoutAnIncumbentNoBoundIsWithinTheGap() failed after 0.002 seconds with 1 issue.
+↳ /// Without an incumbent no bound is within the gap of one.
+✘ Test withAnEngineGivingNoCheckedBoundTheAnswerIsFeasibleWithoutABound() failed after 0.002 seconds with 1 issue.
+↳ /// A node engine that gives no checked bound proves nothing: the same status, no bound,
+↳ /// an infinite gap.
+✔ Test aTreeRunEmptyWithoutAnIncumbentIsInfeasible() passed after 0.002 seconds.
+✘ Test aTreeRunEmptyWithItsBoundOutsideTheGapIsFeasibleNotOptimal() failed after 0.002 seconds with 3 issues.
+↳ /// Every LP gives the valid, weak checked bound 0.3. The tree runs empty with 0.3 proven
+↳ /// beside the objective 1.5: the answer keeps its point, its bound and its gap, and says
+↳ /// that the search ended without a proof.
+✘ Test aBoundJustOutsideTheGapIsNotOptimal() failed after 0.002 seconds with 1 issue.
+↳ /// Just outside the gap: the slack for an objective of 1.5 is 1.5e-4, the bound is 2e-4
+↳ /// below.
+✘ Test aBoundHandedOverExactlyAtTheCutoffIsWithinTheGap() failed after 0.002 seconds with 1 issue.
+↳ /// "Within the gap" at the end of a search is the pruning test itself (§4.4), as it is
+↳ /// where the search closes by its gap: a bound handed over by a prune exactly at the
+↳ /// cutoff counts as closed. For the incumbent 1.5 the difference to the cutoff, computed
+↳ /// again, is above the slack by a rounding (1.5000000000000945e-4 against 1.5e-4); the
+↳ /// tree does not compute it again.
+✔ Test aSearchStoppedByALimitIsNamedByTheLimit() passed after 0.002 seconds.
+✘ Test theFinishedEventCarriesTheStatus() failed after 0.002 seconds with 2 issues.
+↳ /// The `.finished` event carries the status of the analysis.
+✘ Test underAnObjectiveStepABoundBelowTheCutoffIsNotOptimal() failed after 0.002 seconds with 1 issue.
+↳ /// Under an objective step (finding 1's search): the incumbent is 2, the cutoff 1 + 2e-9,
+↳ /// and the node x0 ≤ 1 is closed with the checked bound 0.7, which excludes no point at 1.
+↳ /// The tree runs empty with 0.7 proven.
+✔ Test underAnObjectiveStepATreeClosedAtTheCutoffIsOptimal() passed after 0.002 seconds.
+✔ Test aBoundWithinTheGapIsOptimal(_:_:) with 4 test cases passed after 0.002 seconds.
+✘ Test aMaximizingSearchIsJudgedInItsOwnSense() recorded an issue at SearchExhaustedTests.swift:85:9: Expectation failed: analysis.status == exhausted
+↳ .optimal
+↳ analysis.status == exhausted → false
+↳   analysis.status → .optimal
+↳   exhausted → .feasible(stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳       stoppedBy → .searchExhausted
+✘ Test aMaximizingSearchIsJudgedInItsOwnSense() failed after 0.002 seconds with 1 issue.
+↳ /// A maximizing model is judged in its own sense: the bound −0.3 is above the objective
+↳ /// −1.5 by more than the gap.
+✘ Suite SearchExhaustedTests failed after 0.002 seconds with 13 issues.
+MEASURE group-review-4 dual: 50 optimal of 50, 0 without a bound within the gap, widest gap 0.0
+MEASURE group-review-4 primal: 50 optimal of 50, 0 without a bound within the gap, widest gap 0.0
+MEASURE group-review-4 unchecked: 50 optimal of 50, 47 without a bound within the gap, widest gap 0.028732927806097056
+✘ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) recorded an issue with 1 argument engine → "unchecked" at GroupReviewOpenFindingTests.swift:156:9: Expectation failed: open.isEmpty
+↳ 47 of 50 optimal answers have no bound within the gap: ["seed 5300: gap 0.020067476383265833", "seed 5301: gap 0.015306435294478126", "seed 5302: gap 0.02299193861693874", "seed 5303: gap 0.021718005453951354", "seed 5304: gap 0.021153846153846155"]
+↳ open.isEmpty → false
+↳   open → ["seed 5300: gap 0.020067476383265833", "seed 5301: gap 0.015306435294478126", "seed 5302: gap 0.02299193861693874", "seed 5303: gap 0.021718005453951354", "seed 5304: gap 0.021153846153846155", "seed 5305: gap 0.014743236626270018", "seed 5306: gap 0.017746547835462857", "seed 5307: gap 0.015846787961562876", "seed 5308: gap 0.021139897941306142", "seed 5309: gap 0.019419254049173794", "seed 5310: gap 0.024053432983270017", "seed 5311: gap 0.00527328714395682", "seed 5312: gap 0.007574995810289917", "seed 5313: gap 0.004362139917695436", "seed 5314: gap 0.012341536167039617", "seed 5316: gap 0.010029444078224611", "seed 5318: gap 0.013485239130141241", "seed 5319: gap 0.01185271230283575", "seed 5320: gap 0.014625959079283888", "seed 5321: gap 0.009453105666914183", "seed 5322: gap 0.008599290780141763", "seed 5323: gap 0.024051194276200942", "seed 5324: gap 0.014141414141414165", "seed 5325: gap 0.015582482168816686", "seed 5326: gap 0.021338634857521566", "seed 5327: gap 0.010015874871667356", "seed 5328: gap 0.02542195323636983", "seed 5329: gap 0.02408710730314151", "seed 5330: gap 0.009042166484914474", "seed 5331: gap 0.028732927806097056", "seed 5332: gap 0.006934306569343121", "seed 5333: gap 0.015550239234449625", "seed 5335: gap 0.014791373652133165", "seed 5336: gap 0.0063070900391474305", "seed 5337: gap 0.0049623427188406535", "seed 5338: gap 0.020915925491818355", "seed 5339: gap 0.0029127104261271585", "seed 5340: gap 0.020251252578838863", "seed 5341: gap 0.012267990074441616", "seed 5342: gap 0.015841450216450146", "seed 5343: gap 0.013979570396158563", "seed 5344: gap 0.015295774647887237", "seed 5345: gap 0.013234545720916825", "seed 5346: gap 0.008090614886731346", "seed 5347: gap 0.013868162016310186", "seed 5348: gap 0.01866247673384716", "seed 5349: gap 0.020354315868827765"]
+↳   isEmpty → false
+✘ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) with 3 test cases failed after 1.695 seconds with 1 issue.
+↳ /// The measurement: on the 50 `randomMILP` instances of `boundEventsNeverPassTheOptimum`
+↳ /// (they maximize with integral costs on integer columns: an objective step of 1), how many
+↳ /// answers are `.optimal` without a bound within the gap, with the dual simplex, the primal
+↳ /// simplex, and the dual simplex without checked bounds. Each run prints its counts
+↳ /// (`MEASURE group-review-4`). The doc promises none.
+✘ Suite OptimalAnswerFindingTests failed after 1.696 seconds with 4 issues.
+↳ /// Finding 4. A tree run empty is `.optimal` whatever its gap.
+✘ Test run with 17 tests in 2 suites failed after 1.696 seconds with 17 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

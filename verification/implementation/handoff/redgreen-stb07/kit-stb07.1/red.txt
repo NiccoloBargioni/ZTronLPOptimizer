@@ -1,0 +1,60 @@
+# swift test -Xswiftc -warnings-as-errors --filter BoundShiftTests, the steps before + tests + stub of STB-07.1
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:228:13: Expectation failed: result.shifted == 1 && result.unabsorbed == 0
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+✘ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() recorded an issue at BoundShiftTests.swift:256:13: Expectation failed: result.shifted == (shiftIt ? 1 : 0) && result.unabsorbed == 0
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:74:13: Expectation failed: small.shifted == 1 && small.unabsorbed == 0
+✘ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() recorded an issue at BoundShiftTests.swift:198:9: Expectation failed: result.shifted == 1 && abs(result.unabsorbed - 2e-3) <= 1e-12
+✘ Test whatTheMeasureDoesNotCountIsNotShifted() recorded an issue at BoundShiftTests.swift:155:13: Expectation failed: measured > 0 && result.shifted == 1 && result.unabsorbed == 0 && left == 0
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:229:13: Expectation failed: 1 - working == Double(k) * limit
+✔ Test noExcessWithoutAFiniteBoundAFiniteValueAndABasicVariable() passed after 0.001 seconds.
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:228:13: Expectation failed: result.shifted == 1 && result.unabsorbed == 0
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:79:13: Expectation failed: after.lower == expectedLower && after.upper == expectedUpper
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:229:13: Expectation failed: 1 - working == Double(k) * limit
+✘ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() recorded an issue at BoundShiftTests.swift:202:9: Expectation failed: after.lower == Self.trueLower && after.upper == expectedUpper && after.perturbed
+✘ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() recorded an issue at BoundShiftTests.swift:257:13: Expectation failed: working.0 == values[Self.fixed] && working.1 == 5
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:228:13: Expectation failed: result.shifted == 1 && result.unabsorbed == 0
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:229:13: Expectation failed: 1 - working == Double(k) * limit
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:80:13: Expectation failed: after.perturbed
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:82:13: Expectation failed: left == 0
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:228:13: Expectation failed: result.shifted == 1 && result.unabsorbed == 0
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+✘ Test whatTheMeasureDoesNotCountIsNotShifted() recorded an issue at BoundShiftTests.swift:155:13: Expectation failed: measured > 0 && result.shifted == 1 && result.unabsorbed == 0 && left == 0
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:229:13: Expectation failed: 1 - working == Double(k) * limit
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:87:13: Expectation failed: large.shifted == 0 && abs(large.unabsorbed - 1e-3) <= 1e-12
+✘ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() recorded an issue at BoundShiftTests.swift:267:13: Expectation failed: updated && leftAs == (shiftIt ? .atLower : .fixed)
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:228:13: Expectation failed: result.shifted == 1 && result.unabsorbed == 0
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:74:13: Expectation failed: small.shifted == 1 && small.unabsorbed == 0
+✘ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() recorded an issue at BoundShiftTests.swift:207:9: Expectation failed: infinite.shifted == 1 && infinite.unabsorbed == .infinity
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:79:13: Expectation failed: after.lower == expectedLower && after.upper == expectedUpper
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+✘ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() recorded an issue at BoundShiftTests.swift:209:9: Expectation failed: kept.lower == Self.trueLower && kept.upper == expectedUpper
+✘ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() failed after 0.001 seconds with 3 issues.
+✘ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() failed after 0.002 seconds with 4 issues.
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:80:13: Expectation failed: after.perturbed
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:229:13: Expectation failed: 1 - working == Double(k) * limit
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:82:13: Expectation failed: left == 0
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+✘ Test whatTheMeasureDoesNotCountIsNotShifted() recorded an issue at BoundShiftTests.swift:155:13: Expectation failed: measured > 0 && result.shifted == 1 && result.unabsorbed == 0 && left == 0
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() recorded an issue at BoundShiftTests.swift:233:9: Expectation failed: distance == 5 * limit && distance > 5.9e-5 && feasible == 0
+✘ Test smallExcessesAreAbsorbed() recorded an issue at BoundShiftTests.swift:87:13: Expectation failed: large.shifted == 0 && abs(large.unabsorbed - 1e-3) <= 1e-12
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+✘ Test smallExcessesAreAbsorbed() failed after 0.002 seconds with 10 issues.
+✘ Test demonstration_repeatedShiftsOfOneBoundAddUp() failed after 0.002 seconds with 11 issues.
+✘ Test whatTheMeasureDoesNotCountIsNotShifted() failed after 0.002 seconds with 3 issues.
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:112:13: Expectation failed: absorbed.shifted == 1 && absorbed.unabsorbed == 0
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:114:13: Expectation failed: (sign < 0 ? moved.lower[column] : moved.upper[column]) == values[column]
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() recorded an issue at BoundShiftTests.swift:124:13: Expectation failed: refused.shifted == 0 && refused.unabsorbed == excess
+✘ Test theLimitIsInclusiveAndRelativeToTheBound() failed after 0.002 seconds with 18 issues.
+✘ Suite BoundShiftTests failed after 0.002 seconds with 49 issues.
+✘ Test run with 7 tests in 1 suite failed after 0.002 seconds with 49 issues.
+# real	1m17.560s

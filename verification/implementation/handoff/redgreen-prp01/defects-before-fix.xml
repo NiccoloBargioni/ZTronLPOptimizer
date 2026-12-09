@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.5167e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.1875e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.05e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.2791e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.3709e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="7.9333e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.00177175"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.3e-05"/>
+    <testsuite name="TestResults" errors="0" tests="17" failures="53" skipped="0" time="0.131961958">
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hBTheInitializerReadsIntegerBoundsAsTheRuleDoes()" time="0.00179925">
+            <failure message="Expectation failed: propagator.lower == [1e6] (error): (1) rows 0: lower 1000001.0"/>
+            <failure message="Expectation failed: verdict == .consistent (error): (1) rows 0"/>
+            <failure message="Expectation failed: propagator.lower == [1e6] (error): (1) rows 1: lower 1000001.0"/>
+            <failure message="Expectation failed: verdict == .consistent (error): (1) rows 1"/>
+            <failure message="Expectation failed: two.lower == [3] (error): (2) lower 4.0"/>
+            <failure message="Expectation failed: two.lower == [3] (error): (2) after propagate: lower 4.0"/>
+            <failure message="Expectation failed: verdict == .consistent (error): (3) bounds [450347580818.0, 0.0], [450347580828.0, 1.0]"/>
+            <failure message="Expectation failed: three.lower == [b - 1, 0] (error): (3) lower [450347580818.0, 0.0]"/>
+            <failure message="Expectation failed: three.upper == [b + 11, 1] (error): (3) upper [450347580828.0, 1.0]"/>
+            <failure message="Expectation failed: keeps([b - 1, 0], three) (error): (3)"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="k3ABoundRoundedOutwardDoesNotQueueTheRow()" time="0.001841833"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="k5TheRowTestReadsTheOutwardActivities()" time="0.001696125"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hGAContinuousCrossingIsJudgedInTheRulesOwnArithmetic()" time="0.001569709">
+            <failure message="Expectation failed: verdict == .consistent (error): work 0"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r2SidesWithinTwiceTheToleranceAreNoContradiction()" time="0.0017675">
+            <failure message="Expectation failed: verdict == .consistent (error): rl 0.50000015"/>
+            <failure message="Expectation failed: near(propagator.lower[0], lower, within: 1e-11) (error): rl 0.50000015: lower 0.0"/>
+            <failure message="Expectation failed: near(propagator.upper[0], upper, within: 1e-11) (error): rl 0.50000015: upper 1.0"/>
+            <failure message="Expectation failed: near(propagator.lower[0], lower, within: 1e-11) (error): rl 0.50000005: lower 0.50000005"/>
+            <failure message="Expectation failed: near(propagator.upper[0], upper, within: 1e-11) (error): rl 0.50000005: upper 0.50000005"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r4TheVerdictDoesNotDependOnWhichBoundIsGivenFirst()" time="0.00201475">
+            <failure message="Expectation failed: verdict == .consistent (error): (i) initializer: bounds [0.30000004999999996, 0.30000004999999996]"/>
+            <failure message="Expectation failed: propagator.upper[0] == 0.3 (error): (i) initializer: upper 0.30000004999999996"/>
+            <failure message="Expectation failed: verdict == .consistent (error): (ii) one setBounds: bounds [0.30000004999999996, 0.30000004999999996]"/>
+            <failure message="Expectation failed: propagator.upper[0] == 0.3 (error): (ii) one setBounds: upper 0.30000004999999996"/>
+            <failure message="Expectation failed: propagator.lower[0] == lower (error): (iii) upper, then lower: lower 0.3"/>
+            <failure message="Expectation failed: verdict == .consistent (error): (iv) lower, then upper: bounds [0.30000004999999996, 0.30000004999999996]"/>
+            <failure message="Expectation failed: propagator.upper[0] == 0.3 (error): (iv) lower, then upper: upper 0.30000004999999996"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hFTheSidesTestAllowsTheRulesOwnRoundingOfTheSides()" time="0.001504875">
+            <failure message="Expectation failed: verdict == .consistent (error): work 0"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hCTheAllowanceIsSummedOverStoredEntries()" time="0.001546667">
+            <failure message="Expectation failed: verdict == .consistent (error): work 0"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="k4ARowOfZeroCoefficientsHasTheUnitOne()" time="0.001531417"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hAAnImpliedBoundCoversTheRoundingOfTheRulesOwnSums()" time="0.131602333">
+            <failure message="Expectation failed: upper &gt;= 0x1p49 (error): implied upper of x0: 2^49 + -2750.0"/>
+            <failure message="Expectation failed: tightened.upper[0] &gt;= 0x1p49 (error): upper of x0 after tighten: 2^49 + -2750.0"/>
+            <failure message="Expectation failed: keeps(point, tightened) (error)"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="k2TheRowTestIsAtTheAllowance()" time="0.00175975">
+            <failure message="Expectation failed: verdict == expected (error): f 0.99: ru 4999999.999966826, work 0"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hATheRowTestCoversTheRoundingOfTheRulesOwnSums()" time="0.084346084">
+            <failure message="Expectation failed: verdict == .limit || verdict == .consistent (error): // Not `.infeasible`, whichever row: `.limit` when the row was queued again, else
+// `.consistent`.
+.infeasible(row: Optional(0)), work 0"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r1VerdictDoesNotDependOnTheOrderOfTheRows()" time="0.001831208">
+            <failure message="Expectation failed: secondVerdict == .infeasible(row: 1) (error): integer false, order B, A: bounds [3.0, 3.0], work 7"/>
+            <failure message="Expectation failed: secondVerdict == .infeasible(row: 1) (error): integer true, order B, A: bounds [3.0, 3.0], work 7"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r3VerdictsMeasureColumnsAndRowsAsTheRuleDoes()" time="0.002017917">
+            <failure message="Expectation failed: a.propagate(workLimit: .max) == .consistent (error): (a)"/>
+            <failure message="Expectation failed: bVerdict == .infeasible(row: 0) (error): (b) bounds [10000000.5, 10000000.5]"/>
+            <failure message="Expectation failed: b.upper[0] == 1e7 (error): (b) upper 10000000.5"/>
+            <failure message="Expectation failed: c.propagate(workLimit: .max) == .consistent (error): (c)"/>
+            <failure message="Expectation failed: d.propagate(workLimit: .max) == .consistent (error): (d)"/>
+            <failure message="Expectation failed: near(d.upper[0], 1 + 1e-7, within: 1e-11) (error): (d) upper 2.0"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r5NoClampExcludesAnAdmittedPointOrKeepsARejectedOne()" time="0.001970583">
+            <failure message="Expectation failed: near(a.upper[0], 1e-7 - 1e-12, within: 1e-15) (error): (a) upper 0.0"/>
+            <failure message="Expectation failed: near(b.lower[0], 0.05 - 1e-7, within: 1e-11) (error): (b) lower 0.05"/>
+            <failure message="Expectation failed: near(b.upper[0], 1 + 1e-7, within: 1e-11) (error): (b) upper 1.0"/>
+            <failure message="Expectation failed: c1Verdict == .infeasible(row: 0) (error): (c)(i) bounds [3.0, 3.0]"/>
+            <failure message="Expectation failed: c2.upper == [2] (error): (c)(ii) upper 3.0"/>
+            <failure message="Expectation failed: d.upper == [2e7 - 1] (error): (d) upper 20000000.0"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="k1TheSidesThresholdCarriesTheRoundoffOfTheSides()" time="0.0017655">
+            <failure message="Expectation failed: verdict == .consistent (error): rl 10000000.00005: work 0"/>
+            <failure message="Expectation failed: verdict == .consistent (error): rl 10000000.00003: work 0"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r6AnIntegralityToleranceOfAHalfOrMoreLoosensNoBound()" time="0.001860167">
+            <failure message="Expectation failed: a.lower == [1] (error): (a) new: lower -1.0"/>
+            <failure message="Expectation failed: a.upper == [3] (error): (a) new: upper 4.0"/>
+            <failure message="Expectation failed: a.lower == [1] &amp;&amp; a.upper == [3] (error): (a) after propagate: [-1.0, 4.0]"/>
+            <failure message="Expectation failed: b.lower == [0.2] (error): (b) lower -1.0"/>
+            <failure message="Expectation failed: b.upper == [3.2] (error): (b) upper 4.0"/>
+            <failure message="Expectation failed: c.lower == [0] (error): (c) lower -1.0"/>
+            <failure message="Expectation failed: c.upper == [10] (error): (c) upper 4.0"/>
+        </testcase>
+    </testsuite>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.825e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.8792e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.8333e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.6542e-05"/>
+</testsuites>

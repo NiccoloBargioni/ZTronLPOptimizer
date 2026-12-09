@@ -180,7 +180,39 @@ public struct CompiledLP: Sendable, Equatable {
         a.multiply(x)
     }
 
-    /// The largest violation of a column bound and of a row bound at `x`, both ≥ 0.
+    /// Row activities `A·x` as the record's measure reads them (specification v0.2 §4.3; the
+    /// closing review of group STB-04, finding 2): each row is summed in a `CompensatedSum`,
+    /// which keeps what each product and each addition rounds away, and is rounded once at the
+    /// end. A plain sum (`rowActivity`) can be off by more than the row's rounding floor, and
+    /// then reports a row that holds as missed, and one that is missed as met.
+    ///
+    /// In exact arithmetic the accumulation is the activity itself
+    /// (`verification/lean/CompensatedRowActivity.lean`, `row_value_is_exact`), given that a
+    /// two-sum and a fused multiply-add return what their rounding left out exactly, which holds
+    /// in doubles away from overflow and underflow. The additions of the kept parts and the last
+    /// sum do round; that this costs less than half a row's rounding floor is an assumption,
+    /// measured against an exact sum in `ViolationTests`. Where the accumulated value is not
+    /// finite (a term that is not, or a sum that overflows), the row's plain sum is returned, as
+    /// `rowActivity` has it (`high_is_the_plain_sum`), so what is not finite is measured as
+    /// before.
+    package func compensatedRowActivity(at x: [Double]) -> [Double] {
+        precondition(x.count == n, "dimension mismatch")
+        var rows = [CompensatedSum](repeating: CompensatedSum(), count: m)
+        for j in 0..<n {
+            let xj = x[j]
+            if xj == 0 { continue }
+            for p in a.colStart[j]..<a.colStart[j + 1] {
+                rows[Int(a.rowIndex[p])].add(a.values[p], times: xj)
+            }
+        }
+        return rows.map { sum in
+            let value = sum.value
+            return value.isFinite ? value : sum.high
+        }
+    }
+
+    /// The largest violation of a column bound and of a row bound at `x`, both ≥ 0. The row
+    /// activities are `compensatedRowActivity(at:)`'s, right to the rows' rounding floors.
     ///
     /// A NaN is never ignored: a NaN coordinate of `x`, a NaN row activity (a NaN coordinate in
     /// the row, or `∞ − ∞`) or a NaN bound makes the corresponding component `+∞`, because a
@@ -192,12 +224,43 @@ public struct CompiledLP: Sendable, Equatable {
             if x[j].isNaN || xl[j].isNaN || xu[j].isNaN { boundViolation = .infinity }
         }
         var rowViolation = 0.0
-        let activity = rowActivity(x)
+        let activity = compensatedRowActivity(at: x)
         for i in 0..<m {
             rowViolation = Swift.max(rowViolation, rl[i] - activity[i], activity[i] - ru[i])
             if activity[i].isNaN || rl[i].isNaN || ru[i].isNaN { rowViolation = .infinity }
         }
         return (boundViolation, rowViolation)
+    }
+
+    /// The sum of the magnitudes of each row's terms at `x`, `Σ_j |a_ij·x_j|`, one per row: the
+    /// size the simplex's relative feasibility rule and the rounding floor of a row are taken
+    /// from. A row with no term has 0.
+    package func rowTermMagnitudes(at x: [Double]) -> [Double] {
+        precondition(x.count == n, "dimension mismatch")
+        var sums = [Double](repeating: 0, count: m)
+        for j in 0..<n {
+            for p in a.colStart[j]..<a.colStart[j + 1] {
+                sums[Int(a.rowIndex[p])] += Swift.abs(a.values[p] * x[j])
+            }
+        }
+        return sums
+    }
+
+    /// The units in the last place of the sum of a row's term magnitudes that make the row's
+    /// rounding floor (specification v0.2 §4.3, §4.9): 4. It protects the measure from reading
+    /// rounding as a violation: a row's activity, summed from its terms, can be off by a few
+    /// units in the last place of their magnitudes, and an excess under the floor is not taken
+    /// for a property of the point.
+    package static let roundingFloorUnits = 4.0
+
+    /// The rounding floor of each row at `x` (specification v0.2 §4.3): four units in the last
+    /// place of the sum of the magnitudes of the row's terms, `4·ulp(Σ_j |a_ij·x_j|)`.
+    ///
+    /// It is taken from the size of the terms, not from the activity: a row whose terms cancel
+    /// has the floor of its terms. For a row with no term, or whose terms are all 0, it is
+    /// four times the smallest positive double.
+    public func roundingFloors(at x: [Double]) -> [Double] {
+        rowTermMagnitudes(at: x).map { Self.roundingFloorUnits * $0.ulp }
     }
 
     /// A copy with different column bounds.

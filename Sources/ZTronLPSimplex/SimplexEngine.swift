@@ -22,15 +22,34 @@ enum EngineFailure: Error {
 package struct SimplexFaultInjection: Sendable {
     /// The next this-many residual checks report failure regardless of the residual.
     package var failingResidualChecks = 0
-    /// The iteration budget of the clean-up that follows the removal of a perturbation
-    /// (§7.3: bounded to 500). A test lowers it to see the budget being enforced.
-    package var cleanupIterationLimit = 500
+    /// An iteration budget of its own for the clean-up that follows the removal of a
+    /// perturbation, counted from the clean-up's first iteration: past it the run fails.
+    /// `nil`: the clean-up has no budget of its own and runs to the run's iteration limit
+    /// (specification v0.2 §4.6). A test sets one to see a budget being enforced.
+    package var cleanupIterationLimit: Int? = nil
     /// Leaves out the refinement pass that ends an unlimited run, so a test can compare the
     /// answer with and without it.
     package var skipRefinement = false
+    /// In phase 2 of the primal method, every `every` iterations (a value below 1 counts as
+    /// 1), one basic variable that sits on a working bound is put `amount` past it, as the
+    /// rounding of the updates can leave it, so a test can see what the method does with a
+    /// basic variable found outside a bound (specification v0.2 §4.7; `injectDrift` says
+    /// which variable). When no basic variable sits on a bound nothing is pushed, and the
+    /// first later pass of phase 2 that has one pushes it. `nil`: no push.
+    package var phaseTwoDrift: (every: Int, amount: Double)? = nil
+    /// Leaves out the residual refinement alone (`refineResidual`), the rest of the refinement
+    /// pass kept, so a test can tell the loop from the pass's pivots at each place `refine`
+    /// calls it.
+    package var skipResidualRefinement = false
     /// The pivots the refinement pass may spend; `nil` is its own bound. A test sets 0 to see
     /// the pass give up and the run return to the basis it started from.
     package var refinementIterationLimit: Int? = nil
+    /// The iterations dual phase 1 may spend on its subproblem, counted from the call
+    /// (`runDualFromAnyStart`): the smaller of it and what is left of the run's cap. If phase 1
+    /// stops at a hook below what is left, the start falls back to the ±1e6 boxes from the basis
+    /// it was entered with; at the cap nothing takes over. `nil` is phase 1's own budget, `phaseOneBudgetFactor` × (m + n). A test sets 0 to
+    /// see the fallback.
+    package var phaseOneIterationLimit: Int? = nil
     /// Raises a cancellation at the start of the refinement pass's own pivoting, so a test can
     /// see that the run keeps the answer it had and returns without refactoring.
     package var stopInsideRefinement = false
@@ -40,6 +59,22 @@ package struct SimplexFaultInjection: Sendable {
     /// The next this-many checks of a dual ray as a Farkas certificate fail regardless of the
     /// ray, so a test can see what a run does with an "infeasible" it cannot prove.
     package var rejectedCertificates = 0
+    /// The next this-many checks of a primal ray as a certificate of unboundedness
+    /// (`unboundedIsVerified`) fail regardless of the ray, so a test can see what a run does
+    /// with an "unbounded" it cannot prove.
+    package var rejectedRays = 0
+    /// The next this-many passes of a run that end "unbounded" are read as an "infeasible"
+    /// with no dual ray, so a test can see what a run does with an "unbounded" that follows
+    /// the other method's second opinion.
+    package var unboundedReadAsInfeasible = 0
+    /// Raises a cancellation at the start of the pass that repeats an "unbounded" whose ray
+    /// failed the check, so a test can see that a second pass which does not return leaves the
+    /// engine's tolerances as they were.
+    package var stopInsideUnboundedRetry = false
+    /// The dual method perturbs its costs (`perturbCosts`) once, after this many of its own
+    /// iterations, as a stall under `.onStall` does after a thousand, so a test can see what a
+    /// perturbation made inside a run leaves. `nil`: no such perturbation.
+    package var costPerturbationAfter: Int? = nil
     package init() {}
 }
 
@@ -119,6 +154,14 @@ public struct SimplexEngine: ~Copyable {
     // MARK: Problem (scaled working copy)
 
     package let lp: CompiledLP
+    /// The problem before scaling: the one `lp` is the scaled working copy of, in the space
+    /// an outcome's values are reported in; in a whole solve and in the crossover of the
+    /// interior point, the presolved problem. A claim
+    /// is checked on it (specification v0.2 §4.1). `nil` for an engine that was handed a
+    /// working copy alone: its checks are then made on `lp`. A problem that carries scale
+    /// factors of its own is not one before scaling, and counts as none
+    /// (`problemBeforeScaling`).
+    package var given: CompiledLP? = nil
     let m: Int
     let n: Int
     /// n + m.
@@ -131,7 +174,9 @@ public struct SimplexEngine: ~Copyable {
 
     // MARK: Bounds and costs, one entry per column of [A −I]
 
-    /// Working bounds: the true bounds, possibly perturbed or made artificially finite.
+    /// Working bounds: the true bounds, possibly perturbed or made artificially finite, or,
+    /// while `phaseOneBounds` is up, the boxes of dual phase 1, which replace finite true
+    /// bounds too.
     var lower: [Double]
     var upper: [Double]
     var trueLower: [Double]
@@ -191,11 +236,25 @@ public struct SimplexEngine: ~Copyable {
     var iterations = 0
     var phase1Iterations = 0
     var refactorizations = 0
+    /// How often this run has installed the ±1e6 boxes (`installArtificialBounds`): 0 when
+    /// dual phase 1 by the boxed subproblem did without them (specification v0.2 §4.5).
+    package var artificialBoundInstalls = 0
+    /// How often this run has perturbed its costs at the dual method's start, under
+    /// `Simplex.Perturbation.automatic` (specification v0.2 §4.6): 0 or 1.
+    package var startPerturbations = 0
+    /// Up from the beginning of a run without a cutoff until the dual method has had its
+    /// start, the first entry of `runDual` that is not under the boxes of dual phase 1, or a
+    /// clean-up has begun; a node's start (`prepare(.incremental)`) lowers it before the method
+    /// begins. Only while it is up may `.automatic` perturb the costs there.
+    var dualStartPending = false
     var consecutiveResidualFailures = 0
     var iterationsSinceResidualCheck = 0
     var boundsPerturbed = false
     var costsPerturbed = false
     var artificialBounds = false
+    /// True while the working bounds are the boxes of the dual phase-1 subproblem
+    /// (`installPhaseOneBounds`, specification v0.2 §4.5) and not the true bounds.
+    var phaseOneBounds = false
     /// Set while a clean-up pass runs: no new perturbation may start inside it.
     var suppressPerturbation = false
     /// Pivots taken on entries below the pivot tolerance in this run, because nothing larger
@@ -210,6 +269,13 @@ public struct SimplexEngine: ~Copyable {
     var recentHashCount = 0
     var lastProgressIteration = 0
     var bestProgressValue = Double.infinity
+    /// How many times the fault hook `faults.phaseTwoDrift` has pushed a basic variable past
+    /// a bound, over the life of the engine: no run resets it.
+    package var injectedDrifts = 0
+    /// How many times the primal method has gone back from phase 2 to phase 1 because a basic
+    /// variable was outside a bound and no bound shift absorbed it, over the life of the
+    /// engine: no run resets it. The time that ends a run as a failure is not a return.
+    package var phaseOneReturns = 0
     var lastMethod: Simplex.Method
     var warnings: [String] = []
     var rng: UInt64 = 0x5A17_C0DE_1234_5678
@@ -460,6 +526,22 @@ public struct SimplexEngine: ~Copyable {
 
     /// How many such pivots one run may take before it gives up with a numerical failure.
     var fragilePivotLimit: Int { m + 50 }
+
+    // MARK: - Bound shifting (specification v0.2 §4.7)
+
+    /// The largest excess over a working bound that a bound shift absorbs
+    /// (`shiftBoundsToValues`), in feasibility tolerances and relative to max(1, |bound|). It
+    /// protects the answer of the shifted problem: one shift moves a bound by no more than
+    /// this (`verification/lean/BoundShift.lean`,
+    /// `one_shift_moves_a_bound_by_at_most_the_limit`). An excess beyond it is not absorbed;
+    /// phase 1 repairs it.
+    static var shiftLimitFactor: Double { 100 }
+
+    /// How many times one run of the primal method may return from phase 2 to phase 1,
+    /// because a basic variable was found outside a bound by more than a shift absorbs,
+    /// before it ends as a numerical failure. It protects the run from going back and forth
+    /// between the phases without end.
+    static var phaseReturnLimit: Int { 100 }
 
     // MARK: - Linear algebra on the basis
 
@@ -771,7 +853,9 @@ public struct SimplexEngine: ~Copyable {
         var xs = Array(x[0..<n])
         var ys = y
         var ds = d
-        var primalRay = lastPrimalRay
+        // A primal ray is the proof of "unbounded" and belongs to no other status: a pass on a
+        // face that ended unbounded leaves one behind for the pass that decides.
+        var primalRay = status == .unbounded ? lastPrimalRay : nil
         // A dual ray is the proof of "infeasible" and belongs to no other status.
         var dualRay = status == .infeasible ? lastDualRay : nil
         if let scaling = lp.scaling {
@@ -782,9 +866,20 @@ public struct SimplexEngine: ~Copyable {
             dualRay = dualRay.map { scaling.unscaleDual($0) }
         }
         let objective = objectiveValue()
+        // The bound is the checked one of the multipliers held (specification v0.2 §4.4), on
+        // the problem as given: its true costs and the bounds the engine holds, whatever
+        // perturbation or artificial bounds are in place. It is not the objective of the
+        // basis: a basis that is dual feasible only within a tolerance, or only for perturbed
+        // costs, has an objective that can pass the minimum. The multipliers are read in the
+        // space of that problem: unscaled beside a problem before scaling, the engine's own
+        // beside its scaled copy.
+        let problem = problemAsGiven()
+        let multipliers = problemBeforeScaling == nil ? y : ys
+        let checkedBound = problem.n == n && problem.m == m
+            ? problem.dualBound(y: multipliers, tolerance: tol.dualFeasibility)?.bound : nil
         return SimplexOutcome(
             status: status, finalMethod: lastMethod, objective: objective,
-            dualBound: dualFeasible && !costsPerturbed && !artificialBounds ? objective : nil,
+            dualBound: checkedBound,
             primalFeasible: primalFeasible, dualFeasible: dualFeasible, x: xs, y: ys, d: ds,
             basis: Basis(status: status == .optimal ? cleanedStatuses() : self.status, basic: head),
             primalRay: primalRay, dualRay: dualRay, iterations: iterations,

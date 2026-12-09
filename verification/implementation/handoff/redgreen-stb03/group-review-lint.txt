@@ -1,0 +1,9 @@
+# Scripts/lint.sh after the fix pass of the closing review of group STB-03 (Tue Dec  8 03:01:46 CET 2026)
+@unchecked Sendable occurrences (rule C3):
+  Sources/ZTronLPNumerics/Sparse.swift:329
+  Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1632
+lint: Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1632: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  2 in total
+lint: blocking primitive matching /NS(Recursive)?Lock|os_unfair_lock|OSAllocatedUnfairLock|pthread_(mutex|rwlock|cond)_/ (rule C6):
+Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1633:        private let lock = NSLock()
+exit status 1

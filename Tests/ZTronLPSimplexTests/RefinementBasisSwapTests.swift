@@ -145,7 +145,10 @@ func expectUpdatedAnswer(_ outcome: SimplexOutcome, _ reference: SimplexOutcome,
         let reference = try await runStaged(lp, StagedBasis()) { $0.faults.skipRefinement = true }
         let refined = try await runStaged(lp, StagedBasis())
         #expect(refined.outcome.status == .optimal)
-        #expect(refined.calls == reference.calls + 1, "one refactorization, at the start of the pass")
+        // Two: the double never reports a fresh factorization, so after the one at the start of
+        // the pass the residual loop factors the same basis once more before it solves (the fix
+        // cycle of the closing review of group STB-04, A2).
+        #expect(refined.calls == reference.calls + 2, "one refactorization at the start of the pass, one before the loop")
         #expect(refined.outcome.basis == reference.outcome.basis)
         for j in 0..<2 { #expect(abs(refined.outcome.x[j] - reference.outcome.x[j]) <= 1e-12) }
         #expect(refined.outcome.warnings.isEmpty, "\(refined.outcome.warnings)")

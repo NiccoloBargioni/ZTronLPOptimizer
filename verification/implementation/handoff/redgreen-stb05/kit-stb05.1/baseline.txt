@@ -1,0 +1,52 @@
+# swift test --filter ZTronLPSimplexTests, scratch copy synced from the checkout, before the first edit (77.74 s with its build)
+# every failing line (✘) with the summary last; the four failing suites are the ones that fail on purpose
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .dual at RefinementTests.swift:834:9: Expectation failed: with.excess == 0
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .primal at RefinementTests.swift:834:9: Expectation failed: with.excess == 0
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .dual at RefinementTests.swift:835:9: Expectation failed: with.violation.bounds <= tolerance
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .primal at RefinementTests.swift:835:9: Expectation failed: with.violation.bounds <= tolerance
+✘ Test theLoopDoesNotSolveOnAFactorizationThatCarriesUpdates() recorded an issue at RefinementTests.swift:854:13: Expectation failed: engine.x == start || engine.factor.updatesSinceRefactor == 0
+✘ Test aFiniteResidualLeavesEveryValueFinite() recorded an issue at RefinementTests.swift:878:13: Expectation failed: notFinite.isEmpty
+✘ Test aViolationThatNothingCanMoveIsNotBlamedOnConditioning(_:) recorded an issue with 1 argument method → .primal at LargeTermRowFindingTests.swift:61:9: Expectation failed: blamed.isEmpty
+✘ Test aViolationThatNothingCanMoveIsNotBlamedOnConditioning(_:) recorded an issue with 1 argument method → .dual at LargeTermRowFindingTests.swift:61:9: Expectation failed: blamed.isEmpty
+✘ Test aBasisWithAConditionEstimateOfOneIsNotCalledIllConditioned(_:) recorded an issue with 1 argument method → .primal at LargeTermRowFindingTests.swift:80:9: Expectation failed: blamed.isEmpty
+✘ Test aBasisWithAConditionEstimateOfOneIsNotCalledIllConditioned(_:) recorded an issue with 1 argument method → .dual at LargeTermRowFindingTests.swift:80:9: Expectation failed: blamed.isEmpty
+✘ Test theStatusOfAModelDoesNotDependOnPresolve(_:) recorded an issue with 1 argument method → .primal at LargeTermRowFindingTests.swift:38:13: Expectation failed: with.status == without.status
+✘ Test theStatusOfAModelDoesNotDependOnPresolve(_:) recorded an issue with 1 argument method → .primal at LargeTermRowFindingTests.swift:38:13: Expectation failed: with.status == without.status
+✘ Test theStatusOfAModelDoesNotDependOnPresolve(_:) recorded an issue with 1 argument method → .dual at LargeTermRowFindingTests.swift:38:13: Expectation failed: with.status == without.status
+✘ Test theStatusOfAModelDoesNotDependOnPresolve(_:) recorded an issue with 1 argument method → .dual at LargeTermRowFindingTests.swift:38:13: Expectation failed: with.status == without.status
+✘ Test anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningFindingTests.swift:28:9: Expectation failed: !analysis.warnings.isEmpty
+✘ Test anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningFindingTests.swift:28:9: Expectation failed: !analysis.warnings.isEmpty
+✘ Test aPointWithACoordinateOfPlusInfinityEarnsNoWarning() recorded an issue at RoundingFloorWarningFindingTests.swift:59:9: Expectation failed: warning == nil
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:235:9: Expectation failed: analysis.bound == nil
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:235:9: Expectation failed: analysis.bound == nil
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:265:9: Expectation failed: bound <= optimum + 1e-7 * (1 + abs(optimum))
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:265:9: Expectation failed: bound <= optimum + 1e-7 * (1 + abs(optimum))
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:282:9: Expectation failed: analysis.bound == nil
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:282:9: Expectation failed: analysis.bound == nil
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) with 2 test cases failed after 1.021 seconds with 4 issues.
+✘ Test theLoopDoesNotSolveOnAFactorizationThatCarriesUpdates() failed after 1.022 seconds with 1 issue.
+✘ Test aViolationThatNothingCanMoveIsNotBlamedOnConditioning(_:) with 2 test cases failed after 1.022 seconds with 2 issues.
+✘ Test aFiniteResidualLeavesEveryValueFinite() failed after 1.022 seconds with 1 issue.
+✘ Test aBasisWithAConditionEstimateOfOneIsNotCalledIllConditioned(_:) with 2 test cases failed after 1.022 seconds with 2 issues.
+✘ Test theStatusOfAModelDoesNotDependOnPresolve(_:) with 2 test cases failed after 1.029 seconds with 4 issues.
+✘ Test anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_:) with 2 test cases failed after 1.036 seconds with 2 issues.
+✘ Test aPointWithACoordinateOfPlusInfinityEarnsNoWarning() failed after 1.036 seconds with 1 issue.
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) with 2 test cases failed after 1.048 seconds with 2 issues.
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) with 2 test cases failed after 1.048 seconds with 4 issues.
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) with 2 test cases failed after 1.048 seconds with 2 issues.
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) with 2 test cases failed after 1.049 seconds with 4 issues.
+✘ Test aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun() recorded an issue at RefinementTests.swift:748:13: Expectation failed: violation.rows <= max(unrefined.rows, floor)
+✘ Suite LargeTermRowFindingTests failed after 1.270 seconds with 8 issues.
+✘ Suite RoundingFloorWarningFindingTests failed after 1.279 seconds with 3 issues.
+✘ Test aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun() failed after 1.342 seconds with 1 issue.
+✘ Suite ResidualRefinementFindingTests failed after 1.534 seconds with 7 issues.
+✘ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() recorded an issue at CheckedDualBoundTests.swift:77:9: Expectation failed: counts.withoutABound == 0
+✘ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() failed after 5.715 seconds with 1 issue.
+✘ Suite CheckedDualBoundFindingTests failed after 5.750 seconds with 13 issues.
+✘ Test run with 247 tests in 44 suites failed after 19.343 seconds with 120 issues (including 89 known issues).

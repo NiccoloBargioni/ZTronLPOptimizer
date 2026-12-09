@@ -1,0 +1,45 @@
+✘ Test anIncumbentBelowEveryPartLeavesNoBound() recorded an issue at AcceptedBoundTests.swift:86:9: Expectation failed: await tree.closeReason == nil
+↳ await tree.closeReason == nil → <not evaluated>
+✔ Test aSearchWhoseBoundAgreesWithItsIncumbentIsLeftAsItIs() passed after 0.001 seconds.
+✘ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() failed after 0.001 seconds with 2 issues.
+↳ /// Under an objective step the tree's parts are not checked at all, also where the check
+↳ /// would be sound: when an incumbent arrives, no part closed before it can hold it.
+✘ Test aSecondRefusalAddsNoSecondWarning() recorded an issue at AcceptedBoundTests.swift:53:9: Expectation failed: await tree.acceptedBound(11.5, incumbent: 10) == nil
+↳ await tree.acceptedBound(11.5, incumbent: 10) == nil → <not evaluated>
+✘ Suite AcceptedBoundFindingTests failed after 0.001 seconds with 2 issues.
+↳ /// Found with the step, not repaired: what should hold and does not.
+✘ Test aBoundWithinTheGapsSlackIsAccepted() failed after 0.001 seconds with 2 issues.
+↳ /// "By more than the gap's slack": the slack itself is no contradiction, and without an
+↳ /// incumbent no bound is one.
+✘ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() recorded an issue at AcceptedBoundTests.swift:72:9: Expectation failed: warnings.count == 1
+↳ warnings.count == 1 → false
+↳   warnings.count → 0
+✘ Test aSecondRefusalAddsNoSecondWarning() recorded an issue at AcceptedBoundTests.swift:54:9: Expectation failed: await tree.warnings.count == 1
+↳ await tree.warnings.count == 1 → <not evaluated>
+✘ Test anIncumbentBelowEveryPartLeavesNoBound() failed after 0.001 seconds with 3 issues.
+↳ /// The same contradiction from the other side: an incumbent arrives below every part.
+↳ /// Nothing the tree held agrees with it, so nothing is proven.
+✘ Test aBoundAboveTheIncumbentIsRefused() recorded an issue at AcceptedBoundTests.swift:31:9: Expectation failed: warnings.count == 1
+↳ warnings.count == 1 → false
+↳   warnings.count → 0
+✘ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() recorded an issue at AcceptedBoundTests.swift:73:9: Expectation failed: warnings.first?.contains("10.5") == true && warnings.first?.contains("10.0") == true
+↳ warnings.first?.contains("10.5") == true && warnings.first?.contains("10.0") == true → false
+↳   warnings.first?.contains("10.5") == true → false
+↳   warnings.first?.contains("10.0") == true → <not evaluated>
+✘ Test aBoundAboveTheIncumbentIsRefused() recorded an issue at AcceptedBoundTests.swift:32:9: Expectation failed: warnings.first?.contains("10.5") == true && warnings.first?.contains("10.0") == true
+↳ warnings.first?.contains("10.5") == true && warnings.first?.contains("10.0") == true → false
+↳   warnings.first?.contains("10.5") == true → false
+↳   warnings.first?.contains("10.0") == true → <not evaluated>
+✘ Test aSecondRefusalAddsNoSecondWarning() failed after 0.001 seconds with 3 issues.
+↳ /// One warning for a search, however often its bound is refused.
+✘ Test aBoundAboveTheIncumbentIsRefused() recorded an issue at AcceptedBoundTests.swift:34:9: Expectation failed: await tree.warnings.count == 1
+↳ await tree.warnings.count == 1 → <not evaluated>
+✘ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() failed after 0.001 seconds with 3 issues.
+↳ /// Where the proven bound is raised: a node finishes and every part left is above the
+↳ /// incumbent. The bound stays where it last stood, and the gap is not closed by it.
+✘ Test aBoundAboveTheIncumbentIsRefused() failed after 0.001 seconds with 4 issues.
+↳ /// The row's test.
+✘ Suite AcceptedBoundTests failed after 0.001 seconds with 15 issues.
+✘ Test run with 8 tests in 2 suites failed after 0.001 seconds with 17 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

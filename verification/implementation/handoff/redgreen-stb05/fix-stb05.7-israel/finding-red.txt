@@ -1,0 +1,8 @@
+# PhaseOneStallFindingTests.phaseOneEndsOnIsrael on the synced base (from the baseline run of ZTronLPSimplexTests)
+↳ .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit) after 600 iterations, 600 of them in phase 1; the fallback: 228
+↳ .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit) after 600 iterations, 600 of them in phase 1; the fallback: 228
+✘ Test phaseOneEndsOnIsrael(_:) with 2 test cases failed after 15.544 seconds with 2 issues.
+↳ /// On netlib's `israel` (174 rows, 142 columns) without presolve and scaling the dual
+↳ /// method's run on the phase-1 subproblem stalls: within its first 100 pivots the
+↳ /// subproblem's objective is −1, and it stays there, pivot after pivot, although the
+✘ Suite PhaseOneStallFindingTests failed after 15.558 seconds with 2 issues.

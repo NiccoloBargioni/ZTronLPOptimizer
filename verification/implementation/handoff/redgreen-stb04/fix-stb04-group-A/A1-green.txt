@@ -1,0 +1,8 @@
+# After the A1 repair (the put-back in refineResidual), before A2 to A7. swift test --skip-build --filter 'ZTronLPSimplexTests\.(ResidualRefinementTests|ResidualRefinementFindingTests|ResidualCorrectionTests|RefinementTests)'. Still red here and repaired later: A2, A4 (family and move), A5; the STB-04.7 finding kept red (aRunThatKeepsItsBasisReports...). theViolationTheWarningNamesIsTheAnswers turned green by this repair alone.
+✔ Test aCorrectionThatIsNotFiniteIsPutBackBitForBit() passed after 0.199 seconds.
+✔ Test theViolationTheWarningNamesIsTheAnswers(_:) with 2 test cases passed after 0.199 seconds.
+✔ Test aCorrectionThatLeavesABoundIsPutBackBitForBit(_:) with 2 test cases passed after 0.199 seconds.
+✔ Test onTheHilbertFamilyEveryCorrectionIsKept() passed after 0.275 seconds.
+✔ Test aFiniteResidualLeavesEveryValueFinite() passed after 0.146 seconds.
+✔ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) with 2 test cases passed after 0.146 seconds.
+# A1-green.full: ✘ Test run with 37 tests in 4 suites failed after 2.178 seconds with 23 issues.

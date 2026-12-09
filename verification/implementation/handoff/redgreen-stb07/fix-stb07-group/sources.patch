@@ -1,0 +1,120 @@
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift new/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-09 07:30:08
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-09 07:44:56
+@@ -567,10 +567,12 @@
+     }
+ 
+     /// Runs the requested method, with dual phase 1 when the start is not dual feasible, then
+-    /// removes any perturbation and lets the other method clean up. A clean-up has no cap of
+-    /// its own (specification v0.2 §4.6): it runs to `cap`, the run's iteration limit, and
+-    /// under the gate, and ending there it ends the run at its iteration limit; only a test's
+-    /// `faults.cleanupIterationLimit` makes passing a budget a failure.
++    /// removes any perturbation and lets the other method clean up; an "unbounded" concluded
++    /// while the bounds were perturbed or shifted is decided again on the true bounds when its
++    /// point is outside them. A clean-up has no cap of its own (specification v0.2 §4.6): it
++    /// runs to `cap`, the run's iteration limit, and under the gate, and ending there it ends
++    /// the run at its iteration limit; only a test's `faults.cleanupIterationLimit` makes
++    /// passing a budget a failure.
+     mutating func drive(
+         method: Simplex.Method, cutoff: Double?, cap: Int, gate: inout WorkGate
+     ) async throws -> SimplexOutcome.Status {
+@@ -582,6 +584,29 @@
+             status = try await runDualFromAnyStart(cutoff: cutoff, cap: cap, gate: &gate)
+         }
+ 
++        // An "unbounded" concluded while the bounds were perturbed or shifted is a claim about
++        // that relaxation. Its ray is a ray of the true problem too (neither moves a bound that
++        // is infinite or makes one so), but it proves the true problem unbounded only beside a
++        // point of the true problem (`verification/lean/BoundShiftUnbounded.lean`:
++        // `shift_keeps_rays`, `shifted_ray_proves_unbounded_iff_feasible`,
++        // `an_unbounded_relaxation_proves_nothing`; review of STB-07, finding 1). The
++        // perturbation comes off; when the point is then outside the true bounds the primal
++        // method decides again on them, a clean-up pass in which no shift and no perturbation
++        // starts: an "unbounded" from it rests on a point of the true problem
++        // (`shifted_ray_with_a_true_point`), an "infeasible" goes to the run's certificate check.
++        if status == .unbounded, boundsPerturbed {
++            removeBoundPerturbation()
++            if primalInfeasibility().max > 0 {
++                lastPrimalRay = nil
++                let first = iterations
++                let limit = faults.cleanupIterationLimit.map { first + $0 } ?? cap
++                status = try await runPrimalCleanup(iterationLimit: limit, gate: &gate)
++                if status == .iterationLimit, let budget = faults.cleanupIterationLimit {
++                    throw EngineFailure.numerical("the clean-up after bound perturbation exceeded \(budget) iterations")
++                }
++                await warnIfLong(cleanUpAfter: "bound", iterations: iterations - first)
++            }
++        }
+         guard status == .optimal else { return status }
+ 
+         // Bounds were perturbed by the primal method: the basis is dual feasible for the true
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift new/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift	2026-12-09 07:26:50
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift	2026-12-09 07:48:53
+@@ -610,12 +610,21 @@
+         boundsPerturbed = true
+     }
+ 
+-    /// Restores the true bounds and puts every nonbasic column back on them.
++    /// Restores the true bounds and puts every nonbasic column back on them, with the status
++    /// they call for, as close to the one it has as they allow (`nonbasicStatus`, as
++    /// `restoreTrueData` does), and the hash of the basis to match. A fixed column that a shift
++    /// made two-sided and that left the basis at one of its working bounds is fixed again
++    /// (review of STB-07, finding 3); a column of the older perturbation (`perturbBounds`, which
++    /// moves no fixed and no infinite bound) keeps its status.
+     mutating func removeBoundPerturbation() {
+         guard boundsPerturbed else { return }
+         lower = trueLower
+         upper = trueUpper
+-        for j in 0..<total where pos[j] < 0 { placeNonbasic(j) }
++        for j in 0..<total where pos[j] < 0 {
++            status[j] = nonbasicStatus(j, preferred: status[j])
++            placeNonbasic(j)
++        }
++        rebuildHash()
+         boundsPerturbed = false
+         computePrimals()
+     }
+@@ -774,8 +783,14 @@
+             var fragile = false
+             if entering == nil {
+                 // Nothing prices out. Trust that only on iterates that come straight from a
+-                // fresh factorization.
+-                if factor.updatesSinceRefactor > 0 && verifications < 8 {
++                // fresh factorization, or, once the 8 verifications are spent, on updated ones
++                // whose residual is acceptable (`residualIsAcceptable`, §6.3) where they would be
++                // called optimal: values the updates left wrong are recomputed first (review of
++                // STB-07, finding 2). Phase 1 concludes nothing that is not checked after it: an
++                // "infeasible" needs a dual ray that passes the certificate check. A
++                // refactorization sets the update count to 0, so every further pass through here
++                // follows a pivot: the run's iteration limit bounds them.
++                if factor.updatesSinceRefactor > 0 && (verifications < 8 || (phase == 2 && !residualIsAcceptable())) {
+                     verifications += 1
+                     forceRefactor = true
+                     continue
+@@ -824,7 +839,9 @@
+                     markTaboo(q)
+                     continue
+                 }
+-                if factor.updatesSinceRefactor > 0 && verifications < 8 {
++                // As for "optimal" above: updated values are trusted only with an acceptable
++                // residual once the verifications are spent.
++                if factor.updatesSinceRefactor > 0 && (verifications < 8 || !residualIsAcceptable()) {
+                     verifications += 1
+                     forceRefactor = true
+                     continue
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine.swift new/Sources/ZTronLPSimplex/SimplexEngine.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 07:30:08
++++ new/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 07:44:56
+@@ -533,9 +533,8 @@
+     /// (`shiftBoundsToValues`), in feasibility tolerances and relative to max(1, |bound|). It
+     /// protects the answer of the shifted problem: one shift moves a bound by no more than
+     /// this (`verification/lean/BoundShift.lean`,
+-    /// `one_shift_moves_a_bound_by_at_most_the_limit`), and an excess beyond it is not the
+-    /// rounding of a basis that is still feasible but a basis that lost feasibility, which
+-    /// phase 1 repairs.
++    /// `one_shift_moves_a_bound_by_at_most_the_limit`). An excess beyond it is not absorbed;
++    /// phase 1 repairs it.
+     static var shiftLimitFactor: Double { 100 }
+ 
+     /// How many times one run of the primal method may return from phase 2 to phase 1,

@@ -1,0 +1,166 @@
+diff -ruN base/Sources/ZTronLPCore/Solve/Analysis.swift new/Sources/ZTronLPCore/Solve/Analysis.swift
+--- base/Sources/ZTronLPCore/Solve/Analysis.swift	2026-12-08 12:54:50
++++ new/Sources/ZTronLPCore/Solve/Analysis.swift	2026-12-09 04:10:14
+@@ -34,8 +34,11 @@
+     var seconds: Double { get }
+     var warnings: [String] { get }
+     /// The largest absolute excess of `primal` over a column bound and over a row bound of the
+-    /// problem as it was given. Integrality is not measured. `nil` without a primal solution,
+-    /// and from an analysis that does not measure it.
++    /// problem as it was given. Integrality is not measured. `nil` where `primal` is `nil`. A
++    /// point that is not a solution carries its violation too (an unbounded answer, the
++    /// iterate of a stopped run). Some records with a point carry none: an analysis that does
++    /// not measure it, and an answer of "infeasible" unless it is asked for
++    /// (`Simplex.InfeasiblePointViolation`).
+     var violation: Violation? { get }
+ }
+ 
+diff -ruN base/Sources/ZTronLPInteriorPoint/InteriorPoint.swift new/Sources/ZTronLPInteriorPoint/InteriorPoint.swift
+--- base/Sources/ZTronLPInteriorPoint/InteriorPoint.swift	2026-12-09 02:18:11
++++ new/Sources/ZTronLPInteriorPoint/InteriorPoint.swift	2026-12-09 03:58:05
+@@ -411,7 +411,15 @@
+         let outcome = try await engine.run(
+             method: .primal, warmStart: .primalPoint(point), cutoff: nil, iterationLimit: nil, gate: &gate,
+             face: face, faceDuals: ipm.y)
+-        return Simplex.postsolved(outcome, presolve: pre, original: original, seconds: secondsSince(started), warnings: [])
++        // The vertex was accepted under the engine's relative rule, with this solve's tolerances
++        // (`crossoverSimplex`): its record gets the warning of specification v0.2 §4.3 under the
++        // conditions of `Simplex.solve`'s, and the listener hears it, as it hears the engine's
++        // own warnings (fix cycle of the closing review of group STB-04, B1 and B2).
++        let (analysis, floorWarning) = Simplex.postsolvedWithRoundingFloorWarning(
++            outcome, presolve: pre, original: original, seconds: secondsSince(started), warnings: [],
++            relativeRule: tolerances)
++        if let floorWarning { await sink?.warn(floorWarning) }
++        return analysis
+     }
+ }
+ 
+diff -ruN base/Sources/ZTronLPSimplex/Simplex.swift new/Sources/ZTronLPSimplex/Simplex.swift
+--- base/Sources/ZTronLPSimplex/Simplex.swift	2026-12-09 03:39:11
++++ new/Sources/ZTronLPSimplex/Simplex.swift	2026-12-09 04:21:37
+@@ -44,9 +44,12 @@
+     /// Whether the point returned with an answer of "infeasible" carries its violation
+     /// (specification v0.2 §4.3; an open choice, §13.17 item 15).
+     ///
+-    /// With such an answer the simplex returns the point its run ended on. No claim is made
+-    /// about it, and it exceeds a bound of the model, which has no feasible point. Both
+-    /// readings of step STB-04.2 are built; which one stays is decided on measurements.
++    /// With such an answer the simplex returns the point its run ended on, and makes no claim
++    /// about it: the answer's claim is about the model, a certified infeasibility, which proves
++    /// what its check proves (`CompiledLP.farkasCheck` for a dual ray), and says nothing of
++    /// where the point lies. The answer of a bound crossed in the problem as given, decided
++    /// before presolve, returns no point. Both readings of step STB-04.2 are built; which one
++    /// stays is decided on measurements.
+     public enum InfeasiblePointViolation: Sendable, Hashable {
+         /// The record's `violation` is `nil` (default: "an infeasible LP has `nil`").
+         case omitted
+@@ -328,9 +331,11 @@
+                 first: outcome, on: reduced, context: context, sink: sink, gate: &gate,
+                 faults: SimplexFaultInjection())
+         }
+-        return Self.postsolved(
++        let (analysis, floorWarning) = Self.postsolvedWithRoundingFloorWarning(
+             outcome, presolve: pre, original: original, seconds: secondsSince(started), warnings: warnings,
+             infeasiblePointViolation: infeasiblePointViolation, relativeRule: tolerances)
++        if let floorWarning { await sink.warn(floorWarning) }
++        return analysis
+     }
+ 
+     /// The second run of a solve, the one without scaling (specification v0.2 §4.2). `first` is
+@@ -729,6 +734,22 @@
+         warnings: [String], infeasiblePointViolation: InfeasiblePointViolation = .omitted,
+         relativeRule: Tolerances? = nil
+     ) -> SimplexAnalysis {
++        postsolvedWithRoundingFloorWarning(
++            outcome, presolve: pre, original: original, seconds: seconds, warnings: warnings,
++            infeasiblePointViolation: infeasiblePointViolation, relativeRule: relativeRule
++        ).analysis
++    }
++
++    /// `postsolved`, and beside its record the warning of `roundingFloorWarning` the record
++    /// holds, or `nil`. The engine sends its own warnings to the progress listener as it makes
++    /// them; this one is made after the run, so a caller with a listener sends it on, once
++    /// (`solveReduced`, `InteriorPoint.runCrossover`; fix cycle of the closing review of group
++    /// STB-04, B2).
++    package static func postsolvedWithRoundingFloorWarning(
++        _ outcome: SimplexOutcome, presolve pre: Presolve, original: CompiledLP, seconds: Double,
++        warnings: [String], infeasiblePointViolation: InfeasiblePointViolation = .omitted,
++        relativeRule: Tolerances? = nil
++    ) -> (analysis: SimplexAnalysis, roundingFloorWarning: String?) {
+         var warnings = warnings
+         warnings.append(contentsOf: outcome.warnings)
+ 
+@@ -813,19 +834,22 @@
+         // (the same step: "whenever a point is returned"). An open choice: §13.17 item 15.
+         var violation = primal.map { Self.absoluteViolation(of: $0, on: original) }
+         if case .infeasible = status, infeasiblePointViolation == .omitted { violation = nil }
++        var floorWarning: String? = nil
+         if let x = primal, let relativeRule,
+             let text = Self.roundingFloorWarning(
+                 for: x, violation: violation, on: original, tolerances: relativeRule, presolve: pre) {
+             warnings.append(text)
++            floorWarning = text
+         }
+ 
+-        return SimplexAnalysis(
++        let analysis = SimplexAnalysis(
+             base: SolveRecord(
+                 status: status, objectiveValue: objective, bound: bound, primal: primal, dual: dual,
+                 reducedCosts: reducedCosts, seconds: seconds, warnings: warnings, violation: violation),
+             method: outcome.finalMethod, basis: basis, iterations: outcome.iterations,
+             phase1Iterations: outcome.phase1Iterations, refactorizations: outcome.refactorizations,
+             degeneracy: outcome.degeneracy, primalRay: primalRay, dualRay: dualRay)
++        return (analysis, floorWarning)
+     }
+ }
+ 
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift new/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-09 03:39:11
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-09 04:21:07
+@@ -627,22 +627,37 @@
+     ///
+     /// The residual is r = B·x_B + N·x_N in the logical form `[A −I]`: for row i, a_ij·x_j
+     /// summed over every structural column, basic or not, less the value of the row's
+-    /// logical. Each row is summed in a `CompensatedSum`, which keeps what the products and
+-    /// the additions round away: at a vertex the terms cancel, and a plain sum returns its
+-    /// own rounding. Then B·δ = −r is solved with the factorization at hand, and
+-    /// x_B ← x_B + δ. In exact arithmetic one step lands on the basic solution wherever x_B
+-    /// started, and it is the step of §4.3, which writes it with the other sign
+-    /// (`verification/lean/ResidualCorrection.lean`).
++    /// logical. Each row is summed in a `CompensatedSum`, which keeps what each product and
++    /// each addition rounds away in a second sum; that sum is itself a plain one, so what its
++    /// own additions round away is lost, and a product under 2⁻⁹⁶⁹ can lose part of its error
++    /// (`DoubleDouble.swift`): the result is not exact in general. At a vertex the terms
++    /// cancel, and a plain sum returns the residual with an error of its size or larger, 0
++    /// included: on the row of `aRowWhosePlainSumMissesByMoreThanItsFloorIsUnderItAfterOneCall`
++    /// a plain sum gives 0 where the residual is more than ten rounding floors. Then B·δ = −r
++    /// is solved with the factorization at hand, and x_B ← x_B + δ.
+     ///
++    /// In exact arithmetic, where B is injective and δ solves B·δ = −r exactly, the corrected
++    /// point is the basic solution for the nonbasic values x_N as they stand (at a bound or
++    /// not), wherever x_B started; and the step is that of §4.3, which writes it with the
++    /// other sign (`verification/lean/ResidualCorrection.lean`: `correction_is_exact`,
++    /// `corrected_point_is_the_basic_solution`, `spec_form_at_zero`). What the Lean file takes
++    /// as given: that δ exists and solves the system exactly (a hypothesis; no theorem proves
++    /// that it exists, and the factorization computes it in doubles); that position k of the
++    /// solve is the value of column `head[k]` (the contract of `ftran`, not modelled); and the
++    /// logical's −x term, which is added outside `residual_sums_every_column` (that theorem
++    /// sums the structural columns only).
++    ///
+     /// Returns ‖r‖∞ as it was before the correction. Only basic values move: the nonbasic
+     /// values, the basis and the duals stay as they are.
+     ///
+     /// Two cases are left as they are, with the residual still returned. Without a
+     /// factorization of the current basis (`hasFactor`) there is nothing to solve with: the
+     /// factors of another basis B′ leave (B − B′)·δ behind, which can be more than was there.
+-    /// And a residual that is not finite (an iterate that is not, or a row sum that
+-    /// overflows) is returned as infinity: a correction made from it would put a value that
+-    /// is not a number into every basic column.
++    /// And a residual that is not finite is returned as infinity: an iterate that is not
++    /// finite, a product or a row sum that overflows, or a row whose compensated sum has no
++    /// number where its plain sum is finite (`DoubleDouble.swift`). A correction made from it
++    /// would put a value that is not a number, or an infinity, into the basic values the solve
++    /// carries it to, which need not be every one.
+     mutating func residualCorrection() -> Double {
+         var rows = [CompensatedSum](repeating: CompensatedSum(), count: m)
+         let a = lp.a

@@ -1,0 +1,21 @@
+Review of STB-01.2: the numbers behind findings 1, 5, 6 and 9
+
+Finding 1 (aRayOfTheSmallestDoublesIsReadAsAnyOther)
+  largest entry: 2.964394e-317 = 6000000 units of 2^-1074
+  tau * largest in doubles: 1 unit(s); exactly 0.6 units
+  the entry as given, 1 unit, against it: crosses = False   (the code before the fix)
+  the scaled entry 1.6666666666666668e-07 against tau 1e-07: crosses = True   (the code after the fix, and section 4.1)
+
+Finding 5 (theSumsOfARowHaveTheLimitsOfDoubles)
+  the doubles 0.1 + 0.2 - 0.3 over the rationals: 1/36028797018963968 = 2.776e-17, not 0
+  the same sum in doubles: 5.551115123125783e-17
+  1 + 2^-60 - 1 - 2^-60 over the rationals: 0; in doubles, in that order: -8.673617379884035e-19 = -2^-60: True
+
+Finding 6 (aScaledEntryThatUnderflowsReadsAsNothing)
+  1e-30 / 1e300 in doubles: 0.0; exactly about 1e-330
+  the row 1e308*y on the scaled ray, exactly: 1.000e-22 (a double); as the code reads it: 0.0
+  -1e-320 / 1e10 in doubles: -0.0
+
+Finding 9 (aPositionStoredTwiceCountsTwiceInTheSizeOfItsRow)
+  size of the terms with the position stored twice: 2000000.001; limit tau*size: 0.2000000001; the row's sum: -0.001
+  stored once: size 0.001, limit 1e-07

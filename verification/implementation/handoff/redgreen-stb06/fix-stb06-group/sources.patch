@@ -1,0 +1,122 @@
+diff -ruN base/Sources/ZTronLPSimplex/Simplex.swift new/Sources/ZTronLPSimplex/Simplex.swift
+--- base/Sources/ZTronLPSimplex/Simplex.swift	2026-12-09 06:25:49
++++ new/Sources/ZTronLPSimplex/Simplex.swift	2026-12-09 07:21:43
+@@ -32,18 +32,24 @@
+     /// When the anti-stalling perturbation is applied (§7.3).
+     public enum Perturbation: Sendable, Hashable {
+         case off
+-        /// From the first iteration.
++        /// From the first iteration: the dual method perturbs its costs, the primal method its
++        /// bounds. Not under the boxes of dual phase 1, whose subproblem is solved on the costs
++        /// as they are, and the primal method not in a clean-up.
+         case always
+         /// After 1,000 iterations without progress with more than 30% of basics at a bound. The
+         /// dual method also perturbs its costs, once per run, when its objective has not grown
+         /// for 1,000 iterations, whatever the share of basics at a bound: its stalls are dual
+         /// degenerate, with the basic variables far from their bounds.
+         case onStall
+-        /// The dual method perturbs its costs before its first iteration when more than 30% of
+-        /// the nonbasic reduced costs of its start basis are zero within the dual tolerance, and
+-        /// otherwise does as `.onStall`; the primal method does as `.onStall` (specification
+-        /// v0.2 §4.6). A run that starts from `WarmStart.incremental`, a node of branch and
+-        /// bound, is not perturbed at its start, and neither is a run with a cutoff. The default.
++        /// The dual method perturbs its costs at its start, once in a run, when more than 30% of
++        /// the nonbasic reduced costs of the basis it starts from are zero within the dual
++        /// tolerance, and otherwise does as `.onStall`; the primal method does as `.onStall`
++        /// (specification v0.2 §4.6). The start is before the first iteration, unless dual
++        /// phase 1 runs first: then it is the entry of phase 2, after the iterations of phase 1,
++        /// or, where phase 1 stops at its budget, the entry inside the ±1e6 boxes from the
++        /// basis the start was entered with. A run that starts from `WarmStart.incremental`, a
++        /// node of branch and bound, is not perturbed at its start, nor is the second run of a
++        /// solve started so (§4.2), and neither is a run with a cutoff. The default.
+         case automatic
+ 
+         /// Whether a stall is answered with a perturbation: `.onStall`, and `.automatic`, which
+@@ -376,6 +382,13 @@
+     ///
+     /// `faults` is set on the engine before it runs. A solve hands in none; a test hands in
+     /// what makes this run stop or fail.
++    ///
++    /// A solve started as a node (`context.warmStart` is `WarmStart.incremental`) has a second
++    /// run that is a node's start too, `.incremental(parent: first.basis, changes: [])`, its
++    /// bound changes being in `reduced` already: under `Perturbation.automatic` it is not
++    /// perturbed at its start (specification v0.2 §4.6; review of group STB-06, finding 4).
++    /// Any other solve's second run starts from `.basis(first.basis)`. The two starts differ
++    /// in nothing else on the fresh engine of this run.
+     package func secondRun(
+         first: SimplexOutcome, on reduced: CompiledLP, context: SolveContext, sink: EventSink?,
+         gate: inout WorkGate, faults: SimplexFaultInjection
+@@ -383,8 +396,14 @@
+         let unscaled = Scaler.scale(reduced, mode: .none)
+         var engine = self.engine(on: unscaled, given: reduced, context: context, sink: sink)
+         engine.faults = faults
++        let start: WarmStart
++        if case .incremental = context.warmStart {
++            start = .incremental(parent: first.basis, changes: [])
++        } else {
++            start = .basis(first.basis)
++        }
+         let second = try await engine.run(
+-            method: method, warmStart: .basis(first.basis), cutoff: nil, iterationLimit: nil, gate: &gate)
++            method: method, warmStart: start, cutoff: nil, iterationLimit: nil, gate: &gate)
+         var (outcome, warning) = Self.resolved(first: first, second: second, on: reduced, tolerances: tolerances)
+         if let warning {
+             outcome.warnings.append(warning)
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift new/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-09 06:25:08
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-09 07:21:43
+@@ -1418,10 +1418,30 @@
+     }
+ 
+     /// Leaves the engine on true data and packs the final state.
++    ///
++    /// A run that leaves its costs perturbed or shifted (it stopped, failed or proved nothing
++    /// before the perturbation was taken off) is concluded on the true costs: once they are
++    /// back, the multipliers and the reduced costs are recomputed for them on the factors the
++    /// engine holds, so that `y`, `d`, the checked bound made from `y` and `dualFeasible` are
++    /// those of the true costs (review of group STB-06, finding 2). A basis dual feasible for
++    /// the perturbed costs need not be so for the true ones
++    /// (`verification/lean/StartPerturbation.lean`, `perturbed_optimum_need_not_be_true_optimum`).
++    /// Without factors nothing is recomputed, and reduced costs of the perturbed costs vouch
++    /// for nothing: the outcome is not called dual feasible. Phase-1 reduced costs do not read
++    /// the costs and are left as they are. A run that ends optimal or at a cutoff has no
++    /// perturbation left here and pays nothing.
+     mutating func conclude(_ status: SimplexOutcome.Status) -> SimplexOutcome {
++        // True while `y` and `d` belong to costs that are not the true ones.
++        var dualsOfOtherCosts = false
+         if boundsPerturbed || artificialBounds || phaseOneBounds || costsPerturbed {
++            let costsWerePerturbed = costsPerturbed
+             restoreTrueData()
+-            if hasFactor { computePrimals() }
++            if hasFactor {
++                computePrimals()
++                if costsWerePerturbed && !phase1Pricing { computeDuals() }
++            } else {
++                dualsOfOtherCosts = costsWerePerturbed
++            }
+         }
+         let primalFeasible: Bool
+         switch status {
+@@ -1436,7 +1456,8 @@
+         case .iterationLimit, .stopped:
+             // The dual method keeps its basis dual feasible throughout; the primal method
+             // only reaches that at optimality.
+-            dualFeasible = lastMethod == .dual && !phase1Pricing && dualInfeasibility() <= tol.dualFeasibility
++            dualFeasible = lastMethod == .dual && !phase1Pricing && !dualsOfOtherCosts
++                && dualInfeasibility() <= tol.dualFeasibility
+         default: dualFeasible = false
+         }
+         let outcome = makeOutcome(status, dualFeasible: dualFeasible, primalFeasible: primalFeasible)
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine.swift new/Sources/ZTronLPSimplex/SimplexEngine.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 06:49:50
++++ new/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 07:21:43
+@@ -244,7 +244,8 @@
+     package var startPerturbations = 0
+     /// Up from the beginning of a run without a cutoff until the dual method has had its
+     /// start, the first entry of `runDual` that is not under the boxes of dual phase 1, or a
+-    /// clean-up has begun. Only while it is up may `.automatic` perturb the costs there.
++    /// clean-up has begun; a node's start (`prepare(.incremental)`) lowers it before the method
++    /// begins. Only while it is up may `.automatic` perturb the costs there.
+     var dualStartPending = false
+     var consecutiveResidualFailures = 0
+     var iterationsSinceResidualCheck = 0

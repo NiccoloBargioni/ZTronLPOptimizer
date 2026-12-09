@@ -1,0 +1,10 @@
+{
+  "step": "STB-01.5",
+  "replace": [
+    {
+      "old": "problem as given, and a claim made on perturbed bounds can rest on one outside it\n(`m10c_the_point_is_outside`).",
+      "new": "problem as given, and a claim made on perturbed bounds can rest on one outside it\n(`m10c_the_point_is_outside`). (Revised 2026-12-09, the review of STB-07: the simplex no\nlonger makes that claim on perturbed bounds. A run that ends `unbounded` with its bounds\nperturbed or shifted gets the true bounds back, and if its point is then outside them the\nclaim is decided again on the true bounds, §4.7. The point of an `unbounded` answer is\nstill not measured on the problem as given: finding F4 of STB-01.3 is as it was.)"
+    }
+  ],
+  "note": "Finding 1 of the group's closing review (a claim of unbounded made on perturbed bounds, on a problem with no feasible point; findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint) is repaired by the fix cycle of the review of STB-07 on 2026-12-09: a run that ends unbounded with perturbed or shifted bounds is decided again on the true bounds when its point is outside them. The test's known-issue wrapper is removed and it passes. Recorded again as 6 of 9 fixed. The original F4 of STB-01.3 (the point of an unbounded claim is not checked) is unchanged."
+}

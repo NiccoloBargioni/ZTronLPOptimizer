@@ -1,0 +1,21 @@
+# mutant dual-stall-objective-onStall: Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:696: 'config.perturbation.waitsForAStall' -> 'config.perturbation == .onStall'
+# sha256 before 35669b87d448fe73c64f7562c77f5037f362c94cc16c8c37cfd2a0f2020ebf9f
+# sha256 mutated 3fcc227ad604cd2d3b6a3f6f48f6ec45acc6a9d796036ce99ad671d7128ea982
+# sha256 restored 35669b87d448fe73c64f7562c77f5037f362c94cc16c8c37cfd2a0f2020ebf9f
+# swift test --filter 'ZZExploreSTB06R2'; exit 0
+RULE seed 1356 configuration 0: onStall 1749 optimal (0.834275208s) automatic 1749 optimal (0.836349208s)
+DUALZERO bound rows 0: 100:0.0/0.0 200:0.0/0.0 300:0.0/0.0 400:0.0/0.0 500:0.0/0.0 600:0.0/0.0 700:0.0/0.0 800:0.0/0.0 900:0.0/0.0 1000:0.0/0.0 1100:0.0/0.0 end optimal at 1200, 0.0 (2.070555625s)
+RULE seed 354 configuration 1: onStall 1259 optimal (0.662242125s) automatic 1259 optimal (0.643658708s)
+DUALZERO bound rows 0 off: iterationLimit at 1100, perturbed false, rng 6491869447898551928 (1.865106458s)
+RULE seed 478 configuration 1: onStall 1260 optimal (0.881065167s) automatic 1260 optimal (0.877834791s)
+DUALZERO bound rows 0 onStall: iterationLimit at 1100, perturbed true, rng 6460427914797720352 (1.830259667s)
+DUALZERO bound rows 0 automatic: iterationLimit at 1100, perturbed true, rng 6460427914797720352 (1.807281875s)
+DUALZERO bound rows 800: 100:0.0/0.4 200:0.0/0.4 300:0.0/0.4 400:0.0/0.4 500:0.0/0.4 600:0.0/0.4 700:0.0/0.4 800:0.0/0.4 900:0.0/0.4 1000:0.0/0.4 1100:0.0/0.4 end optimal at 1200, 0.0 (2.965080416s)
+DUALZERO bound rows 800 off: iterationLimit at 1100, perturbed false, rng 6491869447898551928 (2.718416833s)
+DUALZERO bound rows 800 onStall: iterationLimit at 1100, perturbed true, rng 7654063462633733728 (2.702825083s)
+DUALZERO bound rows 800 automatic: iterationLimit at 1100, perturbed true, rng 7654063462633733728 (2.746282916s)
+PRIMALCHAIN: 100:0.0/1.0 200:0.0/1.0 300:0.0/1.0 400:0.0/1.0 500:0.0/1.0 600:0.0/1.0 700:0.0/1.0 800:0.0/1.0 900:0.0/1.0 1000:0.0/1.0 1100:0.0/1.0 end optimal at 1201, -1.0 (6.687472459s)
+PRIMALCHAIN off: iterationLimit at 1100, perturbed false, rng 6491869447898551928 (5.279766584s)
+PRIMALCHAIN onStall: iterationLimit at 1100, perturbed true, rng 6460427914797720352 (4.517772042s)
+PRIMALCHAIN automatic: iterationLimit at 1100, perturbed true, rng 6460427914797720352 (4.299480625s)
+✔ Test run with 2 tests in 1 suite passed after 39.536 seconds.

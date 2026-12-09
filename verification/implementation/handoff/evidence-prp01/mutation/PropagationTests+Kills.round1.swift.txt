@@ -1,0 +1,413 @@
+// Mutation-testing killers for the PRP-01 fix pass (scratch, clone c3 only). Each test names the
+// mutant it kills; expected values from verification/implementation/handoff/precheck-prp01/amended.py.
+
+import Dispatch
+import Testing
+@testable import ZTronLPCore
+
+fileprivate let tau = 1e-7
+fileprivate let roundoff = 1e4 * Double.ulpOfOne
+
+fileprivate enum IncumbentRule {
+    static var roundoff: Double { 1e4 * Double.ulpOfOne }
+    static func admits(_ point: [Double], on lp: CompiledLP, feasibility: Double) -> Bool {
+        guard point.count == lp.n else { return false }
+        for column in lp.integerColumns {
+            let v = point[Int(column)]
+            if v != v.rounded() { return false }
+        }
+        for j in 0..<lp.n {
+            let v = point[j]
+            guard v.isFinite else { return false }
+            if v < lp.xl[j] - (feasibility + roundoff * Swift.abs(lp.xl[j])) { return false }
+            if v > lp.xu[j] + (feasibility + roundoff * Swift.abs(lp.xu[j])) { return false }
+        }
+        var activity = [Double](repeating: 0, count: lp.m)
+        var magnitude = [Double](repeating: 0, count: lp.m)
+        var largest = [Double](repeating: 0, count: lp.m)
+        let a = lp.a
+        for j in 0..<lp.n {
+            let v = point[j]
+            for p in a.colStart[j]..<a.colStart[j + 1] {
+                let i = Int(a.rowIndex[p])
+                let term = a.values[p] * v
+                activity[i] += term
+                magnitude[i] += Swift.abs(term)
+                largest[i] = Swift.max(largest[i], Swift.abs(a.values[p]))
+            }
+        }
+        for i in 0..<lp.m {
+            let unit = largest[i] > 0 ? Swift.min(1, largest[i]) : 1
+            let slack = feasibility * unit + roundoff * magnitude[i]
+            if !(activity[i] >= lp.rl[i] - slack && activity[i] <= lp.ru[i] + slack) { return false }
+        }
+        return true
+    }
+}
+
+fileprivate func oneRowProblem(
+    _ coefficients: [Double], rl: Double, ru: Double, xl: [Double], xu: [Double], integerColumns: [Int32] = []
+) -> CompiledLP {
+    let n = coefficients.count
+    return CompiledLP(
+        a: SparseCSC(
+            rows: 1, cols: Int32(n), colStart: Array(0...n), rowIndex: [Int32](repeating: 0, count: n),
+            values: coefficients),
+        c: [Double](repeating: 0, count: n), xl: xl, xu: xu, rl: [rl], ru: [ru], integerColumns: integerColumns)
+}
+
+fileprivate func rowsProblem(
+    _ rows: [[Double]], rl: [Double], ru: [Double], xl: [Double], xu: [Double], integerColumns: [Int32] = []
+) -> CompiledLP {
+    var entries: [(row: Int, col: Int, value: Double)] = []
+    for (i, row) in rows.enumerated() {
+        for (j, value) in row.enumerated() where value != 0 { entries.append((i, j, value)) }
+    }
+    return CompiledLP(
+        a: SparseCSC.fromTriplets(rows: rows.count, cols: xl.count, entries),
+        c: [Double](repeating: 0, count: xl.count), xl: xl, xu: xu, rl: rl, ru: ru,
+        integerColumns: integerColumns)
+}
+
+fileprivate func rowlessProblem(xl: [Double], xu: [Double], integerColumns: [Int32] = []) -> CompiledLP {
+    CompiledLP(
+        a: SparseCSC(rows: 0, cols: xl.count), c: [Double](repeating: 0, count: xl.count), xl: xl, xu: xu,
+        rl: [], ru: [], integerColumns: integerColumns)
+}
+
+fileprivate func drainedPropagator(_ lp: CompiledLP, tolerances: Tolerances = .default) -> LinearPropagator {
+    var propagator = LinearPropagator(lp, tolerances: tolerances)
+    while propagator.nextRow() != nil {}
+    return propagator
+}
+
+fileprivate func near(_ value: Double, _ expected: Double, within tolerance: Double) -> Bool {
+    Swift.abs(value - expected) <= tolerance
+}
+
+@Suite("PropagationTestsKills")
+struct PropagationTestsKills {
+    // M06: n_i counts every stored entry, zeros included (PRP-01.4, §8.2).
+    @Test func kM06() {
+        let n = 1000
+        let lp = oneRowProblem(
+            [1] + [Double](repeating: 0, count: n - 1), rl: -.infinity, ru: 1e6,
+            xl: [Double](repeating: 0, count: n), xu: [2e6] + [Double](repeating: 1, count: n - 1))
+        #expect(near(LinearPropagator(lp).rowAllowance(row: 0, atMinimum: false, without: nil),
+                     1.3745387034243067e-05, within: 1e-18))
+        var p = drainedPropagator(lp)
+        p.tighten(row: 0)
+        #expect(near(p.upper[0], 1000000.0000046523, within: 1e-9), "upper \(p.upper[0])")
+        #expect(p.work == 1001)
+    }
+
+    // M09: E' leaves out the one entry; a second entry of the same column stays (D-C).
+    @Test func kM09() {
+        let lp = CompiledLP(
+            a: SparseCSC(rows: 1, cols: 1, colStart: [0, 2], rowIndex: [0, 0], values: [1, 5]),
+            c: [0], xl: [1], xu: [10], rl: [-.infinity], ru: [5.9999993])
+        let p = LinearPropagator(lp)
+        let first = lp.aT.range(ofColumn: 0).lowerBound
+        #expect(IncumbentRule.admits([0.9999999], on: lp, feasibility: tau))
+        #expect(near(p.rowAllowance(row: 0, atMinimum: true, without: first), 6.000333094702936e-07, within: 1e-20))
+        #expect(near(p.rowAllowance(row: 0, atMinimum: true, without: first + 1), 2.000066618945917e-07, within: 1e-20))
+        #expect(near(p.impliedBounds(row: 0, entry: first).upper, 0.9999999000377514, within: 1e-12))
+        #expect(near(p.impliedBounds(row: 0, entry: first + 1).upper, 0.999999900005774, within: 1e-12))
+    }
+
+    // M74: D-B's lower bound l − (τ + r·abs(l)) in that float order, t = 0.
+    @Test func kM74() {
+        var t = Tolerances()
+        t.integrality = 0
+        let lp = rowlessProblem(xl: [1000.0000001022205], xu: [2000], integerColumns: [0])
+        #expect(IncumbentRule.admits([1000], on: lp, feasibility: tau))
+        let p = LinearPropagator(lp, tolerances: t)
+        #expect(p.lower == [1000], "lower \(p.lower[0])")
+    }
+
+    // M75: D-B's upper bound u + (τ + r·abs(u)) in that float order, t = 0.
+    @Test func kM75() {
+        var t = Tolerances()
+        t.integrality = 0
+        let lp = rowlessProblem(xl: [0], xu: [999.9999998977795], integerColumns: [0])
+        #expect(IncumbentRule.admits([1000], on: lp, feasibility: tau))
+        let p = LinearPropagator(lp, tolerances: t)
+        #expect(p.upper == [1000], "upper \(p.upper[0])")
+    }
+
+    // M100: an integer lower bound taken by the second offer strictly inside its implied value
+    // queues the row (D-I), while the upper bound is rounded outward and does not.
+    @Test func kM100() {
+        let c = 5000002.999977
+        let lp = oneRowProblem([1], rl: c, ru: c, xl: [5000000], xu: [5000010], integerColumns: [0])
+        var p = drainedPropagator(lp)
+        let implied = p.impliedBounds(row: 0, entry: 0)
+        #expect(implied.upper < 5000003 && implied.upper >= 5000003 - 1e-6, "implied upper \(implied.upper)")
+        #expect(implied.lower < 5000003 - 1e-6, "implied lower \(implied.lower)")
+        p.tighten(row: 0)
+        #expect(p.lower == [5000003] && p.upper == [5000003])
+        #expect(p.queue.rows == [0])
+        #expect(p.work == 2)
+    }
+
+    // M92: the requeue test is strict on the lower side (taken == implied does not queue).
+    @Test func kM92() {
+        var t = Tolerances()
+        t.primalFeasibility = 0
+        let lp = oneRowProblem([1], rl: 0, ru: .infinity, xl: [-5], xu: [5], integerColumns: [0])
+        var p = drainedPropagator(lp, tolerances: t)
+        #expect(p.impliedBounds(row: 0, entry: 0).lower == 0)
+        p.tighten(row: 0)
+        #expect(p.lower[0] == 0 && p.lower[0].sign == .plus)
+        #expect(p.queue.rows == [])
+    }
+
+    // M93: the requeue test is strict on the upper side.
+    @Test func kM93() {
+        var t = Tolerances()
+        t.primalFeasibility = 0
+        let lp = oneRowProblem([1], rl: -.infinity, ru: 0, xl: [-5], xu: [5], integerColumns: [0])
+        var p = drainedPropagator(lp, tolerances: t)
+        #expect(p.impliedBounds(row: 0, entry: 0).upper == 0)
+        p.tighten(row: 0)
+        #expect(p.upper[0] == 0)
+        #expect(p.queue.rows == [])
+    }
+
+
+    // M84: fix on an integer column with t = 0.5 keeps the value as given (PRP-01.6).
+    @Test func kM84() {
+        var t = Tolerances()
+        t.integrality = 0.5
+        let lp = oneRowProblem([1], rl: -.infinity, ru: 100, xl: [0], xu: [10], integerColumns: [0])
+        var p = drainedPropagator(lp, tolerances: t)
+        p.fix(column: 0, value: 2.4)
+        #expect(p.lower == [2.4] && p.upper == [2.4])
+        #expect(p.work == 1)
+        #expect(p.queue.rows == [0])
+    }
+
+    // M72: an integer column is crossed when lower > upper (PRP-01.5), not by the continuous test.
+    @Test func kM72() {
+        let lp = rowlessProblem(xl: [3e11], xu: [3e11 - 1], integerColumns: [0])
+        var p = LinearPropagator(lp)
+        #expect(p.lower == [3e11] && p.upper == [3e11 - 1])
+        #expect(p.propagate(workLimit: .max) == .infeasible(row: nil))
+        var t = Tolerances()
+        t.integrality = 0.5
+        let row = oneRowProblem([1], rl: -.infinity, ru: 100, xl: [0], xu: [10], integerColumns: [0])
+        var q = drainedPropagator(row, tolerances: t)
+        q.setBounds(column: 0, lower: 3.00000005, upper: 3)
+        #expect(q.lower == [3.00000005] && q.upper == [3])
+        #expect(q.propagate(workLimit: .max) == .infeasible(row: 0))
+    }
+
+
+
+
+
+    // ---- E summed upward, each operation rounded up (§8.2, PRP-01.4); values of amended.py ----
+    private static func allowance(_ c: [Double], _ xl: [Double], _ xu: [Double], integer: [Int32] = [], tau: Double) -> Double {
+        var t = Tolerances()
+        t.primalFeasibility = tau
+        let lp = oneRowProblem(c, rl: -.infinity, ru: .infinity, xl: xl, xu: xu, integerColumns: integer)
+        return LinearPropagator(lp, tolerances: t).rowAllowance(row: 0, atMinimum: true, without: nil)
+    }
+
+    // M16: the magnitude sum of the minimum is summed upward (mutant: nearest, 5.4763500401122657e-11 < exact).
+    @Test func kM16() {
+        let e = Self.allowance([3.7, 3.7, 0.2, 0.2, 3.7], [1.3, 0.7, 0.3, 0.1, 0.2], [2.3, 1.7, 1.3, 1.1, 1.2], tau: 0)
+        #expect(e == 0x1.e1b470a3d70a8p-35, "E \(e)")
+    }
+
+    // M17: each term |a·b| is put in rounded up (mutant: down, 2.5981383711126683e-12 < exact).
+    @Test func kM17() {
+        let e = Self.allowance([1.1, 0.3], [0.3, 0.2], [1.3, 1.2], tau: 0)
+        #expect(e == 0x1.6da7ccccccccfp-39, "E \(e)")
+    }
+
+    // M18: u_i + Σ abs(a_ij) over continuous entries is summed upward (mutant: nearest, 2.1110000000140634e-07 < exact).
+    @Test func kM18() {
+        let e = Self.allowance([0.7, 0.7, 0.001, 0.01], [0, 0, 0, 0], [1, 1, 1, 1], tau: 1e-7)
+        #expect(e == 0x1.c55573cac1040p-23, "E \(e)")
+    }
+
+    // M19: the products and the sum that assemble E are rounded up (mutant: nearest, 2.0032309144824012e-12 < exact).
+    @Test func kM19() {
+        let n = 142
+        let e = Self.allowance(
+            [1] + [Double](repeating: 0, count: n - 1), [0.3] + [Double](repeating: 0, count: n - 1),
+            [1.3] + [Double](repeating: 1, count: n - 1), tau: 0)
+        #expect(e == 0x1.19ee000000001p-39, "E \(e)")
+    }
+
+    // M20: γ_i is rounded up (mutant: down, n = 253 gives 6.689759857181344e-12 < exact).
+    @Test func kM20() {
+        let n = 253
+        let e = Self.allowance(
+            [1] + [Double](repeating: 0, count: n - 1), [1] + [Double](repeating: 0, count: n - 1),
+            [2] + [Double](repeating: 1, count: n - 1), tau: 0)
+        #expect(e == 0x1.d6c0000000002p-38, "E \(e)")
+    }
+
+    // M21: (1 + 3r + γ_i)·τ is rounded up (mutant: down, n = 32 gives 1.0000000000066652e-07 < exact).
+    @Test func kM21() {
+        let n = 32
+        let e = Self.allowance(
+            [1] + [Double](repeating: 0, count: n - 1), [Double](repeating: 0, count: n),
+            [Double](repeating: 1, count: n), integer: [0], tau: 1e-7)
+        #expect(e == 0x1.ad7f29abd7402p-24, "E \(e)")
+    }
+
+    // ---- every operation of an implied bound rounds outward (PRP-01.4) ----
+    // M36, M38, M39, M41, M43, M44, M45, M46, M52: instances A and B; M40, M42, M53: instance W (τ = 0).
+    @Test func kImpliedA() {
+        let lp = oneRowProblem([0.3, 0.6], rl: 2.9, ru: 5.0, xl: [-.infinity, 1.3], xu: [.infinity, 1.6])
+        let b = LinearPropagator(lp).impliedBounds(row: 0, entry: 0)
+        #expect(b.lower == 0x1.9ddddc3050f2ep+2, "lower \(b.lower)")
+        #expect(b.upper == 0x1.c22222f8ecaedp+3, "upper \(b.upper)")
+    }
+
+    @Test func kImpliedB() {
+        let lp = oneRowProblem([-3.7, 2.9], rl: 0.1, ru: 1.3, xl: [-.infinity, 0.7], xu: [.infinity, 1.0333333333333332])
+        let b = LinearPropagator(lp).impliedBounds(row: 0, entry: 0)
+        #expect(b.lower == 0x1.94108cd5fda4ep-3, "lower \(b.lower)")
+        #expect(b.upper == 0x1.90d609fea9806p-1, "upper \(b.upper)")
+    }
+
+    @Test func kImpliedW() {
+        var t = Tolerances()
+        t.primalFeasibility = 0
+        let n = 0x1.001061e275e6dp+0
+        let lp = oneRowProblem([1], rl: n, ru: n, xl: [-.infinity], xu: [.infinity])
+        let b = LinearPropagator(lp, tolerances: t).impliedBounds(row: 0, entry: 0)
+        #expect(b.lower == 0x1.001061e271045p+0, "lower \(b.lower)")
+        #expect(b.upper == 0x1.001061e27ac95p+0, "upper \(b.upper)")
+    }
+
+    // ---- D-L: tighten's sums, old terms out rounded down, new in rounded up, E′ = sums less the
+    // entry's terms (each term down, the difference up). Values of the D-L procedure (port of the
+    // fixed code onto amended.py's directed rounding); amended.py's one-pass E′ gives the mutants'
+    // values on M23-M27. ----
+    private static func tightened(
+        _ c: [Double], rl: Double, ru: Double, xl: [Double], xu: [Double], tau: Double
+    ) -> LinearPropagator {
+        var t = Tolerances()
+        t.primalFeasibility = tau
+        var p = drainedPropagator(oneRowProblem(c, rl: rl, ru: ru, xl: xl, xu: xu), tolerances: t)
+        p.tighten(row: 0)
+        return p
+    }
+
+    @Test func kDL23() {
+        let p = Self.tightened([-1.3, 1.3, 1.3], rl: 0, ru: 0, xl: [3.7, 0, 1.1], xu: [7.4, 0.1, 1.8], tau: 0)
+        #expect(p.lower == [3.7, 1.8999999999549195, 3.599999999958693], "\(p.lower)")
+        #expect(p.upper == [1.9000000000210975, 0.1, 9.149356827744779e-11], "\(p.upper)")
+    }
+
+    @Test func kDL24() {
+        let p = Self.tightened(
+            [-0.9, -0.9, 0.9, -0.9], rl: 0, ru: 0, xl: [3.7, 1.3, 1.3, 0.9], xu: [3.8000000000000003, 1.5, 1.5, 3.8], tau: 0)
+        #expect(p.lower == [3.7, 1.3, 5.899999999934485, 9.699999999744605], "\(p.lower)")
+        #expect(p.upper == [-0.6999999999722406, -3.0999999999455907, 1.3280057054036822e-10, -4.999999999811679], "\(p.upper)")
+    }
+
+    @Test func kDL25() {
+        let p = Self.tightened([0.6, -0.2, -0.2], rl: 0, ru: 0, xl: [0.7, 0, 0.2], xu: [0.8999999999999999, 1.1, 0.5], tau: 0)
+        #expect(p.lower == [0.7, 1.5999999999755716, 0.9999999999742395], "\(p.lower)")
+        #expect(p.upper == [0.5333333333392555, 1.1, 6.351306887850773e-11], "\(p.upper)")
+    }
+
+    @Test func kDL26() {
+        let p = Self.tightened([0.7, 3.7], rl: -.infinity, ru: 2.1, xl: [2.9, 0], xu: [3.5999999999999996, 0.6], tau: 0)
+        #expect(p.lower == [2.9, 0], "\(p.lower)")
+        #expect(p.upper == [3.000000000013326, 0.01891891892265812], "\(p.upper)")
+    }
+
+    @Test func kDL27() {
+        let p = Self.tightened(
+            [0.3, -0.1, -1.3], rl: 0, ru: .infinity, xl: [0.7, 0.1, 0.3], xu: [1.2999999999999998, .infinity, 3.1999999999999997],
+            tau: 0)
+        #expect(p.lower == [1.3333333333185282, 0.1, 0.3], "\(p.lower)")
+        #expect(p.upper == [1.2999999999999998, 5.196296726262862e-11, 0.2923076923110405], "\(p.upper)")
+    }
+
+    @Test func kDL28() {
+        let p = Self.tightened([-0.9, -0.1], rl: 0, ru: .infinity, xl: [-.infinity, 0], xu: [0.9, 3.7], tau: 1e-7)
+        #expect(p.lower == [-.infinity, 0], "\(p.lower)")
+        #expect(p.upper == [1.1111111111234487e-07, 3.7], "\(p.upper)")
+    }
+
+    // ---- verdicts ----
+    // M60: the sides contradict only when rl − ru is strictly above the threshold (D-F); here equal.
+    @Test func kM60() {
+        let lp = oneRowProblem([1], rl: 0x1.ad7f29abd325cp-23, ru: 0, xl: [-1], xu: [1])
+        var p = LinearPropagator(lp)
+        #expect(p.propagate(workLimit: .max) == .consistent)
+        #expect(p.work == 2)
+        #expect(near(p.lower[0], 9.999999999977787e-08, within: 1e-20) && near(p.upper[0], 1.0000000000111034e-07, within: 1e-20))
+    }
+
+    // M64: the row test reads the maximum activity rounded outward (mirror of K5).
+    @Test func kM64() {
+        let lp = oneRowProblem([-1e-12, -1e-12], rl: -8e-12, ru: .infinity, xl: [-9e26, 8], xu: [0, 8], integerColumns: [0, 1])
+        #expect(IncumbentRule.admits([0, 8], on: lp, feasibility: tau))
+        var p = LinearPropagator(lp)
+        p.fix(column: 0, value: 0)
+        #expect(p.propagate(workLimit: .max) == .consistent)
+    }
+
+    // M65: the minimum is tested against ru + E of the minimum (b_j of the minimum).
+    @Test func kM65() {
+        var p = LinearPropagator(oneRowProblem([1], rl: -.infinity, ru: 5e6 - 5e-5, xl: [5e6], xu: [1e7]))
+        #expect(p.propagate(workLimit: .max) == .infeasible(row: 0))
+        #expect(p.work == 0)
+    }
+
+    // M66: the maximum is tested against rl − E of the maximum.
+    @Test func kM66() {
+        var p = LinearPropagator(oneRowProblem([1], rl: -5e6 + 5e-5, ru: .infinity, xl: [-1e7], xu: [-5e6]))
+        #expect(p.propagate(workLimit: .max) == .infeasible(row: 0))
+        #expect(p.work == 0)
+    }
+
+    // M67 (spec question): ru + E rounded up; the minimum 1 equals RU(ru + E), RD(ru + E) is below it.
+    @Test func kM67() {
+        var p = LinearPropagator(oneRowProblem([1], rl: -.infinity, ru: 0x1.fffff949f4b31p-1, xl: [1], xu: [1]))
+        #expect(p.propagate(workLimit: .max) == .consistent)
+        #expect(p.work == 2)
+    }
+
+    // M68 (spec question): rl − E rounded down; mirror of kM67.
+    @Test func kM68() {
+        var p = LinearPropagator(oneRowProblem([1], rl: -0x1.fffff949f4b31p-1, ru: .infinity, xl: [-1], xu: [-1]))
+        #expect(p.propagate(workLimit: .max) == .consistent)
+        #expect(p.work == 2)
+    }
+
+    // M71: D-G evaluates lower − (τ + r·abs(lower)) > upper + (τ + r·abs(upper)) in that order.
+    @Test func kM71() {
+        let lp = oneRowProblem([1], rl: 0, ru: 1e12, xl: [1000.0000002044409], xu: [1000])
+        #expect(IncumbentRule.admits([1000.0000001022204], on: lp, feasibility: tau))
+        var p = LinearPropagator(lp)
+        #expect(p.propagate(workLimit: .max) == .consistent)
+        #expect(p.work == 1)
+    }
+
+    // M115: one tighten is O(row length) (D-L, PRP-01.4): 4× the entries take about 4× the time, not 16×.
+    @Test func kM115() {
+        func seconds(_ n: Int) -> Double {
+            let c = [1.0] + [Double](repeating: 0.0625, count: n)
+            let lp = oneRowProblem(
+                c, rl: -.infinity, ru: 1e9, xl: [Double](repeating: 0, count: n + 1), xu: [Double](repeating: 2, count: n + 1))
+            var p = drainedPropagator(lp)
+            let start = DispatchTime.now().uptimeNanoseconds
+            p.tighten(row: 0)
+            return Double(DispatchTime.now().uptimeNanoseconds - start) * 1e-9
+        }
+        _ = seconds(1000)
+        let small = seconds(4000)
+        let large = seconds(16000)
+        #expect(large < 10 * small + 0.05, "4000 entries: \(small) s, 16000 entries: \(large) s")
+    }
+}

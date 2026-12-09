@@ -1,0 +1,27 @@
+mutant	what it changes	verdict	tests of the group that fail	the whole simplex target
+baseline	the code as built, the suites of the group	GREEN		
+baseline	the code as built, the whole simplex target	GREEN		
+R1	the hook is not set on the engine	KILLED	theFaultsAreSetOnTheSecondEngineBeforeItRuns	
+R2	the hook is set after the run	KILLED	theFaultsAreSetOnTheSecondEngineBeforeItRuns	
+R3	what comes back is the first answer	KILLED	bothEnginesOfASolveHaveItsResources,onlyTheDeadlineTellsTheGateOfTheSolveFromAnother,optimalHoldsOnTheProblemAsGiven,theFaultsAreSetOnTheSecondEngineBeforeItRuns,theListenerOfASolveHearsItsSecondRun,theSecondEngineHasTheResourcesOfTheContext,theSecondRunIsStillReached,theSecondRunStopsWithTheSolve,theTimeLimitOfASolveHoldsForItsSecondRun,theWarningsOfTheFirstRunComeFirst,whatComesBackIsTheRunWithoutScalingFromTheBasisReached	
+R4	the run starts from scratch, not from the basis reached	KILLED	theWarningsOfTheFirstRunComeFirst,whatComesBackIsTheRunWithoutScalingFromTheBasisReached	
+R5	the engine is made on a scaled copy	KILLED	bothEnginesOfASolveHaveItsResources,onlyTheDeadlineTellsTheGateOfTheSolveFromAnother,optimalHoldsOnTheProblemAsGiven,theFaultsAreSetOnTheSecondEngineBeforeItRuns,theListenerOfASolveHearsItsSecondRun,theSecondEngineHasTheResourcesOfTheContext,theSecondRunIsStillReached,theTimeLimitOfASolveHoldsForItsSecondRun,theWarningsOfTheFirstRunComeFirst,whatComesBackIsTheRunWithoutScalingFromTheBasisReached	
+R6	the run uses the other method	KILLED	bothEnginesOfASolveHaveItsResources,theSecondEngineHasTheResourcesOfTheContext,whatComesBackIsTheRunWithoutScalingFromTheBasisReached	
+R7	the run has a gate of its own	KILLED	onlyTheDeadlineTellsTheGateOfTheSolveFromAnother,theSecondRunStopsWithTheSolve,theTimeLimitOfASolveHoldsForItsSecondRun	
+R8	the engine has no sink	KILLED	theListenerOfASolveHearsItsSecondRun,theSecondEngineReportsToTheSinkOfTheSolve	
+R9	the engine has a context of its own	KILLED	bothEnginesOfASolveHaveItsResources,theSecondEngineHasTheResourcesOfTheContext	
+R10	the engine's problem before scaling is its own copy (S8 of STB-01.3, equivalent)	SURVIVES		SURVIVES
+C1	the iterations of the first run are lost	KILLED	whatComesBackIsTheRunWithoutScalingFromTheBasisReached	
+C2	the phase 1 iterations of the first run are lost	KILLED	whatComesBackIsTheRunWithoutScalingFromTheBasisReached	
+C3	the refactorizations of the first run are lost	KILLED	whatComesBackIsTheRunWithoutScalingFromTheBasisReached	
+C4	the iterations of the first run are counted twice	KILLED	whatComesBackIsTheRunWithoutScalingFromTheBasisReached	
+C5	the warnings of the first engine are lost	KILLED	theWarningsOfTheFirstRunComeFirst,whatComesBackIsTheRunWithoutScalingFromTheBasisReached	
+C6	the warnings of the second engine come first	KILLED	theWarningsOfTheFirstRunComeFirst	
+C7	the warnings of the second engine are lost	KILLED	theWarningsOfTheFirstRunComeFirst	
+P1	the solve makes no second run	KILLED	bothEnginesOfASolveHaveItsResources,optimalHoldsOnTheProblemAsGiven,theListenerOfASolveHearsItsSecondRun,theSecondRunIsStillReached,theTimeLimitOfASolveHoldsForItsSecondRun	
+P2	the solve hands in its scaled copy	KILLED	bothEnginesOfASolveHaveItsResources,optimalHoldsOnTheProblemAsGiven,theListenerOfASolveHearsItsSecondRun,theSecondRunIsStillReached,theTimeLimitOfASolveHoldsForItsSecondRun	
+P3	the solve hands in a fault	KILLED	bothEnginesOfASolveHaveItsResources,optimalHoldsOnTheProblemAsGiven,theListenerOfASolveHearsItsSecondRun,theSecondRunIsStillReached,theTimeLimitOfASolveHoldsForItsSecondRun	
+P4	the solve hands in a gate of its own	KILLED	theTimeLimitOfASolveHoldsForItsSecondRun	
+P7	the solve hands in a new gate made with the solve's deadline (equivalent: the deadline is what the run needs of it)	SURVIVES		SURVIVES
+P5	the solve hands in no sink	KILLED	theListenerOfASolveHearsItsSecondRun	
+P6	the solve hands in a context of its own	KILLED	bothEnginesOfASolveHaveItsResources	

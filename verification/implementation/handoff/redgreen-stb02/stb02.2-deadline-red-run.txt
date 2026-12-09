@@ -1,0 +1,83 @@
+STB-02.2, the test of the solve's deadline, red: `theTimeLimitOfASolveHoldsForItsSecondRun` against a solve
+that hands its second run a gate of its own (mutant P4 of stb02.2-mutants.py, in the clone):
+
+            var own = WorkGate(deadline: .none)
+            outcome = try await secondRun(
+                first: outcome, on: reduced, context: context, sink: sink, gate: &own,
+                faults: SimplexFaultInjection())
+
+The listener holds the solve between its two runs until the time limit has passed; the second run,
+under a gate without the solve's deadline, runs on to the optimum. `swift test --filter SecondRunTests`:
+
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite SecondRunTests started.
+◇ Test theSecondRunIsStillReached(_:) started.
+◇ Test theSecondRunStopsWithTheSolve(_:) started.
+◇ Test theWarningsOfTheFirstRunComeFirst(_:) started.
+◇ Test bothEnginesOfASolveHaveItsResources() started.
+◇ Test onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) started.
+◇ Test theTimeLimitOfASolveHoldsForItsSecondRun(_:) started.
+◇ Test theSecondEngineReportsToTheSinkOfTheSolve(_:) started.
+◇ Test theListenerOfASolveHearsItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .primal to theSecondRunIsStillReached(_:) started.
+◇ Test case passing 1 argument method → .dual to theSecondRunIsStillReached(_:) started.
+◇ Test case passing 1 argument method → .dual to theWarningsOfTheFirstRunComeFirst(_:) started.
+◇ Test whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+◇ Test theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test theSecondEngineHasTheResourcesOfTheContext() started.
+◇ Test case passing 1 argument method → .dual to theSecondRunStopsWithTheSolve(_:) started.
+◇ Test case passing 1 argument method → .primal to theSecondRunStopsWithTheSolve(_:) started.
+◇ Test case passing 1 argument method → .primal to theWarningsOfTheFirstRunComeFirst(_:) started.
+◇ Test case passing 1 argument method → .dual to onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) started.
+◇ Test case passing 1 argument method → .primal to onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) started.
+◇ Test case passing 1 argument method → .dual to theTimeLimitOfASolveHoldsForItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .primal to theTimeLimitOfASolveHoldsForItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .dual to theSecondEngineReportsToTheSinkOfTheSolve(_:) started.
+◇ Test case passing 1 argument method → .primal to theSecondEngineReportsToTheSinkOfTheSolve(_:) started.
+◇ Test case passing 1 argument method → .dual to theListenerOfASolveHearsItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .primal to theListenerOfASolveHearsItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .dual to theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test case passing 1 argument method → .dual to whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+◇ Test case passing 1 argument method → .primal to theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test case passing 1 argument method → .primal to whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+✔ Test bothEnginesOfASolveHaveItsResources() passed after 0.003 seconds.
+✔ Test theWarningsOfTheFirstRunComeFirst(_:) with 2 test cases passed after 0.003 seconds.
+✔ Test theSecondRunStopsWithTheSolve(_:) with 2 test cases passed after 0.003 seconds.
+✔ Test theSecondEngineReportsToTheSinkOfTheSolve(_:) with 2 test cases passed after 0.003 seconds.
+✔ Test theListenerOfASolveHearsItsSecondRun(_:) with 2 test cases passed after 0.003 seconds.
+✔ Test theSecondEngineHasTheResourcesOfTheContext() passed after 0.003 seconds.
+✔ Test theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) with 2 test cases passed after 0.003 seconds.
+✔ Test whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) with 2 test cases passed after 0.003 seconds.
+✔ Test onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) with 2 test cases passed after 0.003 seconds.
+✔ Test theSecondRunIsStillReached(_:) with 2 test cases passed after 0.005 seconds.
+✘ Test theTimeLimitOfASolveHoldsForItsSecondRun(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:874:13: Expectation failed: analysis.status.stopReason == .timeLimit
+↳ limit 0.05: .optimal
+↳ analysis.status.stopReason == .timeLimit → false
+↳   analysis.status.stopReason → nil
+↳     some → .timeLimit
+✘ Test theTimeLimitOfASolveHoldsForItsSecondRun(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:874:13: Expectation failed: analysis.status.stopReason == .timeLimit
+↳ limit 0.05: .optimal
+↳ analysis.status.stopReason == .timeLimit → false
+↳   analysis.status.stopReason → nil
+↳     some → .timeLimit
+✘ Test theTimeLimitOfASolveHoldsForItsSecondRun(_:) with 2 test cases failed after 0.241 seconds with 2 issues.
+↳ /// The solve hands its second run the gate of its first, so its time limit holds for both
+↳ /// runs. What can sit between the two runs is a listener: the warning that the problem is
+↳ /// solved again without scaling reaches it before the second run starts, and the solve
+↳ /// waits for it to return. Here it holds the solve until the time limit has passed. The
+↳ /// second run then has 200 columns to bring in, more pivots than the 64 ticks a gate can go
+↳ /// without asking the clock, so it is stopped by the time limit whatever the stride the
+↳ /// first run left the gate with. A solve that handed in a gate of its own would come back
+↳ /// optimal, as the control without a limit does.
+↳ ///
+↳ /// The limit has to outlast the scaled run, and no test can promise that of a clock: a
+↳ /// limit the scaled run does not end in gives no such warning, and a longer one is tried.
+✘ Suite SecondRunTests failed after 0.242 seconds with 2 issues.
+✘ Test run with 11 tests in 1 suite failed after 0.242 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)
+Building for debugging...
+Build complete! (3,60 s)
+exit 1

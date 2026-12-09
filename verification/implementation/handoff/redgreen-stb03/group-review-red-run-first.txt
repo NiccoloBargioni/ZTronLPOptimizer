@@ -1,0 +1,348 @@
+# Red round of the fix pass of the closing review of group STB-03, before any source change (Tue Dec  8 02:52:56 CET 2026)
+# swift test --filter 'ZTronLPBranchAndBoundTests\.(GroupReview|AcceptedBound|ObjectiveStepBound|NodeBoundFinding|PlungingFinding|ProbePseudocost|RefusalWarning|OptimalAnswer|BoundThroughTheLayers|PartsAccounting)'
+Building for debugging...
+Build complete! (2,94 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ObjectiveStepBoundFindingTests started.
+◇ Suite GroupReviewCostTests started.
+◇ Suite AcceptedBoundRefusalFindingTests started.
+◇ Suite AcceptedBoundFindingTests started.
+◇ Suite OptimalAnswerFindingTests started.
+◇ Suite GroupReviewWordingTests started.
+◇ Suite AcceptedBoundTests started.
+◇ Suite BoundThroughTheLayersTests started.
+◇ Suite NodeBoundFindingTests started.
+◇ Suite GroupReviewSoundTests started.
+◇ Suite RefusalWarningFindingTests started.
+◇ Suite PlungingFindingTests started.
+◇ Suite AcceptedBoundAnswerTests started.
+◇ Suite ProbePseudocostFindingTests started.
+◇ Suite PartsAccountingTests started.
+◇ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() started.
+◇ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() started.
+◇ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() started.
+◇ Test aBoundRefusedOnceIsNotTakenBackByALaterMinimum() started.
+◇ Suite AcceptedBoundGapTests started.
+◇ Test afterAToleranceTripNoLaterMinimumIsReported() started.
+◇ Test anObjectiveAboveTheMinimumReachesNoBound() started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() started.
+◇ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test anIncumbentBelowEveryPartLeavesNoBound() started.
+◇ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() started.
+◇ Test aSearchStoppedByALimitUnderAStepReportsItsSmallestOpenBound() started.
+◇ Test theFinalBoundIsNotBelowABoundTheSearchReported() started.
+◇ Test aBoundWithinTheGapsSlackIsAccepted() started.
+◇ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() started.
+◇ Test aNodeStoppedAtTheCutoffHandsOverAtLeastTheBoundItCameWith() started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() started.
+◇ Test theCheckReadsTheSmallestPartOnlyAndOnlyWhereItCan() started.
+◇ Test theSearchRunsNoCutLoop() started.
+◇ Test aMaximizingModelWithAConstantReportsItsBoundInItsOwnSense() started.
+◇ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() started.
+◇ Test aRefusalLeavesNoBoundAlsoWhereTheLastAcceptedOneWasWithinTheSlack() started.
+◇ Test aSearchWhoseBoundAgreesWithItsIncumbentIsLeftAsItIs() started.
+◇ Test underAStepOnlyWhatReachesTheCutoffHandsOverNothing() started.
+◇ Test aValidBoundIsRefusedBesideAnIncumbentAdmittedWithinTheTolerance() started.
+◇ Test aConstantReachesTheIncumbentAndTheBoundAlike() started.
+◇ Test theRefusalWarningNamesItsNumbersInTheModelsSense() started.
+◇ Test aBoundAboveTheIncumbentIsRefused() started.
+◇ Test aSecondRefusalAddsNoSecondWarning() started.
+◇ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() started.
+◇ Test aCheckedBoundThatOverflowsIsNoBound() started.
+◇ Test aNodesBoundIsCheckedNotItsParentsObjective() started.
+◇ Test aCheckedBoundAtTheCutoffHandsOverWhatTheCutoffCloses() started.
+◇ Test theProvenBoundMovesOnlyWhereThePartsOrTheIncumbentChange() started.
+◇ Test withNothingRefusedTheBoundIsTheSmallestPart(_:) started.
+✘ Test aBoundRefusedOnceIsNotTakenBackByALaterMinimum() recorded an issue at GroupReviewFindingTests.swift:309:9: Expectation failed: await tree.provenBound == -.infinity
+↳ await tree.provenBound == -.infinity → <not evaluated>
+✘ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() recorded an issue at GroupReviewFindingTests.swift:263:9: Expectation failed: await tree.provenBound == 10
+↳ await tree.provenBound == 10 → <not evaluated>
+✘ Test afterAToleranceTripNoLaterMinimumIsReported() recorded an issue at GroupReviewFindingTests.swift:555:9: Expectation failed: await tree.provenBound == -.infinity
+↳ await tree.provenBound == -.infinity → <not evaluated>
+◇ Test case passing 1 argument engine → "primal" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test case passing 1 argument engine → "dual" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test case passing 1 argument engine → "unchecked" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+✘ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() recorded an issue at AcceptedBoundTests.swift:131:9: Expectation failed: await tree.warnings.count == 1
+↳ await tree.warnings.count == 1 → <not evaluated>
+✘ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() recorded an issue at AcceptedBoundTests.swift:132:9: Expectation failed: await tree.closeReason != .gapReached
+↳ await tree.closeReason != .gapReached → <not evaluated>
+✘ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() recorded an issue at GroupReviewFindingTests.swift:232:9: Expectation failed: bound <= 0.7
+↳ the bound reported is 2.0; the tree proved 0.7
+↳ bound <= 0.7 → false
+↳   bound → 2.0
+◇ Test aChildAtTheBestBoundIsDivedIntoAlsoAtMinusInfinity() started.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() recorded an issue at GroupReviewOpenFindingTests.swift:113:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, bound -inf, gap inf
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+✘ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() recorded an issue at GroupReviewFindingTests.swift:323:9: Expectation failed: answer.nodeBound(objective: 1.6, parent: 1.0) >= 1.0
+↳ answer.nodeBound(objective: 1.6, parent: 1.0) >= 1.0 → false
+↳   answer.nodeBound(objective: 1.6, parent: 1.0) → 0.3
+✘ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() recorded an issue at GroupReviewFindingTests.swift:327:9: Expectation failed: expansion.children.allSatisfy { $0.bound >= 1.0 }
+↳ children at [0.3, 0.3]
+↳ expansion.children.allSatisfy { $0.bound >= 1.0 } → <not evaluated>
+✘ Test theFinalBoundIsNotBelowABoundTheSearchReported() recorded an issue at GroupReviewFindingTests.swift:359:9: Expectation failed: reported.allSatisfy { bound >= $0 }
+↳ final bound 0.3 after the bound events [1.0]
+↳ reported.allSatisfy { bound >= $0 } → <not evaluated>
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() recorded an issue at GroupReviewOpenFindingTests.swift:101:9: Expectation failed: analysis.objectiveValue == 1.5
+↳ analysis.objectiveValue == 1.5 → false
+↳   analysis.objectiveValue → 2.0
+↳     some → 2.0
+↳     some → 1.5
+✘ Test aNodeStoppedAtTheCutoffHandsOverAtLeastTheBoundItCameWith() recorded an issue at GroupReviewFindingTests.swift:336:9: Expectation failed: expansion.pruned >= 1.0 && expansion.pruned <= search.currentCutoff()
+↳ handed over 0.3
+↳ expansion.pruned >= 1.0 && expansion.pruned <= search.currentCutoff() → false
+↳   expansion.pruned >= 1.0 → false
+↳   expansion.pruned <= search.currentCutoff() → <not evaluated>
+◇ Test aProbeWithoutABoundLeavesTheChildAtItsNodesBound() started.
+◇ Test aDiveThatNeverStartsLeavesItsChildAPart() started.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() recorded an issue at GroupReviewOpenFindingTests.swift:102:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, objective 2.0, bound -inf, gap inf
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+◇ Test aNodesCheckedBoundIsOfTheNodesBox() started.
+◇ Test theConstantIsInTheIncumbentsObjectiveAndInTheCheckedBound() started.
+◇ Test theInteriorPointsRootCarriesACheckedBound() started.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() recorded an issue at GroupReviewOpenFindingTests.swift:91:9: Expectation failed: analysis.objectiveValue == 1.5
+↳ analysis.objectiveValue == 1.5 → false
+↳   analysis.objectiveValue → 2.0
+↳     some → 2.0
+↳     some → 1.5
+✘ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() recorded an issue at GroupReviewFindingTests.swift:247:9: Expectation failed: analysis.bound == nil
+↳ the bound reported is 2.0; nothing was proven
+↳ analysis.bound == nil → false
+↳   analysis.bound → 2.0
+↳     some → 2.0
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() recorded an issue at GroupReviewOpenFindingTests.swift:92:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, objective 2.0, bound 0.3, gap 0.85
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+◇ Test theChildrenCarryTheLargerOfTheNodesBoundAndTheirProbes() started.
+◇ Test aBoundOfMinusInfinityGivesAnInfiniteGapAndNoEvent() started.
+✘ Test aRefusalLeavesNoBoundAlsoWhereTheLastAcceptedOneWasWithinTheSlack() recorded an issue at GroupReviewFindingTests.swift:291:9: Expectation failed: await tree.provenBound == -.infinity
+↳ await tree.provenBound == -.infinity → <not evaluated>
+◇ Test aProbeEndingBelowItsNodesObjectiveRecordsNoPseudocost() started.
+◇ Test aNodeAtItsIterationLimitIsRetriedAtItsBound() started.
+◇ Test aMaximizingModelsBoundIsNegatedOnceInItsEvents() started.
+◇ Test reducedCostFixingHandsOverTheCutoffForWhatItFixedAway() started.
+✘ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() recorded an issue at AcceptedBoundTests.swift:76:9: Expectation failed: await tree.provenBound == -.infinity
+↳ // Every part of the search now claims at least 10.5; the incumbent is 10.
+↳ await tree.provenBound == -.infinity → <not evaluated>
+◇ Test anIntegralLeafHandsOverAtMostItsPointsObjective() started.
+◇ Test theDeterministicRestartMovesNoBound() started.
+◇ Test aTreeClosedBeforeTheRootIsRecordedKeepsTheRootsBound() started.
+◇ Test aNodeAtTheCutoffHandsOverItsBound() started.
+◇ Test theMemoryBudgetMovesNoBound() started.
+◇ Test aBoundThatIsNotANumberPassesAndTheWarningNamesTheFirstRefusal() started.
+◇ Test aStopOnACrossoverFaceReportsABoundOfTheProblem() started.
+◇ Test aCutoffAnswerWithoutACheckedBoundHandsOverTheBoundTheNodeCameWith() started.
+◇ Test twoNodesInFlightBothCount() started.
+◇ Test aPartInFlightCountsInTheCheck() started.
+◇ Test theGapIsTestedAfterTheBoundIsChecked() started.
+◇ Test theWarningNamesEachNumberByItsRole() started.
+◇ Test aRefusedBoundReachesTheAnswer() started.
+◇ Test aNegativeIncumbentsSlackLiesAboveIt() started.
+✔ Test anIncumbentBelowEveryPartLeavesNoBound() passed after 0.002 seconds.
+◇ Test case passing 1 argument selection → .bestBound to withNothingRefusedTheBoundIsTheSmallestPart(_:) started.
+◇ Test case passing 1 argument selection → .depthFirst to withNothingRefusedTheBoundIsTheSmallestPart(_:) started.
+✘ Test aBoundRefusedOnceIsNotTakenBackByALaterMinimum() failed after 0.002 seconds with 1 issue.
+↳ /// The numbers of the review's item 5, second bullet: parts 9 (taken) and 10.5; the
+↳ /// incumbent 8.5 arrives below both and the bound is refused. The node finishes with a
+↳ /// child at 8.2: the smallest part is within the slack of 8.5 again, but the part at 10.5,
+↳ /// whose claim may be the false one, is still a part: the minimum may be 8. Nothing is
+↳ /// proven for the rest of the search.
+✘ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() failed after 0.002 seconds with 1 issue.
+↳ /// The tree's own prunes and the workers' `closed` agree: under a step what reaches the
+↳ /// cutoff contributes nothing, wherever it was recorded. Incumbent 10, cutoff 9 + 1e-8: the
+↳ /// node at 5 is closed by its worker at the cutoff (it hands over +∞); the node at 9.5,
+↳ /// open since before the incumbent, is pruned by the tree. The tree proved 10.
+✘ Test afterAToleranceTripNoLaterMinimumIsReported() failed after 0.002 seconds with 1 issue.
+↳ /// Finding 2's repair. A tolerance case trips the check on valid bounds (K1: the incumbent 0
+↳ /// lies below the valid bounds 0.0005 and 0.0006 by more than the slack 0.0001). With one
+↳ /// worker the search then ends: every part is above the cutoff. With two, the other node
+↳ /// is in flight; its LP point, admitted within the tolerance as well, is the incumbent
+↳ /// −0.00005 and its leaf hands that over: as built the smallest part was then accepted
+↳ /// again and the search reported −0.00005; it now reports no bound to its end. Lean:
+↳ /// `AcceptedBound.accepted_after_refusal_is_no_bound` (the tree cannot tell this case from
+↳ /// a false claim).
+✘ Test theRefusalWarningNamesItsNumbersInTheModelsSense() recorded an issue at GroupReviewFindingTests.swift:416:9: Expectation failed: warning.contains("bound of -2.0")
+↳ a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)
+↳ warning.contains("bound of -2.0") → false
+↳   warning → "a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)"
+✘ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() failed after 0.002 seconds with 2 issues.
+↳ /// Under an objective step the tree's parts are not checked at all, also where the check
+↳ /// would be sound: when an incumbent arrives, no part closed before it can hold it.
+✘ Test theRefusalWarningNamesItsNumbersInTheModelsSense() recorded an issue at GroupReviewFindingTests.swift:417:9: Expectation failed: warning.contains("objective of -1.75")
+↳ a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)
+↳ warning.contains("objective of -1.75") → false
+↳   warning → "a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)"
+✘ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() failed after 0.003 seconds with 1 issue.
+↳ /// The review's scenario, carried to the end. The root's LP is 1.5 with the checked bound
+↳ /// 0.2; its rounding (2, 0) is the incumbent 2, the cutoff 1 + 2e-9. The node x0 ≤ 1 is
+↳ /// stopped at the cutoff and its checked bound is 0.7: nothing checked excludes a point at
+↳ /// 1 there, and the tree keeps 0.7. The node x0 ≥ 2 is stopped with the checked bound 1.5,
+↳ /// which reaches the cutoff. The tree runs empty: the bound reported is at most 0.7.
+✔ Test aSearchStoppedByALimitUnderAStepReportsItsSmallestOpenBound() passed after 0.003 seconds.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() failed after 0.003 seconds with 1 issue.
+↳ /// The refusing search run to its end (`RefusedBoundSearch`, the dive answered infeasible):
+↳ /// the bound was refused, the tree runs empty, and the answer is `.optimal` with no bound.
+✔ Test aBoundWithinTheGapsSlackIsAccepted() passed after 0.003 seconds.
+✘ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() failed after 0.003 seconds with 2 issues.
+↳ /// The node came with 1.0; its LP is 1.6 with the valid, weak checked bound 0.3. Its bound,
+↳ /// and its children's, stay at least 1.0.
+✘ Test aChildAtTheBestBoundIsDivedIntoAlsoAtMinusInfinity() recorded an issue at GroupReviewFindingTests.swift:372:9: Expectation failed: dive != nil
+↳ dive != nil → false
+↳   dive → nil
+✘ Test theFinalBoundIsNotBelowABoundTheSearchReported() failed after 0.003 seconds with 1 issue.
+↳ /// Through the search: min x0 + x1, 2·x0 + x1 ≥ 1, x0 integer in [0, 5], x1 in [0, 5].
+↳ /// The root LP is 0.5 at (0.5, 0); the probes give both children 1, and the search reports
+↳ /// the bound 1. The node x0 ≤ 0 answers 1 at (0, 1), the optimum, with the valid, weak
+↳ /// checked bound 0.3. The final bound is not below the bound the search reported.
+✔ Test anObjectiveAboveTheMinimumReachesNoBound() passed after 0.003 seconds.
+✘ Test aNodeStoppedAtTheCutoffHandsOverAtLeastTheBoundItCameWith() failed after 0.003 seconds with 1 issue.
+↳ /// The node came with 1.0 and is stopped at the cutoff 1.9 with the checked bound 0.3: it
+↳ /// hands over at least 1.0, and at most the cutoff.
+✔ Test theCheckReadsTheSmallestPartOnlyAndOnlyWhereItCan() passed after 0.003 seconds.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() failed after 0.003 seconds with 2 issues.
+↳ /// An engine that gives no checked bound: the root's bound is −∞, so is every leaf's, and
+↳ /// the answer is `.optimal` with no bound and a gap of infinity.
+✘ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() failed after 0.003 seconds with 1 issue.
+↳ /// The same search with an engine that gives no checked bound: the root has −∞, its
+↳ /// children too, and each leaf hands over what it came with. Nothing is proven, and no
+↳ /// bound is reported.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() failed after 0.003 seconds with 2 issues.
+↳ /// Every LP of the search gives the valid, weak checked bound 0.3: the leaves hand over
+↳ /// 0.3, the tree runs empty, and the answer is `.optimal` with the bound 0.3 beside the
+↳ /// objective 1.5.
+✘ Test aProbeEndingBelowItsNodesObjectiveRecordsNoPseudocost() recorded an issue at GroupReviewFindingTests.swift:400:9: Expectation failed: entry.downCount == 0
+↳ 1 observation(s) of the down side, gain 0.0
+↳ entry.downCount == 0 → false
+↳   entry.downCount → 1
+✘ Test aRefusalLeavesNoBoundAlsoWhereTheLastAcceptedOneWasWithinTheSlack() failed after 0.004 seconds with 1 issue.
+↳ /// The numbers of `AcceptedBoundTests.aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound`:
+↳ /// parts 9 and 9.5, incumbent 10; 9 finishes with a child at 10.5 (9.5 is accepted), 9.5
+↳ /// with a child at 10.6 (refused). The 9.5 the tree held rests on the claim 10.5, which
+↳ /// may be the false one: the minimum may be 9.2. Nothing is proven. An incumbent of 9.4
+↳ /// afterwards changes nothing (the review's item 5, third bullet).
+✔ Test aSearchWhoseBoundAgreesWithItsIncumbentIsLeftAsItIs() passed after 0.004 seconds.
+✘ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() failed after 0.004 seconds with 1 issue.
+↳ /// Where the proven bound is raised: a node finishes and every part left is above the
+↳ /// incumbent. Nothing is proven from then on, and the gap is not closed.
+↳ ///
+↳ /// Corrected by the closing review of group STB-03, finding 2: the assertion after the
+↳ /// second `finish` read `== 9.5`, the bound "held" where it last stood, which rests on the
+↳ /// claim 10.5 the refusal discredits (Lean: `AcceptedBound.held_bound_is_no_bound`). Its
+↳ /// replacement, `== -.infinity`, was recorded red before the repair
+↳ /// (`verification/implementation/handoff/redgreen-stb03/group-review-2-red.txt`).
+✘ Test withNothingRefusedTheBoundIsTheSmallestPart(_:) recorded an issue with 1 argument selection → .bestBound at GroupReviewSoundTests.swift:277:9: Expectation failed: checks >= 1_000
+↳ 336 checks
+↳ checks >= 1_000 → false
+↳   checks → 336
+↳   1_000 → 1000
+✔ Test underAStepOnlyWhatReachesTheCutoffHandsOverNothing() passed after 0.004 seconds.
+✔ Test aValidBoundIsRefusedBesideAnIncumbentAdmittedWithinTheTolerance() passed after 0.004 seconds.
+✔ Test aBoundAboveTheIncumbentIsRefused() passed after 0.004 seconds.
+✔ Test aSecondRefusalAddsNoSecondWarning() passed after 0.004 seconds.
+✔ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() passed after 0.004 seconds.
+✔ Test aCheckedBoundThatOverflowsIsNoBound() passed after 0.004 seconds.
+✔ Test aMaximizingModelWithAConstantReportsItsBoundInItsOwnSense() passed after 0.004 seconds.
+✔ Test aNodesBoundIsCheckedNotItsParentsObjective() passed after 0.004 seconds.
+✔ Test aCheckedBoundAtTheCutoffHandsOverWhatTheCutoffCloses() passed after 0.004 seconds.
+✔ Test aConstantReachesTheIncumbentAndTheBoundAlike() passed after 0.004 seconds.
+✔ Test theProvenBoundMovesOnlyWhereThePartsOrTheIncumbentChange() passed after 0.004 seconds.
+✘ Test theRefusalWarningNamesItsNumbersInTheModelsSense() failed after 0.004 seconds with 2 issues.
+↳ /// The refusing search on a maximizing model: the incumbent's objective is −1.75 in the
+↳ /// model's sense, and the bound refused is −2 (an upper bound, below the incumbent).
+✘ Test aChildAtTheBestBoundIsDivedIntoAlsoAtMinusInfinity() failed after 0.003 seconds with 1 issue.
+✔ Test aProbeWithoutABoundLeavesTheChildAtItsNodesBound() passed after 0.003 seconds.
+✔ Test aDiveThatNeverStartsLeavesItsChildAPart() passed after 0.003 seconds.
+✔ Test theConstantIsInTheIncumbentsObjectiveAndInTheCheckedBound() passed after 0.003 seconds.
+✔ Test aNodesCheckedBoundIsOfTheNodesBox() passed after 0.003 seconds.
+✔ Test theChildrenCarryTheLargerOfTheNodesBoundAndTheirProbes() passed after 0.003 seconds.
+✔ Test aBoundOfMinusInfinityGivesAnInfiniteGapAndNoEvent() passed after 0.003 seconds.
+✘ Test aProbeEndingBelowItsNodesObjectiveRecordsNoPseudocost() failed after 0.003 seconds with 1 issue.
+↳ /// The node's LP is 1.5 at (1.5, 0.25). The probe of x0 ≤ 1 stops with the valid bound 1.2,
+↳ /// below 1.5; the probe of x0 ≥ 2 ends at 1.7. Only the second is an observation.
+✔ Test aMaximizingModelsBoundIsNegatedOnceInItsEvents() passed after 0.003 seconds.
+✔ Test reducedCostFixingHandsOverTheCutoffForWhatItFixedAway() passed after 0.003 seconds.
+✔ Test anIntegralLeafHandsOverAtMostItsPointsObjective() passed after 0.003 seconds.
+✔ Test aNodeAtItsIterationLimitIsRetriedAtItsBound() passed after 0.003 seconds.
+✔ Test aTreeClosedBeforeTheRootIsRecordedKeepsTheRootsBound() passed after 0.003 seconds.
+✔ Test aNodeAtTheCutoffHandsOverItsBound() passed after 0.003 seconds.
+✔ Test theMemoryBudgetMovesNoBound() passed after 0.003 seconds.
+✔ Test aBoundThatIsNotANumberPassesAndTheWarningNamesTheFirstRefusal() passed after 0.003 seconds.
+✔ Test aStopOnACrossoverFaceReportsABoundOfTheProblem() passed after 0.003 seconds.
+✔ Test aCutoffAnswerWithoutACheckedBoundHandsOverTheBoundTheNodeCameWith() passed after 0.003 seconds.
+✔ Test aPartInFlightCountsInTheCheck() passed after 0.002 seconds.
+✔ Test twoNodesInFlightBothCount() passed after 0.003 seconds.
+✔ Test theGapIsTestedAfterTheBoundIsChecked() passed after 0.002 seconds.
+✔ Test theWarningNamesEachNumberByItsRole() passed after 0.002 seconds.
+✔ Test aNegativeIncumbentsSlackLiesAboveIt() passed after 0.002 seconds.
+✘ Suite AcceptedBoundTests failed after 0.005 seconds with 1 issue.
+✘ Suite ObjectiveStepBoundFindingTests failed after 0.005 seconds with 3 issues.
+↳ /// Finding 1. Under an objective step a search that runs its tree empty reported the
+↳ /// incumbent's objective as its bound, whatever the tree proved (`BranchAndBound`, under
+↳ /// `.complete`). Lean: `AcceptedBound.reported_is_a_lower_bound` (the bound the repair
+↳ /// reports), `override_counterexample`.
+✘ Suite GroupReviewCostTests failed after 0.005 seconds with 1 issue.
+↳ /// Each test is named by what it shows; green after the repairs.
+✘ Suite AcceptedBoundRefusalFindingTests failed after 0.005 seconds with 2 issues.
+↳ /// Finding 2. The bound "held" after a refusal was the last accepted minimum, which can rest
+↳ /// on the very claim the refusal discredits; and a minimum accepted after a refusal released
+↳ /// the hold. Lean: `AcceptedBound.held_bound_is_no_bound`, `no_finite_bound_after_a_contradiction`,
+↳ /// `accepted_after_refusal_is_no_bound`: once the parts contradict the incumbent, no finite
+↳ /// number is a bound, for the rest of the search. The name starts with `AcceptedBound` so
+↳ /// that the mutation run of finding 5 (`group-review-mutants.py`) runs it.
+✘ Suite AcceptedBoundFindingTests failed after 0.005 seconds with 2 issues.
+↳ /// Found with the step, not repaired: what should hold and does not.
+✘ Suite NodeBoundFindingTests failed after 0.005 seconds with 4 issues.
+↳ /// Finding 3. A node's checked bound replaced the bound the node came with, also when lower.
+↳ /// The node's box lies inside its parent's, so the inherited bound stays valid, and the larger
+↳ /// of two valid bounds is one. Lean: `NodeBound.node_bound_rule`, `cutoff_hand_over_rule`.
+✔ Suite BoundThroughTheLayersTests passed after 0.005 seconds.
+✔ Test aRefusedBoundReachesTheAnswer() passed after 0.002 seconds.
+✔ Test theInteriorPointsRootCarriesACheckedBound() passed after 0.003 seconds.
+✘ Suite RefusalWarningFindingTests failed after 0.005 seconds with 2 issues.
+↳ /// Finding 10. The refusal's warning named both numbers in the internal minimization form;
+↳ /// every other number the search reports is in the model's sense.
+✘ Suite ProbePseudocostFindingTests failed after 0.005 seconds with 1 issue.
+↳ /// Finding 9. A probe whose bound is below its node's LP objective measured no gain (a child's
+↳ /// minimum is never below its parent's), yet it was recorded as a pseudocost observation of
+↳ /// zero, and counted toward reliability. Lean: `NodeBound.child_minimum_not_below_parent_minimum`,
+↳ /// `probe_below_objective_fits_every_gain`. The engine here stands for a simplex probe
+↳ /// stopped at its iteration limit with the checked bound of the multipliers it holds.
+✘ Suite PlungingFindingTests failed after 0.005 seconds with 1 issue.
+↳ /// Finding 8. With a best bound of −∞, `shouldDive` compared against −∞ + ∞ = NaN and no
+↳ /// worker dived. A child at the best bound is within 10% of it, at −∞ too.
+✔ Suite AcceptedBoundGapTests passed after 0.005 seconds.
+✔ Suite GroupReviewSoundTests passed after 0.005 seconds.
+✘ Test withNothingRefusedTheBoundIsTheSmallestPart(_:) recorded an issue with 1 argument selection → .depthFirst at GroupReviewSoundTests.swift:277:9: Expectation failed: checks >= 1_000
+↳ 308 checks
+↳ checks >= 1_000 → false
+↳   checks → 308
+↳   1_000 → 1000
+✘ Test withNothingRefusedTheBoundIsTheSmallestPart(_:) with 2 test cases failed after 0.006 seconds with 2 issues.
+↳ /// Answer 1d: when nothing is refused, the proven bound is the smallest bound of the parts
+↳ /// (open, in flight, handed over), never above the incumbent. Random healthy searches on
+↳ /// the tree, checked after every step against a reference kept by the test.
+✘ Suite AcceptedBoundAnswerTests failed after 0.007 seconds with 2 issues.
+✔ Test theDeterministicRestartMovesNoBound() passed after 0.012 seconds.
+✔ Suite PartsAccountingTests passed after 0.014 seconds.
+✔ Test theSearchRunsNoCutLoop() passed after 0.029 seconds.
+✔ Suite GroupReviewWordingTests passed after 0.029 seconds.
+MEASURE group-review-4 dual: 50 optimal of 50, 0 without a bound within the gap, widest gap 0.0
+MEASURE group-review-4 primal: 50 optimal of 50, 0 without a bound within the gap, widest gap 0.0
+MEASURE group-review-4 unchecked: 50 optimal of 50, 0 without a bound within the gap, widest gap 0.0
+✔ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) with 3 test cases passed after 1.728 seconds.
+✘ Suite OptimalAnswerFindingTests failed after 1.729 seconds with 5 issues.
+↳ /// Finding 4. A tree run empty is `.optimal` whatever its gap.
+✘ Test run with 61 tests in 16 suites failed after 1.729 seconds with 24 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)
+# end of run Tue Dec  8 02:53:03 CET 2026

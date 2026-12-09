@@ -1,0 +1,1101 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[14 / 85] ZTronLPMetalTests-product
+[18 / 84] ZTronLPSimplex
+[21 / 87] ZTronLPSimplex
+[28 / 94] ZTronLPInteriorPoint
+[32 / 98] ZTronLPInteriorPoint
+[37 / 103] ZTronLPInteriorPoint
+[40 / 105] ZTronLPSimplex
+[46 / 110] ZTronLPOptimizer
+[47 / 113] ZTronLPCPSAT
+[50 / 114] ZTronLPSimplex
+[53 / 123] ZTronLPBenchmarks-product
+[55 / 124] ZTronLPBenchmarks-product
+[77 / 112] ZTronLPIntegrationTests-product
+[77 / 114] ZTronLPInteriorPointTests-product
+[83 / 114] ZTronLPBenchmarks-product
+[89 / 119] ZTronLPCPSATTests-product
+[94 / 131] ZTronLPSimplexTests-product
+[95 / 134] ZTronLPInteriorPointTests-product
+[97 / 134] ZTronLPSimplexTests-product
+[98 / 134] ZTronLPTestSupportTests-product
+[104 / 135] ZTronLPInteriorPointTests-product
+[106 / 135] ZTronLPInteriorPointTests-product
+[108 / 136] ZTronLPOptimizerTests-product
+[117 / 139] ZTronLPIntegrationTests-product
+[117 / 139] ZTronLPOptimizerTests-product
+[120 / 146] ZTronLPLivenessTests-product
+[121 / 146] ZTronLPIntegrationTests-product
+[124 / 146] ZTronLPOptimizerTests-product
+[126 / 147] ZTronLPCPSATTests-product
+[133 / 151] ZTronLPTestSupportTests-product
+[138 / 151] ZTronLPInteriorPointTests-product
+[143 / 153] ZTronLPIntegrationTests-product
+[144 / 153] ZTronLPBranchAndBoundTests-product
+[146 / 153] ZTronLPSimplexTests-product
+[146 / 153] ZTronLPBranchAndBoundTests-product
+[148 / 154] ZTronLPSimplexTests-product
+[150 / 154] ZTronLPSimplexTests-product
+Build complete! (10,25 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ResidualCorrectionTests started.
+◇ Test aSecondCallReturnsWhatTheFirstLeft() started.
+◇ Test aDisturbedVertexIsCorrectedInOneCall() started.
+◇ Test withoutAFactorizationOfTheBasisNothingIsCorrected() started.
+◇ Test demonstration_onTheHilbertFamilyEveryRowIsAlreadyUnderItsFloor() started.
+◇ Test aResidualUnderTheFloorStaysUnderIt() started.
+◇ Test oneCorrectionReducesTheResidual() started.
+◇ Test aResidualThatIsNotFiniteCorrectsNothing(_:) started.
+◇ Test case passing 1 argument value → inf to aResidualThatIsNotFiniteCorrectsNothing(_:) started.
+◇ Test case passing 1 argument value → -inf to aResidualThatIsNotFiniteCorrectsNothing(_:) started.
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, equality, primal: returned 0.0, the residual was 1.5333333330850666e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.5333333330850666e-06
+↳   1e-9 * before → 1.5333333330850666e-15
+✘ Test aResidualThatIsNotFiniteCorrectsNothing(_:) recorded an issue with 1 argument value → -inf at RefinementTests.swift:411:13: Expectation failed: engine.residualCorrection() == .infinity
+↳ engine.residualCorrection() == .infinity → false
+↳   engine.residualCorrection() → 0.0
+↳   .infinity → inf
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 6, equality, primal: 1.5333333330850666e-06 → 1.5333333330850666e-06
+↳ after <= before / 4 → false
+↳   after → 1.5333333330850666e-06
+↳   before / 4 → 3.8333333327126664e-07
+◇ Test case passing 1 argument value → nan to aResidualThatIsNotFiniteCorrectsNothing(_:) started.
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 6, equality, primal: returned 0.0, the first call left 1.5333333330850666e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.5333333330850666e-06
+↳   1e-9 * left → 1.5333333330850666e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, equality, primal: 1.5333333330850666e-06 → 1.5333333330850666e-06
+↳ after <= 1e-6 * before → false
+↳   after → 1.5333333330850666e-06
+↳   1e-6 * before → 1.5333333330850665e-12
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, equality, primal: returned 0.0, the residual was 4.599495387826388e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 4.599495387826388e-16
+↳   1e-9 * before → 4.599495387826388e-25
+✘ Test withoutAFactorizationOfTheBasisNothingIsCorrected() recorded an issue at RefinementTests.swift:392:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ returned 0.0, the residual is 1.0428787278295321e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.0428787278295321e-05
+↳   1e-9 * before → 1.0428787278295322e-14
+◇ Test case passing 1 argument value → 1.7976931348623157e+308 to aResidualThatIsNotFiniteCorrectsNothing(_:) started.
+✘ Test aResidualThatIsNotFiniteCorrectsNothing(_:) recorded an issue with 1 argument value → inf at RefinementTests.swift:411:13: Expectation failed: engine.residualCorrection() == .infinity
+↳ engine.residualCorrection() == .infinity → false
+↳   engine.residualCorrection() → 0.0
+↳   .infinity → inf
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, equality, dual: returned 0.0, the residual was 2.4666666670225547e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 2.4666666670225547e-06
+↳   1e-9 * before → 2.466666667022555e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 6, equality, dual: 2.4666666670225547e-06 → 2.4666666670225547e-06
+↳ after <= before / 4 → false
+↳   after → 2.4666666670225547e-06
+↳   before / 4 → 6.166666667556387e-07
+✘ Test withoutAFactorizationOfTheBasisNothingIsCorrected() failed after 0.003 seconds with 1 issue.
+↳ /// Without a factorization of the basis there is nothing to solve with: the residual is
+↳ /// returned and the iterates stay as they are.
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, equality, dual: 2.4666666670225547e-06 → 2.4666666670225547e-06
+↳ after <= 1e-6 * before → false
+↳   after → 2.4666666670225547e-06
+↳   1e-6 * before → 2.4666666670225548e-12
+✘ Test aResidualThatIsNotFiniteCorrectsNothing(_:) recorded an issue with 1 argument value → nan at RefinementTests.swift:411:13: Expectation failed: engine.residualCorrection() == .infinity
+↳ engine.residualCorrection() == .infinity → false
+↳   engine.residualCorrection() → 0.0
+↳   .infinity → inf
+✘ Test aResidualThatIsNotFiniteCorrectsNothing(_:) recorded an issue with 1 argument value → 1.7976931348623157e+308 at RefinementTests.swift:411:13: Expectation failed: engine.residualCorrection() == .infinity
+↳ engine.residualCorrection() == .infinity → false
+↳   engine.residualCorrection() → 0.0
+↳   .infinity → inf
+✘ Test aResidualThatIsNotFiniteCorrectsNothing(_:) with 4 test cases failed after 0.003 seconds with 4 issues.
+↳ /// A residual that is not finite is returned as infinity, and nothing is corrected: a
+↳ /// correction made from it would put a value that is not a number into every basic column.
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 6, equality, dual: returned 0.0, the first call left 2.4666666670225547e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 2.4666666670225547e-06
+↳   1e-9 * left → 2.466666667022555e-15
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, equality, dual: returned 0.0, the residual was 3.9756557836427884e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 3.9756557836427884e-16
+↳   1e-9 * before → 3.9756557836427887e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, equalityFree, primal: returned 0.0, the residual was 8.666666666804861e-07
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 8.666666666804861e-07
+↳   1e-9 * before → 8.666666666804862e-16
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 6, equalityFree, primal: 8.666666666804861e-07 → 8.666666666804861e-07
+↳ after <= before / 4 → false
+↳   after → 8.666666666804861e-07
+↳   before / 4 → 2.1666666667012154e-07
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, equalityFree, primal: 8.666666666804861e-07 → 8.666666666804861e-07
+↳ after <= 1e-6 * before → false
+↳   after → 8.666666666804861e-07
+↳   1e-6 * before → 8.666666666804861e-13
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 6, equalityFree, primal: returned 0.0, the first call left 8.666666666804861e-07
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 8.666666666804861e-07
+↳   1e-9 * left → 8.666666666804862e-16
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, equalityFree, primal: returned 0.0, the residual was 3.5897211130384356e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 3.5897211130384356e-16
+↳   1e-9 * before → 3.589721113038436e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, equalityFree, dual: returned 0.0, the residual was 7.261183252135399e-07
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 7.261183252135399e-07
+↳   1e-9 * before → 7.261183252135399e-16
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 6, equalityFree, dual: 7.261183252135399e-07 → 7.261183252135399e-07
+↳ after <= before / 4 → false
+↳   after → 7.261183252135399e-07
+↳   before / 4 → 1.8152958130338497e-07
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, equalityFree, dual: 7.261183252135399e-07 → 7.261183252135399e-07
+↳ after <= 1e-6 * before → false
+↳   after → 7.261183252135399e-07
+↳   1e-6 * before → 7.261183252135398e-13
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 6, equalityFree, dual: returned 0.0, the first call left 7.261183252135399e-07
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 7.261183252135399e-07
+↳   1e-9 * left → 7.261183252135399e-16
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, equalityFree, dual: returned 0.0, the residual was 6.259543148264688e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 6.259543148264688e-16
+↳   1e-9 * before → 6.259543148264688e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, covering, primal: returned 0.0, the residual was 1.1333333330439582e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.1333333330439582e-06
+↳   1e-9 * before → 1.1333333330439583e-15
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 6, covering, primal: returned 0.0, the first call left 1.1333333330439582e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.1333333330439582e-06
+↳   1e-9 * left → 1.1333333330439583e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 6, covering, primal: 1.1333333330439582e-06 → 1.1333333330439582e-06
+↳ after <= before / 4 → false
+↳   after → 1.1333333330439582e-06
+↳   before / 4 → 2.8333333326098954e-07
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, covering, primal: 1.1333333330439582e-06 → 1.1333333330439582e-06
+↳ after <= 1e-6 * before → false
+↳   after → 1.1333333330439582e-06
+↳   1e-6 * before → 1.1333333330439581e-12
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, covering, primal: returned 0.0, the residual was 7.560090119968444e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 7.560090119968444e-16
+↳   1e-9 * before → 7.560090119968445e-25
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 6, covering, dual: returned 0.0, the first call left 2.4666666670225547e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 2.4666666670225547e-06
+↳   1e-9 * left → 2.466666667022555e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, covering, dual: returned 0.0, the residual was 2.4666666670225547e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 2.4666666670225547e-06
+↳   1e-9 * before → 2.466666667022555e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 6, covering, dual: 2.4666666670225547e-06 → 2.4666666670225547e-06
+↳ after <= before / 4 → false
+↳   after → 2.4666666670225547e-06
+↳   before / 4 → 6.166666667556387e-07
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, covering, dual: 2.4666666670225547e-06 → 2.4666666670225547e-06
+↳ after <= 1e-6 * before → false
+↳   after → 2.4666666670225547e-06
+↳   1e-6 * before → 2.4666666670225548e-12
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, covering, dual: returned 0.0, the residual was 3.9756557836427884e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 3.9756557836427884e-16
+↳   1e-9 * before → 3.9756557836427887e-25
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 6, packing, primal: returned 0.0, the first call left 1.1333333337285958e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.1333333337285958e-06
+↳   1e-9 * left → 1.1333333337285958e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, packing, primal: returned 0.0, the residual was 1.1333333337285958e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.1333333337285958e-06
+↳   1e-9 * before → 1.1333333337285958e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 6, packing, primal: 1.1333333337285958e-06 → 1.1333333337285958e-06
+↳ after <= before / 4 → false
+↳   after → 1.1333333337285958e-06
+↳   before / 4 → 2.8333333343214896e-07
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, packing, primal: 1.1333333337285958e-06 → 1.1333333337285958e-06
+↳ after <= 1e-6 * before → false
+↳   after → 1.1333333337285958e-06
+↳   1e-6 * before → 1.1333333337285957e-12
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, packing, primal: returned 0.0, the residual was 3.2387112068347133e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 3.2387112068347133e-16
+↳   1e-9 * before → 3.2387112068347137e-25
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 6, packing, dual: returned 0.0, the first call left 1.1333333337285958e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.1333333337285958e-06
+↳   1e-9 * left → 1.1333333337285958e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, packing, dual: returned 0.0, the residual was 1.1333333337285958e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.1333333337285958e-06
+↳   1e-9 * before → 1.1333333337285958e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 6, packing, dual: 1.1333333337285958e-06 → 1.1333333337285958e-06
+↳ after <= before / 4 → false
+↳   after → 1.1333333337285958e-06
+↳   before / 4 → 2.8333333343214896e-07
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 6, packing, dual: returned 0.0, the residual was 3.2387112068347133e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 3.2387112068347133e-16
+↳   1e-9 * before → 3.2387112068347137e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 6, packing, dual: 1.1333333337285958e-06 → 1.1333333337285958e-06
+↳ after <= 1e-6 * before → false
+↳   after → 1.1333333337285958e-06
+↳   1e-6 * before → 1.1333333337285957e-12
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 7, equality, primal: returned 0.0, the first call left 8.442227505316821e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 8.442227505316821e-06
+↳   1e-9 * left → 8.442227505316821e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, equality, primal: returned 0.0, the residual was 8.442227505316821e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 8.442227505316821e-06
+↳   1e-9 * before → 8.442227505316821e-15
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, equality, primal: returned 0.0, the residual was 6.931679272121056e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 6.931679272121056e-16
+↳   1e-9 * before → 6.931679272121056e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 7, equality, primal: 8.442227505316821e-06 → 8.442227505316821e-06
+↳ after <= before / 4 → false
+↳   after → 8.442227505316821e-06
+↳   before / 4 → 2.1105568763292053e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, equality, primal: 8.442227505316821e-06 → 8.442227505316821e-06
+↳ after <= 1e-6 * before → false
+↳   after → 8.442227505316821e-06
+↳   1e-6 * before → 8.442227505316822e-12
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 7, equality, dual: returned 0.0, the first call left 9.899575217395474e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 9.899575217395474e-06
+↳   1e-9 * left → 9.899575217395475e-15
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 7, equalityFree, primal: returned 0.0, the first call left 9.09877638867669e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 9.09877638867669e-06
+↳   1e-9 * left → 9.09877638867669e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, equality, dual: returned 0.0, the residual was 9.899575217395474e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 9.899575217395474e-06
+↳   1e-9 * before → 9.899575217395475e-15
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, equality, dual: returned 0.0, the residual was 4.731865052307076e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 4.731865052307076e-16
+↳   1e-9 * before → 4.731865052307076e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 7, equality, dual: 9.899575217395474e-06 → 9.899575217395474e-06
+↳ after <= before / 4 → false
+↳   after → 9.899575217395474e-06
+↳   before / 4 → 2.4748938043488685e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, equality, dual: 9.899575217395474e-06 → 9.899575217395474e-06
+↳ after <= 1e-6 * before → false
+↳   after → 9.899575217395474e-06
+↳   1e-6 * before → 9.899575217395474e-12
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, equalityFree, primal: returned 0.0, the residual was 6.676338251296616e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 6.676338251296616e-16
+↳   1e-9 * before → 6.676338251296616e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, equalityFree, primal: returned 0.0, the residual was 9.09877638867669e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 9.09877638867669e-06
+↳   1e-9 * before → 9.09877638867669e-15
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 7, equalityFree, dual: returned 0.0, the first call left 3.0008657535972833e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 3.0008657535972833e-06
+↳   1e-9 * left → 3.0008657535972836e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 7, equalityFree, primal: 9.09877638867669e-06 → 9.09877638867669e-06
+↳ after <= before / 4 → false
+↳   after → 9.09877638867669e-06
+↳   before / 4 → 2.2746940971691725e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, equalityFree, primal: 9.09877638867669e-06 → 9.09877638867669e-06
+↳ after <= 1e-6 * before → false
+↳   after → 9.09877638867669e-06
+↳   1e-6 * before → 9.09877638867669e-12
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 7, covering, primal: returned 0.0, the first call left 5.972692915565961e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 5.972692915565961e-06
+↳   1e-9 * left → 5.972692915565962e-15
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, equalityFree, dual: returned 0.0, the residual was 7.041986039632406e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 7.041986039632406e-16
+↳   1e-9 * before → 7.041986039632406e-25
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 7, covering, dual: returned 0.0, the first call left 1.3850263501137154e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.3850263501137154e-05
+↳   1e-9 * left → 1.3850263501137155e-14
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, covering, primal: returned 0.0, the residual was 1.8206562867340233e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.8206562867340233e-15
+↳   1e-9 * before → 1.8206562867340233e-24
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 7, packing, primal: returned 0.0, the first call left 1.1773277973728381e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.1773277973728381e-05
+↳   1e-9 * left → 1.1773277973728382e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, equalityFree, dual: returned 0.0, the residual was 3.0008657535972833e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 3.0008657535972833e-06
+↳   1e-9 * before → 3.0008657535972836e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 7, equalityFree, dual: 3.0008657535972833e-06 → 3.0008657535972833e-06
+↳ after <= before / 4 → false
+↳   after → 3.0008657535972833e-06
+↳   before / 4 → 7.502164383993208e-07
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, equalityFree, dual: 3.0008657535972833e-06 → 3.0008657535972833e-06
+↳ after <= 1e-6 * before → false
+↳   after → 3.0008657535972833e-06
+↳   1e-6 * before → 3.000865753597283e-12
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, covering, dual: returned 0.0, the residual was 1.1658448220677933e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.1658448220677933e-15
+↳   1e-9 * before → 1.1658448220677933e-24
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 7, packing, dual: returned 0.0, the first call left 1.1773277973728381e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.1773277973728381e-05
+↳   1e-9 * left → 1.1773277973728382e-14
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, packing, primal: returned 0.0, the residual was 3.828242563625057e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 3.828242563625057e-16
+↳   1e-9 * before → 3.8282425636250575e-25
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 8, equality, primal: returned 0.0, the first call left 1.1875516985044134e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.1875516985044134e-05
+↳   1e-9 * left → 1.1875516985044134e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, covering, primal: returned 0.0, the residual was 5.972692915565961e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 5.972692915565961e-06
+↳   1e-9 * before → 5.972692915565962e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 7, covering, primal: 5.972692915565961e-06 → 5.972692915565961e-06
+↳ after <= before / 4 → false
+↳   after → 5.972692915565961e-06
+↳   before / 4 → 1.4931732288914904e-06
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, packing, dual: returned 0.0, the residual was 3.828242563625057e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 3.828242563625057e-16
+↳   1e-9 * before → 3.8282425636250575e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, covering, primal: 5.972692915565961e-06 → 5.972692915565961e-06
+↳ after <= 1e-6 * before → false
+↳   after → 5.972692915565961e-06
+↳   1e-6 * before → 5.972692915565961e-12
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 8, equality, dual: returned 0.0, the first call left 1.0428787278295321e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.0428787278295321e-05
+↳   1e-9 * left → 1.0428787278295322e-14
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, equality, primal: returned 0.0, the residual was 1.4909616267726807e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.4909616267726807e-15
+↳   1e-9 * before → 1.4909616267726808e-24
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 8, equalityFree, primal: returned 0.0, the first call left 1.1003310675662725e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.1003310675662725e-05
+↳   1e-9 * left → 1.1003310675662725e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, covering, dual: returned 0.0, the residual was 1.3850263501137154e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.3850263501137154e-05
+↳   1e-9 * before → 1.3850263501137155e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 7, covering, dual: 1.3850263501137154e-05 → 1.3850263501137154e-05
+↳ after <= before / 4 → false
+↳   after → 1.3850263501137154e-05
+↳   before / 4 → 3.4625658752842885e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, covering, dual: 1.3850263501137154e-05 → 1.3850263501137154e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.3850263501137154e-05
+↳   1e-6 * before → 1.3850263501137153e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, equality, dual: returned 0.0, the residual was 5.334067009164005e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 5.334067009164005e-16
+↳   1e-9 * before → 5.334067009164006e-25
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 8, equalityFree, dual: returned 0.0, the first call left 9.927856961933995e-07
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 9.927856961933995e-07
+↳   1e-9 * left → 9.927856961933995e-16
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, packing, primal: returned 0.0, the residual was 1.1773277973728381e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.1773277973728381e-05
+↳   1e-9 * before → 1.1773277973728382e-14
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, equalityFree, primal: returned 0.0, the residual was 7.329875045962223e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 7.329875045962223e-16
+↳   1e-9 * before → 7.329875045962224e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 7, packing, primal: 1.1773277973728381e-05 → 1.1773277973728381e-05
+↳ after <= before / 4 → false
+↳   after → 1.1773277973728381e-05
+↳   before / 4 → 2.9433194934320954e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, packing, primal: 1.1773277973728381e-05 → 1.1773277973728381e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.1773277973728381e-05
+↳   1e-6 * before → 1.177327797372838e-11
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 8, covering, primal: returned 0.0, the first call left 9.287972045515317e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 9.287972045515317e-06
+↳   1e-9 * left → 9.287972045515318e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 7, packing, dual: returned 0.0, the residual was 1.1773277973728381e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.1773277973728381e-05
+↳   1e-9 * before → 1.1773277973728382e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 7, packing, dual: 1.1773277973728381e-05 → 1.1773277973728381e-05
+↳ after <= before / 4 → false
+↳   after → 1.1773277973728381e-05
+↳   before / 4 → 2.9433194934320954e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 7, packing, dual: 1.1773277973728381e-05 → 1.1773277973728381e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.1773277973728381e-05
+↳   1e-6 * before → 1.177327797372838e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, equalityFree, dual: returned 0.0, the residual was 5.975819663980852e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 5.975819663980852e-16
+↳   1e-9 * before → 5.975819663980853e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, equality, primal: returned 0.0, the residual was 1.1875516985044134e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.1875516985044134e-05
+↳   1e-9 * before → 1.1875516985044134e-14
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 8, covering, dual: returned 0.0, the first call left 1.2635811439933578e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.2635811439933578e-05
+↳   1e-9 * left → 1.263581143993358e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 8, equality, primal: 1.1875516985044134e-05 → 1.1875516985044134e-05
+↳ after <= before / 4 → false
+↳   after → 1.1875516985044134e-05
+↳   before / 4 → 2.9688792462610335e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, equality, primal: 1.1875516985044134e-05 → 1.1875516985044134e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.1875516985044134e-05
+↳   1e-6 * before → 1.1875516985044134e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, covering, primal: returned 0.0, the residual was 1.494095806391567e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.494095806391567e-15
+↳   1e-9 * before → 1.494095806391567e-24
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 8, packing, primal: returned 0.0, the first call left 1.039189562677532e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.039189562677532e-05
+↳   1e-9 * left → 1.0391895626775321e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, equality, dual: returned 0.0, the residual was 1.0428787278295321e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.0428787278295321e-05
+↳   1e-9 * before → 1.0428787278295322e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 8, equality, dual: 1.0428787278295321e-05 → 1.0428787278295321e-05
+↳ after <= before / 4 → false
+↳   after → 1.0428787278295321e-05
+↳   before / 4 → 2.6071968195738303e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, equality, dual: 1.0428787278295321e-05 → 1.0428787278295321e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.0428787278295321e-05
+↳   1e-6 * before → 1.0428787278295321e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, covering, dual: returned 0.0, the residual was 1.6187003637428752e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.6187003637428752e-15
+↳   1e-9 * before → 1.6187003637428752e-24
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 8, packing, dual: returned 0.0, the first call left 1.039189562677532e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.039189562677532e-05
+↳   1e-9 * left → 1.0391895626775321e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, equalityFree, primal: returned 0.0, the residual was 1.1003310675662725e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.1003310675662725e-05
+↳   1e-9 * before → 1.1003310675662725e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 8, equalityFree, primal: 1.1003310675662725e-05 → 1.1003310675662725e-05
+↳ after <= before / 4 → false
+↳   after → 1.1003310675662725e-05
+↳   before / 4 → 2.750827668915681e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, equalityFree, primal: 1.1003310675662725e-05 → 1.1003310675662725e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.1003310675662725e-05
+↳   1e-6 * before → 1.1003310675662723e-11
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 9, equality, primal: returned 0.0, the first call left 1.2723466133437062e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.2723466133437062e-05
+↳   1e-9 * left → 1.2723466133437063e-14
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, packing, primal: returned 0.0, the residual was 1.7357269894109882e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.7357269894109882e-15
+↳   1e-9 * before → 1.735726989410988e-24
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, equalityFree, dual: returned 0.0, the residual was 9.927856961933995e-07
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 9.927856961933995e-07
+↳   1e-9 * before → 9.927856961933995e-16
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 8, equalityFree, dual: 9.927856961933995e-07 → 9.927856961933995e-07
+↳ after <= before / 4 → false
+↳   after → 9.927856961933995e-07
+↳   before / 4 → 2.4819642404834987e-07
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, equalityFree, dual: 9.927856961933995e-07 → 9.927856961933995e-07
+↳ after <= 1e-6 * before → false
+↳   after → 9.927856961933995e-07
+↳   1e-6 * before → 9.927856961933994e-13
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, packing, dual: returned 0.0, the residual was 1.7357269894109882e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.7357269894109882e-15
+↳   1e-9 * before → 1.735726989410988e-24
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 9, equality, dual: returned 0.0, the first call left 1.0597347201180518e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.0597347201180518e-05
+↳   1e-9 * left → 1.0597347201180519e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, covering, primal: returned 0.0, the residual was 9.287972045515317e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 9.287972045515317e-06
+↳   1e-9 * before → 9.287972045515318e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 8, covering, primal: 9.287972045515317e-06 → 9.287972045515317e-06
+↳ after <= before / 4 → false
+↳   after → 9.287972045515317e-06
+↳   before / 4 → 2.3219930113788293e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, covering, primal: 9.287972045515317e-06 → 9.287972045515317e-06
+↳ after <= 1e-6 * before → false
+↳   after → 9.287972045515317e-06
+↳   1e-6 * before → 9.287972045515316e-12
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, equality, primal: returned 0.0, the residual was 1.3121956355626575e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.3121956355626575e-15
+↳   1e-9 * before → 1.3121956355626576e-24
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 9, equalityFree, primal: returned 0.0, the first call left 1.2723466133437062e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.2723466133437062e-05
+↳   1e-9 * left → 1.2723466133437063e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, covering, dual: returned 0.0, the residual was 1.2635811439933578e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.2635811439933578e-05
+↳   1e-9 * before → 1.263581143993358e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 8, covering, dual: 1.2635811439933578e-05 → 1.2635811439933578e-05
+↳ after <= before / 4 → false
+↳   after → 1.2635811439933578e-05
+↳   before / 4 → 3.1589528599833946e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, covering, dual: 1.2635811439933578e-05 → 1.2635811439933578e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2635811439933578e-05
+↳   1e-6 * before → 1.2635811439933577e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, equality, dual: returned 0.0, the residual was 1.6534432297369422e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.6534432297369422e-15
+↳   1e-9 * before → 1.6534432297369423e-24
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 9, equalityFree, dual: returned 0.0, the first call left 3.162743510528584e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 3.162743510528584e-06
+↳   1e-9 * left → 3.162743510528584e-15
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, equalityFree, primal: returned 0.0, the residual was 1.3121956355626575e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.3121956355626575e-15
+↳   1e-9 * before → 1.3121956355626576e-24
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, packing, primal: returned 0.0, the residual was 1.039189562677532e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.039189562677532e-05
+↳   1e-9 * before → 1.0391895626775321e-14
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 9, covering, primal: returned 0.0, the first call left 1.2371345457624767e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.2371345457624767e-05
+↳   1e-9 * left → 1.2371345457624768e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 8, packing, primal: 1.039189562677532e-05 → 1.039189562677532e-05
+↳ after <= before / 4 → false
+↳   after → 1.039189562677532e-05
+↳   before / 4 → 2.59797390669383e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, packing, primal: 1.039189562677532e-05 → 1.039189562677532e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.039189562677532e-05
+↳   1e-6 * before → 1.0391895626775319e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, equalityFree, dual: returned 0.0, the residual was 7.533275259346728e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 7.533275259346728e-16
+↳   1e-9 * before → 7.533275259346728e-25
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 9, covering, dual: returned 0.0, the first call left 1.0597347201180518e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.0597347201180518e-05
+↳   1e-9 * left → 1.0597347201180519e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 8, packing, dual: returned 0.0, the residual was 1.039189562677532e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.039189562677532e-05
+↳   1e-9 * before → 1.0391895626775321e-14
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 9, packing, primal: returned 0.0, the first call left 9.749969814639543e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 9.749969814639543e-06
+↳   1e-9 * left → 9.749969814639544e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 8, packing, dual: 1.039189562677532e-05 → 1.039189562677532e-05
+↳ after <= before / 4 → false
+↳   after → 1.039189562677532e-05
+↳   before / 4 → 2.59797390669383e-06
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, covering, primal: returned 0.0, the residual was 1.1475016770579479e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.1475016770579479e-15
+↳   1e-9 * before → 1.147501677057948e-24
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 8, packing, dual: 1.039189562677532e-05 → 1.039189562677532e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.039189562677532e-05
+↳   1e-6 * before → 1.0391895626775319e-11
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 9, packing, dual: returned 0.0, the first call left 9.749969814639543e-06
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 9.749969814639543e-06
+↳   1e-9 * left → 9.749969814639544e-15
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, covering, dual: returned 0.0, the residual was 1.6534432297369422e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.6534432297369422e-15
+↳   1e-9 * before → 1.6534432297369423e-24
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, equality, primal: returned 0.0, the residual was 1.2723466133437062e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.2723466133437062e-05
+↳   1e-9 * before → 1.2723466133437063e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 9, equality, primal: 1.2723466133437062e-05 → 1.2723466133437062e-05
+↳ after <= before / 4 → false
+↳   after → 1.2723466133437062e-05
+↳   before / 4 → 3.1808665333592656e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, equality, primal: 1.2723466133437062e-05 → 1.2723466133437062e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2723466133437062e-05
+↳   1e-6 * before → 1.2723466133437062e-11
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 10, equality, primal: returned 0.0, the first call left 1.358493604177628e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.358493604177628e-05
+↳   1e-9 * left → 1.358493604177628e-14
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, packing, primal: returned 0.0, the residual was 4.762905660786641e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 4.762905660786641e-16
+↳   1e-9 * before → 4.762905660786642e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, equality, dual: returned 0.0, the residual was 1.0597347201180518e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.0597347201180518e-05
+↳   1e-9 * before → 1.0597347201180519e-14
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 10, equality, dual: returned 0.0, the first call left 1.3612821442910733e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.3612821442910733e-05
+↳   1e-9 * left → 1.3612821442910734e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 9, equality, dual: 1.0597347201180518e-05 → 1.0597347201180518e-05
+↳ after <= before / 4 → false
+↳   after → 1.0597347201180518e-05
+↳   before / 4 → 2.6493368002951294e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, equality, dual: 1.0597347201180518e-05 → 1.0597347201180518e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.0597347201180518e-05
+↳   1e-6 * before → 1.0597347201180517e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, packing, dual: returned 0.0, the residual was 4.762905660786641e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 4.762905660786641e-16
+↳   1e-9 * before → 4.762905660786642e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, equalityFree, primal: returned 0.0, the residual was 1.2723466133437062e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.2723466133437062e-05
+↳   1e-9 * before → 1.2723466133437063e-14
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 10, equalityFree, primal: returned 0.0, the first call left 1.2866088004309572e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.2866088004309572e-05
+↳   1e-9 * left → 1.2866088004309573e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 9, equalityFree, primal: 1.2723466133437062e-05 → 1.2723466133437062e-05
+↳ after <= before / 4 → false
+↳   after → 1.2723466133437062e-05
+↳   before / 4 → 3.1808665333592656e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, equalityFree, primal: 1.2723466133437062e-05 → 1.2723466133437062e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2723466133437062e-05
+↳   1e-6 * before → 1.2723466133437062e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, equality, primal: returned 0.0, the residual was 1.2744915288978103e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.2744915288978103e-15
+↳   1e-9 * before → 1.2744915288978104e-24
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, equalityFree, dual: returned 0.0, the residual was 3.162743510528584e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 3.162743510528584e-06
+↳   1e-9 * before → 3.162743510528584e-15
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 10, equalityFree, dual: returned 0.0, the first call left 1.0532421612946351e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.0532421612946351e-05
+↳   1e-9 * left → 1.0532421612946351e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 9, equalityFree, dual: 3.162743510528584e-06 → 3.162743510528584e-06
+↳ after <= before / 4 → false
+↳   after → 3.162743510528584e-06
+↳   before / 4 → 7.90685877632146e-07
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, equalityFree, dual: 3.162743510528584e-06 → 3.162743510528584e-06
+↳ after <= 1e-6 * before → false
+↳   after → 3.162743510528584e-06
+↳   1e-6 * before → 3.1627435105285838e-12
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, equality, dual: returned 0.0, the residual was 6.398092560863453e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 6.398092560863453e-16
+↳   1e-9 * before → 6.398092560863453e-25
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, covering, primal: returned 0.0, the residual was 1.2371345457624767e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.2371345457624767e-05
+↳   1e-9 * before → 1.2371345457624768e-14
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 10, covering, primal: returned 0.0, the first call left 1.302257080461571e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.302257080461571e-05
+↳   1e-9 * left → 1.302257080461571e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 9, covering, primal: 1.2371345457624767e-05 → 1.2371345457624767e-05
+↳ after <= before / 4 → false
+↳   after → 1.2371345457624767e-05
+↳   before / 4 → 3.0928363644061917e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, covering, primal: 1.2371345457624767e-05 → 1.2371345457624767e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2371345457624767e-05
+↳   1e-6 * before → 1.2371345457624766e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, equalityFree, primal: returned 0.0, the residual was 1.3573509296226323e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.3573509296226323e-15
+↳   1e-9 * before → 1.3573509296226323e-24
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 10, covering, dual: returned 0.0, the first call left 1.3612821442910733e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.3612821442910733e-05
+↳   1e-9 * left → 1.3612821442910734e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, covering, dual: returned 0.0, the residual was 1.0597347201180518e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.0597347201180518e-05
+↳   1e-9 * before → 1.0597347201180519e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 9, covering, dual: 1.0597347201180518e-05 → 1.0597347201180518e-05
+↳ after <= before / 4 → false
+↳   after → 1.0597347201180518e-05
+↳   before / 4 → 2.6493368002951294e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, covering, dual: 1.0597347201180518e-05 → 1.0597347201180518e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.0597347201180518e-05
+↳   1e-6 * before → 1.0597347201180517e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, equalityFree, dual: returned 0.0, the residual was 2.5494325245009288e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 2.5494325245009288e-15
+↳   1e-9 * before → 2.549432524500929e-24
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 10, packing, primal: returned 0.0, the first call left 1.2412915491302175e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.2412915491302175e-05
+↳   1e-9 * left → 1.2412915491302176e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, packing, primal: returned 0.0, the residual was 9.749969814639543e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 9.749969814639543e-06
+↳   1e-9 * before → 9.749969814639544e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 9, packing, primal: 9.749969814639543e-06 → 9.749969814639543e-06
+↳ after <= before / 4 → false
+↳   after → 9.749969814639543e-06
+↳   before / 4 → 2.4374924536598857e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, packing, primal: 9.749969814639543e-06 → 9.749969814639543e-06
+↳ after <= 1e-6 * before → false
+↳   after → 9.749969814639543e-06
+↳   1e-6 * before → 9.749969814639542e-12
+✘ Test aSecondCallReturnsWhatTheFirstLeft() recorded an issue at RefinementTests.swift:378:13: Expectation failed: abs(returned - left) <= 1e-9 * left
+↳ order 10, packing, dual: returned 0.0, the first call left 1.2412915491302175e-05
+↳ abs(returned - left) <= 1e-9 * left → false
+↳   abs(returned - left) → 1.2412915491302175e-05
+↳   1e-9 * left → 1.2412915491302176e-14
+✘ Test aSecondCallReturnsWhatTheFirstLeft() failed after 0.047 seconds with 40 issues.
+↳ /// A second call finds what the first one left and has little to add: the residual it
+↳ /// returns is the one measured after the first.
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, covering, primal: returned 0.0, the residual was 2.6201159409966662e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 2.6201159409966662e-15
+↳   1e-9 * before → 2.6201159409966665e-24
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 9, packing, dual: returned 0.0, the residual was 9.749969814639543e-06
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 9.749969814639543e-06
+↳   1e-9 * before → 9.749969814639544e-15
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 9, packing, dual: 9.749969814639543e-06 → 9.749969814639543e-06
+↳ after <= before / 4 → false
+↳   after → 9.749969814639543e-06
+↳   before / 4 → 2.4374924536598857e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 9, packing, dual: 9.749969814639543e-06 → 9.749969814639543e-06
+↳ after <= 1e-6 * before → false
+↳   after → 9.749969814639543e-06
+↳   1e-6 * before → 9.749969814639542e-12
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, equality, primal: returned 0.0, the residual was 1.358493604177628e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.358493604177628e-05
+↳   1e-9 * before → 1.358493604177628e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 10, equality, primal: 1.358493604177628e-05 → 1.358493604177628e-05
+↳ after <= before / 4 → false
+↳   after → 1.358493604177628e-05
+↳   before / 4 → 3.39623401044407e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, equality, primal: 1.358493604177628e-05 → 1.358493604177628e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.358493604177628e-05
+↳   1e-6 * before → 1.3584936041776278e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, covering, dual: returned 0.0, the residual was 6.398092560863453e-16
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 6.398092560863453e-16
+↳   1e-9 * before → 6.398092560863453e-25
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, packing, primal: returned 0.0, the residual was 1.267067588919293e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.267067588919293e-15
+↳   1e-9 * before → 1.2670675889192932e-24
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, equality, dual: returned 0.0, the residual was 1.3612821442910733e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.3612821442910733e-05
+↳   1e-9 * before → 1.3612821442910734e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 10, equality, dual: 1.3612821442910733e-05 → 1.3612821442910733e-05
+↳ after <= before / 4 → false
+↳   after → 1.3612821442910733e-05
+↳   before / 4 → 3.4032053607276833e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, equality, dual: 1.3612821442910733e-05 → 1.3612821442910733e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.3612821442910733e-05
+↳   1e-6 * before → 1.3612821442910733e-11
+✘ Test oneCorrectionReducesTheResidual() recorded an issue at RefinementTests.swift:304:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, packing, dual: returned 0.0, the residual was 1.267067588919293e-15
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.267067588919293e-15
+↳   1e-9 * before → 1.2670675889192932e-24
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, equalityFree, primal: returned 0.0, the residual was 1.2866088004309572e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.2866088004309572e-05
+↳   1e-9 * before → 1.2866088004309573e-14
+✘ Test oneCorrectionReducesTheResidual() failed after 0.052 seconds with 40 issues.
+↳ /// The row's test. On the Hilbert family solved without the refinement pass, one call
+↳ /// returns the residual as it was and lowers it by a factor of 4 or more, unless every
+↳ /// row was already under its rounding floor.
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 10, equalityFree, primal: 1.2866088004309572e-05 → 1.2866088004309572e-05
+↳ after <= before / 4 → false
+↳   after → 1.2866088004309572e-05
+↳   before / 4 → 3.216522001077393e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, equalityFree, primal: 1.2866088004309572e-05 → 1.2866088004309572e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2866088004309572e-05
+↳   1e-6 * before → 1.2866088004309572e-11
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, equalityFree, dual: returned 0.0, the residual was 1.0532421612946351e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.0532421612946351e-05
+↳   1e-9 * before → 1.0532421612946351e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 10, equalityFree, dual: 1.0532421612946351e-05 → 1.0532421612946351e-05
+↳ after <= before / 4 → false
+↳   after → 1.0532421612946351e-05
+↳   before / 4 → 2.633105403236588e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, equalityFree, dual: 1.0532421612946351e-05 → 1.0532421612946351e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.0532421612946351e-05
+↳   1e-6 * before → 1.0532421612946351e-11
+✔ Test aResidualUnderTheFloorStaysUnderIt() passed after 0.056 seconds.
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, covering, primal: returned 0.0, the residual was 1.302257080461571e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.302257080461571e-05
+↳   1e-9 * before → 1.302257080461571e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 10, covering, primal: 1.302257080461571e-05 → 1.302257080461571e-05
+↳ after <= before / 4 → false
+↳   after → 1.302257080461571e-05
+↳   before / 4 → 3.2556427011539275e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, covering, primal: 1.302257080461571e-05 → 1.302257080461571e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.302257080461571e-05
+↳   1e-6 * before → 1.302257080461571e-11
+✔ Test demonstration_onTheHilbertFamilyEveryRowIsAlreadyUnderItsFloor() passed after 0.058 seconds.
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, covering, dual: returned 0.0, the residual was 1.3612821442910733e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.3612821442910733e-05
+↳   1e-9 * before → 1.3612821442910734e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 10, covering, dual: 1.3612821442910733e-05 → 1.3612821442910733e-05
+↳ after <= before / 4 → false
+↳   after → 1.3612821442910733e-05
+↳   before / 4 → 3.4032053607276833e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, covering, dual: 1.3612821442910733e-05 → 1.3612821442910733e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.3612821442910733e-05
+↳   1e-6 * before → 1.3612821442910733e-11
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, packing, primal: returned 0.0, the residual was 1.2412915491302175e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.2412915491302175e-05
+↳   1e-9 * before → 1.2412915491302176e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 10, packing, primal: 1.2412915491302175e-05 → 1.2412915491302175e-05
+↳ after <= before / 4 → false
+↳   after → 1.2412915491302175e-05
+↳   before / 4 → 3.1032288728255436e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, packing, primal: 1.2412915491302175e-05 → 1.2412915491302175e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2412915491302175e-05
+↳   1e-6 * before → 1.2412915491302173e-11
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:359:13: Expectation failed: abs(returned - before) <= 1e-9 * before
+↳ order 10, packing, dual: returned 0.0, the residual was 1.2412915491302175e-05
+↳ abs(returned - before) <= 1e-9 * before → false
+↳   abs(returned - before) → 1.2412915491302175e-05
+↳   1e-9 * before → 1.2412915491302176e-14
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:361:13: Expectation failed: after <= before / 4
+↳ order 10, packing, dual: 1.2412915491302175e-05 → 1.2412915491302175e-05
+↳ after <= before / 4 → false
+↳   after → 1.2412915491302175e-05
+↳   before / 4 → 3.1032288728255436e-06
+✘ Test aDisturbedVertexIsCorrectedInOneCall() recorded an issue at RefinementTests.swift:362:13: Expectation failed: after <= 1e-6 * before
+↳ order 10, packing, dual: 1.2412915491302175e-05 → 1.2412915491302175e-05
+↳ after <= 1e-6 * before → false
+↳   after → 1.2412915491302175e-05
+↳   1e-6 * before → 1.2412915491302173e-11
+✘ Test aDisturbedVertexIsCorrectedInOneCall() failed after 0.061 seconds with 120 issues.
+↳ /// The correction, where there is something to correct. Every basic value is moved off the
+↳ /// vertex by a millionth of its size: the residual stands far above the floor, and one
+↳ /// call returns it as it was, lowers it by far more than a factor of 4, and moves the
+↳ /// basic values only.
+✘ Suite ResidualCorrectionTests failed after 0.061 seconds with 205 issues.
+✘ Test run with 7 tests in 1 suite failed after 0.061 seconds with 205 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

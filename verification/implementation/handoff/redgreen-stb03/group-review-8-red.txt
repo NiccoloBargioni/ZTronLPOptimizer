@@ -1,0 +1,11 @@
+# Red round of the fix pass of the closing review of group STB-03, before any source change (Tue Dec  8 02:53:44 CET 2026)
+# (second run: the first, group-review-red-run-first.txt, had two mistakes in test scripts: the down side of OptimalAnswerFindingTests' engine, and too few checks in withNothingRefusedTheBoundIsTheSmallestPart)
+# swift test --filter 'ZTronLPBranchAndBoundTests\.(GroupReview|AcceptedBound|ObjectiveStepBound|NodeBoundFinding|PlungingFinding|ProbePseudocost|RefusalWarning|OptimalAnswer|BoundThroughTheLayers|PartsAccounting)'
+# extract for finding 8 from group-review-red-run.txt
+◇ Test aChildAtTheBestBoundIsDivedIntoAlsoAtMinusInfinity() started.
+✘ Test aChildAtTheBestBoundIsDivedIntoAlsoAtMinusInfinity() recorded an issue at GroupReviewFindingTests.swift:372:9: Expectation failed: dive != nil
+↳ dive != nil → false
+↳   dive → nil
+✘ Test aChildAtTheBestBoundIsDivedIntoAlsoAtMinusInfinity() failed after 0.004 seconds with 1 issue.
+✘ Test run with 61 tests in 16 suites failed after 1.722 seconds with 20 issues.
+# end of run Tue Dec  8 02:53:52 CET 2026

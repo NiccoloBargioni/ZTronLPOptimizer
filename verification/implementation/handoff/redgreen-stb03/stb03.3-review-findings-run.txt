@@ -1,0 +1,103 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 42] ZTronLPSimplexTests-product
+[2 / 8] ZTronLPSimplexTests-product
+[5 / 11] ZTronLPSimplexTests-product
+[12 / 14] ZTronLPSimplexTests-product
+Build complete! (2,42 s)
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ unbounded inside the drop limit, primal: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 0.0
+↳     some → 0.0
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:279:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .primal: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 0.0
+↳     some → 0.0
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ certificate refused, dual: .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established") with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ certificate refused, primal: .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established") with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test aRunStoppedOnAFaceCarriesNoBoundOfTheFace() recorded an issue at CheckedDualBoundTests.swift:241:17: Expectation failed: bound <= -1.5 + 1e-9
+↳ x1 held at 0: the outcome's bound is -1.0, the minimum is -1.5
+↳ bound <= -1.5 + 1e-9 → false
+↳   bound → -1.0
+↳   -1.5 + 1e-9 → -1.499999999
+✘ Test aRunStoppedOnAFaceCarriesNoBoundOfTheFace() recorded an issue at CheckedDualBoundTests.swift:245:17: Expectation failed: bound <= -1.5 + 1e-9
+↳ x1 held at 0: the analysis reports the bound -1.0, the minimum is -1.5
+↳ bound <= -1.5 + 1e-9 → false
+↳   bound → -1.0
+↳   -1.5 + 1e-9 → -1.499999999
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ unbounded inside the drop limit, dual: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 0.0
+↳     some → 0.0
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:279:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .dual: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 0.0
+↳     some → 0.0
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ the engine, dual: .infeasible with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:204:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .dual: .infeasible with the bound 1.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 1.0
+↳     some → 1.0
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:262:9: Expectation failed: bound <= optimum + 1e-7 * (1 + abs(optimum))
+↳ .dual: the analysis reports the bound -10.0, the optimum is -510.0
+↳ bound <= optimum + 1e-7 * (1 + abs(optimum)) → false
+↳   bound → -10.0
+↳   optimum + 1e-7 * (1 + abs(optimum)) → -509.9999489
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ the engine, primal: .infeasible with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:204:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .primal: .infeasible with the bound 1.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 1.0
+↳     some → 1.0
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:262:9: Expectation failed: bound <= optimum + 1e-7 * (1 + abs(optimum))
+↳ .primal: the analysis reports the bound -10.0, the optimum is -510.0
+↳ bound <= optimum + 1e-7 * (1 + abs(optimum)) → false
+↳   bound → -10.0
+↳   optimum + 1e-7 * (1 + abs(optimum)) → -509.9999489
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) with 2 test cases failed after 0.043 seconds with 4 issues.
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) with 2 test cases failed after 0.043 seconds with 2 issues.
+✘ Test aRunStoppedOnAFaceCarriesNoBoundOfTheFace() failed after 0.043 seconds with 2 issues.
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) with 2 test cases failed after 0.043 seconds with 4 issues.
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) with 2 test cases failed after 0.043 seconds with 2 issues.
+✔ Test anUnboundedOutcomeCarriesNoBound(_:) with 2 test cases passed after 0.105 seconds.
+STB-03.3 onStall: 68 of 90 runs stopped, 29 with a bound
+STB-03.3 always: 66 of 90 runs stopped, 1 with a bound
+✔ Test aStoppedDualRunReportsACheckedBound(_:) with 2 test cases passed after 0.879 seconds.
+✘ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() recorded an issue at CheckedDualBoundTests.swift:77:9: Expectation failed: counts.withoutABound == 0
+↳ .always: 24 of 25 stopped runs that are dual feasible carry no bound
+↳ counts.withoutABound == 0 → false
+↳   counts.withoutABound → 24
+✘ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() failed after 0.879 seconds with 1 issue.
+✘ Suite CheckedDualBoundFindingTests failed after 0.879 seconds with 15 issues.
+✔ Test aDualFeasibleStopCarriesABoundWhenCostsAreNotPerturbed() passed after 0.893 seconds.
+STB-03.3 nodes: 25 optimal, 0 without a bound
+✔ Test anOptimalNodesBoundIsItsObjective() passed after 0.997 seconds.
+✔ Test anOptimalRunsBoundIsItsObjective(_:) with 2 test cases passed after 1.182 seconds.
+✔ Suite CheckedDualBoundTests passed after 1.182 seconds.
+✘ Test run with 11 tests in 2 suites failed after 1.182 seconds with 15 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

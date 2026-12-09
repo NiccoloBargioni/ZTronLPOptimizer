@@ -191,8 +191,14 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
             return Expansion(children: [], iterations: result.iterations)
 
         case .cutoff:
-            // The engine stopped when the node's LP bound reached the cutoff it was given.
-            return closed(bound: cut, iterations: result.iterations)
+            // The engine stopped when its own objective reached the cutoff it was given; that
+            // objective is not checked (STB-03.5). The node hands over its checked bound, or the
+            // bound it came with where that is larger or there is none, at most the cutoff
+            // (`NodeBound.cutoff_hand_over_rule`); only a bound that reaches the cutoff hands
+            // over what the cutoff closes (`handedOver`).
+            let checked = Swift.min(cut, Swift.max(node.bound, result.dualBound ?? node.bound))
+            if checked >= cut { return closed(bound: cut, iterations: result.iterations) }
+            return Expansion(children: [], iterations: result.iterations, pruned: checked)
 
         case .unbounded:
             await tree.addWarning("a node LP was unbounded although the root LP was not; the node was dropped")
@@ -209,17 +215,23 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
             return Expansion(children: [retry], iterations: result.iterations)
 
         case .optimal(let objective, let x, let reducedCosts):
-            if let branch = node.branch, objective.isFinite, node.attempt == 0 {
+            // The gain is measured from the parent's objective, as strong branching measures it;
+            // not from the node's bound, which is the parent's checked one or an ancestor's.
+            if let branch = node.branch, let parentObjective = branch.parentObjective ?? node.parentState?.objective,
+                objective.isFinite, parentObjective.isFinite, node.attempt == 0
+            {
                 await tree.recordPseudocost(
                     column: Int(branch.column), up: branch.up,
-                    gainPerUnit: Swift.max(0, objective - node.bound) / Swift.max(branch.fraction, 1e-9))
+                    gainPerUnit: Swift.max(0, objective - parentObjective) / Swift.max(branch.fraction, 1e-9))
             }
-            if objective >= currentCutoff() {
-                return closed(bound: objective, iterations: result.iterations)
+            // The node's bound is checked (STB-03.5): its objective alone can pass the minimum.
+            let bound = result.nodeBound(objective: objective, parent: node.bound)
+            if bound >= currentCutoff() {
+                return closed(bound: bound, iterations: result.iterations)
             }
             var expansion = try await expand(
-                node: node, changes: changes, objective: objective, x: x, reducedCosts: reducedCosts,
-                state: result.state, worker: &worker, gate: &gate, scratch: &scratch)
+                node: node, changes: changes, objective: objective, bound: bound, x: x,
+                reducedCosts: reducedCosts, state: result.state, worker: &worker, gate: &gate, scratch: &scratch)
             expansion.iterations += result.iterations
             return expansion
         }
@@ -228,8 +240,13 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
     /// What follows an optimal node LP: a solution that is integral within the tolerance is
     /// rounded and becomes the incumbent if `IncumbentRule` admits the rounded point; otherwise
     /// the heuristics run, a branching variable is chosen and two children are created.
+    /// `bound` is the node's bound (STB-03.5): `min(objective, dualBound)`, or the one the node
+    /// came with where that is larger or there is no checked bound; it can be above
+    /// `objective`. It is what
+    /// the cutoff tests read and what the node's subtree and children carry.
     func expand(
-        node: Node<State>, changes: [BoundChange], objective: Double, x: [Double], reducedCosts: [Double],
+        node: Node<State>, changes: [BoundChange], objective: Double, bound: Double, x: [Double],
+        reducedCosts: [Double],
         state: State, worker: inout Engine.Worker, gate: inout WorkGate, scratch: inout WorkerScratch
     ) async throws -> Expansion<State> {
         var iterations = 0
@@ -242,23 +259,29 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
             var solution = x
             for column in lp.integerColumns { solution[Int(column)] = solution[Int(column)].rounded() }
             let admitted = IncumbentRule.admits(solution, on: lp, feasibility: feasibility)
-            var subtreeBound = objective
+            var subtreeBound = bound
             if admitted {
                 // The incumbent's objective is that of the stored point; the LP's differs by
                 // what the rounding moved. The node is then closed by the ordinary cutoff test.
                 let pointObjective = lp.internalObjective(at: solution)
                 await offer(objective: pointObjective, x: solution, node: node.id, source: "lp")
-                // The subtree's bound is the LP's; when the rounding moved nothing, the LP point is
-                // the stored point and its objective is the number the incumbent carries.
-                if solution == x { subtreeBound = pointObjective }
-                if objective >= currentCutoff() { return closed(bound: subtreeBound, iterations: 0) }
+                // The subtree's bound is the node's checked one; when the rounding moved nothing,
+                // the LP point is the stored point and the incumbent's number is the subtree's
+                // bound where the checked bound reaches it (STB-03.5: never above it).
+                if solution == x { subtreeBound = Swift.min(bound, pointObjective) }
+                if bound >= currentCutoff() { return closed(bound: subtreeBound, iterations: 0) }
             }
             // The rounding moved the point out of the feasible set, or the engine's point was
             // never in it: the node is not solved. Branch on a column that is off its integer.
             fractional = offIntegerColumns(of: x, in: changes)
             if fractional.isEmpty {
-                // Nothing is off its integer: the LP point is the admitted point.
-                if admitted { return closed(bound: subtreeBound, iterations: 0) }
+                // Nothing is off its integer: the LP point is the admitted point. The leaf is closed
+                // because nothing is left to branch on, not by the cutoff: only a bound that
+                // reaches the cutoff hands over what the cutoff closes (STB-03.5).
+                if admitted {
+                    if subtreeBound >= currentCutoff() { return closed(bound: subtreeBound, iterations: 0) }
+                    return Expansion(children: [], iterations: 0, pruned: subtreeBound)
+                }
                 throw SearchFailure.unresolvedPoint(path: describe(changes))
             }
         }
@@ -270,8 +293,8 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
             iterations += try await dive(
                 node: node, changes: changes, x: x, state: state, worker: &worker, gate: &gate)
         }
-        if objective >= currentCutoff() {
-            return closed(bound: objective, iterations: iterations)
+        if bound >= currentCutoff() {
+            return closed(bound: bound, iterations: iterations)
         }
 
         guard let decision = try await chooseBranch(
@@ -293,11 +316,11 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
                 into: &childChanges)
             let probed = up ? decision.upBound : decision.downBound
             return NodeDraft(
-                changes: childChanges, bound: Swift.max(objective, probed ?? objective), depth: node.depth + 1,
+                changes: childChanges, bound: Swift.max(bound, probed ?? bound), depth: node.depth + 1,
                 estimate: objective + (up ? decision.upEstimate : decision.downEstimate), parentState: nodeState,
                 branch: BranchRecord(
                     column: Int32(decision.column), up: up,
-                    fraction: up ? down + 1 - decision.value : decision.value - down),
+                    fraction: up ? down + 1 - decision.value : decision.value - down, parentObjective: objective),
                 attempt: 0)
         }
         var children: [NodeDraft<State>] = []
@@ -593,7 +616,13 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
                     } else {
                         downGain = Swift.max(0, bound - objective)
                         decision.downBound = bound
-                        await tree.recordPseudocost(column: Int(candidate.column), up: false, gainPerUnit: downGain / downFraction)
+                        // A child's minimum is never below its parent's: a probe's bound below the
+                        // objective (a probe stopped with a weak checked bound) measured no gain and is
+                        // no observation (closing review of group STB-03, finding 9;
+                        // `NodeBound.probe_below_objective_fits_every_gain`).
+                        if bound >= objective {
+                            await tree.recordPseudocost(column: Int(candidate.column), up: false, gainPerUnit: downGain / downFraction)
+                        }
                     }
                 }
                 if let bound = probe.up {
@@ -602,7 +631,9 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
                     } else {
                         upGain = Swift.max(0, bound - objective)
                         decision.upBound = bound
-                        await tree.recordPseudocost(column: Int(candidate.column), up: true, gainPerUnit: upGain / upFraction)
+                        if bound >= objective {
+                            await tree.recordPseudocost(column: Int(candidate.column), up: true, gainPerUnit: upGain / upFraction)
+                        }
                     }
                 }
             }

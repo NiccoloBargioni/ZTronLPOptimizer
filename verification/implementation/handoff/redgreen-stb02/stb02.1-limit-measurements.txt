@@ -1,0 +1,132 @@
+# STB-02.1, the limit of §4.2 (2026-12-06): what the scaled run answers on variants of mixedRowLP (min -x0 - c1*x1, 1e-20*x0 + x1 <= ru, 0 <= x0 <= 10, 0 <= x1 <= xu1),
+# what that answer violates on the problem as given at the tolerances and at 10 times them, what the run without scaling answers (clean, and with
+# faults.failingResidualChecks = 3), and what the public solve answers today. Both methods, debug build. The scratch test follows; it is not in the suite.
+◇ Test run started.
+SCRATCH primal c1=5e-07 ru=1.0 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 5e-07)) at 10x nil
+SCRATCH dual c1=5e-07 ru=1.0 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 5e-07)) at 10x nil
+SCRATCH primal c1=5e-07 ru=1.0 xu1=10.0 second, failing checks 0: optimal objective -10.0000005 x [10.0, 1.0] violation nil
+SCRATCH dual c1=5e-07 ru=1.0 xu1=10.0 second, failing checks 0: optimal objective -10.0000005 x [10.0, 1.0] violation nil
+SCRATCH primal c1=5e-07 ru=1.0 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.0000005 x [10.0, 1.0] violation nil
+SCRATCH dual c1=5e-07 ru=1.0 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.0000005 x [10.0, 1.0] violation nil
+SCRATCH primal c1=5e-07 ru=1.0 xu1=10.0 public: optimal objective Optional(-10.0000005) warnings 1
+SCRATCH dual c1=5e-07 ru=1.0 xu1=10.0 public: optimal objective Optional(-10.0000005) warnings 1
+SCRATCH primal c1=9e-07 ru=1.0 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 9e-07)) at 10x nil
+SCRATCH dual c1=9e-07 ru=1.0 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 9e-07)) at 10x nil
+SCRATCH primal c1=9e-07 ru=1.0 xu1=10.0 second, failing checks 0: optimal objective -10.0000009 x [10.0, 1.0] violation nil
+SCRATCH dual c1=9e-07 ru=1.0 xu1=10.0 second, failing checks 0: optimal objective -10.0000009 x [10.0, 1.0] violation nil
+SCRATCH primal c1=9e-07 ru=1.0 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.0000009 x [10.0, 1.0] violation nil
+SCRATCH dual c1=9e-07 ru=1.0 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.0000009 x [10.0, 1.0] violation nil
+SCRATCH primal c1=9e-07 ru=1.0 xu1=10.0 public: optimal objective Optional(-10.0000009) warnings 1
+SCRATCH dual c1=9e-07 ru=1.0 xu1=10.0 public: optimal objective Optional(-10.0000009) warnings 1
+SCRATCH primal c1=1.5e-06 ru=1.0 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1.5e-06)) at 10x Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1.5e-06))
+SCRATCH dual c1=1.5e-06 ru=1.0 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1.5e-06)) at 10x Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1.5e-06))
+SCRATCH primal c1=1.5e-06 ru=1.0 xu1=10.0 second, failing checks 0: optimal objective -10.0000015 x [10.0, 1.0] violation nil
+SCRATCH dual c1=1.5e-06 ru=1.0 xu1=10.0 second, failing checks 0: optimal objective -10.0000015 x [10.0, 1.0] violation nil
+SCRATCH primal c1=1.5e-06 ru=1.0 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.0000015 x [10.0, 1.0] violation nil
+SCRATCH dual c1=1.5e-06 ru=1.0 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.0000015 x [10.0, 1.0] violation nil
+SCRATCH primal c1=1.5e-06 ru=1.0 xu1=10.0 public: optimal objective Optional(-10.0000015) warnings 1
+SCRATCH primal c1=5e-07 ru=1000000.0 xu1=10000000.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 5e-07)) at 10x nil
+SCRATCH dual c1=1.5e-06 ru=1.0 xu1=10.0 public: optimal objective Optional(-10.0000015) warnings 1
+SCRATCH primal c1=5e-07 ru=1000000.0 xu1=10000000.0 second, failing checks 0: optimal objective -10.5 x [10.0, 1000000.0] violation nil
+SCRATCH dual c1=5e-07 ru=1000000.0 xu1=10000000.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 5e-07)) at 10x nil
+SCRATCH primal c1=5e-07 ru=1000000.0 xu1=10000000.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.5 x [10.0, 1000000.0] violation nil
+SCRATCH dual c1=5e-07 ru=1000000.0 xu1=10000000.0 second, failing checks 0: optimal objective -10.5 x [10.0, 1000000.0] violation nil
+SCRATCH dual c1=5e-07 ru=1000000.0 xu1=10000000.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.5 x [10.0, 1000000.0] violation nil
+SCRATCH primal c1=5e-07 ru=1000000.0 xu1=10000000.0 public: optimal objective Optional(-10.5) warnings 1
+SCRATCH primal c1=5e-07 ru=1000000000.0 xu1=10000000000.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 5e-07)) at 10x nil
+SCRATCH primal c1=5e-07 ru=1000000000.0 xu1=10000000000.0 second, failing checks 0: optimal objective -510.0 x [10.0, 1000000000.0] violation nil
+SCRATCH dual c1=5e-07 ru=1000000.0 xu1=10000000.0 public: optimal objective Optional(-10.5) warnings 1
+SCRATCH primal c1=5e-07 ru=1000000000.0 xu1=10000000000.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -510.0 x [10.0, 1000000000.0] violation nil
+SCRATCH dual c1=5e-07 ru=1000000000.0 xu1=10000000000.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 5e-07)) at 10x nil
+SCRATCH dual c1=5e-07 ru=1000000000.0 xu1=10000000000.0 second, failing checks 0: optimal objective -510.0 x [10.0, 1000000000.0] violation nil
+SCRATCH primal c1=5e-07 ru=1000000000.0 xu1=10000000000.0 public: optimal objective Optional(-510.0) warnings 1
+SCRATCH dual c1=5e-07 ru=1000000000.0 xu1=10000000000.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -510.0 x [10.0, 1000000000.0] violation nil
+SCRATCH primal c1=9e-07 ru=1000000000.0 xu1=10000000000.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 9e-07)) at 10x nil
+SCRATCH primal c1=9e-07 ru=1000000000.0 xu1=10000000000.0 second, failing checks 0: optimal objective -910.0 x [10.0, 1000000000.0] violation nil
+SCRATCH dual c1=5e-07 ru=1000000000.0 xu1=10000000000.0 public: optimal objective Optional(-510.0) warnings 1
+SCRATCH primal c1=9e-07 ru=1000000000.0 xu1=10000000000.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -910.0 x [10.0, 1000000000.0] violation nil
+SCRATCH dual c1=9e-07 ru=1000000000.0 xu1=10000000000.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 9e-07)) at 10x nil
+SCRATCH dual c1=9e-07 ru=1000000000.0 xu1=10000000000.0 second, failing checks 0: optimal objective -910.0 x [10.0, 1000000000.0] violation nil
+SCRATCH primal c1=9e-07 ru=1000000000.0 xu1=10000000000.0 public: optimal objective Optional(-910.0) warnings 1
+SCRATCH dual c1=9e-07 ru=1000000000.0 xu1=10000000000.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -910.0 x [10.0, 1000000000.0] violation nil
+SCRATCH primal c1=1e-05 ru=0.001 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1e-05)) at 10x Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1e-05))
+SCRATCH primal c1=1e-05 ru=0.001 xu1=10.0 second, failing checks 0: optimal objective -10.00000001 x [10.0, 0.001] violation nil
+SCRATCH primal c1=1e-05 ru=0.001 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.00000001 x [10.0, 0.001] violation nil
+SCRATCH dual c1=9e-07 ru=1000000000.0 xu1=10000000000.0 public: optimal objective Optional(-910.0) warnings 1
+SCRATCH dual c1=1e-05 ru=0.001 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1e-05)) at 10x Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1e-05))
+SCRATCH primal c1=1e-05 ru=0.001 xu1=10.0 public: optimal objective Optional(-10.00000001) warnings 1
+SCRATCH dual c1=1e-05 ru=0.001 xu1=10.0 second, failing checks 0: optimal objective -10.00000001 x [10.0, 0.001] violation nil
+SCRATCH primal c1=0.0001 ru=1e-06 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 0.0001)) at 10x Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 0.0001))
+SCRATCH dual c1=1e-05 ru=0.001 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.00000001 x [10.0, 0.001] violation nil
+SCRATCH primal c1=0.0001 ru=1e-06 xu1=10.0 second, failing checks 0: optimal objective -10.0000000001 x [10.0, 9.999999999999e-07] violation nil
+SCRATCH primal c1=0.0001 ru=1e-06 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.0000000001 x [10.0, 9.999999999999e-07] violation nil
+SCRATCH dual c1=1e-05 ru=0.001 xu1=10.0 public: optimal objective Optional(-10.00000001) warnings 1
+SCRATCH dual c1=0.0001 ru=1e-06 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 0.0001)) at 10x Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 0.0001))
+SCRATCH primal c1=0.0001 ru=1e-06 xu1=10.0 public: optimal objective Optional(-10.0000000001) warnings 1
+SCRATCH dual c1=0.0001 ru=1e-06 xu1=10.0 second, failing checks 0: optimal objective -10.0000000001 x [10.0, 9.999999999999e-07] violation nil
+SCRATCH primal c1=1.0 ru=1.0 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1.0)) at 10x Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1.0))
+SCRATCH primal c1=1.0 ru=1.0 xu1=10.0 second, failing checks 0: optimal objective -11.0 x [10.0, 1.0] violation nil
+SCRATCH dual c1=0.0001 ru=1e-06 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -10.0000000001 x [10.0, 9.999999999999e-07] violation nil
+SCRATCH primal c1=1.0 ru=1.0 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -11.0 x [10.0, 1.0] violation nil
+SCRATCH dual c1=0.0001 ru=1e-06 xu1=10.0 public: optimal objective Optional(-10.0000000001) warnings 1
+SCRATCH primal c1=1.0 ru=1.0 xu1=10.0 public: optimal objective Optional(-11.0) warnings 1
+SCRATCH dual c1=1.0 ru=1.0 xu1=10.0 first: optimal objective -10.0 x [10.0, 0.0] violation Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1.0)) at 10x Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 1.0))
+SCRATCH dual c1=1.0 ru=1.0 xu1=10.0 second, failing checks 0: optimal objective -11.0 x [10.0, 1.0] violation nil
+SCRATCH dual c1=1.0 ru=1.0 xu1=10.0 second, failing checks 3: numericalFailure("the basis residual check failed three times in a row") objective -11.0 x [10.0, 1.0] violation nil
+SCRATCH dual c1=1.0 ru=1.0 xu1=10.0 public: optimal objective Optional(-11.0) warnings 1
+✔ Test run with 1 test in 1 suite passed after 0.005 seconds.
+exit 0
+
+# ---- Tests/ZTronLPSimplexTests/ScratchSTB02.swift (removed after the run) ----
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+
+// SCRATCH (STB-02.1, the limit of §4.2): what the scaled run answers on variants of
+// `mixedRowLP`, by how many tolerances that answer misses, and how far it is from the optimum.
+// Removed before the step closes.
+@Suite struct ScratchSTB02 {
+    @Test(arguments: [Simplex.Method.dual, .primal])
+    func explore(_ method: Simplex.Method) async throws {
+        // (c1, row upper bound, upper bound of x1)
+        let cases: [(Double, Double, Double)] = [
+            (5e-7, 1, 10), (9e-7, 1, 10), (1.5e-6, 1, 10), (5e-7, 1e6, 1e7), (5e-7, 1e9, 1e10), (9e-7, 1e9, 1e10),
+            (1e-5, 1e-3, 10), (1e-4, 1e-6, 10), (1, 1, 10),
+        ]
+        for (c1, r, u) in cases {
+            let lp = denseLP(c: [-1, -c1], rows: [[1e-20, 1]], rl: [-.infinity], ru: [r], xu: [10, u])
+            let strategy = Simplex(method)
+            var engine = strategy.engine(
+                on: Scaler.scale(lp, mode: strategy.scaling), given: lp, context: SolveContext(), sink: nil)
+            var gate = WorkGate(deadline: .none)
+            let first = try await engine.run(
+                method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+            func violation(_ outcome: SimplexOutcome, at factor: Double) -> Simplex.UnscaledViolation? {
+                var relaxed = strategy.tolerances
+                relaxed.primalFeasibility *= factor
+                relaxed.dualFeasibility *= factor
+                return Simplex.unscaledViolation(of: outcome, on: lp, tolerances: relaxed)
+            }
+            let label = "SCRATCH \(method) c1=\(c1) ru=\(r) xu1=\(u)"
+            print(
+                "\(label) first: \(first.status) objective \(first.objective) x \(first.x) violation "
+                    + "\(String(describing: violation(first, at: 1))) at 10x \(String(describing: violation(first, at: 10)))")
+            for failing in [0, 3] {
+                var second = strategy.engine(
+                    on: Scaler.scale(lp, mode: .none), given: lp, context: SolveContext(), sink: nil)
+                second.faults.failingResidualChecks = failing
+                var gate = WorkGate(deadline: .none)
+                let again = try await second.run(
+                    method: method, warmStart: .basis(first.basis), cutoff: nil, iterationLimit: nil, gate: &gate)
+                print(
+                    "\(label) second, failing checks \(failing): \(again.status) objective \(again.objective) x "
+                        + "\(again.x) violation \(String(describing: violation(again, at: 1)))")
+            }
+            let analysis = try await strategy.solve(lp)
+            print(
+                "\(label) public: \(analysis.status) objective \(String(describing: analysis.objectiveValue)) "
+                    + "warnings \(analysis.warnings.count)")
+        }
+    }
+}

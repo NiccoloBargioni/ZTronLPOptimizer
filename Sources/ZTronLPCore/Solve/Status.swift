@@ -47,6 +47,13 @@ public enum SolveStatus: Sendable, Hashable {
 /// Why a solve stopped before proving optimality.
 public enum StopReason: Sendable, Hashable {
     case timeLimit, iterationLimit, nodeLimit, cancelled, gapReached, memoryBudget
+    /// A branch-and-bound search ran out of nodes while the bound it had proven was still
+    /// outside the gap of its incumbent: the incumbent is the best point found, `bound` and
+    /// `gap` say what is proven, and nothing is left to search. It happens when the checked
+    /// bounds of the node LPs are weaker than their objectives by more than the gap, with a
+    /// node engine that gives no checked bound, and after a bound was refused (one warning
+    /// then names it).
+    case searchExhausted
 }
 
 /// The only errors `solve` throws. Limits and cancellation are results, never errors.

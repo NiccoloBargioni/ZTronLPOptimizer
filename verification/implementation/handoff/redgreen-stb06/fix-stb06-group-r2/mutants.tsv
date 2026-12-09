@@ -1,0 +1,5 @@
+mutant (waitsForAStall -> == .onStall unless noted)	file:line	killing test(s)	result	record
+primal stall rule	Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:920 (903 on the 07:26 base)	thePrimalStallRuleAnswersUnderAutomatic	killed (both bases)	records/mutant-primal-stall-onStall.txt, .base-0726.txt
+dual loop, first rule (no growth, share > 0.3)	Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:696	none	survives StartPerturbationTests and the whole ZTronLPSimplexTests target (same 23 issues as unmutated); equivalent wherever a solve can reach	records/mutant-dual-stall-objective-onStall.txt, .whole-target.txt
+dual loop, second rule (stallWindow)	Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:711	theDualStallWindowRuleAnswersUnderAutomatic (new), aDualStallIsAnsweredUnderAutomatic, aNodeStartFollowsOnStall	killed	records/mutant-dual-stall-window-onStall.txt
+start rule without !suppressPerturbation	Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:398	theRefinementPassOfAPrimalRunIsNotTheDualMethodsStart	killed	records/mutant-start-without-suppression.txt

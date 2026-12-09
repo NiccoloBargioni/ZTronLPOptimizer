@@ -1,0 +1,109 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[2 / 82] ZTronLPCore
+[4 / 84] ZTronLPCore
+[14 / 97] ZTronLPNumerics
+[20 / 102] ZTronLPCompileBudgetTests-product
+[22 / 102] ZTronLPCompileBudgetTests-product
+[24 / 103] ZTronLPNumerics
+[31 / 114] ZTronLPConditioning
+[39 / 118] ZTronLPConditioning
+[46 / 117] ZTronLPConditioningTests-product
+[52 / 114] ZTronLPSimplex
+[58 / 119] ZTronLPMetalTests-product
+[65 / 129] ZTronLPCoreTests-product
+[68 / 129] ZTronLPInteriorPoint
+[71 / 131] ZTronLPConditioningTests-product
+[72 / 131] ZTronLPCPSAT
+[76 / 131] ZTronLPInteriorPoint
+[81 / 136] ZTronLPCoreTests-product
+[82 / 136] ZTronLPBranchAndBound
+[94 / 137] ZTronLPSimplexTests-product
+[98 / 141] ZTronLPConditioningTests-product
+[101 / 141] ZTronLPOptimizer
+[106 / 143] ZTronLPCPSATTests-product
+[111 / 149] ZTronLPNumericsTests-product
+[119 / 151] ZTronLPOptimizer
+[125 / 152] ZTronLPLivenessTests-product
+[125 / 152] ZTronLPTestSupportTests-product
+[128 / 155] ZTronLPTestSupportTests-product
+[133 / 163] ZTronLPOptimizerTests-product
+[134 / 163] ZTronLPOptimizer-product
+[137 / 166] ZTronLPBenchmarks-product
+[139 / 166] ZTronLPCPSATTests-product
+[144 / 170] ZTronLPIntegrationTests-product
+[147 / 170] ZTronLPTestSupportTests-product
+[155 / 172] ZTronLPCPSATTests-product
+[162 / 173] ZTronLPLivenessTests-product
+[167 / 175] ZTronLPBenchmarks-product
+[171 / 177] ZTronLPBranchAndBoundTests-product
+[175 / 178] ZTronLPCoreTests-product
+[179 / 180] ZTronLPInteriorPointTests-product
+Build complete! (7,99 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite DualBoundTests started.
+◇ Test aProductTooSmallForADoubleIsNotZero() started.
+◇ Test aReducedCostIsUsedWithAllItCarries() started.
+◇ Test aRoundedProductInAReducedCostDoesNotMoveTheBound() started.
+◇ Test aMaximizationIsBoundedInItsMinimizationForm() started.
+◇ Test aProblemWithNothingInItIsItsConstant() started.
+◇ Test theLowPartOfAReducedCostCarriesWhatItsProductRoundsAway() started.
+◇ Test aBoundThatIsNotFiniteIsMissing() started.
+◇ Test aReducedCostThatIsOffMovesTheBound() started.
+◇ Test theBoundOfASmallProblem() started.
+◇ Test findingB1TheBoundIsAboveTheMinimumByItsOwnRounding() started.
+◇ Test theNumbersOfTheRoundingTestsAreTheOnesOfTheProofs() started.
+◇ Test aPositionStoredTwiceCountsTwice() started.
+◇ Test aReducedCostWhosePartsCancelExactlyNeedsNoBound() started.
+◇ Test integralityIsNotRead() started.
+◇ Test theSumsCarryWhatTheirAdditionsRoundAway() started.
+◇ Test aRoundedProductInATermDoesNotMoveTheBound() started.
+◇ Test weakDualityHolds() started.
+◇ Test eachMultiplierLeansOnItsOwnSide() started.
+◇ Test aZeroMultiplierNeedsNoBound() started.
+◇ Test aReducedCostThatSumsToZeroOnlyInDoublesStillNeedsItsBound() started.
+◇ Test aSumThatIsNotFiniteIsNoBound() started.
+◇ Test onWholeNumbersTheBoundIsTheFormula() started.
+◇ Test whatIsNoMultiplierVectorGivesNoBound() started.
+◇ Test aFeasiblePointAloneBoundsTheMinimumFromAboveOnly() started.
+◇ Test aNeededBoundThatIsMissingGivesNoBound() started.
+✘ Test findingB1TheBoundIsAboveTheMinimumByItsOwnRounding() recorded an issue at DualBoundTests.swift:547:9: Expectation failed: last.dualBound(y: [])?.bound ?? inf <= 9_999_999_999_999_998
+↳ last.dualBound(y: [])?.bound ?? inf <= 9_999_999_999_999_998 → false
+↳   last.dualBound(y: [])?.bound ?? inf → 1e+16
+↳   9_999_999_999_999_998 → 9.999999999999998e+15
+✔ Test aReducedCostThatIsOffMovesTheBound() passed after 0.001 seconds.
+✔ Test aMaximizationIsBoundedInItsMinimizationForm() passed after 0.001 seconds.
+✔ Test aProblemWithNothingInItIsItsConstant() passed after 0.001 seconds.
+✔ Test theLowPartOfAReducedCostCarriesWhatItsProductRoundsAway() passed after 0.001 seconds.
+✔ Test theNumbersOfTheRoundingTestsAreTheOnesOfTheProofs() passed after 0.001 seconds.
+✔ Test aProductTooSmallForADoubleIsNotZero() passed after 0.001 seconds.
+✔ Test aRoundedProductInAReducedCostDoesNotMoveTheBound() passed after 0.001 seconds.
+✘ Test findingB1TheBoundIsAboveTheMinimumByItsOwnRounding() recorded an issue at DualBoundTests.swift:549:9: Expectation failed: second.dualBound(y: cancellingY)?.bound ?? inf <= 0
+↳ second.dualBound(y: cancellingY)?.bound ?? inf <= 0 → false
+↳   second.dualBound(y: cancellingY)?.bound ?? inf → 4.0
+↳   0 → 0.0
+✔ Test aReducedCostIsUsedWithAllItCarries() passed after 0.001 seconds.
+✔ Test aReducedCostWhosePartsCancelExactlyNeedsNoBound() passed after 0.001 seconds.
+✔ Test aPositionStoredTwiceCountsTwice() passed after 0.001 seconds.
+✔ Test eachMultiplierLeansOnItsOwnSide() passed after 0.001 seconds.
+✔ Test integralityIsNotRead() passed after 0.001 seconds.
+✔ Test theBoundOfASmallProblem() passed after 0.001 seconds.
+✔ Test aRoundedProductInATermDoesNotMoveTheBound() passed after 0.001 seconds.
+✔ Test theSumsCarryWhatTheirAdditionsRoundAway() passed after 0.001 seconds.
+✔ Test aZeroMultiplierNeedsNoBound() passed after 0.001 seconds.
+✔ Test aBoundThatIsNotFiniteIsMissing() passed after 0.001 seconds.
+✔ Test aReducedCostThatSumsToZeroOnlyInDoublesStillNeedsItsBound() passed after 0.001 seconds.
+✔ Test aSumThatIsNotFiniteIsNoBound() passed after 0.001 seconds.
+✔ Test whatIsNoMultiplierVectorGivesNoBound() passed after 0.001 seconds.
+✔ Test aFeasiblePointAloneBoundsTheMinimumFromAboveOnly() passed after 0.001 seconds.
+✘ Test findingB1TheBoundIsAboveTheMinimumByItsOwnRounding() failed after 0.001 seconds with 2 issues.
+✔ Test aNeededBoundThatIsMissingGivesNoBound() passed after 0.001 seconds.
+✔ Test onWholeNumbersTheBoundIsTheFormula() passed after 0.010 seconds.
+✔ Test weakDualityHolds() passed after 0.162 seconds.
+✘ Suite DualBoundTests failed after 0.162 seconds with 2 issues.
+✘ Test run with 25 tests in 1 suite failed after 0.162 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)

@@ -1,0 +1,550 @@
+Building for debugging...
+Build complete! (21,90 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite BoundShiftTests started.
+◇ Test nothingIsPushedWithoutABasicVariableOnABoundOrOutsidePhaseTwo() started.
+◇ Test thePushGoesToTheLowestBasicVariableOnABound() started.
+◇ Test aRunPushedAtEveryIterationStillEnds() started.
+◇ Test demonstration_repeatedShiftsOfOneBoundAddUp() started.
+◇ Test theLimitIsInclusiveAndRelativeToTheBound() started.
+◇ Test noExcessWithoutAFiniteBoundAFiniteValueAndABasicVariable() started.
+◇ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() started.
+◇ Test smallDriftStaysInPhaseTwo() started.
+◇ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() started.
+◇ Test insideACleanUpPassNothingIsShifted() started.
+◇ Test aShiftMovesBoundsAndNothingElse() started.
+◇ Test whatTheMeasureDoesNotCountIsNotShifted() started.
+◇ Test smallExcessesAreAbsorbed() started.
+◇ Test aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() started.
+◇ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() started.
+◇ Test aRecomputationCanLeaveAnExcessBeyondTheLimit() started.
+◇ Test theDriftHookMovesABasicVariable() started.
+✘ Test insideACleanUpPassNothingIsShifted() recorded an issue at BoundShiftTests.swift:540:17: Expectation failed: after.perturbed && moved && after.returns == 0
+↳ outside a clean-up pass: (perturbed: false, drifts: 2, returns: 2), moved false
+↳ after.perturbed && moved && after.returns == 0 → false
+↳   after.perturbed && moved → false
+↳   after.returns == 0 → <not evaluated>
+✔ Test demonstration_repeatedShiftsOfOneBoundAddUp() passed after 0.010 seconds.
+✔ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() passed after 0.011 seconds.
+✔ Test thePushGoesToTheLowestBasicVariableOnABound() passed after 0.011 seconds.
+✔ Test aShiftMovesBoundsAndNothingElse() passed after 0.011 seconds.
+✔ Test theLimitIsInclusiveAndRelativeToTheBound() passed after 0.011 seconds.
+✔ Test smallExcessesAreAbsorbed() passed after 0.011 seconds.
+✔ Test whatTheMeasureDoesNotCountIsNotShifted() passed after 0.011 seconds.
+✔ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() passed after 0.011 seconds.
+✘ Test insideACleanUpPassNothingIsShifted() failed after 0.011 seconds with 1 issue.
+↳ /// A shift is a bound perturbation, and none starts inside a clean-up pass
+↳ /// (`suppressPerturbation`): the pass that cleans up after a cost perturbation is
+↳ /// followed by no clean-up of its own (`runPrimalCleanup` puts the true bounds back and
+↳ /// returns what the primal loop said), so a bound shifted inside it would leave an
+↳ /// "optimal" that the true bounds were never checked against. Inside such a pass every
+↳ /// excess goes back to phase 1, as it did before bound shifting; outside it, the same
+↳ /// loop on the same problem shifts and does not return.
+✔ Test noExcessWithoutAFiniteBoundAFiniteValueAndABasicVariable() passed after 0.011 seconds.
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 1: .optimal, 2 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1, none: 2 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 2
+✔ Test nothingIsPushedWithoutABasicVariableOnABoundOrOutsidePhaseTwo() passed after 0.013 seconds.
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 101: .optimal, 2 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1, geometricEquilibration: 3 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 3
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 203: .optimal, 3 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 101, none: 2 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 2
+✘ Test aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() recorded an issue at BoundShiftTests.swift:495:9: Expectation failed: many.returns > 25 && many.returns <= SimplexEngine.phaseReturnLimit
+↳ 25 returns
+↳ many.returns > 25 && many.returns <= SimplexEngine.phaseReturnLimit → false
+↳   many.returns > 25 → false
+↳   many.returns <= SimplexEngine.phaseReturnLimit → <not evaluated>
+✘ Test aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() recorded an issue at BoundShiftTests.swift:496:9: Expectation failed: many.outcome.status == .optimal
+↳ .numericalFailure("primal feasibility could not be maintained")
+↳ many.outcome.status == .optimal → false
+↳   many.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() recorded an issue at BoundShiftTests.swift:497:9: Expectation failed: abs(many.outcome.objective - family[0].objective) <= 1e-6
+↳ -41.231044224002375
+↳ abs(many.outcome.objective - family[0].objective) <= 1e-6 → false
+↳   abs(many.outcome.objective - family[0].objective) → 0.028477951728660855
+↳   1e-6 → 1e-06
+✘ Test aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() failed after 0.016 seconds with 3 issues.
+↳ /// An excess beyond the limit goes back to phase 1 as before: under
+↳ /// `(every: 5, amount: 1e-3)` every push is a return, and the run still ends at its
+↳ /// optimum. And the count that ends a run is `phaseReturnLimit`, not 25: pushed by 1e-3
+↳ /// at every iteration, the run of the first member returns to phase 1 more than 25
+↳ /// times (30, measured) and ends optimal at its optimum.
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 101, geometricEquilibration: 2 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 2
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 1: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1: -41.2593797859724
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 0.00014238975863634096
+↳   1e-6 → 1e-06
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 307: .optimal, 4 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 203, none: 3 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 3
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+↳ seed 101: 4 returns for 4 pushes
+↳ run.drifts >= 1 && run.returns < run.drifts → false
+↳   run.drifts >= 1 → true
+↳   run.returns < run.drifts → false
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 203, geometricEquilibration: 3 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 3
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+↳ seed 203: 7 returns for 7 pushes
+↳ run.drifts >= 1 && run.returns < run.drifts → false
+↳   run.drifts >= 1 → true
+↳   run.returns < run.drifts → false
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 307, none: 4 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 4
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+↳ seed 307: 11 returns for 11 pushes
+↳ run.drifts >= 1 && run.returns < run.drifts → false
+↳   run.drifts >= 1 → true
+↳   run.returns < run.drifts → false
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 307, geometricEquilibration: 3 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 3
+✔ Test theDriftHookMovesABasicVariable() passed after 0.026 seconds.
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 408: .optimal, 11 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 509: .optimal, 3 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 607: .optimal, 4 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 408, none: 11 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 11
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 706: .optimal, 5 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 408, geometricEquilibration: 3 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 3
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 509, none: 3 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 3
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 509, geometricEquilibration: 2 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 2
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 408: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 607, none: 4 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 4
+✘ Test aRecomputationCanLeaveAnExcessBeyondTheLimit() recorded an issue at BoundShiftTests.swift:514:13: Expectation failed: run.returns >= 1 && run.returns < run.drifts
+↳ seed 1307: 17 returns for 17 pushes
+↳ run.returns >= 1 && run.returns < run.drifts → false
+↳   run.returns >= 1 → true
+↳   run.returns < run.drifts → false
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+↳ seed 509: 10 returns for 10 pushes
+↳ run.drifts >= 1 && run.returns < run.drifts → false
+↳   run.drifts >= 1 → true
+↳   run.returns < run.drifts → false
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 607, geometricEquilibration: 3 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 3
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 607: .infeasible
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .infeasible
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 607: 10.219633362381765
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 5.6608598765161195
+↳   1e-6 → 1e-06
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+↳ seed 607: 9 returns for 9 pushes
+↳ run.drifts >= 1 && run.returns < run.drifts → false
+↳   run.drifts >= 1 → true
+↳   run.returns < run.drifts → false
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 706, none: 5 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 5
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 801: .optimal, 17 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 706, geometricEquilibration: 4 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 4
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 909: .optimal, 5 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+↳ seed 706: 18 returns for 18 pushes
+↳ run.drifts >= 1 && run.returns < run.drifts → false
+↳   run.drifts >= 1 → true
+↳   run.returns < run.drifts → false
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 1005: .optimal, 10 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 801, none: 17 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 17
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 801: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 801: 60.701023845405565
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 0.00011595145770115778
+↳   1e-6 → 1e-06
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 801, geometricEquilibration: 10 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 10
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+↳ seed 909: 8 returns for 8 pushes
+↳ run.drifts >= 1 && run.returns < run.drifts → false
+↳   run.drifts >= 1 → true
+↳   run.returns < run.drifts → false
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 909, none: 5 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 5
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+↳ seed 1005: 9 returns for 9 pushes
+↳ run.drifts >= 1 && run.returns < run.drifts → false
+↳   run.drifts >= 1 → true
+↳   run.returns < run.drifts → false
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 909, geometricEquilibration: 4 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 4
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 1101: .optimal, 20 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 1204: .optimal, 6 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1005, none: 10 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 10
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1005, geometricEquilibration: 4 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 4
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 1309: .optimal, 3 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 1101: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1101: -179.94841499016002
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 3.949112681311817e-05
+↳   1e-6 → 1e-06
+✘ Test aRecomputationCanLeaveAnExcessBeyondTheLimit() recorded an issue at BoundShiftTests.swift:515:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 1907: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test aRecomputationCanLeaveAnExcessBeyondTheLimit() recorded an issue at BoundShiftTests.swift:516:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1907: 58.77977977459015
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 8.126446797263043e-05
+↳   1e-6 → 1e-06
+✘ Test aRecomputationCanLeaveAnExcessBeyondTheLimit() failed after 0.135 seconds with 3 issues.
+↳ /// "No return to phase 1 under a small drift" is true of the family, not of every LP. A
+↳ /// shift leaves the basic values as the updates left them; when the values are next
+↳ /// recomputed from a fresh factorization, a basic variable can come out beyond a bound
+↳ /// by more than the limit, and that excess goes back to phase 1 as any large one does.
+↳ /// On the two instances the family passed over (seeds 1307 and 1907: an excess of
+↳ /// 2.8e-5 and of 1.0e-4 after such a recomputation, measured) the run under
+↳ /// `(every: 5, amount: 5e-6)` returns once, absorbs its other pushes, and ends optimal
+↳ /// at its optimum.
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1101, none: 20 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 20
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+↳ seed 1404: .optimal, 10 returns, 0.0 limits
+↳ status == .optimal && returns == 0 && distance > 0 → false
+↳   status == .optimal && returns == 0 → false
+↳   distance > 0 → <not evaluated>
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1101, geometricEquilibration: 1 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 1
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 1204: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1204: -128.4658064000142
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 2.1293232634889137e-06
+↳   1e-6 → 1e-06
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1204, none: 6 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 6
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+↳ seed 1309: 4 returns for 4 pushes
+↳ run.drifts >= 1 && run.returns < run.drifts → false
+↳   run.drifts >= 1 → true
+↳   run.returns < run.drifts → false
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1204, geometricEquilibration: 4 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 4
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1309, none: 3 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 3
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1309, geometricEquilibration: 3 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 3
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:556:6: Caught error: .numerical("primal feasibility could not be maintained")
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() failed after 0.195 seconds with 16 issues.
+↳ /// A property the owner must know, in a run: shifts of one bound add up
+↳ /// (`repeated_shifts_reach_k_times_the_limit`). At the end of the primal loop under
+↳ /// `(every: 5, amount: 5e-6)`, before the true bounds come back, a working bound of some
+↳ /// members of the family lies more than one limit (100 tolerances times
+↳ /// max(1, |true bound|)) from its true bound. Two pushes of 5e-6 on a bound of size up to
+↳ /// 1 are enough: their sum is the limit in exact arithmetic and one rounding above it in
+↳ /// `Double`. A rule that measured the excess from the true bound
+↳ /// (`shifts_measured_from_the_true_bound_stay_within_the_limit`) would refuse the shift
+↳ /// that crosses one limit, and that run would return to phase 1: the row's "zero
+↳ /// returns" would not hold on those members (8 of the 20, measured; the farthest bound
+↳ /// at 2.0 limits). Removing the perturbation puts every true bound back.
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 1404: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1404: 47.76281812470407
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 2.6340818628511897e-05
+↳   1e-6 → 1e-06
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1404, none: 10 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 10
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1404, geometricEquilibration: 6 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 6
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 1502: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1502: -13.391319653088761
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 4.16544700883037e-05
+↳   1e-6 → 1e-06
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:435:17: Expectation failed: run.outcome.status == .optimal
+↳ seed 1502, none: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:436:17: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1502, none: -13.391235740579349 for -13.391277998618673
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 4.225803932378369e-05
+↳   1e-6 → 1e-06
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1502, none: 25 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 25
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+↳ seed 1606: 7 returns for 7 pushes
+↳ run.drifts >= 1 && run.returns < run.drifts → false
+↳   run.drifts >= 1 → true
+↳   run.returns < run.drifts → false
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:435:17: Expectation failed: run.outcome.status == .optimal
+↳ seed 1502, geometricEquilibration: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:436:17: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1502, geometricEquilibration: -13.391165981170259 for -13.391277998618673
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 0.0001120174484139369
+↳   1e-6 → 1e-06
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1502, geometricEquilibration: 25 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 25
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 1705: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1705: 141.92212552695347
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 0.00014221186938812025
+↳   1e-6 → 1e-06
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1606, none: 6 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 6
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1606, geometricEquilibration: 5 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 5
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 1803: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1803: 209.35477922424639
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 2.4067772329772197e-05
+↳   1e-6 → 1e-06
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1705, none: 24 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 24
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1705, geometricEquilibration: 6 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 6
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+↳ seed 1901: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1901: -132.16980151756147
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 9.913895252111615e-05
+↳   1e-6 → 1e-06
+✘ Test aRunPushedAtEveryIterationStillEnds() failed after 0.444 seconds with 31 issues.
+↳ /// A run that is pushed at every iteration of phase 2 still ends: under
+↳ /// `(every: 1, amount: 5e-6)` every member of the family ends optimal at its optimum,
+↳ /// within the iteration limit of the run, which is what bounds a run that is shifted
+↳ /// again and again. Most pushes are absorbed; a few are not (the test below says why).
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:435:17: Expectation failed: run.outcome.status == .optimal
+↳ seed 1803, none: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:436:17: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1803, none: 209.35485306441413 for 209.35475515647406
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 9.790794007358272e-05
+↳   1e-6 → 1e-06
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1803, none: 25 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 25
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:435:17: Expectation failed: run.outcome.status == .optimal
+↳ seed 1803, geometricEquilibration: .numericalFailure("primal feasibility could not be maintained")
+↳ run.outcome.status == .optimal → false
+↳   run.outcome.status → .numericalFailure("primal feasibility could not be maintained")
+↳     numericalFailure → "primal feasibility could not be maintained"
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:436:17: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+↳ seed 1803, geometricEquilibration: 209.3547237446923 for 209.35475515647406
+↳ abs(run.outcome.objective - instance.objective) <= 1e-6 → false
+↳   abs(run.outcome.objective - instance.objective) → 3.1411781748147405e-05
+↳   1e-6 → 1e-06
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1803, geometricEquilibration: 25 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 25
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1901, none: 4 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 4
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+↳ seed 1901, geometricEquilibration: 4 returns to phase 1
+↳ run.returns == 0 → false
+↳   run.returns → 4
+✘ Test smallDriftStaysInPhaseTwo() failed after 0.579 seconds with 48 issues.
+↳ /// The row's test (STB-07.3). Under `(every: 5, amount: 5e-6)` the 20 LPs of the family,
+↳ /// each as given and on its scaled copy, end optimal at their optima to 1e-6 with no
+↳ /// return to phase 1, and every run was pushed: each excess was absorbed by its bound
+↳ /// (`shift_makes_value_feasible`), and the optimum is that of the true bounds, which the
+↳ /// end of the run puts back (`relaxed_minimum_bounds_true_minimum` bounds it from below
+↳ /// until then).
+✘ Suite BoundShiftTests failed after 0.580 seconds with 102 issues.
+✘ Test run with 17 tests in 1 suite failed after 0.580 seconds with 102 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

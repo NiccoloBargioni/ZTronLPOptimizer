@@ -107,14 +107,19 @@ private let inf = Double.infinity
 
     @Test func theNodeThatEndsTheSearchAtTheLimitEndsIt() async throws {
         let last = try await Self.afterTwoNodes(children: [1])
-        // The open node at 4.5 cannot improve on 5 by a step; the gap of 0.5 is not closed.
+        // The open node at 4.5 cannot improve on 5 by a step: it proves 5, and the gap closes.
+        // Corrected by the closing review of group STB-03, finding 1: the assertions read
+        // `.complete` for this tree, with no node open and the proven bound 4.5 ("the gap of
+        // 0.5 is not closed"), the tree's bound then being the smallest part whatever the
+        // cutoff. Their replacements were recorded red on the code before the repair
+        // (`redgreen-stb03/group-review-1-existing-red.txt`).
         let overtaken = try await Self.afterTwoNodes(children: [3, 4.5], incumbent: 5)
         // The open node at 9 leaves the proven bound at the incumbent: the gap is closed.
         let gap = try await Self.afterTwoNodes(children: [3, 9], incumbent: 5)
         let reasons = [await last.closeReason, await overtaken.closeReason, await gap.closeReason]
         let summary = await overtaken.summary()
-        #expect(reasons == [.complete, .complete, .gapReached], "\(reasons)")
-        #expect(summary.nodesProcessed == 2 && summary.nodesOpen == 0 && summary.provenBound == 4.5)
+        #expect(reasons == [.complete, .gapReached, .gapReached], "\(reasons)")
+        #expect(summary.nodesProcessed == 2 && summary.nodesOpen == 1 && summary.provenBound == 5)
         #expect(await last.next() == nil)
     }
 

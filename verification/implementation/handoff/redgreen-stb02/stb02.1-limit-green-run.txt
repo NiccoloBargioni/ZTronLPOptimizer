@@ -1,0 +1,82 @@
+# STB-02.1, the limit of §4.2, green run (2026-12-06): the tests of the red run on Simplex.resolved and Simplex.isNear as built. Unchanged but for two lines
+# added to aReducedCostWithinTenAllowancesIsNear after the mutation run (9.5 allowances are near, 10.5 are not): a limit of 9 had been killed by the test of the constant alone.
+# swift test --filter 'UnscaledResolveTests|NearMissTests|KeptAnswerTests'
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[2 / 8] ZTronLPSimplexTests-product
+[5 / 11] ZTronLPSimplexTests-product
+[8 / 12] ZTronLPSimplexTests-product
+[10 / 12] ZTronLPSimplexTests-product
+Build complete! (2,32 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NearMissTests started.
+◇ Suite KeptAnswerTests started.
+◇ Suite UnscaledResolveTests started.
+◇ Test theLimitMovesWithTheTolerances() started.
+◇ Test theLimitIsTenTimesTheTolerances() started.
+◇ Test aCleanAnswerIsNearAndOneThatIsNoNumberIsNot() started.
+◇ Test aBoundWithinTenAllowancesIsNear() started.
+◇ Test aFailedSecondRunKeepsANearMissAndNotAFarOne(_:) started.
+◇ Test aReducedCostWithinTenAllowancesIsNear() started.
+◇ Test theViolationNamedIsTheOneOfTheAnswerReturned() started.
+◇ Test eachRowReadsOnlyWhatBelongsToIt() started.
+◇ Test theLimitRefusesAnAnswerCloseToTheOptimum(_:) started.
+◇ Test theLimitKeepsAnAnswerFarFromTheOptimum(_:) started.
+◇ Test theInputsAreNotMixed() started.
+◇ Test aHealthySecondRunIsTaken(_:) started.
+◇ Test theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test noAnswerBeyondTheLimitComesBackAsOptimal() started.
+◇ Test case passing 1 argument method → .dual to aFailedSecondRunKeepsANearMissAndNotAFarOne(_:) started.
+◇ Test case passing 1 argument method → .primal to aFailedSecondRunKeepsANearMissAndNotAFarOne(_:) started.
+◇ Test case passing 1 argument method → .dual to theLimitKeepsAnAnswerFarFromTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .primal to theLimitKeepsAnAnswerFarFromTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to theLimitRefusesAnAnswerCloseToTheOptimum(_:) started.
+✔ Test theLimitIsTenTimesTheTolerances() passed after 0.001 seconds.
+◇ Test case passing 1 argument method → .primal to theLimitRefusesAnAnswerCloseToTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to aHealthySecondRunIsTaken(_:) started.
+◇ Test case passing 2 arguments line → clean optimal, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → clean optimal, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 1 argument method → .primal to aHealthySecondRunIsTaken(_:) started.
+◇ Test case passing 2 arguments line → optimal with a violation beyond the limit, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → optimal with a violation beyond the limit, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → optimal with a violation within the limit, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → optimal with a violation within the limit, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → iteration limit, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → iteration limit, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → cancelled, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → cancelled, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → deadline, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → deadline, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → cutoff, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → cutoff, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → numerical failure, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → numerical failure, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → certified infeasible, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → certified infeasible, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → certified unbounded, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → certified unbounded, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → uncertified infeasible, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → uncertified unbounded, firstIsNear → false to theTableOfOutcomes(_:firstIsNear:) started.
+◇ Test case passing 2 arguments line → uncertified infeasible, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+✔ Test theLimitMovesWithTheTolerances() passed after 0.001 seconds.
+◇ Test case passing 2 arguments line → uncertified unbounded, firstIsNear → true to theTableOfOutcomes(_:firstIsNear:) started.
+✔ Test aBoundWithinTenAllowancesIsNear() passed after 0.001 seconds.
+✔ Test aCleanAnswerIsNearAndOneThatIsNoNumberIsNot() passed after 0.001 seconds.
+✔ Test eachRowReadsOnlyWhatBelongsToIt() passed after 0.001 seconds.
+✔ Test aReducedCostWithinTenAllowancesIsNear() passed after 0.001 seconds.
+✔ Test theViolationNamedIsTheOneOfTheAnswerReturned() passed after 0.001 seconds.
+✔ Test theInputsAreNotMixed() passed after 0.001 seconds.
+✔ Test theLimitRefusesAnAnswerCloseToTheOptimum(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test aHealthySecondRunIsTaken(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test theLimitKeepsAnAnswerFarFromTheOptimum(_:) with 2 test cases passed after 0.001 seconds.
+✔ Suite NearMissTests passed after 0.001 seconds.
+✔ Test aFailedSecondRunKeepsANearMissAndNotAFarOne(_:) with 2 test cases passed after 0.001 seconds.
+✔ Suite KeptAnswerTests passed after 0.001 seconds.
+✔ Test theTableOfOutcomes(_:firstIsNear:) with 24 test cases passed after 0.001 seconds.
+✔ Test noAnswerBeyondTheLimitComesBackAsOptimal() passed after 0.001 seconds.
+✔ Suite UnscaledResolveTests passed after 0.002 seconds.
+✔ Test run with 14 tests in 3 suites passed after 0.002 seconds.
+exit 0

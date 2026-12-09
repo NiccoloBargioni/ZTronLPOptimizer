@@ -1,0 +1,51 @@
+Building for debugging...
+Build complete! (2,71 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite StoppedCrossoverAnswerTests started.
+◇ Test aCrossoverVertexThatHoldsIsReturnedWithoutASecondRun() started.
+◇ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() started.
+◇ Test aCrossoverVertexHoldsOnTheProblemBeforeScaling() started.
+◇ Test anInteriorSolutionThatPassesTheCheckStaysOptimalBesideAStoppedCrossover() started.
+✔ Test aCrossoverVertexThatHoldsIsReturnedWithoutASecondRun() passed after 0.001 seconds.
+✘ Test aCrossoverVertexHoldsOnTheProblemBeforeScaling() recorded an issue at StoppedCrossoverAnswerTests.swift:171:13: Expectation failed: excess <= tolerance * max(1, terms[i])
+↳ row R: excess 5e-05, terms 5e-05, x [-5e-05, 0.0]
+↳ excess <= tolerance * max(1, terms[i]) → false
+↳   excess → 5e-05
+↳   tolerance * max(1, terms[i]) → 1e-07
+aCrossoverVertexHoldsOnTheProblemBeforeScaling: optimal at [-5e-05, 0.0], 0 iterations, warnings []
+✘ Test aCrossoverVertexHoldsOnTheProblemBeforeScaling() failed after 0.001 seconds with 1 issue.
+↳ /// Finding 3, red before the repair: a vertex the crossover returns as `.optimal` holds every row
+↳ /// and bound of the problem before scaling within the relative rule, tolerance × max(1, t)
+↳ /// (`Simplex.unscaledViolation`'s), or the status is not `.optimal`.
+✘ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() recorded an issue at StoppedCrossoverAnswerTests.swift:90:17: Expectation failed: objective <= optimum + 1e-6 * (1 + abs(optimum))
+↳ 30, z ≥ −1e9: objective 5.576181650161743, optimum 2.0
+↳ objective <= optimum + 1e-6 * (1 + abs(optimum)) → false
+↳   objective → 5.576181650161743
+↳   optimum + 1e-6 * (1 + abs(optimum)) → 2.000003
+✘ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() recorded an issue at StoppedCrossoverAnswerTests.swift:90:17: Expectation failed: objective <= optimum + 1e-6 * (1 + abs(optimum))
+↳ 60, |z| ≤ 1e9: objective 0.027981996536254883, optimum 0.0
+↳ objective <= optimum + 1e-6 * (1 + abs(optimum)) → false
+↳   objective → 0.027981996536254883
+↳   optimum + 1e-6 * (1 + abs(optimum)) → 1e-06
+anInteriorSolutionThatPassesTheCheckStaysOptimalBesideAStoppedCrossover: 3 of 3 runs stopped the crossover
+✔ Test anInteriorSolutionThatPassesTheCheckStaysOptimalBesideAStoppedCrossover() passed after 2.769 seconds.
+✘ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() recorded an issue at StoppedCrossoverAnswerTests.swift:90:17: Expectation failed: objective <= optimum + 1e-6 * (1 + abs(optimum))
+↳ 60, |z| ≤ 1e6: objective 0.0024522809544578195, optimum 0.0
+↳ objective <= optimum + 1e-6 * (1 + abs(optimum)) → false
+↳   objective → 0.0024522809544578195
+↳   optimum + 1e-6 * (1 + abs(optimum)) → 1e-06
+anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap: 3 of 3 runs stopped the crossover, 0 answered .noSolution
+✘ Test anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() failed after 3.910 seconds with 3 issues.
+↳ /// Finding 2, red before the repair. Three models whose iterations converge, whose crossover is
+↳ /// stopped, and whose interior point violates no row of the problem as given; on the first the
+↳ /// interior solution came back `.optimal` at 5.58 where the optimum is 2. Each answer of
+↳ /// `.optimal` is within 1e-6·(1 + |optimum|) of the optimum, with its objective as its bound;
+↳ /// each other answer is the stopped crossover's `.noSolution(stoppedBy: .cancelled)`, with no
+↳ /// objective and a bound at most the optimum (+ 1e-7·(1 + |optimum|), the slack of row
+↳ /// STB-03.4's tests).
+✘ Suite StoppedCrossoverAnswerTests failed after 3.910 seconds with 4 issues.
+✘ Test run with 4 tests in 1 suite failed after 3.910 seconds with 4 issues.
+Note: Some test targets reported failures:
+  - ZTronLPInteriorPointTests (Swift Testing)

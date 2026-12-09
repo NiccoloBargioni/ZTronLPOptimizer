@@ -1,0 +1,16 @@
+    /// STAND-IN (STB-02.2, red run): the block of `solveReduced` as it is today, under the name
+    /// and the labels of the row. Nothing reaches the engine it makes: `faults` is not read.
+    package func secondRun(
+        first: SimplexOutcome, on reduced: CompiledLP, context: SolveContext, sink: EventSink?,
+        gate: inout WorkGate, faults: SimplexFaultInjection
+    ) async throws -> SimplexOutcome {
+        let unscaled = Scaler.scale(reduced, mode: .none)
+        var second = self.engine(on: unscaled, given: reduced, context: context, sink: sink)
+        var again = try await second.run(
+            method: method, warmStart: .basis(first.basis), cutoff: nil, iterationLimit: nil, gate: &gate)
+        again.iterations += first.iterations
+        again.phase1Iterations += first.phase1Iterations
+        again.refactorizations += first.refactorizations
+        again.warnings = first.warnings + again.warnings
+        return again
+    }

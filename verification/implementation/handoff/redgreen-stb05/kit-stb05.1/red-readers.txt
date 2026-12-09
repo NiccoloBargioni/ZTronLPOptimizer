@@ -1,0 +1,57 @@
+# swift test --filter DualPhaseOneTests on an intermediate tree: 'final' without its four edits that read the flag
+# (the cutoff test of runDual, restoreTrueData's condition and its lowering of the flag, conclude's condition) (7.45 s with its build)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✘ Test theTrueDataComesBackFromTheBoxes() recorded an issue at DualPhaseOneTests.swift:160:9: Expectation failed: !flag
+↳ !flag → <not evaluated>
+↳   flag → <not evaluated>
+✘ Test theTrueDataComesBackFromTheBoxes() recorded an issue at DualPhaseOneTests.swift:161:9: Expectation failed: engine.lower == engine.trueLower && engine.upper == engine.trueUpper
+↳ engine.lower == engine.trueLower && engine.upper == engine.trueUpper → false
+↳   engine.lower == engine.trueLower → false
+↳   engine.upper == engine.trueUpper → <not evaluated>
+✘ Test theTrueDataComesBackFromTheBoxes() recorded an issue at DualPhaseOneTests.swift:162:9: Expectation failed: respected
+↳ respected → <not evaluated>
+✔ Test theObjectiveIsMinusTheWeightedDualInfeasibility() passed after 0.001 seconds.
+✘ Test aCutoffDoesNotEndARunUnderTheBoxes() recorded an issue at DualPhaseOneTests.swift:203:9: Expectation failed: status != .cutoff
+↳ .cutoff
+↳ status != .cutoff → false
+↳   status → .cutoff
+✘ Test theTrueDataComesBackFromTheBoxes() failed after 0.001 seconds with 3 issues.
+↳ /// `restoreTrueData` takes the boxes off as it takes a perturbation and the ±1e6 boxes
+↳ /// off: the working bounds are the true ones, every nonbasic value is inside them, and
+↳ /// the flag is down.
+✘ Test aCutoffDoesNotEndARunUnderTheBoxes() failed after 0.001 seconds with 1 issue.
+↳ /// The dual method does not measure the objective of the subproblem against a cutoff,
+↳ /// which is a value of the true problem's objective: under the boxes the first vertex has
+↳ /// the objective −1, above a cutoff of −100, and the run goes on.
+✔ Test theBoxIsChosenByTheTrueBounds() passed after 0.001 seconds.
+✔ Test phaseOneBoxesFollowTheTable() passed after 0.001 seconds.
+✘ Test aStoppedRunIsConcludedOnTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:176:9: Expectation failed: !flag
+↳ !flag → <not evaluated>
+↳   flag → <not evaluated>
+✘ Test aStoppedRunIsConcludedOnTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:177:9: Expectation failed: engine.lower == engine.trueLower && engine.upper == engine.trueUpper
+↳ engine.lower == engine.trueLower && engine.upper == engine.trueUpper → false
+↳   engine.lower == engine.trueLower → false
+↳   engine.upper == engine.trueUpper → <not evaluated>
+✘ Test theNextRunSolvesTheTrueProblem() recorded an issue at DualPhaseOneTests.swift:192:9: Expectation failed: abs(outcome.objective + 1) <= 1e-9 && abs(outcome.x[0] - 1) <= 1e-9 && abs(outcome.x[1]) <= 1e-9
+↳ 0.0 at [0.0, 0.0]
+↳ abs(outcome.objective + 1) <= 1e-9 && abs(outcome.x[0] - 1) <= 1e-9 && abs(outcome.x[1]) <= 1e-9 → false
+↳   abs(outcome.objective + 1) <= 1e-9 && abs(outcome.x[0] - 1) <= 1e-9 → false
+↳   abs(outcome.x[1]) <= 1e-9 → <not evaluated>
+✘ Test aStoppedRunIsConcludedOnTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:179:9: Expectation failed: x[1] >= 2 && x[2] <= 3 && x[3] >= -4 && x[3] <= 6 && x[4] == 5
+↳ [-1000.0, 1.0, -1.0, 0.0, 0.0]
+↳ x[1] >= 2 && x[2] <= 3 && x[3] >= -4 && x[3] <= 6 && x[4] == 5 → false
+↳   x[1] >= 2 && x[2] <= 3 && x[3] >= -4 && x[3] <= 6 → false
+↳   x[4] == 5 → <not evaluated>
+✘ Test theNextRunSolvesTheTrueProblem() failed after 0.001 seconds with 1 issue.
+↳ /// An engine left with the boxes in place solves the true problem in its next run, as a
+↳ /// branch-and-bound worker's engine must: −1 at (1, 0) (`finite_example_optimum`), and
+↳ /// not the 0 at (0, 0) of the subproblem (`finite_example_subproblem_minimum`).
+✘ Test aStoppedRunIsConcludedOnTheTrueBounds() failed after 0.001 seconds with 3 issues.
+↳ /// A run that is stopped while the boxes are in place is concluded on the true bounds:
+↳ /// the values it returns are inside the bounds of their columns, and the engine is left
+↳ /// on the true bounds.
+✔ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() passed after 0.001 seconds.
+✘ Suite DualPhaseOneTests failed after 0.001 seconds with 8 issues.
+✘ Test run with 8 tests in 1 suite failed after 0.001 seconds with 8 issues.

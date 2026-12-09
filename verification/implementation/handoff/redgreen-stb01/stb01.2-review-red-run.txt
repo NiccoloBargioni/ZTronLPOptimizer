@@ -1,0 +1,116 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[2 / 77] ZTronLPCore
+[4 / 79] ZTronLPCore
+[18 / 50] ZTronLPTestSupport-product
+[35 / 53] ZTronLPTestSupportTests-product
+[39 / 54] ZTronLPMetalTests-product
+[41 / 55] ZTronLPTestSupportTests-product
+[57 / 64] ZTronLPIntegrationTests-product
+[62 / 68] ZTronLPCoreTests-product
+[69 / 71] ZTronLPCoreTests-product
+Build complete! (4,17 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite RayCheckTests started.
+◇ Test findingF1ATrueRayIsRefused() started.
+◇ Test aRayAlongAnImprovingColumnHolds() started.
+◇ Test everyRowIsReadAndTheWorstExcessIsTheLargest() started.
+◇ Test whatIsNoRayIsRefused() started.
+◇ Test aPositionStoredTwiceCountsTwiceInTheSizeOfItsRow() started.
+◇ Test withoutAToleranceARowIsItsExactCondition() started.
+◇ Test theScalingDoesNotLoseTheSignOfAnEntry() started.
+◇ Test theObjectiveMustFallBeyondTheSizeOfItsTerms() started.
+◇ Test awayFromItsRayAnEqualityRefuses() started.
+◇ Test aRayOfTheSmallestDoublesIsReadAsAnyOther() started.
+◇ Test theSumsOfARowHaveTheLimitsOfDoubles() started.
+◇ Test findingF3ADirectionThatARowStopsPasses() started.
+◇ Test aBoundThatIsNotMissingIsPresent() started.
+◇ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() started.
+◇ Test aRowBoundThatIsNotMissingIsPresent() started.
+◇ Test aRowIsMeasuredByTheSizeOfItsTermsNotByItsSum() started.
+◇ Test theLengthOfTheRayDoesNotMatter() started.
+◇ Test theLengthOfTheRayDoesNotMatterToTheRows() started.
+◇ Test theSumsOfTheObjectiveHaveTheLimitsOfDoubles() started.
+◇ Test withinTheToleranceADirectionBesideTheRayPasses() started.
+◇ Test theWorstExcessIsTheLargest() started.
+◇ Test theWorstExcessCountsColumnsRowsAndTheObjective() started.
+◇ Test withoutAToleranceAnObjectiveThatFallsWithoutMeasureHolds() started.
+◇ Test theNextDoubleBeyondTheToleranceIsBeyondIt() started.
+◇ Test aRayThatLeavesABoundIsRefused() started.
+◇ Test rowsBoundTheRay() started.
+◇ Test aSumThatIsNotANumberFailsOnEitherSide() started.
+◇ Test aRayThatLeavesARowIsRefused() started.
+◇ Test aRowWithinItsToleranceIsNoExcess() started.
+◇ Test aWrongSignWithinTheToleranceIsNoExcess() started.
+◇ Test anEntryAtTheToleranceIsWithinIt() started.
+◇ Test withoutAToleranceTheTestsAreTheExactConditions() started.
+◇ Test aScaledEntryThatUnderflowsReadsAsNothing() started.
+✘ Test aRayOfTheSmallestDoublesIsReadAsAnyOther() recorded an issue at RayCheckTests.swift:493:9: Expectation failed: below.rayCheck([6e6 * unit, -unit]) == 1 / 6e6
+↳ below.rayCheck([6e6 * unit, -unit]) == 1 / 6e6 → false
+↳   below.rayCheck([6e6 * unit, -unit]) → nil
+↳   1 / 6e6 → 1.6666666666666668e-07
+━ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() recorded a known issue at RayCheckTests.swift:601:9: Expectation failed: lp.rayCheck([1, -1e-7]) != nil
+↳ STB-01 finding F2 (c2_unsound): §4.1 passes a direction that gains only by crossing a bound
+↳ lp.rayCheck([1, -1e-7]) != nil → false
+↳   lp.rayCheck([1, -1e-7]) → nil
+━ Test findingF3ADirectionThatARowStopsPasses() recorded a known issue at RayCheckTests.swift:615:9: Expectation failed: lp.rayCheck([1, 0]) != nil
+↳ STB-01 finding F3 (e1_row_unsound): §4.1 passes a direction that a row stops
+↳ lp.rayCheck([1, 0]) != nil → false
+↳   lp.rayCheck([1, 0]) → nil
+━ Test findingF1ATrueRayIsRefused() recorded a known issue at RayCheckTests.swift:591:9: Expectation failed: lp.rayCheck([1, 1000]) == nil
+↳ STB-01 finding F1 (c3_incomplete): the objective test of §4.1 refuses an exact ray
+↳ lp.rayCheck([1, 1000]) == nil → false
+↳   lp.rayCheck([1, 1000]) → 0.0
+↳     some → 0.0
+━ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() recorded a known issue at RayCheckTests.swift:603:9: Expectation failed: lp.rayCheck([1, -5e-8]) != nil
+↳ // Not a matter of meeting the limit exactly: half the tolerance passes as well.
+↳ STB-01 finding F2 (c2_unsound): §4.1 passes a direction that gains only by crossing a bound
+↳ lp.rayCheck([1, -5e-8]) != nil → false
+↳   lp.rayCheck([1, -5e-8]) → nil
+✘ Test aRayOfTheSmallestDoublesIsReadAsAnyOther() recorded an issue at RayCheckTests.swift:496:9: Expectation failed: above.rayCheck([6e6 * unit, unit]) == 1 / 6e6
+↳ above.rayCheck([6e6 * unit, unit]) == 1 / 6e6 → false
+↳   above.rayCheck([6e6 * unit, unit]) → nil
+↳   1 / 6e6 → 1.6666666666666668e-07
+✔ Test aRayAlongAnImprovingColumnHolds() passed after 0.001 seconds.
+✔ Test theObjectiveMustFallBeyondTheSizeOfItsTerms() passed after 0.001 seconds.
+✔ Test theScalingDoesNotLoseTheSignOfAnEntry() passed after 0.001 seconds.
+✔ Test whatIsNoRayIsRefused() passed after 0.001 seconds.
+✔ Test awayFromItsRayAnEqualityRefuses() passed after 0.001 seconds.
+✔ Test aBoundThatIsNotMissingIsPresent() passed after 0.001 seconds.
+━ Test findingF3ADirectionThatARowStopsPasses() passed after 0.001 seconds with 1 known issue.
+━ Test findingF1ATrueRayIsRefused() passed after 0.001 seconds with 1 known issue.
+✔ Test aPositionStoredTwiceCountsTwiceInTheSizeOfItsRow() passed after 0.001 seconds.
+✔ Test theSumsOfARowHaveTheLimitsOfDoubles() passed after 0.001 seconds.
+✔ Test everyRowIsReadAndTheWorstExcessIsTheLargest() passed after 0.001 seconds.
+✔ Test withoutAToleranceARowIsItsExactCondition() passed after 0.001 seconds.
+━ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() passed after 0.001 seconds with 2 known issues.
+✔ Test theLengthOfTheRayDoesNotMatter() passed after 0.001 seconds.
+✔ Test theLengthOfTheRayDoesNotMatterToTheRows() passed after 0.001 seconds.
+✔ Test aRowIsMeasuredByTheSizeOfItsTermsNotByItsSum() passed after 0.001 seconds.
+✔ Test theWorstExcessIsTheLargest() passed after 0.001 seconds.
+✔ Test withoutAToleranceAnObjectiveThatFallsWithoutMeasureHolds() passed after 0.001 seconds.
+✔ Test theSumsOfTheObjectiveHaveTheLimitsOfDoubles() passed after 0.001 seconds.
+✔ Test aRowBoundThatIsNotMissingIsPresent() passed after 0.001 seconds.
+✔ Test theWorstExcessCountsColumnsRowsAndTheObjective() passed after 0.001 seconds.
+✔ Test withinTheToleranceADirectionBesideTheRayPasses() passed after 0.001 seconds.
+✔ Test aWrongSignWithinTheToleranceIsNoExcess() passed after 0.001 seconds.
+✔ Test aRayThatLeavesABoundIsRefused() passed after 0.001 seconds.
+✔ Test rowsBoundTheRay() passed after 0.001 seconds.
+✘ Test aRayOfTheSmallestDoublesIsReadAsAnyOther() failed after 0.001 seconds with 2 issues.
+↳ /// Finding 1: the length of the ray does not matter, down to the smallest doubles. In
+↳ /// units of 2⁻¹⁰⁷⁴ the ray (6e6, −1) scales to (1, −1/6e6): y crosses its bound by 1.67e-7,
+↳ /// more than τ. τ times the largest entry is 0.6 of a unit there, which no double holds.
+✔ Test theNextDoubleBeyondTheToleranceIsBeyondIt() passed after 0.001 seconds.
+✔ Test anEntryAtTheToleranceIsWithinIt() passed after 0.001 seconds.
+✔ Test aSumThatIsNotANumberFailsOnEitherSide() passed after 0.001 seconds.
+✔ Test aScaledEntryThatUnderflowsReadsAsNothing() passed after 0.001 seconds.
+✔ Test withoutAToleranceTheTestsAreTheExactConditions() passed after 0.001 seconds.
+✔ Test aRayThatLeavesARowIsRefused() passed after 0.001 seconds.
+✔ Test aRowWithinItsToleranceIsNoExcess() passed after 0.001 seconds.
+✘ Suite RayCheckTests failed after 0.001 seconds with 6 issues (including 4 known issues).
+✘ Test run with 33 tests in 1 suite failed after 0.001 seconds with 6 issues (including 4 known issues).
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)

@@ -1,0 +1,70 @@
+# STB-02.1, the limit of §4.2 (2026-12-06): by how many tolerances the scaled run's answer on supportcase35 misses the problem as given.
+# The first run as Simplex.solveReduced makes it (the relaxation, presolved, geometric scaling, the dual method), debug build; the measure is
+# Simplex.unscaledViolation at multiples of the default tolerances. The scratch test that printed these lines follows them; it is not in the suite.
+# Instance: supportcase35.mps.gz of .corpora/miplib2017/collection.zip.
+◇ Test run started.
+SC35 reduced: 5182 rows, 12940 columns
+SC35 first: optimal objective -76799.99999999994 iterations 5303 warnings ["the solution is optimal within the tolerances, but a violation of 5.960464521947983e-08 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+SC35 at 1.0 x the tolerances: Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 2.384186186648261e-07))
+SC35 at 1.5 x the tolerances: Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 2.384186186648261e-07))
+SC35 at 2.0 x the tolerances: Optional(ZTronLPSimplex.Simplex.UnscaledViolation(primal: 0.0, dual: 2.384186186648261e-07))
+SC35 at 2.4 x the tolerances: nil
+SC35 at 2.5 x the tolerances: nil
+SC35 at 3.0 x the tolerances: nil
+SC35 at 4.0 x the tolerances: nil
+SC35 at 5.0 x the tolerances: nil
+SC35 at 10.0 x the tolerances: nil
+SC35 at 100.0 x the tolerances: nil
+SC35 the answer holds from 2.384186186648261 x the tolerances on
+✔ Test run with 1 test in 1 suite passed after 40.110 seconds.
+exit 0
+
+# ---- Tests/ZTronLPSimplexTests/ScratchSupportcase35.swift (removed after the run) ----
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+
+// SCRATCH (STB-02.1, the limit of §4.2): by how many tolerances the scaled run's answer on
+// supportcase35 misses the problem as given. The first run is made as `solveReduced` makes it
+// (the relaxation, presolved, scaled, the dual method). Removed before the step closes.
+@Suite struct ScratchSupportcase35 {
+    @Test func measure() async throws {
+        let url = URL(
+            fileURLWithPath: "/private/tmp/claude-501/s/150540944378/scratchpad/supportcase35/supportcase35.mps")
+        let problem = try MPSFormat.read(contentsOf: url)
+        let strategy = Simplex(.dual)
+        let original = problem.relaxed()
+        let pre = Presolve.run(original, tolerances: strategy.tolerances, mode: .full)
+        let reduced = pre.reduced
+        print("SC35 reduced: \(reduced.m) rows, \(reduced.n) columns")
+        let scaled = Scaler.scale(reduced, mode: strategy.scaling)
+        var engine = strategy.engine(on: scaled, given: reduced, context: SolveContext(), sink: nil)
+        var gate = WorkGate(deadline: .none)
+        let first = try await engine.run(
+            method: .dual, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+        print(
+            "SC35 first: \(first.status) objective \(first.objective) iterations \(first.iterations) "
+                + "warnings \(first.warnings)")
+        func violation(at factor: Double) -> Simplex.UnscaledViolation? {
+            var relaxed = strategy.tolerances
+            relaxed.primalFeasibility *= factor
+            relaxed.dualFeasibility *= factor
+            return Simplex.unscaledViolation(of: first, on: reduced, tolerances: relaxed)
+        }
+        for factor in [1.0, 1.5, 2, 2.4, 2.5, 3, 4, 5, 10, 100] {
+            print("SC35 at \(factor) x the tolerances: \(String(describing: violation(at: factor)))")
+        }
+        // The smallest factor at which nothing is violated, by bisection.
+        if violation(at: 1) != nil, violation(at: 1e6) == nil {
+            var low = 1.0
+            var high = 1e6
+            for _ in 0..<60 {
+                let middle = (low * high).squareRoot()
+                if violation(at: middle) == nil { high = middle } else { low = middle }
+            }
+            print("SC35 the answer holds from \(high) x the tolerances on")
+        }
+    }
+}

@@ -1,0 +1,219 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[17 / 44] ZTronLPSimplexTests-product
+[33 / 44] ZTronLPSimplexTests-product
+[43 / 54] ZTronLPSimplexTests-product
+[48 / 54] ZTronLPSimplexTests-product
+[50 / 54] ZTronLPSimplexTests-product
+Build complete! (4,04 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnboundedClaimTests started.
+◇ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+◇ Test findingF1TheEnginesTrueRaysAreRefused(_:) started.
+◇ Test case passing 1 argument method → .dual to findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF1TheEnginesTrueRaysAreRefused(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+◇ Test case passing 1 argument method → .dual to findingF1TheEnginesTrueRaysAreRefused(_:) started.
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:661:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:661:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:665:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3: .numericalFailure("an unbounded ray could not be verified")
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:665:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3: .numericalFailure("an unbounded ray could not be verified")
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, presolve true: no ray
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, presolve true: no ray
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:661:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3, as an inequality
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:661:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3, as an inequality
+↳ verified → <not evaluated>
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, presolve false: no ray
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, presolve false: no ray
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:665:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality: .numericalFailure("an unbounded ray could not be verified")
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:665:9: Expectation failed: status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality: .numericalFailure("an unbounded ray could not be verified")
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:661:9: Expectation failed: verified
+↳ cost 1e-3, ratio 1e5
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:661:9: Expectation failed: verified
+↳ cost 1e-3, ratio 1e5
+↳ verified → <not evaluated>
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve true: no ray
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve true: no ray
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:665:9: Expectation failed: status == .unbounded
+↳ cost 1e-3, ratio 1e5: .numericalFailure("an unbounded ray could not be verified")
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:665:9: Expectation failed: status == .unbounded
+↳ cost 1e-3, ratio 1e5: .numericalFailure("an unbounded ray could not be verified")
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve false: no ray
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:661:9: Expectation failed: verified
+↳ cost 0.05, ratio 1e6
+↳ verified → <not evaluated>
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-5, ratio 1e3, as an inequality, presolve false: no ray
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:661:9: Expectation failed: verified
+↳ cost 0.05, ratio 1e6
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:665:9: Expectation failed: status == .unbounded
+↳ cost 0.05, ratio 1e6: .numericalFailure("an unbounded ray could not be verified")
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-3, ratio 1e5, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:665:9: Expectation failed: status == .unbounded
+↳ cost 0.05, ratio 1e6: .numericalFailure("an unbounded ray could not be verified")
+↳ status == .unbounded → false
+↳   status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-3, ratio 1e5, presolve true: no ray
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-3, ratio 1e5, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-3, ratio 1e5, presolve true: no ray
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) with 2 test cases failed after 0.002 seconds with 16 issues.
+↳ /// Finding F1 of STB-01 at the engine's own check (`c3_incomplete`). On the thin-fall
+↳ /// models an engine that is handed its scaled copy alone ends `.unbounded` with a true ray,
+↳ /// which that copy accepts (`h7c_true_ray_passes_scaled`). The check on the problem as
+↳ /// given refuses the same ray, so the engine that `makeEngine` builds, which asks the
+↳ /// problem, withdraws the claim: since STB-01.4 its run on these four models ends as
+↳ /// `numericalFailure("an unbounded ray could not be verified")`, for as long as the rule of
+↳ /// §4.1 stands as written.
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-3, ratio 1e5, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-3, ratio 1e5, presolve false: no ray
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 1e-3, ratio 1e5, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 1e-3, ratio 1e5, presolve false: no ray
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 0.05, ratio 1e6, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 0.05, ratio 1e6, presolve true: no ray
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 0.05, ratio 1e6, presolve true: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 0.05, ratio 1e6, presolve true: no ray
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 0.05, ratio 1e6, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 0.05, ratio 1e6, presolve false: no ray
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:82:9: Expectation failed: analysis.status == .unbounded
+↳ cost 0.05, ratio 1e6, presolve false: .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:84:25: Issue recorded
+↳ cost 0.05, ratio 1e6, presolve false: no ray
+✘ Test findingF1TheEnginesTrueRaysAreRefused(_:) with 2 test cases failed after 0.002 seconds with 32 issues.
+↳ /// Finding F1 of STB-01 at the public answer (`c3_incomplete` in
+↳ /// `verification/lean/RayCheck.lean`). The models are unbounded by construction: (0, 0) is
+↳ /// feasible and (1, k) is an exact ray. The objective test of §4.1 refuses that ray,
+↳ /// because the fall is measured for each unit of the ray's largest entry and compared
+↳ /// with a limit that is never below τ.
+↳ ///
+↳ /// Until STB-01.4 the engine answered `.unbounded` with a true ray that the rule refused
+↳ /// (`handoff/redgreen-stb01/red-run-engine.txt`). Since STB-01.4 the engine acts on the
+↳ /// check: the claim is withdrawn, and all 16 answers (four models, both methods, presolve
+↳ /// on and off) are `numericalFailure("an unbounded ray could not be verified")`
+↳ /// (`handoff/redgreen-stb01/stb01.4-red-run-f1.txt`).
+✘ Suite UnboundedClaimTests failed after 0.002 seconds with 48 issues.
+✘ Test run with 2 tests in 1 suite failed after 0.003 seconds with 48 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

@@ -1,0 +1,248 @@
+Building for debugging...
+Build complete! (14,14 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite StartPerturbationTests started.
+◇ Test onlyAutomaticCountsAStartPerturbation() started.
+◇ Test theFallbackInsideTheBigBoxesIsTheStart() started.
+◇ Test theCleanUpAfterABoundPerturbationIsNotAStart() started.
+◇ Test aStartFeasibleWithinTheDefaultToleranceBecomesExactlyFeasible() started.
+◇ Test thePrimalMethodRunsAsUnderOnStall() started.
+◇ Test aDualStallIsAnsweredUnderAutomatic() started.
+◇ Test aDegenerateStartIsPerturbedAtOnce() started.
+◇ Test theStartPerturbationKeepsTheStartDualFeasible() started.
+◇ Test theDefaultIsStillOnStall() started.
+◇ Test aProblemWithoutNonbasicColumnsHasTheShareZero() started.
+◇ Test aSecondOpinionOfTheDualMethodIsItsStart() started.
+◇ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() started.
+◇ Test theShareCountsFixedAndFreeColumnsAndLogicals() started.
+◇ Test aboveTheShareIsTheIntegerRule() started.
+◇ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() started.
+◇ Test phaseOneIsNotPerturbedAndPhaseTwoIs() started.
+◇ Test theShareIsThirtyPercent() started.
+◇ Test aRunPerturbsItsStartOnce() started.
+◇ Test threeOfTenDoNotPerturbAndFourOfTenDo() started.
+◇ Test automaticAnswersAStallAsOnStallDoes() started.
+◇ Test aRunWithACutoffIsNotPerturbedAtItsStart() started.
+✘ Test theStartPerturbationKeepsTheStartDualFeasible() recorded an issue at StartPerturbationTests.swift:252:9: Expectation failed: ended == .iterationLimit && starts == 1 && perturbed
+↳ .iterationLimit, 0, false
+↳ ended == .iterationLimit && starts == 1 && perturbed → false
+↳   ended == .iterationLimit && starts == 1 → false
+↳   perturbed → <not evaluated>
+✘ Test aStartFeasibleWithinTheDefaultToleranceBecomesExactlyFeasible() recorded an issue at StartPerturbationTests.swift:285:9: Expectation failed: starts == 1 && d[0] > 0 && d[1] > 0 && d[2] > 0
+↳ 0, [-1e-07, 0.0, 0.0, 0.0]
+↳ starts == 1 && d[0] > 0 && d[1] > 0 && d[2] > 0 → false
+↳   starts == 1 && d[0] > 0 && d[1] > 0 → false
+↳   d[2] > 0 → <not evaluated>
+✘ Test theStartPerturbationKeepsTheStartDualFeasible() recorded an issue at StartPerturbationTests.swift:259:17: Expectation failed: gain >= size / 2 && gain <= size && after.d[j] > 0 && costGain == gain
+↳ column 0: 0.0
+↳ gain >= size / 2 && gain <= size && after.d[j] > 0 && costGain == gain → false
+↳   gain >= size / 2 && gain <= size && after.d[j] > 0 → false
+↳   costGain == gain → <not evaluated>
+✘ Test theStartPerturbationKeepsTheStartDualFeasible() recorded an issue at StartPerturbationTests.swift:259:17: Expectation failed: gain >= size / 2 && gain <= size && after.d[j] > 0 && costGain == gain
+↳ column 1: 0.0
+↳ gain >= size / 2 && gain <= size && after.d[j] > 0 && costGain == gain → false
+↳   gain >= size / 2 && gain <= size && after.d[j] > 0 → false
+↳   costGain == gain → <not evaluated>
+✘ Test theStartPerturbationKeepsTheStartDualFeasible() recorded an issue at StartPerturbationTests.swift:259:17: Expectation failed: gain >= size / 2 && gain <= size && after.d[j] > 0 && costGain == gain
+↳ column 2: 0.0
+↳ gain >= size / 2 && gain <= size && after.d[j] > 0 && costGain == gain → false
+↳   gain >= size / 2 && gain <= size && after.d[j] > 0 → false
+↳   costGain == gain → <not evaluated>
+✘ Test theStartPerturbationKeepsTheStartDualFeasible() recorded an issue at StartPerturbationTests.swift:259:17: Expectation failed: gain >= size / 2 && gain <= size && after.d[j] > 0 && costGain == gain
+↳ column 3: 0.0
+↳ gain >= size / 2 && gain <= size && after.d[j] > 0 && costGain == gain → false
+↳   gain >= size / 2 && gain <= size && after.d[j] > 0 → false
+↳   costGain == gain → <not evaluated>
+✘ Test theStartPerturbationKeepsTheStartDualFeasible() recorded an issue at StartPerturbationTests.swift:261:17: Expectation failed: -gain >= size / 2 && -gain <= size && after.d[j] < 0 && costGain == gain
+↳ column 4: 0.0
+↳ -gain >= size / 2 && -gain <= size && after.d[j] < 0 && costGain == gain → false
+↳   -gain >= size / 2 && -gain <= size && after.d[j] < 0 → false
+↳   costGain == gain → <not evaluated>
+✘ Test theFallbackInsideTheBigBoxesIsTheStart() recorded an issue at StartPerturbationTests.swift:361:9: Expectation failed: run.starts == 1 && run.installs == 1
+↳ 0, 1
+↳ run.starts == 1 && run.installs == 1 → false
+↳   run.starts == 1 → false
+↳   run.installs == 1 → <not evaluated>
+✘ Test theShareCountsFixedAndFreeColumnsAndLogicals() recorded an issue at StartPerturbationTests.swift:187:9: Expectation failed: share == 0.5
+↳ 0.0
+↳ share == 0.5 → false
+↳   share → 0.0
+✘ Test aSecondOpinionOfTheDualMethodIsItsStart() recorded an issue at StartPerturbationTests.swift:412:13: Expectation failed: run.starts == 1 && run.outcome.status == .infeasible
+↳ .primal: 0, .infeasible
+↳ run.starts == 1 && run.outcome.status == .infeasible → false
+↳   run.starts == 1 → false
+↳   run.outcome.status == .infeasible → <not evaluated>
+✘ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() recorded an issue at StartPerturbationTests.swift:168:9: Expectation failed: tolerance == 1e-7 && threeOfTen == 0.3 && !(threeOfTen > SimplexEngine.startPerturbationShare)
+↳ 0.0
+↳ tolerance == 1e-7 && threeOfTen == 0.3 && !(threeOfTen > SimplexEngine.startPerturbationShare) → false
+↳   tolerance == 1e-7 && threeOfTen == 0.3 → false
+↳   !(threeOfTen > SimplexEngine.startPerturbationShare) → <not evaluated>
+✘ Test aSecondOpinionOfTheDualMethodIsItsStart() recorded an issue at StartPerturbationTests.swift:412:13: Expectation failed: run.starts == 1 && run.outcome.status == .infeasible
+↳ .dual: 0, .infeasible
+↳ run.starts == 1 && run.outcome.status == .infeasible → false
+↳   run.starts == 1 → false
+↳   run.outcome.status == .infeasible → <not evaluated>
+✘ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() recorded an issue at StartPerturbationTests.swift:171:9: Expectation failed: fourOfTen == 0.4 && fourOfTen > SimplexEngine.startPerturbationShare
+↳ 0.0
+↳ fourOfTen == 0.4 && fourOfTen > SimplexEngine.startPerturbationShare → false
+↳   fourOfTen == 0.4 → false
+↳   fourOfTen > SimplexEngine.startPerturbationShare → <not evaluated>
+✘ Test aDegenerateStartIsPerturbedAtOnce() recorded an issue at StartPerturbationTests.swift:145:9: Expectation failed: beforeAPivot.starts == 1 && beforeAPivot.outcome.iterations == 0
+↳ 0, 0
+↳ beforeAPivot.starts == 1 && beforeAPivot.outcome.iterations == 0 → false
+↳   beforeAPivot.starts == 1 → false
+↳   beforeAPivot.outcome.iterations == 0 → <not evaluated>
+✘ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() recorded an issue at StartPerturbationTests.swift:305:9: Expectation failed: tolerance == 1e-6 && starts == 1 && d < 0 && d >= -1e-6
+↳ 1e-06, 0, -1e-06
+↳ tolerance == 1e-6 && starts == 1 && d < 0 && d >= -1e-6 → false
+↳   tolerance == 1e-6 && starts == 1 && d < 0 → false
+↳   d >= -1e-6 → <not evaluated>
+✘ Test phaseOneIsNotPerturbedAndPhaseTwoIs() recorded an issue at StartPerturbationTests.swift:331:9: Expectation failed: flips.remaining == 1 && infeasibility > 0 && share == 0.8
+↳ (remaining: 1.0, flipped: false), 1.0, 0.0
+↳ flips.remaining == 1 && infeasibility > 0 && share == 0.8 → false
+↳   flips.remaining == 1 && infeasibility > 0 → true
+↳   share == 0.8 → false
+✘ Test phaseOneIsNotPerturbedAndPhaseTwoIs() recorded an issue at StartPerturbationTests.swift:340:9: Expectation failed: phaseTwo == .optimal && starts == 1
+↳ .optimal, 0
+↳ phaseTwo == .optimal && starts == 1 → false
+↳   phaseTwo == .optimal → true
+↳   starts == 1 → false
+✘ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() recorded an issue at StartPerturbationTests.swift:311:9: Expectation failed: run.starts == 1 && run.outcome.status == .optimal
+↳ 0, .optimal
+↳ run.starts == 1 && run.outcome.status == .optimal → false
+↳   run.starts == 1 → false
+↳   run.outcome.status == .optimal → <not evaluated>
+✘ Test phaseOneIsNotPerturbedAndPhaseTwoIs() recorded an issue at StartPerturbationTests.swift:343:9: Expectation failed: run.starts == 1 && run.outcome.phase1Iterations > 0
+↳ 0, 1
+↳ run.starts == 1 && run.outcome.phase1Iterations > 0 → false
+↳   run.starts == 1 → false
+↳   run.outcome.phase1Iterations > 0 → <not evaluated>
+✘ Test threeOfTenDoNotPerturbAndFourOfTenDo() recorded an issue at StartPerturbationTests.swift:227:13: Expectation failed: run.starts == starts
+↳ 4 of 10: 0
+↳ run.starts == starts → false
+↳   run.starts → 0
+↳   starts → 1
+✘ Test aDegenerateStartIsPerturbedAtOnce() recorded an issue at StartPerturbationTests.swift:148:9: Expectation failed: whole.starts == 1 && whole.outcome.status == .optimal
+↳ 0, .optimal
+↳ whole.starts == 1 && whole.outcome.status == .optimal → false
+↳   whole.starts == 1 → false
+↳   whole.outcome.status == .optimal → <not evaluated>
+✘ Test aRunPerturbsItsStartOnce() recorded an issue at StartPerturbationTests.swift:397:9: Expectation failed: run.starts == 1 && run.outcome.status == .optimal && run.outcome.objective == 0
+↳ 0, .optimal
+↳ run.starts == 1 && run.outcome.status == .optimal && run.outcome.objective == 0 → false
+↳   run.starts == 1 && run.outcome.status == .optimal → false
+↳   run.outcome.objective == 0 → <not evaluated>
+✔ Test theCleanUpAfterABoundPerturbationIsNotAStart() passed after 0.010 seconds.
+✔ Test theDefaultIsStillOnStall() passed after 0.010 seconds.
+✔ Test aProblemWithoutNonbasicColumnsHasTheShareZero() passed after 0.010 seconds.
+✘ Test aStartFeasibleWithinTheDefaultToleranceBecomesExactlyFeasible() failed after 0.010 seconds with 1 issue.
+↳ /// A start that is dual feasible only within the tolerance. The claim "it is exactly dual
+↳ /// feasible after the perturbation" is false in general
+↳ /// (`perturbation_within_tolerance_start`) and true when the dual tolerance is at most
+↳ /// half the perturbation's 1e-6 (`perturbation_within_tolerance_start_true_form`), which
+↳ /// the default tolerance 1e-7 is (`code_constants_meet_the_hypothesis`): a column at lower
+↳ /// with d = −1e-7, inside the tolerance and with no upper bound to flip to, has d > 0
+↳ /// after the perturbation, and so has every column at lower.
+✘ Test theStartPerturbationKeepsTheStartDualFeasible() failed after 0.010 seconds with 6 issues.
+↳ /// What the perturbation does to the start (`perturbation_leaves_multipliers_alone`,
+↳ /// `perturbation_keeps_dual_feasibility`). Columns at lower with d = 0, 0, 0 and 3, one at
+↳ /// upper with d = −2 (boxed, moved there by the flips), a free one and a fixed one with
+↳ /// d = 0. After the perturbation the multipliers are the same; a column at lower has
+↳ /// gained an amount in [ε·(1 + |c|)/2, ε·(1 + |c|)], ε = 1e-6, and is strictly positive;
+↳ /// the one at upper has lost such an amount and is strictly negative; the free, the fixed
+↳ /// and the basic ones have the reduced cost and the cost they had.
+✘ Test theShareCountsFixedAndFreeColumnsAndLogicals() failed after 0.010 seconds with 1 issue.
+↳ /// Every nonbasic column counts, whatever its status, and so does a nonbasic logical. One
+↳ /// row x0 + x1 + x2 + x3 with x0 basic and the costs (2, 2, 2, 5): the row dual is 2, so
+↳ /// the fixed x1 and the free x2 have d = 0, x3 has d = 3 and the logical d = 2: 2 of 4.
+✘ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() failed after 0.010 seconds with 2 issues.
+↳ /// `zeroReducedCostShare`: the nonbasic columns with |d| ≤ the dual tolerance, the
+↳ /// tolerance included, over all the nonbasic ones. On the all-logical basis of ten columns
+↳ /// with the costs 0, 1e-7, −1e-7 and seven others (1.5e-7 among them) that is 3 of 10,
+↳ /// which is 0.3 and not above the share; the basic logical, whose d is 0, is not counted
+↳ /// (4 of 11 would be). With a fourth zero it is 4 of 10 (`share_boundary_examples`).
+✘ Test aSecondOpinionOfTheDualMethodIsItsStart() failed after 0.010 seconds with 2 issues.
+↳ /// The other method's second opinion. x0 + x1 + x2 ≥ 1 with every x_j ≤ 0.25 is
+↳ /// infeasible, and its costs are 0. With the first certificate refused, a run of the
+↳ /// primal method hands over to the dual method on the all-logical basis: that is the dual
+↳ /// method's start in the run, and it is perturbed. A run of the dual method is perturbed
+↳ /// at its own start, and the primal method that follows changes nothing. Each ends
+↳ /// infeasible with a certificate.
+✘ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() failed after 0.010 seconds with 2 issues.
+↳ /// The other way, as it stands: with a caller's dual tolerance of 1e-6, above half the
+↳ /// perturbation, the hypothesis of the true form fails, and a column at lower with
+↳ /// d = −1e-6 keeps a negative reduced cost after the perturbation (its amount is below
+↳ /// 1e-6·(1 + 1e-6)). What the dual loop does with it next: the flips leave it (it is
+↳ /// inside the tolerance, as it was before the perturbation), no cost is shifted for it,
+↳ /// and the run ends optimal within that tolerance: on a point whose objective is within
+↳ /// 5e-6 of the optimum −5e-6 (x0 = 5), which a dual tolerance of 1e-6 allows. Nothing is
+↳ /// repaired here; the perturbation neither causes nor removes that slack.
+✘ Test phaseOneIsNotPerturbedAndPhaseTwoIs() failed after 0.010 seconds with 3 issues.
+↳ /// Which entry of `runDual` is the start. Under the boxes of dual phase 1 the subproblem
+↳ /// is solved on the costs as they are: phase 1 returns with the count 0 and the costs
+↳ /// unperturbed, though 4 of 5 reduced costs were zero when it began. The entry that
+↳ /// follows, phase 2, is the start: the count is 1 there. The whole run has the count 1,
+↳ /// phase-1 iterations, and the optimum −3.
+✔ Test theShareIsThirtyPercent() passed after 0.010 seconds.
+✔ Test automaticAnswersAStallAsOnStallDoes() passed after 0.010 seconds.
+✘ Test threeOfTenDoNotPerturbAndFourOfTenDo() failed after 0.010 seconds with 1 issue.
+↳ /// The boundary through a run (`share_boundary_examples`): 3 zero costs of 10 are not
+↳ /// "more than 30%" and the start is not perturbed; 4 of 10 are, and it is. Both runs end
+↳ /// on the optimum 0.
+✘ Test aRunPerturbsItsStartOnce() failed after 0.010 seconds with 1 issue.
+↳ /// Once in a run. A run with a face (the crossover's) drives the dual method twice, on
+↳ /// the face and then on the problem's bounds; the first entry is the start, and the second
+↳ /// is not perturbed again, though every reduced cost is zero at both.
+✘ Test aDegenerateStartIsPerturbedAtOnce() failed after 0.017 seconds with 2 issues.
+↳ /// The row's test. At the all-logical basis the reduced costs are the costs, so equal
+↳ /// costs make a degenerate start exactly when they are 0: the assignment LP with every
+↳ /// cost 0 is perturbed once, before its first pivot (a run of no iterations has the count
+↳ /// 1), and its whole run has the count 1 and ends optimal. With costs drawn from [1, 10]
+↳ /// no reduced cost of the start is zero: the count is 0 and the run is that of `.onStall`.
+✔ Test onlyAutomaticCountsAStartPerturbation() passed after 0.030 seconds.
+✘ Test aboveTheShareIsTheIntegerRule() recorded an issue at StartPerturbationTests.swift:217:9: Expectation failed: disagreements == 0
+↳ disagreements == 0 → false
+↳   disagreements → 56320
+✘ Test aboveTheShareIsTheIntegerRule() failed after 0.032 seconds with 1 issue.
+↳ /// "Above the share" in floating point is the integer rule 10·z > 3·N of
+↳ /// `share_threshold_as_integers`, for every z of N up to 400 columns, and the share is a
+↳ /// fraction (`share_is_a_fraction`).
+✘ Test aRunWithACutoffIsNotPerturbedAtItsStart() recorded an issue at StartPerturbationTests.swift:446:9: Expectation failed: !perturbedWithoutACutoff.isEmpty
+↳ no run of the family is perturbed at its start
+↳ !perturbedWithoutACutoff.isEmpty → true
+↳   perturbedWithoutACutoff.isEmpty → false
+↳     perturbedWithoutACutoff → []
+↳     isEmpty → true
+✘ Test aRunWithACutoffIsNotPerturbedAtItsStart() failed after 0.048 seconds with 1 issue.
+↳ /// A run with a cutoff is not perturbed at its start: under perturbed costs the dual loop
+↳ /// does not test the cutoff (its objective is then no bound), and the run would go on to
+↳ /// the optimum it was told to stop short of. On the family of STB-05.3, where runs without
+↳ /// a cutoff are perturbed at the start of phase 2 (LPs 5, 15 and 19 of the 20), every run
+↳ /// with a cutoff of one under the optimum ends `.cutoff`, unperturbed. The rule is the
+↳ /// run's: the fallback of phase 1 hands the dual method no cutoff inside the ±1e6 boxes,
+↳ /// and a run with a cutoff is not perturbed there either (`throughPhaseOne` with the hook
+↳ /// at 0, perturbed without a cutoff in `theFallbackInsideTheBigBoxesIsTheStart`).
+✘ Test theFallbackInsideTheBigBoxesIsTheStart() recorded an issue at StartPerturbationTests.swift:369:13: Expectation failed: whole.starts == starts && whole.installs == 1
+↳ .automatic: 0, 1
+↳ whole.starts == starts && whole.installs == 1 → false
+↳   whole.starts == starts → false
+↳   whole.installs == 1 → <not evaluated>
+✘ Test theFallbackInsideTheBigBoxesIsTheStart() failed after 2.468 seconds with 2 issues.
+↳ /// The fallback of dual phase 1 is the start. When the subproblem stops at its budget,
+↳ /// the basis the start was entered with is put back and the dual method runs inside the
+↳ /// ±1e6 boxes: that entry is its first in the run that is not under the boxes of the
+↳ /// subproblem, and it is perturbed there, once, when more than 30% of the reduced costs
+↳ /// of the entered basis are zero. With the hook `phaseOneIterationLimit` at 0 the run of
+↳ /// `throughPhaseOne` still ends on the optimum −3. A run that falls back by itself is
+↳ /// netlib's israel without presolve and scaling, whose subproblem stalls and stops at its
+↳ /// budget of 316 iterations: it is perturbed once, at the fallback, installs the boxes
+↳ /// once and reaches the published optimum (after 539 iterations; 544 under `.onStall`,
+↳ /// which is not perturbed).
+✔ Test thePrimalMethodRunsAsUnderOnStall() passed after 6.057 seconds.
+✔ Test aDualStallIsAnsweredUnderAutomatic() passed after 6.088 seconds.
+✘ Suite StartPerturbationTests failed after 6.088 seconds with 25 issues.
+✘ Test run with 21 tests in 1 suite failed after 6.088 seconds with 25 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

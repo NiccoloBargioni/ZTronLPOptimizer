@@ -133,6 +133,12 @@ public struct BranchAndBoundAnalysis<RootAnalysis: SolutionAnalysis>: AnalysisDe
 /// Parallel branch and bound. The node LP engine is a `NodeLPStrategy`: `Simplex(.primal)` by
 /// default, `Simplex(.dual)`, `InteriorPoint` or a user-defined engine.
 ///
+/// `.optimal` means that the bound the search proved is within `gap` of the incumbent. A
+/// search that runs out of nodes with its bound outside the gap ends
+/// `.feasible(stoppedBy: .searchExhausted)`: the incumbent is the best point found, and `bound`
+/// and `gap` say what is proven. The bound comes from the checked bounds of the node LPs
+/// (`NodeLPResult.dualBound`), so a user-defined engine that gives none proves nothing.
+///
 /// On the default: the dual simplex is the textbook fit for branch and bound — after a bound
 /// change the parent basis stays dual feasible, so the dual method restarts with no phase 1,
 /// and its iterates give valid lower bounds that allow a cutoff before optimality. The primal
@@ -222,7 +228,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
         let tree = SearchTree<Engine.State>(
             columns: lp.n, selection: nodeSelection, deterministic: deterministic, gap: gap,
             nodeLimit: nodeLimit, memoryBudget: MemoryBudget.resolve(context),
-            objectiveStep: Self.objectiveStep(of: lp), started: started)
+            objectiveStep: Self.objectiveStep(of: lp), started: started, flip: lp.sense == .maximize ? -1 : 1)
 
         func finished(
             _ status: SolveStatus, root: Engine.Analysis, objective: Double? = nil, bound: Double? = nil,
@@ -231,7 +237,9 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
             BranchAndBoundAnalysis(
                 base: SolveRecord(
                     status: status, objectiveValue: objective, bound: bound, primal: primal,
-                    seconds: secondsSince(started), warnings: warnings + (summary?.warnings ?? [])),
+                    seconds: secondsSince(started), warnings: warnings + (summary?.warnings ?? []),
+                    // The incumbent's absolute violation, on the problem as given (§4.3).
+                    violation: primal.map { Violation(of: $0, on: problem) }),
                 root: root, gap: gap, nodesProcessed: summary?.nodesProcessed ?? 0,
                 nodesOpen: summary?.nodesOpen ?? 0, lpIterations: summary?.lpIterations ?? 0,
                 incumbents: summary?.incumbentHistory.count ?? 0,
@@ -289,7 +297,8 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
             var only = TreeSummary(
                 closeReason: .complete, incumbent: Incumbent(objective: rootObjective, x: rootX),
                 provenBound: rootObjective, relativeGap: 0, nodesProcessed: 1, nodesOpen: 0,
-                lpIterations: rootIterations, incumbentHistory: [], warnings: [], waiters: 0)
+                lpIterations: rootIterations, incumbentHistory: [], warnings: [], waiters: 0,
+                boundWithinGap: true)
             only = only.with(history: [IncumbentEvent(objective: objective, node: 0, seconds: secondsSince(started), source: "lp")])
             await sink.emit(.newIncumbent(objective: objective, node: 0, source: "lp"))
             return finished(.optimal, root: rootAnalysis, objective: objective, bound: objective, primal: rootX, gap: 0, summary: only)
@@ -312,9 +321,11 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
             budget: ConcurrencyBudget(threads: threads, occupied: workerCount), context: nested,
             evaluator: evaluator, seed: seed, flip: lp.sense == .maximize ? -1 : 1)
 
-        // The root is node 0.
+        // The root is node 0. Its bound follows the rule of every node (STB-03.5): the smaller
+        // of its objective and the checked bound; with no checked bound, no parent's either.
+        let rootBound = rootResult.nodeBound(objective: rootObjective, parent: -.infinity)
         let rootNode = Node<Engine.State>(
-            id: 0, changes: [], bound: rootObjective, depth: 0, estimate: rootObjective, parentState: nil,
+            id: 0, changes: [], bound: rootBound, depth: 0, estimate: rootObjective, parentState: nil,
             branch: nil, attempt: 0)
         var rootIterationsTotal = rootIterations
         var rootChildren: [NodeDraft<Engine.State>] = []
@@ -323,14 +334,16 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
         var rootScratch = WorkerScratch()
         do {
             let expansion = try await search.expand(
-                node: rootNode, changes: [], objective: rootObjective, x: rootX, reducedCosts: rootReducedCosts,
+                node: rootNode, changes: [], objective: rootObjective, bound: rootBound, x: rootX,
+                reducedCosts: rootReducedCosts,
                 state: rootResult.state, worker: &worker, gate: &gate, scratch: &rootScratch)
             rootChildren = expansion.children
             rootPruned = expansion.pruned
             rootIterationsTotal += expansion.iterations
         } catch let signal as StopSignal {
-            // The root was not expanded: its subtree leaves the search whole, and the root
-            // LP's objective is all that is proven of it. The same holds after a failure.
+            // The root was not expanded: its subtree leaves the search whole, and the root's
+            // bound is all that is proven of it: its checked bound, −∞ without one (STB-03.5).
+            // The same holds after a failure.
             // Closed here, before the tree counts the root: a root that was not expanded is
             // not a finished search, whatever the node limit (`SearchTree.absorb`).
             await tree.close(signal == .deadline ? .timeLimit : .cancelled)
@@ -366,14 +379,19 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
         let incumbent = summary.incumbent
         let hasIncumbent = incumbent.x != nil
         let objective = hasIncumbent ? lp.reportedObjective(incumbent.objective) : nil
-        var boundValue = summary.provenBound
+        let boundValue = summary.provenBound
         let status: SolveStatus
         switch summary.closeReason {
         case .complete:
-            status = hasIncumbent ? .optimal : .infeasible
-            // Step cutoff: nothing that was closed improves on the incumbent, which is then
-            // the bound. Slack cutoff: the tree's bound says how far below it subtrees were closed.
-            if hasIncumbent, search.objectiveStep > 0 { boundValue = incumbent.objective }
+            // A tree run empty has proven what its parts handed over and no more (§4.4): the
+            // incumbent is optimal when that bound is within the gap, by the test that closes
+            // a search by its gap. Outside it the incumbent is the best point found, and the
+            // answer says that the search ended without a proof.
+            if !hasIncumbent {
+                status = .infeasible
+            } else {
+                status = summary.boundWithinGap ? .optimal : .feasible(stoppedBy: .searchExhausted)
+            }
         case .gapReached:
             status = .optimal
         case .nodeLimit:
@@ -465,6 +483,6 @@ extension TreeSummary {
         TreeSummary(
             closeReason: closeReason, incumbent: incumbent, provenBound: provenBound, relativeGap: relativeGap,
             nodesProcessed: nodesProcessed, nodesOpen: nodesOpen, lpIterations: lpIterations,
-            incumbentHistory: history, warnings: warnings, waiters: waiters)
+            incumbentHistory: history, warnings: warnings, waiters: waiters, boundWithinGap: boundWithinGap)
     }
 }

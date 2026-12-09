@@ -1,0 +1,563 @@
+diff -ruN base/Tests/ZTronLPIntegrationTests/MIPLIB2017Corpus.swift new/Tests/ZTronLPIntegrationTests/MIPLIB2017Corpus.swift
+--- base/Tests/ZTronLPIntegrationTests/MIPLIB2017Corpus.swift	2026-12-09 07:07:23
++++ new/Tests/ZTronLPIntegrationTests/MIPLIB2017Corpus.swift	2026-12-09 07:38:01
+@@ -42,11 +42,16 @@
+     /// tool that fails, throw.
+     ///
+     /// The member is extracted by `unzip -p`, piped through `gunzip`, into a new temporary
+-    /// directory, which is removed after the read.
+-    static func instance(_ name: String, zip: URL = MIPLIB2017Corpus.defaultZip) throws -> CompiledLP? {
++    /// directory under `temporaryRoot`, which is removed after the read, whether it succeeds or
++    /// not. A test hands in a folder of its own as `temporaryRoot` to see that (review of group
++    /// STB-08, finding 5); every other caller takes the system's temporary directory.
++    static func instance(
++        _ name: String, zip: URL = MIPLIB2017Corpus.defaultZip,
++        temporaryRoot: URL = FileManager.default.temporaryDirectory
++    ) throws -> CompiledLP? {
+         guard FileManager.default.fileExists(atPath: zip.path) else { return nil }
+         let member = try memberPath(of: name, in: zip)
+-        let directory = FileManager.default.temporaryDirectory
++        let directory = temporaryRoot
+             .appendingPathComponent("miplib2017-\(UUID().uuidString)", isDirectory: true)
+         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+         defer { try? FileManager.default.removeItem(at: directory) }
+diff -ruN base/Tests/ZTronLPIntegrationTests/MIPLIB2017StabilityFindingTests.swift new/Tests/ZTronLPIntegrationTests/MIPLIB2017StabilityFindingTests.swift
+--- base/Tests/ZTronLPIntegrationTests/MIPLIB2017StabilityFindingTests.swift	2026-12-09 07:07:31
++++ new/Tests/ZTronLPIntegrationTests/MIPLIB2017StabilityFindingTests.swift	2026-12-09 08:08:35
+@@ -13,21 +13,19 @@
+ 
+     // MARK: STB-08.3
+ 
+-    /// The instance of the row that fails on every run: the point of `neos-3135526-osun` misses a
+-    /// row by 5.4e-5, far above its floor, and the record has no warning naming it.
+-    static let acceptedPointCases: [MIPLIB2017StabilityTests.AcceptedPointCase] = [
+-        .init(name: "neos-3135526-osun", engine: .interiorPoint),
+-    ]
+-
+-    @Test(arguments: acceptedPointCases)
+-    func acceptedPointsAreAtTheFloor(_ item: MIPLIB2017StabilityTests.AcceptedPointCase) async throws {
+-        try await MIPLIB2017StabilityTests.checkAcceptedPoint(item)
+-    }
+-
+-    /// `neos-3421095-cinca` with the interior point does not return the same point twice: on
+-    /// about every other run the point misses a row by 47 to 107 (floor 6e-14 to 3e-11) and the
+-    /// record has no warning naming the row; on the others the worst row is missed by 1e-11, under
+-    /// its floor. So the row's test is run five times here, and every run must be at the floor.
++    /// `neos-3421095-cinca` with the interior point does not return the same answer twice (the
++    /// interior iterate differs from run to run: review of group STB-08, finding 4, and
++    /// `MIPLIB2017StabilityTests.demonstration_theInteriorIterateOfCincaChangesFromRunToRunUnlessAccelerateRunsOnOneThread`).
++    /// Before the fix cycle of that review, on about every other run the point missed a row by 47
++    /// to 107 (floor 3e-14 to 1.5e-11) and the record had no warning naming the row. Since it
++    /// (finding 3), the crossover's vertex is measured on the problem before scaling: on those
++    /// runs it misses rows by 73 to 92 there, it is solved again without scaling, and that run
++    /// reaches the limit of 60 s (about 60000 iterations); the answer is
++    /// `.noSolution(stoppedBy: .timeLimit)`, its point (the stopped run's iterate) misses row R1139
++    /// by 9870, and no warning names the row. Measured in release on 2026-12-09: 2 runs of 5 and 1
++    /// of 6 so; with `VECLIB_MAXIMUM_THREADS=1`, every run (2 of 2), from the one iterate there
++    /// is. On the other runs the worst row is missed by 1e-11, under its floor. So the row's test
++    /// is run five times here, and every run must be at the floor.
+     @Test func acceptedPointsOfCincaAreAtTheFloorOnEveryRun() async throws {
+         for _ in 0..<5 {
+             try await MIPLIB2017StabilityTests.checkAcceptedPoint(.init(name: "neos-3421095-cinca", engine: .interiorPoint))
+@@ -36,10 +34,21 @@
+ 
+     // MARK: STB-08.4
+ 
+-    /// `shiftreg5-1` stopped by its limit: the interior point reported the bound 520.84 from a
+-    /// crossover simplex that was stopped, and the optimum is 520.2562364680399 (§2.3 RC6, §4.4).
+-    /// The problem is a minimization, so a bound is a lower bound and must not exceed the
+-    /// optimum. A run that returns no bound is within the row.
++    /// `shiftreg5-1` stopped by its limit: the interior point reported the bound 520.84, the
++    /// objective of its own interior solution, which it returned beside a crossover simplex that
++    /// was stopped; the optimum is 520.2562364680399 (§2.3 RC6, §4.4). The problem is a
++    /// minimization, so a bound is a lower bound and must not exceed the optimum. A run that
++    /// returns no bound is within the row. The run must have been stopped by the limit, in the
++    /// interior point or in its crossover: a run that finishes inside the limit does not reach
++    /// the case of the row (review of group STB-08, finding 7).
++    ///
++    /// Since the fix cycle of that review (finding 2), the interior solution beside a stopped
++    /// crossover is returned `.optimal` only if it passes the check of §4.4 on the problem as
++    /// given. Here it does (measured 2026-12-09: duality gap 2.5e-7, allowed 5.2e-6), so the
++    /// answer is unchanged. Measured the same day, the relaxation of the file as it is read has
++    /// its optimum at 520.839888 (GLPK 5.0, apart from this package), above the optimum this
++    /// test reads: see `MIPLIB2017StabilityTests.theRelaxationOfShiftregHasABoundAboveTheReferenceOfTheRow`.
++    /// The test stays as the row states it; which of the two is right is the owner's question.
+     @Test func aStoppedRunClaimsNoBoundAboveTheOptimum() async throws {
+         let lp = try #require(try MIPLIB2017Corpus.instance("shiftreg5-1"))
+         #expect(lp.sense == .minimize)
+@@ -47,6 +56,9 @@
+         context.timeLimit = 60
+         let result = try await InteriorPoint().solve(lp, context: context)
+         print("STB-08.4 shiftreg5-1: status \(result.status), objective \(String(describing: result.objectiveValue)), bound \(String(describing: result.bound)), iterations \(result.iterations), \(result.seconds) s, warnings \(result.warnings)")
++        #expect(
++            result.crossover?.status.stopReason == .timeLimit || result.status.stopReason == .timeLimit,
++            "shiftreg5-1: the run was not stopped by its limit: \(result.status), crossover \(String(describing: result.crossover?.status))")
+         let optimum = 520.2562364680399
+         if let bound = result.bound {
+             #expect(bound <= optimum + 1e-6, "shiftreg5-1: bound \(bound) above the optimum \(optimum), status \(result.status)")
+diff -ruN base/Tests/ZTronLPIntegrationTests/MIPLIB2017StabilityTests.swift new/Tests/ZTronLPIntegrationTests/MIPLIB2017StabilityTests.swift
+--- base/Tests/ZTronLPIntegrationTests/MIPLIB2017StabilityTests.swift	2026-12-09 07:07:27
++++ new/Tests/ZTronLPIntegrationTests/MIPLIB2017StabilityTests.swift	2026-12-09 08:08:35
+@@ -32,15 +32,39 @@
+         #expect(throws: MIPLIB2017Corpus.Failure.self) { try MIPLIB2017Corpus.instance("no-such-instance") }
+     }
+ 
+-    /// The temporary directory of a read is removed, whether the read succeeds or not.
++    /// The temporary directory of a read is removed, whether the read succeeds or not. Each read
++    /// is given a folder of its own as its temporary root, so that a read of another suite running
++    /// at the same time cannot be seen (review of group STB-08, finding 5), and the folder is empty
++    /// after a read that succeeds and after one that fails once the directory exists: a zip whose
++    /// one member, `notgzip.mps.gz`, is plain text, which `gunzip` refuses.
+     @Test func theTemporaryDirectoryIsRemoved() throws {
+-        func leftovers() throws -> [String] {
+-            try FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)
+-                .filter { $0.hasPrefix("miplib2017-") }.sorted()
++        let files = FileManager.default
++        func folder(_ prefix: String) throws -> URL {
++            let url = files.temporaryDirectory.appendingPathComponent("\(prefix)-\(UUID().uuidString)", isDirectory: true)
++            try files.createDirectory(at: url, withIntermediateDirectories: false)
++            return url
+         }
+-        let before = try leftovers()
+-        _ = try MIPLIB2017Corpus.instance("gt2")
+-        #expect(try leftovers() == before)
++        let root = try folder("stb08-root")
++        defer { try? files.removeItem(at: root) }
++        let lp = try MIPLIB2017Corpus.instance("gt2", temporaryRoot: root)
++        #expect(lp != nil)
++        #expect(try files.contentsOfDirectory(atPath: root.path) == [], "after a read that succeeds")
++
++        let work = try folder("stb08-work")
++        defer { try? files.removeItem(at: work) }
++        let member = work.appendingPathComponent("notgzip.mps.gz")
++        try Data("this is not gzip\n".utf8).write(to: member)
++        let zip = work.appendingPathComponent("collection.zip")
++        let process = Process()
++        process.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
++        process.arguments = ["-q", "-j", zip.path, member.path]
++        try process.run()
++        process.waitUntilExit()
++        try #require(process.terminationStatus == 0, "zip ended with status \(process.terminationStatus)")
++        #expect(throws: MIPLIB2017Corpus.Failure.self) {
++            try MIPLIB2017Corpus.instance("notgzip", zip: zip, temporaryRoot: root)
++        }
++        #expect(try files.contentsOfDirectory(atPath: root.path) == [], "after a read that fails")
+     }
+ 
+     // MARK: STB-08.2: dual simplex, 120 s
+@@ -80,6 +104,25 @@
+         #expect(result.status.stopReason != .timeLimit, "ab67-40-100: stopped by the time limit, \(result.status)")
+     }
+ 
++    /// `ab67-40-100`, the answer it must give (§10; review of group STB-08, finding 6): the row's
++    /// test above lets a wrong claim (`.unbounded`, `.infeasible`) or a stop at another limit
++    /// pass. The relaxation's optimum is at most the integer optimum −11186253442 (MIPLIB's), so
++    /// the answer is `.optimal`, not stopped, with an objective at most that, within 1e-9 relative
++    /// (measured: −11552655490.99).
++    @Test func ab67AnswersAnOptimumAtMostTheIntegerOptimum() async throws {
++        let lp = try #require(try MIPLIB2017Corpus.instance("ab67-40-100"))
++        var context = SolveContext()
++        context.timeLimit = Self.dualLimit
++        let result = try await Simplex(.dual).solve(lp, context: context)
++        print("STB-08.2 ab67-40-100 (answer): status \(result.status), objective \(String(describing: result.objectiveValue)), \(result.seconds) s")
++        #expect(result.status == .optimal, "ab67-40-100: \(result.status)")
++        #expect(result.status.stopReason == nil, "ab67-40-100: \(result.status)")
++        let integerOptimum = -11_186_253_442.0
++        // A missing objective is NaN, which is at most nothing.
++        let objective = result.objectiveValue ?? .nan
++        #expect(objective <= integerOptimum * (1 - 1e-9), "ab67-40-100: objective \(objective), integer optimum \(integerOptimum)")
++    }
++
+     // MARK: STB-08.3: the points accepted at the rounding floor, 60 s each
+ 
+     /// An instance and the engine the row runs it with.
+@@ -87,18 +130,23 @@
+         enum Engine: Sendable { case dualSimplex, interiorPoint }
+         let name: String
+         let engine: Engine
++        /// Whether the engine presolves: the engines' default, which every instance of the row
++        /// takes; the model of `aPointAboveTheFloorPassesByTheWarningNamingItsRow` needs it off.
++        var presolve = true
+         var testDescription: String { "\(name), \(engine)" }
+     }
+ 
+     /// The row of `lp` with the largest excess over its bounds at `x`, that excess, and that row's
+     /// rounding floor: the record's measure (`CompiledLP.maxViolation(at:)`) and §4.3's floor.
+-    /// The activities are the compensated ones, as the record's; the first row wins a tie.
++    /// The activities are the compensated ones, as the record's; the first row wins a tie. A row
++    /// that holds has the excess 0, as in the record's measure, which starts from 0: a row held
++    /// with slack is not a negative excess (review of group STB-08, finding 1).
+     static func worstRow(of lp: CompiledLP, at x: [Double]) -> (row: Int, excess: Double, floor: Double)? {
+         let activity = lp.compensatedRowActivity(at: x)
+         let floors = lp.roundingFloors(at: x)
+         var worst: (row: Int, excess: Double, floor: Double)?
+         for i in 0..<lp.m {
+-            let excess = max(lp.rl[i] - activity[i], activity[i] - lp.ru[i])
++            let excess = max(0, lp.rl[i] - activity[i], activity[i] - lp.ru[i])
+             if worst == nil || excess > worst!.excess { worst = (i, excess, floors[i]) }
+         }
+         return worst
+@@ -115,40 +163,159 @@
+     /// no longer returns a point pass.
+     static func checkAcceptedPoint(_ item: AcceptedPointCase) async throws {
+         let lp = try #require(try MIPLIB2017Corpus.instance(item.name))
++        try await checkAcceptedPoint(item, on: lp)
++    }
++
++    /// `checkAcceptedPoint` on `lp`, a model in hand. True where the point passed by the record's
++    /// warning naming its worst row, not by being at the floor.
++    @discardableResult
++    static func checkAcceptedPoint(_ item: AcceptedPointCase, on lp: CompiledLP) async throws -> Bool {
+         var context = SolveContext()
+         context.timeLimit = 60
+         let result: any SolutionAnalysis
+         switch item.engine {
+-        case .dualSimplex: result = try await Simplex(.dual).solve(lp, context: context)
+-        case .interiorPoint: result = try await InteriorPoint().solve(lp, context: context)
++        case .dualSimplex: result = try await Simplex(.dual, presolve: item.presolve).solve(lp, context: context)
++        case .interiorPoint: result = try await InteriorPoint(presolve: item.presolve).solve(lp, context: context)
+         }
++        let worst = result.primal.flatMap { Self.worstRow(of: lp, at: $0) }
++        print("STB-08.3 \(item.name) \(item.engine): status \(result.status), objective \(String(describing: result.objectiveValue)), \(result.seconds) s, violation \(String(describing: result.violation)), worst row \(worst.map { lp.names.row($0.row) } ?? "-") excess \(worst?.excess ?? .nan) floor \(worst?.floor ?? .nan), warnings \(result.warnings)")
++        return checkRecord(result, of: lp, name: item.name)
++    }
++
++    /// The assertions of `checkAcceptedPoint` on `result`, a record of `lp`. True where the point
++    /// passed by the warning naming its worst row.
++    @discardableResult
++    static func checkRecord(_ result: any SolutionAnalysis, of lp: CompiledLP, name: String) -> Bool {
+         let x = result.primal
+         let worst = x.flatMap { Self.worstRow(of: lp, at: $0) }
+-        print("STB-08.3 \(item.name) \(item.engine): status \(result.status), objective \(String(describing: result.objectiveValue)), \(result.seconds) s, violation \(String(describing: result.violation)), worst row \(worst.map { lp.names.row($0.row) } ?? "-") excess \(worst?.excess ?? .nan) floor \(worst?.floor ?? .nan), warnings \(result.warnings)")
+-        #expect(x != nil, "\(item.name): no point returned, status \(result.status)")
+-        #expect(result.violation != nil, "\(item.name): the record carries no violation")
+-        guard let worst, let violation = result.violation else { return }
++        #expect(x != nil, "\(name): no point returned, status \(result.status)")
++        #expect(result.violation != nil, "\(name): the record carries no violation")
++        guard let worst, let violation = result.violation else { return false }
+         // The record's number is the measure of §4.3 on the problem as given.
+-        #expect(violation.rows == worst.excess, "\(item.name): record \(violation.rows), measured \(worst.excess)")
++        #expect(violation.rows == worst.excess, "\(name): record \(violation.rows), measured \(worst.excess)")
+         if worst.excess > max(Violation.reportThreshold, worst.floor) {
+             let named = "a bound of row \(lp.names.row(worst.row)) is exceeded by "
+             #expect(result.warnings.contains { $0.contains(named) },
+-                "\(item.name): row \(lp.names.row(worst.row)) is missed by \(worst.excess), above max(1e-6, floor \(worst.floor)), and no warning names it: \(result.warnings)")
++                "\(name): row \(lp.names.row(worst.row)) is missed by \(worst.excess), above max(1e-6, floor \(worst.floor)), and no warning names it: \(result.warnings)")
++            return true
+         }
++        return false
+     }
+ 
++    /// Review of group STB-08, finding 1: at a point where every row of `gt2` holds with slack, the
++    /// record's `violation.rows` is 0 (`CompiledLP.maxViolation(at:)` counts no excess below 0), and
++    /// the check must take it as it is. The point is a vertex of `gt2`'s relaxation with every row
++    /// moved inward by 1, so that each row of `gt2` holds there with a slack of 1 or more.
++    @Test func aPointThatHoldsEveryRowWithSlackPassesTheRecordCheck() async throws {
++        let lp = try #require(try MIPLIB2017Corpus.instance("gt2"))
++        let inward = CompiledLP(
++            a: lp.a, c: lp.c, xl: lp.xl, xu: lp.xu, rl: lp.rl.map { $0 + 1 }, ru: lp.ru.map { $0 - 1 })
++        let vertex = try await Simplex(.dual).solve(inward)
++        let x = try #require(vertex.primal, "the rows moved inward: \(vertex.status)")
++        let activity = lp.compensatedRowActivity(at: x)
++        for i in 0..<lp.m {
++            try #require(activity[i] > lp.rl[i] && activity[i] < lp.ru[i], "row \(lp.names.row(i)) is not held with slack")
++        }
++        let measured = lp.maxViolation(at: x)
++        let record = SolveRecord(status: .optimal, primal: x, violation: Violation(bounds: measured.bounds, rows: measured.rows))
++        Self.checkRecord(record, of: lp, name: "gt2, every row with slack")
++    }
++
+     /// The instances of the row whose point is at the floor on every run now: `neos-585467` with
+-    /// the dual simplex and `bley_xs1` with the interior point. The two others fail, and are in
+-    /// `MIPLIB2017StabilityFindingTests`: `neos-3135526-osun` always, `neos-3421095-cinca` on about
+-    /// every other run.
++    /// the dual simplex, `bley_xs1` and `neos-3135526-osun` with the interior point. `osun` since
++    /// the fix cycle of the review of group STB-08 (finding 3): its crossover's vertex, which met
++    /// the scaled problem, missed row R1288 by 5.4e-5 on the problem before scaling; it is now
++    /// measured there and solved again without scaling, and the answer misses no row by more
++    /// than 4.8e-10. The one other fails, and is in `MIPLIB2017StabilityFindingTests`:
++    /// `neos-3421095-cinca`, on some runs.
+     static let acceptedPointCases: [AcceptedPointCase] = [
+         .init(name: "neos-585467", engine: .dualSimplex),
+         .init(name: "bley_xs1", engine: .interiorPoint),
++        .init(name: "neos-3135526-osun", engine: .interiorPoint),
+     ]
+ 
+     @Test(arguments: acceptedPointCases)
+     func acceptedPointsAreAtTheFloor(_ item: AcceptedPointCase) async throws {
+         try await Self.checkAcceptedPoint(item)
++    }
++
++    /// Review of group STB-08, finding 8: the alternative of `checkAcceptedPoint`, "or the record
++    /// carries the warning of §4.3 naming that row", seen to pass. The model is the large-term row
++    /// of `CrossoverRoundingFloorWarningTests` (the interior point's test target): x and y fixed at
++    /// 1, the row `balance` 1e12·x − 1e12·y ≥ 1e-3, solved by the interior point without presolve.
++    /// The crossover's vertex (1, 1) misses the row by 1e-3, above max(1e-6, its floor 2^-10), and
++    /// its record names the row.
++    @Test func aPointAboveTheFloorPassesByTheWarningNamingItsRow() async throws {
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: 1, cols: 2, [(row: 0, col: 0, value: 1e12), (row: 0, col: 1, value: -1e12)]),
++            c: [1, 1], xl: [1, 1], xu: [1, 1], rl: [1e-3], ru: [.infinity],
++            names: LPNames(columns: ["x", "y"], rows: ["balance"]))
++        let item = AcceptedPointCase(name: "balance", engine: .interiorPoint, presolve: false)
++        let byWarning = try await Self.checkAcceptedPoint(item, on: lp)
++        #expect(byWarning, "the point was not above the floor: the warning's alternative was not taken")
++    }
++
++    /// The interior point is not deterministic today (review of group STB-08, finding 4, measured
++    /// in its fix cycle, 2026-12-09, not repaired). On `neos-3421095-cinca` the worker stops after
++    /// the same 37 iterations on every run, and its iterate differs bit for bit from run to run
++    /// in one process: 14 runs gave 14 iterates. One normal-equations matrix of that problem
++    /// (A·Aᵀ + 1e-8·I of the presolved, scaled problem), factored and solved by Accelerate 50
++    /// times, gave 50 different solutions. With `VECLIB_MAXIMUM_THREADS=1` in the environment the
++    /// 14 iterates were one, and so were the 50 solutions: the differences come from the threads
++    /// of Accelerate's sparse factorization. The package does not set the variable. Whether the
++    /// crossover's vertex of cinca misses rows before scaling depends on the iterate; on one
++    /// thread it does on every run (`MIPLIB2017StabilityFindingTests`). Here the worker is run
++    /// four times: with the variable at 1 the iterates are one, with it unset there are more.
++    /// Another value was not measured, and is only printed.
++    @Test func demonstration_theInteriorIterateOfCincaChangesFromRunToRunUnlessAccelerateRunsOnOneThread() async throws {
++        let lp = try #require(try MIPLIB2017Corpus.instance("neos-3421095-cinca")).relaxed()
++        let strategy = InteriorPoint()
++        let pre = Presolve.run(lp, tolerances: strategy.tolerances, mode: .full)
++        let scaled = Scaler.scale(pre.reduced, mode: strategy.scaling)
++        var iterates = Set<[UInt64]>()
++        for _ in 0..<4 {
++            var gate = WorkGate(deadline: Deadline.after(seconds: 60))
++            let outcome = try await strategy.runInteriorPoint(on: scaled, context: SolveContext(), sink: nil, gate: &gate)
++            iterates.insert((outcome.x + outcome.y).map(\.bitPattern))
++        }
++        let threads = ProcessInfo.processInfo.environment["VECLIB_MAXIMUM_THREADS"]
++        print("STB-08 finding 4: neos-3421095-cinca, VECLIB_MAXIMUM_THREADS=\(threads ?? "unset"): \(iterates.count) different iterates in 4 runs")
++        if threads == "1" {
++            #expect(iterates.count == 1, "one thread: \(iterates.count) different iterates in 4 runs")
++        } else if threads == nil {
++            #expect(iterates.count > 1, "the iterate was the same on 4 runs: the interior point may have become deterministic")
++        }
++    }
++
++    // MARK: STB-08.4: the reference of the row
++
++    /// The reference of row STB-08.4, 520.2562364680399, is MIPLIB's optimum of `shiftreg5-1`
++    /// with its integer columns. The relaxation of the file as it is read has its optimum above
++    /// it, and a relaxation's optimum is at most the integer optimum of the same problem: a
++    /// correct bound of the relaxation fails the row's test
++    /// (`MIPLIB2017StabilityFindingTests.aStoppedRunClaimsNoBoundAboveTheOptimum`). Measured in
++    /// the fix cycle of the review of group STB-08 (2026-12-09): GLPK 5.0's simplex, apart from
++    /// this package, reads the same 31424 rows, 48736 columns and 157504 nonzeros and finds the
++    /// relaxation's optimum at 520.839888 (its KKT report: primal errors 3e-14, dual errors up
++    /// to 5.2e-8). Here the interior point without crossover converges, and its duals prove by
++    /// weak duality (`CompiledLP.dualBound`, `verification/lean/DualBound.lean`) the bound
++    /// 520.83988788, with multipliers of 4.8e-9 in all dropped where their bound is infinite. A
++    /// drop can leave a bound above the minimum (§13.17 item 13 (b)), by the multiplier times a
++    /// value that has no limit on that side: 0.58 needs a value near 1.2e8. That is why the
++    /// independent solve is cited.
++    @Test func theRelaxationOfShiftregHasABoundAboveTheReferenceOfTheRow() async throws {
++        let lp = try #require(try MIPLIB2017Corpus.instance("shiftreg5-1"))
++        var context = SolveContext()
++        context.timeLimit = 60
++        let result = try await InteriorPoint(crossover: .none).solve(lp, context: context)
++        print("STB-08.4 shiftreg5-1 (reference): status \(result.status), objective \(String(describing: result.objectiveValue)), \(result.seconds) s")
++        #expect(result.status == .optimal, "shiftreg5-1 without crossover: \(result.status)")
++        let dual = try #require(result.dual, "shiftreg5-1: no duals, \(result.status)")
++        let proved = try #require(lp.dualBound(y: dual), "shiftreg5-1: the duals prove no bound")
++        print("STB-08.4 shiftreg5-1 (reference): proved bound \(proved.bound), dropped \(proved.droppedMultipliers)")
++        let reference = 520.2562364680399
++        #expect(proved.bound > reference + 0.5, "shiftreg5-1: proved bound \(proved.bound), reference \(reference)")
++        #expect(proved.droppedMultipliers <= 1e-8, "shiftreg5-1: dropped \(proved.droppedMultipliers)")
+     }
+ }
+ #endif
+diff -ruN base/Tests/ZTronLPInteriorPointTests/StoppedCrossoverAnswerTests.swift new/Tests/ZTronLPInteriorPointTests/StoppedCrossoverAnswerTests.swift
+--- base/Tests/ZTronLPInteriorPointTests/StoppedCrossoverAnswerTests.swift	1970-01-01 01:00:00
++++ new/Tests/ZTronLPInteriorPointTests/StoppedCrossoverAnswerTests.swift	2026-12-09 08:12:53
+@@ -0,0 +1,189 @@
++import Testing
++import ZTronLPCore
++import ZTronLPNumerics
++@testable import ZTronLPInteriorPoint
++@testable import ZTronLPSimplex
++
++// The closing review of group STB-08 (`verification/implementation/handoff/review-stb08-group/report.md`),
++// findings 2 and 3, without the corpus.
++//
++// Finding 2 (`shiftreg5-1`): the interior point's iterations converged, the crossover was stopped,
++// and the interior solution came back `.optimal` with its objective as its bound, unchecked.
++// "Converged" is the worker's relative test on the shifted, scaled standard form; the check that
++// measures the point and its duals on the problem as given (`InteriorPoint.answerRejection`,
++// `InteriorPointCheck`) ran only without crossover. (Measured in the fix cycle: `shiftreg5-1`'s
++// interior solution passes that check, and the relaxation of that file has its optimum at
++// 520.839888 by GLPK 5.0, above the 520.2562 the review compared with, which is MIPLIB's integer
++// optimum; see `MIPLIB2017StabilityTests`. The models below are cases where the check fails.) What
++// should hold (specification v0.2 §4.1: no claim leaves the solver unchecked on the problem as given;
++// §4.4: a bound is computed from the duals, never read off an objective): beside a crossover that
++// did not end optimal, the interior solution is `.optimal` only if it passes that check, and is
++// then within the check's gap of the optimum; otherwise the answer is what the crossover ended
++// as, with the checked bound of the iterate's duals (row STB-03.4), which no optimum is below
++// (`verification/lean/DualBound.lean`, `weak_duality`).
++//
++// Finding 3 (`neos-3135526-osun`): the crossover's vertex, accepted by the engine on the interior
++// point's scaled copy, came back `.optimal` without the measure on the problem before scaling that
++// `Simplex.solve` makes (§4.1, §4.2), 537 times the relative rule off one row.
++
++/// The assignment block of `stallPlusAssignment` (no Hilbert block) with its cost carried by a
++/// column z in [`zLower`, `zUpper`]: min z subject to z − Σ c_ij·x_ij = 0 and the assignment rows.
++/// The worker shifts z to z − zLower in its standard form, so with zLower = −1e9 its relative test
++/// is measured against magnitudes near 1e9, and an iterate it calls converged can be far from the
++/// optimum on the problem as given while it violates no row there.
++func costColumnAssignment(size: Int, zLower: Double, zUpper: Double) -> CompiledLP {
++    let base = stallPlusAssignment(hilbert: 0, assignment: size)
++    var entries: [(row: Int, col: Int, value: Double)] = []
++    for j in 0..<base.n {
++        for p in base.a.range(ofColumn: j) { entries.append((Int(base.a.rowIndex[p]), j, base.a.values[p])) }
++        if base.c[j] != 0 { entries.append((base.m, j, -base.c[j])) }
++    }
++    entries.append((base.m, base.n, 1))
++    return CompiledLP(
++        a: SparseCSC.fromTriplets(rows: base.m + 1, cols: base.n + 1, entries),
++        c: [Double](repeating: 0, count: base.n) + [1],
++        xl: [Double](repeating: 0, count: base.n) + [zLower], xu: [Double](repeating: .infinity, count: base.n) + [zUpper],
++        rl: base.rl + [0], ru: base.ru + [0])
++}
++
++/// A solve of `lp` cancelled at the event of interior-point iteration `converged`, the iteration
++/// at which a free run converges: the crossover that follows is stopped at its first check of the
++/// gate, within 64 of its iterations (as in `aConvergedRunWhoseCrossoverIsStoppedGivesAValidBound`).
++private func cancelledAtConvergence(_ lp: CompiledLP, converged: Int) async throws -> InteriorPointAnalysis {
++    var context = SolveContext()
++    context.progress = { event in
++        if case .ipmIteration(let index, _, _, _) = event, index == converged { withUnsafeCurrentTask { $0?.cancel() } }
++    }
++    let prepared = context
++    return try await Task { try await InteriorPoint().solve(lp, context: prepared) }.value
++}
++
++@Suite struct StoppedCrossoverAnswerTests {
++    /// Finding 2, red before the repair. Three models whose iterations converge, whose crossover is
++    /// stopped, and whose interior point violates no row of the problem as given; on the first the
++    /// interior solution came back `.optimal` at 5.58 where the optimum is 2. Each answer of
++    /// `.optimal` is within 1e-6·(1 + |optimum|) of the optimum, with its objective as its bound;
++    /// each other answer is the stopped crossover's `.noSolution(stoppedBy: .cancelled)`, with no
++    /// objective and a bound at most the optimum (+ 1e-7·(1 + |optimum|), the slack of row
++    /// STB-03.4's tests).
++    @Test func anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap() async throws {
++        let models: [(name: String, lp: CompiledLP)] = [
++            ("30, z ≥ −1e9", costColumnAssignment(size: 30, zLower: -1e9, zUpper: .infinity)),
++            ("60, |z| ≤ 1e9", costColumnAssignment(size: 60, zLower: -1e9, zUpper: 1e9)),
++            ("60, |z| ≤ 1e6", costColumnAssignment(size: 60, zLower: -1e6, zUpper: 1e6)),
++        ]
++        var stopped = 0
++        var refused = 0
++        for (name, lp) in models {
++            let optimum = try #require(try await Simplex(.dual).solve(lp).objectiveValue, "\(name)")
++            let free = try await InteriorPoint().solve(lp)
++            try #require(free.status == .optimal && free.crossover != nil, "\(name): free run \(free.status)")
++            try #require(!free.warnings.contains { $0.contains("stalled") || $0.contains("did not converge") }, "\(name)")
++            let run = try await cancelledAtConvergence(lp, converged: free.iterations)
++            let crossover = try #require(run.crossover, "\(name): \(run.status)")
++            // The branch of the finding: the crossover did not end optimal.
++            guard crossover.status.stopReason == .cancelled, !crossover.status.isOptimal else { continue }
++            stopped += 1
++            switch run.status {
++            case .optimal:
++                let objective = try #require(run.objectiveValue, "\(name)")
++                #expect(objective <= optimum + 1e-6 * (1 + abs(optimum)), "\(name): objective \(objective), optimum \(optimum)")
++                #expect(run.bound == run.objectiveValue, "\(name)")
++            case .noSolution(stoppedBy: .cancelled):
++                refused += 1
++                // No objective is claimed. The point, where there is one, is the stopped
++                // simplex's iterate, as in any answer the crossover's record gives.
++                #expect(run.objectiveValue == nil && !run.status.hasSolution, "\(name)")
++                if let bound = run.bound {
++                    #expect(bound <= optimum + 1e-7 * (1 + abs(optimum)), "\(name): bound \(bound), optimum \(optimum)")
++                }
++                #expect(run.warnings.contains { $0.hasPrefix("crossover-lite ended with") && $0.hasSuffix("it is not returned") }, "\(name): \(run.warnings)")
++            default:
++                Issue.record("\(name): \(run.status)")
++            }
++        }
++        print("anInteriorSolutionBesideAStoppedCrossoverIsOptimalOnlyWithinItsGap: \(stopped) of \(models.count) runs stopped the crossover, \(refused) answered .noSolution")
++        #expect(stopped > 0)
++    }
++
++    /// Finding 2, the other way (a repair must not refuse a healthy case): the assignment block
++    /// alone, whose interior point passes the check on the problem as given. Beside a stopped
++    /// crossover the interior solution is `.optimal`, its objective is its bound (row STB-03.4),
++    /// and it is within 1e-6·(1 + |optimum|) of the optimum. Green before the repair and after.
++    @Test func anInteriorSolutionThatPassesTheCheckStaysOptimalBesideAStoppedCrossover() async throws {
++        var stopped = 0
++        for size in [30, 45, 60] {
++            let lp = stallPlusAssignment(hilbert: 0, assignment: size)
++            let optimum = try #require(try await Simplex(.dual).solve(lp).objectiveValue, "\(size)")
++            let free = try await InteriorPoint().solve(lp)
++            try #require(free.status == .optimal && free.crossover != nil, "\(size): free run \(free.status)")
++            let run = try await cancelledAtConvergence(lp, converged: free.iterations)
++            guard let crossover = run.crossover, crossover.status.stopReason == .cancelled, !crossover.status.isOptimal
++            else { continue }
++            stopped += 1
++            #expect(run.status == .optimal, "\(size): \(run.status), \(run.warnings)")
++            #expect(run.bound != nil && run.bound == run.objectiveValue, "\(size)")
++            let objective = try #require(run.objectiveValue, "\(size)")
++            #expect(abs(objective - optimum) <= 1e-6 * (1 + abs(optimum)), "\(size): objective \(objective), optimum \(optimum)")
++            #expect(run.warnings.contains { $0.hasSuffix("returning the interior solution") }, "\(size): \(run.warnings)")
++        }
++        print("anInteriorSolutionThatPassesTheCheckStaysOptimalBesideAStoppedCrossover: \(stopped) of 3 runs stopped the crossover")
++        #expect(stopped > 0)
++    }
++
++    /// The planted row of finding 3: min x1 subject to R: x0 + 1e5·x1 ≥ 0 and S: x0 = −5e-5, with
++    /// x0 in (−∞, 0] and x1 in [0, 1]; the optimum is x1 = 5e-10, objective 5e-10. The crossover is
++    /// handed a scaled copy whose factor of row R is 2^`rowExponent` and an interior point at the
++    /// optimum. Its crash makes x0 basic in S and leaves x1 at its bound 0, so R is missed by 5e-5:
++    /// in the copy that is 5e-5·2^-20 ≈ 4.8e-11, below what the engine repairs, as at
++    /// `neos-3135526-osun`'s row R1288 (one nonzero term at the vertex, missed by 5.4e-5).
++    static func plantedRowCrossover(rowExponent: Int) async throws -> (lp: CompiledLP, analysis: SimplexAnalysis) {
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(
++                rows: 2, cols: 2, [(row: 0, col: 0, value: 1), (row: 0, col: 1, value: 1e5), (row: 1, col: 0, value: 1)]),
++            c: [0, 1], xl: [-.infinity, 0], xu: [0, 1], rl: [0, -5e-5], ru: [.infinity, -5e-5],
++            names: LPNames(columns: ["x0", "x1"], rows: ["R", "S"]))
++        let strategy = InteriorPoint()
++        let pre = Presolve.run(lp, tolerances: strategy.tolerances, mode: .off)
++        let factor = Double(sign: .plus, exponent: rowExponent, significand: 1)
++        let scaled = Scaler.apply(Scaling(rows: [factor, 1], columns: [1, 1]), to: pre.reduced)
++        let ipm = IPMOutcome(
++            status: .converged, x: [-5e-5, 5e-10], y: [0, 0], objective: 5e-10, iterations: 10, mu: 0,
++            primalResidual: 0, dualResidual: 0, gap: 0, warnings: [])
++        var gate = WorkGate(deadline: Deadline.after(seconds: nil))
++        let analysis = try await strategy.runCrossover(
++            on: scaled, outcome: ipm, presolve: pre, original: lp, context: SolveContext(), sink: nil, gate: &gate)
++        return (lp, analysis)
++    }
++
++    /// Finding 3, red before the repair: a vertex the crossover returns as `.optimal` holds every row
++    /// and bound of the problem before scaling within the relative rule, tolerance × max(1, t)
++    /// (`Simplex.unscaledViolation`'s), or the status is not `.optimal`.
++    @Test func aCrossoverVertexHoldsOnTheProblemBeforeScaling() async throws {
++        let (lp, analysis) = try await Self.plantedRowCrossover(rowExponent: -20)
++        guard analysis.status == .optimal else { return }
++        let x = try #require(analysis.primal)
++        let tolerance = Tolerances.default.primalFeasibility
++        let activity = lp.compensatedRowActivity(at: x)
++        let terms = lp.rowTermMagnitudes(at: x)
++        for i in 0..<lp.m {
++            let excess = max(0, lp.rl[i] - activity[i], activity[i] - lp.ru[i])
++            #expect(excess <= tolerance * max(1, terms[i]), "row \(lp.names.row(i)): excess \(excess), terms \(terms[i]), x \(x)")
++        }
++        for j in 0..<lp.n {
++            let excess = max(0, lp.xl[j] - x[j], x[j] - lp.xu[j])
++            #expect(excess <= tolerance * max(1, abs(x[j])), "column \(lp.names.column(j)): excess \(excess)")
++        }
++        print("aCrossoverVertexHoldsOnTheProblemBeforeScaling: \(analysis.status) at \(x), \(analysis.iterations) iterations, warnings \(analysis.warnings)")
++    }
++
++    /// Finding 3, what a healthy vertex pays: with the factor of row R at 1 the engine repairs the
++    /// miss in its own run, the vertex holds, and no second run is made (no warning of §4.2).
++    @Test func aCrossoverVertexThatHoldsIsReturnedWithoutASecondRun() async throws {
++        let (lp, analysis) = try await Self.plantedRowCrossover(rowExponent: 0)
++        #expect(analysis.status == .optimal, "\(analysis.status)")
++        let x = try #require(analysis.primal)
++        #expect(lp.maxViolation(at: x).rows == 0, "\(x)")
++        #expect(!analysis.warnings.contains { $0.contains("solved again without scaling") }, "\(analysis.warnings)")
++    }
++}

@@ -1,0 +1,989 @@
+diff -ruN base/Tests/ZTronLPCoreTests/ViolationTests.swift new/Tests/ZTronLPCoreTests/ViolationTests.swift
+--- base/Tests/ZTronLPCoreTests/ViolationTests.swift	2026-12-08 16:06:14
++++ new/Tests/ZTronLPCoreTests/ViolationTests.swift	2026-12-09 03:01:13
+@@ -1,5 +1,6 @@
+ import Testing
+ import ZTronLPCore
++import ZTronLPTestSupport
+ 
+ // `Violation`, and the place every analysis has for one (specification v0.2 §4.3, step
+ // STB-04.1).
+@@ -242,5 +243,139 @@
+         #expect(floors.count == 1)
+         let allNaN = floors.allSatisfy { $0.isNaN }
+         #expect(allNaN, "\(floors)")
++    }
++}
++
++// MARK: - The closing review of group STB-04, finding 2 (2026-12-09)
++
++// The record's row measure was a plain sum: each product rounded, each addition rounded. Its own
++// rounding could exceed the row's rounding floor and `Violation.reportThreshold`, so that a row
++// that holds was reported missed, a row missed by 1e-3 was reported met, and the warning named
++// the wrong row (`verification/implementation/handoff/review-stb04-group/models/
++// measure_noise.py`). What should hold: the measure is right to the row's rounding floor. The
++// exact value the accumulation rests on is proved in `CompensatedRowActivity.lean`
++// (`row_value_is_exact`, `holding_row_measured_within_error`, `missed_row_measured_within_error`);
++// the rounding of the doubles is measured here against `ExactSum`, which does not round.
++
++extension ViolationTests {
++    /// The reviewer's model: 47 columns fixed at 1 and the row `wide`,
++    /// 1e12·x0 + 0.1·x1 + … + 0.1·x45 − 1e12·x46, between `lower` and `upper`. Its exact activity
++    /// at the point of ones is 4.5 + 2.5e-16 (each double 0.1 is above a tenth by 5.6e-18); its
++    /// terms sum to 2e12 + 4.5 in magnitude, so its rounding floor is 2⁻¹⁰. With `pair`, a second
++    /// row 1e12·x0 − 1e12·x46 ≥ `pair`, whose activity is exactly 0.
++    static func wide(lower: Double, upper: Double, pair: Double? = nil) -> CompiledLP {
++        let n = 47
++        var entries: [(row: Int, col: Int, value: Double)] = [(row: 0, col: 0, value: 1e12)]
++        for j in 1...45 { entries.append((row: 0, col: j, value: 0.1)) }
++        entries.append((row: 0, col: 46, value: -1e12))
++        var rl = [lower]
++        var ru = [upper]
++        var names = ["wide"]
++        if let pair {
++            entries += [(row: 1, col: 0, value: 1e12), (row: 1, col: 46, value: -1e12)]
++            rl.append(pair)
++            ru.append(.infinity)
++            names.append("pair")
++        }
++        let ones = [Double](repeating: 1, count: n)
++        return CompiledLP(
++            a: SparseCSC.fromTriplets(rows: rl.count, cols: n, entries), c: [Double](repeating: 0, count: n),
++            xl: ones, xu: ones, rl: rl, ru: ru, names: LPNames(columns: (0..<n).map { "x\($0)" }, rows: names))
++    }
++
++    /// The review's test, in its three parts, at the point of ones.
++    @Test func theRowMeasureIsRightToTheRowsRoundingFloor() {
++        let x = [Double](repeating: 1, count: 47)
++        // The row that holds: `wide` ≥ 4.5. The plain sum gave 4.4989013671875 and reported
++        // the row missed by 0.0010986328125, above both the floor and 1e-6.
++        let holds = Self.wide(lower: 4.5, upper: .infinity)
++        let floor = holds.roundingFloors(at: x)[0]
++        #expect(floor == 0x1p-10)
++        let measured = Violation(of: x, on: holds)
++        #expect(measured.rows <= floor, "a row that holds is reported missed by \(measured.rows); the floor is \(floor)")
++        #expect(measured.bounds == 0)
++
++        // The mirror row: `wide` ≤ 4.499, missed by 1.0000000000005838e-3 in exact arithmetic.
++        // The plain sum reported it met.
++        let mirror = Self.wide(lower: -.infinity, upper: 4.499)
++        var exact = ExactSum()
++        for _ in 1...45 { exact.add(0.1) }
++        exact.add(-4.499)
++        let missedBy = exact.estimate
++        #expect(abs(missedBy - 1.0000000000005838e-3) <= 1e-18)
++        let reported = Violation(of: x, on: mirror).rows
++        #expect(reported >= missedBy - floor, "a row missed by \(missedBy) is reported missed by \(reported)")
++        #expect(reported <= missedBy + floor, "a row missed by \(missedBy) is reported missed by \(reported)")
++
++        // The wrong row: `pair`, 1e12·x0 − 1e12·x46 ≥ 5e-4, is missed by exactly 5e-4 and
++        // `wide` holds. The largest row violation is `pair`'s; the plain sum's was `wide`'s.
++        let both = Self.wide(lower: 4.5, upper: .infinity, pair: 5e-4)
++        #expect(Violation(of: x, on: both).rows == 5e-4, "\(Violation(of: x, on: both))")
++    }
++
++    /// The measure against an exact oracle, in doubles. Rows with up to three pairs of terms of
++    /// about 1e12 that cancel, and up to 150 small terms between them, the order in which a
++    /// plain sum loses the most: the row's lower bound is set within four floors of its exact
++    /// activity, so that some rows hold and some are missed. The excess the measure reports is
++    /// the exact excess (`ExactSum`) to within half the row's rounding floor on every row; a
++    /// plain sum is off by more on rows of eight small terms or more.
++    ///
++    /// What this tests and the Lean file does not prove: the additions of the low part, and the
++    /// final sum of the two parts, round in doubles. The assumption is that they cost at most a
++    /// rounding of the activity and a term of second order, under a quarter of the floor.
++    @Test func theRowMeasureIsTheExactExcessToHalfTheFloor() {
++        var rng = SeededGenerator(seed: 0x5B04_0002)
++        var plainOff = 0
++        for trial in 0..<400 {
++            let pairs = rng.integer(in: 1...3)
++            let small = rng.integer(in: 0...150)
++            var a: [Double] = []
++            var x: [Double] = []
++            var big: [(Double, Double)] = []
++            for _ in 0..<pairs {
++                let coefficient = (rng.chance(0.5) ? 1 : -1) * rng.uniform(in: 1...9) * 1e11
++                let value = rng.uniform(in: 0.5...2)
++                big.append((coefficient, value))
++                a.append(coefficient)
++                x.append(value)
++            }
++            for _ in 0..<small {
++                a.append((rng.chance(0.5) ? 1 : -1) * rng.uniform(in: 0.01...1))
++                x.append(rng.uniform(in: 0.5...2))
++            }
++            for (coefficient, value) in big {
++                a.append(-coefficient)
++                x.append(value)
++            }
++            var exact = ExactSum()
++            for j in a.indices { exact.add(a[j], times: x[j]) }
++            let n = a.count
++            let probe = CompiledLP(
++                a: SparseCSC.fromTriplets(rows: 1, cols: n, a.indices.map { (row: 0, col: $0, value: a[$0]) }),
++                c: [Double](repeating: 0, count: n), xl: x, xu: x, rl: [-.infinity], ru: [.infinity])
++            let floor = probe.roundingFloors(at: x)[0]
++            let lower = exact.estimate + rng.uniform(in: -4...4) * floor
++            let lp = probe.withRowBounds(rl: [lower], ru: [.infinity])
++            var below = exact
++            below.add(-lower)
++            let excess = below.sign >= 0 ? 0 : -below.estimate
++            let measured = lp.maxViolation(at: x).rows
++            #expect(
++                abs(measured - excess) <= floor / 2,
++                "trial \(trial), \(small) small terms: measured \(measured), exact \(excess), floor \(floor)")
++            let plain = Swift.max(0, lower - lp.rowActivity(x)[0])
++            if abs(plain - excess) > floor / 2 { plainOff += 1 }
++        }
++        #expect(plainOff > 0, "the plain sum is within half the floor on every row: the oracle sees nothing")
++    }
++
++    /// The tolerance of §4.3's rounding floor is a named constant (closing review of group
++    /// STB-04, finding 6): `CompiledLP.roundingFloorUnits`, 4, the units in the last place of a
++    /// row's terms below which a violation is rounding.
++    @Test func theRoundingFloorIsTheNamedNumberOfUnits() {
++        #expect(CompiledLP.roundingFloorUnits == 4)
++        let lp = Self.wide(lower: 4.5, upper: .infinity, pair: 5e-4)
++        let x = [Double](repeating: 1, count: 47)
++        #expect(lp.roundingFloors(at: x) == lp.rowTermMagnitudes(at: x).map { CompiledLP.roundingFloorUnits * $0.ulp })
+     }
+ }
+diff -ruN base/Tests/ZTronLPInteriorPointTests/CrossoverRefinementTests.swift new/Tests/ZTronLPInteriorPointTests/CrossoverRefinementTests.swift
+--- base/Tests/ZTronLPInteriorPointTests/CrossoverRefinementTests.swift	2026-12-09 02:18:03
++++ new/Tests/ZTronLPInteriorPointTests/CrossoverRefinementTests.swift	2026-12-09 03:02:57
+@@ -166,3 +166,82 @@
+         #expect(above >= 1, "on no model of the family does the answer's violation stay above the floor")
+     }
+ }
++
++// MARK: - The closing review of group STB-04, finding 4 (2026-12-09)
++
++/// The crossover of `InteriorPoint()` on `lp`, by the steps of `Crossed.crossover(of:)`'s
++/// engine, with `configure` applied to the engine before it runs and `after` after it: the
++/// record made from the run's outcome, and the engine's own iterates (the scaled space) as
++/// `after` leaves them. `nil` when presolve leaves nothing to iterate on.
++private func crossoverEngine(
++    of lp: CompiledLP, configure: (inout SimplexEngine) -> Void, after: (inout SimplexEngine) -> Void
++) async throws -> (analysis: SimplexAnalysis, iterates: [Double])? {
++    let strategy = InteriorPoint()
++    let original = lp.relaxed()
++    guard let pre = Presolve.run(original, tolerances: strategy.tolerances, mode: .full, stop: { false }),
++          case .reduced = pre.outcome,
++          let scaled = Scaler.scale(pre.reduced, mode: strategy.scaling, stop: { false })
++    else { return nil }
++    var gate = WorkGate(deadline: .none)
++    let interior = try await strategy.runInteriorPoint(on: scaled, context: SolveContext(), sink: nil, gate: &gate)
++    let reduced = pre.reduced
++    var face: [BoundChange] = []
++    for column in interior.restingAtLower {
++        let j = Int(column)
++        let bound = j < reduced.n ? reduced.xl[j] : reduced.rl[j - reduced.n]
++        if bound.isFinite { face.append(BoundChange(column: column, lower: bound, upper: bound)) }
++    }
++    for column in interior.restingAtUpper {
++        let j = Int(column)
++        let bound = j < reduced.n ? reduced.xu[j] : reduced.ru[j - reduced.n]
++        if bound.isFinite { face.append(BoundChange(column: column, lower: bound, upper: bound)) }
++    }
++    var engine = strategy.crossoverSimplex.engine(on: scaled, given: reduced, context: SolveContext(), sink: nil)
++    configure(&engine)
++    let outcome = try await engine.run(
++        method: .primal, warmStart: .primalPoint(interior.x), cutoff: nil, iterationLimit: nil, gate: &gate,
++        face: face, faceDuals: interior.y)
++    after(&engine)
++    return (Simplex.postsolved(outcome, presolve: pre, original: original, seconds: 0, warnings: []), engine.x)
++}
++
++extension CrossoverRefinementTests {
++    /// The closing review of group STB-04, finding 4: the residual loop, alone, on the crossover
++    /// path. The crossover's engine run with the loop left out (`faults.skipResidualRefinement`,
++    /// the rest of the pass kept) and then the loop by hand ends on the iterates of the run with
++    /// the loop, bit for bit; on some models of the family the loop moved them; and the answer
++    /// of the public solve is the record of the run with the loop, not of the one without it.
++    /// Both sides of `theCrossoverEndsInTheEnginesRefinementPass` run the same engine code, so a
++    /// mutant of the engine's call sites is the same on both; this test compares the engine with
++    /// itself less the loop (`records/mutants.tsv`).
++    @Test func aCrossoverThatKeepsItsBasisEndsOnTheRefinedVertex() async throws {
++        var runs = 0
++        var moved = 0
++        try await onTheHilbertFamily { name, lp in
++            let leaveOut: (inout SimplexEngine) -> Void = { $0.faults.skipResidualRefinement = true }
++            let nothing: (inout SimplexEngine) -> Void = { _ in }
++            guard let with = try await crossoverEngine(of: lp, configure: nothing, after: nothing),
++                  let without = try await crossoverEngine(of: lp, configure: leaveOut, after: nothing),
++                  let byHand = try await crossoverEngine(
++                      of: lp, configure: leaveOut,
++                      after: { engine in
++                          engine.faults.skipResidualRefinement = false
++                          engine.refineResidual()
++                      })
++            else {
++                Issue.record("\(name): presolve left nothing to iterate on")
++                return
++            }
++            runs += 1
++            #expect(bits(with.iterates) == bits(byHand.iterates), "\(name): the run does not end on the loop")
++            let solved = try await InteriorPoint().solve(lp)
++            #expect(bits(solved.primal) == bits(with.analysis.primal), "\(name): the solve's answer is another point")
++            if bits(without.iterates) != bits(with.iterates) {
++                moved += 1
++                #expect(bits(solved.primal) != bits(without.analysis.primal), "\(name): the answer is the one without the loop")
++            }
++        }
++        #expect(runs == 20)
++        #expect(moved > 0, "the loop moved no crossover's vertex of the family")
++    }
++}
+diff -ruN base/Tests/ZTronLPInteriorPointTests/NonConvergenceTests.swift new/Tests/ZTronLPInteriorPointTests/NonConvergenceTests.swift
+--- base/Tests/ZTronLPInteriorPointTests/NonConvergenceTests.swift	2026-11-26 09:42:57
++++ new/Tests/ZTronLPInteriorPointTests/NonConvergenceTests.swift	2026-12-09 03:34:36
+@@ -23,12 +23,25 @@
+ private func notConverging() -> [(order: Int, costScale: Double)] { [(6, 1e8), (6, 1e6), (7, 1e6)] }
+ 
+ @Suite struct NonConvergenceTests {
+-    /// The oracle: x = 1 satisfies every row exactly.
++    /// The oracle: x = 1 meets every row to the row's rounding floor. Not exactly: the
++    /// generator's b is the plain column-order sum of the row's stored coefficients, so x = 1
++    /// met it exactly only as long as the measure summed the rows the same way. Summed exactly,
++    /// as the record's measure does since the fix cycle of the closing review of group STB-04
++    /// (A3), x = 1 misses a row by up to 3.1e-16 (4.4e-16 once the activity is rounded) at a
++    /// floor of 1.8e-15, at orders 6 and 7 (computed with exact rational arithmetic).
+     @Test func theModelsAreFeasible() {
+         for (order, scale) in notConverging() {
+             let lp = hilbertFree(order: order, costScale: scale).lp
+-            let violation = lp.maxViolation(at: [Double](repeating: 1, count: order))
+-            #expect(violation.bounds == 0 && violation.rows == 0)
++            let x = [Double](repeating: 1, count: order)
++            let violation = lp.maxViolation(at: x)
++            let floors = lp.roundingFloors(at: x)
++            #expect(violation.bounds == 0 && violation.rows <= (floors.max() ?? 0))
++            let activity = lp.compensatedRowActivity(at: x)
++            for i in 0..<lp.m {
++                #expect(
++                    abs(activity[i] - lp.rl[i]) <= floors[i] && lp.rl[i] == lp.ru[i],
++                    "order \(order), row \(i): \(activity[i]) against \(lp.rl[i]), the floor is \(floors[i])")
++            }
+         }
+     }
+ 
+diff -ruN base/Tests/ZTronLPSimplexTests/RefinementBasisSwapTests.swift new/Tests/ZTronLPSimplexTests/RefinementBasisSwapTests.swift
+--- base/Tests/ZTronLPSimplexTests/RefinementBasisSwapTests.swift	2026-11-26 09:28:06
++++ new/Tests/ZTronLPSimplexTests/RefinementBasisSwapTests.swift	2026-12-09 03:32:04
+@@ -145,7 +145,10 @@
+         let reference = try await runStaged(lp, StagedBasis()) { $0.faults.skipRefinement = true }
+         let refined = try await runStaged(lp, StagedBasis())
+         #expect(refined.outcome.status == .optimal)
+-        #expect(refined.calls == reference.calls + 1, "one refactorization, at the start of the pass")
++        // Two: the double never reports a fresh factorization, so after the one at the start of
++        // the pass the residual loop factors the same basis once more before it solves (the fix
++        // cycle of the closing review of group STB-04, A2).
++        #expect(refined.calls == reference.calls + 2, "one refactorization at the start of the pass, one before the loop")
+         #expect(refined.outcome.basis == reference.outcome.basis)
+         for j in 0..<2 { #expect(abs(refined.outcome.x[j] - reference.outcome.x[j]) <= 1e-12) }
+         #expect(refined.outcome.warnings.isEmpty, "\(refined.outcome.warnings)")
+diff -ruN base/Tests/ZTronLPSimplexTests/RefinementTests.swift new/Tests/ZTronLPSimplexTests/RefinementTests.swift
+--- base/Tests/ZTronLPSimplexTests/RefinementTests.swift	2026-12-09 02:13:46
++++ new/Tests/ZTronLPSimplexTests/RefinementTests.swift	2026-12-09 03:33:49
+@@ -467,13 +467,30 @@
+     largest(lp.relaxed().roundingFloors(at: x))
+ }
+ 
++/// The largest row violation of the problem as given at `x`, the rows summed plainly
++/// (`rowActivity`): the record's row measure before the fix cycle of the closing review of
++/// group STB-04 (A3) made it compensated. A NaN counts as infinity, as in `maxViolation`.
++private func plainRowViolation(of lp: CompiledLP, at x: [Double]) -> Double {
++    let given = lp.relaxed()
++    let activity = given.rowActivity(x)
++    var worst = 0.0
++    for i in 0..<given.m {
++        worst = max(worst, given.rl[i] - activity[i], activity[i] - given.ru[i])
++        if activity[i].isNaN || given.rl[i].isNaN || given.ru[i].isNaN { worst = .infinity }
++    }
++    return worst
++}
++
+ @Suite struct ResidualRefinementTests {
+     /// The row's test. On the Hilbert family the row violation the record reports is at most
+     /// 1e-6 or the largest rounding floor, and it is not above the value of the run without
+     /// the pass. "Not above" is read to the floor: the violation is under the largest rounding
+-    /// floor, or it is not above the unrefined one. Under the floor a difference between the
+-    /// two is rounding: of another vertex where the pass pivoted, of values the loop moved by
+-    /// units in the last place where it did not (the first demonstration below has the runs).
++    /// floor, or it is not above the unrefined one. The reading was taken when the record's
++    /// rows were summed plainly, and the plain sum's rounding put the refined violation above
++    /// the unrefined one in some runs, under the floor (the first demonstration below). Since
++    /// the record's measure is compensated (the fix cycle of the closing review of group
++    /// STB-04, A3), the row's words hold on the family without the floor
++    /// (`onTheFamilyTheRefinedViolationIsNotAboveTheUnrefinedOne`).
+     ///
+     /// This test does not see the loop: it passes on the code as it was before the step.
+     @Test func theResidualIsRefinedToTheFloor() async throws {
+@@ -498,25 +515,67 @@
+         #expect(runs == 40)
+     }
+ 
+-    /// Why "not above" is read to the floor. Compared as plain numbers, the violation with the
+-    /// pass is above the one without it in some runs of the family, and in every one of them
+-    /// it is under the largest rounding floor.
+-    @Test func demonstration_underTheFloorTheRefinedViolationIsSometimesAboveTheUnrefinedOne() async throws {
+-        var plain: [String: Double] = [:]
++    /// What changed when the record's measure became compensated (the fix cycle of the closing
++    /// review of group STB-04, A3), and why "not above" was read to the floor. Measured with
++    /// the rows summed plainly (`rowActivity`, the record's measure before), the violation with
++    /// the pass is above the one without it in some runs of the family (8 of 40, measured on 2026-12-09), each
++    /// time under the largest rounding floor; measured with `maxViolation`, as the record now
++    /// is, it is above in none.
++    @Test func demonstration_onlyThePlainSumPutsTheRefinedViolationAboveTheUnrefinedOne() async throws {
++        var unrefinedPoint: [String: [Double]] = [:]
++        var unrefinedRecord: [String: Double] = [:]
+         try await onHilbertRuns(configure: unrefined) { name, _, _, analysis in
+-            plain[name] = analysis.violation?.rows
++            unrefinedPoint[name] = analysis.primal
++            unrefinedRecord[name] = analysis.violation?.rows
+         }
+-        var above = 0
++        var runs = 0
++        var abovePlainly = 0
++        var aboveMeasured = 0
+         try await onHilbertRuns(configure: refined) { name, lp, _, analysis in
+-            guard let violation = analysis.violation, let x = analysis.primal, let before = plain[name] else { return }
+-            guard violation.rows > before else { return }
+-            above += 1
+-            let floor = largestFloor(of: lp, at: x)
+-            #expect(violation.rows <= floor, "\(name): \(violation.rows) with the pass, \(before) without it, the floor is \(floor)")
++            guard let x = analysis.primal, let x0 = unrefinedPoint[name], let violation = analysis.violation,
++                  let before = unrefinedRecord[name]
++            else {
++                Issue.record("\(name): a run without a point or without a violation")
++                return
++            }
++            runs += 1
++            let after = plainRowViolation(of: lp, at: x)
++            let plainBefore = plainRowViolation(of: lp, at: x0)
++            if after > plainBefore {
++                abovePlainly += 1
++                let floor = largestFloor(of: lp, at: x)
++                #expect(after <= floor, "\(name): \(after) with the pass, \(plainBefore) without it, the floor is \(floor)")
++            }
++            if violation.rows > before { aboveMeasured += 1 }
+         }
+-        #expect(above > 0, "in no run of the family is the refined violation above the unrefined one")
++        #expect(runs == 40)
++        #expect(abovePlainly > 0, "summed plainly, in no run of the family is the refined violation above the unrefined one")
++        #expect(aboveMeasured == 0, "measured with maxViolation, the refined violation is above the unrefined one in \(aboveMeasured) runs")
+     }
+ 
++    /// The row's words read exactly, without the floor: on the Hilbert family the row violation
++    /// the record reports with the pass is never above the value of the run under
++    /// `skipRefinement` (40 runs). True since the record's measure is compensated (the fix
++    /// cycle of the closing review of group STB-04, A3); a confirmation of that family, not a
++    /// bound: on orders 6 to 14 it fails once
++    /// (`ResidualRefinementFindingTests.aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun`).
++    @Test func onTheFamilyTheRefinedViolationIsNotAboveTheUnrefinedOne() async throws {
++        var unrefinedRecord: [String: Double] = [:]
++        try await onHilbertRuns(configure: unrefined) { name, _, _, analysis in
++            unrefinedRecord[name] = analysis.violation?.rows
++        }
++        var runs = 0
++        try await onHilbertRuns(configure: refined) { name, _, _, analysis in
++            guard let violation = analysis.violation, let before = unrefinedRecord[name] else {
++                Issue.record("\(name): a run without a violation")
++                return
++            }
++            runs += 1
++            #expect(violation.rows <= before, "\(name): \(violation.rows) with the pass, \(before) without it")
++        }
++        #expect(runs == 40)
++    }
++
+     /// What the correction does not reach. In some runs of the family the reported violation
+     /// stays above the largest rounding floor after the pass. In each of them every row of the
+     /// engine's residual is under its floor, and a basic value lies outside one of its bounds
+@@ -790,7 +849,11 @@
+     }
+ }
+ 
+-extension ResidualRefinementFindingTests {
++// Findings 1, 4 and 6 of the review of STB-04.7, written as failing tests in
++// `ResidualRefinementFindingTests` and repaired by the fix cycle of the closing review of group
++// STB-04 (2026-12-09; its finding 1 and its list of what stays open): green, moved here
++// unchanged.
++extension ResidualRefinementTests {
+     /// The review's finding 1. `refine` judges the vertex, then the loop moves its basic values,
+     /// and nothing compares them with their bounds again. Two equations whose matrix has a
+     /// condition number of 2.7e10, started on the basis of both columns, which is optimal as
+@@ -877,5 +940,305 @@
+             let notFinite = after.indices.filter { !after[$0].isFinite }
+             #expect(notFinite.isEmpty, "after the loop the values of columns \(notFinite) are not finite")
+         }
++    }
++}
++
++// MARK: - The fix cycle of the closing review of group STB-04 (2026-12-09)
++
++/// The largest excess of a basic value over its working bounds, and whether every basic value
++/// is finite: what the put-back of `refineResidual` compares, written here without its code.
++private func basicExcess(of engine: borrowing SimplexEngine) -> (finite: Bool, largest: Double) {
++    var finite = true
++    var largest = 0.0
++    for k in 0..<engine.m {
++        let j = Int(engine.head[k])
++        let value = engine.x[j]
++        guard value.isFinite else {
++            finite = false
++            continue
++        }
++        largest = max(largest, engine.lower[j] - value, value - engine.upper[j])
++    }
++    return (finite, largest)
++}
++
++/// The calls of the loop written out as `theCorrectionIsRepeatedWhileTheResidualFallsByFour`
++/// writes them: a first call, a second, and a third when the second returned at most a quarter
++/// of the first. No put-back.
++private func loopWithoutPutBack(_ engine: inout SimplexEngine) {
++    let first = engine.residualCorrection()
++    guard first.isFinite else { return }
++    let second = engine.residualCorrection()
++    if second.isFinite, second <= first / 4 { _ = engine.residualCorrection() }
++}
++
++/// The number written after `phrase` in `text`, read up to the next space.
++private func number(after phrase: String, in text: String) -> Double? {
++    guard let range = text.range(of: phrase) else { return nil }
++    return Double(String(text[range.upperBound...].prefix { !$0.isWhitespace }))
++}
++
++/// A run whose residual loop is left out, the rest of the pass kept.
++private func withoutTheLoop(_ engine: inout SimplexEngine) { engine.faults.skipResidualRefinement = true }
++
++/// The two equations of `afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds` (condition
++/// number 2.7e10), started on the basis of both columns, run on an engine without presolve and
++/// scaling: the engine as the run left it goes to `body`.
++private func onTheTwoEquations(
++    _ method: Simplex.Method, costs: [Double] = [1, 1], xl: [Double], xu: [Double], pass: Bool,
++    _ body: (inout SimplexEngine, SimplexOutcome) throws -> Void
++) async throws {
++    let rows = [[1.3113825612459489, 0.7653535352582266], [1.3162673499331454, 0.7682044123410995]]
++    let b = [4.153472193008351, 4.16894352454849]
++    let lp = denseLP(c: costs, rows: rows, rl: b, ru: b, xl: xl, xu: xu)
++    var engine = plainEngine(lp, method)
++    engine.faults.skipRefinement = !pass
++    var gate = WorkGate(deadline: .none)
++    let outcome = try await engine.run(
++        method: method, warmStart: .basis(Basis(status: [.basic, .basic, .fixed, .fixed], basic: [0, 1])),
++        cutoff: nil, iterationLimit: nil, gate: &gate)
++    try body(&engine, outcome)
++}
++
++/// The second column's value as the run without the pass computes it on the bounds [0, 10],
++/// and the side the residual loop moves it to there (−1 or 1).
++private func computedValueAndSide(_ method: Simplex.Method, costs: [Double] = [1, 1]) async throws -> (value: Double, side: Double) {
++    var computed = 0.0
++    var corrected = 0.0
++    try await onTheTwoEquations(method, costs: costs, xl: [0, 0], xu: [10, 10], pass: false) { engine, _ in
++        computed = engine.x[1]
++    }
++    try await onTheTwoEquations(method, costs: costs, xl: [0, 0], xu: [10, 10], pass: true) { engine, _ in
++        corrected = engine.x[1]
++    }
++    return (computed, corrected < computed ? -1 : 1)
++}
++
++extension ResidualRefinementTests {
++    /// Closing review of group STB-04, finding 1: the put-back refuses no healthy correction.
++    /// On the vertices of the Hilbert family, as the runs without the pass leave them and moved
++    /// off the vertex (80 runs), the loop's calls written out leave every basic value finite
++    /// and within max(tolerance, the start's largest excess) of its bounds, the put-back's test
++    /// (`ResidualRefinementGuard.lean`, `guarded_keeps_an_acceptable_correction`), and the loop
++    /// leaves exactly those values: the correction is kept in every run, and it moved them.
++    @Test func onTheHilbertFamilyEveryCorrectionIsKept() async throws {
++        var runs = 0
++        var moved = 0
++        for disturbed in [false, true] {
++            try await onHilbertRuns(configure: unrefined) { name, _, engine, _ in
++                if disturbed { disturbBasicValues(of: &engine) }
++                runs += 1
++                let start = engine.x
++                let before = basicExcess(of: engine)
++                loopWithoutPutBack(&engine)
++                let corrected = engine.x
++                let after = basicExcess(of: engine)
++                #expect(
++                    after.finite && after.largest <= max(engine.tol.primalFeasibility, before.largest),
++                    "\(name), disturbed: \(disturbed): \(before) → \(after)")
++                engine.x = start
++                engine.refineResidual()
++                #expect(engine.x == corrected, "\(name), disturbed: \(disturbed): the correction was not kept")
++                if corrected != start { moved += 1 }
++            }
++        }
++        #expect(runs == 80)
++        #expect(moved == runs, "the loop moved the values in \(moved) of \(runs) runs")
++    }
++
++    /// Closing review of group STB-04, finding 1: where the corrected point is not acceptable the
++    /// values the loop started from are put back, bit for bit. The two equations, with the second
++    /// column's bound on the value the run without the pass computes: the loop's calls written
++    /// out leave that column outside its bound by more than the tolerance; `refineResidual`
++    /// leaves every value as it found it (`guarded_puts_back_the_start`).
++    @Test(arguments: bothMethods)
++    func aCorrectionThatLeavesABoundIsPutBackBitForBit(_ method: Simplex.Method) async throws {
++        let (value, side) = try await computedValueAndSide(method)
++        let xl = [0.0, side < 0 ? value : 0]
++        let xu = [10.0, side < 0 ? 10 : value]
++        try await onTheTwoEquations(method, xl: xl, xu: xu, pass: false) { engine, outcome in
++            #expect(outcome.status == .optimal, "\(outcome.status)")
++            #expect(engine.head == [0, 1], "\(engine.head)")
++            let start = engine.x
++            #expect(basicExcess(of: engine).largest <= 0, "the start is inside its bounds")
++            loopWithoutPutBack(&engine)
++            let left = basicExcess(of: engine)
++            #expect(left.largest > engine.tol.primalFeasibility, "without the put-back the column is \(left.largest) outside")
++            engine.x = start
++            engine.refineResidual()
++            #expect(engine.x.map(\.bitPattern) == start.map(\.bitPattern), "\(start) → \(engine.x)")
++        }
++    }
++
++    /// Closing review of group STB-04, finding 1 (finding 6 of the review of STB-04.7): a
++    /// correction that is not finite is put back, bit for bit. The model of
++    /// `aFiniteResidualLeavesEveryValueFinite`: the logical of a row at 1e305; the loop's calls
++    /// written out leave values that are not finite; `refineResidual` leaves every value as it
++    /// found it.
++    @Test func aCorrectionThatIsNotFiniteIsPutBackBitForBit() async throws {
++        let lp = InstanceGenerator.hilbert(order: 8, form: .equality).lp
++        try await withVertex(lp, .dual, configure: unrefined) { engine, _ in
++            guard let row = (0..<engine.m).first(where: { engine.pos[engine.n + $0] < 0 }) else {
++                Issue.record("every logical is basic")
++                return
++            }
++            engine.x[engine.n + row] = 1e305
++            let start = engine.x
++            loopWithoutPutBack(&engine)
++            #expect(!basicExcess(of: engine).finite, "without the put-back every value is finite")
++            engine.x = start
++            engine.refineResidual()
++            #expect(engine.x.map(\.bitPattern) == start.map(\.bitPattern))
++        }
++    }
++
++    /// Closing review of group STB-04, finding 3: the number in `refine`'s warning "a violation
++    /// of … remains" is the answer's. The two equations with costs (0, 0), so that the tightened
++    /// dual tolerance is 1e-10, and the second column's bound 5e-9 inside the value the run
++    /// without the pass computes, on the side the loop moves it to: the vertex is feasible at
++    /// 1e-7 and misses by 5e-9 at the tightened tolerance; the pass has nothing to pivot on
++    /// (both logicals are fixed) and gives up. What should hold: the violation the warning names
++    /// is at least the largest excess of a basic value of the answer as the run returns it.
++    @Test(arguments: bothMethods)
++    func theViolationTheWarningNamesIsTheAnswers(_ method: Simplex.Method) async throws {
++        let (value, side) = try await computedValueAndSide(method, costs: [0, 0])
++        let xl = [0.0, side < 0 ? value + 5e-9 : 0]
++        let xu = [10.0, side < 0 ? 10 : value - 5e-9]
++        try await onTheTwoEquations(method, costs: [0, 0], xl: xl, xu: xu, pass: true) { engine, outcome in
++            #expect(outcome.status == .optimal, "\(outcome.status)")
++            let named = outcome.warnings.compactMap { number(after: "a violation of ", in: $0) }
++            #expect(named.count == 1, "\(outcome.warnings)")
++            let excess = basicExcess(of: engine)
++            #expect(excess.finite)
++            for violation in named {
++                #expect(
++                    violation >= excess.largest,
++                    "the warning names \(violation); a basic value of the answer is \(excess.largest) outside its bound")
++            }
++        }
++    }
++
++    /// Closing review of group STB-04, finding 3, on the Hilbert family: where the pass gives up
++    /// and `refine` warns that a violation remains, the violation it names is at least the
++    /// largest excess of a basic value of the answer as the run returns it.
++    @Test func onTheFamilyTheViolationTheWarningNamesIsTheAnswers() async throws {
++        var warned = 0
++        try await onHilbertRuns(configure: abandoned) { name, _, engine, analysis in
++            for text in analysis.warnings {
++                guard let violation = number(after: "a violation of ", in: text) else { continue }
++                warned += 1
++                let excess = basicExcess(of: engine)
++                #expect(
++                    violation >= excess.largest,
++                    "\(name): the warning names \(violation); a basic value of the answer is \(excess.largest) outside its bound")
++            }
++        }
++        #expect(warned > 0, "no run of the family warns that a violation remains")
++    }
++
++    /// Closing review of group STB-04, finding 3 (mutant (c) of the review of STB-04.7, finding
++    /// 5): the number in `refine`'s warning of how far an accepted pass "moved the solution by
++    /// up to" is the answer's. On the Hilbert family, where the run without the pass ends on a
++    /// fresh factorization (so that the pass starts from its vertex) and the run with it carries
++    /// the warning, the number is at least the largest relative move of a structural value from
++    /// that vertex to the answer as the run returns it.
++    @Test func theMoveTheWarningNamesIsTheAnswers() async throws {
++        var start: [String: [Double]] = [:]
++        try await onHilbertRuns(configure: unrefined) { name, _, engine, _ in
++            if engine.hasFactor, engine.factor.updatesSinceRefactor == 0 { start[name] = Array(engine.x[0..<engine.n]) }
++        }
++        var warned = 0
++        try await onHilbertRuns(configure: refined) { name, _, engine, analysis in
++            guard let x0 = start[name] else { return }
++            for text in analysis.warnings {
++                guard let named = number(after: "moved the solution by up to ", in: text) else { continue }
++                warned += 1
++                var moved = 0.0
++                for j in 0..<engine.n { moved = max(moved, abs(engine.x[j] - x0[j]) / (1 + abs(x0[j]))) }
++                #expect(named >= moved, "\(name): the warning names \(named); the answer moved by \(moved)")
++            }
++        }
++        #expect(warned > 0, "no run of the family warns that the pass moved the solution")
++    }
++
++    /// Closing review of group STB-04, finding 4: `refine` ends on the loop at its exit "rounding
++    /// at the level of the tolerances". The Hilbert matrix of order 6 as equations over free
++    /// columns, with its point and its row duals at a million, `size·(1, …, 1)`: the rounding a
++    /// vertex is computed with is above both feasibility tolerances, which leaves the pass
++    /// nothing to refine. The run with the loop ends on the values the run without it
++    /// (`faults.skipResidualRefinement`) leaves after the loop, bit for bit, and the loop moved
++    /// them. Kills the mutant that removes the call at that exit (`records/mutants.tsv`).
++    @Test(arguments: bothMethods)
++    func whereRoundingLeavesNothingToRefineTheAnswerEndsOnTheLoop(_ method: Simplex.Method) async throws {
++        let size = 1e6
++        let order = 6
++        let h = (0..<order).map { i in (0..<order).map { j in 1 / Double(i + j + 1) } }
++        let b = h.map { row in row.reduce(0) { $0 + $1 * size } }
++        let c = (0..<order).map { j in (0..<order).reduce(0.0) { $0 + h[$1][j] * size } }
++        let free = [Double](repeating: inf, count: order)
++        let lp = denseLP(c: c, rows: h, rl: b, ru: b, xl: free.map { -$0 }, xu: free)
++
++        var gate = WorkGate(deadline: .none)
++        var hooked = plainEngine(lp, method)
++        withoutTheLoop(&hooked)
++        let first = try await hooked.run(method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++        #expect(first.status == .optimal, "\(first.status)")
++        // The exit: `refine`'s own test, on the vertex it left.
++        let scales = hooked.refinementScales()
++        let roundoff = SimplexEngine.refinementNoiseFactor * Double.ulpOfOne
++        let strict = Tolerances.refined(
++            from: hooked.tol, primal: max(SimplexEngine.refinedTolerance, roundoff * scales.primal),
++            dual: max(SimplexEngine.refinedTolerance, roundoff * scales.dual), pivot: SimplexEngine.refinedTolerance)
++        #expect(
++            strict.primalFeasibility >= hooked.tol.primalFeasibility && strict.dualFeasibility >= hooked.tol.dualFeasibility,
++            "the run does not leave `refine` where rounding leaves nothing to refine: \(scales)")
++        let unlooped = hooked.x
++        hooked.faults.skipResidualRefinement = false
++        hooked.refineResidual()
++        let byHand = hooked.x
++
++        var plain = plainEngine(lp, method)
++        let second = try await plain.run(method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++        #expect(second.status == .optimal, "\(second.status)")
++        #expect(plain.head == hooked.head && plain.iterations == hooked.iterations)
++        #expect(plain.x == byHand, "the answer is not the values after the loop")
++        #expect(byHand != unlooped, "the loop moved nothing, so this model cannot see it")
++    }
++
++    /// Closing review of group STB-04, finding 4: `refine` ends on the loop where the pass is
++    /// accepted. On the Hilbert family, in the runs whose pass pivots to another basis (a pass
++    /// that gives up returns to the basis it started from), the run with the loop ends on the
++    /// values the run without it leaves after the loop, bit for bit, and in some of them the
++    /// loop moved them. Kills the mutant that keeps the end call only where the pass gave up
++    /// (`records/mutants.tsv`).
++    @Test func anAcceptedPassEndsOnTheLoop() async throws {
++        var heads: [String: [Int32]] = [:]
++        try await onHilbertRuns(configure: unrefined) { name, _, engine, _ in heads[name] = engine.head }
++        var unlooped: [String: [Double]] = [:]
++        var byHand: [String: [Double]] = [:]
++        try await onHilbertRuns(configure: withoutTheLoop) { name, _, engine, _ in
++            unlooped[name] = engine.x
++            engine.faults.skipResidualRefinement = false
++            engine.refineResidual()
++            byHand[name] = engine.x
++        }
++        var accepted = 0
++        var moved = 0
++        try await onHilbertRuns(configure: refined) { name, _, engine, analysis in
++            guard let head = heads[name], engine.head != head else { return }
++            accepted += 1
++            #expect(analysis.status == .optimal, "\(name): \(analysis.status)")
++            #expect(engine.x == byHand[name], "\(name): the answer is not the values after the loop")
++            if byHand[name] != unlooped[name] { moved += 1 }
++        }
++        #expect(accepted > 0, "no pass of the family is accepted on another basis")
++        #expect(moved > 0, "the loop moved nothing after an accepted pass")
++    }
++
++    /// Closing review of group STB-04, finding 6: the fall the loop asks of the residual from
++    /// one call to the next is a named constant, `SimplexEngine.residualRefinementFall`, the
++    /// factor 4 of §4.3.
++    @Test func theFallTheLoopAsksForIsTheNamedFactor() {
++        #expect(SimplexEngine.residualRefinementFall == 4)
+     }
+ }
+diff -ruN base/Tests/ZTronLPSimplexTests/RoundingFloorWarningFindingTests.swift new/Tests/ZTronLPSimplexTests/RoundingFloorWarningFindingTests.swift
+--- base/Tests/ZTronLPSimplexTests/RoundingFloorWarningFindingTests.swift	2026-12-08 16:05:43
++++ new/Tests/ZTronLPSimplexTests/RoundingFloorWarningFindingTests.swift	1970-01-01 01:00:00
+@@ -1,61 +0,0 @@
+-import Testing
+-import ZTronLPCore
+-@testable import ZTronLPSimplex
+-
+-// Findings of the review of STB-04.4 (`verification/implementation/handoff/review-stb04-4/
+-// report.md`, findings 1 and 8), kept failing on purpose until the owner decides the repair.
+-// Each test is named by what should hold and fails on the code as it is; its other
+-// expectations show the situation and pass. The red run is
+-// `verification/implementation/handoff/redgreen-stb04/stb04.4-review-findings-red.txt`.
+-
+-@Suite struct RoundingFloorWarningFindingTests {
+-    /// Finding 1. x is fixed at 1 and the row 10·x ≥ 10.00000105 is missed by 1.05e-6
+-    /// (1.0499999998359044e-6 in doubles). Presolve substitutes x, finds the row empty and
+-    /// accepts it within its own tolerance, 1e-7 · (1 + 10) = 1.1e-6, so it solves the model
+-    /// completely, and the answer is "optimal" with a row violation above
+-    /// `Violation.reportThreshold`. The rounding-floor warning's rule allows the row
+-    /// 1e-7 · max(1, 10) = 1e-6 only: the point is outside it, and the answer carries no warning
+-    /// at all. What should hold: such an answer carries a warning (that one or another).
+-    @Test(arguments: bothMethods)
+-    func anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_ method: Simplex.Method) async throws {
+-        let lp = denseLP(c: [1], rows: [[10]], rl: [10.00000105], ru: [inf], xl: [1], xu: [1])
+-        #expect(Presolve.run(lp).outcome == .solved)
+-        let analysis = try await Simplex(method).solve(lp)
+-        #expect(analysis.status == .optimal, "\(analysis.status)")
+-        #expect(analysis.primal == [1])
+-        let rows = analysis.violation?.rows ?? 0
+-        #expect(rows > Violation.reportThreshold, "\(String(describing: analysis.violation))")
+-        #expect(!analysis.warnings.isEmpty, "an optimum that misses a row by \(rows) carries no warning")
+-    }
+-
+-    /// Finding 8. x is in no row, in [0, +∞); y and z are fixed at 1 and miss `balance`,
+-    /// 1e12·y − 1e12·z ≥ 1e-3, by 1e-3. At the point (+∞, 1, 1) the violation the record would
+-    /// carry is finite, (0, 1e-3), and the warning's column test reads
+-    /// max(0 − ∞, ∞ − ∞) = max(−∞, NaN) = −∞ for x, inside any allowance, so a warning comes
+-    /// back. The engine's rule, `Simplex.unscaledViolation`, whose measure the function's
+-    /// documentation says it takes, counts a value that is not finite as violating everything.
+-    /// What should hold: no warning for such a point, as for −∞ at an infinite lower bound.
+-    @Test func aPointWithACoordinateOfPlusInfinityEarnsNoWarning() {
+-        let lp = CompiledLP(
+-            a: SparseCSC.fromTriplets(
+-                rows: 1, cols: 3, [(row: 0, col: 1, value: 1e12), (row: 0, col: 2, value: -1e12)]),
+-            c: [0, 0, 0], xl: [0, 1, 1], xu: [.infinity, 1, 1], rl: [1e-3], ru: [.infinity],
+-            names: LPNames(columns: ["x", "y", "z"], rows: ["balance"]))
+-        let point = [Double.infinity, 1, 1]
+-        let violation = Simplex.absoluteViolation(of: point, on: lp)
+-        #expect(violation == Violation(bounds: 0, rows: 1e-3))
+-
+-        // The engine's rule refuses the point.
+-        let outcome = SimplexOutcome(
+-            status: .optimal, finalMethod: .dual, objective: 0, dualBound: nil, primalFeasible: true,
+-            dualFeasible: true, x: point, y: [0], d: [0, 0, 0, 0],
+-            basis: Basis(status: [.atUpper, .fixed, .fixed, .basic], basic: [3]), primalRay: nil, dualRay: nil,
+-            iterations: 0, phase1Iterations: 0, refactorizations: 0, degeneracy: 0, warnings: [])
+-        #expect(
+-            Simplex.unscaledViolation(of: outcome, on: lp, tolerances: Tolerances())
+-                == Simplex.UnscaledViolation(primal: .infinity, dual: .infinity))
+-
+-        let warning = Simplex.roundingFloorWarning(for: point, violation: violation, on: lp, tolerances: Tolerances())
+-        #expect(warning == nil, "\(warning ?? "")")
+-    }
+-}
+diff -ruN base/Tests/ZTronLPSimplexTests/RoundingFloorWarningTests.swift new/Tests/ZTronLPSimplexTests/RoundingFloorWarningTests.swift
+--- base/Tests/ZTronLPSimplexTests/RoundingFloorWarningTests.swift	2026-12-09 02:13:46
++++ new/Tests/ZTronLPSimplexTests/RoundingFloorWarningTests.swift	2026-12-09 03:33:55
+@@ -17,8 +17,9 @@
+ // a gap that a mutant of the step's code survived, as
+ // `verification/implementation/handoff/redgreen-stb04/stb04.4-review-mutants.tsv` records) and
+ // demonstrations of what the code does where the review predicted it without running it. The
+-// review's two defects (findings 1 and 8) are failing tests of their own, in
+-// `RoundingFloorWarningFindingTests`.
++// review's two defects (findings 1 and 8) were failing tests of their own, in
++// `RoundingFloorWarningFindingTests`, until the fix cycle of the closing review of group STB-04
++// repaired them; they are now at the end of this file.
+ 
+ @Suite struct RoundingFloorWarningTests {
+     /// Rows over the columns x and y, both 1 in the test points. A row of `large` is
+@@ -491,8 +492,9 @@
+     /// model answers without presolve a kept near miss with a warning of its own. It does not:
+     /// that run answers "infeasible", with x = 1, a dual ray that proves it, no violation (the
+     /// default `.omitted`) and no warning. With presolve the same model is "optimal", with a
+-    /// row violation of 1.05e-6 and no warning (`RoundingFloorWarningFindingTests`): the two
+-    /// settings disagree on the status itself.
++    /// row violation of 1.05e-6, and since the fix cycle of the closing review of group STB-04
++    /// with the warning (`anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning`, at the
++    /// end of this file): the two settings disagree on the status itself.
+     @Test(arguments: bothMethods)
+     func demonstration_withoutPresolveTheModelOfFinding1IsAnsweredInfeasible(_ method: Simplex.Method) async throws {
+         let lp = denseLP(c: [1], rows: [[10]], rl: [10.00000105], ru: [inf], xl: [1], xu: [1])
+@@ -508,8 +510,9 @@
+     /// Demonstration for the review's finding 8, the symmetric case: a coordinate of −∞ at an
+     /// infinite lower bound makes the column's excess NaN (−∞ − (−∞)), and no warning comes
+     /// back, as the engine's rule would refuse the point. The record's violation of that point
+-    /// is finite, (0, 1e-3). The case of +∞ at an infinite upper bound is a failing test in
+-    /// `RoundingFloorWarningFindingTests`.
++    /// is finite, (0, 1e-3). The case of +∞ at an infinite upper bound earns none either since
++    /// the fix cycle of the closing review of group STB-04
++    /// (`aPointWithACoordinateOfPlusInfinityEarnsNoWarning`, at the end of this file).
+     @Test func demonstration_aCoordinateOfMinusInfinityAtItsInfiniteLowerBoundEarnsNoWarning() {
+         let lp = Self.named(
+             columns: [("x", -.infinity, 0, 0), ("y", 1, 1, 0), ("z", 1, 1, 0)],
+@@ -552,5 +555,164 @@
+             #expect((analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold, "presolve \(presolve)")
+             #expect(Self.roundingWarnings(analysis).isEmpty, "presolve \(presolve): \(analysis.warnings)")
+         }
++    }
++}
++
++// MARK: - The closing review of group STB-04, finding 2 (2026-12-09)
++
++extension RoundingFloorWarningTests {
++    /// The reviewer's model (as `ViolationTests.wide` in `ZTronLPCoreTests`): 47 columns fixed at
++    /// 1 and the row `wide`, 1e12·x0 + 0.1·x1 + … + 0.1·x45 − 1e12·x46 ≥ 4.5, which holds at the
++    /// point of ones (its exact activity is 4.5 + 2.5e-16); with `pair`, the row
++    /// 1e12·x0 − 1e12·x46 ≥ `pair`, missed by exactly `pair`.
++    static func wide(pair: Double? = nil) -> CompiledLP {
++        let n = 47
++        var entries: [(row: Int, col: Int, value: Double)] = [(row: 0, col: 0, value: 1e12)]
++        for j in 1...45 { entries.append((row: 0, col: j, value: 0.1)) }
++        entries.append((row: 0, col: 46, value: -1e12))
++        var rl = [4.5]
++        var names = ["wide"]
++        if let pair {
++            entries += [(row: 1, col: 0, value: 1e12), (row: 1, col: 46, value: -1e12)]
++            rl.append(pair)
++            names.append("pair")
++        }
++        let ones = [Double](repeating: 1, count: n)
++        return CompiledLP(
++            a: SparseCSC.fromTriplets(rows: rl.count, cols: n, entries), c: [Double](repeating: 0, count: n),
++            xl: ones, xu: ones, rl: rl, ru: rl.map { _ in .infinity },
++            names: LPNames(columns: (0..<n).map { "x\($0)" }, rows: names))
++    }
++
++    /// The closing review of group STB-04, finding 2, end to end. The record's row measure, and
++    /// the activities the warning reads, are right to the row's rounding floor: the row that
++    /// holds is not reported missed and earns no warning; beside the row `pair`, missed by 5e-4,
++    /// the warning names `pair` and the violation 5e-4. With and without presolve (a record of
++    /// `case .solved`, and `postsolved`'s).
++    @Test(arguments: bothMethods)
++    func theRecordAndTheWarningMeasureRowsRightToTheirFloor(_ method: Simplex.Method) async throws {
++        let floor = 0x1p-10
++        for presolve in [true, false] {
++            let holds = try await Simplex(method, presolve: presolve).solve(Self.wide())
++            #expect(holds.status == .optimal, "presolve \(presolve): \(holds.status)")
++            #expect(
++                (holds.violation?.rows ?? .infinity) <= floor,
++                "presolve \(presolve): \(String(describing: holds.violation))")
++            #expect(Self.roundingWarnings(holds).isEmpty, "presolve \(presolve): \(holds.warnings)")
++
++            let both = try await Simplex(method, presolve: presolve).solve(Self.wide(pair: 5e-4))
++            #expect(both.status == .optimal, "presolve \(presolve): \(both.status)")
++            #expect(both.violation?.rows == 5e-4, "presolve \(presolve): \(String(describing: both.violation))")
++            let warnings = Self.roundingWarnings(both)
++            #expect(warnings.count == 1, "presolve \(presolve): \(both.warnings)")
++            let text = warnings.first ?? ""
++            #expect(Self.words(in: text).contains("pair"), "presolve \(presolve): \(text)")
++            #expect(!Self.words(in: text).contains("wide"), "presolve \(presolve): \(text)")
++            #expect(Self.numbers(in: text).contains(5e-4), "presolve \(presolve): \(text)")
++        }
++    }
++}
++
++// MARK: - The closing review of group STB-04, A7: every path that returns an optimum (2026-12-09)
++
++extension RoundingFloorWarningTests {
++    /// Finding 1 of the review of STB-04.4, on the path through `postsolved`: x is fixed at 1 and
++    /// the row `missed`, 10·x ≥ 10.00000105, is missed by 1.05e-6; y and z are in two rows of
++    /// their own that presolve does not remove. Presolve substitutes x, finds `missed` empty and
++    /// accepts it within its own rule, 1e-7 · (1 + 10) = 1.1e-6, and the engine solves the rest:
++    /// the answer is optimal with `violation.rows` 1.05e-6. The warning's rule, read from the
++    /// engine's, allows `missed` 1e-6 only; but the row was accepted by presolve's rule, and the
++    /// point earns the warning, naming `missed`.
++    @Test(arguments: bothMethods)
++    func anOptimumWhoseRowPresolveAcceptedEarnsTheWarningAfterAReducingPresolve(_ method: Simplex.Method) async throws {
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(
++                rows: 3, cols: 3,
++                [(row: 0, col: 0, value: 10), (row: 1, col: 1, value: 1), (row: 1, col: 2, value: 2),
++                 (row: 2, col: 1, value: 2), (row: 2, col: 2, value: 1)]),
++            c: [1, 1, 1], xl: [1, 0, 0], xu: [1, 10, 10], rl: [10.00000105, 1, 1], ru: [.infinity, .infinity, .infinity],
++            names: LPNames(columns: ["x", "y", "z"], rows: ["missed", "first", "second"]))
++        #expect(Presolve.run(lp).outcome == .reduced)
++        let analysis = try await Simplex(method).solve(lp)
++        #expect(analysis.status == .optimal, "\(analysis.status)")
++        let rows = analysis.violation?.rows ?? 0
++        #expect(rows > Violation.reportThreshold, "\(String(describing: analysis.violation))")
++        let warnings = Self.roundingWarnings(analysis)
++        #expect(warnings.count == 1, "\(analysis.warnings)")
++        for text in warnings {
++            #expect(Self.words(in: text).contains("missed"), "\(text)")
++            #expect(Self.numbers(in: text).contains(rows), "\(text)")
++        }
++    }
++
++    /// The same model without presolve: the engine's rule refuses the point (the answer is not
++    /// optimal), so the repair above does not reach an answer the engine judged itself.
++    @Test(arguments: bothMethods)
++    func withoutPresolveThatModelIsNotAnOptimum(_ method: Simplex.Method) async throws {
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(
++                rows: 3, cols: 3,
++                [(row: 0, col: 0, value: 10), (row: 1, col: 1, value: 1), (row: 1, col: 2, value: 2),
++                 (row: 2, col: 1, value: 2), (row: 2, col: 2, value: 1)]),
++            c: [1, 1, 1], xl: [1, 0, 0], xu: [1, 10, 10], rl: [10.00000105, 1, 1], ru: [.infinity, .infinity, .infinity],
++            names: LPNames(columns: ["x", "y", "z"], rows: ["missed", "first", "second"]))
++        let analysis = try await Simplex(method, presolve: false).solve(lp)
++        #expect(analysis.status != .optimal, "\(analysis.status)")
++    }
++}
++
++// Findings 1 and 8 of the review of STB-04.4, written as failing tests in
++// `RoundingFloorWarningFindingTests` (`handoff/redgreen-stb04/stb04.4-review-findings-red.txt`)
++// and repaired by the fix cycle of the closing review of group STB-04 (2026-12-09): green,
++// moved here unchanged; that file is removed.
++extension RoundingFloorWarningTests {
++    /// Finding 1. x is fixed at 1 and the row 10·x ≥ 10.00000105 is missed by 1.05e-6
++    /// (1.0499999998359044e-6 in doubles). Presolve substitutes x, finds the row empty and
++    /// accepts it within its own tolerance, 1e-7 · (1 + 10) = 1.1e-6, so it solves the model
++    /// completely, and the answer is "optimal" with a row violation above
++    /// `Violation.reportThreshold`. The rounding-floor warning's rule allows the row
++    /// 1e-7 · max(1, 10) = 1e-6 only: the point is outside it, and the answer carries no warning
++    /// at all. What should hold: such an answer carries a warning (that one or another).
++    @Test(arguments: bothMethods)
++    func anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_ method: Simplex.Method) async throws {
++        let lp = denseLP(c: [1], rows: [[10]], rl: [10.00000105], ru: [inf], xl: [1], xu: [1])
++        #expect(Presolve.run(lp).outcome == .solved)
++        let analysis = try await Simplex(method).solve(lp)
++        #expect(analysis.status == .optimal, "\(analysis.status)")
++        #expect(analysis.primal == [1])
++        let rows = analysis.violation?.rows ?? 0
++        #expect(rows > Violation.reportThreshold, "\(String(describing: analysis.violation))")
++        #expect(!analysis.warnings.isEmpty, "an optimum that misses a row by \(rows) carries no warning")
++    }
++
++    /// Finding 8. x is in no row, in [0, +∞); y and z are fixed at 1 and miss `balance`,
++    /// 1e12·y − 1e12·z ≥ 1e-3, by 1e-3. At the point (+∞, 1, 1) the violation the record would
++    /// carry is finite, (0, 1e-3), and the warning's column test reads
++    /// max(0 − ∞, ∞ − ∞) = max(−∞, NaN) = −∞ for x, inside any allowance, so a warning comes
++    /// back. The engine's rule, `Simplex.unscaledViolation`, whose measure the function's
++    /// documentation says it takes, counts a value that is not finite as violating everything.
++    /// What should hold: no warning for such a point, as for −∞ at an infinite lower bound.
++    @Test func aPointWithACoordinateOfPlusInfinityEarnsNoWarning() {
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(
++                rows: 1, cols: 3, [(row: 0, col: 1, value: 1e12), (row: 0, col: 2, value: -1e12)]),
++            c: [0, 0, 0], xl: [0, 1, 1], xu: [.infinity, 1, 1], rl: [1e-3], ru: [.infinity],
++            names: LPNames(columns: ["x", "y", "z"], rows: ["balance"]))
++        let point = [Double.infinity, 1, 1]
++        let violation = Simplex.absoluteViolation(of: point, on: lp)
++        #expect(violation == Violation(bounds: 0, rows: 1e-3))
++
++        // The engine's rule refuses the point.
++        let outcome = SimplexOutcome(
++            status: .optimal, finalMethod: .dual, objective: 0, dualBound: nil, primalFeasible: true,
++            dualFeasible: true, x: point, y: [0], d: [0, 0, 0, 0],
++            basis: Basis(status: [.atUpper, .fixed, .fixed, .basic], basic: [3]), primalRay: nil, dualRay: nil,
++            iterations: 0, phase1Iterations: 0, refactorizations: 0, degeneracy: 0, warnings: [])
++        #expect(
++            Simplex.unscaledViolation(of: outcome, on: lp, tolerances: Tolerances())
++                == Simplex.UnscaledViolation(primal: .infinity, dual: .infinity))
++
++        let warning = Simplex.roundingFloorWarning(for: point, violation: violation, on: lp, tolerances: Tolerances())
++        #expect(warning == nil, "\(warning ?? "")")
+     }
+ }

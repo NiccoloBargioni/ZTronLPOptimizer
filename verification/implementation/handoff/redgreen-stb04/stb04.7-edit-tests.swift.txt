@@ -1,0 +1,326 @@
+
+// MARK: - The residual refinement that ends the pass (specification v0.2 §4.3, STB-04.7)
+
+/// Runs `method` on `lp` the way `Simplex.solve` prepares it, with the engine handed to
+/// `configure` first, and hands `body` the engine as the run left it and the public record
+/// made from the run's outcome.
+private func withVertex(
+    _ lp: CompiledLP, _ method: Simplex.Method, configure: (inout SimplexEngine) -> Void,
+    _ body: (inout SimplexEngine, SimplexAnalysis) throws -> Void
+) async throws {
+    let strategy = Simplex(method)
+    let original = lp.relaxed()
+    let pre = Presolve.run(original, tolerances: strategy.tolerances, mode: .full)
+    let scaled = Scaler.scale(pre.reduced, mode: strategy.scaling)
+    var engine = SimplexEngine(lp: scaled, strategy: strategy, factorization: strategy.makeFactorization(rows: scaled.m))
+    configure(&engine)
+    var gate = WorkGate(deadline: .none)
+    let outcome = try await engine.run(method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+    let analysis = Simplex.postsolved(outcome, presolve: pre, original: original, seconds: 0, warnings: [])
+    try body(&engine, analysis)
+}
+
+/// Hilbert LPs of the given orders, every form, both methods, each run as `withVertex` runs
+/// it. The row's family is orders 6 to 10: 40 runs.
+private func onHilbertRuns(
+    orders: ClosedRange<Int> = 6...10, configure: (inout SimplexEngine) -> Void,
+    _ body: (String, CompiledLP, inout SimplexEngine, SimplexAnalysis) throws -> Void
+) async throws {
+    for order in orders {
+        for form in HilbertForm.allCases {
+            for method in bothMethods {
+                let lp = InstanceGenerator.hilbert(order: order, form: form).lp
+                try await withVertex(lp, method, configure: configure) { engine, analysis in
+                    try body("order \(order), \(form.rawValue), \(method)", lp, &engine, analysis)
+                }
+            }
+        }
+    }
+}
+
+/// A run without the refinement pass.
+private func unrefined(_ engine: inout SimplexEngine) { engine.faults.skipRefinement = true }
+
+/// A run as it is by default, with the pass.
+private func refined(_ engine: inout SimplexEngine) {}
+
+/// A run whose pass has no pivot to spend: where it would pivot, it gives up.
+private func abandoned(_ engine: inout SimplexEngine) { engine.faults.refinementIterationLimit = 0 }
+
+/// The largest rounding floor of the problem as given at a returned point (§4.3).
+private func largestFloor(of lp: CompiledLP, at x: [Double]) -> Double {
+    largest(lp.relaxed().roundingFloors(at: x))
+}
+
+@Suite struct ResidualRefinementTests {
+    /// The row's test. On the Hilbert family the row violation the record reports is at most
+    /// 1e-6 or the largest rounding floor, and it is not above the value of the run without
+    /// the pass. "Not above" is read to the floor: the violation is under the largest rounding
+    /// floor, or it is not above the unrefined one. Compared as plain numbers the two are the
+    /// rounding of different sums there (the first demonstration below has the runs).
+    ///
+    /// This test does not see the loop: it passes on the code as it was before the step.
+    @Test func theResidualIsRefinedToTheFloor() async throws {
+        var plain: [String: Double] = [:]
+        try await onHilbertRuns(configure: unrefined) { name, _, _, analysis in
+            plain[name] = analysis.violation?.rows
+        }
+        var runs = 0
+        try await onHilbertRuns(configure: refined) { name, lp, _, analysis in
+            runs += 1
+            #expect(analysis.status == .optimal, "\(name)")
+            guard let violation = analysis.violation, let x = analysis.primal, let before = plain[name] else {
+                Issue.record("\(name): a run without a point or without a violation")
+                return
+            }
+            let floor = largestFloor(of: lp, at: x)
+            #expect(violation.rows <= max(Violation.reportThreshold, floor), "\(name): \(violation.rows), the floor is \(floor)")
+            #expect(
+                violation.rows <= max(before, floor),
+                "\(name): \(violation.rows) with the pass, \(before) without it, the floor is \(floor)")
+        }
+        #expect(runs == 40)
+    }
+
+    /// Why "not above" is read to the floor. Compared as plain numbers, the violation with the
+    /// pass is above the one without it in some runs of the family, and in every one of them
+    /// it is under the largest rounding floor.
+    @Test func demonstration_underTheFloorTheRefinedViolationIsSometimesAboveTheUnrefinedOne() async throws {
+        var plain: [String: Double] = [:]
+        try await onHilbertRuns(configure: unrefined) { name, _, _, analysis in
+            plain[name] = analysis.violation?.rows
+        }
+        var above = 0
+        try await onHilbertRuns(configure: refined) { name, lp, _, analysis in
+            guard let violation = analysis.violation, let x = analysis.primal, let before = plain[name] else { return }
+            guard violation.rows > before else { return }
+            above += 1
+            let floor = largestFloor(of: lp, at: x)
+            #expect(violation.rows <= floor, "\(name): \(violation.rows) with the pass, \(before) without it, the floor is \(floor)")
+        }
+        #expect(above > 0, "in no run of the family is the refined violation above the unrefined one")
+    }
+
+    /// What the correction does not reach. In some runs of the family the reported violation
+    /// stays above the largest rounding floor after the pass. In each of them every row of the
+    /// engine's residual is under its floor, and a basic value lies outside one of its bounds
+    /// by more than the largest floor and by no more than the feasibility tolerance: what the
+    /// record reports there is not a residual.
+    @Test func demonstration_whereTheViolationStaysAboveTheFloorTheResidualIsUnderIt() async throws {
+        var above = 0
+        try await onHilbertRuns(configure: refined) { name, lp, engine, analysis in
+            guard let violation = analysis.violation, let x = analysis.primal else { return }
+            guard violation.rows > largestFloor(of: lp, at: x) else { return }
+            above += 1
+            let rows = residual(of: engine)
+            let floor = floors(of: engine)
+            for i in rows.indices {
+                #expect(abs(rows[i]) <= floor[i], "\(name), row \(i): \(rows[i]) against a floor of \(floor[i])")
+            }
+            var excess = 0.0
+            for k in 0..<engine.m {
+                let j = Int(engine.head[k])
+                excess = max(excess, engine.lower[j] - engine.x[j], engine.x[j] - engine.upper[j])
+            }
+            #expect(excess > largest(floor), "\(name): no basic value is outside a bound by more than \(excess)")
+            #expect(excess <= engine.tol.primalFeasibility, "\(name): a basic value is outside a bound by \(excess)")
+        }
+        #expect(above > 0, "in no run of the family does the violation stay above the floor")
+    }
+
+    /// The loop is the row's sentence: a first call, a second one, and a third when the
+    /// residual the second call returns is at most a quarter of the one the first returned.
+    /// On the vertices of the family, as the runs leave them and moved off the vertex, the
+    /// loop leaves the iterates those calls leave, bit for bit; both lengths occur.
+    @Test func theCorrectionIsRepeatedWhileTheResidualFallsByFour() async throws {
+        for disturbed in [false, true] {
+            var byHand: [String: [Double]] = [:]
+            var twoCalls = 0
+            var threeCalls = 0
+            try await onHilbertRuns(configure: unrefined) { name, _, engine, _ in
+                if disturbed { disturbBasicValues(of: &engine) }
+                let first = engine.residualCorrection()
+                let second = engine.residualCorrection()
+                if second <= first / 4 {
+                    _ = engine.residualCorrection()
+                    threeCalls += 1
+                } else {
+                    twoCalls += 1
+                }
+                byHand[name] = engine.x
+            }
+            try await onHilbertRuns(configure: unrefined) { name, _, engine, _ in
+                if disturbed { disturbBasicValues(of: &engine) }
+                engine.refineResidual()
+                #expect(engine.x == byHand[name], "\(name), disturbed: \(disturbed)")
+            }
+            #expect(threeCalls > 0, "disturbed: \(disturbed): no run takes a third call")
+            if !disturbed { #expect(twoCalls > 0, "no run of the family stops after its second call") }
+        }
+    }
+
+    /// The loop corrects. On a vertex whose basic values were moved off it, the residual it
+    /// leaves is a millionth of the one it found or less, and only basic values have moved.
+    @Test func aDisturbedVertexIsRefinedByTheLoop() async throws {
+        try await onHilbertRuns(configure: unrefined) { name, _, engine, _ in
+            disturbBasicValues(of: &engine)
+            let start = engine.x
+            let basis = engine.basis
+            let before = largest(residual(of: engine))
+            engine.refineResidual()
+            let after = largest(residual(of: engine))
+            #expect(after <= 1e-6 * before, "\(name): \(before) → \(after)")
+            for j in 0..<engine.total where engine.pos[j] < 0 {
+                #expect(engine.x[j] == start[j], "\(name): the nonbasic column \(j) moved")
+            }
+            #expect(engine.basis == basis, "\(name)")
+        }
+    }
+
+    /// What the last call leaves. No call measures the correction of the last one, and in
+    /// general the residual it leaves is not determined by what the calls returned
+    /// (`result_residual_not_determined_by_measurements` in
+    /// `verification/lean/ResidualRefinementLoop.lean`). On the vertices of the family, as the
+    /// runs leave them and moved off the vertex, it is no more than the last residual a call
+    /// returned.
+    @Test func onTheFamilyTheLastCorrectionLeavesNoMoreThanTheLastResidualReturned() async throws {
+        var runs = 0
+        var raised: [String] = []
+        for disturbed in [false, true] {
+            var last: [String: Double] = [:]
+            try await onHilbertRuns(configure: unrefined) { name, _, engine, _ in
+                if disturbed { disturbBasicValues(of: &engine) }
+                let first = engine.residualCorrection()
+                var returned = engine.residualCorrection()
+                if returned <= first / 4 { returned = engine.residualCorrection() }
+                last[name] = returned
+            }
+            try await onHilbertRuns(configure: unrefined) { name, _, engine, _ in
+                if disturbed { disturbBasicValues(of: &engine) }
+                engine.refineResidual()
+                let left = largest(residual(of: engine))
+                runs += 1
+                if let returned = last[name], left > returned * (1 + 1e-6) {
+                    raised.append("\(name)\(disturbed ? ", disturbed" : ""): \(returned) → \(left)")
+                }
+            }
+        }
+        #expect(runs == 80)
+        #expect(
+            raised.isEmpty,
+            "the last correction raised the residual in \(raised.count) of \(runs) runs, among them \(raised.prefix(4))")
+    }
+
+    /// `refine` calls the loop on the vertex of a basis that is optimal at the tighter
+    /// tolerances as well. Where the run with the pass makes no pivot more than the run
+    /// without it, its iterates are those of the unrefined run after the loop, bit for bit;
+    /// and in some of those runs the loop has moved them.
+    @Test func aRunThatKeepsItsBasisEndsOnTheRefinedVertex() async throws {
+        var before: [String: (x: [Double], head: [Int32], iterations: Int)] = [:]
+        var byHand: [String: [Double]] = [:]
+        try await onHilbertRuns(configure: unrefined) { name, _, engine, _ in
+            before[name] = (engine.x, engine.head, engine.iterations)
+            engine.refineResidual()
+            byHand[name] = engine.x
+        }
+        var compared = 0
+        var moved = 0
+        try await onHilbertRuns(configure: refined) { name, _, engine, _ in
+            guard let start = before[name], engine.iterations == start.iterations, engine.head == start.head else { return }
+            compared += 1
+            #expect(engine.x == byHand[name], "\(name)")
+            if engine.x != start.x { moved += 1 }
+        }
+        #expect(compared > 0, "no run of the family keeps its basis")
+        #expect(moved > 0, "the pass left every vertex it kept as the unrefined run has it")
+    }
+
+    /// `refine` calls the loop where the pass gives up and the run returns to the basis it
+    /// started from: the iterates are those of the unrefined run, on a fresh factorization of
+    /// its basis, after the loop, bit for bit; and in some runs the loop has moved them.
+    @Test func aPassThatGivesUpEndsOnTheRefinedVertex() async throws {
+        var before: [String: [Double]] = [:]
+        var byHand: [String: [Double]] = [:]
+        try await onHilbertRuns(configure: unrefined) { name, _, engine, _ in
+            before[name] = engine.x
+            try engine.refactorize()
+            engine.refineResidual()
+            byHand[name] = engine.x
+        }
+        var moved = 0
+        try await onHilbertRuns(configure: abandoned) { name, _, engine, analysis in
+            #expect(analysis.status == .optimal, "\(name)")
+            #expect(engine.x == byHand[name], "\(name)")
+            if engine.x != before[name] { moved += 1 }
+        }
+        #expect(moved > 0, "the pass left every vertex it returned to as the unrefined run has it")
+    }
+
+    /// The loop, seen in a record. x is in [0, 1], y in [1, 2], and the row is
+    /// 1e12·x − 1e12·y ≥ 1e-3: one unit in the last place of x is 2.2e-4 in the row. The run
+    /// without the pass returns the row missed by more than 1e-6. With the pass x is moved
+    /// until the row is met to 1e-6, and stays within 8 units in the last place of its bound.
+    @Test(arguments: bothMethods)
+    func aLargeTermRowIsMetAfterThePass(_ method: Simplex.Method) async throws {
+        let lp = denseLP(c: [1, 1], rows: [[1e12, -1e12]], rl: [1e-3], ru: [inf], xl: [0, 1], xu: [1, 2])
+        try await withVertex(lp, method, configure: unrefined) { _, analysis in
+            #expect(analysis.status == .optimal, "\(analysis.status)")
+            #expect(
+                (analysis.violation?.rows ?? 0) > Violation.reportThreshold,
+                "without the pass: \(String(describing: analysis.violation))")
+        }
+        try await withVertex(lp, method, configure: refined) { _, analysis in
+            #expect(analysis.status == .optimal, "\(analysis.status)")
+            #expect(
+                (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold,
+                "with the pass: \(String(describing: analysis.violation))")
+            #expect(
+                (analysis.violation?.bounds ?? .infinity) <= 8 * (1.0).ulp,
+                "with the pass: \(String(describing: analysis.violation))")
+        }
+    }
+
+    /// Where a call corrects nothing the loop changes nothing: without a factorization of the
+    /// basis, and on a residual that is not finite.
+    @Test func whereACallCorrectsNothingTheLoopChangesNothing() async throws {
+        let lp = InstanceGenerator.hilbert(order: 8, form: .equality).lp
+        try await withVertex(lp, .dual, configure: unrefined) { engine, _ in
+            disturbBasicValues(of: &engine)
+            engine.hasFactor = false
+            let start = engine.x
+            engine.refineResidual()
+            #expect(engine.x == start)
+        }
+        try await withVertex(lp, .dual, configure: unrefined) { engine, _ in
+            engine.x[Int(engine.head[0])] = .infinity
+            let start = engine.x.map(\.bitPattern)
+            engine.refineResidual()
+            #expect(engine.x.map(\.bitPattern) == start)
+        }
+    }
+}
+
+/// Findings of STB-04.7 that are not repaired. Each test says what should hold and fails on
+/// the code as it stands.
+@Suite struct ResidualRefinementFindingTests {
+    /// The row's words, on Hilbert LPs of orders 6 to 14: a run with the pass that keeps the
+    /// basis of the run without it should report no larger a row violation, the rounding floor
+    /// apart. The two runs differ by the loop alone.
+    @Test func aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun() async throws {
+        var plain: [String: SimplexAnalysis] = [:]
+        try await onHilbertRuns(orders: 6...14, configure: unrefined) { name, _, _, analysis in
+            plain[name] = analysis
+        }
+        var kept = 0
+        try await onHilbertRuns(orders: 6...14, configure: refined) { name, lp, _, analysis in
+            guard let before = plain[name], analysis.basis == before.basis, analysis.iterations == before.iterations else { return }
+            guard let violation = analysis.violation, let unrefined = before.violation, let x = analysis.primal else { return }
+            kept += 1
+            let floor = largestFloor(of: lp, at: x)
+            #expect(
+                violation.rows <= max(unrefined.rows, floor),
+                "\(name): \(violation.rows) with the pass, \(unrefined.rows) without it, the floor is \(floor)")
+        }
+        #expect(kept > 0, "no run keeps its basis")
+    }
+}

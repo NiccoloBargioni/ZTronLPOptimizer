@@ -1,0 +1,64 @@
+Building for debugging...
+Build complete! (1,96 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite RoundingFloorWarningTests started.
+◇ Test aListenerHearsTheRoundingFloorWarningOnce(_:) started.
+◇ Test case passing 1 argument method → .dual to aListenerHearsTheRoundingFloorWarningOnce(_:) started.
+◇ Test case passing 1 argument method → .primal to aListenerHearsTheRoundingFloorWarningOnce(_:) started.
+✘ Test aListenerHearsTheRoundingFloorWarningOnce(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:738:13: Expectation failed: heard.filter { $0.contains("rounding floor") } == held
+↳ presolve false, heard: []; the record: ["a bound of row balance is exceeded by 0.001 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ heard.filter { $0.contains("rounding floor") } == held → false
+↳   heard.filter { $0.contains("rounding floor") } → []
+↳   held → ["a bound of row balance is exceeded by 0.001 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+✘ Test aListenerHearsTheRoundingFloorWarningOnce(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:738:13: Expectation failed: heard.filter { $0.contains("rounding floor") } == held
+↳ presolve false, heard: []; the record: ["a bound of row balance is exceeded by 0.001 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ heard.filter { $0.contains("rounding floor") } == held → false
+↳   heard.filter { $0.contains("rounding floor") } → []
+↳   held → ["a bound of row balance is exceeded by 0.001 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+✘ Test aListenerHearsTheRoundingFloorWarningOnce(_:) with 2 test cases failed after 0.002 seconds with 2 issues.
+↳ /// What should hold: a listener of the solve hears the warning the record holds, once, on
+↳ /// both paths: a model presolve solves (presolve on) and `postsolved`'s record (presolve off).
+✘ Suite RoundingFloorWarningTests failed after 0.003 seconds with 2 issues.
+✘ Test run with 1 test in 1 suite failed after 0.003 seconds with 2 issues.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CrossoverRoundingFloorWarningTests started.
+◇ Test aListenerHearsTheCrossoversRoundingFloorWarningOnce() started.
+◇ Test aCrossoverVertexAboveTheThresholdCarriesTheWarning() started.
+✘ Test aListenerHearsTheCrossoversRoundingFloorWarningOnce() recorded an issue at CrossoverRoundingFloorWarningTests.swift:63:9: Expectation failed: held.count == 1
+↳ the record: []
+↳ held.count == 1 → false
+↳   held.count → 0
+✘ Test aListenerHearsTheCrossoversRoundingFloorWarningOnce() failed after 0.007 seconds with 1 issue.
+↳ /// B2, on the interior point's crossover. What should hold: a listener of the solve hears
+↳ /// the warning the record holds, once.
+✘ Test aCrossoverVertexAboveTheThresholdCarriesTheWarning() recorded an issue at CrossoverRoundingFloorWarningTests.swift:45:9: Expectation failed: warnings.count == 1
+↳ []
+↳ warnings.count == 1 → false
+↳   warnings.count → 0
+✘ Test aCrossoverVertexAboveTheThresholdCarriesTheWarning() recorded an issue at CrossoverRoundingFloorWarningTests.swift:47:9: Expectation failed: text.contains("balance")
+↳ the row's name; 
+↳ text.contains("balance") → false
+↳   text → ""
+✘ Test aCrossoverVertexAboveTheThresholdCarriesTheWarning() recorded an issue at CrossoverRoundingFloorWarningTests.swift:48:9: Expectation failed: text.contains("\(1e-3)")
+↳ the violation; 
+↳ text.contains("\(1e-3)") → false
+↳   text → ""
+↳   "\(1e-3)" → "0.001"
+✘ Test aCrossoverVertexAboveTheThresholdCarriesTheWarning() recorded an issue at CrossoverRoundingFloorWarningTests.swift:49:9: Expectation failed: text.contains("\(0x1p-10)")
+↳ the row's floor; 
+↳ text.contains("\(0x1p-10)") → false
+↳   text → ""
+↳   "\(0x1p-10)" → "0.0009765625"
+✘ Test aCrossoverVertexAboveTheThresholdCarriesTheWarning() failed after 0.008 seconds with 4 issues.
+↳ /// B1. What should hold: the answer is the crossover's vertex, "optimal" at (1, 1) with the
+↳ /// violation (0, 1e-3), and its record carries the one warning of §4.3, naming the row, the
+↳ /// violation and the row's floor.
+✘ Suite CrossoverRoundingFloorWarningTests failed after 0.008 seconds with 5 issues.
+✘ Test run with 2 tests in 1 suite failed after 0.008 seconds with 5 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)
+  - ZTronLPInteriorPointTests (Swift Testing)

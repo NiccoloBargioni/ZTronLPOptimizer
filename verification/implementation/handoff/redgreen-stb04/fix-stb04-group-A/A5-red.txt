@@ -1,0 +1,45 @@
+# Tests-only state: base Sources plus the declarations the tests need (SimplexFaultInjection.skipResidualRefinement, SimplexEngine.residualRefinementFall, CompiledLP.roundingFloorUnits; none of them read). swift test --skip-build --filter '<Target>\.' (A5: the hook is declared and not read, so 'without the loop' runs the loop)
+✘ Test whereRoundingLeavesNothingToRefineTheAnswerEndsOnTheLoop(_:) recorded an issue with 1 argument method → .primal at RefinementTests.swift:1142:9: Expectation failed: byHand != unlooped
+↳ the loop moved nothing, so this model cannot see it
+↳ byHand != unlooped → false
+↳   byHand → [999999.9999996332, 1000000.000010122, 999999.9999327563, 1000000.0001728453, 999999.9998108029, 1000000.0000740882, 2449999.9999999995, 1592857.1428571427, 1217857.1428571427, 995634.9206349206, 845634.9206349206, 736544.0115440115]
+↳   unlooped → [999999.9999996332, 1000000.000010122, 999999.9999327563, 1000000.0001728453, 999999.9998108029, 1000000.0000740882, 2449999.9999999995, 1592857.1428571427, 1217857.1428571427, 995634.9206349206, 845634.9206349206, 736544.0115440115]
+✘ Test whereRoundingLeavesNothingToRefineTheAnswerEndsOnTheLoop(_:) recorded an issue with 1 argument method → .dual at RefinementTests.swift:1142:9: Expectation failed: byHand != unlooped
+↳ the loop moved nothing, so this model cannot see it
+↳ byHand != unlooped → false
+↳   byHand → [999999.9999996332, 1000000.000010122, 999999.9999327563, 1000000.0001728453, 999999.9998108029, 1000000.0000740882, 2449999.9999999995, 1592857.1428571427, 1217857.1428571427, 995634.9206349206, 845634.9206349206, 736544.0115440115]
+↳   unlooped → [999999.9999996332, 1000000.000010122, 999999.9999327563, 1000000.0001728453, 999999.9998108029, 1000000.0000740882, 2449999.9999999995, 1592857.1428571427, 1217857.1428571427, 995634.9206349206, 845634.9206349206, 736544.0115440115]
+✘ Test anAcceptedPassEndsOnTheLoop() recorded an issue at RefinementTests.swift:1172:9: Expectation failed: moved > 0
+↳ the loop moved nothing after an accepted pass
+↳ moved > 0 → false
+↳   moved → 0
+✘ Test whereRoundingLeavesNothingToRefineTheAnswerEndsOnTheLoop(_:) with 2 test cases failed after 0.967 seconds with 2 issues.
+↳ /// Closing review of group STB-04, finding 4: `refine` ends on the loop at its exit "rounding
+↳ /// at the level of the tolerances". The Hilbert matrix of order 6 as equations over free
+↳ /// columns, with its point and its row duals at a million, `size·(1, …, 1)`: the rounding a
+↳ /// vertex is computed with is above both feasibility tolerances, which leaves the pass
+↳ /// nothing to refine. The run with the loop ends on the values the run without it
+↳ /// (`faults.skipResidualRefinement`) leaves after the loop, bit for bit, and the loop moved
+↳ /// them. Kills the mutant that removes the call at that exit (`records/mutants.tsv`).
+✘ Test anAcceptedPassEndsOnTheLoop() failed after 0.967 seconds with 1 issue.
+↳ /// Closing review of group STB-04, finding 4: `refine` ends on the loop where the pass is
+↳ /// accepted. On the Hilbert family, in the runs whose pass pivots to another basis (a pass
+↳ /// that gives up returns to the basis it started from), the run with the loop ends on the
+↳ /// values the run without it leaves after the loop, bit for bit, and in some of them the
+↳ /// loop moved them. Kills the mutant that keeps the end call only where the pass gave up
+↳ /// (`records/mutants.tsv`).
+# testsonly-ZTronLPSimplexTests.txt.full: ✘ Test run with 257 tests in 44 suites failed after 21.343 seconds with 170 issues (including 89 known issues).
+✘ Test aCrossoverThatKeepsItsBasisEndsOnTheRefinedVertex() recorded an issue at CrossoverRefinementTests.swift:245:9: Expectation failed: moved > 0
+↳ the loop moved no crossover's vertex of the family
+↳ moved > 0 → false
+↳   moved → 0
+✘ Test aCrossoverThatKeepsItsBasisEndsOnTheRefinedVertex() failed after 4.047 seconds with 1 issue.
+↳ /// The closing review of group STB-04, finding 4: the residual loop, alone, on the crossover
+↳ /// path. The crossover's engine run with the loop left out (`faults.skipResidualRefinement`,
+↳ /// the rest of the pass kept) and then the loop by hand ends on the iterates of the run with
+↳ /// the loop, bit for bit; on some models of the family the loop moved them; and the answer
+↳ /// of the public solve is the record of the run with the loop, not of the one without it.
+↳ /// Both sides of `theCrossoverEndsInTheEnginesRefinementPass` run the same engine code, so a
+↳ /// mutant of the engine's call sites is the same on both; this test compares the engine with
+↳ /// itself less the loop (`records/mutants.tsv`).
+# testsonly-ZTronLPInteriorPointTests.txt.full: ✘ Test run with 84 tests in 23 suites failed after 25.908 seconds with 9 issues (including 8 known issues).

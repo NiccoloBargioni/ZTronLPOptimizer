@@ -33,6 +33,18 @@ public protocol SolutionAnalysis: Sendable {
     var reducedCosts: [Double]? { get }
     var seconds: Double { get }
     var warnings: [String] { get }
+    /// The largest absolute excess of `primal` over a column bound and over a row bound of the
+    /// problem as it was given. Integrality is not measured. `nil` where `primal` is `nil`. A
+    /// point that is not a solution carries its violation too (an unbounded answer, the
+    /// iterate of a stopped run). Some records with a point carry none: an analysis that does
+    /// not measure it, and an answer of "infeasible" unless it is asked for
+    /// (`Simplex.InfeasiblePointViolation`).
+    var violation: Violation? { get }
+}
+
+extension SolutionAnalysis {
+    /// An analysis that declares no violation reports none.
+    public var violation: Violation? { nil }
 }
 
 /// The base record. Engines build it; decorators wrap it.
@@ -45,11 +57,12 @@ public struct SolveRecord: SolutionAnalysis {
     public var reducedCosts: [Double]?
     public var seconds: Double
     public var warnings: [String]
+    public var violation: Violation?
 
     public init(
         status: SolveStatus, objectiveValue: Double? = nil, bound: Double? = nil,
         primal: [Double]? = nil, dual: [Double]? = nil, reducedCosts: [Double]? = nil,
-        seconds: Double = 0, warnings: [String] = []
+        seconds: Double = 0, warnings: [String] = [], violation: Violation? = nil
     ) {
         self.status = status
         self.objectiveValue = objectiveValue
@@ -59,6 +72,7 @@ public struct SolveRecord: SolutionAnalysis {
         self.reducedCosts = reducedCosts
         self.seconds = seconds
         self.warnings = warnings
+        self.violation = violation
     }
 }
 
@@ -78,6 +92,7 @@ extension AnalysisDecorator {
     public var reducedCosts: [Double]? { base.reducedCosts }
     public var seconds: Double { base.seconds }
     public var warnings: [String] { base.warnings }
+    public var violation: Violation? { base.violation }
 }
 
 /// An analysis that can supply a simplex basis of the solved problem, when it has one.
@@ -118,6 +133,7 @@ public struct AnySolutionAnalysis: SolutionAnalysis, BasisProviding {
     public var reducedCosts: [Double]? { wrapped.reducedCosts }
     public var seconds: Double { wrapped.seconds }
     public var warnings: [String] { wrapped.warnings }
+    public var violation: Violation? { wrapped.violation }
 
     public var finalBasis: Basis? { (wrapped as? any BasisProviding)?.finalBasis }
 }

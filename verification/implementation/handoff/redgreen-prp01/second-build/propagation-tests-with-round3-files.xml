@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.1167e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="7.1625e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="7.6208e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.25e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.225e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.675e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.7958e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.0625e-05"/>
+    <testsuite name="TestResults" errors="0" tests="71" failures="12" skipped="0" time="6.224578917">
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="dmRunningSumsLoosenByAtMostTheDerivedCost()" time="0.0319535"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="duAllowanceAtZeroToleranceIsANumber()" time="0.002394459">
+            <failure message="Expectation failed: allowance.isFinite (error): τ = 0.0, atMinimum true, without nil: E nan (NaN: the τ part is 0·∞)"/>
+            <failure message="Expectation failed: allowance &gt;= ceiling (error): τ = 0.0, atMinimum true, without nil: E nan below the exact 2.5e-323"/>
+            <failure message="Expectation failed: allowance.isFinite (error): τ = 0.0, atMinimum false, without nil: E nan (NaN: the τ part is 0·∞)"/>
+            <failure message="Expectation failed: allowance &gt;= ceiling (error): τ = 0.0, atMinimum false, without nil: E nan below the exact 0.0013323786518526506"/>
+            <failure message="Expectation failed: allowance.isFinite (error): τ = -0.0, atMinimum true, without nil: E nan (NaN: the τ part is 0·∞)"/>
+            <failure message="Expectation failed: allowance &gt;= ceiling (error): τ = -0.0, atMinimum true, without nil: E nan below the exact 2.5e-323"/>
+            <failure message="Expectation failed: allowance.isFinite (error): τ = -0.0, atMinimum false, without nil: E nan (NaN: the τ part is 0·∞)"/>
+            <failure message="Expectation failed: allowance &gt;= ceiling (error): τ = -0.0, atMinimum false, without nil: E nan below the exact 0.0013323786518526506"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="duRowTestAtZeroToleranceReportsTheRow()" time="0.013993333">
+            <failure message="Expectation failed: verdict == .infeasible(row: 0) (error): τ = 0.0: .consistent at work 2, E nan"/>
+            <failure message="Expectation failed: verdict == .infeasible(row: 0) (error): τ = -0.0: .consistent at work 2, E nan"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="sidesTestAtANegativeToleranceReportsASmallEquality()" time="0.002147875"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="dmOverflowingRunningSumLoosensOnly()" time="0.002150959"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="duTightenAtZeroToleranceBoundsTheColumn()" time="0.002218084">
+            <failure message="Expectation failed: tightened.upper[0].isFinite (error): τ = 0.0: x0 ≤ inf (no bound), work 2"/>
+            <failure message="Expectation failed: tightened.upper[0].isFinite (error): τ = -0.0: x0 ≤ inf (no bound), work 2"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="integerColumnIsCrossedWhenLowerIsAboveUpper()" time="0.012625916"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="continuousCrossingTestInTheRulesOrder()" time="0.012542667"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="sidesContradictOnlyAboveTheThreshold()" time="0.012504125"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="entryAllowanceLeavesOutOneStoredEntry()" time="0.012408708"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="rowTestWithStoredZerosCarriesTheAbsoluteTerm()" time="0.012385042"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="secondOfferTakenInsideItsImpliedValueRequeues()" time="0.012399542"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="impliedBoundsRoundOutward()" time="0.012387667"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="requeueIsStrictAtZeroTolerance()" time="0.012389667"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="allowanceIsSummedUpward()" time="0.012399917"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="negativeToleranceFactorInTheRowTest()" time="0.012397083"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="entryAllowanceRoundsItsDifferenceUp()" time="0.012488333"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="storedZerosCountInTheAllowance()" time="0.01271425"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="entryAllowanceCountsEveryEntryInTheAbsoluteTerm()" time="0.012396833"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="negativeToleranceFactorKeepsTheAllowanceAboveTheExactValue()" time="0.237836125"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="initializerReadsIntegerBoundsInTheRulesOrder()" time="0.01263675"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="rowTestPairsEachSideWithTheAllowanceOfItsActivity()" time="0.012613333"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="runningSumKeepsWhatTheOldTermLeaves()" time="0.012390541"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="rowTestReadsTheMaximumRoundedOutward()" time="0.012407125"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="absoluteTermLiftsEAboveTheRoundedExactValue()" time="0.012395875"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="tightenIsLinearInTheRowLength()" time="0.070099833"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="rowTestRoundsTheSidePlusAllowanceOutward()" time="0.012777875"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="negativeToleranceGivesContinuousColumnsNoShareInAnEntrysAllowance()" time="0.012480667"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsMutants" name="fixKeepsAnIntegerValueAsGivenAtHalfTolerance()" time="0.012447917"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="anInfeasibleRowIsReported()" time="0.012381041"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="anImpliedBoundKeepsEveryFeasiblePointOfALargeRow()" time="0.012496084"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="anIntegerRoundingQueuesTheRowAgain()" time="0.012432834"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="aCreepingRowEndsAtTheLimit()" time="6.222541709"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="aRefusedSideIsOfferedAgainAfterTheOtherMoves()" time="0.012497875"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="impliedBoundsMatchHandComputation()" time="0.01243825"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="tighteningARowQueuesItsNeighbours()" time="0.012740459"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="propagationReachesAFixedPoint()" time="0.012897875"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="anImpliedBoundCarriesTheAllowanceOfItsRow()" time="0.012469542"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="theRowQueueWrapsAround()" time="0.012422625"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="aCrossingMadeByTighteningIsReported()" time="0.012550334"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="fixingAColumnImpliesItsPartner()" time="0.012431458"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="theVerdictsFollowTheRuleAsComputed()" time="0.01239625"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="theAllowanceCoversTheRulesOwnSums()" time="0.76253725"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="boundsWithinTheAllowanceAreNotACrossing()" time="0.012390125"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="aNewPropagatorHoldsTheProblemBounds()" time="0.012841667"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="aRowWhoseSidesContradictIsReported()" time="0.01244025"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="theRowTestReadsOutwardActivities()" time="0.012613125"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="boundsAreRoundedInwardAndThresholded()" time="0.013047875"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTests" name="theVerdictDoesNotDependOnTheOrderOfTheRows()" time="0.01268675"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsFixFindings" name="f1eNegativeToleranceGivesContinuousColumnsNoRoomInTheAllowance()" time="0.002862167"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsFixFindings" name="f1NegativeToleranceExcludesNoAdmittedPoint()" time="0.002129916"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsFixFindings" name="f4AnInfiniteCoefficientOffersNoBound()" time="0.002120208"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsFixFindings" name="f3AnInfiniteToleranceGivesAnIntegerColumnItsInfiniteReadings()" time="0.002127833"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsFixFindings" name="f2AnUnderflowingProductDoesNotLoseItsPoint()" time="0.002228375"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r5NoClampExcludesAnAdmittedPointOrKeepsARejectedOne()" time="0.002573334"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r6AnIntegralityToleranceOfAHalfOrMoreLoosensNoBound()" time="0.002466584"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="k4ARowOfZeroCoefficientsHasTheUnitOne()" time="0.006798917"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hFTheSidesTestAllowsTheRulesOwnRoundingOfTheSides()" time="0.003024"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r3VerdictsMeasureColumnsAndRowsAsTheRuleDoes()" time="0.002123375"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hGAContinuousCrossingIsJudgedInTheRulesOwnArithmetic()" time="0.00207525"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hBTheInitializerReadsIntegerBoundsAsTheRuleDoes()" time="0.003116125"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="k3ABoundRoundedOutwardDoesNotQueueTheRow()" time="0.003144208"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="k2TheRowTestIsAtTheAllowance()" time="0.003599"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r1VerdictDoesNotDependOnTheOrderOfTheRows()" time="0.002106125"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hATheRowTestCoversTheRoundingOfTheRulesOwnSums()" time="0.305672459"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r2SidesWithinTwiceTheToleranceAreNoContradiction()" time="0.002096833"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="r4TheVerdictDoesNotDependOnWhichBoundIsGivenFirst()" time="0.002113042"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="k1TheSidesThresholdCarriesTheRoundoffOfTheSides()" time="0.004788292"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hCTheAllowanceIsSummedOverStoredEntries()" time="0.003448416"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="hAAnImpliedBoundCoversTheRoundingOfTheRulesOwnSums()" time="0.213823292"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsDefects" name="k5TheRowTestReadsTheOutwardActivities()" time="0.002155083"/>
+    </testsuite>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.65e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000385583"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.2792e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.6625e-05"/>
+</testsuites>

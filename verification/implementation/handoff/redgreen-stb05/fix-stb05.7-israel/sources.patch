@@ -1,0 +1,133 @@
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift new/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-09 04:59:20
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-09 05:43:21
+@@ -1148,13 +1148,14 @@
+     /// dual method goes on, with the run's cutoff. A basis it leaves dual infeasible goes to
+     /// the primal method, which decides: that result is no claim about the problem.
+     ///
+-    /// The subproblem has no limit of its own but a test's (`faults.phaseOneIterationLimit`,
+-    /// counted from the call). If it stops at that with iterations of the run's cap left,
+-    /// the ±1e6 boxes take over as before phase 1 existed, with a warning, once in a run: the
+-    /// dual method runs inside them, they are removed, and the primal method cleans up,
+-    /// unless the run inside them reaches the cap itself. If the subproblem stops at the
+-    /// run's cap, the start ends at the limit, in the state phase 1 left: nothing could
+-    /// continue, and nothing falls back.
++    /// The subproblem has a budget of its own, `phaseOneBudgetFactor` × (m + n) iterations
++    /// counted from the call, which a test's hook (`faults.phaseOneIterationLimit`) replaces.
++    /// If it stops at that with iterations of the run's cap left, the start falls back as it
++    /// was before phase 1 existed, with a warning, once in a run: the basis the start was
++    /// entered with is put back and factored again, the ±1e6 boxes go on, the dual method runs
++    /// inside them, they are removed, and the primal method cleans up, unless the run inside
++    /// them reaches the cap itself. If the subproblem stops at the run's cap, the start ends at
++    /// the limit, in the state phase 1 left: nothing could continue, and nothing falls back.
+     mutating func runDualFromAnyStart(cutoff: Double?, cap: Int, gate: inout WorkGate) async throws -> SimplexOutcome.Status {
+         if !hasFactor { try refactorize() }
+         computePrimals()
+@@ -1171,10 +1172,17 @@
+         // Phase 1 puts its boxes in place of the working bounds and leaves the true ones
+         // behind: a perturbation of the bounds that an earlier pass left is taken off first.
+         if boundsPerturbed { removeBoundPerturbation() }
++        // Phase 1's own budget, counted from the call, which a test's hook replaces; the run's
++        // cap is the limit when less of it is left (and when none is: no `cap − iterations`
++        // is formed then, which a negative cap would overflow).
++        let budget = faults.phaseOneIterationLimit ?? Self.phaseOneBudgetFactor * (m + n)
+         var limit = cap
+-        if let budget = faults.phaseOneIterationLimit, budget < cap - iterations {
++        if iterations < cap, budget < cap - iterations {
+             limit = iterations + Swift.max(budget, 0)
+         }
++        // The start as phase 1 is given it, copied as `refine` copies an answer, so that the
++        // fallback can begin where the start before phase 1 began.
++        let entered: Answer = (status: status, head: head, pos: pos, x: x, y: y, d: d)
+         switch try await runDualPhaseOne(iterationLimit: limit, gate: &gate) {
+         case .dualFeasible:
+             return try await runDual(iterationLimit: cap, cutoff: cutoff, gate: &gate)
+@@ -1182,6 +1190,17 @@
+             return try await runPrimal(iterationLimit: cap, gate: &gate)
+         case .iterationLimit:
+             if iterations >= cap { return .iterationLimit }
++            // Stopped by its budget: the fallback starts from the basis the start was entered
++            // with, not from where the subproblem stopped, whose basis can stall the dual method
++            // inside the boxes as well (netlib `israel`, STB-05.7). The basis is factored again,
++            // as the start factors it (a refusal is repaired by `refactorize`), and its values,
++            // reduced costs and flips are those of the start.
++            reinstate(entered)
++            hasFactor = false
++            try refactorize()
++            computePrimals()
++            await computeDualsAsync()
++            if restoreDualFeasibilityByFlipping().flipped { computePrimals() }
+             if artificialBoundInstalls == 0 {
+                 await warn("dual phase 1 hit its iteration limit; continuing with artificial bounds")
+             }
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift new/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift	2026-12-09 04:59:20
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift	2026-12-09 05:40:30
+@@ -11,12 +11,13 @@
+ // 5. Termination. No primal-infeasible row → optimal. Infeasible row with no eligible
+ //    entering column → primal infeasible, with ρ_r as the dual ray.
+ //
+-// Dual phase 1 solves the boxed subproblem of specification v0.2 §4.5 (`runDualPhaseOne`).
+-// Artificial bounds are its fallback when a limit of the subproblem's own, which only a test's
+-// hook sets, ends it with iterations of the run left: free and one-sided nonbasics are
+-// temporarily boxed at ±1e6, the dual method runs, the artificial bounds are removed, and any
+-// resulting primal infeasibility is cleaned up by the primal method, unless the cap of the run
+-// comes first. A subproblem that stops at the run's cap ends the start: nothing falls back.
++// Dual phase 1 solves the boxed subproblem of specification v0.2 §4.5 (`runDualPhaseOne`)
++// within a budget of its own (`phaseOneBudgetFactor`). Artificial bounds are its fallback when
++// the budget ends it with iterations of the run left: the basis the start was entered with is
++// put back, free and one-sided nonbasics are temporarily boxed at ±1e6, the dual method runs,
++// the artificial bounds are removed, and any resulting primal infeasibility is cleaned up by
++// the primal method, unless the cap of the run comes first. A subproblem that stops at the
++// run's cap ends the start: nothing falls back.
+ 
+ import ZTronLPCore
+ import ZTronLPNumerics
+@@ -37,6 +38,22 @@
+     /// true bounds) assumes it.
+     static var phase1FreeBox: Double { 1000 }
+ 
++    /// Dual phase 1's own iteration budget, as a multiple of m + n of the engine's problem,
++    /// counted from the call (`runDualFromAnyStart`; a test's `faults.phaseOneIterationLimit`
++    /// replaces it). It protects the run from a subproblem that stalls and would take the
++    /// whole iteration cap with it: at the budget the start falls back to the ±1e6 boxes, from
++    /// the basis it was entered with. The case that showed it is netlib `israel` without
++    /// presolve or scaling (m + n = 316), whose subproblem stalls with its objective at −1:
++    /// 1,325 iterations in phase 1 under `.onStall`, the whole cap under `.off` (STB-05.7).
++    ///
++    /// The number is a choice the owner can revisit. Measured on 2026-12-09 on netlib's 13
++    /// models and the 20 LPs of the STB-05.3 family, two ways each (66 runs, 54 of them with
++    /// phase-1 iterations): the largest share of m + n a run other than `israel` spends in
++    /// phase 1 is 0.548 (stocfor1 without presolve, 125 of 228; the count includes the primal
++    /// method's own phase 1 after a hand-over). With 1, and with 2, only `israel` without
++    /// presolve falls back.
++    static var phaseOneBudgetFactor: Int { 1 }
++
+     /// The iterations without growth of its objective after which the dual method reads its
+     /// run as stalled: the 1,000 of `Simplex.Perturbation.onStall`.
+     static var stallWindow: Int { 1_000 }
+@@ -86,7 +103,8 @@
+     }
+ 
+     /// The fallback of dual phase 1 when the subproblem stops at its own iteration limit with
+-    /// iterations of the run's cap left (`runDualFromAnyStart`): boxes every nonbasic column
++    /// iterations of the run's cap left (`runDualFromAnyStart`, on the basis the start was
++    /// entered with): boxes every nonbasic column
+     /// that lacks a finite bound at ±1e6 and puts each nonbasic on the side its reduced cost
+     /// asks for. The basis is then dual feasible.
+     mutating func installArtificialBounds() {
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine.swift new/Sources/ZTronLPSimplex/SimplexEngine.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 05:11:08
++++ new/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 05:39:46
+@@ -37,8 +37,9 @@
+     package var refinementIterationLimit: Int? = nil
+     /// The iterations dual phase 1 may spend on its subproblem, counted from the call
+     /// (`runDualFromAnyStart`): the smaller of it and what is left of the run's cap. If phase 1
+-    /// stops at a hook below what is left, the ±1e6 boxes take over; at the cap nothing takes
+-    /// over. `nil` is the run's own iteration cap. A test sets 0 to see the fallback.
++    /// stops at a hook below what is left, the start falls back to the ±1e6 boxes from the basis
++    /// it was entered with; at the cap nothing takes over. `nil` is phase 1's own budget, `phaseOneBudgetFactor` × (m + n). A test sets 0 to
++    /// see the fallback.
+     package var phaseOneIterationLimit: Int? = nil
+     /// Raises a cancellation at the start of the refinement pass's own pivoting, so a test can
+     /// see that the run keeps the answer it had and returns without refactoring.

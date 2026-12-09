@@ -1,0 +1,40 @@
+# Finding 1 repaired (no override at .complete; under a step what reaches the cutoff contributes nothing, wherever recorded) and the check at an arriving incumbent under a step, after findings 3 and 2 (Tue Dec  8 02:56:05 CET 2026)
+# swift test --filter 'ZTronLPBranchAndBoundTests\.(GroupReview|AcceptedBound|ObjectiveStepBound|NodeBoundFinding|PlungingFinding|ProbePseudocost|RefusalWarning|OptimalAnswer|BoundThroughTheLayers|PartsAccounting|CheckedNode)'
+# extract for finding 4 from group-review-1-green-run.txt
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() started.
+◇ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() started.
+◇ Test case passing 1 argument engine → "dual" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test case passing 1 argument engine → "primal" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() recorded an issue at GroupReviewOpenFindingTests.swift:92:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, objective 1.5, bound 0.3, gap 0.7999999999999999
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() recorded an issue at GroupReviewOpenFindingTests.swift:113:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, bound -inf, gap inf
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+◇ Test case passing 1 argument engine → "unchecked" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() recorded an issue at GroupReviewOpenFindingTests.swift:102:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, objective 1.5, bound -inf, gap inf
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() failed after 0.004 seconds with 1 issue.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() failed after 0.004 seconds with 1 issue.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() failed after 0.005 seconds with 1 issue.
+MEASURE group-review-4 dual: 50 optimal of 50, 0 without a bound within the gap, widest gap 0.0
+MEASURE group-review-4 unchecked: 50 optimal of 50, 47 without a bound within the gap, widest gap 0.028732927806097056
+✘ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) recorded an issue with 1 argument engine → "unchecked" at GroupReviewOpenFindingTests.swift:156:9: Expectation failed: open.isEmpty
+↳ 47 of 50 optimal answers have no bound within the gap: ["seed 5300: gap 0.020067476383265833", "seed 5301: gap 0.015306435294478126", "seed 5302: gap 0.02299193861693874", "seed 5303: gap 0.021718005453951354", "seed 5304: gap 0.021153846153846155"]
+↳ open.isEmpty → false
+↳   open → ["seed 5300: gap 0.020067476383265833", "seed 5301: gap 0.015306435294478126", "seed 5302: gap 0.02299193861693874", "seed 5303: gap 0.021718005453951354", "seed 5304: gap 0.021153846153846155", "seed 5305: gap 0.014743236626270018", "seed 5306: gap 0.017746547835462857", "seed 5307: gap 0.015846787961562876", "seed 5308: gap 0.021139897941306142", "seed 5309: gap 0.019419254049173794", "seed 5310: gap 0.024053432983270017", "seed 5311: gap 0.00527328714395682", "seed 5312: gap 0.007574995810289917", "seed 5313: gap 0.004362139917695436", "seed 5314: gap 0.012341536167039617", "seed 5316: gap 0.010029444078224611", "seed 5318: gap 0.013485239130141241", "seed 5319: gap 0.01185271230283575", "seed 5320: gap 0.014625959079283888", "seed 5321: gap 0.009453105666914183", "seed 5322: gap 0.008599290780141763", "seed 5323: gap 0.024051194276200942", "seed 5324: gap 0.014141414141414165", "seed 5325: gap 0.015582482168816686", "seed 5326: gap 0.021338634857521566", "seed 5327: gap 0.010015874871667356", "seed 5328: gap 0.02542195323636983", "seed 5329: gap 0.02408710730314151", "seed 5330: gap 0.009042166484914474", "seed 5331: gap 0.028732927806097056", "seed 5332: gap 0.006934306569343121", "seed 5333: gap 0.015550239234449625", "seed 5335: gap 0.014791373652133165", "seed 5336: gap 0.0063070900391474305", "seed 5337: gap 0.0049623427188406535", "seed 5338: gap 0.020915925491818355", "seed 5339: gap 0.0029127104261271585", "seed 5340: gap 0.020251252578838863", "seed 5341: gap 0.012267990074441616", "seed 5342: gap 0.015841450216450146", "seed 5343: gap 0.013979570396158563", "seed 5344: gap 0.015295774647887237", "seed 5345: gap 0.013234545720916825", "seed 5346: gap 0.008090614886731346", "seed 5347: gap 0.013868162016310186", "seed 5348: gap 0.01866247673384716", "seed 5349: gap 0.020354315868827765"]
+↳   isEmpty → false
+MEASURE group-review-4 primal: 50 optimal of 50, 0 without a bound within the gap, widest gap 0.0
+✘ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) with 3 test cases failed after 1.792 seconds with 1 issue.
+↳ /// (`MEASURE group-review-4`). The doc promises none.
+✘ Test run with 75 tests in 20 suites failed after 1.793 seconds with 8 issues.
+# end of run Tue Dec  8 02:56:15 CET 2026

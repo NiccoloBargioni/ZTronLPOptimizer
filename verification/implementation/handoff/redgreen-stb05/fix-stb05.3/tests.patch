@@ -1,0 +1,277 @@
+diff -ruN base/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift new/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift
+--- base/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift	2026-12-09 03:37:05
++++ new/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift	2026-12-09 03:45:05
+@@ -505,20 +505,30 @@
+         }
+     }
+ 
+-    /// The verdict is taken on the true costs. The all-logical basis of the finite example is
+-    /// dual feasible for the working costs (1, 2), as a perturbation inside the run could
+-    /// leave them, and not for the true ones (−1, 2): the run under the boxes is over at once,
+-    /// the true costs come back, the reduced costs are those of the true costs, and the
+-    /// result is `.dualInfeasible`.
++    /// The verdict is taken on the true costs, after a perturbation made inside the run (as a
++    /// stall under `.onStall` makes one; here `faults.costPerturbationAfter` makes it after the
++    /// run's first pivot, the control shows it). The model is the finite example with a free
++    /// column f of cost 0 and no entries: its true reduced cost is 0, the perturbation gives it
++    /// 5e-7 to 1e-6, beyond the tolerance 1e-7, and a free column cannot be flipped. After the
++    /// run the true costs come back, the reduced costs are those of the true costs,
++    /// d = (0, 1, 0, −1), and the result is `.dualFeasible`; measured on the perturbed costs it
++    /// would be `.dualInfeasible`.
+     @Test func theVerdictIsTakenOnTheTrueCosts() async throws {
+-        var engine = try Self.engine(on: Self.finiteExample())
+-        engine.cost[0] = 1
+-        engine.costsPerturbed = true
++        let lp = denseLP(c: [-1, 2, 0], rows: [[1, -1, 0]], rl: [-inf], ru: [1], xl: [0, 0, -inf], xu: [inf, inf, inf])
+         var gate = WorkGate(deadline: .none)
++        var control = try Self.engine(on: lp)
++        control.faults.costPerturbationAfter = 1
++        control.installPhaseOneBounds()
++        let ended = try await control.runDual(iterationLimit: 100, cutoff: nil, gate: &gate)
++        let (perturbed, free) = (control.costsPerturbed, control.d[2])
++        #expect(ended == .optimal && perturbed && free > 1e-7, "\(ended), perturbed \(perturbed), d_f \(free)")
++
++        var engine = try Self.engine(on: lp)
++        engine.faults.costPerturbationAfter = 1
+         let result = try await engine.runDualPhaseOne(iterationLimit: 100, gate: &gate)
+-        let (perturbed, d) = (engine.costsPerturbed, engine.d)
+-        #expect(result == .dualInfeasible && !perturbed && engine.cost == engine.trueCost, "\(result)")
+-        #expect(d == [-1, 2, 0], "\(d)")
++        let (after, d, iterations) = (engine.costsPerturbed, engine.d, engine.iterations)
++        #expect(result == .dualFeasible && iterations == 1 && !after && engine.cost == engine.trueCost, "\(result) after \(iterations)")
++        #expect(d == [0, 1, 0, -1], "\(d)")
+     }
+ 
+     /// `Simplex.Perturbation.always` perturbs the costs at the start of a dual run, and not
+diff -ruN base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift
+--- base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	1970-01-01 01:00:00
++++ new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	2026-12-09 03:44:23
+@@ -0,0 +1,193 @@
++import Testing
++import ZTronLPCore
++import ZTronLPNumerics
++@testable import ZTronLPSimplex
++
++// The run of dual phase 1 (`runDualPhaseOne`, specification v0.2 §4.5, row STB-05.3): the
++// tests of the review's fix cycle (2026-12-09). The suite is in a file of its own so that the
++// row's filter (`DualPhaseOneTests`) does not reach it; its helpers are private copies of those
++// of `DualPhaseOneTests`, whose family and stepped run it calls as they are.
++
++@Suite struct PhaseOneRunTests {
++    /// One column and one row of each kind (free, lower only, upper only, boxed, fixed), as
++    /// `DualPhaseOneTests.fiveKinds`.
++    private static func fiveKinds(c: [Double]) -> CompiledLP {
++        denseLP(
++            c: c,
++            rows: [[1, 1, 0, 0, 0], [0, 1, 2, 0, 0], [0, 0, 1, -1, 0], [0, 0, 0, 1, 1], [0, 0, 0, 0, 1]],
++            rl: [-inf, 3, -inf, -2, 4], ru: [inf, inf, 7, 9, 4],
++            xl: [-inf, 2, -inf, -4, 5], xu: [inf, inf, 3, 6, 5])
++    }
++
++    /// minimize −x + 2y with x − y ≤ 1 and x, y ≥ 0, as `DualPhaseOneTests.finiteExample`: the
++    /// optimum is −1 at (1, 0), and the all-logical basis has d = (−1, 2, 0).
++    private static func finiteExample() -> CompiledLP {
++        denseLP(c: [-1, 2], rows: [[1, -1]], rl: [-inf], ru: [1])
++    }
++
++    /// An engine on `lp` without presolve or scaling, on the all-logical basis, factored, with
++    /// the values and the reduced costs of that basis, as `DualPhaseOneTests.engine(on:_:)`.
++    private static func engine(on lp: CompiledLP) throws -> SimplexEngine {
++        let strategy = Simplex(.dual, presolve: false, scaling: .none)
++        let working = Scaler.scale(lp, mode: strategy.scaling)
++        var engine = SimplexEngine(lp: working, strategy: strategy, factorization: strategy.makeFactorization(rows: working.m))
++        try engine.refactorize()
++        engine.computePrimals()
++        engine.computeDuals()
++        return engine
++    }
++
++    // MARK: The costs the subproblem is solved on (finding 1)
++
++    /// A perturbation of the costs that the caller left is taken off before the subproblem:
++    /// the subproblem is solved on the costs its verdict is taken on. The finite example with
++    /// the working costs (1, 2) and `costsPerturbed`, as `theVerdictIsTakenOnTheTrueCosts`
++    /// planted it before: on the true costs (−1, 2) x enters and the row's logical leaves at
++    /// its upper end, one pivot, after which d = (0, 1, −1) is dual feasible for the true
++    /// bounds (`phase_one_objective_zero_iff_dual_feasible`). Solved on the perturbed costs, the
++    /// run would make no pivot and the verdict would be `.dualInfeasible`.
++    @Test func aCallersPerturbationIsTakenOffBeforeTheSubproblem() async throws {
++        var engine = try Self.engine(on: Self.finiteExample())
++        engine.cost[0] = 1
++        engine.costsPerturbed = true
++        var gate = WorkGate(deadline: .none)
++        let result = try await engine.runDualPhaseOne(iterationLimit: 100, gate: &gate)
++        let (iterations, perturbed, d) = (engine.iterations, engine.costsPerturbed, engine.d)
++        #expect(result == .dualFeasible && iterations == 1, "\(result) after \(iterations) iterations")
++        #expect(!perturbed && engine.cost == engine.trueCost, "costs \(engine.cost)")
++        #expect(d == [0, 1, -1], "\(d)")
++    }
++
++    // MARK: An end of the subproblem that is not optimal (finding 2)
++
++    /// An `.infeasible` end of the subproblem is read like an optimal one: by the flips on the
++    /// true data. minimize 0 with 1e8·b + 2e-3·f ≤ 1, 0 ≤ b ≤ 1, f free, from the all-logical
++    /// basis: under the boxes f sits at −1000 (d = 0), the row's logical at −2, below its box
++    /// [−1, 0]; the one entry that could repair it, 2e-3, is too small beside 1e8 (from b, which
++    /// its box fixes at 0) for a pivot, so `runDual` says "infeasible" (the control). Every
++    /// reduced cost is 0, so the basis is dual feasible for the true bounds: `.dualFeasible`,
++    /// no ray, the boxes off. (Review of STB-05.3, `models/infeasible_end.py`.)
++    @Test func anInfeasibleEndOnADualFeasibleBasisIsDualFeasible() async throws {
++        let lp = denseLP(c: [0, 0], rows: [[1e8, 2e-3]], rl: [-inf], ru: [1], xl: [0, -inf], xu: [1, inf])
++        var gate = WorkGate(deadline: .none)
++        var control = try Self.engine(on: lp)
++        control.installPhaseOneBounds()
++        let ended = try await control.runDual(iterationLimit: 100, cutoff: nil, gate: &gate)
++        #expect(ended == .infeasible, "\(ended)")
++
++        var engine = try Self.engine(on: lp)
++        let result = try await engine.runDualPhaseOne(iterationLimit: 100, gate: &gate)
++        let (ray, flag) = (engine.lastDualRay, engine.phaseOneBounds)
++        #expect(result == .dualFeasible && ray == nil && !flag, "\(result)")
++        #expect(engine.lower == engine.trueLower && engine.upper == engine.trueUpper)
++    }
++
++    // MARK: The count and the limit (finding 3, review C)
++
++    /// The function counts only its own iterations, and its limit is the engine's running
++    /// count, not a budget: with 7 iterations made before (2 of them in an earlier phase 1) and
++    /// the limit 8, the subproblem of `fiveKinds` gets one pivot, the result is
++    /// `.iterationLimit`, and the counts are 8 and 3.
++    @Test func phaseOneCountsOnlyItsOwnIterations() async throws {
++        var engine = try Self.engine(on: Self.fiveKinds(c: [3, -2, 5, 1, -1]))
++        engine.iterations = 7
++        engine.phase1Iterations = 2
++        var gate = WorkGate(deadline: .none)
++        let result = try await engine.runDualPhaseOne(iterationLimit: 8, gate: &gate)
++        let (iterations, counted) = (engine.iterations, engine.phase1Iterations)
++        #expect(result == .iterationLimit && iterations == 8 && counted == 3, "\(result), \(iterations), \(counted)")
++    }
++
++    /// A caller that has already used `iterationLimit` iterations or more gets `.iterationLimit`
++    /// after no pivot (review of STB-05.3, C), on the basis it called with, with the boxes off,
++    /// the basis factored and the reduced costs fresh: those a new factorization of the basis
++    /// gives on the true costs, not the 7s planted before the call.
++    @Test func aCallerAtTheLimitGetsTheLimitAfterNoPivot() async throws {
++        for preset in [5, 9] {
++            var engine = try Self.engine(on: Self.fiveKinds(c: [3, -2, 5, 1, -1]))
++            engine.iterations = preset
++            let basis = engine.head
++            for j in 0..<engine.total { engine.d[j] = 7 }
++            var gate = WorkGate(deadline: .none)
++            let result = try await engine.runDualPhaseOne(iterationLimit: 5, gate: &gate)
++            let (iterations, counted, flag, factored, head, d) = (
++                engine.iterations, engine.phase1Iterations, engine.phaseOneBounds, engine.hasFactor, engine.head, engine.d)
++            let name = "\(preset) iterations before"
++            #expect(result == .iterationLimit && iterations == preset && counted == 0 && head == basis, "\(name): \(result), \(iterations), \(counted)")
++            #expect(!flag && factored && engine.lower == engine.trueLower && engine.upper == engine.trueUpper, "\(name)")
++            try engine.refactorize()
++            engine.computeDuals()
++            let moved = zip(d, engine.d).map { abs($0 - $1) }.max() ?? .infinity
++            #expect(moved <= 1e-12, "\(name): \(d) against \(engine.d)")
++        }
++    }
++
++    // MARK: The values during the run (the step's own finding, row STB-05.3 and §4.5 amended)
++
++    /// What the values do during the run. The row said "no value above 1,000 in magnitude
++    /// during the run"; that is not a theorem (`verification/lean/DualPhaseOne.lean`,
++    /// `values_are_bounded_by_the_free_box_false`: a basic value is not bounded by the free box
++    /// while the subproblem is primal infeasible), and the row and §4.5 now say what holds
++    /// (`DualPhaseOneTests.aFiniteLPGetsADualFeasibleBasis`). On the family, read at every
++    /// vertex of the run one pivot at a time (`DualPhaseOneTests.steppedSubproblem`), 18 of the
++    /// 20 runs pass 1,000, and the largest value is 9,219 (seed 501, scaled; measured
++    /// 2026-12-09): a free column at ±1,000 times coefficients of 0.5 to 4 puts basic logicals
++    /// in the thousands. None passes 1e5, a loose ceiling: the values stay far below the 1e6
++    /// of the artificial bounds.
++    @Test func demonstration_basicValuesPassTheFreeBoxDuringTheRun() async throws {
++        var above = 0
++        var largest = 0.0
++        for member in DualPhaseOneTests.family {
++            let stepped = try await DualPhaseOneTests.steppedSubproblem(
++                of: member.instance.lp, DualPhaseOneTests.strategy(scaled: member.scaled))
++            largest = max(largest, stepped.largest)
++            if stepped.largest > 1000 { above += 1 }
++        }
++        #expect(above >= 1 && largest < 1e5, "\(above) of the 20 runs pass 1,000; the largest value is \(largest)")
++    }
++
++    // MARK: For the owner (demonstrations of today's behaviour, review of STB-05.3)
++
++    /// What the code does when the run reaches a dual-feasible basis on its last allowed pivot:
++    /// the limit is tested before optimality, so the result is `.iterationLimit` although the
++    /// flips would leave nothing (the basis would go to the ±1e6 fallback). On the finite
++    /// example the subproblem needs one pivot: with the limit 1 the result is the limit and the
++    /// basis it leaves is dual feasible; with the limit 2 it is `.dualFeasible`. Whether the
++    /// limit case should return `.dualFeasible` when the flips leave nothing is the owner's.
++    @Test func demonstration_aDualFeasibleBasisOnTheLastAllowedPivotIsReportedAsTheLimit() async throws {
++        var gate = WorkGate(deadline: .none)
++        var control = try Self.engine(on: Self.finiteExample())
++        let second = try await control.runDualPhaseOne(iterationLimit: 2, gate: &gate)
++        let made = control.iterations
++        #expect(second == .dualFeasible && made == 1, "\(second) after \(made)")
++
++        var engine = try Self.engine(on: Self.finiteExample())
++        let result = try await engine.runDualPhaseOne(iterationLimit: 1, gate: &gate)
++        let iterations = engine.iterations
++        let flips = engine.restoreDualFeasibilityByFlipping()
++        #expect(result == .iterationLimit && iterations == 1, "\(result) after \(iterations)")
++        #expect(flips.remaining == 0 && !flips.flipped, "\(flips)")
++    }
++
++    /// What the code does with the events of the subproblem's run: they are reported to a
++    /// listener as phase 2 (`report(phase: 2, …)` in `runDual`), while `phase1Iterations` counts
++    /// them as phase 1. The engine reports every 100th iteration; with 100 made before the call,
++    /// the run under the boxes reports one event, at iteration 100, with `phase: 2`. Whether the
++    /// label should be `phaseOneBounds ? 1 : 2` is the owner's.
++    @Test func demonstration_theSubproblemsIterationsAreReportedAsPhaseTwo() async throws {
++        let (stream, continuation) = AsyncStream.makeStream(of: SolverEvent.self)
++        var engine = try Self.engine(on: Self.finiteExample())
++        engine.eventSink = EventSink { continuation.yield($0) }
++        engine.iterations = 100
++        var gate = WorkGate(deadline: .none)
++        let result = try await engine.runDualPhaseOne(iterationLimit: 1000, gate: &gate)
++        continuation.finish()
++        var phases: [(iteration: Int, phase: Int)] = []
++        for await event in stream {
++            if case .simplexIteration(let iteration, _, _, let phase) = event { phases.append((iteration, phase)) }
++        }
++        let counted = engine.phase1Iterations
++        #expect(result == .dualFeasible && counted == 1, "\(result), \(counted)")
++        #expect(phases.count == 1 && phases.first?.iteration == 100 && phases.first?.phase == 2, "\(phases)")
++    }
++}
+diff -ruN base/Tests/ZTronLPSimplexTests/PhaseOneValuesFindingTests.swift new/Tests/ZTronLPSimplexTests/PhaseOneValuesFindingTests.swift
+--- base/Tests/ZTronLPSimplexTests/PhaseOneValuesFindingTests.swift	2026-12-09 03:25:31
++++ new/Tests/ZTronLPSimplexTests/PhaseOneValuesFindingTests.swift	1970-01-01 01:00:00
+@@ -1,31 +0,0 @@
+-import Testing
+-import ZTronLPCore
+-@testable import ZTronLPSimplex
+-
+-// Found while STB-05.3 was built (2026-12-09). Kept failing on purpose until the row is
+-// amended: the test is named by what the row says and fails on the code as it is. The suite
+-// is in a file of its own because a test filter also matches the name of the file a test is
+-// in: inside `DualPhaseOneTests.swift` it would run, and fail, under the row's filter.
+-
+-@Suite struct PhaseOneValuesFindingTests {
+-    /// Row STB-05.3 says of its family: "no value above 1,000 in magnitude during the run".
+-    /// That is not a theorem (`verification/lean/DualPhaseOne.lean`,
+-    /// `values_are_bounded_by_the_free_box_false`: a basic value is not bounded by the free
+-    /// box while the subproblem is primal infeasible), and it is not true of the family: a
+-    /// free column at ±1,000 times coefficients of size 0.5 to 4 puts basic logicals in the
+-    /// thousands. The values are read at every vertex of the dual method's run on the
+-    /// subproblem, one pivot at a time (`DualPhaseOneTests.steppedSubproblem`). What holds is
+-    /// in `DualPhaseOneTests.aFiniteLPGetsADualFeasibleBasis`: the nonbasic values, and every
+-    /// value at the subproblem's optimum.
+-    @Test func noValueIsAbove1000DuringTheRun() async throws {
+-        var above = 0
+-        var largest = 0.0
+-        for member in DualPhaseOneTests.family {
+-            let stepped = try await DualPhaseOneTests.steppedSubproblem(
+-                of: member.instance.lp, DualPhaseOneTests.strategy(scaled: member.scaled))
+-            largest = max(largest, stepped.largest)
+-            if stepped.largest > 1000 { above += 1 }
+-        }
+-        #expect(above == 0, "\(above) of the 20 runs pass 1,000; the largest value is \(largest)")
+-    }
+-}

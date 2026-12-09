@@ -1,0 +1,57 @@
+mutant	what it changes	verdict	tests that fail
+baseline	the functions as built	GREEN	
+T1	a clean optimal second answer is not taken	KILLED	aHealthySecondRunIsTaken,eachRowReadsOnlyWhatBelongsToIt,noAnswerBeyondTheLimitComesBackAsOptimal,theInputsAreNotMixed,theLimitKeepsAnAnswerFarFromTheOptimum,theTableOfOutcomes
+T2	a near first answer is not kept beside a violated second one	KILLED	eachRowReadsOnlyWhatBelongsToIt,noAnswerBeyondTheLimitComesBackAsOptimal,theTableOfOutcomes
+T3	a first answer beyond the limit is kept beside a violated second one	KILLED	noAnswerBeyondTheLimitComesBackAsOptimal,theTableOfOutcomes
+T4	a violated second answer beyond the limit is taken	KILLED	noAnswerBeyondTheLimitComesBackAsOptimal,theTableOfOutcomes
+T5	a near second answer is not taken where the first is beyond the limit	KILLED	theTableOfOutcomes
+T6	a first answer beyond the limit is kept where the second run left none	KILLED	aFailedSecondRunKeepsANearMissAndNotAFarOne,eachRowReadsOnlyWhatBelongsToIt,noAnswerBeyondTheLimitComesBackAsOptimal,theLimitRefusesAnAnswerCloseToTheOptimum,theTableOfOutcomes
+T7	a near first answer is not kept where the second run left none	KILLED	aFailedSecondRunKeepsANearMissAndNotAFarOne,eachRowReadsOnlyWhatBelongsToIt,theInputsAreNotMixed,theLimitKeepsAnAnswerFarFromTheOptimum,theTableOfOutcomes
+T8	an unproved claim is the answer	KILLED	eachRowReadsOnlyWhatBelongsToIt,noAnswerBeyondTheLimitComesBackAsOptimal,theInputsAreNotMixed,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+T9	a proved claim is not taken	KILLED	eachRowReadsOnlyWhatBelongsToIt,theTableOfOutcomes
+T10	the certificate of a claim is read the wrong way round	KILLED	eachRowReadsOnlyWhatBelongsToIt,noAnswerBeyondTheLimitComesBackAsOptimal,theInputsAreNotMixed,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+T11	a first answer beyond the limit is kept beside an unproved claim	KILLED	noAnswerBeyondTheLimitComesBackAsOptimal,theInputsAreNotMixed,theTableOfOutcomes
+T12	a near first answer is not kept beside an unproved claim	KILLED	theTableOfOutcomes
+T13	an unproved infeasibility fails as an unverified ray	KILLED	theTableOfOutcomes
+T14	an unproved unboundedness fails as an uncertified infeasibility	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+T15	two answers beyond the limit fail as an unverified ray	KILLED	theTableOfOutcomes
+F1	a failure made by the table keeps the second run's status	KILLED	noAnswerBeyondTheLimitComesBackAsOptimal,theInputsAreNotMixed,theTableOfOutcomes
+F2	a failure made by the table keeps the second run's primal feasibility	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+F3	a failure made by the table keeps the second run's dual feasibility	KILLED	theTableOfOutcomes
+F4	a failure made by the table keeps the second run's bound	KILLED	theTableOfOutcomes
+F5	a failure made by the table keeps the second run's primal ray	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+F6	a failure made by the table keeps the second run's dual ray	KILLED	theTableOfOutcomes
+C1	the iterations of the first run are lost	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+C2	the iterations of the second run are lost	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+C3	the phase 1 iterations are those of the answer returned	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+C4	the refactorizations are those of the answer returned	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+C5	the engines' warnings are those of the answer returned	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+C6	the second run's warnings come first	KILLED	theInputsAreNotMixed,theTableOfOutcomes
+W1	beside a near first answer the violation named as remaining is the second run's	KILLED	theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+W2	the second run's own violation is not said	KILLED	theViolationNamedIsTheOneOfTheAnswerReturned
+W3	the reason of the second run's failure is not said	KILLED	theViolationNamedIsTheOneOfTheAnswerReturned
+W4	a violation is named by its bound alone	KILLED	aFailedSecondRunKeepsANearMissAndNotAFarOne,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+W5	a violation is named by its reduced cost alone	KILLED	theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+W6	the violation left in a kept first answer is not named	KILLED	aFailedSecondRunKeepsANearMissAndNotAFarOne,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+W7	the warning of a kept first answer does not say ill-conditioned	KILLED	aFailedSecondRunKeepsANearMissAndNotAFarOne,theTableOfOutcomes
+W8	the violation left in a kept second answer is not named	KILLED	theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+W9	beside a kept second answer the scaled answer's miss is not named	KILLED	theViolationNamedIsTheOneOfTheAnswerReturned
+W10	the warning of a kept second answer does not say ill-conditioned	KILLED	theTableOfOutcomes
+W11	what an answer that is not kept missed by is not named	KILLED	aFailedSecondRunKeepsANearMissAndNotAFarOne,theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+W12	how the second run ended is not said beside an answer that is not kept	KILLED	theViolationNamedIsTheOneOfTheAnswerReturned
+W13	where neither answer holds the scaled answer's miss is not named	KILLED	theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+W14	where neither answer holds the second answer's miss is not named	KILLED	theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+W15	the unverified claim is not named	KILLED	theTableOfOutcomes
+W16	an unproved infeasibility is called unbounded	KILLED	theTableOfOutcomes
+W17	an unproved unboundedness is called infeasible	KILLED	theTableOfOutcomes
+W18	the violation left beside an unverified claim, the answer kept, is not named	KILLED	theViolationNamedIsTheOneOfTheAnswerReturned
+W19	what the scaled answer missed by beside an unverified claim, not kept, is not named	KILLED	theTableOfOutcomes,theViolationNamedIsTheOneOfTheAnswerReturned
+N1	the limit is 100 times the tolerances	KILLED	aBoundWithinTenAllowancesIsNear,aReducedCostWithinTenAllowancesIsNear,theLimitIsTenTimesTheTolerances,theLimitMovesWithTheTolerances
+N2	the limit is the tolerances themselves	KILLED	aBoundWithinTenAllowancesIsNear,aFailedSecondRunKeepsANearMissAndNotAFarOne,aReducedCostWithinTenAllowancesIsNear,theLimitIsTenTimesTheTolerances,theLimitKeepsAnAnswerFarFromTheOptimum,theLimitMovesWithTheTolerances
+N3	the limit is 9 times the tolerances	KILLED	aReducedCostWithinTenAllowancesIsNear,theLimitIsTenTimesTheTolerances
+N4	the primal tolerance is not relaxed	KILLED	aBoundWithinTenAllowancesIsNear
+N5	the dual tolerance is not relaxed	KILLED	aFailedSecondRunKeepsANearMissAndNotAFarOne,aReducedCostWithinTenAllowancesIsNear,theLimitKeepsAnAnswerFarFromTheOptimum,theLimitMovesWithTheTolerances
+N6	near is read the wrong way round	KILLED	aBoundWithinTenAllowancesIsNear,aCleanAnswerIsNearAndOneThatIsNoNumberIsNot,aFailedSecondRunKeepsANearMissAndNotAFarOne,aReducedCostWithinTenAllowancesIsNear,theLimitKeepsAnAnswerFarFromTheOptimum,theLimitMovesWithTheTolerances,theLimitRefusesAnAnswerCloseToTheOptimum
+N7	the answer is measured at the tolerances themselves	KILLED	aBoundWithinTenAllowancesIsNear,aFailedSecondRunKeepsANearMissAndNotAFarOne,aReducedCostWithinTenAllowancesIsNear,theLimitKeepsAnAnswerFarFromTheOptimum,theLimitMovesWithTheTolerances
+N8	the limit is 11 times the tolerances	KILLED	aReducedCostWithinTenAllowancesIsNear,theLimitIsTenTimesTheTolerances
+# N3 before the two boundary lines of aReducedCostWithinTenAllowancesIsNear were added: KILLED	theLimitIsTenTimesTheTolerances

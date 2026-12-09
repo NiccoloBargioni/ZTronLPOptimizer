@@ -77,7 +77,12 @@ private let rootNode = Node<Int>(id: 0, changes: [], bound: 0, depth: 0, estimat
         #expect(seen == [3])
         #expect(await tree.incumbent.objective == 8)
         let summary = await tree.summary()
-        #expect(summary.closeReason == .complete && summary.provenBound >= 7.5)
+        // Corrected by the closing review of group STB-03, finding 1: the parts left, 7.5 and
+        // 8, are at or above the step cutoff 7 + 8e-9, so they prove 8 and the gap closes while
+        // they are open. The assertion read `.complete && provenBound >= 7.5`, the tree's bound
+        // then being the smallest part whatever the cutoff. Its replacement was recorded red on
+        // the code before the repair (`redgreen-stb03/group-review-1-existing-red.txt`).
+        #expect(summary.closeReason == .gapReached && summary.provenBound == 8)
     }
 
     @Test func nodeLimitClosesTheTree() async {

@@ -8,9 +8,10 @@ extension SimplexEngine {
     // MARK: - Warm starts
 
     /// Restores the true bounds and costs if an earlier run was interrupted while a
-    /// perturbation or the artificial bounds of dual phase 1 were in place.
+    /// perturbation, the artificial bounds of dual phase 1 or the boxes of its subproblem
+    /// (`installPhaseOneBounds`) were in place.
     mutating func restoreTrueData() {
-        if boundsPerturbed || artificialBounds {
+        if boundsPerturbed || artificialBounds || phaseOneBounds {
             for j in 0..<total {
                 lower[j] = trueLower[j]
                 upper[j] = trueUpper[j]
@@ -21,12 +22,21 @@ extension SimplexEngine {
             }
             boundsPerturbed = false
             artificialBounds = false
+            phaseOneBounds = false
             rebuildHash()
         }
         if costsPerturbed {
             cost = trueCost
             costsPerturbed = false
         }
+    }
+
+    /// Takes a face off when the pass on it was left by a stop or a failure: the bounds go back
+    /// to the problem's, and the basic values are those of the nonbasic ones as they are then.
+    /// A column the face held on one of its own bounds stays where it is.
+    mutating func leaveFace() {
+        resetBoundsToProblem()
+        if hasFactor { computePrimals() }
     }
 
     /// Puts every column back on the bounds of the engine's problem.
@@ -405,7 +415,10 @@ extension SimplexEngine {
         case .basis(let basis):
             loadBasis(basis)
         case .incremental(let parent, let changes):
-            // The changes are the node's bounds relative to the engine's problem.
+            // The changes are the node's bounds relative to the engine's problem. A node's
+            // start is one bound change from optimal: `.automatic` does not perturb it
+            // (specification v0.2 §4.6), and the run follows `.onStall`.
+            dualStartPending = false
             resetBoundsToProblem()
             loadBasis(parent)
             applyBoundChanges(changes)
@@ -431,7 +444,12 @@ extension SimplexEngine {
     ) async throws -> SimplexOutcome {
         iterations = 0
         phase1Iterations = 0
+        startPerturbations = 0
+        // A run with a cutoff is not perturbed at its start (`.automatic`, specification v0.2
+        // §4.6): under perturbed costs the dual loop does not test the cutoff.
+        dualStartPending = cutoff == nil
         refactorizations = 0
+        artificialBoundInstalls = 0
         consecutiveResidualFailures = 0
         blandRemaining = 0
         fragilePivots = 0
@@ -452,28 +470,61 @@ extension SimplexEngine {
             return conclude(.infeasible)
         }
 
+        // True while the bounds of a face are in place. A stop or a failure inside the pass on
+        // the face leaves `drive` by a throw: the face comes off before the run concludes, as
+        // it does when the pass returns, so that what the outcome claims (its bound,
+        // specification v0.2 §4.4) is claimed of the problem and not of the face. A bound
+        // proven on the face is a bound of the face only (review of STB-03.3, finding 1).
+        var faceInPlace = false
         do {
             if !face.isEmpty {
                 applyFace(face)
+                faceInPlace = true
                 // Whatever this pass concludes — a vertex of the face, or that the face was
                 // misidentified — the pass on the real bounds below decides the answer.
                 let onFace = try await drive(method: method, cutoff: nil, cap: cap, gate: &gate)
                 resetBoundsToProblem()
+                faceInPlace = false
                 if onFace == .optimal, let faceDuals {
                     try await pushDuals(faceDuals, iterationLimit: cap, gate: &gate)
                 }
             }
             var status = try await drive(method: method, cutoff: cutoff, cap: cap, gate: &gate)
-            // "Infeasible" is a claim and the dual ray is its proof. Both methods conclude it
-            // when they can make no further progress, which on an ill-conditioned basis is
-            // not the same thing: without a ray that proves it, nothing is established.
-            if status == .infeasible, !certifyInfeasibility() {
-                // The other method decides, from the all-logical basis; an "infeasible" from
-                // it needs its own proof.
-                status = try await secondOpinion(after: method, cutoff: cutoff, cap: cap, gate: &gate)
-                if status == .infeasible, !certifyInfeasibility() {
-                    await warn(Simplex.uncertifiedInfeasibility)
-                    throw EngineFailure.numerical(Simplex.uncertifiedInfeasibility)
+            // Two of the statuses are claims, and each has a proof that is checked before the
+            // claim leaves the run, whichever pass made it. Each claim gets one more pass.
+            var deciding = method
+            var repeated = false
+            var consulted = false
+            while true {
+                if status == .unbounded, faults.unboundedReadAsInfeasible > 0 {
+                    faults.unboundedReadAsInfeasible -= 1
+                    status = .infeasible
+                    lastDualRay = nil
+                }
+                if status == .unbounded,
+                    !unboundedIsVerified(makeOutcome(.unbounded, dualFeasible: false, primalFeasible: true)) {
+                    // "Unbounded" is a claim and the primal ray is its proof, on the problem as
+                    // given (specification v0.2 §4.1). A ray that fails the check is not
+                    // returned: the method that made the claim runs once more from the basis
+                    // it ended on, and a second ray that fails ends the run.
+                    guard !repeated else { throw EngineFailure.numerical(Simplex.unverifiedRay) }
+                    repeated = true
+                    status = try await repeatUnbounded(method: deciding, cutoff: cutoff, cap: cap, gate: &gate)
+                } else if status == .infeasible, !certifyInfeasibility() {
+                    // "Infeasible" is a claim and the dual ray is its proof. Both methods
+                    // conclude it when they can make no further progress, which on an
+                    // ill-conditioned basis is not the same thing: without a ray that proves
+                    // it, nothing is established. The other method decides, from the
+                    // all-logical basis; an "infeasible" from it needs its own proof.
+                    guard !consulted else {
+                        await warn(Simplex.uncertifiedInfeasibility)
+                        throw EngineFailure.numerical(Simplex.uncertifiedInfeasibility)
+                    }
+                    consulted = true
+                    status = try await secondOpinion(after: method, cutoff: cutoff, cap: cap, gate: &gate)
+                    deciding = method == .primal ? .dual : .primal
+                } else {
+                    break
                 }
             }
             // A whole solve (no cutoff, no iteration budget of a caller that solves many related
@@ -483,11 +534,13 @@ extension SimplexEngine {
             }
             return conclude(status)
         } catch let signal as StopSignal {
+            if faceInPlace { leaveFace() }
             return conclude(.stopped(signal))
         } catch let failure as EngineFailure {
             guard case .numerical(let message) = failure else {
                 throw SolverError.internalInconsistency("unexpected engine failure")
             }
+            if faceInPlace { leaveFace() }
             return conclude(.numericalFailure(message))
         } catch let error as SolverError {
             throw error
@@ -496,8 +549,30 @@ extension SimplexEngine {
         }
     }
 
+    /// The iterations of a clean-up past which the run says that it was long (specification
+    /// v0.2 §4.6): `longCleanUpIterations`, or a tenth of the rows where that is more.
+    static func longCleanUp(rows: Int) -> Int { Swift.max(longCleanUpIterations, rows / 10) }
+
+    /// The cap a clean-up had before specification v0.2 §4.6 took it off. It protects nothing
+    /// now but the reader of a run's warnings: a clean-up past it is reported, not stopped.
+    static var longCleanUpIterations: Int { 500 }
+
+    /// Warns when a clean-up took more than `longCleanUp(rows:)` iterations: once for that
+    /// clean-up, when it has returned, with the count.
+    mutating func warnIfLong(cleanUpAfter kind: String, iterations taken: Int) async {
+        let threshold = Self.longCleanUp(rows: m)
+        guard taken > threshold else { return }
+        await warn(
+            "the clean-up after \(kind) perturbation took \(taken) iterations, more than the \(threshold) past which it is reported")
+    }
+
     /// Runs the requested method, with dual phase 1 when the start is not dual feasible, then
-    /// removes any perturbation and lets the other method clean up (at most 500 iterations).
+    /// removes any perturbation and lets the other method clean up; an "unbounded" concluded
+    /// while the bounds were perturbed or shifted is decided again on the true bounds when its
+    /// point is outside them. A clean-up has no cap of its own (specification v0.2 §4.6): it
+    /// runs to `cap`, the run's iteration limit, and under the gate, and ending there it ends
+    /// the run at its iteration limit; only a test's `faults.cleanupIterationLimit` makes
+    /// passing a budget a failure.
     mutating func drive(
         method: Simplex.Method, cutoff: Double?, cap: Int, gate: inout WorkGate
     ) async throws -> SimplexOutcome.Status {
@@ -509,17 +584,45 @@ extension SimplexEngine {
             status = try await runDualFromAnyStart(cutoff: cutoff, cap: cap, gate: &gate)
         }
 
+        // An "unbounded" concluded while the bounds were perturbed or shifted is a claim about
+        // that relaxation. Its ray is a ray of the true problem too (neither moves a bound that
+        // is infinite or makes one so), but it proves the true problem unbounded only beside a
+        // point of the true problem (`verification/lean/BoundShiftUnbounded.lean`:
+        // `shift_keeps_rays`, `shifted_ray_proves_unbounded_iff_feasible`,
+        // `an_unbounded_relaxation_proves_nothing`; review of STB-07, finding 1). The
+        // perturbation comes off; when the point is then outside the true bounds the primal
+        // method decides again on them, a clean-up pass in which no shift and no perturbation
+        // starts: an "unbounded" from it rests on a point of the true problem
+        // (`shifted_ray_with_a_true_point`), an "infeasible" goes to the run's certificate check.
+        if status == .unbounded, boundsPerturbed {
+            removeBoundPerturbation()
+            if primalInfeasibility().max > 0 {
+                lastPrimalRay = nil
+                let first = iterations
+                let limit = faults.cleanupIterationLimit.map { first + $0 } ?? cap
+                status = try await runPrimalCleanup(iterationLimit: limit, gate: &gate)
+                if status == .iterationLimit, let budget = faults.cleanupIterationLimit {
+                    throw EngineFailure.numerical("the clean-up after bound perturbation exceeded \(budget) iterations")
+                }
+                await warnIfLong(cleanUpAfter: "bound", iterations: iterations - first)
+            }
+        }
         guard status == .optimal else { return status }
 
         // Bounds were perturbed by the primal method: the basis is dual feasible for the true
         // costs, so the dual method repairs whatever the true bounds make infeasible.
         if boundsPerturbed {
             removeBoundPerturbation()
+            // A clean-up is not the dual method's start (`.automatic`, specification v0.2 §4.6).
+            dualStartPending = false
             if primalInfeasibility().max > 0 {
-                let cleaned = try await runDual(iterationLimit: iterations + faults.cleanupIterationLimit, cutoff: nil, gate: &gate)
-                if cleaned == .iterationLimit {
-                    throw EngineFailure.numerical("the clean-up after bound perturbation exceeded \(faults.cleanupIterationLimit) iterations")
+                let first = iterations
+                let limit = faults.cleanupIterationLimit.map { first + $0 } ?? cap
+                let cleaned = try await runDual(iterationLimit: limit, cutoff: nil, gate: &gate)
+                if cleaned == .iterationLimit, let budget = faults.cleanupIterationLimit {
+                    throw EngineFailure.numerical("the clean-up after bound perturbation exceeded \(budget) iterations")
                 }
+                await warnIfLong(cleanUpAfter: "bound", iterations: iterations - first)
                 status = cleaned
             }
         }
@@ -528,10 +631,13 @@ extension SimplexEngine {
         if costsPerturbed, status == .optimal {
             await removeCostPerturbation()
             if dualInfeasibility() > tol.dualFeasibility {
-                let cleaned = try await runPrimalCleanup(iterationLimit: iterations + faults.cleanupIterationLimit, gate: &gate)
-                if cleaned == .iterationLimit {
-                    throw EngineFailure.numerical("the clean-up after cost perturbation exceeded \(faults.cleanupIterationLimit) iterations")
+                let first = iterations
+                let limit = faults.cleanupIterationLimit.map { first + $0 } ?? cap
+                let cleaned = try await runPrimalCleanup(iterationLimit: limit, gate: &gate)
+                if cleaned == .iterationLimit, let budget = faults.cleanupIterationLimit {
+                    throw EngineFailure.numerical("the clean-up after cost perturbation exceeded \(budget) iterations")
                 }
+                await warnIfLong(cleanUpAfter: "cost", iterations: iterations - first)
                 status = cleaned
             }
         }
@@ -578,6 +684,159 @@ extension SimplexEngine {
         return (primalScale, dualScale)
     }
 
+    /// One step of iterative refinement on the basic values (specification v0.2 §4.3).
+    ///
+    /// The residual is r = B·x_B + N·x_N in the logical form `[A −I]`: for row i, a_ij·x_j
+    /// summed over every structural column, basic or not, less the value of the row's
+    /// logical. Each row is summed in a `CompensatedSum`, which keeps what each product and
+    /// each addition rounds away in a second sum; that sum is itself a plain one, so what its
+    /// own additions round away is lost, and a product under 2⁻⁹⁶⁹ can lose part of its error
+    /// (`DoubleDouble.swift`): the result is not exact in general. At a vertex the terms
+    /// cancel, and a plain sum returns the residual with an error of its size or larger, 0
+    /// included: on the row of `aRowWhosePlainSumMissesByMoreThanItsFloorIsUnderItAfterOneCall`
+    /// a plain sum gives 0 where the residual is more than ten rounding floors. Then B·δ = −r
+    /// is solved with the factorization at hand, and x_B ← x_B + δ.
+    ///
+    /// In exact arithmetic, where B is injective and δ solves B·δ = −r exactly, the corrected
+    /// point is the basic solution for the nonbasic values x_N as they stand (at a bound or
+    /// not), wherever x_B started; and the step is that of §4.3, which writes it with the
+    /// other sign (`verification/lean/ResidualCorrection.lean`: `correction_is_exact`,
+    /// `corrected_point_is_the_basic_solution`, `spec_form_at_zero`). What the Lean file takes
+    /// as given: that δ exists and solves the system exactly (a hypothesis; no theorem proves
+    /// that it exists, and the factorization computes it in doubles); that position k of the
+    /// solve is the value of column `head[k]` (the contract of `ftran`, not modelled); and the
+    /// logical's −x term, which is added outside `residual_sums_every_column` (that theorem
+    /// sums the structural columns only).
+    ///
+    /// Returns ‖r‖∞ as it was before the correction. Only basic values move: the nonbasic
+    /// values, the basis and the duals stay as they are.
+    ///
+    /// Two cases are left as they are, with the residual still returned. Without a
+    /// factorization of the current basis (`hasFactor`) there is nothing to solve with: the
+    /// factors of another basis B′ leave (B − B′)·δ behind, which can be more than was there.
+    /// And a residual that is not finite is returned as infinity: an iterate that is not
+    /// finite, a product or a row sum that overflows, or a row whose compensated sum has no
+    /// number where its plain sum is finite (`DoubleDouble.swift`). A correction made from it
+    /// would put a value that is not a number, or an infinity, into the basic values the solve
+    /// carries it to, which need not be every one.
+    mutating func residualCorrection() -> Double {
+        var rows = [CompensatedSum](repeating: CompensatedSum(), count: m)
+        let a = lp.a
+        for j in 0..<n {
+            let xj = x[j]
+            if xj == 0 { continue }
+            for p in a.colStart[j]..<a.colStart[j + 1] {
+                rows[Int(a.rowIndex[p])].addProduct(a.values[p], xj)
+            }
+        }
+        var norm = 0.0
+        for i in 0..<m {
+            rows[i].add(-x[n + i])
+            let residual = rows[i].value
+            guard residual.isFinite else { return .infinity }
+            work[i] = -residual
+            norm = Swift.max(norm, Swift.abs(residual))
+        }
+        guard hasFactor else { return norm }
+        factor.ftran(&work)
+        for k in 0..<m { x[Int(head[k])] += work[k] }
+        return norm
+    }
+
+    /// The most calls of `residualCorrection` on one answer: the passes of specification v0.2
+    /// §4.3 (§4.9).
+    static var residualRefinementPasses: Int { 3 }
+
+    /// The factor by which the residual must fall from one call of `residualCorrection` to the
+    /// next for the loop to call it again: the "factor of 4" of specification v0.2 §4.3 (§4.9).
+    /// It protects the loop from spending its calls on a residual that no longer falls, where
+    /// what is left is rounding and a further correction moves the values by noise.
+    static var residualRefinementFall: Double { 4 }
+
+    /// Refines the basic values of the answer `refine` is about to leave (specification v0.2
+    /// §4.3): `residualCorrection` is called while the residual it returns falls by a factor
+    /// of at least 4 from one call to the next, and at most `residualRefinementPasses` times.
+    ///
+    /// A call returns ‖r‖∞ as it was before its own correction, so what a correction left is
+    /// known only from the next call. A call whose residual is not finite corrects nothing
+    /// and ends the loop. Otherwise the first call corrects and a second call follows, and a
+    /// third follows when the second returned at most a quarter of what the first returned.
+    /// Each call that returns a finite residual corrects, the last one too: what its
+    /// correction left is not measured, also when the correction before it left more than it
+    /// found (`verification/lean/ResidualRefinementLoop.lean`).
+    ///
+    /// Without a factorization of the current basis (`hasFactor`) no call would correct
+    /// anything, and none is made; nor under `faults.skipResidualRefinement`, the hook through
+    /// which a test sees the loop at each place it is called. A factorization that carries
+    /// updates is replaced by a fresh one of the same basis before the first call; if the basis
+    /// cannot be factored afresh, nothing is corrected and the factorization is dropped.
+    ///
+    /// The loop moves values `refine` has already judged, so the values it started from are
+    /// kept, and put back after it unless the corrected point is acceptable: every basic value
+    /// finite, and the largest excess of a basic value over its working bounds at most the
+    /// larger of `tol.primalFeasibility` and the largest excess of the values it started from
+    /// (`basicExcess`; closing review of group STB-04, finding 1). So an answer within the
+    /// tolerance stays within it, a correction that is acceptable is kept, and one that is not
+    /// leaves the values as they were, bit for bit (`verification/lean/
+    /// ResidualRefinementGuard.lean`: `guarded_is_loop_or_start`,
+    /// `guarded_keeps_an_acceptable_correction`, `guarded_puts_back_the_start`,
+    /// `guarded_excess_bound`, `guarded_stays_within_tolerance`, `guarded_finite`; they hold
+    /// for any loop). Finiteness is tested on its own: an excess computed from a value that is
+    /// not a number compares as nothing (`finiteness_must_be_tested`).
+    mutating func refineResidual() {
+        guard !faults.skipResidualRefinement, hasFactor else { return }
+        if factor.updatesSinceRefactor > 0 {
+            // Factors that carry updates are those of another matrix: the update file drops
+            // small entries, and a solve with them leaves (B − B′)·δ behind
+            // (`inexact_solve_leaves_the_difference_of_the_matrices` in `verification/lean/
+            // ResidualCorrection.lean`; review of STB-04.7, finding 4). The basis is factored
+            // afresh first, as it is; where that fails the answer stands as it is, uncorrected.
+            do throws(NumericalError) {
+                try factor.refactor(basic: head, lp: lp)
+            } catch {
+                hasFactor = false
+                return
+            }
+            refactorizations += 1
+            iterationsSinceResidualCheck = 0
+        }
+        var started = [Double](repeating: 0, count: m)
+        for k in 0..<m { started[k] = x[Int(head[k])] }
+        let before = basicExcess()
+        var previous = Double.infinity
+        for _ in 0..<Self.residualRefinementPasses {
+            let residual = residualCorrection()
+            // A residual that is not finite was not corrected. A quarter of infinity is
+            // infinity: the first residual is compared with nothing.
+            guard residual.isFinite, residual <= previous / Self.residualRefinementFall else { break }
+            previous = residual
+        }
+        let after = basicExcess()
+        guard after.finite, after.largest <= Swift.max(tol.primalFeasibility, before.largest) else {
+            for k in 0..<m { x[Int(head[k])] = started[k] }
+            return
+        }
+    }
+
+    /// Whether every basic value is finite, and the largest excess of a finite basic value over
+    /// its working bounds, `max(lower − v, v − upper, 0)`: what the put-back of
+    /// `refineResidual` compares. Unlike `primalInfeasibility`, nothing under the tolerance is
+    /// left out, and a value that is not finite is reported as such rather than compared.
+    func basicExcess() -> (finite: Bool, largest: Double) {
+        var finite = true
+        var largest = 0.0
+        for k in 0..<m {
+            let j = Int(head[k])
+            let value = x[j]
+            guard value.isFinite else {
+                finite = false
+                continue
+            }
+            largest = Swift.max(largest, lower[j] - value, value - upper[j])
+        }
+        return (finite, largest)
+    }
+
     /// A second look at an optimal basis, at tolerances near what double precision supports.
     ///
     /// "Optimal" means that no bound and no reduced-cost sign is violated by more than the
@@ -591,10 +850,13 @@ extension SimplexEngine {
     /// method goes on with the tolerances lowered to that level, and with pivots down to the
     /// same relative size allowed, for a bounded number of pivots.
     ///
-    /// The pass can only replace an optimal answer by a better one. If it ends in anything
-    /// but an optimal basis — a limit, a stop signal, a numerical failure, or a verdict of
-    /// infeasible or unbounded, which at these tolerances is not to be trusted — the engine
-    /// returns to the basis it started from, and that answer stands.
+    /// The pivots of the pass can only replace an optimal answer by a better one. If it ends
+    /// in anything but an optimal basis — a limit, a stop signal, a numerical failure, or a
+    /// verdict of infeasible or unbounded, which at these tolerances is not to be trusted —
+    /// the engine returns to the basis it started from, and that answer stands. (The residual
+    /// refinement that comes last, below, is held to less: what it leaves is kept only where
+    /// every basic value is finite and no further outside its bounds than the tolerance or than
+    /// before; otherwise the values it started from are put back.)
     ///
     /// The basis it started from is the one the method ended on. If the fresh factorization
     /// at the start of the pass refuses that basis and `refactorize` replaces columns, the
@@ -604,6 +866,21 @@ extension SimplexEngine {
     /// on the fresh factorization, is not optimal at the run's own tolerances and the pass
     /// leaves without an optimal basis (or cannot start, rounding being at the level of the
     /// tolerances).
+    ///
+    /// Last, where the answer that stands is the vertex of a basis that the engine holds a
+    /// factorization of — the basis the pass started from, when it is optimal at the tighter
+    /// tolerances, when rounding leaves nothing to refine, or when the pass gave up; the basis
+    /// it pivoted to, when the pass was accepted — the basic values are refined by
+    /// `refineResidual`, before the outcome is made and `Simplex` measures the answer. That
+    /// factorization is fresh, except after an accepted pass, where it can carry updates and
+    /// `refineResidual` factors the basis afresh before it solves. The values the refinement
+    /// moves are compared with their working bounds again, and put back where the corrected
+    /// point is not acceptable (`refineResidual`). The warnings of the pass name the answer
+    /// after the refinement. An answer that stands on the method's own iterates
+    /// (`standOnUpdatedAnswer`) is left as it is, and so is one put back after a stop signal,
+    /// for which nothing is factored. A run whose two feasibility tolerances are both at
+    /// `refinedTolerance` or under, or whose problem has no row, leaves at the first line, and
+    /// nothing is refined.
     mutating func refine(gate: inout WorkGate) async throws {
         let target = Self.refinedTolerance
         guard tol.primalFeasibility > target || tol.dualFeasibility > target, m > 0 else { return }
@@ -641,6 +918,8 @@ extension SimplexEngine {
             if let updated, primalInfeasibility().max > 0 || dualInfeasibility() > tol.dualFeasibility {
                 reinstate(updated)
                 try await standOnUpdatedAnswer(because: Self.vertexNotOptimal)
+            } else {
+                refineResidual()
             }
             await warnIfIllConditioned()
             return
@@ -652,6 +931,7 @@ extension SimplexEngine {
         guard primalViolation > 0 || dualViolation > strict.dualFeasibility else {
             // Optimal at the tighter tolerances as well: the usual case.
             tol = entry
+            refineResidual()
             await warnIfIllConditioned()
             return
         }
@@ -686,16 +966,7 @@ extension SimplexEngine {
         lastPrimalRay = nil
         lastDualRay = nil
 
-        if accepted {
-            var moved = 0.0
-            for j in 0..<n { moved = Swift.max(moved, Swift.abs(x[j] - start.x[j]) / (1 + Swift.abs(start.x[j]))) }
-            if moved > 1e-6 {
-                await warn(
-                    "the first optimal basis was optimal only within the tolerances; pivoting on at tolerance "
-                        + "\(Swift.min(strict.primalFeasibility, strict.dualFeasibility)) moved the solution by up to \(moved) "
-                        + "(relative, scaled problem): the problem is ill-conditioned or has alternative optima")
-            }
-        } else {
+        if !accepted {
             // Back to the vertex the run had proved optimal. The factorization belongs to
             // whatever basis the pass reached, so it is dropped; after a stop signal nothing
             // is rebuilt — the outcome needs the iterates, which are restored, and the caller
@@ -721,7 +992,26 @@ extension SimplexEngine {
             }
             if stopped { return }
             try refactorize()
-            let remaining = Swift.max(primalViolation, dualViolation)
+        }
+        // The vertex the pass was accepted on, or the one the run returned to.
+        refineResidual()
+        // The numbers the warnings name are the answer's, as it is returned: they are read
+        // after the loop (closing review of group STB-04, finding 3).
+        if accepted {
+            var moved = 0.0
+            for j in 0..<n { moved = Swift.max(moved, Swift.abs(x[j] - start.x[j]) / (1 + Swift.abs(start.x[j]))) }
+            if moved > 1e-6 {
+                await warn(
+                    "the first optimal basis was optimal only within the tolerances; pivoting on at tolerance "
+                        + "\(Swift.min(strict.primalFeasibility, strict.dualFeasibility)) moved the solution by up to \(moved) "
+                        + "(relative, scaled problem): the problem is ill-conditioned or has alternative optima")
+            }
+        } else {
+            // The primal part is the largest excess of a basic value of the answer over its
+            // bounds, nothing under the tolerance left out; the dual part is the start's, which
+            // the loop does not move.
+            let left = basicExcess()
+            let remaining = Swift.max(left.finite ? left.largest : .infinity, dualViolation)
             if remaining > 10 * Swift.max(strict.primalFeasibility, strict.dualFeasibility) {
                 await warn(
                     "the solution is optimal within the tolerances, but a violation of \(remaining) remains that pivoting at "
@@ -913,8 +1203,19 @@ extension SimplexEngine {
     ///
     /// Boxed columns flip to the bound their reduced cost wants. If that is not enough and
     /// the start is primal feasible, the primal method takes over (it needs no phase 1).
-    /// Otherwise dual phase 1 boxes the offending columns at ±1e6, the dual method runs, the
-    /// artificial bounds are removed, and the primal method cleans up.
+    /// Otherwise dual phase 1 solves the boxed subproblem (`runDualPhaseOne`, specification
+    /// v0.2 §4.5), within the run's iteration cap. From a basis it leaves dual feasible the
+    /// dual method goes on, with the run's cutoff. A basis it leaves dual infeasible goes to
+    /// the primal method, which decides: that result is no claim about the problem.
+    ///
+    /// The subproblem has a budget of its own, `phaseOneBudgetFactor` × (m + n) iterations
+    /// counted from the call, which a test's hook (`faults.phaseOneIterationLimit`) replaces.
+    /// If it stops at that with iterations of the run's cap left, the start falls back as it
+    /// was before phase 1 existed, with a warning, once in a run: the basis the start was
+    /// entered with is put back and factored again, the ±1e6 boxes go on, the dual method runs
+    /// inside them, they are removed, and the primal method cleans up, unless the run inside
+    /// them reaches the cap itself. If the subproblem stops at the run's cap, the start ends at
+    /// the limit, in the state phase 1 left: nothing could continue, and nothing falls back.
     mutating func runDualFromAnyStart(cutoff: Double?, cap: Int, gate: inout WorkGate) async throws -> SimplexOutcome.Status {
         if !hasFactor { try refactorize() }
         computePrimals()
@@ -928,6 +1229,42 @@ extension SimplexEngine {
         if primalInfeasibility().max == 0 {
             return try await runPrimal(iterationLimit: cap, gate: &gate)
         }
+        // Phase 1 puts its boxes in place of the working bounds and leaves the true ones
+        // behind: a perturbation of the bounds that an earlier pass left is taken off first.
+        if boundsPerturbed { removeBoundPerturbation() }
+        // Phase 1's own budget, counted from the call, which a test's hook replaces; the run's
+        // cap is the limit when less of it is left (and when none is: no `cap − iterations`
+        // is formed then, which a negative cap would overflow).
+        let budget = faults.phaseOneIterationLimit ?? Self.phaseOneBudgetFactor * (m + n)
+        var limit = cap
+        if iterations < cap, budget < cap - iterations {
+            limit = iterations + Swift.max(budget, 0)
+        }
+        // The start as phase 1 is given it, copied as `refine` copies an answer, so that the
+        // fallback can begin where the start before phase 1 began.
+        let entered: Answer = (status: status, head: head, pos: pos, x: x, y: y, d: d)
+        switch try await runDualPhaseOne(iterationLimit: limit, gate: &gate) {
+        case .dualFeasible:
+            return try await runDual(iterationLimit: cap, cutoff: cutoff, gate: &gate)
+        case .dualInfeasible:
+            return try await runPrimal(iterationLimit: cap, gate: &gate)
+        case .iterationLimit:
+            if iterations >= cap { return .iterationLimit }
+            // Stopped by its budget: the fallback starts from the basis the start was entered
+            // with, not from where the subproblem stopped, whose basis can stall the dual method
+            // inside the boxes as well (netlib `israel`, STB-05.7). The basis is factored again,
+            // as the start factors it (a refusal is repaired by `refactorize`), and its values,
+            // reduced costs and flips are those of the start.
+            reinstate(entered)
+            hasFactor = false
+            try refactorize()
+            computePrimals()
+            await computeDualsAsync()
+            if restoreDualFeasibilityByFlipping().flipped { computePrimals() }
+            if artificialBoundInstalls == 0 {
+                await warn("dual phase 1 hit its iteration limit; continuing with artificial bounds")
+            }
+        }
         installArtificialBounds()
         let boxed = try await runDual(iterationLimit: cap, cutoff: nil, gate: &gate)
         removeArtificialBounds()
@@ -935,6 +1272,13 @@ extension SimplexEngine {
             cost = trueCost
             costsPerturbed = false
         }
+        // What the run inside the boxes left is that of their bounds and of its costs: the
+        // values and the reduced costs are those of the true data again, as at phase 1's end.
+        if !hasFactor {
+            try refactorize()
+            computePrimals()
+        }
+        await computeDualsAsync()
         switch boxed {
         case .optimal, .infeasible:
             // "Infeasible inside the box" proves nothing about the real problem; the primal
@@ -967,6 +1311,47 @@ extension SimplexEngine {
         return try await drive(method: other, cutoff: cutoff, cap: cap, gate: &gate)
     }
 
+    /// By how much the pivot tolerance is raised for the run that repeats an "unbounded" whose
+    /// ray failed the check (specification v0.2 §4.1): a ratio test then passes over entries
+    /// ten times larger, so the pivots that run takes rest on larger entries.
+    static var unverifiedRayPivotFactor: Double { 10 }
+
+    /// What the run does with an "unbounded" whose ray fails the check on the problem as given
+    /// (specification v0.2 §4.1): `method` once more from the basis the claim was made on,
+    /// factored afresh, with the pivot tolerance raised tenfold for that pass alone. The bounds
+    /// stay as they are (a branch-and-bound node keeps its bound changes), the counters of the
+    /// safeguards start afresh, and the iteration cap and the gate are the run's.
+    ///
+    /// The raised tolerance is set beside `Tolerances.consistent`, which keeps a pivot
+    /// tolerance at or below the feasibility tolerances and would undo it. It is put back
+    /// however the pass ends, a stop signal and a failure included: a branch-and-bound worker
+    /// runs its next node on this engine.
+    ///
+    /// "From the same basis" is where the method starts. Every "unbounded" is concluded by the
+    /// primal method; a run of the dual method reaches it through that method's own start
+    /// (`runDualFromAnyStart`), which the second pass goes through again: it may move boxed
+    /// columns to the bound their reduced cost asks for before the primal method takes over.
+    mutating func repeatUnbounded(
+        method: Simplex.Method, cutoff: Double?, cap: Int, gate: inout WorkGate
+    ) async throws -> SimplexOutcome.Status {
+        restoreTrueData()
+        lastPrimalRay = nil
+        consecutiveResidualFailures = 0
+        blandRemaining = 0
+        fragilePivots = 0
+        clearTaboo()
+        let entry = tol
+        tol.pivot = Self.unverifiedRayPivotFactor * entry.pivot
+        defer { tol = entry }
+        await warn(
+            "the \(method) method concluded that the problem is unbounded with a ray that does not pass the check "
+                + "on the problem as given (CompiledLP.rayCheck); it runs once more from the same basis, factored "
+                + "afresh, with a pivot tolerance of \(tol.pivot)")
+        if faults.stopInsideUnboundedRetry { throw StopSignal.cancelled }
+        try refactorize()
+        return try await drive(method: method, cutoff: cutoff, cap: cap, gate: &gate)
+    }
+
     /// Whether the run's dual ray, or its negative, is a Farkas certificate of the engine's
     /// problem under its true bounds (`CompiledLP.farkasCheck`); the certifying sign is kept.
     /// The engine's problem is the caller's up to scaling by powers of two, which leaves the
@@ -986,11 +1371,102 @@ extension SimplexEngine {
         return true
     }
 
+    /// `given`, when it is a problem before scaling: one that carries scale factors of its own
+    /// is not. The engine's copy composes such factors with its own, and an outcome's values
+    /// are in the space before all of them, which is not that problem's.
+    var problemBeforeScaling: CompiledLP? {
+        guard let given, given.scaling == nil else { return nil }
+        return given
+    }
+
+    /// The problem a claim of this engine is checked on (specification v0.2 §4.1): the one
+    /// before scaling under the bounds the engine holds now, the columns `applyBoundChanges`
+    /// sets for a branch-and-bound node and any row a face holds while it is in place. The
+    /// engine keeps its bounds in the scaled space; the scale factors are powers of two, so
+    /// a bound comes back as it was given, unless scaling it overflowed, and then the engine
+    /// holds none. Without a problem before scaling it is `lp` under those bounds, in the
+    /// engine's own space. A problem that has not the engine's shape is returned as it is.
+    func problemAsGiven() -> CompiledLP {
+        let before = problemBeforeScaling
+        let base = before ?? lp
+        guard !modifiedColumns.isEmpty, base.n == n, base.m == m else { return base }
+        let scaling = before == nil ? nil : lp.scaling
+        var xl = base.xl
+        var xu = base.xu
+        var rl = base.rl
+        var ru = base.ru
+        var rowsChanged = false
+        for column in modifiedColumns {
+            let j = Int(column)
+            if j < n {
+                let factor = scaling?.columns[j] ?? 1
+                xl[j] = trueLower[j] * factor
+                xu[j] = trueUpper[j] * factor
+            } else {
+                let factor = scaling?.rows[j - n] ?? 1
+                rl[j - n] = trueLower[j] / factor
+                ru[j - n] = trueUpper[j] / factor
+                rowsChanged = true
+            }
+        }
+        let held = base.withColumnBounds(xl: xl, xu: xu)
+        return rowsChanged ? held.withRowBounds(rl: rl, ru: ru) : held
+    }
+
+    /// Whether the ray of `outcome` passes the check of an "unbounded" claim on the problem as
+    /// given (specification v0.2 §4.1): `CompiledLP.rayCheck`, at the strategy's dual
+    /// feasibility tolerance, on `problemAsGiven()`. This is the ray's half of the
+    /// certificate. The point the run ended on is not read, and a ray proves nothing without
+    /// a feasible point (`verification/lean/RayCheck.lean`, `j3_the_ray_alone_proves_nothing`).
+    ///
+    /// An outcome's ray is unscaled, which is the space of the problem before scaling. An
+    /// engine without one checks on its own scaled copy, where the same direction is the ray
+    /// divided by the column factors: an exact ray is one in both spaces
+    /// (`exactRay_unscale_iff`), but the tolerance is not the same in both
+    /// (`h7a_passes_scaled_fails_given`, `h7b_fails_scaled_passes_given`), so the answer of
+    /// such an engine is that of its scaled copy. The bounds the engine holds count: a ray of
+    /// the root's problem need not be one of a node's (`i2_ray_of_the_root_not_of_the_node`).
+    ///
+    /// False for an outcome that is not `.unbounded` or carries no ray, and for a problem
+    /// before scaling that has not the engine's shape. `faults.rejectedRays` makes the next
+    /// checks answer false whatever they are asked, before anything is read.
+    package mutating func unboundedIsVerified(_ outcome: SimplexOutcome) -> Bool {
+        if faults.rejectedRays > 0 {
+            faults.rejectedRays -= 1
+            return false
+        }
+        guard outcome.isUnbounded, var ray = outcome.primalRay else { return false }
+        let problem = problemAsGiven()
+        guard problem.n == n, problem.m == m else { return false }
+        if problemBeforeScaling == nil, let scaling = lp.scaling { ray = scaling.scalePrimal(ray) }
+        return problem.rayCheck(ray, tolerance: config.tolerances.dualFeasibility) == nil
+    }
+
     /// Leaves the engine on true data and packs the final state.
+    ///
+    /// A run that leaves its costs perturbed or shifted (it stopped, failed or proved nothing
+    /// before the perturbation was taken off) is concluded on the true costs: once they are
+    /// back, the multipliers and the reduced costs are recomputed for them on the factors the
+    /// engine holds, so that `y`, `d`, the checked bound made from `y` and `dualFeasible` are
+    /// those of the true costs (review of group STB-06, finding 2). A basis dual feasible for
+    /// the perturbed costs need not be so for the true ones
+    /// (`verification/lean/StartPerturbation.lean`, `perturbed_optimum_need_not_be_true_optimum`).
+    /// Without factors nothing is recomputed, and reduced costs of the perturbed costs vouch
+    /// for nothing: the outcome is not called dual feasible. Phase-1 reduced costs do not read
+    /// the costs and are left as they are. A run that ends optimal or at a cutoff has no
+    /// perturbation left here and pays nothing.
     mutating func conclude(_ status: SimplexOutcome.Status) -> SimplexOutcome {
-        if boundsPerturbed || artificialBounds || costsPerturbed {
+        // True while `y` and `d` belong to costs that are not the true ones.
+        var dualsOfOtherCosts = false
+        if boundsPerturbed || artificialBounds || phaseOneBounds || costsPerturbed {
+            let costsWerePerturbed = costsPerturbed
             restoreTrueData()
-            if hasFactor { computePrimals() }
+            if hasFactor {
+                computePrimals()
+                if costsWerePerturbed && !phase1Pricing { computeDuals() }
+            } else {
+                dualsOfOtherCosts = costsWerePerturbed
+            }
         }
         let primalFeasible: Bool
         switch status {
@@ -1005,7 +1481,8 @@ extension SimplexEngine {
         case .iterationLimit, .stopped:
             // The dual method keeps its basis dual feasible throughout; the primal method
             // only reaches that at optimality.
-            dualFeasible = lastMethod == .dual && !phase1Pricing && dualInfeasibility() <= tol.dualFeasibility
+            dualFeasible = lastMethod == .dual && !phase1Pricing && !dualsOfOtherCosts
+                && dualInfeasibility() <= tol.dualFeasibility
         default: dualFeasible = false
         }
         let outcome = makeOutcome(status, dualFeasible: dualFeasible, primalFeasible: primalFeasible)

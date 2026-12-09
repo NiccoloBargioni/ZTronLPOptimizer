@@ -1,0 +1,32 @@
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift new/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift	2026-12-09 03:03:06
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift	2026-12-09 03:21:01
+@@ -163,15 +163,21 @@
+     /// (`removal_status_rule_boxed_counterexample`). `d` must hold the reduced costs of the
+     /// basis.
+     ///
+-    /// If the subproblem's objective is 0 at the vertex, every status given here keeps its
+-    /// sign rule, in exact arithmetic (`removal_keeps_dual_feasibility`,
+-    /// `removal_keeps_status_rule_unless_boxed`). If it is not, a one-sided or free variable
+-    /// can be left with a reduced cost of the wrong sign: its true bounds allow no other status.
++    /// If cᵀx, for the costs `d` belongs to and without the constant, is 0 at a vertex where
++    /// every nonbasic sits as `installPhaseOneBounds` or an optimal dual run leaves it (each
++    /// one with d ≠ 0 at the end of its box the sign of d asks for), every status given here
++    /// keeps its sign rule, in exact arithmetic (`removal_keeps_dual_feasibility`,
++    /// `removal_keeps_status_rule_unless_boxed`). If that cᵀx is not 0, a one-sided or free
++    /// variable can be left with a reduced cost of the wrong sign: its true bounds allow no
++    /// other status. `objectiveValue()` is not that number: it uses the true costs and adds
++    /// the constant `lp.c0`.
+     ///
+     /// The basic values are recomputed for the nonbasic values as they are then. Without a
+-    /// factorization of the basis (`hasFactor`) they are left as they are, stale: the method
+-    /// that runs next factors the basis and computes them. Does nothing when the boxes are
+-    /// not in place.
++    /// factorization of the basis (`hasFactor`) they are left as they are, stale: the caller
++    /// must factor the basis (`refactorize`, which may repair it) and recompute x_B and d
++    /// before reading them. `computeDuals` does not check `hasFactor`: it solves with
++    /// whatever factors `factor` holds, which after a failed update are not the basis's.
++    /// Does nothing when the boxes are not in place.
+     mutating func removePhaseOneBounds() {
+         guard phaseOneBounds else { return }
+         for j in 0..<total {

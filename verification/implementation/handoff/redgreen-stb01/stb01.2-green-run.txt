@@ -1,0 +1,91 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 89]
+[12 / 35] ZTronLPCompileBudgetTests-product
+[19 / 40] ZTronLPNumericsTests-product
+[26 / 43] ZTronLPCompileBudgetTests-product
+[33 / 44] ZTronLPSimplexTests-product
+[33 / 43] ZTronLPLivenessTests-product
+[41 / 49] ZTronLPCoreTests-product
+[44 / 50] ZTronLPCoreTests-product
+[49 / 51] ZTronLPCoreTests-product
+Build complete! (3,84 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite RayCheckTests started.
+◇ Test aRowBoundThatIsNotMissingIsPresent() started.
+◇ Test aRayThatLeavesARowIsRefused() started.
+◇ Test aRayThatLeavesABoundIsRefused() started.
+◇ Test aRowWithinItsToleranceIsNoExcess() started.
+◇ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() started.
+◇ Test aWrongSignWithinTheToleranceIsNoExcess() started.
+◇ Test whatIsNoRayIsRefused() started.
+◇ Test theWorstExcessCountsColumnsRowsAndTheObjective() started.
+◇ Test withoutAToleranceARowIsItsExactCondition() started.
+◇ Test anEntryAtTheToleranceIsWithinIt() started.
+◇ Test findingF3ADirectionThatARowStopsPasses() started.
+◇ Test everyRowIsReadAndTheWorstExcessIsTheLargest() started.
+◇ Test theWorstExcessIsTheLargest() started.
+◇ Test rowsBoundTheRay() started.
+◇ Test aBoundThatIsNotMissingIsPresent() started.
+◇ Test theLengthOfTheRayDoesNotMatter() started.
+◇ Test aRayAlongAnImprovingColumnHolds() started.
+◇ Test theScalingDoesNotLoseTheSignOfAnEntry() started.
+◇ Test findingF1ATrueRayIsRefused() started.
+◇ Test theSumsOfARowHaveTheLimitsOfDoubles() started.
+◇ Test theSumsOfTheObjectiveHaveTheLimitsOfDoubles() started.
+◇ Test withoutAToleranceAnObjectiveThatFallsWithoutMeasureHolds() started.
+◇ Test awayFromItsRayAnEqualityRefuses() started.
+◇ Test withinTheToleranceADirectionBesideTheRayPasses() started.
+◇ Test theObjectiveMustFallBeyondTheSizeOfItsTerms() started.
+◇ Test theLengthOfTheRayDoesNotMatterToTheRows() started.
+◇ Test withoutAToleranceTheTestsAreTheExactConditions() started.
+━ Test findingF3ADirectionThatARowStopsPasses() recorded a known issue at RayCheckTests.swift:519:9: Expectation failed: lp.rayCheck([1, 0]) != nil
+↳ STB-01 finding F3 (e1_row_unsound): §4.1 passes a direction that a row stops
+↳ lp.rayCheck([1, 0]) != nil → false
+↳   lp.rayCheck([1, 0]) → nil
+━ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() recorded a known issue at RayCheckTests.swift:505:9: Expectation failed: lp.rayCheck([1, -1e-7]) != nil
+↳ STB-01 finding F2 (c2_unsound): §4.1 passes a direction that gains only by crossing a bound
+↳ lp.rayCheck([1, -1e-7]) != nil → false
+↳   lp.rayCheck([1, -1e-7]) → nil
+━ Test findingF1ATrueRayIsRefused() recorded a known issue at RayCheckTests.swift:495:9: Expectation failed: lp.rayCheck([1, 1000]) == nil
+↳ STB-01 finding F1 (c3_incomplete): the objective test of §4.1 refuses an exact ray
+↳ lp.rayCheck([1, 1000]) == nil → false
+↳   lp.rayCheck([1, 1000]) → 0.0
+↳     some → 0.0
+━ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() recorded a known issue at RayCheckTests.swift:507:9: Expectation failed: lp.rayCheck([1, -5e-8]) != nil
+↳ // Not a matter of meeting the limit exactly: half the tolerance passes as well.
+↳ STB-01 finding F2 (c2_unsound): §4.1 passes a direction that gains only by crossing a bound
+↳ lp.rayCheck([1, -5e-8]) != nil → false
+↳   lp.rayCheck([1, -5e-8]) → nil
+✔ Test aRowBoundThatIsNotMissingIsPresent() passed after 0.001 seconds.
+✔ Test theWorstExcessCountsColumnsRowsAndTheObjective() passed after 0.001 seconds.
+✔ Test whatIsNoRayIsRefused() passed after 0.001 seconds.
+✔ Test anEntryAtTheToleranceIsWithinIt() passed after 0.001 seconds.
+✔ Test theWorstExcessIsTheLargest() passed after 0.001 seconds.
+✔ Test aRayThatLeavesABoundIsRefused() passed after 0.001 seconds.
+✔ Test aWrongSignWithinTheToleranceIsNoExcess() passed after 0.001 seconds.
+✔ Test aBoundThatIsNotMissingIsPresent() passed after 0.001 seconds.
+✔ Test aRayThatLeavesARowIsRefused() passed after 0.001 seconds.
+✔ Test aRowWithinItsToleranceIsNoExcess() passed after 0.001 seconds.
+✔ Test aRayAlongAnImprovingColumnHolds() passed after 0.001 seconds.
+✔ Test theLengthOfTheRayDoesNotMatter() passed after 0.001 seconds.
+✔ Test rowsBoundTheRay() passed after 0.001 seconds.
+━ Test findingF3ADirectionThatARowStopsPasses() passed after 0.001 seconds with 1 known issue.
+✔ Test theSumsOfTheObjectiveHaveTheLimitsOfDoubles() passed after 0.001 seconds.
+✔ Test theScalingDoesNotLoseTheSignOfAnEntry() passed after 0.001 seconds.
+✔ Test withoutAToleranceAnObjectiveThatFallsWithoutMeasureHolds() passed after 0.001 seconds.
+━ Test findingF1ATrueRayIsRefused() passed after 0.001 seconds with 1 known issue.
+✔ Test theSumsOfARowHaveTheLimitsOfDoubles() passed after 0.001 seconds.
+✔ Test awayFromItsRayAnEqualityRefuses() passed after 0.001 seconds.
+✔ Test everyRowIsReadAndTheWorstExcessIsTheLargest() passed after 0.001 seconds.
+✔ Test theLengthOfTheRayDoesNotMatterToTheRows() passed after 0.001 seconds.
+✔ Test withoutAToleranceARowIsItsExactCondition() passed after 0.001 seconds.
+✔ Test withoutAToleranceTheTestsAreTheExactConditions() passed after 0.001 seconds.
+━ Test findingF2ADirectionThatGainsOnlyByCrossingABoundPasses() passed after 0.001 seconds with 2 known issues.
+✔ Test withinTheToleranceADirectionBesideTheRayPasses() passed after 0.001 seconds.
+✔ Test theObjectiveMustFallBeyondTheSizeOfItsTerms() passed after 0.001 seconds.
+━ Suite RayCheckTests passed after 0.001 seconds with 4 known issues.
+━ Test run with 27 tests in 1 suite passed after 0.001 seconds with 4 known issues.

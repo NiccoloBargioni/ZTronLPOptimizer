@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000168625"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000168833"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000163208"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000150833"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000148916"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000167542"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000149584"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000190125"/>
+    <testsuite name="TestResults" errors="0" tests="3" failures="5" skipped="0" time="0.009499083">
+        <testcase classname="ZTronLPCoreTests.Refute_edges" name="runningSOverflowLosesTheBound()" time="0.001146208">
+            <failure message="Expectation failed: p.upper[0] &lt;= onePass (error)"/>
+            <failure message="Expectation failed: p.upper[0] &lt;= onePass (error)"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.Refute_edges" name="runningSumsExceedTheStatedBound()" time="0.009047208">
+            <failure message="Expectation failed: running - onePass &lt;= stated * 1.01 (error): // The widening (2r + γ)·N moves the two by less than 1e-20 here."/>
+            <failure message="Expectation failed: running - onePass &lt;= 1e-7 (error): // Σ abs(a_ij·b_j) is 1e18 + 10, below 3·10¹⁹: the bound must not loosen by more than τ."/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.Refute_edges" name="runningTauPartExceedsTheStatedBound()" time="0.009148667">
+            <failure message="Expectation failed: running - onePass &lt;= stated * 1.01 (error)"/>
+        </testcase>
+    </testsuite>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000172834"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000142417"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000151541"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000165458"/>
+</testsuites>

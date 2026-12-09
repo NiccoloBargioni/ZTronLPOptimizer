@@ -1,0 +1,28 @@
+# STB-02.3 at its close (2026-12-06): supportcase35 (MIPLIB 2017, 6,334 x 12,941; the relaxation's optimum is -76,800),
+# dual simplex, default settings. The wrong 'unbounded' of the first sweep is what the groups STB-01 and STB-02 were
+# written for (specification v0.2 §4.2). A measurement, not a test of the suite: the test is STB-08.2's
+# (supportcase35IsBounded).
+#
+#   the first sweep (HEAD of the sweep)                          unbounded ✗
+#   at the close of STB-01 (the engine checks its ray)           numericalFailure("an unbounded ray could not be verified")
+#   at the close of STB-02.3 (the table of §4.2 in secondRun)    optimal, -76,799.99999999994
+#
+# 1. The panel runner, rebuilt first (run-panel.py does not rebuild it):
+#      swift build -c release --package-path Scripts/miplib
+#      python3 -I Scripts/miplib/run-panel.py --only supportcase35 --strategy dual --limit 120 --label stb02.3 full
+| `supportcase35` | stability | 6334×12941 | best -448328 | -76800 ✓ bound 12.1s |
+{"bound": -76799.99999999994, "class": "stability", "instance": "supportcase35", "integrality": 0.33333333333333737, "iterations": 5304, "iterationsPerSecond": 439.01408077754894, "label": "stb02.3", "limit": 120.0, "objective": -76799.99999999994, "peakRSSBytes": 37273600, "phase1Iterations": 0, "refactorizations": 113, "seconds": 12.081617042, "short": "dual", "status": "optimal", "strategy": "Simplex(.dual)", "violationBounds": 6.106226635438361e-15, "violationRows": 2.2737367544323206e-13, "wall": 12.082062583998777, "warnings": 5}
+#
+# 2. The same solve in a debug build (a scratch test on the extracted MPS file, Simplex(.dual).solve(problem.relaxed());
+#    the test was removed after the run), with its warnings: the row of the table that was taken.
+SC35 status=optimal objective=Optional(-76799.99999999994) bound=Optional(-76799.99999999994) iterations=5304 refactorizations=113
+SC35 warning: the basis that is optimal for the scaled problem is not optimal for the problem as given: unscaled, a bound is exceeded by 0.0 and a reduced cost has the wrong sign by 2.384186186648261e-07, beyond the tolerances; solved again without scaling, from that basis
+SC35 warning: the solution is optimal within the tolerances, but a violation of 5.960464521947983e-08 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned
+SC35 warning: the dual method concluded that the problem is unbounded with a ray that does not pass the check on the problem as given (CompiledLP.rayCheck); it runs once more from the same basis, factored afresh, with a pivot tolerance of 1e-06
+SC35 warning: the solution is optimal within the tolerances of the scaled problem, but a violation remains on the problem as given that solving again without scaling could not remove (a bound exceeded by 0.0, a reduced cost of the wrong sign by 2.384186186648261e-07; that run ended in a numerical failure: an unbounded ray could not be verified): the problem is ill-conditioned or badly scaled
+#
+# The scaled run's answer misses the problem as given by 2.384 tolerances (near: the limit is 10); the run without
+# scaling concludes "unbounded" twice with a ray that fails the check and withdraws the claim (STB-01.4); the table
+# keeps the first answer (the third row of §4.2, the first answer near), with the warning that names the violation
+# left and how the second run ended. `aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer` is this in small.
+# What comes back is the scaled run's answer: its objective is 6e-11 above -76,800, and its bound is its objective.

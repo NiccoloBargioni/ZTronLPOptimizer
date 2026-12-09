@@ -1,0 +1,424 @@
+diff -ruN base/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift new/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift
+--- base/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift	2026-12-09 05:49:14
++++ new/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift	2026-12-09 06:51:53
+@@ -685,8 +685,14 @@
+     /// The hand-over, on the two unbounded LPs whose all-logical basis reaches phase 1:
+     /// phase 1 says `.dualInfeasible`, the run goes on with the primal method, from a basis
+     /// that is primal feasible on the one and not on the other, and answers `.unbounded` with
+-    /// a ray that passes the check on the model. That phase 1 ran is what its iterations and
+-    /// the absence of the ±1e6 boxes say: without presolve nothing else can answer.
++    /// a ray that passes the check on the model. That the start enters phase 1 is what the
++    /// first half shows: the all-logical basis is neither dual feasible after the flips nor
++    /// primal feasible, which is the start's condition for phase 1. The public run's phase-1
++    /// iterations and the absence of the ±1e6 boxes do not show it on their own:
++    /// `phase1Iterations` counts the primal method's own phase 1 as well, and both models
++    /// start primal infeasible, so a run sent straight to the primal method shows the same
++    /// two numbers (review of group STB-05, finding 7;
++    /// `demonstration_thePrimalMethodAloneShowsPhaseOneIterationsAndNoInstall`).
+     @Test func anUnboundedLPGoesThroughPhaseOneToThePrimalMethod() async throws {
+         for (lp, handsOnAFeasibleBasis) in Self.unboundedThroughPhaseOne {
+             var start = try Self.engine(on: lp)
+@@ -891,8 +897,12 @@
+ 
+     /// A measurement, not a theorem: none of the node LPs of these models enters dual phase 1
+     /// from its parent's basis. The nodes are those of a depth-first branching on the first
+-    /// fractional column, at most 60 node LPs a model, each solved as branch and bound solves
+-    /// it: the dual method from `.incremental(parent:changes:)`. A node "enters phase 1" when
++    /// fractional column, at most 60 node LPs a model, each solved by the dual method from
++    /// `.incremental(parent:changes:)` as a whole run, with no iteration limit and no cutoff,
++    /// so that each ends with the refinement pass, which branch and bound's node LPs, always
++    /// given an iteration limit, never reach; `PhaseOneRunTests`'
++    /// `noNodeLPSolvedAsBranchAndBoundSolvesItEntersPhaseOne` walks them as branch and bound
++    /// solves them (review of group STB-05, finding 4). A node "enters phase 1" when
+     /// its start, made as `runDualFromAnyStart` makes it, is not dual feasible after the flips
+     /// and not primal feasible; the phase-1 iterations of the run itself are counted as well.
+     /// Nothing in the start looks at the kind of warm start: a parent basis that the
+diff -ruN base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift
+--- base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	2026-12-09 05:49:14
++++ new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	2026-12-09 06:51:53
+@@ -517,12 +517,30 @@
+     /// at the limit. With the default `.onStall` the dual method perturbed its costs after
+     /// 1,000 iterations without growth; phase 1 then ended after 1,325 iterations and the run
+     /// took 1,499. The start before phase 1 existed, which the hook at 0 gives, takes 228
+-    /// iterations with either setting.
++    /// iterations with either setting. Under `.always` (the group's closing review, finding 2)
++    /// the subproblem runs as under `.off`: it is not perturbed at its start (STB-05.3), and
++    /// both stall rules of the dual method ask for `.onStall` or `.automatic`. The ±1e6 run
++    /// after the fallback is perturbed at its start and takes 223 iterations (539 in all). Whether
++    /// `.always` should perturb the subproblem is the owner's question; this test asks only
++    /// for the optimum.
+     ///
+-    /// What holds, for both settings: with a cap of 600 iterations, more than twice what the
+-    /// fallback needs, the dual method reaches the optimum of `israel`. The control is the
++    /// Why the subproblem stalls, as the reviewer's model of the dual loop measured it (a
++    /// re-implementation in Python with numpy, `review-stb05-group/models/trace_israel.py` and
++    /// `israel_bland.py`; not measured on the engine). Row B174 is the cost row except for five
++    /// columns. Under the boxes its logical holds the subproblem's objective (−3,593 in a box
++    /// [−1, 0]), so it is the most violated row and is taken first. Its ratio test is an
++    /// 84-way tie at ratio 1: the step makes those 84 reduced costs 0 at once, and the
++    /// logical leaves at −1 with d = +1, the one dual infeasibility left: the objective is −1.
++    /// From there every ratio test ties at 0, and nothing breaks the ties: there is no
++    /// perturbation, and Bland's rule waits for an exact repeat of the basis and of the
++    /// columns at their upper bounds, which the long step's flips on boxes of width 1 make
++    /// rare. On the engine: the start's objective −3,593 and −1 at pivots 100 and 300
++    /// (`demonstration_israelsSubproblemIsAtMinusOneAtPivots100And300`).
++    ///
++    /// What holds, for the three settings: with a cap of 600 iterations, more than twice what
++    /// the fallback needs, the dual method reaches the optimum of `israel`. The control is the
+     /// fallback under the same cap.
+-    @Test(arguments: [Simplex.Perturbation.off, .onStall])
++    @Test(arguments: [Simplex.Perturbation.off, .onStall, .always])
+     func phaseOneEndsOnIsrael(_ perturbation: Simplex.Perturbation) async throws {
+         let lp = try NetlibFixtures.load("israel")
+         let published = try #require(ReferenceValues.netlib.first { $0.name == "israel" }).optimalObjective
+@@ -538,13 +556,14 @@
+             "\(run.analysis.status) after \(run.analysis.iterations) iterations, \(run.analysis.phase1Iterations) of them in phase 1; the fallback: \(before.analysis.iterations)")
+     }
+ 
+-    /// What `phaseOneEndsOnIsrael` does not assert. With a cap of 600, in both settings, phase 1
+-    /// spends exactly its budget, m + n = 316 iterations, and the run falls back: one install of
+-    /// the ±1e6 boxes, the warning once. The fallback starts from the basis the start was
+-    /// entered with, so it is the start before phase 1 existed: the run takes 316 iterations
+-    /// and then as many as the hook at 0 takes (228; 544 in all, measured 2026-12-09), and
+-    /// reaches the published optimum.
+-    @Test(arguments: [Simplex.Perturbation.off, .onStall])
++    /// What `phaseOneEndsOnIsrael` does not assert. With a cap of 600, in the three settings,
++    /// phase 1 spends exactly its budget, m + n = 316 iterations, and the run falls back: one
++    /// install of the ±1e6 boxes, the warning once. The fallback starts from the basis the
++    /// start was entered with, so it is the start before phase 1 existed: the run takes 316
++    /// iterations and then as many as the hook at 0 takes (228 under `.off` and `.onStall`,
++    /// 544 in all; 223 under `.always`, whose run inside the ±1e6 boxes is perturbed at its
++    /// start, 539 in all; measured 2026-12-09), and reaches the published optimum.
++    @Test(arguments: [Simplex.Perturbation.off, .onStall, .always])
+     func israelFallsBackAtTheBudgetFromItsStart(_ perturbation: Simplex.Perturbation) async throws {
+         let (lp, optimum) = try Self.israel()
+         let strategy = Simplex(.dual, perturbation: perturbation, maxIterations: 600, presolve: false, scaling: .none)
+@@ -705,5 +724,328 @@
+         var gate = WorkGate(deadline: .none)
+         let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: Int.min, gate: &gate)
+         #expect(status == .iterationLimit && engine.iterations == 1 && engine.artificialBoundInstalls == 0, "\(status), \(engine.iterations)")
++    }
++}
++
++// MARK: - The group's closing review (STB-05, 2026-12-09)
++
++extension PhaseOneRunTests {
++    /// Finding 1 of the group's closing review, in the reviewer's words and setting: on
++    /// `israel` under `.off` with a cap of 5,000, phase 1 stopped after 1 pivot or after 316
++    /// (= m + n, the budget) hands over to the ±1e6 fallback, which reaches the optimum with
++    /// one install. Before STB-05.7's fix cycle the fallback started from the basis phase 1
++    /// stopped on, which stalls inside the boxes as well (the reviewer's model: −1,000,000
++    /// for thousands of pivots, the run ending at its limit); it now starts from the basis
++    /// the start was entered with, so the name says when the fallback begins, not where.
++    /// Beyond the reviewer's assertions: the run takes the hook's iterations and then as many
++    /// as the hook at 0 takes (229 and 544 in all, measured 2026-12-09). From where phase 1
++    /// stopped (mutant R0 of STB-05.7's fix cycle) the run ends at the cap with the hook at 1,
++    /// and optimal after 4,994 iterations with it at 316.
++    @Test(arguments: [1, 316])
++    func theFallbackSolvesIsraelFromWherePhaseOneStopped(_ hook: Int) async throws {
++        let (lp, optimum) = try Self.israel()
++        let strategy = Simplex(.dual, perturbation: .off, maxIterations: 5_000, presolve: false, scaling: .none)
++        let alone = try await DualPhaseOneTests.dualRun(lp, strategy, phaseOneIterationLimit: 0)
++        let run = try await DualPhaseOneTests.dualRun(lp, strategy, phaseOneIterationLimit: hook)
++        let error = ReferenceValues.relativeError(run.analysis.objectiveValue ?? .infinity, reference: optimum)
++        let record: Comment =
++            "hook \(hook): \(run.analysis.status) after \(run.analysis.iterations) iterations, \(run.analysis.phase1Iterations) in phase 1, \(run.installs) installs, error \(error); the hook at 0: \(alone.analysis.iterations)"
++        #expect(run.analysis.status == .optimal && run.installs == 1, record)
++        #expect(error <= ReferenceValues.relativeTolerance && !run.leftABox, record)
++        #expect(run.analysis.iterations == hook + alone.analysis.iterations, record)
++    }
++
++    /// The plateau of finding 2, on the engine (the cause is the reviewer's model's, in the
++    /// doc of `phaseOneEndsOnIsrael`): `israel`'s subproblem under `.off`, from the
++    /// all-logical basis after the start's flips, run by the dual method under the boxes up to
++    /// pivot 100 and then, in a second call, up to pivot 300, has the objective −1 at both
++    /// stops. A demonstration: two calls of `runDual`, each starting its loop afresh, not one
++    /// run of `runDualPhaseOne`.
++    @Test func demonstration_israelsSubproblemIsAtMinusOneAtPivots100And300() async throws {
++        let (lp, _) = try Self.israel()
++        var engine = try Self.engine(on: lp, Simplex(.dual, perturbation: .off, presolve: false, scaling: .none))
++        if engine.restoreDualFeasibilityByFlipping().flipped { engine.computePrimals() }
++        engine.installPhaseOneBounds()
++        engine.computePrimals()
++        let start = engine.objectiveValue()
++        var gate = WorkGate(deadline: .none)
++        let first = try await engine.runDual(iterationLimit: 100, cutoff: nil, gate: &gate)
++        let at100 = (engine.iterations, engine.objectiveValue())
++        let second = try await engine.runDual(iterationLimit: 300, cutoff: nil, gate: &gate)
++        let at300 = (engine.iterations, engine.objectiveValue())
++        let record: Comment = "start \(start); \(first) at \(at100.0): \(at100.1); \(second) at \(at300.0): \(at300.1)"
++        #expect(first == .iterationLimit && second == .iterationLimit && at100.0 == 100 && at300.0 == 300, record)
++        #expect(abs(at100.1 + 1) <= 1e-9 && abs(at300.1 + 1) <= 1e-9, record)
++    }
++
++    /// Finding 3 of the group's closing review: a node that enters phase 1 keeps its bounds
++    /// through the removal of the boxes. The LP: minimize −x + 2y, x − y ≤ 1, x + y ≥ 1,
++    /// x, y ≥ 0; the node holds y in [1/4, 3] and starts from the all-logical basis, which is
++    /// primal infeasible (x + y = 1/4 < 1) and dual infeasible (d_x = −1 on a lower-only
++    /// column), so it enters phase 1. Under an iteration limit, as branch and bound solves a
++    /// node, it ends optimal at (5/4, 1/4) with the objective −3/4, the node's optimum
++    /// (`NodeKeepsItsBounds.node_optimum`), on y's bounds [1/4, 3], with no install. A removal
++    /// that put back the problem's bounds would end at the root's optimum (1, 0), −1
++    /// (`root_optimum`, `root_point_is_not_a_node_point`).
++    @Test func aNodeThatEntersPhaseOneKeepsItsBounds() async throws {
++        let lp = denseLP(c: [-1, 2], rows: [[1, -1], [1, 1]], rl: [-inf, 1], ru: [1, inf])
++        var engine = try Self.engine(on: lp)
++        var gate = WorkGate(deadline: .none)
++        let outcome = try await engine.run(
++            method: .dual,
++            warmStart: .incremental(parent: Basis.allLogical(for: lp), changes: [BoundChange(column: 1, lower: 0.25, upper: 3)]),
++            cutoff: nil, iterationLimit: 100, gate: &gate)
++        let record: Comment =
++            "\(outcome.status), x \(Array(outcome.x.prefix(2))), objective \(outcome.objective), phase 1 \(outcome.phase1Iterations), installs \(engine.artificialBoundInstalls), y in [\(engine.lower[1]), \(engine.upper[1])]"
++        #expect(outcome.status == .optimal && outcome.phase1Iterations > 0 && engine.artificialBoundInstalls == 0, record)
++        #expect(abs(outcome.x[0] - 1.25) <= 1e-12 && abs(outcome.x[1] - 0.25) <= 1e-12 && abs(outcome.objective + 0.75) <= 1e-12, record)
++        #expect(engine.lower[1] == 0.25 && engine.upper[1] == 3 && engine.trueLower[1] == 0.25 && engine.trueUpper[1] == 3, record)
++    }
++
++    /// Finding 4 of the group's closing review: the walk of
++    /// `DualPhaseOneTests.noNodeLPOfTheseModelsEntersPhaseOne`, with each node LP solved as
++    /// branch and bound solves it (`Simplex.solveNode`, which this target cannot call: the
++    /// same `run`): the dual method from `.incremental(parent:changes:)` under the iteration
++    /// limit branch and bound gives a first attempt, max(1,000, 10 (m + n))
++    /// (`BranchAndBound.swift`, `nodeIterationLimit`), so that no node LP is refined, and with
++    /// a cutoff once the walk has an incumbent: the best objective of a node whose values are
++    /// integral, less the default gap's slack, max(1e-6, 1e-4 max(1, |incumbent|)) (`Gap`,
++    /// `TreeSearch.cutoff(for:)`; the step cutoff of integral objectives is not modelled). A
++    /// node that stops at the cutoff or at the limit is not branched on. A measurement, not a
++    /// theorem, counted as the walk counts.
++    @Test func noNodeLPSolvedAsBranchAndBoundSolvesItEntersPhaseOne() async throws {
++        var (nodes, notDualFeasible, entering, withPhaseOneIterations, installs) = (0, 0, 0, 0, 0)
++        var (cutOff, limited, incumbents) = (0, 0, 0)
++        var witness: String?
++        for (number, (lp, integer)) in DualPhaseOneTests.branchingModels.enumerated() {
++            let relaxed = lp.relaxed()
++            var engine = try DualPhaseOneTests.engine(on: relaxed, Simplex(.dual, presolve: false))
++            let limit = Swift.max(1_000, 10 * (relaxed.m + relaxed.n))
++            var gate = WorkGate(deadline: .none)
++            let root = try await engine.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++            #expect(root.status == .optimal, "\(root.status)")
++            var open: [(basis: Basis, changes: [BoundChange], x: [Double], objective: Double)] = [(root.basis, [], root.x, root.objective)]
++            var incumbent = Double.infinity
++            var solved = 0
++            while let node = open.popLast(), solved < 60 {
++                guard let j = integer.first(where: { abs(node.x[$0] - node.x[$0].rounded()) > 1e-6 }) else {
++                    if node.objective < incumbent {
++                        incumbent = node.objective
++                        incumbents += 1
++                    }
++                    continue
++                }
++                let cutoff: Double? =
++                    incumbent < .infinity ? incumbent - Swift.max(1e-6, 1e-4 * Swift.max(1, Swift.abs(incumbent))) : nil
++                let held = node.changes.first { $0.column == Int32(j) }
++                let (lower, upper) = (held?.lower ?? lp.xl[j], held?.upper ?? lp.xu[j])
++                for bounds in [(lower, node.x[j].rounded(.down)), (node.x[j].rounded(.up), upper)] where bounds.0 <= bounds.1 {
++                    let changes = node.changes.filter { $0.column != Int32(j) } + [BoundChange(column: Int32(j), lower: bounds.0, upper: bounds.1)]
++                    let start = WarmStart.incremental(parent: node.basis, changes: changes)
++                    engine.prepare(start)
++                    if !engine.hasFactor { try engine.refactorize() }
++                    engine.computePrimals()
++                    engine.computeDuals()
++                    let flips = engine.restoreDualFeasibilityByFlipping()
++                    if flips.flipped { engine.computePrimals() }
++                    var enters = false
++                    if flips.remaining > engine.tol.dualFeasibility {
++                        notDualFeasible += 1
++                        if engine.primalInfeasibility().max > 0 {
++                            entering += 1
++                            enters = true
++                        }
++                    }
++                    let outcome = try await engine.run(method: .dual, warmStart: start, cutoff: cutoff, iterationLimit: limit, gate: &gate)
++                    nodes += 1
++                    solved += 1
++                    installs += engine.artificialBoundInstalls
++                    if outcome.phase1Iterations > 0 { withPhaseOneIterations += 1 }
++                    if enters || outcome.phase1Iterations > 0, witness == nil {
++                        witness = "model \(number), node \(solved), changes \(changes.map { ($0.column, $0.lower, $0.upper) }), \(outcome.status), phase 1 \(outcome.phase1Iterations)"
++                    }
++                    switch outcome.status {
++                    case .optimal: open.append((outcome.basis, changes, outcome.x, outcome.objective))
++                    case .cutoff: cutOff += 1
++                    case .iterationLimit: limited += 1
++                    default: break
++                    }
++                }
++            }
++        }
++        let counts: Comment =
++            "of \(nodes) node LPs: \(notDualFeasible) not dual feasible after the flips, \(entering) entering phase 1, \(withPhaseOneIterations) with phase-1 iterations, \(installs) installs; \(cutOff) at the cutoff, \(limited) at the limit, \(incumbents) incumbents; witness \(witness ?? "none")"
++        #expect(nodes >= 1_000, counts)
++        #expect(notDualFeasible == 0 && entering == 0 && withPhaseOneIterations == 0 && installs == 0, counts)
++    }
++
++    /// Finding 5 of the group's closing review, found sound as built since STB-05.7's fix
++    /// cycle: after a phase 1 stopped by its budget, the fallback puts back the basis the start
++    /// was entered with, and the ±1e6 install then moves only what is dual infeasible there.
++    /// On `israel` (no presolve, no scaling) the driver's fallback is made from the engine's
++    /// pieces in the driver's order (the start's flips, phase 1 to its budget of 316, the
++    /// entry basis put back, factored, its values, reduced costs and flips); every nonbasic the
++    /// install puts on an artificial ±1e6 bound has a reduced cost beyond the dual tolerance on
++    /// the wrong side for the bound it sat on, and every such nonbasic is put on one (the
++    /// reviewer counted 24 of 24). The run then goes on as the driver goes on and ends as the
++    /// engine's own start ends: same status, iterations, basis and values.
++    @Test func theFallbackMovesOnlyWhatIsDualInfeasible() async throws {
++        let (lp, _) = try Self.israel()
++        let strategy = Simplex(.dual, presolve: false, scaling: .none)
++        let cap = 10_000
++        var gate = WorkGate(deadline: .none)
++        var real = try Self.engine(on: lp, strategy)
++        let realStatus = try await real.runDualFromAnyStart(cutoff: nil, cap: cap, gate: &gate)
++
++        var engine = try Self.engine(on: lp, strategy)
++        if engine.restoreDualFeasibilityByFlipping().flipped { engine.computePrimals() }
++        let entered: SimplexEngine.Answer = (
++            status: engine.status, head: engine.head, pos: engine.pos, x: engine.x, y: engine.y, d: engine.d)
++        let phaseOne = try await engine.runDualPhaseOne(
++            iterationLimit: engine.iterations + SimplexEngine.phaseOneBudgetFactor * (lp.m + lp.n), gate: &gate)
++        engine.reinstate(entered)
++        engine.hasFactor = false
++        try engine.refactorize()
++        engine.computePrimals()
++        engine.computeDuals()
++        if engine.restoreDualFeasibilityByFlipping().flipped { engine.computePrimals() }
++        let (before, d, tolerance) = (engine.status, engine.d, engine.tol.dualFeasibility)
++        engine.installArtificialBounds()
++        var (moved, infeasible, both) = (0, 0, 0)
++        for j in 0..<engine.total where engine.pos[j] < 0 {
++            let onArtificial =
++                (engine.status[j] == .atLower && engine.trueLower[j] == -.infinity)
++                || (engine.status[j] == .atUpper && engine.trueUpper[j] == .infinity)
++            let wrongSide: Bool
++            switch before[j] {
++            case .atLower: wrongSide = d[j] < -tolerance
++            case .atUpper: wrongSide = d[j] > tolerance
++            case .free: wrongSide = abs(d[j]) > tolerance
++            default: wrongSide = false
++            }
++            if onArtificial { moved += 1 }
++            if wrongSide { infeasible += 1 }
++            if onArtificial && wrongSide { both += 1 }
++        }
++        let boxed = try await engine.runDual(iterationLimit: cap, cutoff: nil, gate: &gate)
++        engine.removeArtificialBounds()
++        if !engine.hasFactor {
++            try engine.refactorize()
++            engine.computePrimals()
++        }
++        engine.computeDuals()
++        let status = boxed == .optimal || boxed == .infeasible ? try await engine.runPrimal(iterationLimit: cap, gate: &gate) : boxed
++        let record: Comment =
++            "phase 1 \(phaseOne) after \(engine.phase1Iterations); moved \(moved), dual infeasible \(infeasible), both \(both); \(status) after \(engine.iterations), the start's own \(realStatus) after \(real.iterations)"
++        #expect(phaseOne == .iterationLimit && moved == infeasible && both == moved && moved > 0, record)
++        #expect(status == realStatus && status == .optimal && engine.iterations == real.iterations, record)
++        #expect(engine.head == real.head && engine.x == real.x && real.artificialBoundInstalls == 1, record)
++    }
++
++    /// Finding 6 of the group's closing review: what follows phase 1 runs under the run's cap,
++    /// not under phase 1's own limit. On each LP of the family, and on the unbounded LP of
++    /// STB-05.4 whose phase 1 hands over to the primal method after 1 pivot, phase 1 alone
++    /// makes p pivots and the start makes at least 2 more; with the hook at p + 1, so that
++    /// phase 1's limit is passed by anything after it, the start ends as it ends without the
++    /// hook: the same status (`.optimal`, or `.unbounded` after the hand-over) after the same
++    /// iterations, with no install. Without this test only runs longer than phase 1's budget
++    /// of m + n showed it (with a budget factor of 10 the hand-over's line survived every
++    /// test, measured 2026-12-09).
++    @Test func phaseTwoRunsUnderTheRunsCap() async throws {
++        let plain = Simplex(.dual, presolve: false, scaling: .none)
++        let cases: [(name: String, lp: CompiledLP, strategy: Simplex)] =
++            DualPhaseOneTests.family.enumerated().map { ("family LP \($0.offset)", $0.element.instance.lp, DualPhaseOneTests.strategy(scaled: $0.element.scaled)) }
++            + DualPhaseOneTests.unboundedThroughPhaseOne.enumerated().map { ("unbounded LP \($0.offset)", $0.element.lp, plain) }
++        var gate = WorkGate(deadline: .none)
++        var (shown, handedOver) = (0, 0)
++        for (name, lp, strategy) in cases {
++            var alone = try DualPhaseOneTests.engine(on: lp, strategy)
++            if alone.restoreDualFeasibilityByFlipping().flipped { alone.computePrimals() }
++            let ended = try await alone.runDualPhaseOne(iterationLimit: 10_000, gate: &gate)
++            let pivots = alone.iterations
++            var control = try DualPhaseOneTests.engine(on: lp, strategy)
++            let expected = try await control.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++            guard ended != .iterationLimit, control.iterations >= pivots + 2 else { continue }
++            var engine = try DualPhaseOneTests.engine(on: lp, strategy)
++            engine.faults.phaseOneIterationLimit = pivots + 1
++            let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++            let record: Comment =
++                "\(name): phase 1 \(ended) after \(pivots); with the hook at \(pivots + 1) \(status) after \(engine.iterations), without \(expected) after \(control.iterations)"
++            #expect(expected == (ended == .dualFeasible ? .optimal : .unbounded), record)
++            #expect(status == expected && engine.iterations == control.iterations && engine.artificialBoundInstalls == 0, record)
++            shown += 1
++            if ended == .dualInfeasible { handedOver += 1 }
++        }
++        #expect(shown == 16 && handedOver == 1, "\(shown) shown, \(handedOver) of them after a hand-over")
++    }
++
++    /// The doc of `phaseOneBudgetFactor`, on the engine: which of the budget and the dual
++    /// loop's stall perturbation ends a long phase 1 first. On `israel`'s subproblem under
++    /// `.onStall` (no presolve, no scaling, from the all-logical basis after the start's flips)
++    /// the dual method has perturbed nothing after 1,099 pivots and has after 1,100: the
++    /// objective last grew at the check of pivot 100 (from −3,593 to −1), so the rule that
++    /// counts pivots without growth fires 1,000 later. At pivot 1,000 the other rule does not
++    /// fire, because at most 0.3 of the basic variables sit on a bound there. Through the
++    /// driver, with the hook in place of the budget: at 1,000 phase 1 ends before the
++    /// perturbation and the run falls back; at 1,100 right after it, and the run falls back;
++    /// at 1,400 the perturbed subproblem ends on its own after 1,325 pivots, as with no limit.
++    @Test func demonstration_onIsraelTheStallPerturbationComesAfterPivot1100() async throws {
++        let (lp, _) = try Self.israel()
++        let strategy = Simplex(.dual, perturbation: .onStall, presolve: false, scaling: .none)
++        var gate = WorkGate(deadline: .none)
++        var seen: [(pivots: Int, perturbed: Bool, degeneracy: Double)] = []
++        for limit in [1_000, 1_099, 1_100] {
++            var engine = try Self.engine(on: lp, strategy)
++            if engine.restoreDualFeasibilityByFlipping().flipped { engine.computePrimals() }
++            engine.installPhaseOneBounds()
++            engine.computePrimals()
++            let ended = try await engine.runDual(iterationLimit: limit, cutoff: nil, gate: &gate)
++            #expect(ended == .iterationLimit && engine.iterations == limit, "\(limit): \(ended), \(engine.iterations)")
++            seen.append((engine.iterations, engine.costsPerturbed, engine.degeneracyFraction()))
++        }
++        #expect(!seen[0].perturbed && seen[0].degeneracy <= 0.3 && !seen[1].perturbed && seen[2].perturbed, "\(seen)")
++
++        var ends: [(counted: Int, installs: Int)] = []
++        for hook in [1_000, 1_100, 1_400] {
++            let run = try await DualPhaseOneTests.dualRun(lp, strategy, phaseOneIterationLimit: hook)
++            #expect(run.analysis.status == .optimal, "hook \(hook): \(run.analysis.status)")
++            ends.append((run.analysis.phase1Iterations, run.installs))
++        }
++        #expect(ends[0] == (1_000, 1) && ends[1] == (1_100, 1) && ends[2] == (1_325, 0), "\(ends)")
++    }
++
++    /// The doc of `phaseOneBudgetFactor`, on the arithmetic of the dual loop's first stall
++    /// rule as `runDual` writes it (the expression copied here: the rule cannot be called on
++    /// its own). Its reference of growth starts at −∞, and −∞ + 1e-9 (1 + |−∞|) is −∞ + ∞,
++    /// NaN; no value is greater than NaN, so no check sees growth from that start and the
++    /// reference stays at −∞: the rule counts pivots from the call. The second rule is
++    /// written the other way round, `!(progress <= threshold)`, so that its first check counts
++    /// as growth. An engine run that shows the first rule perturbing a run whose objective
++    /// grows was looked for on netlib's 13 models and not found: no dual run there reaches
++    /// 1,000 pivots but `israel`'s, which is not degenerate enough (2026-12-09).
++    @Test func demonstration_theFirstStallRuleOfTheDualLoopSeesNoGrowthFromItsStart() {
++        let start = -Double.infinity
++        let threshold = start + 1e-9 * (1 + Swift.abs(start))
++        #expect(threshold.isNaN)
++        for progress in [-Double.greatestFiniteMagnitude, -3_593, -1, 0, 1, Double.greatestFiniteMagnitude] {
++            #expect(!(progress > threshold), "\(progress)")
++            #expect(!(progress <= threshold), "\(progress)")
++        }
++    }
++
++    /// Finding 7 of the group's closing review: a run's phase-1 iterations and the absence of
++    /// the ±1e6 boxes do not show that dual phase 1 ran. Each of the two unbounded LPs that
++    /// reach phase 1 (`DualPhaseOneTests.unboundedThroughPhaseOne`), solved by the primal
++    /// method alone, which never enters dual phase 1, answers `.unbounded` with phase-1
++    /// iterations, the primal method's own, and no install.
++    @Test func demonstration_thePrimalMethodAloneShowsPhaseOneIterationsAndNoInstall() async throws {
++        for (number, (lp, _)) in DualPhaseOneTests.unboundedThroughPhaseOne.enumerated() {
++            var engine = try DualPhaseOneTests.engine(on: lp, Simplex(.primal, presolve: false, scaling: .none))
++            var gate = WorkGate(deadline: .none)
++            let outcome = try await engine.run(method: .primal, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++            #expect(
++                outcome.status == .unbounded && outcome.phase1Iterations > 0 && engine.artificialBoundInstalls == 0,
++                "LP \(number): \(outcome.status), \(outcome.phase1Iterations), \(engine.artificialBoundInstalls)")
++        }
+     }
+ }

@@ -1,0 +1,49 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+Build complete! (0,69 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite RoundingFloorWarningFindingTests started.
+◇ Test aPointWithACoordinateOfPlusInfinityEarnsNoWarning() started.
+◇ Test anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_:) started.
+◇ Test case passing 1 argument method → .dual to anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_:) started.
+◇ Test case passing 1 argument method → .primal to anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_:) started.
+✘ Test anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningFindingTests.swift:28:9: Expectation failed: !analysis.warnings.isEmpty
+↳ an optimum that misses a row by 1.0499999998359044e-06 carries no warning
+↳ !analysis.warnings.isEmpty → true
+↳   analysis.warnings.isEmpty → false
+↳     analysis.warnings → []
+↳     isEmpty → true
+✘ Test anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningFindingTests.swift:28:9: Expectation failed: !analysis.warnings.isEmpty
+↳ an optimum that misses a row by 1.0499999998359044e-06 carries no warning
+↳ !analysis.warnings.isEmpty → true
+↳   analysis.warnings.isEmpty → false
+↳     analysis.warnings → []
+↳     isEmpty → true
+✘ Test anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning(_:) with 2 test cases failed after 0.001 seconds with 2 issues.
+↳ /// Finding 1. x is fixed at 1 and the row 10·x ≥ 10.00000105 is missed by 1.05e-6
+↳ /// (1.0499999998359044e-6 in doubles). Presolve substitutes x, finds the row empty and
+↳ /// accepts it within its own tolerance, 1e-7 · (1 + 10) = 1.1e-6, so it solves the model
+↳ /// completely, and the answer is "optimal" with a row violation above
+↳ /// `Violation.reportThreshold`. The rounding-floor warning's rule allows the row
+↳ /// 1e-7 · max(1, 10) = 1e-6 only: the point is outside it, and the answer carries no warning
+↳ /// at all. What should hold: such an answer carries a warning (that one or another).
+✘ Test aPointWithACoordinateOfPlusInfinityEarnsNoWarning() recorded an issue at RoundingFloorWarningFindingTests.swift:59:9: Expectation failed: warning == nil
+↳ a bound of row balance is exceeded by 0.001 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625
+↳ warning == nil → false
+↳   warning → "a bound of row balance is exceeded by 0.001 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625"
+↳     some → "a bound of row balance is exceeded by 0.001 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row's terms; the rounding floor of that row is 0.0009765625"
+✘ Test aPointWithACoordinateOfPlusInfinityEarnsNoWarning() failed after 0.002 seconds with 1 issue.
+↳ /// Finding 8. x is in no row, in [0, +∞); y and z are fixed at 1 and miss `balance`,
+↳ /// 1e12·y − 1e12·z ≥ 1e-3, by 1e-3. At the point (+∞, 1, 1) the violation the record would
+↳ /// carry is finite, (0, 1e-3), and the warning's column test reads
+↳ /// max(0 − ∞, ∞ − ∞) = max(−∞, NaN) = −∞ for x, inside any allowance, so a warning comes
+↳ /// back. The engine's rule, `Simplex.unscaledViolation`, whose measure the function's
+↳ /// documentation says it takes, counts a value that is not finite as violating everything.
+↳ /// What should hold: no warning for such a point, as for −∞ at an infinite lower bound.
+✘ Suite RoundingFloorWarningFindingTests failed after 0.002 seconds with 3 issues.
+✘ Test run with 2 tests in 1 suite failed after 0.002 seconds with 3 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

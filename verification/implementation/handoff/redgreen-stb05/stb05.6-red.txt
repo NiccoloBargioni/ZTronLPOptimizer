@@ -1,0 +1,628 @@
+Building for debugging...
+Build complete! (21,50 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite DualPhaseOneTests started.
+◇ Test theNextRunSolvesTheTrueProblem() started.
+◇ Test theVerdictIsTakenOnTheTrueCosts() started.
+◇ Test theResultRestsOnTheSubproblemsOptimum() started.
+◇ Test phaseOneReplacesTheBigBoxes() started.
+◇ Test anUnboundedLPGoesThroughPhaseOneToThePrimalMethod() started.
+◇ Test anUnboundedLPIsDualInfeasible() started.
+◇ Test aSpentCapDoesNotFallBack() started.
+◇ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() started.
+◇ Test removingFromANegativeObjectiveGivesTheStartBack() started.
+◇ Test aCutoffDoesNotEndARunUnderTheBoxes() started.
+◇ Test aStoppedRunIsConcludedOnTheTrueBounds() started.
+◇ Test theTrueDataComesBackFromTheBoxes() started.
+◇ Test anInfeasibleSubproblemIsNotAVerdict() started.
+◇ Test aBoundPerturbationIsTakenOffBeforePhaseOne() started.
+◇ Test theSubproblemIsNotPerturbedAtItsStart() started.
+◇ Test withoutAFactorizationTheBasicValuesAreLeftAsTheyAre() started.
+◇ Test theObjectiveIsMinusTheWeightedDualInfeasibility() started.
+◇ Test thePrimalMethodDecidesFromTheBasisHandedOn() started.
+◇ Test theFallbackStillSolves() started.
+◇ Test theWarningComesOncePerRun() started.
+◇ Test theDualMethodGoesOnWithTheRunsCutoff() started.
+◇ Test phaseOneBoxesFollowTheTable() started.
+◇ Test phaseOneRecomputesDualsOnAFactoredBasis() started.
+◇ Test aFiniteLPGetsADualFeasibleBasis() started.
+◇ Test aThrowLeavesTheBoxesToTheConclusion() started.
+◇ Test theFallbackIsTheStartBeforePhaseOne() started.
+◇ Test removingWithoutTheBoxesChangesNothing() started.
+◇ Test theBoxIsChosenByTheTrueBounds() started.
+◇ Test removingRestoresTheTrueBounds() started.
+✘ Test aSpentCapDoesNotFallBack() recorded an issue at DualPhaseOneTests.swift:739:13: Expectation failed: installs == 0 && warnings.isEmpty
+↳ hook nil: 1, []
+↳ installs == 0 && warnings.isEmpty → false
+↳   installs == 0 → false
+↳   warnings.isEmpty → <not evaluated>
+✘ Test aSpentCapDoesNotFallBack() recorded an issue at DualPhaseOneTests.swift:739:13: Expectation failed: installs == 0 && warnings.isEmpty
+↳ hook Optional(1): 1, []
+↳ installs == 0 && warnings.isEmpty → false
+↳   installs == 0 → false
+↳   warnings.isEmpty → <not evaluated>
+✘ Test aSpentCapDoesNotFallBack() recorded an issue at DualPhaseOneTests.swift:739:13: Expectation failed: installs == 0 && warnings.isEmpty
+↳ hook Optional(5): 1, []
+↳ installs == 0 && warnings.isEmpty → false
+↳   installs == 0 → false
+↳   warnings.isEmpty → <not evaluated>
+✔ Test aStoppedRunIsConcludedOnTheTrueBounds() passed after 0.004 seconds.
+✔ Test theVerdictIsTakenOnTheTrueCosts() passed after 0.004 seconds.
+✔ Test theTrueDataComesBackFromTheBoxes() passed after 0.004 seconds.
+✔ Test theNextRunSolvesTheTrueProblem() passed after 0.004 seconds.
+✔ Test removingFromANegativeObjectiveGivesTheStartBack() passed after 0.004 seconds.
+✔ Test anInfeasibleSubproblemIsNotAVerdict() passed after 0.004 seconds.
+✔ Test anUnboundedLPIsDualInfeasible() passed after 0.004 seconds.
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 0, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✔ Test aCutoffDoesNotEndARunUnderTheBoxes() passed after 0.004 seconds.
+✔ Test theResultRestsOnTheSubproblemsOptimum() passed after 0.004 seconds.
+✔ Test theSubproblemIsNotPerturbedAtItsStart() passed after 0.004 seconds.
+✔ Test theObjectiveIsMinusTheWeightedDualInfeasibility() passed after 0.004 seconds.
+✔ Test thePrimalMethodDecidesFromTheBasisHandedOn() passed after 0.004 seconds.
+✔ Test anUnboundedLPGoesThroughPhaseOneToThePrimalMethod() passed after 0.004 seconds.
+✔ Test withoutAFactorizationTheBasicValuesAreLeftAsTheyAre() passed after 0.004 seconds.
+✔ Test phaseOneBoxesFollowTheTable() passed after 0.004 seconds.
+✔ Test phaseOneRecomputesDualsOnAFactoredBasis() passed after 0.004 seconds.
+✔ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() passed after 0.004 seconds.
+✔ Test aThrowLeavesTheBoxesToTheConclusion() passed after 0.004 seconds.
+✘ Test aSpentCapDoesNotFallBack() failed after 0.004 seconds with 3 issues.
+↳ /// The cap is the run's own: it is compared with the run's count of iterations, not
+↳ /// counted from the call. With 7 iterations behind it and a cap of 8, phase 1 makes one
+↳ /// pivot and the start ends at the limit, on the true bounds. Nothing falls back and no
+↳ /// warning says so: with the cap spent the ±1e6 boxes could not make a pivot. A hook
+↳ /// that leaves the subproblem more than the cap does changes nothing: the smaller of the
+↳ /// two is the limit.
+✔ Test aBoundPerturbationIsTakenOffBeforePhaseOne() passed after 0.004 seconds.
+✔ Test removingWithoutTheBoxesChangesNothing() passed after 0.004 seconds.
+✔ Test theBoxIsChosenByTheTrueBounds() passed after 0.004 seconds.
+✔ Test removingRestoresTheTrueBounds() passed after 0.004 seconds.
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 0: 0, 7, 7
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theWarningComesOncePerRun() recorded an issue at DualPhaseOneTests.swift:851:9: Expectation failed: installs == 2 && warnings == [Self.fallbackWarning]
+↳ 0, []
+↳ installs == 2 && warnings == [Self.fallbackWarning] → false
+↳   installs == 2 → false
+↳   warnings == [Self.fallbackWarning] → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:834:13: Expectation failed: moved <= 1e-12
+↳ LP 0: 2.757946099671966
+↳ moved <= 1e-12 → false
+↳   moved → 2.757946099671966
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 1, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theWarningComesOncePerRun() failed after 0.005 seconds with 1 issue.
+↳ /// The warning comes once in a run, however often the run falls back: two starts on one
+↳ /// engine without a new run between them install the boxes twice and warn once. The
+↳ /// count and the warning are the run's: the next run of the same engine, with the hook
+↳ /// off, installs nothing and carries no warning.
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 2, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 1: 0, 7, 7
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 3, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 4, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 2: 0, 11, 10
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 5, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 6, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 7, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 3: 0, 13, 13
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 8, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 4: 0, 12, 7
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:834:13: Expectation failed: moved <= 1e-12
+↳ LP 4: 6.822413112060575
+↳ moved <= 1e-12 → false
+↳   moved → 6.822413112060575
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 9, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 10, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 5: 0, 6, 5
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:834:13: Expectation failed: moved <= 1e-12
+↳ LP 5: 82.55063991155518
+↳ moved <= 1e-12 → false
+↳   moved → 82.55063991155518
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 11, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 12, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 6: 0, 7, 10
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:834:13: Expectation failed: moved <= 1e-12
+↳ LP 6: 8.907777968396479
+↳ moved <= 1e-12 → false
+↳   moved → 8.907777968396479
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 13, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 7: 0, 7, 6
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 14, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 15, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 16, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 8: 0, 12, 7
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 17, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 18, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✔ Test theDualMethodGoesOnWithTheRunsCutoff() passed after 0.021 seconds.
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 9: 0, 11, 10
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 19, presolve true, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 0, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 10: 0, 7, 6
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 11: 0, 6, 7
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 1, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 12: 0, 5, 8
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 2, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 13: 0, 12, 11
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 14: 0, 10, 9
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 15: 0, 4, 4
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✔ Test aFiniteLPGetsADualFeasibleBasis() passed after 0.029 seconds.
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 3, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 16: 0, 12, 7
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 4, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 5, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 17: 0, 11, 12
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 6, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 7, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 8, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 18: 0, 14, 14
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 9, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:833:13: Expectation failed: installs == 1 && iterations == before.iterations && basis == before.head
+↳ LP 19: 0, 6, 5
+↳ installs == 1 && iterations == before.iterations && basis == before.head → false
+↳   installs == 1 && iterations == before.iterations → false
+↳   basis == before.head → <not evaluated>
+✘ Test theFallbackIsTheStartBeforePhaseOne() recorded an issue at DualPhaseOneTests.swift:834:13: Expectation failed: moved <= 1e-12
+↳ LP 19: 4.604060774824264
+↳ moved <= 1e-12 → false
+↳   moved → 4.604060774824264
+✘ Test theFallbackIsTheStartBeforePhaseOne() failed after 0.035 seconds with 25 issues.
+↳ /// With the hook at 0 the fallback is the start as it was before phase 1 existed. That
+↳ /// start is made here from the engine's pieces (the flips, the ±1e6 boxes, the dual method
+↳ /// inside them, the boxes off, the primal method) and ends, on each LP of the family, with
+↳ /// the same status after the same number of iterations on the same basis and the same
+↳ /// values.
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 10, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 11, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 12, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 13, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 14, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 15, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✔ Test phaseOneReplacesTheBigBoxes() passed after 0.040 seconds.
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 16, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 17, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 18, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 19, presolve true, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 0, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 1, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 2, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 3, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 4, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 5, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 6, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 7, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 8, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 9, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 10, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 11, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 12, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 13, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 14, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 15, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 16, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 17, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 18, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 19, presolve false, hook 0: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 0, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 1, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 2, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 3, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 4, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 5, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 6, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 7, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 8, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 9, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 10, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 11, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 12, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 13, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 14, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 15, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 16, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 17, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 18, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() recorded an issue at DualPhaseOneTests.swift:804:21: Expectation failed: warned == 1 && run.installs == 1 && !run.leftABox
+↳ LP 19, presolve false, hook 1: 0, 0, false
+↳ warned == 1 && run.installs == 1 && !run.leftABox → false
+↳   warned == 1 && run.installs == 1 → false
+↳   !run.leftABox → <not evaluated>
+✘ Test theFallbackStillSolves() failed after 0.087 seconds with 80 issues.
+↳ /// The row's test (STB-05.6). With the hook at 0 phase 1 gives up before its first pivot,
+↳ /// and with it at 1 after one, both with iterations left: the ±1e6 boxes take over. On the
+↳ /// family, as `Simplex(.dual)` and without presolve, each run reaches its optimum to 1e-9,
+↳ /// carries the warning once and installs the boxes once, and leaves no box behind: both
+↳ /// flags down, the true bounds in place.
+✘ Suite DualPhaseOneTests failed after 0.087 seconds with 109 issues.
+✘ Test run with 29 tests in 1 suite failed after 0.087 seconds with 109 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

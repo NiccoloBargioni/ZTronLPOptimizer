@@ -610,14 +610,96 @@ extension SimplexEngine {
         boundsPerturbed = true
     }
 
-    /// Restores the true bounds and puts every nonbasic column back on them.
+    /// Restores the true bounds and puts every nonbasic column back on them, with the status
+    /// they call for, as close to the one it has as they allow (`nonbasicStatus`, as
+    /// `restoreTrueData` does), and the hash of the basis to match. A fixed column that a shift
+    /// made two-sided and that left the basis at one of its working bounds is fixed again
+    /// (review of STB-07, finding 3); a column of the older perturbation (`perturbBounds`, which
+    /// moves no fixed and no infinite bound) keeps its status.
     mutating func removeBoundPerturbation() {
         guard boundsPerturbed else { return }
         lower = trueLower
         upper = trueUpper
-        for j in 0..<total where pos[j] < 0 { placeNonbasic(j) }
+        for j in 0..<total where pos[j] < 0 {
+            status[j] = nonbasicStatus(j, preferred: status[j])
+            placeNonbasic(j)
+        }
+        rebuildHash()
         boundsPerturbed = false
         computePrimals()
+    }
+
+    /// Bound shifting (specification v0.2 §4.7). A basic variable outside a working bound by
+    /// an excess that the feasibility tolerance does not cover (what `primalInfeasibility`
+    /// counts) and that is at most `shiftLimitFactor` tolerances times max(1, |bound|) has
+    /// that bound moved to its value. Returns how many bounds moved and the largest excess
+    /// that is left, 0 when none is: an excess above the limit moves nothing, and each
+    /// variable is judged on its own. An infinite bound has no excess, and a value that is
+    /// not a number is none, as it is none for `primalInfeasibility`. With nothing left the
+    /// basis is primal feasible for the working bounds.
+    ///
+    /// A shift only widens the working interval and puts the value inside it, so the shifted
+    /// problem is a relaxation of the true one (`verification/lean/BoundShift.lean`,
+    /// `shift_makes_value_feasible`, `shift_only_widens`, `true_bounds_inside_working_bounds`,
+    /// `relaxed_minimum_bounds_true_minimum`). It is a bound perturbation: `boundsPerturbed`
+    /// goes up when a bound moved, and the end of the run puts the true bounds back
+    /// (`removeBoundPerturbation`). Until then a fixed variable that was shifted is not fixed
+    /// (`fixed_variable_shift`): `exchange` gives it the status of the bound it leaves at.
+    ///
+    /// The excess is measured from the working bound of the moment, not from the true one.
+    /// One shift moves a bound by at most the limit
+    /// (`one_shift_moves_a_bound_by_at_most_the_limit`); k shifts of the same bound can move
+    /// it by k times the limit (`repeated_shifts_reach_k_times_the_limit`).
+    mutating func shiftBoundsToValues() -> (shifted: Int, unabsorbed: Double) {
+        let tolerance = tol.primalFeasibility
+        var shifted = 0
+        var unabsorbed = 0.0
+        for k in 0..<m {
+            let j = Int(head[k])
+            let value = x[j]
+            let below = lower[j] - value
+            let above = value - upper[j]
+            if below > tolerance {
+                if below <= Self.shiftLimitFactor * tolerance * Swift.max(1, Swift.abs(lower[j])) {
+                    lower[j] = value
+                    shifted += 1
+                } else {
+                    unabsorbed = Swift.max(unabsorbed, below)
+                }
+            } else if above > tolerance {
+                if above <= Self.shiftLimitFactor * tolerance * Swift.max(1, Swift.abs(upper[j])) {
+                    upper[j] = value
+                    shifted += 1
+                } else {
+                    unabsorbed = Swift.max(unabsorbed, above)
+                }
+            }
+        }
+        if shifted > 0 { boundsPerturbed = true }
+        return (shifted, unabsorbed)
+    }
+
+    /// The fault hook `faults.phaseTwoDrift`: the basic variable at the lowest basis position
+    /// that sits on a finite working bound, within the feasibility tolerance, is put `amount`
+    /// past that bound — below its lower bound if it sits on that one, above its upper bound
+    /// otherwise — and `injectedDrifts` counts it. Returns false, having changed nothing, when
+    /// no basic variable sits on a bound. Which variable is a function of the basis and its
+    /// values alone: no clock, and nothing drawn from the engine's random stream
+    /// (`nextRandom`), whose later draws size the perturbations.
+    mutating func injectDrift(_ amount: Double) -> Bool {
+        for k in 0..<m {
+            let j = Int(head[k])
+            if Swift.abs(x[j] - lower[j]) <= tol.primalFeasibility {
+                x[j] = lower[j] - amount
+            } else if Swift.abs(upper[j] - x[j]) <= tol.primalFeasibility {
+                x[j] = upper[j] + amount
+            } else {
+                continue
+            }
+            injectedDrifts += 1
+            return true
+        }
+        return false
     }
 
     // MARK: - The primal loop
@@ -634,6 +716,8 @@ extension SimplexEngine {
         if config.perturbation == .always && !boundsPerturbed && !suppressPerturbation { perturbBounds() }
         var verifications = 0
         var phaseReturns = 0
+        // The iteration of the last push of `faults.phaseTwoDrift`.
+        var lastDrift = iterations
         var tabooResets = 0
         var forceRefactor = false
         bestProgressValue = .infinity
@@ -654,14 +738,31 @@ extension SimplexEngine {
                 if try checkResidual(), phase == 2 { await computeDualsAsync() }
             }
 
-            let infeasibility = primalInfeasibility()
+            if phase == 2, let drift = faults.phaseTwoDrift, iterations - lastDrift >= Swift.max(1, drift.every),
+                injectDrift(drift.amount) {
+                lastDrift = iterations
+            }
+            var infeasibility = primalInfeasibility()
             if phase == 2 && infeasibility.max > 0 {
-                // Drift, or a bound that moved under a basic variable.
-                phaseReturns += 1
-                if phaseReturns > 25 {
-                    throw EngineFailure.numerical("primal feasibility could not be maintained")
+                // Drift, or a bound that moved under a basic variable. An excess within the
+                // limit of a shift is absorbed by its working bound and the method stays in
+                // phase 2 (specification v0.2 §4.7): the values, the reduced costs and the
+                // pricing weights do not read the bounds, so nothing is recomputed
+                // (`verification/lean/BoundShift.lean`, `status_rule_does_not_read_the_bound`).
+                // A larger excess sends the method back to phase 1, `phaseReturnLimit` times
+                // at most. A shift is a bound perturbation, and none starts inside a clean-up
+                // pass (`suppressPerturbation`), whose caller follows it with no clean-up of
+                // its own: there every excess goes back to phase 1. A run that is shifted at
+                // every iteration stays in phase 2; what bounds it is its iteration limit.
+                if suppressPerturbation || shiftBoundsToValues().unabsorbed > 0 {
+                    phaseReturns += 1
+                    if phaseReturns > Self.phaseReturnLimit {
+                        throw EngineFailure.numerical("primal feasibility could not be maintained")
+                    }
+                    phaseOneReturns += 1
+                    phase = 1
                 }
-                phase = 1
+                infeasibility = primalInfeasibility()
             }
             if phase == 1 {
                 if infeasibility.max == 0 {
@@ -682,8 +783,14 @@ extension SimplexEngine {
             var fragile = false
             if entering == nil {
                 // Nothing prices out. Trust that only on iterates that come straight from a
-                // fresh factorization.
-                if factor.updatesSinceRefactor > 0 && verifications < 8 {
+                // fresh factorization, or, once the 8 verifications are spent, on updated ones
+                // whose residual is acceptable (`residualIsAcceptable`, §6.3) where they would be
+                // called optimal: values the updates left wrong are recomputed first (review of
+                // STB-07, finding 2). Phase 1 concludes nothing that is not checked after it: an
+                // "infeasible" needs a dual ray that passes the certificate check. A
+                // refactorization sets the update count to 0, so every further pass through here
+                // follows a pivot: the run's iteration limit bounds them.
+                if factor.updatesSinceRefactor > 0 && (verifications < 8 || (phase == 2 && !residualIsAcceptable())) {
                     verifications += 1
                     forceRefactor = true
                     continue
@@ -732,7 +839,9 @@ extension SimplexEngine {
                     markTaboo(q)
                     continue
                 }
-                if factor.updatesSinceRefactor > 0 && verifications < 8 {
+                // As for "optimal" above: updated values are trusted only with an acceptable
+                // residual once the verifications are spent.
+                if factor.updatesSinceRefactor > 0 && (verifications < 8 || !residualIsAcceptable()) {
                     verifications += 1
                     forceRefactor = true
                     continue
@@ -795,13 +904,20 @@ extension SimplexEngine {
                 }
             }
 
-            // Stall detection, every 100 iterations.
+            // Stall detection, every 100 iterations: the objective of the phase should keep
+            // falling.
             if iterations % 100 == 0 {
                 let progress = phase == 1 ? primalInfeasibility().sum : objectiveValue()
-                if progress < bestProgressValue - 1e-9 * (1 + Swift.abs(bestProgressValue)) {
+                // Progress is a fall by more than 1e-9 relative since the last check that
+                // showed it. The comparison is written so that the first check of a phase (no
+                // reference yet: ∞ − ∞ is NaN, and nothing is ≥ NaN) counts as progress.
+                // Written `progress < threshold` it never did: the reference stayed at ∞, and
+                // the rule counted every pivot from the start of the phase, progress or not
+                // (`StallRuleTests`).
+                if !(progress >= bestProgressValue - 1e-9 * (1 + Swift.abs(bestProgressValue))) {
                     bestProgressValue = progress
                     lastProgressIteration = iterations
-                } else if iterations - lastProgressIteration >= 1_000, config.perturbation == .onStall,
+                } else if iterations - lastProgressIteration >= 1_000, config.perturbation.waitsForAStall,
                           !boundsPerturbed, !suppressPerturbation, degeneracyFraction() > 0.3 {
                     perturbBounds()
                     lastProgressIteration = iterations

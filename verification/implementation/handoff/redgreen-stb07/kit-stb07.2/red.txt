@@ -1,0 +1,25 @@
+# swift test -Xswiftc -warnings-as-errors --filter BoundShiftTests, the steps before + tests + stub of STB-07.2
+✔ Test demonstration_repeatedShiftsOfOneBoundAddUp() passed after 0.001 seconds.
+✔ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() passed after 0.001 seconds.
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:353:9: Expectation failed: pushed == [true, true, true, true, false]
+✔ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() passed after 0.001 seconds.
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:364:29: Expectation failed: values[step] == expected[step]
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:364:29: Expectation failed: values[step] == expected[step]
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:364:29: Expectation failed: values[step] == expected[step]
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:364:29: Expectation failed: values[step] == expected[step]
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:364:29: Expectation failed: values[step] == expected[step]
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() recorded an issue at BoundShiftTests.swift:366:9: Expectation failed: after.count == 4 && after.stream == stream && after.logical == -3
+✘ Test thePushGoesToTheLowestBasicVariableOnABound() failed after 0.002 seconds with 7 issues.
+✔ Test theLimitIsInclusiveAndRelativeToTheBound() passed after 0.002 seconds.
+✔ Test smallExcessesAreAbsorbed() passed after 0.002 seconds.
+✔ Test noExcessWithoutAFiniteBoundAFiniteValueAndABasicVariable() passed after 0.002 seconds.
+✔ Test whatTheMeasureDoesNotCountIsNotShifted() passed after 0.002 seconds.
+✔ Test nothingIsPushedWithoutABasicVariableOnABoundOrOutsidePhaseTwo() passed after 0.003 seconds.
+✘ Test theDriftHookMovesABasicVariable() recorded an issue at BoundShiftTests.swift:328:17: Expectation failed: run.drifts >= 1
+✘ Test theDriftHookMovesABasicVariable() recorded an issue at BoundShiftTests.swift:328:17: Expectation failed: run.drifts >= 1
+✘ Test theDriftHookMovesABasicVariable() recorded an issue at BoundShiftTests.swift:328:17: Expectation failed: run.drifts >= 1
+✘ Test theDriftHookMovesABasicVariable() recorded an issue at BoundShiftTests.swift:328:17: Expectation failed: run.drifts >= 1
+✘ Test theDriftHookMovesABasicVariable() failed after 0.009 seconds with 4 issues.
+✘ Suite BoundShiftTests failed after 0.009 seconds with 11 issues.
+✘ Test run with 10 tests in 1 suite failed after 0.009 seconds with 11 issues.
+# real	1m0.735s

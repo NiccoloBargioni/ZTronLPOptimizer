@@ -321,7 +321,8 @@ public struct CPSAT: SolverStrategy {
         let warnings = await sink.warnings
         let record = SolveRecord(
             status: status, objectiveValue: objectiveValue, bound: bound, primal: primal, dual: nil,
-            reducedCosts: nil, seconds: seconds, warnings: warnings)
+            reducedCosts: nil, seconds: seconds, warnings: warnings,
+            violation: primal.map { Violation(of: $0, on: problem) })
         let analysis = CPSATAnalysis(
             base: record,
             conflicts: reports.reduce(0) { $0 + $1.conflicts },

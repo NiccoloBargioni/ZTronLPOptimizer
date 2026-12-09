@@ -1,0 +1,258 @@
+diff -ruN base/Tests/ZTronLPSimplexTests/CheckedDualBoundTests.swift new/Tests/ZTronLPSimplexTests/CheckedDualBoundTests.swift
+--- base/Tests/ZTronLPSimplexTests/CheckedDualBoundTests.swift	2026-12-07 13:53:54
++++ new/Tests/ZTronLPSimplexTests/CheckedDualBoundTests.swift	2026-12-09 07:56:26
+@@ -91,6 +91,18 @@
+         try await Self.expectEveryDualFeasibleStopCarriesABound(.onStall)
+     }
+ 
++    /// With costs perturbed from the first iteration (`.always`), no stop the engine calls
++    /// dual feasible is left without a bound either: 29 of the 90 runs stop on a basis called
++    /// dual feasible, and each of the 29 carries one. A run concluded with its costs still
++    /// perturbed has its multipliers and reduced costs recomputed on the true costs (`conclude`,
++    /// review of group STB-06, finding 2), and the bound and "dual feasible" are said of those.
++    /// Moved, its body unchanged, from `CheckedDualBoundFindingTests`, where it failed while
++    /// the multipliers held were those of the perturbed costs (25 of 29 such stops without a
++    /// bound when the review measured it).
++    @Test func aDualFeasibleStopCarriesABoundUnderPerturbedCosts() async throws {
++        try await CheckedDualBoundTests.expectEveryDualFeasibleStopCarriesABound(.always)
++    }
++
+     /// Confirmed: a bound of an unbounded problem would be false whatever its value, and none
+     /// of 20 unbounded problems, by either method, ends with one.
+     @Test(arguments: methods)
+@@ -212,14 +224,6 @@
+ // `verification/implementation/handoff/redgreen-stb03/stb03.3-findings-red-run.txt`.
+ 
+ @Suite struct CheckedDualBoundFindingTests {
+-    /// FINDING (a cost of the checked bound). With costs perturbed from the first iteration,
+-    /// 24 of the 25 stops the engine calls dual feasible carry no bound; before the step each
+-    /// carried its objective. The cause is not looked into: the multipliers held are those of
+-    /// the perturbed costs, and "dual feasible" is said of them.
+-    @Test func aDualFeasibleStopCarriesABoundUnderPerturbedCosts() async throws {
+-        try await CheckedDualBoundTests.expectEveryDualFeasibleStopCarriesABound(.always)
+-    }
+-
+     /// FINDING (to decide). x + y ≥ 1 with x, y ≤ 0.25 and costs 1, 1: the outcome of this
+     /// infeasible problem now carries the bound 1, and the public analysis reports it beside
+     /// the status `.infeasible`. The number is no false claim (a problem with no point has no
+diff -ruN base/Tests/ZTronLPSimplexTests/StartPerturbationTests.swift new/Tests/ZTronLPSimplexTests/StartPerturbationTests.swift
+--- base/Tests/ZTronLPSimplexTests/StartPerturbationTests.swift	2026-12-09 07:29:47
++++ new/Tests/ZTronLPSimplexTests/StartPerturbationTests.swift	2026-12-09 07:56:26
+@@ -1035,70 +1035,160 @@
+         #expect(starts == 0 && !perturbed, "\(starts)")
+     }
+ 
+-    /// `lp` with `count` empty rows of bounds [0, 1] after its own: their logicals are basic at
+-    /// 0, on a bound, whatever the method does.
+-    static func withEmptyRows(_ lp: CompiledLP, _ count: Int) -> CompiledLP {
+-        var entries: [(row: Int, col: Int, value: Double)] = []
+-        for j in 0..<lp.n {
+-            for p in lp.a.colStart[j]..<lp.a.colStart[j + 1] { entries.append((Int(lp.a.rowIndex[p]), j, lp.a.values[p])) }
+-        }
++    /// A true stall of the dual loop: `rows` rows x_i ≥ 1 and `boundRows` rows z_k ≥ 0, each
++    /// holding its own column alone, columns x_i ≥ 0 of cost 0 and z_k ≥ 0 of cost 1. Every
++    /// point the dual method passes has the objective 0 (x_i costs nothing, z_k stays at 0), so
++    /// no check of a stall rule after the first shows growth. From the all-logical basis, dual
++    /// feasible, the dual method makes one pivot a row x_i ≥ 1, x_i in at 1 and the logical out,
++    /// each with a dual step of 0. The logicals of the rows z_k stay basic at 0, on their bound;
++    /// no other basic variable is on one (x_i is at 1, the logical of a row not yet pivoted at
++    /// 0 under its bound 1), so the share of basic variables on a bound is
++    /// boundRows / (rows + boundRows) at every vertex. Under `.off` the run ends optimal at 0
++    /// after `rows` pivots (measured for 1,200 rows with 0 and with 800 bound rows).
++    static func zeroCostCovering(rows: Int, boundRows: Int) -> CompiledLP {
++        let n = rows + boundRows
+         return CompiledLP(
+-            a: SparseCSC.fromTriplets(rows: lp.m + count, cols: lp.n, entries), c: lp.c, sense: lp.sense, xl: lp.xl,
+-            xu: lp.xu, rl: lp.rl + [Double](repeating: 0, count: count), ru: lp.ru + [Double](repeating: 1, count: count))
++            a: SparseCSC.fromTriplets(rows: n, cols: n, (0..<n).map { (row: $0, col: $0, value: 1.0) }),
++            c: (0..<n).map { $0 < rows ? 0 : 1 }, sense: .minimize, xl: [Double](repeating: 0, count: n),
++            xu: [Double](repeating: .infinity, count: n), rl: (0..<n).map { $0 < rows ? 1 : 0 },
++            ru: [Double](repeating: .infinity, count: n))
+     }
+ 
+-    /// REVIEW FINDING 5 (review of group STB-06). The first stall rule of the dual loop (no
+-    /// growth of the objective for 1,000 iterations, more than 30% of the basic variables on a
+-    /// bound) answers under `.automatic` as under `.onStall`. Its test of growth never records
+-    /// any: the best value starts at −∞, and −∞ + ∞ is NaN, above which nothing is. So it
+-    /// fires 1,000 iterations into a run of the dual loop whose basic variables are more than
+-    /// 30% on a bound, whether the objective grows or not. The assignment LP of order 46 with
+-    /// every cost 1 takes 1,081 dual iterations, its objective growing (the second rule, which
+-    /// sees growth, does not fire); with 92 empty rows, whose logicals keep half the basic
+-    /// variables on a bound, the first rule perturbs the costs at iteration 1,000 under
+-    /// `.onStall` and `.automatic`, which then take 1,008 iterations, and not under `.off`,
+-    /// which takes the 1,081. All three end on the optimum 46.
+-    @Test func theFirstDualStallRuleAnswersUnderAutomatic() async throws {
+-        let lp = Self.withEmptyRows(Self.assignment(46) { _, _ in 1 }, 92)
+-        let off = try await Self.run(lp, Self.strategy(.off))
+-        let onStall = try await Self.run(lp, Self.strategy(.onStall))
+-        let automatic = try await Self.run(lp, Self.strategy(.automatic))
+-        for (name, run) in [("off", off), ("onStall", onStall), ("automatic", automatic)] {
+-            #expect(run.outcome.status == .optimal && run.outcome.objective == 46 && run.starts == 0, "\(name): \(run.outcome.status), \(run.outcome.objective)")
++    /// A true stall of the primal loop: minimize −x_0 subject to x_(j−1) − x_j ≤ 0 for
++    /// j = 1 … `length`, x ≥ 0 and x_length ≤ 1. From the all-logical basis, primal feasible at
++    /// 0, the only column with a negative reduced cost is x_0, then x_1 once x_0 is in, and so
++    /// on: x_(j−1) enters and the row x_(j−1) − x_j ≤ 0, its logical at its bound 0, blocks it
++    /// at a step of 0. That is `length` degenerate pivots with the objective at 0 and every
++    /// basic variable on a bound (x_j at 0, the logicals at 0), then x_length goes to its
++    /// bound 1 with every x_j, and the objective to −1. Under `.off`, 1,201 iterations for a
++    /// length of 1,200 (measured).
++    static func degenerateChain(_ length: Int) -> CompiledLP {
++        let entries = (1...length).flatMap { j in [(row: j - 1, col: j - 1, value: 1.0), (row: j - 1, col: j, value: -1.0)] }
++        return CompiledLP(
++            a: SparseCSC.fromTriplets(rows: length, cols: length + 1, entries), c: (0...length).map { $0 == 0 ? -1 : 0 },
++            sense: .minimize, xl: [Double](repeating: 0, count: length + 1),
++            xu: (0...length).map { $0 == length ? 1 : .infinity }, rl: [Double](repeating: -.infinity, count: length),
++            ru: [Double](repeating: 0, count: length))
++    }
++
++    /// What an engine holds after `pivots` iterations of its loop, through the check of the
++    /// stall rules after the last of them, and what a stall rule read at that check: the
++    /// objective on the true costs, and the share of the basic variables within the primal
++    /// tolerance of a true bound. A perturbation made at the check changes neither: one of the
++    /// costs moves no value and no bound, one of the bounds moves no value and leaves the true
++    /// bounds in `trueLower` and `trueUpper`.
++    struct LoopEnd: Equatable, Sendable {
++        var iterations: Int
++        var costsPerturbed: Bool
++        var boundsPerturbed: Bool
++        var cost: [Double]
++        var lower: [Double]
++        var upper: [Double]
++        var head: [Int32]
++        var x: [Double]
++        var rng: UInt64
++        var objective: Double
++        var share: Double
++    }
++
++    /// The loop of `method` (`runDual` or `runPrimal`, called once) on `lp` under
++    /// `perturbation`, without presolve or scaling, from the all-logical basis, for `pivots`
++    /// iterations. An engine built this way has no start of the dual method pending, so
++    /// `.automatic` adds no perturbation at the start to what `.onStall` does.
++    static func loop(
++        _ lp: CompiledLP, _ method: Simplex.Method, _ perturbation: Simplex.Perturbation, pivots: Int
++    ) async throws -> LoopEnd {
++        var engine = try DualPhaseOneTests.engine(on: lp, Simplex(method, perturbation: perturbation, presolve: false, scaling: .none))
++        var gate = WorkGate(deadline: .none)
++        switch method {
++        case .dual: _ = try await engine.runDual(iterationLimit: pivots, cutoff: nil, gate: &gate)
++        case .primal: _ = try await engine.runPrimal(iterationLimit: pivots, gate: &gate)
+         }
+-        #expect(off.outcome.iterations != onStall.outcome.iterations, "the rule did not fire: \(off.outcome.iterations)")
+-        #expect(automatic.outcome.iterations == onStall.outcome.iterations && automatic.outcome.basis == onStall.outcome.basis, "\(automatic.outcome.iterations), \(onStall.outcome.iterations)")
++        var objective = 0.0
++        for j in 0..<engine.x.count { objective += engine.trueCost[j] * engine.x[j] }
++        var onABound = 0
++        for k in 0..<engine.m {
++            let j = Int(engine.head[k])
++            if Swift.abs(engine.x[j] - engine.trueLower[j]) <= engine.tol.primalFeasibility
++                || Swift.abs(engine.trueUpper[j] - engine.x[j]) <= engine.tol.primalFeasibility {
++                onABound += 1
++            }
++        }
++        return LoopEnd(
++            iterations: engine.iterations, costsPerturbed: engine.costsPerturbed, boundsPerturbed: engine.boundsPerturbed,
++            cost: engine.cost, lower: engine.lower, upper: engine.upper, head: engine.head, x: engine.x, rng: engine.rng,
++            objective: objective, share: Double(onABound) / Double(engine.m))
+     }
+ 
+-    /// REVIEW FINDING 5. The stall rule of the primal loop answers under `.automatic` as under
+-    /// `.onStall`. Its test of progress never records any either (the best value starts at
+-    /// +∞, and ∞ − ∞ is NaN): it fires 1,000 iterations into a phase whose basic variables are
+-    /// more than 30% on a bound. 1,100 columns x_j in [0, 1] of cost −1 in one row
+-    /// Σ x_j ≤ 2,200, which never binds, and one empty row [0, 1], whose logical keeps half the
+-    /// basic variables on a bound: the primal method flips each column to its upper bound,
+-    /// 1,100 iterations whose objective falls at every one, and at the check of iteration
+-    /// 1,000 the rule perturbs the bounds under `.onStall` and `.automatic` and not under
+-    /// `.off`. The perturbation decides nothing here and is seen in the engine's random stream,
+-    /// which only a perturbation draws from: `.automatic` draws what `.onStall` draws, `.off`
+-    /// nothing. All three end on the optimum −1,100 after 1,100 iterations.
++    /// REVIEW FINDING 5 (review of group STB-06): the second stall rule of the dual loop
++    /// (`runDual`: `stallWindow`, 1,000 pivots without growth of the objective, whatever the
++    /// share of basic variables on a bound) answers a true stall under `.automatic` as under
++    /// `.onStall`. On `zeroCostCovering(rows: 1_200, boundRows: 0)` no basic variable is on a
++    /// bound, so the first rule, which needs more than 0.3, cannot answer; the check after
++    /// pivot 1,100 is 1,000 pivots after the first one, which counts as growth, and there the
++    /// second rule perturbs the costs under `.onStall`, and under `.automatic` the same, with
++    /// the same draws, on the same basis. With that rule's `waitsForAStall` read as
++    /// `== .onStall`, `.automatic` is not perturbed (`records/mutants.tsv` of the kit).
++    /// The planted LPs of seeds 1356 (dense LU, equilibration), 354 and 478 (sparse QR,
++    /// unscaled, hard), which `.off` does not finish in 8,000 iterations, are answered by this
++    /// rule as well: under that mutant `.automatic` runs into the limit on each, where
++    /// `.onStall` and `.automatic` end after 1,749, 1,259 and 1,260 iterations
++    /// (`aDualStallIsAnsweredUnderAutomatic` holds seed 1356). This construction is the
++    /// cheaper witness: its stall needs no run of `.off` to be seen.
++    @Test func theDualStallWindowRuleAnswersUnderAutomatic() async throws {
++        let lp = Self.zeroCostCovering(rows: 1_200, boundRows: 0)
++        async let onStallRun = Self.loop(lp, .dual, .onStall, pivots: 1_100)
++        async let automaticRun = Self.loop(lp, .dual, .automatic, pivots: 1_100)
++        let (onStall, automatic) = try await (onStallRun, automaticRun)
++        #expect(onStall.iterations == 1_100 && onStall.objective == 0 && onStall.share == 0, "\(onStall.iterations), \(onStall.objective), \(onStall.share)")
++        #expect(onStall.costsPerturbed, "the rule did not fire")
++        #expect(automatic == onStall, "under .automatic the run is not that of .onStall")
++    }
++
++    /// REVIEW FINDING 5: the first stall rule of the dual loop (1,000 pivots without growth
++    /// of the objective with more than 0.3 of the basic variables on a bound) is **without a
++    /// witness**; this test asserts what holds. On `zeroCostCovering(rows: 1_200,
++    /// boundRows: 800)` the share is 0.4 at every vertex, and after pivot 1,100 the first rule
++    /// perturbs the costs under `.onStall` and under `.automatic` alike: the two runs are the
++    /// same. With that rule's `waitsForAStall` read as `== .onStall` they are still the same,
++    /// and the mutant survives every test (`records/mutants.tsv` of the kit): the second rule
++    /// follows growth exactly as the first does (the same reference, the same 1e-9 and the
++    /// same 1,000 pivots from the same start), so where the first fires the second fires at the
++    /// same check, with the same draws, and nothing after it differs (the first stays silent
++    /// while the costs are perturbed, the second once a stall was answered). The two part only
++    /// under `suppressPerturbation`, which the second honours and the first does not. A solve
++    /// sets it around the dual loop only for the dual pass of `refine`, whose budget of at most
++    /// 500 iterations ends before the first check at which either rule can fire, 1,100 pivots
++    /// into the loop. None of the planted LPs of the scan (seeds 354, 478, 1356) reaches the
++    /// first rule: the second answers each (`theDualStallWindowRuleAnswersUnderAutomatic`).
++    @Test func theFirstDualStallRuleTakesTheRunOfOnStallWithoutAWitness() async throws {
++        let lp = Self.zeroCostCovering(rows: 1_200, boundRows: 800)
++        async let onStallRun = Self.loop(lp, .dual, .onStall, pivots: 1_100)
++        async let automaticRun = Self.loop(lp, .dual, .automatic, pivots: 1_100)
++        let (onStall, automatic) = try await (onStallRun, automaticRun)
++        #expect(onStall.iterations == 1_100 && onStall.objective == 0 && onStall.share == 0.4, "\(onStall.iterations), \(onStall.objective), \(onStall.share)")
++        #expect(onStall.costsPerturbed, "no rule fired")
++        #expect(automatic == onStall, "under .automatic the run is not that of .onStall")
++    }
++
++    /// REVIEW FINDING 5: the stall rule of the primal loop (`runPrimal`: 1,000 pivots
++    /// without a fall of the objective with more than 0.3 of the basic variables on a bound)
++    /// answers a true stall under `.automatic` as under `.onStall`. On
++    /// `degenerateChain(1_200)` the objective stays at 0 for the first 1,200 pivots (a primal
++    /// step never raises it, and it is 0 before the first and after pivot 1,100) with every
++    /// basic variable on a bound; after pivot 1,100, 1,000 pivots after the first check, which
++    /// counts as progress, the rule perturbs the bounds under `.onStall`, and under
++    /// `.automatic` the same, with the same draws, on the same basis. With the rule's
++    /// `waitsForAStall` read as `== .onStall`, `.automatic` is not perturbed
++    /// (`records/mutants.tsv` of the kit).
+     @Test func thePrimalStallRuleAnswersUnderAutomatic() async throws {
+-        let columns = 1_100
+-        let lp = Self.withEmptyRows(
+-            denseLP(
+-                c: [Double](repeating: -1, count: columns), rows: [[Double](repeating: 1, count: columns)], rl: [-inf],
+-                ru: [Double(2 * columns)], xu: [Double](repeating: 1, count: columns)), 1)
+-        let drawn = Self.strategy(.off, .primal).makeEngine(for: lp, context: SolveContext()).rng
+-        var streams: [Simplex.Perturbation: UInt64] = [:]
+-        for perturbation in [Simplex.Perturbation.off, .onStall, .automatic] {
+-            var engine = Self.strategy(perturbation, .primal).makeEngine(for: lp, context: SolveContext())
+-            var gate = WorkGate(deadline: .none)
+-            let outcome = try await engine.run(method: .primal, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+-            let (rng, iterations) = (engine.rng, outcome.iterations)
+-            #expect(outcome.status == .optimal && outcome.objective == -Double(columns) && iterations == columns, "\(perturbation): \(outcome.status), \(outcome.objective), \(iterations)")
+-            streams[perturbation] = rng
+-        }
+-        #expect(streams[.off] == drawn && streams[.onStall] != drawn, "\(streams)")
+-        #expect(streams[.automatic] == streams[.onStall], "\(streams)")
++        let lp = Self.degenerateChain(1_200)
++        async let onStallRun = Self.loop(lp, .primal, .onStall, pivots: 1_100)
++        async let automaticRun = Self.loop(lp, .primal, .automatic, pivots: 1_100)
++        let (onStall, automatic) = try await (onStallRun, automaticRun)
++        #expect(onStall.iterations == 1_100 && onStall.objective == 0 && onStall.share == 1, "\(onStall.iterations), \(onStall.objective), \(onStall.share)")
++        #expect(onStall.boundsPerturbed, "the rule did not fire")
++        #expect(automatic == onStall, "under .automatic the run is not that of .onStall")
+     }
+ 
+     /// For the owner (review of group STB-06, "the share's population"): the share of

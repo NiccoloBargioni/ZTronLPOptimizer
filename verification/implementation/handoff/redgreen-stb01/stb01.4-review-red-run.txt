@@ -1,0 +1,102 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 11] ZTronLPNumerics-product
+[3 / 12] ZTronLPInteriorPointTests-product
+[8 / 17] ZTronLPInteriorPointTests-product
+[20 / 26] ZTronLPInteriorPointTests-product
+[22 / 26] ZTronLPSimplexTests-product
+[24 / 26] ZTronLPSimplexTests-product
+Build complete! (3,58 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnboundedClaimTests started.
+◇ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) started.
+◇ Test case passing 1 argument method → .dual to aWithdrawnClaimLeavesPresolvesOwnProof(_:) started.
+◇ Test case passing 1 argument method → .primal to aWithdrawnClaimLeavesPresolvesOwnProof(_:) started.
+✘ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1184:9: Expectation failed: analysis.status == .unbounded
+↳ .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1184:9: Expectation failed: analysis.status == .unbounded
+↳ .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1185:9: Expectation failed: analysis.primalRay == [0, 0, 1]
+↳ nil
+↳ analysis.primalRay == [0, 0, 1] → false
+↳   analysis.primalRay → nil
+↳   [0, 0, 1] → [0.0, 0.0, 1.0]
+↳     some → [0.0, 0.0, 1.0]
+✘ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1185:9: Expectation failed: analysis.primalRay == [0, 0, 1]
+↳ nil
+↳ analysis.primalRay == [0, 0, 1] → false
+↳   analysis.primalRay → nil
+↳   [0, 0, 1] → [0.0, 0.0, 1.0]
+↳     some → [0.0, 0.0, 1.0]
+✘ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1190:25: Issue recorded
+↳ an unbounded answer without its feasible point
+✘ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1190:25: Issue recorded
+↳ an unbounded answer without its feasible point
+✘ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1209:17: Expectation failed: answer.status == .unbounded
+↳ .numericalFailure("an unbounded ray could not be verified")
+↳ answer.status == .unbounded → false
+↳   answer.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1209:17: Expectation failed: answer.status == .unbounded
+↳ .numericalFailure("an unbounded ray could not be verified")
+↳ answer.status == .unbounded → false
+↳   answer.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1210:17: Expectation failed: answer.primalRay == [0, 0, 1]
+↳ nil
+↳ answer.primalRay == [0, 0, 1] → false
+↳   answer.primalRay → nil
+↳   [0, 0, 1] → [0.0, 0.0, 1.0]
+↳     some → [0.0, 0.0, 1.0]
+✘ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1210:17: Expectation failed: answer.primalRay == [0, 0, 1]
+↳ nil
+↳ answer.primalRay == [0, 0, 1] → false
+↳   answer.primalRay → nil
+↳   [0, 0, 1] → [0.0, 0.0, 1.0]
+↳     some → [0.0, 0.0, 1.0]
+✘ Test aWithdrawnClaimLeavesPresolvesOwnProof(_:) with 2 test cases failed after 0.002 seconds with 10 issues.
+↳ /// Review finding 2. An empty column that improves forever makes a problem unbounded as
+↳ /// soon as the rest of it has a feasible point (`unbounded_of_empty_falling_column`), and
+↳ /// presolve holds that proof by itself. A run that withdraws its own "unbounded" made the
+↳ /// claim, twice, from a primal feasible vertex: the rest has a feasible point, and the
+↳ /// answer is `.unbounded` along the column, as it was before the step, with that vertex
+↳ /// as its point. Another numerical failure shows no feasible point and stays what it is.
+✘ Suite UnboundedClaimTests failed after 0.002 seconds with 10 issues.
+✘ Test run with 1 test in 1 suite failed after 0.002 seconds with 10 issues.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CrossoverUnboundedClaimTests started.
+◇ Test aWithdrawnClaimOfTheCrossoverLeavesPresolvesOwnProof() started.
+✘ Test aWithdrawnClaimOfTheCrossoverLeavesPresolvesOwnProof() recorded an issue at CrossoverUnboundedClaimTests.swift:157:9: Expectation failed: analysis.status == .unbounded
+↳ .numericalFailure("an unbounded ray could not be verified")
+↳ analysis.status == .unbounded → false
+↳   analysis.status → .numericalFailure("an unbounded ray could not be verified")
+↳     numericalFailure → "an unbounded ray could not be verified"
+✘ Test aWithdrawnClaimOfTheCrossoverLeavesPresolvesOwnProof() recorded an issue at CrossoverUnboundedClaimTests.swift:159:13: Expectation failed: crossover.primalRay == [0, 0, 1]
+↳ nil
+↳ crossover.primalRay == [0, 0, 1] → false
+↳   crossover.primalRay → nil
+↳   [0, 0, 1] → [0.0, 0.0, 1.0]
+↳     some → [0.0, 0.0, 1.0]
+✘ Test aWithdrawnClaimOfTheCrossoverLeavesPresolvesOwnProof() failed after 0.002 seconds with 2 issues.
+↳ /// Review finding 2, at the interior point. P5 of section L of
+↳ /// `verification/lean/RayCheck.lean`: min −1e-5·x − z with x, y, z ≥ 0 and −1000·x + y = 0,
+↳ /// where z is in no row. Presolve removes z and remembers that it improves forever; the
+↳ /// crossover's engine withdraws its own "unbounded" on what is left (finding F1), from a
+↳ /// feasible vertex, and the answer is `.unbounded` along z
+↳ /// (`l2a_unbounded_along_the_empty_column`), as it was before the step.
+✘ Suite CrossoverUnboundedClaimTests failed after 0.002 seconds with 2 issues.
+✘ Test run with 1 test in 1 suite failed after 0.002 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)
+  - ZTronLPInteriorPointTests (Swift Testing)

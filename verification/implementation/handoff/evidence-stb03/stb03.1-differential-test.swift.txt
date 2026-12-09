@@ -1,0 +1,57 @@
+import Foundation
+import Testing
+import ZTronLPCore
+
+// Not part of the suite: the test that runs `CompiledLP.dualBound(y:)` on the problems of
+// stb03.1-differential.py and writes one line per problem, the bound as a hexadecimal double or
+// "nil". Copy into Tests/ZTronLPCoreTests/ as DualBoundDifferentialScratch.swift, run
+//   STB03_PROBLEMS=<problems.txt> STB03_RESULTS=<results.txt> swift test --filter DualBoundDifferentialScratch
+// and delete it.
+@Suite struct DualBoundDifferentialScratch {
+    @Test func writeTheBounds() throws {
+        let environment = ProcessInfo.processInfo.environment
+        let problems = try #require(environment["STB03_PROBLEMS"])
+        let results = try #require(environment["STB03_RESULTS"])
+        let text = try String(contentsOfFile: problems, encoding: .utf8)
+        var lines: [String] = []
+        var m = 0, n = 0
+        var data: [String: [Double]] = [:]
+        var entries: [(row: Int, col: Int, value: Double)] = []
+
+        func numbers(_ fields: ArraySlice<Substring>) throws -> [Double] {
+            try fields.map { try #require(Double(String($0)), "\($0)") }
+        }
+        func finish() throws {
+            guard !data.isEmpty else { return }
+            let lp = CompiledLP(
+                a: SparseCSC.fromTriplets(rows: m, cols: n, entries), c: try #require(data["c"]),
+                c0: try #require(data["c0"])[0], xl: try #require(data["xl"]), xu: try #require(data["xu"]),
+                rl: try #require(data["rl"]), ru: try #require(data["ru"]))
+            let bound = lp.dualBound(y: try #require(data["y"]))?.bound
+            lines.append(bound.map { String(format: "%a", $0) } ?? "nil")
+            data = [:]
+            entries = []
+        }
+        for line in text.split(separator: "\n") {
+            let fields = line.split(separator: " ")
+            switch fields[0] {
+            case "P":
+                try finish()
+                m = try #require(Int(fields[1]))
+                n = try #require(Int(fields[2]))
+            case "col":
+                let j = try #require(Int(fields[1]))
+                var k = 2
+                while k < fields.count {
+                    entries.append((try #require(Int(fields[k])), j, try #require(Double(String(fields[k + 1])))))
+                    k += 2
+                }
+            default:
+                data[String(fields[0])] = try numbers(fields.dropFirst())
+            }
+        }
+        try finish()
+        try (lines.joined(separator: "\n") + "\n").write(toFile: results, atomically: true, encoding: .utf8)
+        #expect(lines.count == 1400)
+    }
+}

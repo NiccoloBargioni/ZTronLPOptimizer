@@ -1,0 +1,35 @@
+# swift test --filter PhaseOneStallFindingTests: the finding, red on purpose (6.61 s with its build)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✘ Test phaseOneEndsOnIsrael(_:) recorded an issue with 1 argument perturbation → .off at PhaseOneStallFindingTests.swift:40:9: Expectation failed: run.analysis.status == .optimal
+↳ .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit) after 600 iterations, 600 of them in phase 1; the fallback: 228
+↳ run.analysis.status == .optimal → false
+↳   run.analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test phaseOneEndsOnIsrael(_:) recorded an issue with 1 argument perturbation → .onStall at PhaseOneStallFindingTests.swift:40:9: Expectation failed: run.analysis.status == .optimal
+↳ .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit) after 600 iterations, 600 of them in phase 1; the fallback: 228
+↳ run.analysis.status == .optimal → false
+↳   run.analysis.status → .noSolution(stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳     noSolution → (stoppedBy: ZTronLPCore.StopReason.iterationLimit)
+↳       stoppedBy → .iterationLimit
+✘ Test phaseOneEndsOnIsrael(_:) with 2 test cases failed after 2.754 seconds with 2 issues.
+↳ /// On netlib's `israel` (174 rows, 142 columns) without presolve and scaling the dual
+↳ /// method's run on the phase-1 subproblem stalls: within its first 100 pivots the
+↳ /// subproblem's objective is −1, and it stays there, pivot after pivot, although the
+↳ /// model has an optimum and the subproblem's minimum is therefore 0.
+↳ ///
+↳ /// Measured without a cap of the test's own. With `perturbation: .off` nothing ends the
+↳ /// stall: phase 1 was still running after 20,000 iterations, the run spends its whole
+↳ /// iteration cap there and ends at the limit, and with the cap spent nothing falls back.
+↳ /// With the default `.onStall` the dual method perturbs its costs after 1,000 iterations
+↳ /// without growth; phase 1 then ends after 1,325 iterations and the run takes 1,499. The
+↳ /// start before phase 1 existed, which the hook at 0 gives, takes 228 iterations with
+↳ /// either setting.
+↳ ///
+↳ /// What should hold, for both settings: with a cap of 600 iterations, more than twice
+↳ /// what the fallback needs, the dual method reaches the optimum of `israel`. As the code
+↳ /// is, all 600 are spent in phase 1. The control is the fallback under the same cap.
+✘ Suite PhaseOneStallFindingTests failed after 2.754 seconds with 2 issues.
+✘ Test run with 1 test in 1 suite failed after 2.754 seconds with 2 issues.

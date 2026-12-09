@@ -1,0 +1,811 @@
+# The whole target after the repairs of the fix pass of the closing review of group STB-03: the last run (Tue Dec  8 03:02:51 CET 2026)
+# (earlier: group-review-target-run-first.txt, two existing assertions of finding 1 not yet corrected; group-review-target-run-second.txt, before the cost test underAStepAnEngineWithoutCheckedBoundsReportsTheGapItsTreeProved was added)
+# swift test --filter ZTronLPBranchAndBoundTests
+Building for debugging...
+Build complete! (0,85 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CutTests started.
+◇ Suite AcceptedBoundRefusalFindingTests started.
+◇ Suite LPIterationCountTests started.
+◇ Suite DeterminismAcrossThreadsTests started.
+◇ Suite ReducedCostFixingTests started.
+◇ Suite UnverifiedRootClaimTests started.
+◇ Suite HeuristicIncumbentTests started.
+◇ Suite UnresolvedPointTests started.
+◇ Suite EventQueueTests started.
+◇ Suite EventOrderTests started.
+◇ Suite RefusalWarningFindingTests started.
+◇ Suite IncumbentObjectiveTests started.
+◇ Suite UnverifiedNodeClaimTests started.
+◇ Suite RootStopBoundTests started.
+◇ Suite UnboundedRelaxationTests started.
+◇ Suite GroupReviewWordingTests started.
+◇ Suite GroupReviewCostTests started.
+◇ Suite CutOptionsTests started.
+◇ Suite BranchAndBoundRandomTests started.
+◇ Suite GroupReviewSoundTests started.
+◇ Suite AcceptedBoundTests started.
+◇ Suite ProbePseudocostFindingTests started.
+◇ Suite CheckedNodeBoundTests started.
+◇ Suite NodeBoundFindingTests started.
+◇ Suite CountedProbeTests started.
+◇ Suite CheckedNodeBoundWordingTests started.
+◇ Suite CheckedNodeBoundRuleTests started.
+◇ Suite AcceptedBoundGapTests started.
+◇ Suite CheckedNodeBoundFindingTests started.
+◇ Suite BranchAndBoundLimitsTests started.
+◇ Suite ClosedAtTheCutoffTests started.
+◇ Suite SlackPrunedBoundTests started.
+◇ Suite RoundedLPPointTests started.
+◇ Suite ObjectiveStepBoundFindingTests started.
+◇ Suite BoundThroughTheLayersTests started.
+◇ Suite BranchAndBoundBasicsTests started.
+◇ Suite PlungingFindingTests started.
+◇ Suite NodeLimitBoundaryTests started.
+◇ Suite ObjectiveStepTests started.
+◇ Suite BranchAndBoundDeterminismTests started.
+◇ Suite AcceptedBoundFindingTests started.
+◇ Suite EvaluatorSeamTests started.
+◇ Suite ConcurrencyBudgetTests started.
+◇ Suite NodePoolMemoryBudgetTests started.
+◇ Suite AcceptedBoundAnswerTests started.
+◇ Suite SearchTreeTests started.
+◇ Suite OptimalAnswerFindingTests started.
+◇ Suite IncumbentRuleTests started.
+◇ Suite PartsAccountingTests started.
+◇ Test anEntryThatIsRoundingNoiseIsHandedOutWithinItsBound() started.
+◇ Test tableauRowsMatchTheDenseComputation() started.
+◇ Test integerLogicalsAreRecognized() started.
+◇ Test aBoundRefusedOnceIsNotTakenBackByALaterMinimum() started.
+◇ Test theSparseQRTableauMatchesTheDenseComputation() started.
+◇ Test anExactSumCarriesNoBound() started.
+◇ Test fractionsOutsideTheRangeAreSkipped() started.
+◇ Test rhoIsARowOfTheInverse() started.
+◇ Test aBadlyScaledBasisIsFactored() started.
+◇ Test anEntryWithinItsRoundingBoundIsKeptWithItsBound() started.
+◇ Test theRowErrorWeighsAMissByTheBasicValue() started.
+◇ Test supportRejects() started.
+◇ Test theCutOfARowCarriesItsFractionAndItsError() started.
+◇ Test aDroppedTermWeakensTheCutByItsBound() started.
+◇ Test theFractionIsMeasuredFromTheFloor() started.
+◇ Test aCorrectlyFactoredBasisKeepsItsRowsWhateverTheBounds() started.
+◇ Test aRefusalLeavesNoBoundAlsoWhereTheLastAcceptedOneWasWithinTheSlack() started.
+◇ Test theRowErrorCoversAMissAtEveryFeasiblePoint() started.
+◇ Test aDroppedTermOnAnUnboundedColumnRejectsTheCut() started.
+◇ Test cosineMatchesHandComputation() started.
+◇ Test theRowErrorWeighsABasicColumnByItsBounds() started.
+◇ Test dynamismRejects() started.
+◇ Test aStoredZeroDoesNotCountAgainstTheRow() started.
+◇ Test aRowWhoseSolveIsOffCarriesItsError() started.
+◇ Test rhoOnAHandComputedBasis() started.
+◇ Test theShiftFlipsColumnsAtUpper() started.
+◇ Test gammaForIntegerColumnsMatchesTheFormula() started.
+◇ Test aSingularBasisIsRethrown() started.
+◇ Test theTableauFactorsTheBasis() started.
+◇ Test gammaForContinuousColumnsMatchesTheFormula() started.
+◇ Test theRightHandSideComesFromTheBounds() started.
+◇ Test aProductThatUnderflowsIsNotAnExactZero() started.
+◇ Test anEntryThatOverflowedIsHandedOut() started.
+◇ Test theValueIsThePointsCoordinateNotTheRowsRightHandSide() started.
+◇ Test aCutIsStoredInGreaterEqualForm() started.
+◇ Test aBasisWithTheWrongNumberOfBasicColumnsIsRefused() started.
+◇ Test aCoefficientThatIsOrSumsToZeroIsNotStored() started.
+◇ Test theCosineWithACutWithoutTermsIsZero() started.
+◇ Test aCutThatIsNotFiniteOrHasNoTermsIsRejected() started.
+◇ Test theTextbookExampleGivesThePublishedCut() started.
+◇ Test theTableauFindsTheBasicColumns() started.
+◇ Test aFreeNonbasicColumnDisqualifiesTheRow() started.
+◇ Test fixedAndFreeColumnsAndBothLogicalSidesAreNonbasic() started.
+◇ Test theNormAndTheCosineHoldAtExtremeMagnitudes() started.
+◇ Test aGomoryCutThatTheRelaxationSatisfiesIsRejected() started.
+◇ Test violationAndEfficacyMatchHandComputation() started.
+◇ Test theFlagOfALogicalReadsItsOwnRow() started.
+◇ Test anInfiniteRightHandSideNeverBecomesFinite() started.
+◇ Test theRowErrorIsInTheUnitsOfTheProblem() started.
+◇ Test lowEfficacyRejects() started.
+◇ Test aGomoryCutIsRelaxed() started.
+◇ Test theErrorOfTheRightHandSideCoversAnUnderflowAndIsSummedUpward() started.
+◇ Test aCutWithoutTermsHasEfficacyZero() started.
+◇ Test withoutPrivateProbesTheSearchWasAlwaysTheSame() started.
+◇ Test theTableauRowCarriesTheBasicValue() started.
+◇ Test theRowErrorIsSummedUpward() started.
+◇ Test aLogicalOfAnIntegerRowIsShiftedAsAnInteger() started.
+◇ Test theExactnessOfASumIsAProof() started.
+◇ Test aDroppedTermNeverRoundsTheRightHandSideUp() started.
+◇ Test aStructuralEntryCarriesItsRoundingBound() started.
+◇ Test findingTheReasonOfTheRootsFailureIsLost(_:) started.
+◇ Test findingF1BranchAndBoundWithdrawsATrueClaim() started.
+◇ Test withoutProbesTheCountIsThePivotsOfTheRootAndTheNodes() started.
+◇ Test theCountIncludesThePivotsTheProbesMade() started.
+◇ Test aTableauRowOnAHandComputedBasis() started.
+◇ Test theRaisedCoefficientCoversTheEntrysRounding() started.
+◇ Test aValueWithoutAUsableFractionIsSkipped() started.
+◇ Test aStatusWithoutAFiniteBoundDisqualifiesTheRow() started.
+◇ Test aBoundedProblemIsNotAnsweredUnbounded(_:) started.
+◇ Test aRoundedPointThatMeetsItsRowIsStillAccepted() started.
+◇ Test fixingTightensOnlyWhatTheBoundAllows() started.
+◇ Test anEnginesInfeasibleIntegralPointIsNeverAnIncumbent() started.
+◇ Test aRoundedPointMustMeetTheRows() started.
+◇ Test exactTiesAreUnchanged() started.
+◇ Test theSearchIsTheSameAtEveryThreadCount() started.
+◇ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() started.
+◇ Test aNodeLPThatWithdrawsItsClaimIsALimit(_:) started.
+◇ Test oneWorkerDeliversItsEventsInOrder() started.
+◇ Test findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) started.
+◇ Test concurrentOffersReachTheListenerInTheTreesOrder() started.
+◇ Test aTrueClaimOfTheRootStands() started.
+◇ Test nodeResultReadsAWithdrawnClaimAsALimit() started.
+◇ Test theRefusalWarningNamesItsNumbersInTheModelsSense() started.
+◇ Test aNodeLimitAfterTheRootKeepsAValidBound() started.
+◇ Test fixingIsValid() started.
+◇ Test theBranchingModelHasItsOptimum(_:) started.
+◇ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() started.
+◇ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() started.
+◇ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) started.
+◇ Test severalWorkersDeliverTheirEventsInOrder() started.
+◇ Test aProbeOfAWithdrawnClaimGivesNoBound(_:) started.
+◇ Test theCheckReadsTheSmallestPartOnlyAndOnlyWhereItCan() started.
+◇ Test theInteriorPointsNodeEngineHandsOverALimitToo() started.
+◇ Test withoutIntegerColumnsOrWithABoundTheAnswerIsDecided() started.
+◇ Test underAStepAnEngineWithoutCheckedBoundsReportsTheGapItsTreeProved() started.
+◇ Test theSearchRunsNoCutLoop() started.
+◇ Test underAStepOnlyWhatReachesTheCutoffHandsOverNothing() started.
+◇ Test aNodesBoundIsCheckedNotItsParentsObjective() started.
+◇ Test interiorPointRootAgreesWithTheSimplexEngines() started.
+◇ Test aValidBoundIsRefusedBesideAnIncumbentAdmittedWithinTheTolerance() started.
+◇ Test theAnalysisCarriesAnEmptyCutSummary() started.
+◇ Test theEmptyCutSummaryIsAllZero() started.
+◇ Test normalizedReadsOutOfRangeValues() started.
+◇ Test afterAToleranceTripNoLaterMinimumIsReported() started.
+◇ Test aSearchStoppedByALimitUnderAStepReportsItsSmallestOpenBound() started.
+◇ Test noneHasEveryFamilyOff() started.
+◇ Test aCheckedBoundAtTheCutoffHandsOverWhatTheCutoffCloses() started.
+◇ Test agreesWithEnumeration() started.
+◇ Test branchAndBoundDefaultsToNoCuts() started.
+◇ Test aTreeClosedBeforeTheRootIsRecordedKeepsTheRootsBound() started.
+◇ Test zeroCountsAreNeverStored() started.
+◇ Test mixedModelsAgreeAcrossStrategiesAndWorkerCounts() started.
+◇ Test secondsAreInEqualityAndWithoutTimeDropsThem() started.
+◇ Test theConstantIsInTheIncumbentsObjectiveAndInTheCheckedBound() started.
+◇ Test aMaximizingModelsBoundIsNegatedOnceInItsEvents() started.
+◇ Test aDiveThatNeverStartsLeavesItsChildAPart() started.
+◇ Test aProbeWithoutABoundLeavesTheChildAtItsNodesBound() started.
+◇ Test cutOptionsHaveTheDocumentedDefaults() started.
+◇ Test theInteriorPointsRootCarriesACheckedBound() started.
+◇ Test aNodesCheckedBoundIsOfTheNodesBox() started.
+◇ Test aStopOnACrossoverFaceReportsABoundOfTheProblem() started.
+◇ Test aCheckedBoundThatOverflowsIsNoBound() started.
+◇ Test twoNodesInFlightBothCount() started.
+◇ Test aCutoffAnswerWithoutACheckedBoundHandsOverTheBoundTheNodeCameWith() started.
+◇ Test aBoundThatIsNotANumberPassesAndTheWarningNamesTheFirstRefusal() started.
+◇ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() started.
+◇ Test aSecondRefusalAddsNoSecondWarning() started.
+◇ Test aSearchWhoseBoundAgreesWithItsIncumbentIsLeftAsItIs() started.
+◇ Test aBoundAboveTheIncumbentIsRefused() started.
+◇ Test aBoundOfMinusInfinityGivesAnInfiniteGapAndNoEvent() started.
+◇ Test anIncumbentBelowEveryPartLeavesNoBound() started.
+◇ Test aProbeReportsItsBoundAndItsPivots() started.
+◇ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() started.
+◇ Test aRootStoppedBeforeItsExpansionHandsOverItsBound() started.
+◇ Test anInheritedBoundCanBeAboveTheNodesObjective() started.
+◇ Test aBoundWithinTheGapsSlackIsAccepted() started.
+◇ Test theFinalBoundIsNotBelowABoundTheSearchReported() started.
+◇ Test withNoCheckedBoundANodeKeepsItsParentsBound() started.
+◇ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() started.
+◇ Test theSimplexNodeResultCarriesItsCheckedBound() started.
+◇ Test aProbeEndingBelowItsNodesObjectiveRecordsNoPseudocost() started.
+◇ Test aNodeStoppedAtTheCutoffHandsOverAtLeastTheBoundItCameWith() started.
+◇ Test aRefusedBoundReachesTheAnswer() started.
+◇ Test boundEventsNeverPassTheOptimum() started.
+◇ Test aRootWithNoCheckedBoundReportsNoBoundOfItsOwn() started.
+◇ Test aNodeBelowTheCutoffByItsCheckedBoundIsBranched() started.
+◇ Test aNegativeIncumbentsSlackLiesAboveIt() started.
+◇ Test theWarningNamesEachNumberByItsRole() started.
+◇ Test memoryBudgetDegradesThenStops() started.
+◇ Test nodeLimitIsAResult() started.
+◇ Test aLooseGapStopsEarlyAndReportsIt(_:) started.
+◇ Test aPartInFlightCountsInTheCheck() started.
+◇ Test aNodesBoundIsTheSmallerOfItsObjectiveAndItsCheckedBound() started.
+◇ Test theGapIsTestedAfterTheBoundIsChecked() started.
+◇ Test whatIsClosedAtTheSlackCutoffIsHandedOver() started.
+◇ Test aNodeClosedOnItsCheckedBoundHandsItOver() started.
+◇ Test eventsAreOrderedAndFinishOnce() started.
+◇ Test anObjectiveAboveTheMinimumReachesNoBound() started.
+◇ Test aCompletedSearchReportsTheBoundOfWhatItPruned() started.
+◇ Test timeLimitAndCancellationAreResults() started.
+◇ Test roundingAnLPPointMustNotBreakARow() started.
+◇ Test aConstantReachesTheIncumbentAndTheBoundAlike() started.
+◇ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() started.
+◇ Test aNodeStoppedAtTheCutoffUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test aPseudocostIsMeasuredFromTheParentsObjective() started.
+◇ Test aMaximizingModelWithAConstantReportsItsBoundInItsOwnSense() started.
+◇ Test theDefaultEngineIsThePrimalSimplex() started.
+◇ Test aNodeStoppedAtTheCutoffHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test aPureLPIsSolvedAtTheRoot() started.
+◇ Test aZeroGapAndAStepCutoffKeepTheirBounds() started.
+◇ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() started.
+◇ Test infeasibleAndUnboundedModels() started.
+◇ Test aFractionalLPPointIsBranchedOnAsBefore() started.
+◇ Test anIntegralLeafUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() started.
+◇ Test aCostOffTheLatticeGivesNoStep() started.
+◇ Test mixedIntegerWithGeneralIntegers() started.
+◇ Test anIntegralLeafHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test twentyRunsAreIdentical() started.
+◇ Test textbookKnapsack() started.
+◇ Test costsOnALatticeKeepTheirStep() started.
+◇ Test anHonestKernelScreensRoundingBatches() started.
+◇ Test aChildAtTheBestBoundIsDivedIntoAlsoAtMinusInfinity() started.
+◇ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() started.
+◇ Test workLeftAtTheLimitIsALimitStop() started.
+◇ Test peakConcurrencyStaysWithinThreads(_:) started.
+◇ Test withNothingRefusedTheBoundIsTheSmallestPart(_:) started.
+◇ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() started.
+◇ Test aPoolThatFitsKeepsEveryParentState() started.
+◇ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() started.
+◇ Test aStoppedRootIsNotAProofUnderALimitOfOneNode() started.
+◇ Test aLyingKernelNeverProducesAnIncumbentAndIsDisabled() started.
+◇ Test withNothingLeftToDropTheTreeClosesWithMemoryBudget() started.
+◇ Test thePolicyGatesTheKernel() started.
+◇ Test pseudocostBookkeeping() started.
+◇ Test theProvenBoundMovesOnlyWhereThePartsOrTheIncumbentChange() started.
+◇ Test plungingDivesWithinTenPercentOfTheBestBound() started.
+◇ Test objectiveStepDetection() started.
+◇ Test bestBoundOrderAndCompletion() started.
+◇ Test onlyAsManyStatesAreDroppedAsTheBudgetRequires() started.
+◇ Test nodesWorseThanTheIncumbentArePruned() started.
+◇ Test nodeLimitClosesTheTree() started.
+◇ Test overBudgetTheLowestPriorityNodesLoseTheirStateFirst() started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() started.
+◇ Test aRowIsMeasuredInItsOwnUnitsWhenTheyAreSmall() started.
+◇ Test malformedPointsAreRejected() started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() started.
+◇ Test roundingAtLargeMagnitudesIsNotAViolation() started.
+◇ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test aBigMRowIsMeasuredInTheModelsUnits() started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() started.
+◇ Test aUnitOfIntegerDataIsAViolationAtAnyMagnitude() started.
+◇ Test anIntegralLeafHandsOverAtMostItsPointsObjective() started.
+◇ Test theDeterministicRestartMovesNoBound() started.
+◇ Test theMemoryBudgetMovesNoBound() started.
+◇ Test aNodeAtTheCutoffHandsOverItsBound() started.
+◇ Test theChildrenCarryTheLargerOfTheNodesBoundAndTheirProbes() started.
+◇ Test aNodeAtItsIterationLimitIsRetriedAtItsBound() started.
+◇ Test reducedCostFixingHandsOverTheCutoffForWhatItFixedAway() started.
+◇ Test case passing 1 argument method → .primal to findingTheReasonOfTheRootsFailureIsLost(_:) started.
+━ Test findingTheReasonOfTheRootsFailureIsLost(_:) recorded a known issue with 1 argument method → .primal at UnverifiedRootClaimTests.swift:46:9: Expectation failed: reason.contains(unverified)
+↳ primal: the root LP did not finish within its iteration limit
+↳ a root LP's numerical failure is reported as an iteration limit, whatever its reason
+↳ reason.contains(unverified) → false
+↳   reason → "the root LP did not finish within its iteration limit"
+↳   unverified → "an unbounded ray could not be verified"
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [], primal: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [], dual: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [], interior point: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [1], primal: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [1], dual: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [1], interior point: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [], primal: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [], dual: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [], interior point: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [1], primal: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [1], dual: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 1e-05, ratio 1000.0, integer [1], interior point: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.001, ratio 100000.0, integer [], primal: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.001, ratio 100000.0, integer [], dual: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.001, ratio 100000.0, integer [], interior point: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.001, ratio 100000.0, integer [1], primal: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.001, ratio 100000.0, integer [1], dual: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.001, ratio 100000.0, integer [1], interior point: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.05, ratio 1000000.0, integer [], primal: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.05, ratio 1000000.0, integer [], dual: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.05, ratio 1000000.0, integer [], interior point: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .unbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.05, ratio 1000000.0, integer [1], primal: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.05, ratio 1000000.0, integer [1], dual: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() recorded a known issue at UnverifiedRootClaimTests.swift:63:9: Expectation failed: status == expected
+↳ cost 0.05, ratio 1000000.0, integer [1], interior point: .numericalFailure("the root LP did not finish within its iteration limit")
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the root LP, and the claim is withdrawn
+↳ status == expected → false
+↳   status → .numericalFailure("the root LP did not finish within its iteration limit")
+↳     numericalFailure → "the root LP did not finish within its iteration limit"
+↳   expected → .infeasibleOrUnbounded
+◇ Test case passing 1 argument method → .dual to findingTheReasonOfTheRootsFailureIsLost(_:) started.
+━ Test findingTheReasonOfTheRootsFailureIsLost(_:) recorded a known issue with 1 argument method → .dual at UnverifiedRootClaimTests.swift:46:9: Expectation failed: reason.contains(unverified)
+↳ dual: the root LP did not finish within its iteration limit
+↳ a root LP's numerical failure is reported as an iteration limit, whatever its reason
+↳ reason.contains(unverified) → false
+↳   reason → "the root LP did not finish within its iteration limit"
+↳   unverified → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .primal to aBoundedProblemIsNotAnsweredUnbounded(_:) started.
+◇ Test case passing 1 argument method → .dual to aBoundedProblemIsNotAnsweredUnbounded(_:) started.
+◇ Test case passing 1 argument method → .primal to aNodeLPThatWithdrawsItsClaimIsALimit(_:) started.
+◇ Test case passing 1 argument method → .dual to aNodeLPThatWithdrawsItsClaimIsALimit(_:) started.
+◇ Test case passing 1 argument method → .primal to findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) started.
+━ Test findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) recorded a known issue with 1 argument method → .primal at UnverifiedNodeClaimTests.swift:246:9: Expectation failed: status != .optimal && status != .infeasible
+↳ primal: .optimal
+↳ a node LP that claims unbounded beside an optimal root is dropped, and the search calls its answer proven
+↳ status != .optimal && status != .infeasible → false
+↳   status != .optimal → false
+↳   status != .infeasible → <not evaluated>
+◇ Test case passing 1 argument method → .dual to findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) started.
+━ Test findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) recorded a known issue with 1 argument method → .dual at UnverifiedNodeClaimTests.swift:246:9: Expectation failed: status != .optimal && status != .infeasible
+↳ dual: .optimal
+↳ a node LP that claims unbounded beside an optimal root is dropped, and the search calls its answer proven
+↳ status != .optimal && status != .infeasible → false
+↳   status != .optimal → false
+↳   status != .infeasible → <not evaluated>
+◇ Test case passing 1 argument method → .primal to theBranchingModelHasItsOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to theBranchingModelHasItsOptimum(_:) started.
+◇ Test case passing 1 argument method → .primal to aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) started.
+◇ Test case passing 1 argument method → .dual to aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) started.
+━ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) recorded a known issue with 1 argument method → .primal at UnverifiedNodeClaimTests.swift:254:9: Expectation failed: reason.contains(unverified)
+↳ primal: a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]
+↳ a node LP's numerical failure is reported as an iteration limit, whatever its reason
+↳ reason.contains(unverified) → false
+↳   reason → "a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]"
+↳   unverified → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .primal to aProbeOfAWithdrawnClaimGivesNoBound(_:) started.
+━ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) recorded a known issue with 1 argument method → .dual at UnverifiedNodeClaimTests.swift:254:9: Expectation failed: reason.contains(unverified)
+↳ dual: a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]
+↳ a node LP's numerical failure is reported as an iteration limit, whatever its reason
+↳ reason.contains(unverified) → false
+↳   reason → "a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]"
+↳   unverified → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .dual to aProbeOfAWithdrawnClaimGivesNoBound(_:) started.
+◇ Test case passing 1 argument integralData → true to aLooseGapStopsEarlyAndReportsIt(_:) started.
+◇ Test case passing 1 argument integralData → false to aLooseGapStopsEarlyAndReportsIt(_:) started.
+◇ Test case passing 1 argument deterministic → false to peakConcurrencyStaysWithinThreads(_:) started.
+◇ Test case passing 1 argument selection → .bestBound to withNothingRefusedTheBoundIsTheSmallestPart(_:) started.
+◇ Test case passing 1 argument deterministic → true to peakConcurrencyStaysWithinThreads(_:) started.
+◇ Test case passing 1 argument selection → .depthFirst to withNothingRefusedTheBoundIsTheSmallestPart(_:) started.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() recorded an issue at GroupReviewOpenFindingTests.swift:113:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, bound -inf, gap inf
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+✔ Test fractionsOutsideTheRangeAreSkipped() passed after 0.108 seconds.
+✔ Test aBoundRefusedOnceIsNotTakenBackByALaterMinimum() passed after 0.108 seconds.
+✔ Test integerLogicalsAreRecognized() passed after 0.108 seconds.
+✔ Test anEntryWithinItsRoundingBoundIsKeptWithItsBound() passed after 0.108 seconds.
+✔ Test anExactSumCarriesNoBound() passed after 0.108 seconds.
+✔ Test anEntryThatIsRoundingNoiseIsHandedOutWithinItsBound() passed after 0.108 seconds.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() recorded an issue at GroupReviewOpenFindingTests.swift:102:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, objective 1.5, bound -inf, gap inf
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+✔ Test theRowErrorWeighsAMissByTheBasicValue() passed after 0.108 seconds.
+◇ Test case passing 1 argument engine → "dual" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test case passing 1 argument engine → "primal" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test case passing 1 argument engine → "unchecked" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+✔ Test aDroppedTermWeakensTheCutByItsBound() passed after 0.118 seconds.
+✔ Test aRefusalLeavesNoBoundAlsoWhereTheLastAcceptedOneWasWithinTheSlack() passed after 0.118 seconds.
+✔ Test theCutOfARowCarriesItsFractionAndItsError() passed after 0.118 seconds.
+✔ Test theRowErrorCoversAMissAtEveryFeasiblePoint() passed after 0.118 seconds.
+✔ Test aDroppedTermOnAnUnboundedColumnRejectsTheCut() passed after 0.118 seconds.
+✔ Test cosineMatchesHandComputation() passed after 0.118 seconds.
+✔ Test aBadlyScaledBasisIsFactored() passed after 0.118 seconds.
+✔ Test dynamismRejects() passed after 0.118 seconds.
+✔ Test aStoredZeroDoesNotCountAgainstTheRow() passed after 0.118 seconds.
+✔ Test theFractionIsMeasuredFromTheFloor() passed after 0.118 seconds.
+✔ Test rhoOnAHandComputedBasis() passed after 0.118 seconds.
+✔ Test theShiftFlipsColumnsAtUpper() passed after 0.118 seconds.
+✔ Test aRowWhoseSolveIsOffCarriesItsError() passed after 0.118 seconds.
+✔ Test aSingularBasisIsRethrown() passed after 0.118 seconds.
+✔ Test theRowErrorWeighsABasicColumnByItsBounds() passed after 0.118 seconds.
+✔ Test supportRejects() passed after 0.118 seconds.
+✔ Test aProductThatUnderflowsIsNotAnExactZero() passed after 0.118 seconds.
+✔ Test anEntryThatOverflowedIsHandedOut() passed after 0.118 seconds.
+✔ Test theTableauFactorsTheBasis() passed after 0.118 seconds.
+✔ Test theValueIsThePointsCoordinateNotTheRowsRightHandSide() passed after 0.118 seconds.
+✔ Test aCutIsStoredInGreaterEqualForm() passed after 0.118 seconds.
+✔ Test aBasisWithTheWrongNumberOfBasicColumnsIsRefused() passed after 0.118 seconds.
+✔ Test aCoefficientThatIsOrSumsToZeroIsNotStored() passed after 0.118 seconds.
+✔ Test theCosineWithACutWithoutTermsIsZero() passed after 0.118 seconds.
+✔ Test theTextbookExampleGivesThePublishedCut() passed after 0.118 seconds.
+✔ Test gammaForIntegerColumnsMatchesTheFormula() passed after 0.118 seconds.
+✔ Test aFreeNonbasicColumnDisqualifiesTheRow() passed after 0.118 seconds.
+✔ Test fixedAndFreeColumnsAndBothLogicalSidesAreNonbasic() passed after 0.118 seconds.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() recorded an issue at GroupReviewOpenFindingTests.swift:92:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, objective 1.5, bound 0.3, gap 0.7999999999999999
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+✔ Test theNormAndTheCosineHoldAtExtremeMagnitudes() passed after 0.118 seconds.
+✔ Test aCutThatIsNotFiniteOrHasNoTermsIsRejected() passed after 0.118 seconds.
+✔ Test aGomoryCutThatTheRelaxationSatisfiesIsRejected() passed after 0.118 seconds.
+✔ Test violationAndEfficacyMatchHandComputation() passed after 0.118 seconds.
+✔ Test theFlagOfALogicalReadsItsOwnRow() passed after 0.118 seconds.
+✔ Test anInfiniteRightHandSideNeverBecomesFinite() passed after 0.118 seconds.
+✔ Test theRowErrorIsInTheUnitsOfTheProblem() passed after 0.118 seconds.
+✔ Test lowEfficacyRejects() passed after 0.118 seconds.
+✔ Test gammaForContinuousColumnsMatchesTheFormula() passed after 0.118 seconds.
+✔ Test aGomoryCutIsRelaxed() passed after 0.118 seconds.
+✔ Test theTableauFindsTheBasicColumns() passed after 0.118 seconds.
+✔ Test theErrorOfTheRightHandSideCoversAnUnderflowAndIsSummedUpward() passed after 0.118 seconds.
+✔ Test aCutWithoutTermsHasEfficacyZero() passed after 0.119 seconds.
+✔ Test theRowErrorIsSummedUpward() passed after 0.119 seconds.
+✔ Test aLogicalOfAnIntegerRowIsShiftedAsAnInteger() passed after 0.119 seconds.
+✔ Test theExactnessOfASumIsAProof() passed after 0.119 seconds.
+✔ Test aDroppedTermNeverRoundsTheRightHandSideUp() passed after 0.119 seconds.
+✔ Test aStructuralEntryCarriesItsRoundingBound() passed after 0.119 seconds.
+━ Test findingTheReasonOfTheRootsFailureIsLost(_:) with 2 test cases passed after 0.119 seconds with 2 known issues.
+✔ Test theSparseQRTableauMatchesTheDenseComputation() passed after 0.120 seconds.
+━ Test findingF1BranchAndBoundWithdrawsATrueClaim() passed after 0.119 seconds with 24 known issues.
+✔ Test aTableauRowOnAHandComputedBasis() passed after 0.119 seconds.
+✔ Test aValueWithoutAUsableFractionIsSkipped() passed after 0.119 seconds.
+✔ Test aStatusWithoutAFiniteBoundDisqualifiesTheRow() passed after 0.119 seconds.
+✔ Test aBoundedProblemIsNotAnsweredUnbounded(_:) with 2 test cases passed after 0.119 seconds.
+✔ Test fixingTightensOnlyWhatTheBoundAllows() passed after 0.120 seconds.
+✔ Test rhoIsARowOfTheInverse() passed after 0.120 seconds.
+✔ Test aNodeLPThatWithdrawsItsClaimIsALimit(_:) with 2 test cases passed after 0.125 seconds.
+━ Test findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) with 2 test cases passed after 0.125 seconds with 2 known issues.
+✔ Test tableauRowsMatchTheDenseComputation() passed after 0.126 seconds.
+✔ Test nodeResultReadsAWithdrawnClaimAsALimit() passed after 0.125 seconds.
+✔ Test theRefusalWarningNamesItsNumbersInTheModelsSense() passed after 0.125 seconds.
+✔ Test theBranchingModelHasItsOptimum(_:) with 2 test cases passed after 0.125 seconds.
+✔ Test theRightHandSideComesFromTheBounds() passed after 0.126 seconds.
+━ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) with 2 test cases passed after 0.125 seconds with 2 known issues.
+✔ Test theTableauRowCarriesTheBasicValue() passed after 0.126 seconds.
+✔ Test aCorrectlyFactoredBasisKeepsItsRowsWhateverTheBounds() passed after 0.126 seconds.
+✔ Test aProbeOfAWithdrawnClaimGivesNoBound(_:) with 2 test cases passed after 0.125 seconds.
+✔ Test theCheckReadsTheSmallestPartOnlyAndOnlyWhereItCan() passed after 0.125 seconds.
+✔ Test aNodesBoundIsCheckedNotItsParentsObjective() passed after 0.125 seconds.
+✔ Test underAStepOnlyWhatReachesTheCutoffHandsOverNothing() passed after 0.125 seconds.
+✔ Test theInteriorPointsNodeEngineHandsOverALimitToo() passed after 0.125 seconds.
+✔ Test aValidBoundIsRefusedBesideAnIncumbentAdmittedWithinTheTolerance() passed after 0.125 seconds.
+✔ Test anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded() passed after 0.126 seconds.
+✔ Test theEmptyCutSummaryIsAllZero() passed after 0.125 seconds.
+✔ Test normalizedReadsOutOfRangeValues() passed after 0.125 seconds.
+✔ Test aSearchStoppedByALimitUnderAStepReportsItsSmallestOpenBound() passed after 0.125 seconds.
+✔ Test afterAToleranceTripNoLaterMinimumIsReported() passed after 0.125 seconds.
+✔ Test noneHasEveryFamilyOff() passed after 0.125 seconds.
+✔ Test aCheckedBoundAtTheCutoffHandsOverWhatTheCutoffCloses() passed after 0.125 seconds.
+✔ Test branchAndBoundDefaultsToNoCuts() passed after 0.126 seconds.
+✔ Test aTreeClosedBeforeTheRootIsRecordedKeepsTheRootsBound() passed after 0.126 seconds.
+✔ Test zeroCountsAreNeverStored() passed after 0.126 seconds.
+✔ Test secondsAreInEqualityAndWithoutTimeDropsThem() passed after 0.126 seconds.
+✔ Test aMaximizingModelsBoundIsNegatedOnceInItsEvents() passed after 0.126 seconds.
+✔ Test aDiveThatNeverStartsLeavesItsChildAPart() passed after 0.126 seconds.
+✔ Test aProbeWithoutABoundLeavesTheChildAtItsNodesBound() passed after 0.126 seconds.
+✔ Test aNodesCheckedBoundIsOfTheNodesBox() passed after 0.126 seconds.
+✔ Test theConstantIsInTheIncumbentsObjectiveAndInTheCheckedBound() passed after 0.126 seconds.
+✔ Test aStopOnACrossoverFaceReportsABoundOfTheProblem() passed after 0.126 seconds.
+✔ Test aCheckedBoundThatOverflowsIsNoBound() passed after 0.126 seconds.
+✔ Test theInteriorPointsRootCarriesACheckedBound() passed after 0.126 seconds.
+✔ Test twoNodesInFlightBothCount() passed after 0.126 seconds.
+✔ Test cutOptionsHaveTheDocumentedDefaults() passed after 0.126 seconds.
+✔ Test aCutoffAnswerWithoutACheckedBoundHandsOverTheBoundTheNodeCameWith() passed after 0.126 seconds.
+✔ Test aBoundThatIsNotANumberPassesAndTheWarningNamesTheFirstRefusal() passed after 0.126 seconds.
+✔ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() passed after 0.126 seconds.
+✔ Test aSecondRefusalAddsNoSecondWarning() passed after 0.126 seconds.
+✔ Test aSearchWhoseBoundAgreesWithItsIncumbentIsLeftAsItIs() passed after 0.126 seconds.
+✔ Test aBoundAboveTheIncumbentIsRefused() passed after 0.126 seconds.
+✔ Test aBoundOfMinusInfinityGivesAnInfiniteGapAndNoEvent() passed after 0.126 seconds.
+✔ Test aProbeReportsItsBoundAndItsPivots() passed after 0.126 seconds.
+✔ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() passed after 0.126 seconds.
+✔ Test anIncumbentBelowEveryPartLeavesNoBound() passed after 0.126 seconds.
+✔ Test anInheritedBoundCanBeAboveTheNodesObjective() passed after 0.126 seconds.
+✔ Test aBoundWithinTheGapsSlackIsAccepted() passed after 0.126 seconds.
+✔ Test theFinalBoundIsNotBelowABoundTheSearchReported() passed after 0.126 seconds.
+✔ Test withNoCheckedBoundANodeKeepsItsParentsBound() passed after 0.126 seconds.
+✔ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() passed after 0.126 seconds.
+✔ Test theSimplexNodeResultCarriesItsCheckedBound() passed after 0.126 seconds.
+✔ Test aProbeEndingBelowItsNodesObjectiveRecordsNoPseudocost() passed after 0.126 seconds.
+✔ Test aNodeStoppedAtTheCutoffHandsOverAtLeastTheBoundItCameWith() passed after 0.126 seconds.
+✔ Test aRefusedBoundReachesTheAnswer() passed after 0.126 seconds.
+✔ Test aRootWithNoCheckedBoundReportsNoBoundOfItsOwn() passed after 0.126 seconds.
+✔ Test theWarningNamesEachNumberByItsRole() passed after 0.127 seconds.
+✔ Test aNodeBelowTheCutoffByItsCheckedBoundIsBranched() passed after 0.127 seconds.
+✔ Test aNegativeIncumbentsSlackLiesAboveIt() passed after 0.127 seconds.
+✔ Test aPartInFlightCountsInTheCheck() passed after 0.128 seconds.
+✔ Test aNodesBoundIsTheSmallerOfItsObjectiveAndItsCheckedBound() passed after 0.128 seconds.
+✔ Test theGapIsTestedAfterTheBoundIsChecked() passed after 0.128 seconds.
+✔ Test whatIsClosedAtTheSlackCutoffIsHandedOver() passed after 0.128 seconds.
+✔ Test aNodeClosedOnItsCheckedBoundHandsItOver() passed after 0.128 seconds.
+✔ Test anObjectiveAboveTheMinimumReachesNoBound() passed after 0.128 seconds.
+✔ Test aConstantReachesTheIncumbentAndTheBoundAlike() passed after 0.128 seconds.
+✔ Test aNodeStoppedAtTheCutoffUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() passed after 0.128 seconds.
+✔ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() passed after 0.128 seconds.
+✔ Test aPseudocostIsMeasuredFromTheParentsObjective() passed after 0.128 seconds.
+✔ Test theDefaultEngineIsThePrimalSimplex() passed after 0.128 seconds.
+✔ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() passed after 0.128 seconds.
+✔ Test aMaximizingModelWithAConstantReportsItsBoundInItsOwnSense() passed after 0.128 seconds.
+✔ Test aNodeStoppedAtTheCutoffHandsOverNoMoreThanItsCheckedBound() passed after 0.128 seconds.
+✔ Test aPureLPIsSolvedAtTheRoot() passed after 0.128 seconds.
+✔ Test infeasibleAndUnboundedModels() passed after 0.129 seconds.
+✔ Test anIntegralLeafUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() passed after 0.129 seconds.
+✔ Test anIntegralLeafHandsOverNoMoreThanItsCheckedBound() passed after 0.129 seconds.
+✔ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() passed after 0.129 seconds.
+✔ Test costsOnALatticeKeepTheirStep() passed after 0.129 seconds.
+✔ Test aChildAtTheBestBoundIsDivedIntoAlsoAtMinusInfinity() passed after 0.130 seconds.
+✔ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() passed after 0.130 seconds.
+✔ Test workLeftAtTheLimitIsALimitStop() passed after 0.130 seconds.
+✔ Test aPoolThatFitsKeepsEveryParentState() passed after 0.130 seconds.
+✔ Test theNodeThatEndsTheSearchAtTheLimitEndsIt() passed after 0.130 seconds.
+✔ Test withNothingLeftToDropTheTreeClosesWithMemoryBudget() passed after 0.130 seconds.
+✔ Test pseudocostBookkeeping() passed after 0.130 seconds.
+✔ Test plungingDivesWithinTenPercentOfTheBestBound() passed after 0.130 seconds.
+✔ Test objectiveStepDetection() passed after 0.130 seconds.
+✔ Test bestBoundOrderAndCompletion() passed after 0.130 seconds.
+✔ Test onlyAsManyStatesAreDroppedAsTheBudgetRequires() passed after 0.130 seconds.
+✔ Test nodesWorseThanTheIncumbentArePruned() passed after 0.130 seconds.
+✔ Test theProvenBoundMovesOnlyWhereThePartsOrTheIncumbentChange() passed after 0.130 seconds.
+✔ Test overBudgetTheLowestPriorityNodesLoseTheirStateFirst() passed after 0.130 seconds.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() failed after 0.130 seconds with 1 issue.
+↳ /// The refusing search run to its end (`RefusedBoundSearch`, the dive answered infeasible):
+↳ /// the bound was refused, the tree runs empty, and the answer is `.optimal` with no bound.
+✔ Test nodeLimitClosesTheTree() passed after 0.130 seconds.
+✔ Test malformedPointsAreRejected() passed after 0.129 seconds.
+✔ Test aRowIsMeasuredInItsOwnUnitsWhenTheyAreSmall() passed after 0.130 seconds.
+✔ Test roundingAtLargeMagnitudesIsNotAViolation() passed after 0.129 seconds.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() failed after 0.129 seconds with 1 issue.
+↳ /// An engine that gives no checked bound: the root's bound is −∞, so is every leaf's, and
+↳ /// the answer is `.optimal` with no bound and a gap of infinity.
+✔ Test withNothingRefusedTheBoundIsTheSmallestPart(_:) with 2 test cases passed after 0.130 seconds.
+✔ Test aUnitOfIntegerDataIsAViolationAtAnyMagnitude() passed after 0.129 seconds.
+✔ Test aBigMRowIsMeasuredInTheModelsUnits() passed after 0.129 seconds.
+✔ Test theMemoryBudgetMovesNoBound() passed after 0.115 seconds.
+✔ Test anIntegralLeafHandsOverAtMostItsPointsObjective() passed after 0.118 seconds.
+✔ Test theChildrenCarryTheLargerOfTheNodesBoundAndTheirProbes() passed after 0.115 seconds.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() failed after 0.129 seconds with 1 issue.
+↳ /// Every LP of the search gives the valid, weak checked bound 0.3: the leaves hand over
+↳ /// 0.3, the tree runs empty, and the answer is `.optimal` with the bound 0.3 beside the
+↳ /// objective 1.5.
+✔ Test aNodeAtTheCutoffHandsOverItsBound() passed after 0.115 seconds.
+✔ Test aNodeAtItsIterationLimitIsRetriedAtItsBound() passed after 0.114 seconds.
+✔ Test reducedCostFixingHandsOverTheCutoffForWhatItFixedAway() passed after 0.114 seconds.
+✔ Test theDeterministicRestartMovesNoBound() passed after 0.133 seconds.
+✔ Suite AcceptedBoundRefusalFindingTests passed after 0.154 seconds.
+✔ Test anEnginesInfeasibleIntegralPointIsNeverAnIncumbent() passed after 0.158 seconds.
+✔ Test aRoundedPointThatMeetsItsRowIsStillAccepted() passed after 0.158 seconds.
+━ Suite UnverifiedNodeClaimTests passed after 0.161 seconds with 4 known issues.
+✔ Suite RefusalWarningFindingTests passed after 0.163 seconds.
+✔ Test aNodeLimitAfterTheRootKeepsAValidBound() passed after 0.162 seconds.
+✔ Test withoutIntegerColumnsOrWithABoundTheAnswerIsDecided() passed after 0.162 seconds.
+✔ Suite GroupReviewSoundTests passed after 0.165 seconds.
+✔ Test theAnalysisCarriesAnEmptyCutSummary() passed after 0.164 seconds.
+✔ Suite AcceptedBoundTests passed after 0.165 seconds.
+✔ Suite CountedProbeTests passed after 0.165 seconds.
+✔ Suite NodeBoundFindingTests passed after 0.166 seconds.
+✔ Suite CheckedNodeBoundRuleTests passed after 0.165 seconds.
+✔ Suite ProbePseudocostFindingTests passed after 0.166 seconds.
+✔ Suite AcceptedBoundGapTests passed after 0.166 seconds.
+✔ Suite ClosedAtTheCutoffTests passed after 0.173 seconds.
+✔ Suite BoundThroughTheLayersTests passed after 0.173 seconds.
+✔ Suite CheckedNodeBoundFindingTests passed after 0.173 seconds.
+✔ Suite ObjectiveStepBoundFindingTests passed after 0.173 seconds.
+✔ Test aFractionalLPPointIsBranchedOnAsBefore() passed after 0.171 seconds.
+✔ Suite PlungingFindingTests passed after 0.173 seconds.
+✔ Suite AcceptedBoundFindingTests passed after 0.173 seconds.
+✔ Suite NodePoolMemoryBudgetTests passed after 0.173 seconds.
+✔ Suite SearchTreeTests passed after 0.173 seconds.
+✔ Suite AcceptedBoundAnswerTests passed after 0.173 seconds.
+✔ Suite IncumbentRuleTests passed after 0.173 seconds.
+✔ Suite PartsAccountingTests passed after 0.173 seconds.
+✔ Test theRaisedCoefficientCoversTheEntrysRounding() passed after 0.173 seconds.
+✔ Suite UnresolvedPointTests passed after 0.187 seconds.
+✔ Suite UnboundedRelaxationTests passed after 0.193 seconds.
+✔ Suite CutOptionsTests passed after 0.193 seconds.
+✔ Test aRootStoppedBeforeItsExpansionHandsOverItsBound() passed after 0.191 seconds.
+✔ Test textbookKnapsack() passed after 0.203 seconds.
+✔ Test aStoppedRootIsNotAProofUnderALimitOfOneNode() passed after 0.204 seconds.
+✔ Suite CutTests passed after 0.208 seconds.
+✔ Suite CheckedNodeBoundWordingTests passed after 0.232 seconds.
+✔ Test roundingAnLPPointMustNotBreakARow() passed after 0.240 seconds.
+✔ Test aRoundedPointMustMeetTheRows() passed after 0.278 seconds.
+✔ Test aCompletedSearchReportsTheBoundOfWhatItPruned() passed after 0.279 seconds.
+✔ Suite RoundedLPPointTests passed after 0.281 seconds.
+✔ Test exactTiesAreUnchanged() passed after 0.300 seconds.
+✔ Test theSearchRunsNoCutLoop() passed after 0.311 seconds.
+✔ Test aStopDuringTheRootsExpansionKeepsTheRootsBound() passed after 0.311 seconds.
+✔ Suite HeuristicIncumbentTests passed after 0.314 seconds.
+✔ Test aCostOffTheLatticeGivesNoStep() passed after 0.334 seconds.
+✔ Suite GroupReviewWordingTests passed after 0.345 seconds.
+✔ Suite RootStopBoundTests passed after 0.345 seconds.
+✔ Suite ObjectiveStepTests passed after 0.389 seconds.
+✔ Test theIncumbentHasItsOwnObjectiveAndTheOptimumIsNotPruned() passed after 0.483 seconds.
+✔ Suite IncumbentObjectiveTests passed after 0.516 seconds.
+✔ Test mixedIntegerWithGeneralIntegers() passed after 0.528 seconds.
+✔ Suite BranchAndBoundBasicsTests passed after 0.583 seconds.
+✔ Test nodeLimitIsAResult() passed after 0.739 seconds.
+✔ Test aZeroGapAndAStepCutoffKeepTheirBounds() passed after 0.794 seconds.
+✔ Suite SlackPrunedBoundTests passed after 0.852 seconds.
+✔ Test underAStepAnEngineWithoutCheckedBoundsReportsTheGapItsTreeProved() passed after 1.429 seconds.
+✔ Suite GroupReviewCostTests passed after 1.483 seconds.
+✔ Test anHonestKernelScreensRoundingBatches() passed after 1.553 seconds.
+✔ Test withoutPrivateProbesTheSearchWasAlwaysTheSame() passed after 1.992 seconds.
+✔ Test aLimitEqualToTheNodesOfTheSearchGivesTheAnswerOfTheSearch() passed after 2.613 seconds.
+✔ Suite NodeLimitBoundaryTests passed after 2.626 seconds.
+✔ Test interiorPointRootAgreesWithTheSimplexEngines() passed after 2.810 seconds.
+✔ Test aLyingKernelNeverProducesAnIncumbentAndIsDisabled() passed after 3.499 seconds.
+✔ Test thePolicyGatesTheKernel() passed after 3.511 seconds.
+✔ Suite EvaluatorSeamTests passed after 3.518 seconds.
+✔ Test theCountIncludesThePivotsTheProbesMade() passed after 3.580 seconds.
+✔ Test aTrueClaimOfTheRootStands() passed after 3.733 seconds.
+✔ Test withoutProbesTheCountIsThePivotsOfTheRootAndTheNodes() passed after 3.741 seconds.
+━ Suite UnverifiedRootClaimTests passed after 3.742 seconds with 26 known issues.
+✔ Suite LPIterationCountTests passed after 3.753 seconds.
+✔ Test mixedModelsAgreeAcrossStrategiesAndWorkerCounts() passed after 4.663 seconds.
+MEASURE group-review-4 unchecked: 50 optimal of 50, 47 without a bound within the gap, widest gap 0.028732927806097056
+✘ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) recorded an issue with 1 argument engine → "unchecked" at GroupReviewOpenFindingTests.swift:156:9: Expectation failed: open.isEmpty
+↳ 47 of 50 optimal answers have no bound within the gap: ["seed 5300: gap 0.020067476383265833", "seed 5301: gap 0.015306435294478126", "seed 5302: gap 0.02299193861693874", "seed 5303: gap 0.021718005453951354", "seed 5304: gap 0.021153846153846155"]
+↳ open.isEmpty → false
+↳   open → ["seed 5300: gap 0.020067476383265833", "seed 5301: gap 0.015306435294478126", "seed 5302: gap 0.02299193861693874", "seed 5303: gap 0.021718005453951354", "seed 5304: gap 0.021153846153846155", "seed 5305: gap 0.014743236626270018", "seed 5306: gap 0.017746547835462857", "seed 5307: gap 0.015846787961562876", "seed 5308: gap 0.021139897941306142", "seed 5309: gap 0.019419254049173794", "seed 5310: gap 0.024053432983270017", "seed 5311: gap 0.00527328714395682", "seed 5312: gap 0.007574995810289917", "seed 5313: gap 0.004362139917695436", "seed 5314: gap 0.012341536167039617", "seed 5316: gap 0.010029444078224611", "seed 5318: gap 0.013485239130141241", "seed 5319: gap 0.01185271230283575", "seed 5320: gap 0.014625959079283888", "seed 5321: gap 0.009453105666914183", "seed 5322: gap 0.008599290780141763", "seed 5323: gap 0.024051194276200942", "seed 5324: gap 0.014141414141414165", "seed 5325: gap 0.015582482168816686", "seed 5326: gap 0.021338634857521566", "seed 5327: gap 0.010015874871667356", "seed 5328: gap 0.02542195323636983", "seed 5329: gap 0.02408710730314151", "seed 5330: gap 0.009042166484914474", "seed 5331: gap 0.028732927806097056", "seed 5332: gap 0.006934306569343121", "seed 5333: gap 0.015550239234449625", "seed 5335: gap 0.014791373652133165", "seed 5336: gap 0.0063070900391474305", "seed 5337: gap 0.0049623427188406535", "seed 5338: gap 0.020915925491818355", "seed 5339: gap 0.0029127104261271585", "seed 5340: gap 0.020251252578838863", "seed 5341: gap 0.012267990074441616", "seed 5342: gap 0.015841450216450146", "seed 5343: gap 0.013979570396158563", "seed 5344: gap 0.015295774647887237", "seed 5345: gap 0.013234545720916825", "seed 5346: gap 0.008090614886731346", "seed 5347: gap 0.013868162016310186", "seed 5348: gap 0.01866247673384716", "seed 5349: gap 0.020354315868827765"]
+↳   isEmpty → false
+✔ Test boundEventsNeverPassTheOptimum() passed after 5.738 seconds.
+MEASURE group-review-4 dual: 50 optimal of 50, 0 without a bound within the gap, widest gap 0.0
+✔ Suite CheckedNodeBoundTests passed after 5.745 seconds.
+MEASURE group-review-4 primal: 50 optimal of 50, 0 without a bound within the gap, widest gap 0.0
+✘ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) with 3 test cases failed after 5.834 seconds with 1 issue.
+↳ /// The measurement: on the 50 `randomMILP` instances of `boundEventsNeverPassTheOptimum`
+↳ /// (they maximize with integral costs on integer columns: an objective step of 1), how many
+↳ /// answers are `.optimal` without a bound within the gap, with the dual simplex, the primal
+↳ /// simplex, and the dual simplex without checked bounds. Each run prints its counts
+↳ /// (`MEASURE group-review-4`). The doc promises none.
+✘ Suite OptimalAnswerFindingTests failed after 5.840 seconds with 4 issues.
+↳ /// Finding 4. A tree run empty is `.optimal` whatever its gap.
+✔ Test oneWorkerDeliversItsEventsInOrder() passed after 7.639 seconds.
+✔ Test fixingIsValid() passed after 7.731 seconds.
+✔ Suite ReducedCostFixingTests passed after 7.734 seconds.
+✔ Test concurrentOffersReachTheListenerInTheTreesOrder() passed after 8.411 seconds.
+✔ Suite EventQueueTests passed after 8.416 seconds.
+✔ Test theSearchIsTheSameAtEveryThreadCount() passed after 8.876 seconds.
+✔ Suite DeterminismAcrossThreadsTests passed after 8.880 seconds.
+✔ Test eventsAreOrderedAndFinishOnce() passed after 9.730 seconds.
+✔ Test agreesWithEnumeration() passed after 10.247 seconds.
+✔ Suite BranchAndBoundRandomTests passed after 10.250 seconds.
+✔ Test timeLimitAndCancellationAreResults() passed after 10.704 seconds.
+✔ Test memoryBudgetDegradesThenStops() passed after 10.801 seconds.
+✔ Test aLooseGapStopsEarlyAndReportsIt(_:) with 2 test cases passed after 10.853 seconds.
+✔ Suite BranchAndBoundLimitsTests passed after 10.855 seconds.
+✔ Test peakConcurrencyStaysWithinThreads(_:) with 2 test cases passed after 11.948 seconds.
+✔ Suite ConcurrencyBudgetTests passed after 11.950 seconds.
+✔ Test severalWorkersDeliverTheirEventsInOrder() passed after 15.503 seconds.
+✔ Suite EventOrderTests passed after 15.505 seconds.
+✔ Test twentyRunsAreIdentical() passed after 17.969 seconds.
+✔ Suite BranchAndBoundDeterminismTests passed after 17.971 seconds.
+✘ Test run with 219 tests in 49 suites failed after 17.971 seconds with 34 issues (including 30 known issues).
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)
+# end of run Tue Dec  8 03:03:12 CET 2026

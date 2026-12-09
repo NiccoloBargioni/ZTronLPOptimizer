@@ -1,0 +1,39 @@
+The old default against the new one, measured on the final state of the second delivery (a scratch test, not part of a kit): Simplex(.dual, perturbation: .onStall) -> Simplex(.dual, perturbation: .automatic).
+
+family: [LP 5: 6 -> 6] [LP 15: 4 -> 4] [LP 19: 6 -> 6]
+netlib adlittle [presolve, scaling]: optimal/optimal iterations 83 -> 83 phase1 18 -> 18 relative objective difference 0.0 warnings 0 -> 0 []
+netlib adlittle [neither]: optimal/optimal iterations 113 -> 113 phase1 19 -> 19 relative objective difference 0.0 warnings 0 -> 0 []
+netlib afiro [presolve, scaling]: optimal/optimal iterations 14 -> 14 phase1 6 -> 6 relative objective difference 0.0 warnings 0 -> 0 []
+netlib afiro [neither]: optimal/optimal iterations 20 -> 21 CHANGED phase1 12 -> 12 relative objective difference 0.0 warnings 0 -> 0 []
+netlib beaconfd [presolve, scaling]: optimal/optimal iterations 95 -> 95 phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib beaconfd [neither]: optimal/optimal iterations 122 -> 123 CHANGED phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib blend [presolve, scaling]: optimal/optimal iterations 89 -> 89 phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib blend [neither]: optimal/optimal iterations 101 -> 101 phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib degen2 [presolve, scaling]: optimal/optimal iterations 577 -> 577 phase1 118 -> 118 relative objective difference 0.0 warnings 0 -> 0 []
+planted 1356 [dense LU, equilibration] off: iterationLimit iterations 8000 phase1 114 perturbed at the start 0 installs 1
+planted 1356 [dense LU, equilibration] onStall: optimal iterations 1749 phase1 133 perturbed at the start 0 installs 1
+planted 1356 [dense LU, equilibration] automatic: optimal iterations 1749 phase1 133 perturbed at the start 0 installs 1
+planted 1356 [sparse QR, unscaled] off: optimal iterations 187 phase1 81 perturbed at the start 0 installs 0
+planted 1356 [sparse QR, unscaled] onStall: optimal iterations 187 phase1 81 perturbed at the start 0 installs 0
+planted 1356 [sparse QR, unscaled] automatic: optimal iterations 89 phase1 81 perturbed at the start 1 installs 0
+netlib degen2 [neither]: optimal/optimal iterations 577 -> 577 phase1 118 -> 118 relative objective difference 0.0 warnings 0 -> 0 []
+netlib israel [presolve, scaling]: optimal/optimal iterations 144 -> 130 CHANGED phase1 28 -> 28 relative objective difference 0.0 warnings 0 -> 0 []
+israel [neither] off: optimal iterations 544 phase1 316 perturbed at the start 0 installs 1 objective -896644.8218630463
+constructed (120 LPs, seed 202, dual, presolve and scaling): 7 runs with another iteration count (2 fewer, 5 more), iterations in all 6828 -> 6833, worst relative error of the new optimum 1.7931791904964063e-14; without presolve 12 of 120 are perturbed at the start
+israel [neither] onStall: optimal iterations 544 phase1 316 perturbed at the start 0 installs 1 objective -896644.8218630463
+netlib israel [neither]: optimal/optimal iterations 544 -> 539 CHANGED phase1 316 -> 316 relative objective difference 0.0 warnings 1 -> 1 []
+netlib kb2 [presolve, scaling]: optimal/optimal iterations 57 -> 42 CHANGED phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib kb2 [neither]: optimal/optimal iterations 67 -> 58 CHANGED phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib sc105 [presolve, scaling]: optimal/optimal iterations 99 -> 99 phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib sc105 [neither]: optimal/optimal iterations 99 -> 99 phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib sc50a [presolve, scaling]: optimal/optimal iterations 49 -> 49 phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib sc50a [neither]: optimal/optimal iterations 49 -> 49 phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib sc50b [presolve, scaling]: optimal/optimal iterations 49 -> 49 phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib sc50b [neither]: optimal/optimal iterations 48 -> 48 phase1 0 -> 0 relative objective difference 0.0 warnings 0 -> 0 []
+netlib scagr7 [presolve, scaling]: optimal/optimal iterations 154 -> 154 phase1 36 -> 36 relative objective difference 0.0 warnings 0 -> 0 []
+netlib scagr7 [neither]: optimal/optimal iterations 172 -> 172 phase1 78 -> 78 relative objective difference 0.0 warnings 0 -> 0 []
+netlib share2b [presolve, scaling]: optimal/optimal iterations 110 -> 100 CHANGED phase1 22 -> 22 relative objective difference 1.3640273850584822e-16 warnings 0 -> 0 []
+israel [neither] automatic: optimal iterations 539 phase1 316 perturbed at the start 1 installs 1 objective -896644.8218630463
+netlib share2b [neither]: optimal/optimal iterations 164 -> 164 phase1 82 -> 82 relative objective difference 0.0 warnings 0 -> 0 []
+netlib stocfor1 [presolve, scaling]: optimal/optimal iterations 108 -> 108 phase1 88 -> 88 relative objective difference 0.0 warnings 0 -> 0 []
+netlib stocfor1 [neither]: optimal/optimal iterations 131 -> 131 phase1 125 -> 125 relative objective difference 0.0 warnings 0 -> 0 []

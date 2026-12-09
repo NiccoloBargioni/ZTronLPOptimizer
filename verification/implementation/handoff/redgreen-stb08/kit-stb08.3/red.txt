@@ -1,0 +1,15 @@
+(the main-suite case neos-585467 and the mutation 'excess > 0': kits/STB-08.3/red.txt; bley_xs1 was red on the tree of 05:25 and is green now; osun and cinca are red on this tree, lines in green.txt)
+-- mutation: the condition 'worst.excess > max(1e-6, floor)' replaced by 'worst.excess > 0' (main suite, 2 cases at the time):
+✘ Test acceptedPointsAreAtTheFloor(_:) recorded an issue with 1 argument item → neos-3421095-cinca, interiorPoint at MIPLIB2017StabilityTests.swift:117:13: Expectation failed: result.warnings.contains { $0.contains(named) }
+✘ Test acceptedPointsAreAtTheFloor(_:) recorded an issue with 1 argument item → neos-585467, dualSimplex at MIPLIB2017StabilityTests.swift:117:13: Expectation failed: result.warnings.contains { $0.contains(named) }
+✘ Test acceptedPointsAreAtTheFloor(_:) with 2 test cases failed after 11.960 seconds with 2 issues.
+-- the finding suite as it stands:
+✘ Test acceptedPointsAreAtTheFloor(_:) recorded an issue with 1 argument item → bley_xs1, interiorPoint at MIPLIB2017StabilityTests.swift:112:9: Expectation failed: x != nil
+✘ Test acceptedPointsAreAtTheFloor(_:) recorded an issue with 1 argument item → bley_xs1, interiorPoint at MIPLIB2017StabilityTests.swift:113:9: Expectation failed: result.violation != nil
+✘ Test acceptedPointsAreAtTheFloor(_:) recorded an issue with 1 argument item → neos-3135526-osun, interiorPoint at MIPLIB2017StabilityTests.swift:119:13: Expectation failed: result.warnings.contains { $0.contains(named) }
+✘ Test acceptedPointsAreAtTheFloor(_:) with 2 test cases failed after 5.199 seconds with 3 issues.
+✘ Test acceptedPointsOfCincaAreAtTheFloorOnEveryRun() recorded an issue at MIPLIB2017StabilityTests.swift:119:13: Expectation failed: result.warnings.contains { $0.contains(named) }
+✘ Test acceptedPointsOfCincaAreAtTheFloorOnEveryRun() recorded an issue at MIPLIB2017StabilityTests.swift:119:13: Expectation failed: result.warnings.contains { $0.contains(named) }
+✘ Test acceptedPointsOfCincaAreAtTheFloorOnEveryRun() recorded an issue at MIPLIB2017StabilityTests.swift:119:13: Expectation failed: result.warnings.contains { $0.contains(named) }
+✘ Test acceptedPointsOfCincaAreAtTheFloorOnEveryRun() recorded an issue at MIPLIB2017StabilityTests.swift:119:13: Expectation failed: result.warnings.contains { $0.contains(named) }
+✘ Test acceptedPointsOfCincaAreAtTheFloorOnEveryRun() failed after 1.675 seconds with 4 issues.

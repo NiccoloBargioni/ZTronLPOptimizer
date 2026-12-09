@@ -1,0 +1,10 @@
+# B2 red (Simplex): tests-only state, filter 'ZTronLPSimplexTests\.RoundingFloorWarningTests/aListenerHears'
+◇ Suite RoundingFloorWarningTests started.
+◇ Test aListenerHearsTheRoundingFloorWarningOnce(_:) started.
+◇ Test case passing 1 argument method → .primal to aListenerHearsTheRoundingFloorWarningOnce(_:) started.
+✘ Test aListenerHearsTheRoundingFloorWarningOnce(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:738:13: Expectation failed: heard.filter { $0.contains("rounding floor") } == held
+◇ Test case passing 1 argument method → .dual to aListenerHearsTheRoundingFloorWarningOnce(_:) started.
+✘ Test aListenerHearsTheRoundingFloorWarningOnce(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:738:13: Expectation failed: heard.filter { $0.contains("rounding floor") } == held
+✘ Test aListenerHearsTheRoundingFloorWarningOnce(_:) with 2 test cases failed after 0.023 seconds with 2 issues.
+✘ Suite RoundingFloorWarningTests failed after 0.033 seconds with 2 issues.
+# B2 (interior point) on the tests-only state fails first at the record (B1): see B1-red.txt; its listener part is red after B1's repair alone: B2-red-after-B1.txt

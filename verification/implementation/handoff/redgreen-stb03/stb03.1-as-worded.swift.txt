@@ -1,0 +1,49 @@
+// STB-03.1 as the row first worded it: "d = c − Aᵀy, the row and column terms, plus c0, by
+// Neumaier summation". The sums are compensated; the products are the rounded ones.
+// A stand-in for the red run of 2026-12-06, not the function that was built.
+
+/// Neumaier's summation: a sum that keeps what each of its additions rounds away.
+private struct NeumaierSum {
+    var sum = 0.0
+    var lost = 0.0
+
+    mutating func add(_ x: Double) {
+        let total = sum + x
+        lost += Swift.abs(sum) >= Swift.abs(x) ? (sum - total) + x : (x - total) + sum
+        sum = total
+    }
+
+    var value: Double { sum + lost }
+}
+
+extension CompiledLP {
+    public func dualBound(
+        y: [Double], tolerance: Double = Tolerances.default.dualFeasibility
+    ) -> (bound: Double, droppedMultipliers: Double)? {
+        guard y.count == m else { return nil }
+        var total = NeumaierSum()
+        total.add(c0)
+        for i in 0..<m {
+            let multiplier = y[i]
+            if multiplier == 0 { continue }
+            let bound = multiplier > 0 ? rl[i] : ru[i]
+            guard bound.isFinite else { return nil }
+            total.add(multiplier * bound)
+        }
+        for j in 0..<n {
+            var d = NeumaierSum()
+            d.add(c[j])
+            for p in a.colStart[j]..<a.colStart[j + 1] {
+                d.add(-a.values[p] * y[Int(a.rowIndex[p])])
+            }
+            let reducedCost = d.value
+            if reducedCost == 0 { continue }
+            let bound = reducedCost > 0 ? xl[j] : xu[j]
+            guard bound.isFinite else { return nil }
+            total.add(reducedCost * bound)
+        }
+        let bound = total.value
+        guard bound.isFinite else { return nil }
+        return (bound, 0)
+    }
+}

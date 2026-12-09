@@ -1,0 +1,123 @@
+# swift test -Xswiftc -warnings-as-errors --filter BoundShiftTests, the steps before + tests + stub of STB-07.3
+✔ Test noExcessWithoutAFiniteBoundAFiniteValueAndABasicVariable() passed after 0.007 seconds.
+✔ Test aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() passed after 0.007 seconds.
+✔ Test thePushGoesToTheLowestBasicVariableOnABound() passed after 0.007 seconds.
+✔ Test eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() passed after 0.007 seconds.
+✔ Test smallExcessesAreAbsorbed() passed after 0.007 seconds.
+✔ Test whatTheMeasureDoesNotCountIsNotShifted() passed after 0.007 seconds.
+✔ Test aShiftMovesBoundsAndNothingElse() passed after 0.007 seconds.
+✔ Test theLimitIsInclusiveAndRelativeToTheBound() passed after 0.007 seconds.
+✔ Test nothingIsPushedWithoutABasicVariableOnABoundOrOutsidePhaseTwo() passed after 0.007 seconds.
+✔ Test demonstration_repeatedShiftsOfOneBoundAddUp() passed after 0.006 seconds.
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() recorded an issue at BoundShiftTests.swift:495:9: Expectation failed: many.returns > 25 && many.returns <= SimplexEngine.phaseReturnLimit
+✘ Test aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() recorded an issue at BoundShiftTests.swift:496:9: Expectation failed: many.outcome.status == .optimal
+✘ Test aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() recorded an issue at BoundShiftTests.swift:497:9: Expectation failed: abs(many.outcome.objective - family[0].objective) <= 1e-6
+✘ Test aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() failed after 0.019 seconds with 3 issues.
+✔ Test theDriftHookMovesABasicVariable() passed after 0.020 seconds.
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test insideACleanUpPassNothingIsShifted() recorded an issue at BoundShiftTests.swift:540:17: Expectation failed: after.perturbed && moved && after.returns == 0
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test insideACleanUpPassNothingIsShifted() failed after 0.026 seconds with 1 issue.
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test aRecomputationCanLeaveAnExcessBeyondTheLimit() recorded an issue at BoundShiftTests.swift:514:13: Expectation failed: run.returns >= 1 && run.returns < run.drifts
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:574:13: Expectation failed: status == .optimal && returns == 0 && distance > 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRecomputationCanLeaveAnExcessBeyondTheLimit() recorded an issue at BoundShiftTests.swift:515:13: Expectation failed: run.outcome.status == .optimal
+✘ Test aRecomputationCanLeaveAnExcessBeyondTheLimit() recorded an issue at BoundShiftTests.swift:516:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test aRecomputationCanLeaveAnExcessBeyondTheLimit() failed after 0.134 seconds with 3 issues.
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() recorded an issue at BoundShiftTests.swift:556:6: Caught error: .numerical("primal feasibility could not be maintained")
+✘ Test demonstration_inARunShiftsOfOneBoundAddUpPastOneLimit() failed after 0.173 seconds with 16 issues.
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:477:13: Expectation failed: run.drifts >= 1 && run.returns < run.drifts
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:435:17: Expectation failed: run.outcome.status == .optimal
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:436:17: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:435:17: Expectation failed: run.outcome.status == .optimal
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:436:17: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:474:13: Expectation failed: run.outcome.status == .optimal
+✘ Test aRunPushedAtEveryIterationStillEnds() recorded an issue at BoundShiftTests.swift:475:13: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test aRunPushedAtEveryIterationStillEnds() failed after 0.412 seconds with 31 issues.
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:435:17: Expectation failed: run.outcome.status == .optimal
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:436:17: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:435:17: Expectation failed: run.outcome.status == .optimal
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:436:17: Expectation failed: abs(run.outcome.objective - instance.objective) <= 1e-6
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() recorded an issue at BoundShiftTests.swift:439:17: Expectation failed: run.returns == 0
+✘ Test smallDriftStaysInPhaseTwo() failed after 0.582 seconds with 48 issues.
+✘ Suite BoundShiftTests failed after 0.582 seconds with 102 issues.
+✘ Test run with 17 tests in 1 suite failed after 0.582 seconds with 102 issues.
+# real	0m32.795s

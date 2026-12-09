@@ -1,0 +1,16 @@
+# Tests-only state: base Sources plus the declarations the tests need (SimplexFaultInjection.skipResidualRefinement, SimplexEngine.residualRefinementFall, CompiledLP.roundingFloorUnits; none of them read). swift test --skip-build --filter '<Target>\.'
+✘ Test theLoopDoesNotSolveOnAFactorizationThatCarriesUpdates() recorded an issue at RefinementTests.swift:854:13: Expectation failed: engine.x == start || engine.factor.updatesSinceRefactor == 0
+↳ the loop moved the iterates on a factorization with 1 update
+↳ engine.x == start || engine.factor.updatesSinceRefactor == 0 → false
+↳   engine.x == start → false
+↳   engine.factor.updatesSinceRefactor == 0 → false
+✘ Test theLoopDoesNotSolveOnAFactorizationThatCarriesUpdates() failed after 0.968 seconds with 1 issue.
+↳ /// The review's finding 4. The loop asks for a factorization of the basis (`hasFactor`),
+↳ /// not for one without updates, which `warnIfIllConditioned` asks for. After an accepted
+↳ /// pass the factorization can carry updates (the methods stop refactoring to verify
+↳ /// "optimal" after their eighth verification), and a solve on updated factors is a solve
+↳ /// with another matrix. No run of these tests ends there, so the state is made by hand: an
+↳ /// update that changes no column (the column of position 0 enters in its own place).
+↳ /// What should hold: the loop does not solve on a factorization that carries updates. It
+↳ /// leaves the iterates as they are, or the factorization is made afresh first.
+# testsonly-ZTronLPSimplexTests.txt.full: ✘ Test run with 257 tests in 44 suites failed after 21.343 seconds with 170 issues (including 89 known issues).

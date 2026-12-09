@@ -1,0 +1,26 @@
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Crossover.swift new/Sources/ZTronLPSimplex/SimplexEngine+Crossover.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Crossover.swift	2026-11-15 06:03:10
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Crossover.swift	2026-12-09 03:05:45
+@@ -55,7 +55,7 @@
+     /// follows; the push changes the basis and nothing else, so it cannot do harm.
+     mutating func pushDuals(_ duals: [Double], iterationLimit: Int, gate: inout WorkGate) async throws {
+         guard duals.count == m, m > 0 else { return }
+-        if costsPerturbed || boundsPerturbed || artificialBounds { restoreTrueData() }
++        if costsPerturbed || boundsPerturbed || artificialBounds || phaseOneBounds { restoreTrueData() }
+         if !hasFactor { try refactorize() }
+         computePrimals()
+         guard primalInfeasibility().max == 0 else { return }
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine.swift new/Sources/ZTronLPSimplex/SimplexEngine.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 02:49:46
++++ new/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-09 03:03:49
+@@ -151,7 +151,9 @@
+ 
+     // MARK: Bounds and costs, one entry per column of [A −I]
+ 
+-    /// Working bounds: the true bounds, possibly perturbed or made artificially finite.
++    /// Working bounds: the true bounds, possibly perturbed or made artificially finite, or,
++    /// while `phaseOneBounds` is up, the boxes of dual phase 1, which replace finite true
++    /// bounds too.
+     var lower: [Double]
+     var upper: [Double]
+     var trueLower: [Double]

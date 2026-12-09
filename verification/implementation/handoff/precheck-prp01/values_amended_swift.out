@@ -1,0 +1,397 @@
+OK   | brief Row values; PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | x <= -1e-12 (row 0; row 1 x <= 100), x continuous in [0,1], drained, tighten(0)
+    expected: upper = 1e-7 - 1e-12 to 1e-15; not crossed, not fixed
+    computed: lower [0.0] upper [9.999900000111035e-08] queue [1] work 3; upper - (1e-7 - 1e-12) = 1.110354314731981e-18; crossed False; promise kept (28 admitted of 133 candidates)
+    old: lower [0.0] upper [0.0] queue [1] work 3 (fixed at 0 by the clamp)
+OK   | extra (old test aBoundThatCrossesByRoundingFixesTheColumn) | x <= -1e-12 as above, fresh propagate
+    expected: (not stated) consistent
+    computed: consistent lower [0.0] upper [9.999900000111035e-08] queue [] work 4
+    old: ('consistent', 'lower [0.0] upper [0.0] queue [] work 4')
+OK   | brief Row values; PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | x <= -1e-3 (row 1 x <= 100), x continuous in [0,1], drained, tighten(0)
+    expected: upper = -1e-3 + 1e-7 to 1e-12, and the column is crossed
+    computed: upper -0.0009998999999955584 (diff 4.4415426198041175e-15); crossed True; then propagate -> ('infeasible', 0); lower [0.0] upper [-0.0009998999999955584] queue [1] work 3
+    old: lower [0.0] upper [-0.001] queue [1] work 3 (upper -1e-3, crossed)
+OK   | extra | x <= -1e-3, fresh propagate
+    expected: (not stated) infeasible(row 0)
+    computed: ('infeasible', 0) lower [0.0] upper [1.0] queue [0, 1] work 0; promise kept (0 admitted of 133 candidates)
+    old: ('infeasible', 0)
+OK   | brief Row values; PRP-01.4 aRefusedSideIsOfferedAgainAfterTheOtherMoves | 0.05 <= x <= 1 (row 1 x <= 1000), x continuous in [0,100], drained, one tighten(0)
+    expected: [0.05 - 1e-7, 1 + 1e-7] to 1e-11 (old test also: queue [1], work 3)
+    computed: lower [0.04999989999977793] upper [1.0000001000044416] queue [1] work 3; diffs -2.2207236050064694e-13, 4.441558232315401e-12; promise kept (40 admitted of 159 candidates)
+    old: lower [0.05] upper [1.0] queue [1] work 3
+OK   | extra (old test) | 0.05 <= x <= 1, a second tighten(0)
+    expected: (old test) nothing left: queue empty, work 4
+    computed: lower [0.04999989999977793] upper [1.0000001000044416] queue [] work 4
+    old: queue [], work 4, [0.05, 1]
+OK   | PRP-01.5 propagationReachesAFixedPoint | 0.05 <= x <= 1 alone, x continuous in [0,100], propagate
+    expected: .consistent, then a tighten of any row changes no bound and queues nothing (old test: work 2)
+    computed: consistent lower [0.04999989999977793] upper [1.0000001000044416] queue [] work 2; fixed point True
+    old: consistent lower [0.05] upper [1.0] queue [] work 2 fixed point True
+OK   | brief Row values; PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | 0.01*x <= 0.029999985 (row 1 x <= 100), x integer in [3,10], drained, tighten(0)
+    expected: [3, 2]
+    computed: implied upper 2.9999986000133245; lower [3.0] upper [2.0] queue [1, 0] work 3; promise kept (0 admitted of 18 candidates)
+    old: lower [3.0] upper [3.0] queue [1] work 3
+OK   | brief Row values; PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | 0.01*x <= 0.0299999995 (row 1 x <= 100), x integer in [3,10], drained, tighten(0)
+    expected: [3, 3]
+    computed: implied upper 3.0000000500133246; lower [3.0] upper [3.0] queue [1, 0] work 3; promise kept (1 admitted of 18 candidates)
+    old: lower [3.0] upper [3.0] queue [1] work 3
+OK   | brief Row values; PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | 0.01*x <= 0.025 (row 1 x <= 100), x integer in [3,10], drained, tighten(0)
+    expected: [3, 2]
+    computed: implied upper 2.5000001000111043; lower [3.0] upper [2.0] queue [1, 0] work 3; promise kept (0 admitted of 18 candidates)
+    old: lower [3.0] upper [2.0] queue [1, 0] work 3
+OK   | brief Row values; PRP-01.4 | x <= 2.9999999, x integer in [3,10], drained, tighten(0)
+    expected: stays at 3 ([3, 3]: the bound is 3 to within rounding and rounds to 3)
+    computed: implied upper 3.000000000013325; lower [3.0] upper [3.0] queue [0] work 2
+    old: lower [3.0] upper [3.0] queue [] work 2
+OK   | brief Row values; PRP-01.4 | x integer fixed at 2e7, row x <= 2e7 - 1, drained, tighten(0)
+    expected: [2e7, 2e7 - 1]
+    computed: implied upper 19999999.00008893; lower [20000000.0] upper [19999999.0] queue [0] work 2
+    old: lower [20000000.0] upper [20000000.0] queue [] work 1 (clamped: fixed at 2e7)
+OK   | extra (old test) | x fixed at 2e7, x <= 2e7 - 1, fresh propagate
+    expected: (old test) infeasible(row 0), work 0
+    computed: ('infeasible', 0) lower [20000000.0] upper [20000000.0] queue [0] work 0
+    old: ('infeasible', 0) lower [20000000.0] upper [20000000.0] queue [0] work 0
+OK   | PRP-01.4 | x integer fixed at 100, row x <= 99, drained, tighten(0)
+    expected: [100, 99]
+    computed: lower [100.0] upper [99.0] queue [0] work 2
+    old: lower [100.0] upper [99.0] queue [] work 2
+OK   | brief Row values; PRP-01.5 aRowWhoseSidesContradictIsReported | 0.50000005 <= x <= 0.5, x in [0,1], propagate
+    expected: consistent, x in [0.49999995, 0.5000001] to 1e-11
+    computed: consistent lower [0.49999994999777936] upper [0.5000001000022208] queue [] work 2; diffs -2.220668093855238e-12, 2.220890138460163e-12; fixed point True; promise kept (26 admitted of 125 candidates)
+    old: consistent lower [0.50000005] upper [0.50000005] queue [] work 2
+OK   | brief Row values; PRP-01.5 aRowWhoseSidesContradictIsReported | 0.50000015 <= x <= 0.5, x in [0,1], propagate
+    expected: consistent, x in [0.50000005, 0.5000001] to 1e-11
+    computed: consistent lower [0.5000000499977791] upper [0.5000001000022208] queue [] work 2; diffs -2.220890138460163e-12, 2.220890138460163e-12; fixed point True; promise kept (3 admitted of 126 candidates)
+    old: ('infeasible', 0) lower [0.0] upper [1.0] queue [0] work 0
+OK   | brief Row values; PRP-01.5 aRowWhoseSidesContradictIsReported | 0.5000003 <= x <= 0.5, x in [0,1], propagate
+    expected: infeasible(row 0)
+    computed: ('infeasible', 0) lower [0.0] upper [1.0] queue [0] work 0; rl - ru = 2.9999999995311555e-07 vs 2*tau*u + 2r(|rl|+|ru|) = 2.0000444089343077e-07; promise kept (0 admitted of 131 candidates)
+    old: ('infeasible', 0) lower [0.0] upper [1.0] queue [0] work 0
+OK   | brief Row values; PRP-01.5 theVerdictDoesNotDependOnTheOrderOfTheRows | 1e-3*x <= 3e-3 - 5e-8 and x >= 3, x continuous in [0,10], rows in order [0, 1] (the <= row first), propagate
+    expected: .infeasible
+    computed: ('infeasible', 1) lower [0.0] upper [2.999950100013324] queue [1] work 3; promise kept (0 admitted of 159 candidates)
+    old: ('infeasible', 1) lower [0.0] upper [2.9999499999999997] queue [1] work 3
+OK   | brief Row values; PRP-01.5 theVerdictDoesNotDependOnTheOrderOfTheRows | 1e-3*x <= 3e-3 - 5e-8 and x >= 3, x continuous in [0,10], rows in order [1, 0] (x >= 3 first), propagate
+    expected: .infeasible
+    computed: ('infeasible', 1) lower [2.9999998999866757] upper [10.0] queue [1] work 3; promise kept (0 admitted of 159 candidates)
+    old: consistent lower [3.0] upper [3.0] queue [] work 7
+OK   | brief Row values; PRP-01.5 theVerdictDoesNotDependOnTheOrderOfTheRows | 0.01*x <= 0.029999985 and x >= 3, x integer in [0,10], rows in order [0, 1] (the <= row first), propagate
+    expected: .infeasible
+    computed: ('infeasible', 1) lower [0.0] upper [2.0] queue [1, 0] work 3; promise kept (0 admitted of 15 candidates)
+    old: ('infeasible', 1) lower [0.0] upper [2.0] queue [1, 0] work 3
+OK   | brief Row values; PRP-01.5 theVerdictDoesNotDependOnTheOrderOfTheRows | 0.01*x <= 0.029999985 and x >= 3, x integer in [0,10], rows in order [1, 0] (x >= 3 first), propagate
+    expected: .infeasible
+    computed: ('infeasible', 1) lower [3.0] upper [10.0] queue [1, 0] work 3; promise kept (0 admitted of 15 candidates)
+    old: consistent lower [3.0] upper [3.0] queue [] work 7
+OK   | brief Row values; PRP-01.5; PRP-01.6 boundsWithinTheAllowanceAreNotACrossing | 1000*x <= 300, x continuous given as [0.3 + 5e-8, 0.3] by the initializer, propagate
+    expected: .consistent, bounds as given
+    computed: consistent lower [0.30000004999999996] upper [0.3] queue [] work 1; promise kept (11 admitted of 44 candidates)
+    old: ('infeasible', 0) lower [0.30000004999999996] upper [0.30000004999999996] queue [0] work 0
+OK   | brief Row values; PRP-01.5; PRP-01.6 boundsWithinTheAllowanceAreNotACrossing | 1000*x <= 300, x continuous in [0,1], setBounds(l, u) in one call with [0.3 + 5e-8, 0.3], propagate
+    expected: .consistent, bounds as given
+    computed: after setBounds: lower [0.30000004999999996] upper [0.3] queue [0] work 1; propagate consistent lower [0.30000004999999996] upper [0.3] queue [] work 2; promise kept (11 admitted of 44 candidates)
+    old: ('infeasible', 0) lower [0.30000004999999996] upper [0.30000004999999996] queue [0] work 1
+OK   | brief Row values; PRP-01.5; PRP-01.6 boundsWithinTheAllowanceAreNotACrossing | 1000*x <= 300, x continuous in [0,1], setBounds(lower) then setBounds(upper) with [0.3 + 5e-8, 0.3], propagate
+    expected: .consistent, bounds as given
+    computed: after setBounds: lower [0.30000004999999996] upper [0.3] queue [0] work 2; propagate consistent lower [0.30000004999999996] upper [0.3] queue [] work 3; promise kept (11 admitted of 44 candidates)
+    old: ('infeasible', 0) lower [0.30000004999999996] upper [0.30000004999999996] queue [0] work 2
+OK   | brief Row values; PRP-01.5; PRP-01.6 boundsWithinTheAllowanceAreNotACrossing | 1000*x <= 300, x continuous in [0,1], setBounds(upper) then setBounds(lower) with [0.3 + 5e-8, 0.3], propagate
+    expected: .consistent, bounds as given
+    computed: after setBounds: lower [0.30000004999999996] upper [0.3] queue [0] work 2; propagate consistent lower [0.30000004999999996] upper [0.3] queue [] work 3; promise kept (11 admitted of 44 candidates)
+    old: consistent lower [0.3] upper [0.3] queue [] work 3
+OK   | PRP-01.6 boundsWithinTheAllowanceAreNotACrossing | x continuous given as [0.30000000000000004, 0.3], row x <= 10, initializer, propagate
+    expected: keeps its bounds as given, .consistent
+    computed: consistent lower [0.30000000000000004] upper [0.3] queue [] work 1
+    old: consistent lower [0.30000000000000004] upper [0.30000000000000004] queue [] work 1 (fixed at 0.30000000000000004)
+OK   | PRP-01.6 boundsWithinTheAllowanceAreNotACrossing | [0.30000000000000004, 0.3] through setBounds (one call) on x in [0,1], row x <= 10
+    expected: kept as given, .consistent
+    computed: consistent lower [0.30000000000000004] upper [0.3] queue [] work 2
+    old: consistent lower [0.30000000000000004] upper [0.30000000000000004] queue [] work 2
+OK   | PRP-01.6 boundsWithinTheAllowanceAreNotACrossing | [0.30000000000000004, 0.3] through setBounds (lower then upper) on x in [0,1], row x <= 10
+    expected: kept as given, .consistent
+    computed: consistent lower [0.30000000000000004] upper [0.3] queue [] work 3
+    old: consistent lower [0.30000000000000004] upper [0.30000000000000004] queue [] work 3
+OK   | PRP-01.6 boundsWithinTheAllowanceAreNotACrossing | [0.30000000000000004, 0.3] through setBounds (upper then lower) on x in [0,1], row x <= 10
+    expected: kept as given, .consistent
+    computed: consistent lower [0.30000000000000004] upper [0.3] queue [] work 3
+    old: consistent lower [0.3] upper [0.3] queue [] work 3
+OK   | PRP-01.6 | x given as [0.4, 0.3], row x <= 10, initializer, propagate
+    expected: left crossed, .infeasible
+    computed: ('infeasible', 0) lower [0.4] upper [0.3] queue [0] work 0
+    old: ('infeasible', 0) lower [0.4] upper [0.3] queue [0] work 0
+OK   | PRP-01.6 | [0.4, 0.3] through setBounds (one call) on x in [0,1]
+    expected: left crossed, .infeasible
+    computed: ('infeasible', 0) lower [0.4] upper [0.3] queue [0] work 1
+    old: ('infeasible', 0) lower [0.4] upper [0.3] queue [0] work 1
+OK   | PRP-01.6 | [0.4, 0.3] through setBounds (lower then upper) on x in [0,1]
+    expected: left crossed, .infeasible
+    computed: ('infeasible', 0) lower [0.4] upper [0.3] queue [0] work 2
+    old: ('infeasible', 0) lower [0.4] upper [0.3] queue [0] work 2
+OK   | PRP-01.6 | [0.4, 0.3] through setBounds (upper then lower) on x in [0,1]
+    expected: left crossed, .infeasible
+    computed: ('infeasible', 0) lower [0.4] upper [0.3] queue [0] work 2
+    old: ('infeasible', 0) lower [0.4] upper [0.3] queue [0] work 2
+OK   | brief Row values; PRP-01.5 aRowWhoseSidesContradictIsReported | 1e7 + 0.5 <= x <= 1e7 + 0.4, x in [1e7, 1e7 + 1], propagate twice
+    expected: .infeasible(row: 0), no bound changed, work 0 (queue [0])
+    computed: ('infeasible', 0) then ('infeasible', 0); lower [10000000.0] upper [10000001.0] queue [0] work 0
+    old: ('infeasible', 0) lower [10000000.0] upper [10000001.0] queue [0] work 0
+OK   | brief Row values; PRP-01.5 aRowWhoseSidesContradictIsReported | 1 <= x + y <= 0.5, x, y in [0, 10], propagate twice
+    expected: .infeasible(row: 0), no bound changed, work 0 (queue [0])
+    computed: ('infeasible', 0) then ('infeasible', 0); lower [0.0, 0.0] upper [10.0, 10.0] queue [0] work 0
+    old: ('infeasible', 0) lower [0.0, 0.0] upper [10.0, 10.0] queue [0] work 0
+OK   | brief Row values; PRP-01.5 aRowWhoseSidesContradictIsReported | 1 <= x + y <= 0, x, y free, propagate twice
+    expected: .infeasible(row: 0), no bound changed, work 0 (queue [0])
+    computed: ('infeasible', 0) then ('infeasible', 0); lower [-inf, -inf] upper [inf, inf] queue [0] work 0
+    old: ('infeasible', 0) lower [-inf, -inf] upper [inf, inf] queue [0] work 0
+OK   | brief Row values; PRP-01.5 aRowWhoseSidesContradictIsReported | 0.6 <= x <= 0.4, x in [0, 1], propagate twice
+    expected: .infeasible(row: 0), no bound changed, work 0 (queue [0])
+    computed: ('infeasible', 0) then ('infeasible', 0); lower [0.0] upper [1.0] queue [0] work 0
+    old: ('infeasible', 0) lower [0.0] upper [1.0] queue [0] work 0
+OK   | extra (old test aRowWhoseSidesContradictIsReported) | rows x<=0.5, 0<=x<=1, 0.6<=x<=0.4, 3<=x<=2
+    expected: (old test) infeasible(row 2), work 0
+    computed: ('infeasible', 2) lower [0.0] upper [1.0] queue [0, 1, 2, 3] work 0
+    old: ('infeasible', 2)
+OK   | extra (old test) | x in [2,1] and row 1 0.6 <= x <= 0.4
+    expected: (old test) infeasible(row 1), work 0
+    computed: ('infeasible', 1) lower [2.0] upper [1.0] queue [0, 1] work 0
+    old: ('infeasible', 1)
+OK   | extra (old test) | 0.50000005 <= x <= 0.5 at tau = 1e-9
+    expected: (old test) infeasible(row 0), work 0
+    computed: ('infeasible', 0) lower [0.0] upper [1.0] queue [0] work 0
+    old: ('infeasible', 0)
+DIFF | extra (old test) | NaN <= x <= 0.4, x in [0,1]
+    expected: (old test) consistent, [0, 0.4]
+    computed: consistent lower [0.0] upper [0.4000001000017766] queue [] work 2
+    old: consistent lower [0.0] upper [0.4] queue [] work 2
+    note: old-test value; the new rule's allowance moves the bound (no stated new value)
+DIFF | extra (old test) | 0.6 <= x <= NaN, x in [0,1]
+    expected: (old test) consistent, [0.6, 1]
+    computed: consistent lower [0.599999899997335] upper [1.0] queue [] work 2
+    old: consistent lower [0.6] upper [1.0] queue [] work 2
+    note: old-test value; the new rule's allowance moves the bound (no stated new value)
+DIFF | extra (old test) | 0.5 <= x <= 0.5, x in [0,1]
+    expected: (old test) consistent, [0.5, 0.5]
+    computed: consistent lower [0.49999989999777933] upper [0.5000001000022208] queue [] work 2
+    old: consistent lower [0.5] upper [0.5] queue [] work 2
+    note: old-test value; the new rule's allowance moves the bound (no stated new value)
+OK   | brief Row values; PRP-01.4 tighteningARowQueuesItsNeighbours | 2x + 3y <= 6 (rows 1: x + z <= 20, 2: z <= 15), integers in [0,10], drained, tighten(0)
+    expected: x <= 3 and y <= 2, and a second row holding x is queued (old test also: queue == [1], work 5)
+    computed: literal requeue: lower [0.0, 0.0, 0.0] upper [3.0, 2.0, 10.0] queue [1, 0] work 5; plain requeue: lower [0.0, 0.0, 0.0] upper [3.0, 2.0, 10.0] queue [1] work 5
+    old: lower [0.0, 0.0, 0.0] upper [3.0, 2.0, 10.0] queue [1] work 5
+    note: the old test asserts queue == [1]; under the literal requeue rule row 0 queues itself too
+DIFF | extra (old test) | 2x + 3y <= 6 as above, tighten(0) again
+    expected: (old test) queue [1], work 7
+    computed: literal: lower [0.0, 0.0, 0.0] upper [3.0, 2.0, 10.0] queue [1, 0] work 7; plain: lower [0.0, 0.0, 0.0] upper [3.0, 2.0, 10.0] queue [1] work 7
+    old: queue [1], work 7
+DIFF | extra (old test anIntegerRoundingQueuesTheRowAgain) | 2x + 3y <= 6 alone, integers in [0,10], drained, tighten(0)
+    expected: (old test) upper [3, 2], queue empty ('an integer bound that is the implied value itself does not queue the row')
+    computed: implied upper of x 3.0000000500133246; literal: lower [0.0, 0.0] upper [3.0, 2.0] queue [0] work 4; plain: lower [0.0, 0.0] upper [3.0, 2.0] queue [] work 4
+    old: lower [0.0, 0.0] upper [3.0, 2.0] queue [] work 4
+DIFF | extra (old test; brief item 7 'outward rounding does not queue the row', upper side) | x <= 2.9999999, x integer in [0,10], drained, tighten(0)
+    expected: (old test) upper 3, queue empty
+    computed: implied upper 3.000000000013325; literal: lower [0.0] upper [3.0] queue [0] work 2; plain: lower [0.0] upper [3.0] queue [] work 2
+    old: lower [0.0] upper [3.0] queue [] work 2
+DIFF | review finding 5 / brief item 7 (lower side of 'outward rounding does not queue the row') | x >= 3.0000001, x integer in [0,10], drained, tighten(0)
+    expected: lower 3, queue empty (review: under the mutant it is [0])
+    computed: implied lower 2.999999999986675; literal: lower [3.0] upper [10.0] queue [0] work 2; plain: lower [3.0] upper [10.0] queue [] work 2
+    old: lower [3.0] upper [10.0] queue [] work 2
+OK   | brief Row values; PRP-01.4 anIntegerRoundingQueuesTheRowAgain | 3u + 2v = 10, u, v integers in [0,5], drained, three tighten(0) calls (next_row between)
+    expected: call 1: u <= 3, v >= 1, queued; call 2: u <= 2, v >= 2, queued; call 3: no change, not queued; (old test) work 10
+    computed: lower [0.0, 1.0] upper [3.0, 5.0] queue [0] work 4 | lower [0.0, 2.0] upper [2.0, 5.0] queue [0] work 8 | lower [0.0, 2.0] upper [2.0, 5.0] queue [] work 10
+    old: call 1 [0,1]/[3,5] queue [0]; call 2 [0,2]/[2,5] queue [0]; call 3 queue [], work 10
+OK   | same, requeue=plain | 3u + 2v = 10 as above
+    expected: as above
+    computed: lower [0.0, 1.0] upper [3.0, 5.0] queue [0] work 4 | lower [0.0, 2.0] upper [2.0, 5.0] queue [0] work 8 | lower [0.0, 2.0] upper [2.0, 5.0] queue [] work 10
+    old: 
+OK   | extra (old test tighteningARowQueuesItsNeighbours, part 2) | 3u + 2v = 10 and v <= 100, integers in [0,10], three tighten(0) without dequeue
+    expected: (old test) [0,1]/[3,5] queue [1,0] work 5; [0,2]/[2,5] work 10; same, queue [1,0], work 12
+    computed: lower [0.0, 1.0] upper [3.0, 5.0] queue [1, 0] work 5 | lower [0.0, 2.0] upper [2.0, 5.0] queue [1, 0] work 10 | lower [0.0, 2.0] upper [2.0, 5.0] queue [1, 0] work 12
+    old: lower [0.0, 1.0] upper [3.0, 5.0] queue [1, 0] work 5 | lower [0.0, 2.0] upper [2.0, 5.0] queue [1, 0] work 10 | lower [0.0, 2.0] upper [2.0, 5.0] queue [1, 0] work 12
+OK   | PRP-01.5 propagationReachesAFixedPoint | 3u + 2v = 10 and u + v <= 100, integers in [0,5], propagate
+    expected: .consistent; then a tighten of any row changes no bound and queues nothing (old test: [0,2]/[2,5], work 18)
+    computed: consistent lower [0.0, 2.0] upper [2.0, 5.0] queue [] work 18; fixed point True
+    old: consistent lower [0.0, 2.0] upper [2.0, 5.0] queue [] work 18 fixed point True
+OK   | brief Row values; PRP-01.5 aCreepingRowEndsAtTheLimit | 2x + 2y = -9, x <= 4, y >= -2 integers, propagate(workLimit: 10000)
+    expected: .limit, work 10,004 (old test: x <= -2503, y >= 2499, queue [0])
+    computed: limit lower [-inf, 2499.0] upper [-2503.0, inf] queue [0] work 10004
+    old: limit lower [-inf, 2499.0] upper [-2503.0, inf] queue [0] work 10004
+OK   | brief Row values; PRP-01.5 aCrossingMadeByTighteningIsReported | x + y <= 10 and 2x = 1, x, y integers in [0,1], propagate twice
+    expected: .infeasible(row: 1), x in [1, 0], work 5, rows 0 and 1 queued; second call the same at the same work
+    computed: ('infeasible', 1) lower [1.0, 0.0] upper [0.0, 1.0] queue [0, 1] work 5; second ('infeasible', 1) lower [1.0, 0.0] upper [0.0, 1.0] queue [0, 1] work 5
+    old: ('infeasible', 1) lower [1.0, 0.0] upper [0.0, 1.0] queue [0, 1] work 5
+DIFF | brief Row values; PRP-01.5 theRowTestReadsOutwardActivities | lossy row 2^-38 x + c y + z - c w <= ru = z0 (the true minimum), tau = 0, propagate
+    expected: (old test) .consistent, x fixed at 0
+    computed: exact activities: consistent, x in [0.0, 10.0], E_min 13283.773529425802, work 4; swift activities: consistent, x in [0.0, 10.0], E_min 13283.773529425802, work 4; nearest-activity mutant: consistent
+    old: consistent, x in [0.0, 0.0]
+    note: E_min ~ 3r * (2 * 1e15) ~ 1.3e4 at tau 0: the one-ulp gap decides nothing; x stays [0, 10]
+DIFF | brief Row values; PRP-01.5 theRowTestReadsOutwardActivities | lossy row 2^-38 x + c y + z - c w <= ru = z0.nextUp (the stored sum), tau = 0, propagate
+    expected: spec PRP-01.5: .consistent with x fixed at 0
+    computed: exact activities: consistent, x in [0.0, 10.0], E_min 13283.773529425802, work 4; swift activities: consistent, x in [0.0, 10.0], E_min 13283.773529425802, work 4; nearest-activity mutant: consistent
+    old: consistent, x in [0.0, 0.0]
+    note: E_min ~ 3r * (2 * 1e15) ~ 1.3e4 at tau 0: the one-ulp gap decides nothing; x stays [0, 10]
+DIFF | brief Row values; PRP-01.5 theRowTestReadsOutwardActivities | lossy row 2^-38 x + c y + z - c w <= ru = z0 two doubles down, tau = 0, propagate
+    expected: (old test) infeasible(row 0)
+    computed: exact activities: consistent, x in [0.0, 10.0], E_min 13283.773529425802, work 4; swift activities: consistent, x in [0.0, 10.0], E_min 13283.773529425802, work 4; nearest-activity mutant: consistent
+    old: ('infeasible', 0), x in [0.0, 10.0]
+    note: E_min ~ 3r * (2 * 1e15) ~ 1.3e4 at tau 0: the one-ulp gap decides nothing; x stays [0, 10]
+OK   | PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | x + y = 0.3 (row 1 x + y <= 100), x fixed at 0.1, y at 0.2, drained, tighten(0)
+    expected: nothing changes and nothing is queued (spec text: implies x <= 0.1000002)
+    computed: implied x in [0.09999979999822345, 0.10000020000177652]; lower [0.1, 0.2] upper [0.1, 0.2] queue [] work 2
+    old: lower [0.1, 0.2] upper [0.1, 0.2] queue [] work 2
+OK   | PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | 1e-05*x + y = 1000000.3000030001, x fixed at 0.3, y at 1000000.3, drained, tighten(0)
+    expected: nothing changes (old test also: queue empty, work 2)
+    computed: implied x (-0.3862078301625716, 0.9862123988612586), y (1000000.2999954585, 1000000.3000045418); lower [0.3, 1000000.3] upper [0.3, 1000000.3] queue [] work 2
+    old: lower [0.3, 1000000.3] upper [0.3, 1000000.3] queue [] work 2
+OK   | PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | 7.62939453125e-06*x + y = 1000000.3000022889, x fixed at 0.3, y at 1000000.3, drained, tighten(0)
+    expected: nothing changes (old test also: queue empty, work 2)
+    computed: implied x (-0.5994110107448498, 1.1994171142631398), y (1000000.2999954585, 1000000.3000045418); lower [0.3, 1000000.3] upper [0.3, 1000000.3] queue [] work 2
+    old: lower [0.3, 1000000.3] upper [0.3, 1000000.3] queue [] work 2
+OK   | PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | x + x <= 6 (two stored entries), x continuous in [0,10], drained, tighten(0)
+    expected: the row queued once (old test: upper 6, work 4, queue [0]; again after next_row: no change, queue empty, work 6)
+    computed: lower [0.0] upper [6.0000002000266495] queue [0] work 4; then lower [0.0] upper [6.0000002000266495] queue [] work 6
+    old: lower [0.0] upper [6.0] queue [0] work 4
+    note: the upper bound is 6 + allowance (old 6)
+OK   | PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | integer x crossed already [5, 3], row 2^-40*x <= 2^-39, drained, tighten(0)
+    expected: a bound that is tighter is set, none is loosened: [5, 2]
+    computed: lower [5.0] upper [2.0] queue [1, 0] work 3
+    old: lower [5.0] upper [3.0] queue [] work 1
+OK   | PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | integer x crossed already [5, 3], row x <= 2, drained, tighten(0)
+    expected: a bound that is tighter is set, none is loosened: [5, 2]
+    computed: lower [5.0] upper [2.0] queue [1, 0] work 3
+    old: lower [5.0] upper [2.0] queue [1] work 3
+OK   | PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | continuous x crossed already [2^30 + 256, 2^30], row 2^-40*x <= 2^-40*(2^30 - 512), drained, tighten(0)
+    expected: a bound that is tighter is set, none is loosened (upper near 2^30 - 512, lower 2^30 + 256)
+    computed: lower [1073742080.0] upper [1073741312.004769] queue [1] work 3; upper - (2^30 - 512) = 0.004768967628479004
+    old: lower [1073742080.0] upper [1073741824.0] queue [] work 1
+OK   | PRP-01.4 anImpliedBoundCarriesTheAllowanceOfItsRow | continuous x crossed already [2^30 + 256, 2^30], row x <= 2^30 - 512, drained, tighten(0)
+    expected: a bound that is tighter is set, none is loosened (upper near 2^30 - 512, lower 2^30 + 256)
+    computed: lower [1073742080.0] upper [1073741312.004769] queue [1] work 3; upper - (2^30 - 512) = 0.004768967628479004
+    old: lower [1073742080.0] upper [1073741312.0] queue [1] work 3
+OK   | PRP-01.4 | integer x given [0, 5]
+    expected: lower +0
+    computed: lower 0.0 sign +1
+    old: +0
+OK   | PRP-01.4 | x >= 0 on integer x in [-5, 5], drained, tighten(0)
+    expected: lower +0 (old test also: upper 5)
+    computed: implied lower -1.0000000000111034e-07; lower [0.0] upper [5.0] queue [0] work 2; sign +1
+    old: lower [0.0] upper [5.0] queue [] work 2
+OK   | extra (old test) | integer x given [-5, -1e-7]
+    expected: (old test) upper +0
+    computed: upper 0.0 sign +1
+    old: +0
+OK   | PRP-01.4 | 0.5 <= x - x <= 1 (two stored entries), x continuous in [0,10], drained, one tighten(0)
+    expected: adds 6 to work (old test also: [0.5, 9.5], queue [0])
+    computed: lower [0.49999979999777927] upper [9.500000200108813] queue [0] work 6
+    old: lower [0.5] upper [9.5] queue [0] work 6
+    note: bounds become [0.5 - 2e-7, 9.5 + 2e-7]-ish (allowance), old [0.5, 9.5]
+OK   | PRP-01.4 aRefusedSideIsOfferedAgainAfterTheOtherMoves | x = 5000003, x integer in [5000000, 5000010], drained, one tighten(0)
+    expected: fixes x (old test also: queue empty, work 2)
+    computed: implied (5000002.999977692, 5000003.000022308); literal: lower [5000003.0] upper [5000003.0] queue [0] work 2; plain: lower [5000003.0] upper [5000003.0] queue [] work 2
+    old: lower [5000003.0] upper [5000003.0] queue [] work 2
+    note: queue: old test asserts empty ('nothing was rounded'); literal requeue gives [0]
+OK   | extra (old test) | 0.05 <= x alone, x in [0,100]
+    expected: (old test) [0, 100] unchanged, work 1
+    computed: lower [0.0] upper [100.0] queue [] work 1
+    old: [0,100] work 1
+OK   | extra (old test) | 3u + 2v = 10 over reals in [0,5], drained, tighten(0)
+    expected: (old test) u upper in (3.33, 3.34), lower [0,0], queue empty
+    computed: lower [0.0, 0.0] upper [3.3333334333481393, 5.0] queue [] work 3
+    old: lower [0.0, 0.0] upper [3.3333333333333335, 5.0] queue [] work 3
+OK   | PRP-01.5 propagationReachesAFixedPoint | chain a - b >= 0, b - c >= 0, a <= 5 over [0,100], propagate
+    expected: .consistent; then a tighten of any row changes no bound and queues nothing (old test: [5,5,5], work 14)
+    computed: consistent lower [0.0, 0.0, 0.0] upper [5.000000100022207, 5.000000300077725, 5.000000500133243] queue [] work 14; fixed point True
+    old: consistent lower [0.0, 0.0, 0.0] upper [5.0, 5.0, 5.0] queue [] work 14
+    note: upper bounds drift by the allowance along the chain (old test asserts [5, 5, 5])
+OK   | PRP-01.5 | chain, propagate(workLimit: 1) then unlimited
+    expected: .limit, and a second call ends at the same bounds as one unlimited call
+    computed: limit lower [0.0, 0.0, 0.0] upper [100.0, 100.0, 100.0] queue [1, 2] work 2; then consistent lower [0.0, 0.0, 0.0] upper [5.000000100022207, 5.000000300077725, 5.000000500133243] queue [] work 14
+    old: limit (work 2, queue [1,2]) then consistent [5,5,5] work 14
+OK   | extra (old test) | chain stepped with limit 1
+    expected: (old test) 4 limits, work 14
+    computed: 4 limits, lower [0.0, 0.0, 0.0] upper [5.000000100022207, 5.000000300077725, 5.000000500133243] queue [] work 14
+    old: 4 limits, work 14
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | x + y <= 1, x, y in [1, 2], propagate
+    expected: (old test) infeasible(0), work 0, queue [0]
+    computed: ('infeasible', 0) lower [1.0, 1.0] upper [2.0, 2.0] queue [0] work 0; promise n/a
+    old: ('infeasible', 0) lower [1.0, 1.0] upper [2.0, 2.0] queue [0] work 0
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | x <= 3 and x + y >= 5, x, y in [0, 2], propagate
+    expected: (old test) infeasible(1), work 1, queue [1]
+    computed: ('infeasible', 1) lower [0.0, 0.0] upper [2.0, 2.0] queue [1] work 1; promise n/a
+    old: ('infeasible', 1) lower [0.0, 0.0] upper [2.0, 2.0] queue [1] work 1
+DIFF | PRP-01.5 anInfeasibleRowIsReported (old test values) | x <= 1, x in [1 + 5e-8, 2], propagate
+    expected: (old test) consistent, x fixed at 1 + 5e-8
+    computed: consistent lower [1.00000005] upper [1.0000001000044416] queue [] work 2; promise kept (22 admitted of 103 candidates)
+    old: consistent lower [1.00000005] upper [1.00000005] queue [] work 2
+DIFF | PRP-01.5 anInfeasibleRowIsReported (old test values) | x <= 1, x in [1 + 2e-7, 2], propagate
+    expected: (old test) infeasible(0)
+    computed: consistent lower [1.0000002] upper [1.0000001000044416] queue [] work 2; promise kept (2 admitted of 104 candidates)
+    old: ('infeasible', 0) lower [1.0000002] upper [2.0] queue [0] work 0
+DIFF | PRP-01.5 anInfeasibleRowIsReported (old test values) | x >= 1, x in [0, 1 - 5e-8], propagate
+    expected: (old test) consistent, x fixed at 1 - 5e-8
+    computed: consistent lower [0.9999998999955586] upper [0.99999995] queue [] work 2; promise kept (22 admitted of 98 candidates)
+    old: consistent lower [0.99999995] upper [0.99999995] queue [] work 2
+DIFF | PRP-01.5 anInfeasibleRowIsReported (old test values) | x >= 1, x in [0, 1 - 2e-7], propagate
+    expected: (old test) infeasible(0)
+    computed: consistent lower [0.9999998999955586] upper [0.9999998] queue [] work 2; promise kept (2 admitted of 103 candidates)
+    old: ('infeasible', 0) lower [0.0] upper [0.9999998] queue [0] work 0
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | x <= 1, x in [1.0005, 2], default tau, propagate
+    expected: (old test) infeasible(0)
+    computed: ('infeasible', 0) lower [1.0005] upper [2.0] queue [0] work 0; promise kept (0 admitted of 112 candidates)
+    old: ('infeasible', 0) lower [1.0005] upper [2.0] queue [0] work 0
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | x <= 10 and x <= -inf, x in (-inf, 5], propagate
+    expected: (old test) infeasible(1), work 0, queue [0,1]
+    computed: ('infeasible', 1) lower [-inf] upper [5.0] queue [0, 1] work 0; promise n/a
+    old: ('infeasible', 1) lower [-inf] upper [5.0] queue [0, 1] work 0
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | +inf <= x, x in [0, inf), propagate
+    expected: (old test) infeasible(0)
+    computed: ('infeasible', 0) lower [0.0] upper [inf] queue [0] work 0; promise n/a
+    old: ('infeasible', 0) lower [0.0] upper [inf] queue [0] work 0
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | NaN <= x <= NaN and -inf <= x <= inf, x in [0,1], propagate
+    expected: (old test) consistent, [0, 1]
+    computed: consistent lower [0.0] upper [1.0] queue [] work 2; promise kept (0 admitted of 85 candidates)
+    old: consistent lower [0.0] upper [1.0] queue [] work 2
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | NaN <= x <= -1, x in [0,1], propagate
+    expected: (old test) infeasible(0)
+    computed: ('infeasible', 0) lower [0.0] upper [1.0] queue [0] work 0; promise kept (0 admitted of 108 candidates)
+    old: ('infeasible', 0) lower [0.0] upper [1.0] queue [0] work 0
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | x in [2, 1] continuous, row x <= 10, propagate
+    expected: (old test) infeasible(0)
+    computed: ('infeasible', 0) lower [2.0] upper [1.0] queue [0] work 0; promise kept (0 admitted of 73 candidates)
+    old: ('infeasible', 0) lower [2.0] upper [1.0] queue [0] work 0
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | x in [inf, inf], propagate
+    expected: (old test) infeasible(0)
+    computed: ('infeasible', 0) lower [inf] upper [inf] queue [0] work 0; promise n/a
+    old: ('infeasible', 0) lower [inf] upper [inf] queue [0] work 0
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | x in [-inf, -inf], propagate
+    expected: (old test) infeasible(0)
+    computed: ('infeasible', 0) lower [-inf] upper [-inf] queue [0] work 0; promise n/a
+    old: ('infeasible', 0) lower [-inf] upper [-inf] queue [0] work 0
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | x in [NaN, 1], propagate
+    expected: (old test) consistent
+    computed: consistent lower [nan] upper [1.0] queue [] work 1; promise n/a
+    old: consistent lower [nan] upper [1.0] queue [] work 1
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | 2x = 1, x integer in [0,1] (row 0 empty), propagate
+    expected: (old test) infeasible(1), x [1, 0], work 2
+    computed: ('infeasible', 1) lower [1.0, 0.0] upper [0.0, 1.0] queue [1] work 2; promise n/a
+    old: ('infeasible', 1) lower [1.0, 0.0] upper [0.0, 1.0] queue [1] work 2
+DIFF | PRP-01.5 anInfeasibleRowIsReported (old test values) | x <= 1, x in [1.0005, 2], tau = 1e-3, propagate
+    expected: (old test) consistent, upper 1.0005
+    computed: consistent lower [1.0005] upper [1.0010000000044528] queue [] work 2
+    old: consistent lower [1.0005] upper [1.0005] queue [] work 2
+OK   | PRP-01.5 anInfeasibleRowIsReported (old test values) | x integer in [3.2, 3.8] (starts [4, 3]), rows 0*x + y <= 10 (x not stored), x + y <= 10
+    expected: (old test) [4, 3], infeasible(row 1), work 0
+    computed: ('infeasible', 1) lower [4.0, 0.0] upper [3.0, 1.0] queue [0, 1] work 0
+    old: ('infeasible', 1)
+DIFF | PRP-01.6 fixingAColumnImpliesItsPartner | x + y = 1 over binaries, fix(x, 1), propagate
+    expected: y in [0, 0] (old test also: work 1 after fix, 4 after propagate, queue empty)
+    computed: after fix: lower [1.0, 0.0] upper [1.0, 1.0] queue [0] work 1; consistent lower [1.0, 0.0] upper [1.0, 0.0] queue [] work 6
+    old: consistent lower [1.0, 0.0] upper [1.0, 0.0] queue [] work 4
+OK   | PRP-01.6 fixingAColumnImpliesItsPartner (requeue=plain) | x + y = 1 over binaries, fix(x, 1), propagate
+    expected: y in [0, 0] (old test also: work 1 after fix, 4 after propagate, queue empty)
+    computed: after fix: lower [1.0, 0.0] upper [1.0, 1.0] queue [0] work 1; consistent lower [1.0, 0.0] upper [1.0, 0.0] queue [] work 4
+    old: consistent lower [1.0, 0.0] upper [1.0, 0.0] queue [] work 4
+DIFF | extra (old test) | x + y = 1 binaries, fix(x, 0), propagate
+    expected: (old test) y in [1, 1], work 4
+    computed: consistent lower [0.0, 1.0] upper [0.0, 1.0] queue [] work 6
+    old: consistent [0,1]/[0,1] work 4
+
+96 records, 79 come out, 17 differ; promise violations: 0

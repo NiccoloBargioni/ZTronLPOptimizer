@@ -1,0 +1,314 @@
+Building for debugging...
+Build complete! (1,42 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "Sparse kernels and solvers" started.
+◇ Suite "Dense containers and LAPACK" started.
+◇ Suite "Deadline, StopFlag and WorkGate" started.
+◇ Suite DenseLUSparseSolveTests started.
+◇ Suite InterruptibleCholeskyTests started.
+◇ Suite "Vector kernels" started.
+◇ Test ldltHandlesWhatCholeskyCannot() started.
+◇ Suite PendingStopTests started.
+◇ Test aDiagonalSystem() started.
+◇ Test theYieldIntervalIsConfigurable() started.
+◇ Test aRaisedStopFlagStopsTheLoopLikeACancellation() started.
+◇ Test qrSolvesLeastSquares() started.
+◇ Suite "Basis factorization" started.
+◇ Test productsMatchTheDenseReference(_:_:_:) started.
+◇ Test storageIsColumnMajor() started.
+◇ Suite "Concurrency, memory and candidate kernels" started.
+◇ Suite "Error-free sums and products" started.
+◇ Test afterARegimeChangeTheNextCheckIsAtMostSixtyFourTicksAway() started.
+◇ Test numericalErrorsCompareByValue() started.
+◇ Test theWeightedGramMatrixFillsTheLowerTriangle() started.
+◇ Test anIndefiniteMatrixFailsCholeskyWithoutTrapping() started.
+◇ Test emptyMatricesMultiply() started.
+◇ Test aFastLoopIsCheckedAtLeastEverySixtyFourTicksAndNotMuchMoreOften() started.
+◇ Test cancellationInterruptsARunningLoop() started.
+◇ Test columnKernels() started.
+◇ Test choleskyRejectsMatricesThatAreNotPositiveDefinite() started.
+◇ Test aSparseMatrixConvertsToItsDenseForm() started.
+◇ Test manySolversCoexistAndReleaseTheirHandles() started.
+◇ Test matrixVectorAndMatrixMatrixProducts(_:_:) started.
+◇ Test luConditionEstimate() started.
+◇ Test theEarlierOfTwoDeadlines() started.
+◇ Test choleskySolvesAndReusesItsSymbolicAnalysis(_:_:) started.
+◇ Test stopSignalsMapToPublicReasons() started.
+◇ Test theCheckIntervalIsConfigurable() started.
+◇ Test deficientPivotsNameTheRowLeftUncovered() started.
+◇ Test theDeadlineStopsTheLoop() started.
+◇ Test theReferenceSolver() started.
+◇ Test luSolvesBothSystems(_:) started.
+◇ Test theGateYieldsAtLeastEveryTenMillisecondsOfWork() started.
+◇ Test qrReportsTheRank() started.
+◇ Test aCancelledTaskStopsAtItsFirstTick() started.
+◇ Test yieldingLetsOtherTasksRun() started.
+◇ Test aStopFlagIsOneWay() started.
+◇ Test triangularSolves() started.
+◇ Test aDeadlineInTheFutureAndInThePast() started.
+◇ Test theSwitchToSparseMultiplyHappensAtOneHundredThousandNonzeros() started.
+◇ Test luReportsExactlySingularMatricesWithTheirPositions() started.
+◇ Test noDeadline() started.
+◇ Test aGateIsAValue() started.
+◇ Test aMatrixThatIsNotPositiveDefiniteIsReportedAsDpotrfReportsIt() started.
+◇ Test sparseAndDenseRightHandSidesAgreeWithDgesv(_:) started.
+◇ Test aPendingStopEndsItAtTheFirstCheck(_:) started.
+◇ Test choleskySolvesPositiveDefiniteSystems(_:) started.
+◇ Test aTinyVectorIsDenseAsSoonAsItHasAnEntry() started.
+◇ Test emptyVectors() started.
+◇ Test aDirectCheckForcesTheSlowPath() started.
+◇ Test upToOneStretchItIsTheSameCall() started.
+◇ Test anIndexedVectorKeepsItsIndexListBelowTenPercent() started.
+◇ Test aboveItTheGateIsAskedAfterEveryBlock() started.
+◇ Test elementwise(_:) started.
+◇ Test aSlowLoopIsCheckedOnEveryTick() started.
+◇ Test reindexDropsEntriesBelowTheTolerance() started.
+◇ Test specialValues() started.
+◇ Test blasLevelOne(_:) started.
+◇ Test reductionsAndConversions(_:) started.
+◇ Test case passing 3 arguments rows → 30, cols → 50, density → 0.2 to productsMatchTheDenseReference(_:_:_:) started.
+◇ Test case passing 3 arguments rows → 200, cols → 300, density → 0.05 to productsMatchTheDenseReference(_:_:_:) started.
+◇ Test case passing 3 arguments rows → 1, cols → 40, density → 0.5 to productsMatchTheDenseReference(_:_:_:) started.
+◇ Test case passing 3 arguments rows → 40, cols → 1, density → 0.5 to productsMatchTheDenseReference(_:_:_:) started.
+◇ Test case passing 3 arguments rows → 420, cols → 520, density → 0.5 to productsMatchTheDenseReference(_:_:_:) started.
+◇ Test case passing 3 arguments rows → 700, cols → 300, density → 0.6 to productsMatchTheDenseReference(_:_:_:) started.
+◇ Test case passing 2 arguments rows → 1, cols → 1 to matrixVectorAndMatrixMatrixProducts(_:_:) started.
+◇ Test case passing 2 arguments rows → 3, cols → 5 to matrixVectorAndMatrixMatrixProducts(_:_:) started.
+◇ Test case passing 2 arguments n → 1, density → 1.0 to choleskySolvesAndReusesItsSymbolicAnalysis(_:_:) started.
+◇ Test case passing 2 arguments rows → 7, cols → 2 to matrixVectorAndMatrixMatrixProducts(_:_:) started.
+◇ Test case passing 2 arguments rows → 20, cols → 20 to matrixVectorAndMatrixMatrixProducts(_:_:) started.
+◇ Test case passing 2 arguments n → 8, density → 0.5 to choleskySolvesAndReusesItsSymbolicAnalysis(_:_:) started.
+◇ Test case passing 2 arguments rows → 33, cols → 17 to matrixVectorAndMatrixMatrixProducts(_:_:) started.
+◇ Test case passing 2 arguments n → 60, density → 0.1 to choleskySolvesAndReusesItsSymbolicAnalysis(_:_:) started.
+◇ Test case passing 2 arguments n → 250, density → 0.02 to choleskySolvesAndReusesItsSymbolicAnalysis(_:_:) started.
+◇ Test case passing 1 argument n → 1 to luSolvesBothSystems(_:) started.
+◇ Test case passing 1 argument n → 2 to luSolvesBothSystems(_:) started.
+◇ Test case passing 1 argument n → 5 to luSolvesBothSystems(_:) started.
+◇ Test case passing 1 argument n → 16 to luSolvesBothSystems(_:) started.
+◇ Test case passing 1 argument n → 50 to luSolvesBothSystems(_:) started.
+◇ Test case passing 1 argument n → 1 to sparseAndDenseRightHandSidesAgreeWithDgesv(_:) started.
+◇ Test case passing 1 argument n → 300 to aPendingStopEndsItAtTheFirstCheck(_:) started.
+◇ Test case passing 1 argument n → 2 to sparseAndDenseRightHandSidesAgreeWithDgesv(_:) started.
+◇ Test case passing 1 argument n → 1 to choleskySolvesPositiveDefiniteSystems(_:) started.
+◇ Test case passing 1 argument n → 1500 to aPendingStopEndsItAtTheFirstCheck(_:) started.
+◇ Test case passing 1 argument n → 7 to sparseAndDenseRightHandSidesAgreeWithDgesv(_:) started.
+◇ Test itSaysWhatCheckWouldThrow() started.
+◇ Test case passing 1 argument n → 3 to choleskySolvesPositiveDefiniteSystems(_:) started.
+◇ Test case passing 1 argument n → 40 to sparseAndDenseRightHandSidesAgreeWithDgesv(_:) started.
+◇ Test case passing 1 argument n → 150 to sparseAndDenseRightHandSidesAgreeWithDgesv(_:) started.
+◇ Test case passing 1 argument n → 12 to choleskySolvesPositiveDefiniteSystems(_:) started.
+◇ Test case passing 1 argument n → 40 to choleskySolvesPositiveDefiniteSystems(_:) started.
+◇ Test case passing 1 argument n → 0 to elementwise(_:) started.
+◇ Test case passing 1 argument n → 1 to elementwise(_:) started.
+◇ Test randomBasesMatchDenseSolve(_:_:) started.
+◇ Test case passing 1 argument n → 2 to elementwise(_:) started.
+◇ Test aPivotWithLargeGrowthAsksForARefactor() started.
+◇ Test case passing 1 argument n → 3 to elementwise(_:) started.
+◇ Test theConditionEstimateIsCloseToTheTruth() started.
+◇ Test needsRefactorTripsAtTheDocumentedCounts() started.
+◇ Test aRepeatedColumnIsReportedAndRepaired() started.
+◇ Test case passing 1 argument n → 7 to elementwise(_:) started.
+◇ Test aBasisWithNoRowsIsTrivial() started.
+◇ Test theAllLogicalBasisIsMinusTheIdentity() started.
+◇ Test denseLURefactorsWhenTheEtaFileOutgrowsTheMatrix() started.
+◇ Test case passing 1 argument n → 8 to elementwise(_:) started.
+◇ Test aFactorizationIsUnusableBeforeItsFirstRefactor() started.
+◇ Test aNearlySingularBasisIsTreatedAsSingularByDenseLU() started.
+◇ Test case passing 1 argument n → 9 to elementwise(_:) started.
+◇ Test aCopyIsIndependentOfLaterUpdates() started.
+◇ Test etaEntriesBelowTheDropToleranceAreDropped() started.
+◇ Test sparseQRRejectsASingularBasis() started.
+◇ Test etaUpdatesMatchRefactorization(_:_:_:) started.
+◇ Test case passing 1 argument n → 31 to elementwise(_:) started.
+◇ Test oneFactorizationServesConcurrentSolves() started.
+◇ Test sparseQRTreatsANumericallySingularBasisAsSingularButKeepsIllConditionedOnes() started.
+◇ Test case passing 1 argument n → 64 to elementwise(_:) started.
+◇ Test aZeroOrNonFinitePivotIsRefused() started.
+◇ Test basisDensityCountsStoredEntries() started.
+◇ Test case passing 1 argument n → 257 to elementwise(_:) started.
+◇ Test linearlyDependentColumnsAreReportedAndRepaired() started.
+◇ Test case passing 1 argument n → 1000 to elementwise(_:) started.
+◇ Test case passing 1 argument n → 0 to blasLevelOne(_:) started.
+◇ Test case passing 1 argument n → 0 to reductionsAndConversions(_:) started.
+◇ Test case passing 1 argument n → 1 to blasLevelOne(_:) started.
+◇ Test case passing 1 argument n → 1 to reductionsAndConversions(_:) started.
+◇ Test case passing 1 argument n → 2 to blasLevelOne(_:) started.
+◇ Test case passing 1 argument n → 2 to reductionsAndConversions(_:) started.
+◇ Test case passing 1 argument n → 3 to blasLevelOne(_:) started.
+◇ Test case passing 1 argument n → 3 to reductionsAndConversions(_:) started.
+◇ Test case passing 1 argument n → 7 to blasLevelOne(_:) started.
+◇ Test case passing 1 argument n → 7 to reductionsAndConversions(_:) started.
+◇ Test case passing 1 argument n → 8 to blasLevelOne(_:) started.
+◇ Test case passing 1 argument n → 8 to reductionsAndConversions(_:) started.
+◇ Test case passing 1 argument n → 9 to blasLevelOne(_:) started.
+◇ Test case passing 1 argument n → 9 to reductionsAndConversions(_:) started.
+◇ Test case passing 1 argument n → 31 to blasLevelOne(_:) started.
+◇ Test case passing 1 argument n → 31 to reductionsAndConversions(_:) started.
+◇ Test case passing 1 argument n → 64 to blasLevelOne(_:) started.
+◇ Test case passing 1 argument n → 64 to reductionsAndConversions(_:) started.
+◇ Test case passing 1 argument n → 257 to blasLevelOne(_:) started.
+◇ Test case passing 1 argument n → 1000 to blasLevelOne(_:) started.
+◇ Test case passing 1 argument n → 257 to reductionsAndConversions(_:) started.
+◇ Test peakConcurrencyNeverExceedsThreads(_:) started.
+◇ Test case passing 1 argument n → 1000 to reductionsAndConversions(_:) started.
+◇ Test theDisagreementGuardDisablesAKernelAboveFivePercent() started.
+◇ Test anExhaustedBudgetRunsTheWorkInline() started.
+◇ Test blocksPartitionTheRangeAndComeBackInOrder() started.
+◇ Test resultsDoNotDependOnTheBudget() started.
+◇ Test withThreadsEqualToTwoTheMeasuredPeakIsAtMostTwo() started.
+◇ Test twoProductReturnsWhatTheProductRoundedAway() started.
+◇ Test secondsSinceMeasuresForward() started.
+◇ Test whereAPlainLoopHasNoNumberTheSumHasNoneEither() started.
+◇ Test nestedRegionsShareOneBudget() started.
+◇ Test theSumOfProductsIsNotThePapersDot2ToTheLetter() started.
+◇ Test theMemoryBudgetDefaultsToAQuarterOfWhatIsAvailable() started.
+◇ Test whatIsNotFiniteIsNotANumber() started.
+◇ Test thresholdsAreTheOnesOfTheSpecification() started.
+◇ Test whatTheLowPartRoundsAwayIsLost() started.
+◇ Test theBudgetNeverGrantsMoreThanItsCapacity() started.
+◇ Test aSumOfProductsKeepsWhatEachProductRoundedAway() started.
+✔ Test storageIsColumnMajor() passed after 0.158 seconds.
+◇ Test theProviderTravelsInTheContext() started.
+◇ Test aNegativeRoundingErrorKeepsItsSign() started.
+◇ Test degenerateBudgets() started.
+◇ Test anEmptySumIsZero() started.
+◇ Test atTheTopOfTheRangeAFiniteSumCanHaveNoError() started.
+✔ Test aDiagonalSystem() passed after 0.158 seconds.
+◇ Test aSumCanBeNoNumberWhereAPlainLoopHasOne() started.
+◇ Test errorFreeSums() started.
+◇ Test theFloorIsOnTheSafeSide() started.
+◇ Test belowTheFloorAProductLosesWhatItRoundsAway() started.
+◇ Test twoSumReturnsWhatTheAdditionRoundedAway() started.
+◇ Test belowTheFloorTheErrorIsTheAmountRounded() started.
+◇ Test aFactorOfZeroLeavesNothingOut() started.
+✔ Test numericalErrorsCompareByValue() passed after 0.167 seconds.
+✔ Test theWeightedGramMatrixFillsTheLowerTriangle() passed after 0.167 seconds.
+✔ Test emptyMatricesMultiply() passed after 0.167 seconds.
+✔ Test qrSolvesLeastSquares() passed after 0.168 seconds.
+✔ Test columnKernels() passed after 0.168 seconds.
+✔ Test anIndefiniteMatrixFailsCholeskyWithoutTrapping() passed after 0.168 seconds.
+✔ Test choleskyRejectsMatricesThatAreNotPositiveDefinite() passed after 0.168 seconds.
+✔ Test aSparseMatrixConvertsToItsDenseForm() passed after 0.168 seconds.
+✔ Test luConditionEstimate() passed after 0.168 seconds.
+✔ Test theEarlierOfTwoDeadlines() passed after 0.168 seconds.
+✔ Test matrixVectorAndMatrixMatrixProducts(_:_:) with 5 test cases passed after 0.168 seconds.
+✔ Test stopSignalsMapToPublicReasons() passed after 0.168 seconds.
+✔ Test theCheckIntervalIsConfigurable() passed after 0.168 seconds.
+✔ Test deficientPivotsNameTheRowLeftUncovered() passed after 0.168 seconds.
+✔ Test aFastLoopIsCheckedAtLeastEverySixtyFourTicksAndNotMuchMoreOften() passed after 0.168 seconds.
+✔ Test theReferenceSolver() passed after 0.168 seconds.
+✔ Test afterARegimeChangeTheNextCheckIsAtMostSixtyFourTicksAway() passed after 0.168 seconds.
+✔ Test luSolvesBothSystems(_:) with 5 test cases passed after 0.168 seconds.
+✔ Test ldltHandlesWhatCholeskyCannot() passed after 0.168 seconds.
+✔ Test qrReportsTheRank() passed after 0.168 seconds.
+✔ Test manySolversCoexistAndReleaseTheirHandles() passed after 0.168 seconds.
+✔ Test triangularSolves() passed after 0.168 seconds.
+✔ Test aDeadlineInTheFutureAndInThePast() passed after 0.168 seconds.
+✔ Test luReportsExactlySingularMatricesWithTheirPositions() passed after 0.168 seconds.
+✔ Test noDeadline() passed after 0.168 seconds.
+✔ Test aGateIsAValue() passed after 0.168 seconds.
+✔ Test sparseAndDenseRightHandSidesAgreeWithDgesv(_:) with 5 test cases passed after 0.168 seconds.
+✔ Test choleskySolvesPositiveDefiniteSystems(_:) with 4 test cases passed after 0.168 seconds.
+✔ Test aTinyVectorIsDenseAsSoonAsItHasAnEntry() passed after 0.168 seconds.
+✔ Test emptyVectors() passed after 0.168 seconds.
+✔ Test aDirectCheckForcesTheSlowPath() passed after 0.168 seconds.
+✔ Test upToOneStretchItIsTheSameCall() passed after 0.168 seconds.
+✔ Test anIndexedVectorKeepsItsIndexListBelowTenPercent() passed after 0.168 seconds.
+✔ Test theSwitchToSparseMultiplyHappensAtOneHundredThousandNonzeros() passed after 0.168 seconds.
+✔ Test elementwise(_:) with 11 test cases passed after 0.168 seconds.
+✔ Test reindexDropsEntriesBelowTheTolerance() passed after 0.168 seconds.
+◇ Test case passing 2 arguments m → 4, density → 0.5 to randomBasesMatchDenseSolve(_:_:) started.
+◇ Test case passing 2 arguments m → 12, density → 0.05 to randomBasesMatchDenseSolve(_:_:) started.
+◇ Test case passing 2 arguments m → 12, density → 0.9 to randomBasesMatchDenseSolve(_:_:) started.
+◇ Test case passing 2 arguments m → 40, density → 0.1 to randomBasesMatchDenseSolve(_:_:) started.
+◇ Test case passing 2 arguments m → 40, density → 0.6 to randomBasesMatchDenseSolve(_:_:) started.
+◇ Test case passing 2 arguments m → 90, density → 0.03 to randomBasesMatchDenseSolve(_:_:) started.
+◇ Test case passing 2 arguments m → 90, density → 0.3 to randomBasesMatchDenseSolve(_:_:) started.
+◇ Test case passing 2 arguments m → 160, density → 0.02 to randomBasesMatchDenseSolve(_:_:) started.
+◇ Test case passing 2 arguments m → 160, density → 0.15 to randomBasesMatchDenseSolve(_:_:) started.
+✔ Test specialValues() passed after 0.213 seconds.
+◇ Test case passing 3 arguments m → 30, density → 0.3, pivots → 140 to etaUpdatesMatchRefactorization(_:_:_:) started.
+◇ Test case passing 3 arguments m → 70, density → 0.08, pivots → 260 to etaUpdatesMatchRefactorization(_:_:_:) started.
+✔ Test blasLevelOne(_:) with 11 test cases passed after 0.295 seconds.
+✔ Test reductionsAndConversions(_:) with 11 test cases passed after 0.295 seconds.
+◇ Test case passing 1 argument threads → 1 to peakConcurrencyNeverExceedsThreads(_:) started.
+◇ Test case passing 1 argument threads → 2 to peakConcurrencyNeverExceedsThreads(_:) started.
+◇ Test case passing 1 argument threads → 3 to peakConcurrencyNeverExceedsThreads(_:) started.
+◇ Test case passing 1 argument threads → 4 to peakConcurrencyNeverExceedsThreads(_:) started.
+◇ Test case passing 1 argument threads → 8 to peakConcurrencyNeverExceedsThreads(_:) started.
+✔ Test itSaysWhatCheckWouldThrow() passed after 0.289 seconds.
+✔ Test productsMatchTheDenseReference(_:_:_:) with 6 test cases passed after 0.320 seconds.
+✔ Test aPivotWithLargeGrowthAsksForARefactor() passed after 0.175 seconds.
+✔ Test theConditionEstimateIsCloseToTheTruth() passed after 0.175 seconds.
+✔ Test needsRefactorTripsAtTheDocumentedCounts() passed after 0.175 seconds.
+✔ Test aRepeatedColumnIsReportedAndRepaired() passed after 0.175 seconds.
+✔ Test aBasisWithNoRowsIsTrivial() passed after 0.175 seconds.
+✔ Test theAllLogicalBasisIsMinusTheIdentity() passed after 0.175 seconds.
+✔ Test denseLURefactorsWhenTheEtaFileOutgrowsTheMatrix() passed after 0.175 seconds.
+✔ Test aFactorizationIsUnusableBeforeItsFirstRefactor() passed after 0.175 seconds.
+✔ Test aNearlySingularBasisIsTreatedAsSingularByDenseLU() passed after 0.175 seconds.
+✔ Test aCopyIsIndependentOfLaterUpdates() passed after 0.175 seconds.
+✔ Test etaEntriesBelowTheDropToleranceAreDropped() passed after 0.175 seconds.
+✔ Test sparseQRRejectsASingularBasis() passed after 0.175 seconds.
+✔ Test aPendingStopEndsItAtTheFirstCheck(_:) with 2 test cases passed after 0.320 seconds.
+✔ Test sparseQRTreatsANumericallySingularBasisAsSingularButKeepsIllConditionedOnes() passed after 0.256 seconds.
+✔ Test aZeroOrNonFinitePivotIsRefused() passed after 0.256 seconds.
+✔ Test basisDensityCountsStoredEntries() passed after 0.256 seconds.
+✔ Test linearlyDependentColumnsAreReportedAndRepaired() passed after 0.255 seconds.
+✔ Test theDisagreementGuardDisablesAKernelAboveFivePercent() passed after 0.244 seconds.
+✔ Test twoProductReturnsWhatTheProductRoundedAway() passed after 0.244 seconds.
+✔ Test secondsSinceMeasuresForward() passed after 0.244 seconds.
+✔ Test whereAPlainLoopHasNoNumberTheSumHasNoneEither() passed after 0.244 seconds.
+✔ Test theSumOfProductsIsNotThePapersDot2ToTheLetter() passed after 0.244 seconds.
+✔ Test theMemoryBudgetDefaultsToAQuarterOfWhatIsAvailable() passed after 0.244 seconds.
+✔ Test whatIsNotFiniteIsNotANumber() passed after 0.244 seconds.
+✔ Test thresholdsAreTheOnesOfTheSpecification() passed after 0.244 seconds.
+✔ Test whatTheLowPartRoundsAwayIsLost() passed after 0.244 seconds.
+✔ Test theBudgetNeverGrantsMoreThanItsCapacity() passed after 0.244 seconds.
+✔ Test aSumOfProductsKeepsWhatEachProductRoundedAway() passed after 0.244 seconds.
+✔ Suite "Dense containers and LAPACK" passed after 0.402 seconds.
+✔ Test theProviderTravelsInTheContext() passed after 0.244 seconds.
+✔ Test aNegativeRoundingErrorKeepsItsSign() passed after 0.244 seconds.
+✔ Test degenerateBudgets() passed after 0.244 seconds.
+✔ Test anEmptySumIsZero() passed after 0.244 seconds.
+✔ Test atTheTopOfTheRangeAFiniteSumCanHaveNoError() passed after 0.244 seconds.
+✔ Test aSumCanBeNoNumberWhereAPlainLoopHasOne() passed after 0.244 seconds.
+✔ Test errorFreeSums() passed after 0.244 seconds.
+✔ Test theFloorIsOnTheSafeSide() passed after 0.244 seconds.
+✔ Test belowTheFloorAProductLosesWhatItRoundsAway() passed after 0.244 seconds.
+✔ Test twoSumReturnsWhatTheAdditionRoundedAway() passed after 0.244 seconds.
+✔ Test belowTheFloorTheErrorIsTheAmountRounded() passed after 0.244 seconds.
+✔ Test aFactorOfZeroLeavesNothingOut() passed after 0.235 seconds.
+✔ Test aCancelledTaskStopsAtItsFirstTick() passed after 0.402 seconds.
+✔ Test theDeadlineStopsTheLoop() passed after 0.402 seconds.
+✔ Test aStopFlagIsOneWay() passed after 0.402 seconds.
+✔ Suite DenseLUSparseSolveTests passed after 0.402 seconds.
+✔ Suite "Vector kernels" passed after 0.402 seconds.
+✔ Test aSlowLoopIsCheckedOnEveryTick() passed after 0.402 seconds.
+✔ Suite PendingStopTests passed after 0.407 seconds.
+✔ Suite "Error-free sums and products" passed after 0.412 seconds.
+✔ Test aRaisedStopFlagStopsTheLoopLikeACancellation() passed after 0.412 seconds.
+✔ Test cancellationInterruptsARunningLoop() passed after 0.412 seconds.
+✔ Test aMatrixThatIsNotPositiveDefiniteIsReportedAsDpotrfReportsIt() passed after 0.475 seconds.
+✔ Test resultsDoNotDependOnTheBudget() passed after 0.321 seconds.
+✔ Test aboveItTheGateIsAskedAfterEveryBlock() passed after 0.479 seconds.
+✔ Suite InterruptibleCholeskyTests passed after 0.482 seconds.
+✔ Test anExhaustedBudgetRunsTheWorkInline() passed after 0.329 seconds.
+✔ Test blocksPartitionTheRangeAndComeBackInOrder() passed after 0.330 seconds.
+✔ Test nestedRegionsShareOneBudget() passed after 0.360 seconds.
+✔ Test oneFactorizationServesConcurrentSolves() passed after 0.384 seconds.
+✔ Test yieldingLetsOtherTasksRun() passed after 0.539 seconds.
+✔ Test theYieldIntervalIsConfigurable() passed after 0.555 seconds.
+✔ Test randomBasesMatchDenseSolve(_:_:) with 9 test cases passed after 0.418 seconds.
+✔ Test peakConcurrencyNeverExceedsThreads(_:) with 5 test cases passed after 0.407 seconds.
+✔ Test withThreadsEqualToTwoTheMeasuredPeakIsAtMostTwo() passed after 0.407 seconds.
+✔ Suite "Concurrency, memory and candidate kernels" passed after 0.566 seconds.
+✔ Test theGateYieldsAtLeastEveryTenMillisecondsOfWork() passed after 0.643 seconds.
+✔ Suite "Deadline, StopFlag and WorkGate" passed after 0.644 seconds.
+✔ Test etaUpdatesMatchRefactorization(_:_:_:) with 2 test cases passed after 0.576 seconds.
+✔ Suite "Basis factorization" passed after 0.722 seconds.
+✔ Test choleskySolvesAndReusesItsSymbolicAnalysis(_:_:) with 4 test cases passed after 1.037 seconds.
+✔ Suite "Sparse kernels and solvers" passed after 1.037 seconds.
+✔ Test run with 104 tests in 10 suites passed after 1.037 seconds.

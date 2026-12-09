@@ -1,0 +1,15 @@
+mutant	verdict	what	code	mutated to	tests that failed
+M1	killed	review 1: the size of the terms dropped from the limit	let limit = tau > 0 ? -tau * Swift.max(1, magnitude) : 0	let limit = tau > 0 ? -tau : 0	theObjectiveMustFallBeyondTheSizeOfItsTerms theSumsOfTheObjectiveHaveTheLimitsOfDoubles
+M2	killed	review 1: the terms summed with their signs	magnitude += Swift.abs(term)	magnitude += term	theObjectiveMustFallBeyondTheSizeOfItsTerms theSumsOfTheObjectiveHaveTheLimitsOfDoubles
+M3	killed	review 2: the last excess, not the largest	worst = Swift.max(worst ?? counted, counted)	worst = counted	theWorstExcessIsTheLargest
+M4	killed	review 3: a falling objective reported as it is	fail(objective > 0 || objective.isNaN ? objective : 0)	fail(objective)	theObjectiveMustFallBeyondTheSizeOfItsTerms
+M5	killed	review 4: an entry at the tolerance fails, upper bound	ray[j] > allowed { fail(r) }	ray[j] >= allowed { fail(r) }	anEntryAtTheToleranceIsWithinIt
+M6	killed	review 4: an entry at the tolerance fails, lower bound	-ray[j] > allowed { fail(-r) }	-ray[j] >= allowed { fail(-r) }	anEntryAtTheToleranceIsWithinIt withoutAToleranceTheTestsAreTheExactConditions
+M7	killed	the floor of 1 dropped from the limit	-tau * Swift.max(1, magnitude)	-tau * magnitude	findingF1ATrueRayIsRefused theObjectiveMustFallBeyondTheSizeOfItsTerms
+M8	killed	only a finite lower bound counts as present	xl[j] != -.infinity	xl[j].isFinite	aBoundThatIsNotMissingIsPresent
+M9	killed	only a finite upper bound counts as present	xu[j] != .infinity	xu[j].isFinite	aBoundThatIsNotMissingIsPresent
+M10	killed	a tolerance below 0 or NaN used as given	let tau = tolerance > 0 ? tolerance : 0	let tau = tolerance	withoutAToleranceTheTestsAreTheExactConditions
+M11	killed	review 5: the scaled entry compared, its sign lost to an underflow	-ray[j] > allowed { fail(-r) }	-r > tau { fail(-r) }	theScalingDoesNotLoseTheSignOfAnEntry
+M12	killed	review 6: the limit multiplied out also with no tolerance	let limit = tau > 0 ? -tau * Swift.max(1, magnitude) : 0	let limit = -tau * Swift.max(1, magnitude)	withoutAToleranceAnObjectiveThatFallsWithoutMeasureHolds
+M13	killed	the objective test not strict	if !(objective < limit) {	if !(objective <= limit) {	theSumsOfTheObjectiveHaveTheLimitsOfDoubles
+M14	killed	a lower bound stops a rising entry	-ray[j] > allowed { fail(-r) }	ray[j] > allowed { fail(r) }	aBoundThatIsNotMissingIsPresent aRayAlongAnImprovingColumnHolds aRayThatLeavesABoundIsRefused aWrongSignWithinTheToleranceIsNoExcess findingF3ADirectionThatARowStopsPasses theLengthOfTheRayDoesNotMatter theObjectiveMustFallBeyondTheSizeOfItsTerms theScalingDoesNotLoseTheSignOfAnEntry theWorstExcessIsTheLargest whatIsNoRayIsRefused withoutAToleranceAnObjectiveThatFallsWithoutMeasureHolds withoutAToleranceTheTestsAreTheExactConditions

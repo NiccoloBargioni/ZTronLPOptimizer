@@ -1,0 +1,320 @@
+Building for debugging...
+Build complete! (6,91 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite DualPhaseOneTests started.
+◇ Test withoutAFactorizationTheBasicValuesAreLeftAsTheyAre() started.
+◇ Test phaseOneBoxesFollowTheTable() started.
+◇ Test theNextRunSolvesTheTrueProblem() started.
+◇ Test theObjectiveIsMinusTheWeightedDualInfeasibility() started.
+◇ Test removingRestoresTheTrueBounds() started.
+◇ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() started.
+◇ Test theBoxIsChosenByTheTrueBounds() started.
+◇ Test theTrueDataComesBackFromTheBoxes() started.
+◇ Test aStoppedRunIsConcludedOnTheTrueBounds() started.
+◇ Test removingFromANegativeObjectiveGivesTheStartBack() started.
+◇ Test aCutoffDoesNotEndARunUnderTheBoxes() started.
+◇ Test removingWithoutTheBoxesChangesNothing() started.
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:245:17: Expectation failed: objective == 0 && !flag
+↳ case 0, columns: objective 0.0, flag true
+↳ objective == 0 && !flag → false
+↳   objective == 0 → true
+↳   !flag → false
+✘ Test withoutAFactorizationTheBasicValuesAreLeftAsTheyAre() recorded an issue at DualPhaseOneTests.swift:298:9: Expectation failed: Array(x[5...]) == basic && basic == [-999, -1, -1, 0, 0] && !flag
+↳ [-1000.0, 1.0, -1.0, 0.0, 0.0, -999.0, -1.0, -1.0, -0.0, -0.0], flag true
+↳ Array(x[5...]) == basic && basic == [-999, -1, -1, 0, 0] && !flag → false
+↳   Array(x[5...]) == basic && basic == [-999, -1, -1, 0, 0] → true
+↳   !flag → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:246:17: Expectation failed: engine.lower == lower && engine.upper == upper
+↳ case 0, columns
+↳ engine.lower == lower && engine.upper == upper → false
+↳   engine.lower == lower → false
+↳   engine.upper == upper → <not evaluated>
+✔ Test theBoxIsChosenByTheTrueBounds() passed after 0.001 seconds.
+✔ Test theNextRunSolvesTheTrueProblem() passed after 0.001 seconds.
+✔ Test phaseOneBoxesFollowTheTable() passed after 0.001 seconds.
+✘ Test removingFromANegativeObjectiveGivesTheStartBack() recorded an issue at DualPhaseOneTests.swift:278:13: Expectation failed: objective < 0 && moved <= 1e-9
+↳ logicals false: objective -3007.0, moved 1001.0
+↳ objective < 0 && moved <= 1e-9 → false
+↳   objective < 0 → true
+↳   moved <= 1e-9 → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 0, columns, kind 0: .atLower at -1000.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingFromANegativeObjectiveGivesTheStartBack() recorded an issue at DualPhaseOneTests.swift:279:13: Expectation failed: engine.status == start.status && engine.basisHash == start.hash
+↳ logicals false
+↳ engine.status == start.status && engine.basisHash == start.hash → false
+↳   engine.status == start.status → false
+↳   engine.basisHash == start.hash → <not evaluated>
+✔ Test aCutoffDoesNotEndARunUnderTheBoxes() passed after 0.001 seconds.
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 0, columns, kind 1: .atLower at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test removingFromANegativeObjectiveGivesTheStartBack() recorded an issue at DualPhaseOneTests.swift:280:13: Expectation failed: engine.lower == start.lower && engine.upper == start.upper
+↳ logicals false
+↳ engine.lower == start.lower && engine.upper == start.upper → false
+↳   engine.lower == start.lower → false
+↳   engine.upper == start.upper → <not evaluated>
+✔ Test theObjectiveIsMinusTheWeightedDualInfeasibility() passed after 0.001 seconds.
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 0, columns, kind 2: .atUpper at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✔ Test theTrueDataComesBackFromTheBoxes() passed after 0.001 seconds.
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 0, columns, kind 3: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✔ Test removingWithoutTheBoxesChangesNothing() passed after 0.001 seconds.
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 0, columns, kind 4: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test withoutAFactorizationTheBasicValuesAreLeftAsTheyAre() recorded an issue at DualPhaseOneTests.swift:299:9: Expectation failed: Array(x[..<5]) == [0, 2, 3, -4, 5]
+↳ [-1000.0, 1.0, -1.0, 0.0, 0.0, -999.0, -1.0, -1.0, -0.0, -0.0]
+↳ Array(x[..<5]) == [0, 2, 3, -4, 5] → false
+↳   Array(x[..<5]) → [-1000.0, 1.0, -1.0, 0.0, 0.0]
+↳   [0, 2, 3, -4, 5] → [0.0, 2.0, 3.0, -4.0, 5.0]
+✘ Test withoutAFactorizationTheBasicValuesAreLeftAsTheyAre() recorded an issue at DualPhaseOneTests.swift:300:9: Expectation failed: engine.lower == engine.trueLower && engine.upper == engine.trueUpper
+↳ engine.lower == engine.trueLower && engine.upper == engine.trueUpper → false
+↳   engine.lower == engine.trueLower → false
+↳   engine.upper == engine.trueUpper → <not evaluated>
+✘ Test removingFromANegativeObjectiveGivesTheStartBack() recorded an issue at DualPhaseOneTests.swift:282:13: Expectation failed: abs(flips.remaining - infeasibility) <= 1e-9 && !flips.flipped
+↳ logicals false: (remaining: 0.0, flipped: false)
+↳ abs(flips.remaining - infeasibility) <= 1e-9 && !flips.flipped → false
+↳   abs(flips.remaining - infeasibility) <= 1e-9 → false
+↳   !flips.flipped → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:245:17: Expectation failed: objective == 0 && !flag
+↳ case 0, logicals: objective 0.0, flag true
+↳ objective == 0 && !flag → false
+↳   objective == 0 → true
+↳   !flag → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:246:17: Expectation failed: engine.lower == lower && engine.upper == upper
+↳ case 0, logicals
+↳ engine.lower == lower && engine.upper == upper → false
+↳   engine.lower == lower → false
+↳   engine.upper == upper → <not evaluated>
+✔ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() passed after 0.001 seconds.
+✔ Test aStoppedRunIsConcludedOnTheTrueBounds() passed after 0.001 seconds.
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 0, logicals, kind 0: .atLower at -1000.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 0, logicals, kind 1: .atLower at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test withoutAFactorizationTheBasicValuesAreLeftAsTheyAre() failed after 0.001 seconds with 3 issues.
+↳ /// "Recompute x_B" needs the factorization of the basis. Without one the bounds, the
+↳ /// statuses and the nonbasic values are restored all the same, and the basic values are
+↳ /// left as they are: those of the vertex inside the boxes, stale, and not the result of a
+↳ /// solve with factors that are not the basis's.
+✘ Test removingFromANegativeObjectiveGivesTheStartBack() recorded an issue at DualPhaseOneTests.swift:278:13: Expectation failed: objective < 0 && moved <= 1e-9
+↳ logicals true: objective -3020.0, moved 1002.0
+↳ objective < 0 && moved <= 1e-9 → false
+↳   objective < 0 → true
+↳   moved <= 1e-9 → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 0, logicals, kind 2: .atUpper at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test removingFromANegativeObjectiveGivesTheStartBack() recorded an issue at DualPhaseOneTests.swift:279:13: Expectation failed: engine.status == start.status && engine.basisHash == start.hash
+↳ logicals true
+↳ engine.status == start.status && engine.basisHash == start.hash → false
+↳   engine.status == start.status → false
+↳   engine.basisHash == start.hash → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 0, logicals, kind 3: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingFromANegativeObjectiveGivesTheStartBack() recorded an issue at DualPhaseOneTests.swift:280:13: Expectation failed: engine.lower == start.lower && engine.upper == start.upper
+↳ logicals true
+↳ engine.lower == start.lower && engine.upper == start.upper → false
+↳   engine.lower == start.lower → false
+↳   engine.upper == start.upper → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 0, logicals, kind 4: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test removingFromANegativeObjectiveGivesTheStartBack() recorded an issue at DualPhaseOneTests.swift:282:13: Expectation failed: abs(flips.remaining - infeasibility) <= 1e-9 && !flips.flipped
+↳ logicals true: (remaining: 0.0, flipped: false)
+↳ abs(flips.remaining - infeasibility) <= 1e-9 && !flips.flipped → false
+↳   abs(flips.remaining - infeasibility) <= 1e-9 → false
+↳   !flips.flipped → <not evaluated>
+✘ Test removingFromANegativeObjectiveGivesTheStartBack() failed after 0.001 seconds with 8 issues.
+↳ /// The others when the objective of the subproblem is negative: on the costs
+↳ /// (3, −2, 5, 1, −1) a free one sits at −1000 with d = 3, a lower-only one at 1 with d = −2,
+↳ /// an upper-only one at −1 with d = 5 (on the structural basis the logicals: 3, −5, 15). The
+↳ /// true bounds leave each a single status: free at 0, at its lower bound, at its upper
+↳ /// bound, and the dual infeasibility it had before the boxes, the largest 5 (15), with
+↳ /// nothing a flip repairs. Install and removal together give the start back: statuses,
+↳ /// bounds, hash, and the basic values, which are recomputed.
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:245:17: Expectation failed: objective == 0 && !flag
+↳ case 1, columns: objective 0.0, flag true
+↳ objective == 0 && !flag → false
+↳   objective == 0 → true
+↳   !flag → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:246:17: Expectation failed: engine.lower == lower && engine.upper == upper
+↳ case 1, columns
+↳ engine.lower == lower && engine.upper == upper → false
+↳   engine.lower == lower → false
+↳   engine.upper == upper → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 1, columns, kind 0: .atLower at -1000.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 1, columns, kind 1: .atLower at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 1, columns, kind 2: .atUpper at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 1, columns, kind 3: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 1, columns, kind 4: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:245:17: Expectation failed: objective == 0 && !flag
+↳ case 1, logicals: objective 0.0, flag true
+↳ objective == 0 && !flag → false
+↳   objective == 0 → true
+↳   !flag → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:246:17: Expectation failed: engine.lower == lower && engine.upper == upper
+↳ case 1, logicals
+↳ engine.lower == lower && engine.upper == upper → false
+↳   engine.lower == lower → false
+↳   engine.upper == upper → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 1, logicals, kind 0: .atLower at -1000.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 1, logicals, kind 1: .atLower at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 1, logicals, kind 2: .atUpper at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 1, logicals, kind 3: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 1, logicals, kind 4: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:245:17: Expectation failed: objective == 0 && !flag
+↳ case 2, columns: objective 0.0, flag true
+↳ objective == 0 && !flag → false
+↳   objective == 0 → true
+↳   !flag → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:246:17: Expectation failed: engine.lower == lower && engine.upper == upper
+↳ case 2, columns
+↳ engine.lower == lower && engine.upper == upper → false
+↳   engine.lower == lower → false
+↳   engine.upper == upper → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 2, columns, kind 0: .atUpper at 1000.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 2, columns, kind 1: .atUpper at 1.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 2, columns, kind 2: .atLower at -1.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 2, columns, kind 3: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 2, columns, kind 4: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:245:17: Expectation failed: objective == 0 && !flag
+↳ case 2, logicals: objective 0.0, flag true
+↳ objective == 0 && !flag → false
+↳   objective == 0 → true
+↳   !flag → false
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:246:17: Expectation failed: engine.lower == lower && engine.upper == upper
+↳ case 2, logicals
+↳ engine.lower == lower && engine.upper == upper → false
+↳   engine.lower == lower → false
+↳   engine.upper == upper → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 2, logicals, kind 0: .atUpper at 1000.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 2, logicals, kind 1: .atUpper at 1.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 2, logicals, kind 2: .atLower at -1.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 2, logicals, kind 3: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → false
+↳   x[j] == value → <not evaluated>
+✘ Test removingRestoresTheTrueBounds() recorded an issue at DualPhaseOneTests.swift:251:21: Expectation failed: status[j] == expected && x[j] == value
+↳ case 2, logicals, kind 4: .fixed at 0.0
+↳ status[j] == expected && x[j] == value → false
+↳   status[j] == expected → true
+↳   x[j] == value → false
+✘ Test removingRestoresTheTrueBounds() failed after 0.002 seconds with 42 issues.
+↳ /// The row's test (STB-05.2), on nonbasic columns and on nonbasic logicals of the five
+↳ /// kinds. The first two cases are the nonbasics that sat at 0: a lower-only one (d ≥ 0), an
+↳ /// upper-only one (d < 0), a boxed and a fixed one. The boxed one takes the bound the sign
+↳ /// of d asks for, at lower for d = 0 and at upper for d = −1e-9
+↳ /// (`removal_boxed_status_by_sign`). The third case is the others, placed away from 0 (free
+↳ /// at 1000, lower-only at 1, upper-only at −1) on reduced costs that the pivots since then
+↳ /// have brought to 0. In all three the objective of the subproblem is 0 at the removal, so
+↳ /// the basis is dual feasible for the true bounds with nothing to flip
+↳ /// (`removal_keeps_status_rule_unless_boxed`, `removal_boxed_status_by_sign`): a boxed one
+↳ /// left on the bound nearest to 0 would need the flip
+↳ /// (`removal_status_rule_boxed_counterexample`).
+✘ Suite DualPhaseOneTests failed after 0.002 seconds with 53 issues.
+✘ Test run with 12 tests in 1 suite failed after 0.002 seconds with 53 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

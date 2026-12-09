@@ -1,0 +1,71 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 21] ZTronLPOptimizerTests-product
+[2 / 8] ZTronLPSimplexTests-product
+[6 / 12] ZTronLPSimplexTests-product
+[9 / 13] ZTronLPSimplexTests-product
+[11 / 13] ZTronLPSimplexTests-product
+Build complete! (2,37 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnboundedClaimTests started.
+◇ Suite ScaledInputTests started.
+◇ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) started.
+◇ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) started.
+◇ Test case passing 1 argument method → .dual to findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) started.
+◇ Test case passing 1 argument method → .dual to findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) started.
+✘ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:433:9: Expectation failed: !verified
+↳ primal
+↳ !verified → <not evaluated>
+↳   verified → <not evaluated>
+✘ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:433:9: Expectation failed: !verified
+↳ dual
+↳ !verified → <not evaluated>
+↳   verified → <not evaluated>
+✘ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) recorded an issue with 1 argument method → .dual at ScaledInputTests.swift:22:9: Expectation failed: abs((value ?? .nan) - 36) < 1e-9
+↳ scaled, presolve off: objective Optional(192.9375)
+↳ abs((value ?? .nan) - 36) < 1e-9 → false
+↳   abs((value ?? .nan) - 36) → 156.9375
+↳   1e-9 → 1e-09
+✘ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) recorded an issue with 1 argument method → .primal at ScaledInputTests.swift:22:9: Expectation failed: abs((value ?? .nan) - 36) < 1e-9
+↳ scaled, presolve off: objective Optional(192.9375)
+↳ abs((value ?? .nan) - 36) < 1e-9 → false
+↳   abs((value ?? .nan) - 36) → 156.9375
+↳   1e-9 → 1e-09
+✘ Test findingAScaledInputWithoutPresolveReportsAnotherObjective(_:) with 2 test cases failed after 0.001 seconds with 2 issues.
+↳ /// The finding: with the presolve off the engine's copy composes the factors, the point
+↳ /// comes back in the space before the first scaling, and the objective is read on the
+↳ /// problem that arrived: 192.9375 where the optimum is 36.
+✘ Suite ScaledInputTests failed after 0.001 seconds with 2 issues.
+✘ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:437:9: Expectation failed: status != .unbounded
+↳ primal, presolve true
+↳ status != .unbounded → false
+↳   status → .unbounded
+✘ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:437:9: Expectation failed: status != .unbounded
+↳ dual, presolve true
+↳ status != .unbounded → false
+↳   status → .unbounded
+✘ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:437:9: Expectation failed: status != .unbounded
+↳ primal, presolve false
+↳ status != .unbounded → false
+↳   status → .unbounded
+✘ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:437:9: Expectation failed: status != .unbounded
+↳ dual, presolve false
+↳ status != .unbounded → false
+↳   status → .unbounded
+✘ Test findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) with 2 test cases failed after 0.001 seconds with 6 issues.
+↳ /// Finding F4 of STB-01 (review of STB-01.3, finding 3; `j3_the_ray_alone_proves_nothing`
+↳ /// in `verification/lean/RayCheck.lean`): the certificate of "unbounded" is a feasible
+↳ /// point and a ray, and §4.1 checks the ray alone. On `rowsThatCross` the engine ends
+↳ /// `.unbounded` on a point that leaves a row of the problem as given by 0.05, its ray is a
+↳ /// true one, and the claim is verified; the public answer is `.unbounded`, presolve on and
+↳ /// off, for a problem that has no feasible point.
+✘ Suite UnboundedClaimTests failed after 0.001 seconds with 6 issues.
+✘ Test run with 2 tests in 2 suites failed after 0.001 seconds with 8 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)
+exit 1

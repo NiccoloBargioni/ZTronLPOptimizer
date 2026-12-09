@@ -1,0 +1,50 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[2 / 48] ZTronLPSimplex
+[5 / 51] ZTronLPSimplex
+[8 / 54] ZTronLPSimplex
+[20 / 32] ZTronLPLivenessTests-product
+[20 / 32] ZTronLPTestSupportTests-product
+[27 / 38] ZTronLPCPSATTests-product
+[35 / 40] ZTronLPTestSupportTests-product
+[39 / 43] ZTronLPLivenessTests-product
+[41 / 42] ZTronLPIntegrationTests-product
+Build complete! (2,83 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CheckedDualBoundTests started.
+◇ Suite ChosenAnswerTests started.
+◇ Test aStoppedDualRunReportsACheckedBound(_:) started.
+◇ Test theAnswerKeptCarriesItsObjectiveAsItsBound(_:) started.
+◇ Test case passing 1 argument perturbation → .always to aStoppedDualRunReportsACheckedBound(_:) started.
+◇ Test case passing 1 argument method → .primal to theAnswerKeptCarriesItsObjectiveAsItsBound(_:) started.
+◇ Test case passing 1 argument method → .dual to theAnswerKeptCarriesItsObjectiveAsItsBound(_:) started.
+◇ Test case passing 1 argument perturbation → .onStall to aStoppedDualRunReportsACheckedBound(_:) started.
+✘ Test theAnswerKeptCarriesItsObjectiveAsItsBound(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:1124:9: Expectation failed: bound == kept.objective && bound - optimum >= 499
+↳ bound -5010.0, optimum -510.0
+↳ bound == kept.objective && bound - optimum >= 499 → false
+↳   bound == kept.objective → false
+↳   bound - optimum >= 499 → <not evaluated>
+✘ Test theAnswerKeptCarriesItsObjectiveAsItsBound(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:1124:9: Expectation failed: bound == kept.objective && bound - optimum >= 499
+↳ bound -5010.0, optimum -510.0
+↳ bound == kept.objective && bound - optimum >= 499 → false
+↳   bound == kept.objective → false
+↳   bound - optimum >= 499 → <not evaluated>
+✘ Test theAnswerKeptCarriesItsObjectiveAsItsBound(_:) with 2 test cases failed after 0.001 seconds with 2 issues.
+↳ /// POTENTIALLY PROBLEMATIC (§13.17, item 12), seen at the bound: for STB-03. A
+↳ /// demonstration of what the rule does, not a promise of the specification.
+↳ ///
+↳ /// The answer that is kept is the scaled run's as it is, and an optimal outcome carries its
+↳ /// objective as its dual bound. On the model of `theLimitKeepsAnAnswerFarFromTheOptimum`
+↳ /// (5 tolerances out, 500 above the optimum) what `secondRun` returns after a failed second
+↳ /// run says that -10 is a lower bound of an optimum of -510.
+✘ Suite ChosenAnswerTests failed after 0.001 seconds with 2 issues.
+STB-03.3 always: 66 of 90 runs stopped, 1 with a bound
+STB-03.3 onStall: 68 of 90 runs stopped, 29 with a bound
+✔ Test aStoppedDualRunReportsACheckedBound(_:) with 2 test cases passed after 0.490 seconds.
+✔ Suite CheckedDualBoundTests passed after 0.491 seconds.
+✘ Test run with 2 tests in 2 suites failed after 0.491 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

@@ -1,0 +1,24 @@
+# Settled: the three tests decided by the coordinator, the two comments corrected. swift test --skip-build --filter '<Target>\.'
+## ZTronLPSimplexTests: ✘ Test run with 260 tests in 43 suites failed after 17.816 seconds with 111 issues (including 89 known issues).
+✘ Test theStatusOfAModelDoesNotDependOnPresolve(_:) with 2 test cases failed
+✘ Test aBasisWithAConditionEstimateOfOneIsNotCalledIllConditioned(_:) with 2 test cases failed
+✘ Test aViolationThatNothingCanMoveIsNotBlamedOnConditioning(_:) with 2 test cases failed
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) with 2 test cases failed
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) with 2 test cases failed
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) with 2 test cases failed
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) with 2 test cases failed
+✘ Suite LargeTermRowFindingTests failed
+✘ Test aRunThatKeepsItsBasisReportsNoLargerViolationThanTheUnrefinedRun() failed
+✘ Suite ResidualRefinementFindingTests failed
+✘ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() failed
+✘ Suite CheckedDualBoundFindingTests failed
+## ZTronLPInteriorPointTests: ━ Test run with 84 tests in 23 suites passed after 17.880 seconds with 8 known issues.
+## ZTronLPCoreTests: ✘ Test run with 516 tests in 38 suites failed after 8.380 seconds with 32 issues (including 18 known issues).
+✘ Test aRowsMultiplierThatIsDroppedLeavesTheBoundAtMostTheMinimum() failed
+✘ Test aRowsMultiplierFarBeyondTheToleranceGivesNoBound() failed
+✘ Test eachColumnBuiltToCancelIsReportedAsDropped() failed
+✘ Test whatIsPassedOverLeavesTheBoundAtMostTheMinimum(_:) with 4 test cases failed
+✘ Test fiveTestsAssertWhatTheirNamesSay() failed
+✘ Test aScalingChangesSomeBoundIntoAnotherBound() failed
+✘ Test whatIsReportedAsDroppedIsAtLeastTheMultiplier() failed
+✘ Suite DualBoundReviewFindingTests failed

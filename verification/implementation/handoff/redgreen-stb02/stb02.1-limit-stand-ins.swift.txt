@@ -1,0 +1,59 @@
+// ---- Sources/ZTronLPSimplex/Simplex.swift ----
+    package static func resolved(
+        first: SimplexOutcome, firstViolation: UnscaledViolation, firstIsNear: Bool, second: SimplexOutcome,
+        secondViolation: UnscaledViolation?, secondIsNear: Bool, certified: Bool
+    ) -> (outcome: SimplexOutcome, warning: String?) {
+        // STAND-IN (STB-02.1, red run of the limit): the table before the limit; `firstIsNear`
+        // and `secondIsNear` are not read.
+        // Why the first answer stands; `nil` where the second one is taken.
+        let warning: String?
+        switch second.status {
+        case .optimal:
+            warning = secondViolation.map {
+                unrepairedWarning(
+                    firstViolation,
+                    secondRunEnded: "optimal, with a bound exceeded by \($0.primal) and a reduced cost of the wrong "
+                        + "sign by \($0.dual) in its own answer")
+            }
+        case .iterationLimit:
+            warning = unrepairedWarning(firstViolation, secondRunEnded: "at its iteration limit")
+        case .cutoff:
+            warning = unrepairedWarning(firstViolation, secondRunEnded: "at its cutoff")
+        case .stopped(.cancelled):
+            warning = unrepairedWarning(firstViolation, secondRunEnded: "on a cancellation")
+        case .stopped(.deadline):
+            warning = unrepairedWarning(firstViolation, secondRunEnded: "at the deadline")
+        case .numericalFailure(let reason):
+            warning = unrepairedWarning(firstViolation, secondRunEnded: "in a numerical failure: \(reason)")
+        case .infeasible:
+            warning =
+                certified
+                ? nil
+                : unverifiedClaimWarning(
+                    firstViolation, claim: "infeasible", proof: "dual ray", check: "CompiledLP.farkasCheck")
+        case .unbounded:
+            warning =
+                certified
+                ? nil
+                : unverifiedClaimWarning(
+                    firstViolation, claim: "unbounded", proof: "primal ray", check: "CompiledLP.rayCheck")
+        }
+        var outcome = warning == nil ? second : first
+        outcome.iterations = first.iterations + second.iterations
+        outcome.phase1Iterations = first.phase1Iterations + second.phase1Iterations
+        outcome.refactorizations = first.refactorizations + second.refactorizations
+        outcome.warnings = first.warnings + second.warnings
+        return (outcome, warning)
+    }
+    /// STAND-IN (STB-02.1, red run of the limit): the reason exists, nothing returns it.
+    package static let noAnswerHolds =
+        "neither the scaled run nor the run without scaling ended in an answer that holds on the problem as given"
+
+// ---- Sources/ZTronLPSimplex/Simplex+UnscaledCheck.swift ----
+    /// STAND-IN (STB-02.1, red run of the limit): there is no limit, every answer counts as near.
+    package static let nearMissFactor = 10.0
+
+    /// STAND-IN (STB-02.1, red run of the limit).
+    package static func isNear(_ outcome: SimplexOutcome, on lp: CompiledLP, tolerances: Tolerances) -> Bool {
+        true
+    }

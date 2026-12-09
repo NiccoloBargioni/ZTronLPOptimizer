@@ -1,0 +1,104 @@
+// Lower bounds on a problem's minimum, computed from row multipliers on the problem's own numbers.
+//
+// A bound is a claim, and what proves it is a vector y with one multiplier per row. With
+// `d = c − Aᵀy`, every point has `cᵀx = yᵀ(A·x) + dᵀx`. At a feasible point `y_i·(A·x)_i` is at
+// least `y_i` times the row bound that the sign of `y_i` leans on, and `d_j·x_j` at least `d_j`
+// times the column bound that the sign of `d_j` leans on. The sum of those products and of the
+// objective's constant is therefore at most the objective of every feasible point, whatever y
+// is (weak duality: `verification/lean/DualBound.lean`, `gap_identity`, `weak_duality`). No
+// objective of a solve is read: a caller can ask this file about any multipliers it is handed.
+
+/// Neumaier's summation, with the products' share: a sum that keeps what each of its
+/// additions rounds away, and what each product added to it rounded away. `sum + lost` is the
+/// sum of the terms as if they were added in twice the working precision.
+private struct NeumaierSum {
+    var sum = 0.0
+    var lost = 0.0
+
+    mutating func add(_ x: Double) {
+        let total = sum + x
+        // The larger of the two keeps its low bits in the addition, so what the addition
+        // rounded away is the smaller one's share, and this difference is that share exactly.
+        lost += Swift.abs(sum) >= Swift.abs(x) ? (sum - total) + x : (x - total) + sum
+        sum = total
+    }
+
+    /// Adds `a·b`: the rounded product, and what its rounding left out. A fused multiply-add
+    /// gives that exactly, down to products so small that what they round away is no double.
+    mutating func add(_ a: Double, times b: Double) {
+        let product = a * b
+        lost += (-product).addingProduct(a, b)
+        add(product)
+    }
+
+    var value: Double { sum + lost }
+}
+
+extension CompiledLP {
+    /// A lower bound on the minimum of this problem, in its minimization form, from `y`: one
+    /// multiplier per row, in the convention of the row duals (`d = c − Aᵀy` is the vector of
+    /// reduced costs). `nil` when `y` gives no bound.
+    ///
+    /// The bound is `Σ_i y_i·b_i + Σ_j d_j·b_j + c0`, where a positive multiplier takes the
+    /// lower bound of its row or column for `b` and a negative one the upper bound:
+    /// `Σ_i (y_i⁺·rl_i − y_i⁻·ru_i) + Σ_j (d_j⁺·xl_j − d_j⁻·xu_j) + c0` (`dualBound_formula`).
+    /// It is at most `cᵀx + c0` at every feasible point, for every `y` (`weak_duality`). It
+    /// is equal to it at a feasible point in complementary slackness with `y`, and at no
+    /// other (`tight_of_cs`, `cs_of_tight`); such a point is optimal (`optimal_of_cs`). For a
+    /// model that maximizes, `reportedObjective(bound)` is an upper bound on its maximum.
+    /// Integrality is not read: the bound is the relaxation's, and holds for the integer
+    /// points because they are among its points.
+    ///
+    /// A multiplier of zero needs no bound and reads none. A multiplier that leans on a bound
+    /// that is not a finite number gives no bound (`dualBound_none_iff`): `nil`. So does a `y`
+    /// that has not one entry per row, and a sum that is not finite, as a multiplier that is
+    /// not a number or a product that overflows leaves it. With every bound of the problem
+    /// finite, every finite `y` whose sums stay finite gives a bound. No multiplier is
+    /// dropped: `droppedMultipliers` is 0, and `tolerance`, the size up to which a multiplier
+    /// on a missing bound is to be dropped (specification v0.2 §4.4), is not read.
+    ///
+    /// In doubles the sums keep what their additions and their products round away, a
+    /// reduced cost meets its bound with all it carries, and the result is rounded once:
+    /// it is the double nearest to the bound of these numbers, but for terms of the second
+    /// order in the rounding unit. That is not a proof to the last place: the result can be
+    /// above the exact bound by half a unit in its last place (`e8_last_place`). Summed from
+    /// rounded products it could be above it by the rounding of one product times the bound
+    /// of its column (`e4_rounded_product`: 0 where the minimum is −32). What a reduced cost
+    /// that is off does to the bound is `boundWith_le`. The matrix is taken to store each
+    /// position once, as `SparseCSC.fromTriplets` leaves it: entries stored for one position
+    /// are added, as they are in `A·x`. One pass over the matrix: O(m + n + its nonzeros).
+    public func dualBound(
+        y: [Double], tolerance: Double = Tolerances.default.dualFeasibility
+    ) -> (bound: Double, droppedMultipliers: Double)? {
+        guard y.count == m else { return nil }
+        var total = NeumaierSum()
+        total.add(c0)
+        for i in 0..<m {
+            let multiplier = y[i]
+            if multiplier == 0 { continue }
+            // A multiplier that is not a number compares false and leans on the upper bound:
+            // either that is not finite, or the product is not.
+            let bound = multiplier > 0 ? rl[i] : ru[i]
+            guard bound.isFinite else { return nil }
+            total.add(multiplier, times: bound)
+        }
+        for j in 0..<n {
+            var d = NeumaierSum()
+            d.add(c[j])
+            for p in a.colStart[j]..<a.colStart[j + 1] {
+                d.add(-a.values[p], times: y[Int(a.rowIndex[p])])
+            }
+            // The sign of the rounded sum is the sign of what the two parts carry.
+            let reducedCost = d.value
+            if reducedCost == 0 { continue }
+            let bound = reducedCost > 0 ? xl[j] : xu[j]
+            guard bound.isFinite else { return nil }
+            total.add(d.sum, times: bound)
+            total.add(d.lost, times: bound)
+        }
+        // A sum that left the doubles on the way is ±∞ or not a number here: no bound.
+        let bound = total.value
+        guard bound.isFinite else { return nil }
+        return (bound, 0)
+    }
+}

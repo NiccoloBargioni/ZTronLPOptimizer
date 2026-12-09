@@ -1,0 +1,35 @@
+STB-02.4, countersAndWarningsSurviveTheChoice + aSolveWithoutASecondRunKeepsTheCountersOfItsOnlyRun
+(Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift, suite ChoiceBookkeepingTests).
+Green on the code as built: 2 tests, 4 cases (both methods). `swift test --filter ZTronLPSimplexTests`:
+178 tests in 34 suites passed, 84 known issues (older withKnownIssue blocks).
+Mutants of Sources/ZTronLPSimplex/Simplex.swift, each applied alone to the working file and then
+restored (file compared byte for byte with its backup), `swift test --filter ChoiceBookkeepingTests`:
+  M1 resolved: iterations = second.iterations                      killed (7 issues)
+  M2 resolved: refactorizations = second.refactorizations           killed (8)
+  M3 resolved: warnings = second.warnings + first.warnings          killed (2)
+  M4 resolved: warnings = first.warnings (second's dropped)         killed (2)
+  M5 secondRun: the table's warning inserted first, not appended    killed (6)
+  M6 postsolved: the solve's own warnings after the engines'        killed (6)
+  M7 resolved: phase1Iterations = second.phase1Iterations           killed (6)
+First build of the test: M3 and M4 survived (the second engine's warnings were empty in every part);
+part 4 (a basis that does not fit makes the second engine warn) kills them.
+Not seen by a test: the dual method's scaled run makes 0 pivots on mixedRowLP(k: 20), so part 1 cannot tell
+iterations summed from the second run's alone for that method; the marked answers of parts 2 to 4 do.
+
+Review of the group (Opus 5.5 · high, 8 findings; no blocking). Tests added for findings 1 to 3 and 5 in
+ChoiceBookkeepingTests: aSolveStoppedInItsSecondRunIsHeardOnce (dual; maxIterations 1, presolve on and off:
+record == listener, 2 warnings, the table's last, kept answer .optimal), aSecondRunAfterAPresolveThatRemovedAColumn,
+thePhaseOneCountIsTheSumOfBothRuns (primal: first run 1 pivot of phase 1, second 0),
+theSecondRunSharesTheIterationCapOfTheSolve (withKnownIssue: 151 iterations under maxIterations 150).
+Mutants of the review, each killed: M9 solveReduced doubles phase1Iterations after secondRun (2 issues);
+M10 solveReduced sends the table's warning to the sink a second time (6 issues). M1 to M7 killed again on the final tests.
+Left: finding 4 (record order is not the order made: for the owner; the suite comment now says so), finding 6
+(a feasible point dropped at an iteration limit: owner's rule on healthy cases), 7 (KeptAnswerTests measures by
+itself; nothing escapes today), 8 (§4.2 wording on when a problem with factors reaches the table).
+
+Owner, 2026-12-06: "document all finding with withKnownIssue tests and do not change it yet". Nothing in Sources changed.
+Known-issue tests: finding 4 theRecordListsTheWarningsInTheOrderTheyWereMade (the record lists the solve's warning
+before the first run's; built from synthetic outcomes, no real scaled run warns), finding 5
+theSecondRunSharesTheIterationCapOfTheSolve (151 iterations under maxIterations 150), finding 6
+aFeasiblePointIsNotDroppedAtAnIterationLimit (dual, maxIterations 10, manyRowLP(200): no solution, the scaled
+point breaks no bound). Findings 7 and 8 have no wrong answer to pin and are described in the comment above the suite.

@@ -1,0 +1,125 @@
+uptime before:  7:39  up 3 days, 19 hrs, 3 users, load averages: 7.42 43.48 64.13
+Wed Dec  9 07:39:24 CET 2026
+Building for production...
+[Computing dependencies]
+[Pre-planning 1 / 1231]
+[Planning deferred tasks]
+[21 / 83]
+[28 / 90]
+[29 / 85] CLAPACKShim
+[30 / 85] InternalCollectionsUtilities
+[35 / 88] HeapModule
+[37 / 84] Atomics
+[42 / 87] ZTronLPCore
+[47 / 90]
+[48 / 90] ZTronLPNumerics
+[56 / 104] ZTronLPConditioning
+[62 / 108] ZTronLPMetal
+[65 / 104] ZTronLPConditioning
+[69 / 101] ZTronLPTestSupport
+[79 / 112] ZTronLPMetalTests-product
+[84 / 117] ZTronLPSimplex
+[90 / 126] ZTronLPCPSAT
+[94 / 129] ZTronLPMetalTests-product
+[96 / 129] ZTronLPMetalTests-product
+[96 / 129] ZTronLPConditioningTests-product
+[98 / 129] ZTronLPConditioningTests-product
+[98 / 129] ZTronLPInteriorPoint
+[103 / 131] ZTronLPBranchAndBound
+[106 / 133] ZTronLPNumericsTests-product
+[108 / 133] ZTronLPNumericsTests-product
+[108 / 133] ZTronLPBranchAndBound
+[114 / 141] ZTronLPTestSupportTests-product
+[117 / 143] ZTronLPCPSAT
+[122 / 148] ZTronLPOptimizer
+[125 / 150] ZTronLPOptimizer
+[131 / 155] ZTronLPLivenessTests-product
+[133 / 157] ZTronLPOptimizerTests-product
+[134 / 158] ZTronLPLivenessTests-product
+[134 / 158] ZTronLPInteriorPointTests-product
+[137 / 158] ZTronLPBenchmarks-product
+[138 / 158] ZTronLPInteriorPointTests-product
+[139 / 158] ZTronLPIntegrationTests-product
+[140 / 159] ZTronLPTestSupportTests-product
+[142 / 157] ZTronLPTestSupportTests-product
+[146 / 159] ZTronLPOptimizerTests-product
+[148 / 159] ZTronLPTestSupportTests-product
+[148 / 159] ZTronLPLivenessTests-product
+[150 / 159] ZTronLPLivenessTests-product
+[150 / 159] ZTronLPIntegrationTests-product
+[152 / 159] ZTronLPIntegrationTests-product
+[152 / 159] ZTronLPCPSATTests-product
+[154 / 159] ZTronLPCPSATTests-product
+[154 / 159] ZTronLPBranchAndBoundTests-product
+[156 / 159] ZTronLPBranchAndBoundTests-product
+[156 / 159] ZTronLPCoreTests-product
+[158 / 159] ZTronLPCoreTests-product
+[158 / 159] ZTronLPSimplexTests-product
+[177 / 181] ZTronLPSimplexTests-product
+[179 / 181] ZTronLPSimplexTests-product
+[183 / 183] ZTronLPOptimizerTests-product
+[187 / 187] ZTronLPNumericsTests-product
+[191 / 191] ZTronLPMetalTests-product
+[195 / 195] ZTronLPLivenessTests-product
+[199 / 201] ZTronLPInteriorPointTests-product
+[203 / 205] ZTronLPIntegrationTests-product
+[207 / 207] ZTronLPCoreTests-product
+[211 / 211] ZTronLPConditioningTests-product
+[215 / 215] ZTronLPCPSATTests-product
+[219 / 219] ZTronLPBranchAndBoundTests-product
+[220 / 220] ZTronLPBenchmarks-product
+Build complete! (233,21 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite MIPLIB2017StabilityTests started.
+◇ Test theHelperReadsGt2() started.
+✔ Test theHelperReadsGt2() passed after 0.017 seconds.
+◇ Test aPathWithoutTheZipGivesNil() started.
+✔ Test aPathWithoutTheZipGivesNil() passed after 0.001 seconds.
+◇ Test aNameThatIsNotAMemberThrows() started.
+✔ Test aNameThatIsNotAMemberThrows() passed after 0.007 seconds.
+◇ Test theTemporaryDirectoryIsRemoved() started.
+gunzip: unknown compression format
+✔ Test theTemporaryDirectoryIsRemoved() passed after 0.038 seconds.
+◇ Test supportcase35IsBounded() started.
+STB-08.2 supportcase35: status optimal, objective Optional(-76799.99999999997), iterations 5595, 30.185659917 s, warnings ["the model has integer columns; the simplex engine solves its LP relaxation", "the solution is optimal within the tolerances, but a violation of 8.940696760717515e-08 remains that pivoting at tighter tolerances could not remove: the problem is ill-conditioned"]
+✔ Test supportcase35IsBounded() passed after 30.404 seconds.
+◇ Test ab67IsNotANumericalFailure() started.
+STB-08.2 ab67-40-100: status optimal, objective Optional(-11552655490.987179), iterations 3399, 21.624395542 s, warnings ["the model has integer columns; the simplex engine solves its LP relaxation", "the first optimal basis was optimal only within the tolerances; pivoting on at tolerance 1e-10 moved the solution by up to 0.27821049761285715 (relative, scaled problem): the problem is ill-conditioned or has alternative optima"]
+✔ Test ab67IsNotANumericalFailure() passed after 21.848 seconds.
+◇ Test ab67AnswersAnOptimumAtMostTheIntegerOptimum() started.
+STB-08.2 ab67-40-100 (answer): status optimal, objective Optional(-11552655490.987179), 32.023461667 s
+✔ Test ab67AnswersAnOptimumAtMostTheIntegerOptimum() passed after 32.251 seconds.
+◇ Test aPointThatHoldsEveryRowWithSlackPassesTheRecordCheck() started.
+✘ Test aPointThatHoldsEveryRowWithSlackPassesTheRecordCheck() recorded an issue at MIPLIB2017StabilityTests.swift:193:9: Expectation failed: violation.rows == worst.excess
+↳ // The record's number is the measure of §4.3 on the problem as given.
+↳ gt2, every row with slack: record 0.0, measured -0.9999999999990905
+↳ violation.rows == worst.excess → false
+↳   violation.rows → 0.0
+↳   worst.excess → -0.9999999999990905
+✘ Test aPointThatHoldsEveryRowWithSlackPassesTheRecordCheck() failed after 0.021 seconds with 1 issue.
+↳ /// Review of group STB-08, finding 1: at a point where every row of `gt2` holds with slack, the
+↳ /// record's `violation.rows` is 0 (`CompiledLP.maxViolation(at:)` counts no excess below 0), and
+↳ /// the check must take it as it is. The point is a vertex of `gt2`'s relaxation with every row
+↳ /// moved inward by 1, so that each row of `gt2` holds there with a slack of 1 or more.
+◇ Test acceptedPointsAreAtTheFloor(_:) started.
+◇ Test case passing 1 argument item → neos-585467, dualSimplex to acceptedPointsAreAtTheFloor(_:) started.
+STB-08.3 neos-585467 dualSimplex: status optimal, objective Optional(-1999711.7958687178), 2.62176225 s, violation Optional(ZTronLPCore.Violation(bounds: 1.9399734083949916e-27, rows: 5.820766091346741e-11)), worst row R2017 excess 5.820766091346741e-11 floor 1.862645149230957e-09, warnings ["the model has integer columns; the simplex engine solves its LP relaxation"]
+◇ Test case passing 1 argument item → bley_xs1, interiorPoint to acceptedPointsAreAtTheFloor(_:) started.
+STB-08.3 bley_xs1 interiorPoint: status optimal, objective Optional(2920144.920419706), 8.359710209 s, violation Optional(ZTronLPCore.Violation(bounds: 2.0679515313825692e-25, rows: 2.68663563618432e-13)), worst row c178 excess 2.68663563618432e-13 floor 3.637978807091713e-12, warnings ["the model has integer columns; the interior-point engine solves its LP relaxation", "the interior point did not converge (primal residual 118365449601519.14, dual residual 0.9098005621241729, tolerance 1e-08, 0 iteration(s)): it cannot tell an infeasible or unbounded model from an ill-conditioned one or from one with magnitudes beyond 1000000000000.0; the simplex decided from its last iterate", "the optimal basis is ill-conditioned (condition estimate 288745984.5410549): the values may be wrong by about 6.411448806110773e-08 relative"]
+✔ Test acceptedPointsAreAtTheFloor(_:) with 2 test cases passed after 11.273 seconds.
+◇ Test aPointAboveTheFloorPassesByTheWarningNamingItsRow() started.
+STB-08.3 balance interiorPoint: status optimal, objective Optional(2.0), 0.0001075 s, violation Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.001)), worst row balance excess 0.001 floor 0.0009765625, warnings ["a bound of row balance is exceeded by 0.001 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+✔ Test aPointAboveTheFloorPassesByTheWarningNamingItsRow() passed after 0.001 seconds.
+✘ Suite MIPLIB2017StabilityTests failed after 95.865 seconds with 1 issue.
+↳ /// The stability findings of §2.3, each instance with the answer it must give (§10, "Named
+↳ /// MIPLIB instances"). Release builds only: the runs are minutes long unoptimized. Every test
+↳ /// is disabled, and reported as skipped, when `.corpora/miplib2017/collection.zip` is absent.
+↳ /// Serialized: the runs time themselves against limits, and the temporary-directory test must not
+↳ /// see another read's directory.
+✘ Test run with 10 tests in 1 suite failed after 95.866 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ZTronLPIntegrationTests (Swift Testing)
+Wed Dec  9 07:44:57 CET 2026
+uptime after:  7:44  up 3 days, 19:06, 3 users, load averages: 14.86 24.91 48.53

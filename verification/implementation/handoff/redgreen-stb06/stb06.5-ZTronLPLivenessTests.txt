@@ -1,0 +1,92 @@
+Building for debugging...
+Build complete! (1,37 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite L2ReuseAfterStoppingTests started.
+◇ Suite L1CancellationLatencyTests started.
+◇ Suite L5LimitRetryTests started.
+◇ Suite L4SearchTreeTests started.
+◇ Suite L9FailFastTests started.
+◇ Suite L10ThrowingExitTests started.
+◇ Suite L6SafeguardTests started.
+◇ Suite L10EventOrderTests started.
+◇ Suite L7MemoryBudgetTests started.
+◇ Test cancelThenSolveAgainWithTheSameStrategyValue() started.
+◇ Suite L8PoolStarvationTests started.
+◇ Test theLimitPathDoesNotHangWithManyWorkers() started.
+◇ Test anUnsupportedModelThrowsAtOnce() started.
+◇ Test closeResumesEveryWaiter() started.
+◇ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() started.
+◇ Test aModelItsStrategyRejectsFinishesOnce() started.
+◇ Test stressRandomTreesWithRandomCancellation() started.
+◇ Test aNodeThatAlwaysHitsItsLimitEndsInNumericalFailure() started.
+◇ Test everyExitPathOfEveryEngine() started.
+◇ Test aThrowingSolveStillFinishesOnce() started.
+◇ Test perturbationCleanupIsBounded() started.
+◇ Test residualFailuresExhaustIntoNumericalFailure() started.
+◇ Test withoutAGPUTheSolveRunsOnTheCPU() started.
+◇ Test aBudgetTooSmallForTheTreeStopsWithTheIncumbent() started.
+◇ Suite L3TerminationTests started.
+◇ Test noMemoryBudgetStopsInsteadOfWaiting() started.
+◇ Test sixteenMegabytesIsEnoughAndIsRespected() started.
+◇ Test choleskyRetriesAreBoundedAndEndInLDLT() started.
+◇ Test aTimerKeepsTickingWhileEveryCoreSolves() started.
+◇ Test cancellationLatencyAcrossEngines() started.
+✔ Test aNodeThatAlwaysHitsItsLimitEndsInNumericalFailure() passed after 0.026 seconds.
+✔ Test aModelThatDoesNotCompileFinishesOnceWithEveryStrategy() passed after 0.026 seconds.
+✔ Test anUnsupportedModelThrowsAtOnce() passed after 0.026 seconds.
+✔ Test perturbationCleanupIsBounded() passed after 0.027 seconds.
+◇ Test kleeMintyAndBealeTerminate() started.
+◇ Test iterationAndNodeLimitsBoundEverySolve() started.
+◇ Test degenerateNetlibInstanceTerminates() started.
+✔ Test aThrowingSolveStillFinishesOnce() passed after 0.027 seconds.
+◇ Test cpSatTerminatesOnSatisfiableAndUnsatisfiableModels() started.
+✔ Test theLimitPathDoesNotHangWithManyWorkers() passed after 0.048 seconds.
+✔ Suite L5LimitRetryTests passed after 0.071 seconds.
+✔ Test closeResumesEveryWaiter() passed after 0.083 seconds.
+✔ Test aModelItsStrategyRejectsFinishesOnce() passed after 0.143 seconds.
+✔ Test noMemoryBudgetStopsInsteadOfWaiting() passed after 0.143 seconds.
+✔ Suite L10ThrowingExitTests passed after 0.155 seconds.
+✔ Test choleskyRetriesAreBoundedAndEndInLDLT() passed after 0.300 seconds.
+✔ Test kleeMintyAndBealeTerminate() passed after 0.405 seconds.
+✔ Test withoutAGPUTheSolveRunsOnTheCPU() passed after 0.593 seconds.
+✔ Suite L9FailFastTests passed after 0.604 seconds.
+✔ Test residualFailuresExhaustIntoNumericalFailure() passed after 0.633 seconds.
+✔ Suite L6SafeguardTests passed after 0.644 seconds.
+✔ Test aBudgetTooSmallForTheTreeStopsWithTheIncumbent() passed after 1.631 seconds.
+✔ Test cpSatTerminatesOnSatisfiableAndUnsatisfiableModels() passed after 1.997 seconds.
+✘ Test aTimerKeepsTickingWhileEveryCoreSolves() recorded an issue at L3ToL10Tests.swift:252:9: Expectation failed: p99 <= 0.050 * LatencyBounds.scale
+↳ p99 timer lateness 58.230125 ms
+↳ p99 <= 0.050 * LatencyBounds.scale → false
+↳   p99 → 0.058230125
+↳   0.050 * LatencyBounds.scale → 0.05
+✘ Test aTimerKeepsTickingWhileEveryCoreSolves() failed after 4.649 seconds with 1 issue.
+✘ Suite L8PoolStarvationTests failed after 4.659 seconds with 1 issue.
+↳ /// Rule L8: the cooperative thread pool is never starved — CPU-bound work yields. The
+↳ /// specification verifies this by hand on an iPhone 13 (no UI tick later than 20 ms); this is
+↳ /// the automated stand-in: a timer task runs alongside solves that occupy every core.
+✔ Test iterationAndNodeLimitsBoundEverySolve() passed after 6.102 seconds.
+✔ Test everyExitPathOfEveryEngine() passed after 6.524 seconds.
+✔ Suite L10EventOrderTests passed after 6.524 seconds.
+✔ Test stressRandomTreesWithRandomCancellation() passed after 10.652 seconds.
+✔ Suite L4SearchTreeTests passed after 10.652 seconds.
+✔ Test degenerateNetlibInstanceTerminates() passed after 38.369 seconds.
+✔ Suite L3TerminationTests passed after 38.398 seconds.
+✔ Test cancelThenSolveAgainWithTheSameStrategyValue() passed after 42.451 seconds.
+◇ Test concurrentSolvesOnOneStrategyValue() started.
+✔ Test concurrentSolvesOnOneStrategyValue() passed after 1.408 seconds.
+✔ Suite L2ReuseAfterStoppingTests passed after 43.876 seconds.
+✔ Test sixteenMegabytesIsEnoughAndIsRespected() passed after 59.742 seconds.
+✔ Suite L7MemoryBudgetTests passed after 59.742 seconds.
+✔ Test cancellationLatencyAcrossEngines() passed after 93.920 seconds.
+◇ Test cancellationReachesBothKindsOfCPSATWorker(_:) started.
+◇ Test case passing 1 argument lpPropagator → true to cancellationReachesBothKindsOfCPSATWorker(_:) started.
+◇ Test case passing 1 argument lpPropagator → false to cancellationReachesBothKindsOfCPSATWorker(_:) started.
+✔ Test cancellationReachesBothKindsOfCPSATWorker(_:) with 2 test cases passed after 27.621 seconds.
+◇ Test timeLimitsAreHonouredPromptly() started.
+✔ Test timeLimitsAreHonouredPromptly() passed after 0.768 seconds.
+✔ Suite L1CancellationLatencyTests passed after 122.322 seconds.
+✘ Test run with 26 tests in 11 suites failed after 122.322 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ZTronLPLivenessTests (Swift Testing)

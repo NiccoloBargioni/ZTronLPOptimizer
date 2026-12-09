@@ -1,0 +1,68 @@
+# Tests-only state: base Sources plus the declarations the tests need (SimplexFaultInjection.skipResidualRefinement, SimplexEngine.residualRefinementFall, CompiledLP.roundingFloorUnits; none of them read). swift test --skip-build --filter '<Target>\.'
+✘ Test aCorrectionThatLeavesABoundIsPutBackBitForBit(_:) recorded an issue with 1 argument method → .primal at RefinementTests.swift:1006:13: Expectation failed: engine.x.map(\.bitPattern) == start.map(\.bitPattern)
+↳ [2.000001064647867, 1.999998175796436, 4.153472193008351, 4.16894352454849] → [2.0000025554698584, 1.9999956213717538, 4.153472193008351, 4.16894352454849]
+↳ engine.x.map(\.bitPattern) == start.map(\.bitPattern) → false
+↳   engine.x.map(\.bitPattern) → [4611686024181794455, 4611685998707799366, 4616362412382569436, 4616379831553309209]
+↳   start.map(\.bitPattern) → [4611686020824761773, 4611686010211905413, 4616362412382569436, 4616379831553309209]
+✘ Test aCorrectionThatLeavesABoundIsPutBackBitForBit(_:) recorded an issue with 1 argument method → .dual at RefinementTests.swift:1006:13: Expectation failed: engine.x.map(\.bitPattern) == start.map(\.bitPattern)
+↳ [2.000001064647867, 1.999998175796436, 4.153472193008351, 4.16894352454849] → [2.0000025554698584, 1.9999956213717538, 4.153472193008351, 4.16894352454849]
+↳ engine.x.map(\.bitPattern) == start.map(\.bitPattern) → false
+↳   engine.x.map(\.bitPattern) → [4611686024181794455, 4611685998707799366, 4616362412382569436, 4616379831553309209]
+↳   start.map(\.bitPattern) → [4611686020824761773, 4611686010211905413, 4616362412382569436, 4616379831553309209]
+✘ Test aCorrectionThatIsNotFiniteIsPutBackBitForBit() recorded an issue at RefinementTests.swift:1028:13: Expectation failed: engine.x.map(\.bitPattern) == start.map(\.bitPattern)
+↳ engine.x.map(\.bitPattern) == start.map(\.bitPattern) → false
+↳   engine.x.map(\.bitPattern) → [9221120237041090560, 18433539679264291222, 9218868437227405312, 9221120237041090560, 9221120237041090560, 0, 9221120237041090560, 9221120237041090560, 9169955912700582330, 4619922959174431799, 4618121519323483601, 4617029737595636208, 4620782737285111621, 18442240474082181120, 4618905850017828548, 4618219587217467330]
+↳   start.map(\.bitPattern) → [4611686323921861885, 4607149425396622181, 4607398938010846408, 4604830111315386617, 4610358033913963490, 0, 4605889718913624732, 4600864181953228907, 9169955912700582330, 4619922959174431799, 4618121519323483601, 4617029737595636208, 4620782737285111621, 4619763678516160701, 4618905850017828548, 4618219587217467330]
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .primal at RefinementTests.swift:834:9: Expectation failed: with.excess == 0
+↳ with the pass a basic value is 2.5544246822217787e-06 outside its bound; the tolerance is 1e-07
+↳ with.excess == 0 → false
+↳   with.excess → 2.5544246822217787e-06
+↳   0 → 0.0
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .primal at RefinementTests.swift:835:9: Expectation failed: with.violation.bounds <= tolerance
+↳ with the pass: Violation(bounds: 2.5544246822217787e-06, rows: 0.0)
+↳ with.violation.bounds <= tolerance → false
+↳   with.violation.bounds → 2.5544246822217787e-06
+↳   tolerance → 1e-07
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .dual at RefinementTests.swift:834:9: Expectation failed: with.excess == 0
+↳ with the pass a basic value is 2.5544246822217787e-06 outside its bound; the tolerance is 1e-07
+↳ with.excess == 0 → false
+↳   with.excess → 2.5544246822217787e-06
+↳   0 → 0.0
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) recorded an issue with 1 argument method → .dual at RefinementTests.swift:835:9: Expectation failed: with.violation.bounds <= tolerance
+↳ with the pass: Violation(bounds: 2.5544246822217787e-06, rows: 0.0)
+↳ with.violation.bounds <= tolerance → false
+↳   with.violation.bounds → 2.5544246822217787e-06
+↳   tolerance → 1e-07
+✘ Test aFiniteResidualLeavesEveryValueFinite() recorded an issue at RefinementTests.swift:878:13: Expectation failed: notFinite.isEmpty
+↳ after the loop the values of columns [0, 2, 3, 4, 6, 7, 13] are not finite
+↳ notFinite.isEmpty → false
+↳   notFinite → [0, 2, 3, 4, 6, 7, 13]
+↳   isEmpty → false
+✘ Test aCorrectionThatLeavesABoundIsPutBackBitForBit(_:) with 2 test cases failed after 0.967 seconds with 2 issues.
+↳ /// Closing review of group STB-04, finding 1: where the corrected point is not acceptable the
+↳ /// values the loop started from are put back, bit for bit. The two equations, with the second
+↳ /// column's bound on the value the run without the pass computes: the loop's calls written
+↳ /// out leave that column outside its bound by more than the tolerance; `refineResidual`
+↳ /// leaves every value as it found it (`guarded_puts_back_the_start`).
+✔ Test onTheHilbertFamilyEveryCorrectionIsKept() passed after 0.967 seconds.
+✘ Test aCorrectionThatIsNotFiniteIsPutBackBitForBit() failed after 0.967 seconds with 1 issue.
+↳ /// Closing review of group STB-04, finding 1 (finding 6 of the review of STB-04.7): a
+↳ /// correction that is not finite is put back, bit for bit. The model of
+↳ /// `aFiniteResidualLeavesEveryValueFinite`: the logical of a row at 1e305; the loop's calls
+↳ /// written out leave values that are not finite; `refineResidual` leaves every value as it
+↳ /// found it.
+✘ Test aFiniteResidualLeavesEveryValueFinite() failed after 0.968 seconds with 1 issue.
+↳ /// The review's finding 6 (and finding 3 of the review of STB-04.6). A residual that is
+↳ /// finite can have a correction that is not: the solve multiplies it by the inverse. The
+↳ /// logical of a row is moved to 1e305, where its row's residual is about 1e305, finite.
+↳ /// What should hold: the loop writes no value that is not finite into the iterates.
+✘ Test afterThePassEveryBasicValueIsWithinTheToleranceOfItsBounds(_:) with 2 test cases failed after 0.968 seconds with 4 issues.
+↳ /// The review's finding 1. `refine` judges the vertex, then the loop moves its basic values,
+↳ /// and nothing compares them with their bounds again. Two equations whose matrix has a
+↳ /// condition number of 2.7e10, started on the basis of both columns, which is optimal as
+↳ /// it stands. On wide bounds the pass moves the second column by more than twice the
+↳ /// feasibility tolerance. With that column's bound set on the value the run without the
+↳ /// pass computes, on the side the pass moves it to, the run without the pass is optimal
+↳ /// with every value inside its bounds and both rows met. What should hold: the run with
+↳ /// the pass leaves no basic value outside a bound by more than the tolerance.
+# testsonly-ZTronLPSimplexTests.txt.full: ✘ Test run with 257 tests in 44 suites failed after 21.343 seconds with 170 issues (including 89 known issues).

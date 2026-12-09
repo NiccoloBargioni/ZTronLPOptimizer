@@ -1,0 +1,35 @@
+Building for debugging...
+Build complete! (5,86 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite AcceptedBoundTests started.
+◇ Suite AcceptedBoundFindingTests started.
+◇ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() started.
+◇ Test anIncumbentBelowEveryPartLeavesNoBound() started.
+◇ Test aBoundAboveTheIncumbentIsRefused() started.
+◇ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() started.
+◇ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() started.
+◇ Test aBoundWithinTheGapsSlackIsAccepted() started.
+◇ Test aSecondRefusalAddsNoSecondWarning() started.
+◇ Test aSearchWhoseBoundAgreesWithItsIncumbentIsLeftAsItIs() started.
+✔ Test aSecondRefusalAddsNoSecondWarning() passed after 0.001 seconds.
+✔ Test aBoundAboveTheIncumbentIsRefused() passed after 0.001 seconds.
+✔ Test aBoundWithinTheGapsSlackIsAccepted() passed after 0.001 seconds.
+✔ Test anIncumbentBelowEveryPartLeavesNoBound() passed after 0.001 seconds.
+✘ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() recorded an issue at AcceptedBoundTests.swift:125:9: Expectation failed: await tree.warnings.count == 1
+↳ await tree.warnings.count == 1 → <not evaluated>
+✔ Test aSearchWhoseBoundAgreesWithItsIncumbentIsLeftAsItIs() passed after 0.001 seconds.
+✔ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() passed after 0.001 seconds.
+✘ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() recorded an issue at AcceptedBoundTests.swift:126:9: Expectation failed: await tree.closeReason != .gapReached
+↳ await tree.closeReason != .gapReached → <not evaluated>
+✔ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() passed after 0.001 seconds.
+✔ Suite AcceptedBoundTests passed after 0.001 seconds.
+✘ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() failed after 0.001 seconds with 2 issues.
+↳ /// Under an objective step the tree's parts are not checked at all, also where the check
+↳ /// would be sound: when an incumbent arrives, no part closed before it can hold it.
+✘ Suite AcceptedBoundFindingTests failed after 0.001 seconds with 2 issues.
+↳ /// Found with the step, not repaired: what should hold and does not.
+✘ Test run with 8 tests in 2 suites failed after 0.001 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

@@ -20,7 +20,9 @@ public struct NodeLPResult<State: Sendable>: Sendable {
     public enum Outcome: Sendable {
         case optimal(objective: Double, x: [Double], reducedCosts: [Double])
         case infeasible
-        /// Bound proven ≥ cutoff before optimality (dual only).
+        /// The engine stopped before optimality when its own objective reached the cutoff it
+        /// was given (dual only). That objective is not checked and proves nothing: the node
+        /// hands over its checked bound (`dualBound`), or the bound it came with (STB-03.5).
         case cutoff
         case unbounded
         /// Iteration limit hit; node is re-queued.
@@ -31,11 +33,31 @@ public struct NodeLPResult<State: Sendable>: Sendable {
     /// Warm-start state shared by the node's children.
     public let state: State
     public let iterations: Int
+    /// The checked bound of the multipliers the engine holds (specification v0.2 §4.4), `nil`
+    /// when the engine has none: `CompiledLP.dualBound`, a lower bound on the node LP's
+    /// minimum up to what §13.17 item 13 leaves open (the nearest double to the formula, and
+    /// what the drop rule of STB-03.2 passes over). An optimal node's
+    /// bound is `min(objective, dualBound)`, never below the bound the node came with; without
+    /// a checked bound the node keeps the bound it came with. A search proves what these bounds
+    /// give and no more: with an engine that gives none it can seldom prove its incumbent, and
+    /// its answer is then `.feasible(stoppedBy: .searchExhausted)`, not `.optimal`.
+    public let dualBound: Double?
 
-    public init(outcome: Outcome, state: State, iterations: Int) {
+    public init(outcome: Outcome, state: State, iterations: Int, dualBound: Double? = nil) {
         self.outcome = outcome
         self.state = state
         self.iterations = iterations
+        self.dualBound = dualBound
+    }
+
+    /// The bound of a node whose LP is optimal at `objective` (STB-03.5): the smaller of the
+    /// objective and the checked bound, or `parent`, the bound the node came with, when that is
+    /// larger or there is no checked bound. The node's box lies inside its parent's, so the
+    /// bound it came with stays a bound of it, and the larger of two bounds is one (closing
+    /// review of group STB-03, finding 3; `verification/lean/NodeBound.lean`, `node_bound_rule`).
+    public func nodeBound(objective: Double, parent: Double) -> Double {
+        guard let dualBound else { return parent }
+        return Swift.max(parent, Swift.min(objective, dualBound))
     }
 }
 
@@ -140,7 +162,8 @@ func nodeResult(_ outcome: SimplexOutcome) throws -> NodeLPResult<Basis> {
     case .iterationLimit, .numericalFailure: result = .limit
     case .stopped(let signal): throw signal
     }
-    return NodeLPResult(outcome: result, state: outcome.basis, iterations: outcome.iterations)
+    return NodeLPResult(
+        outcome: result, state: outcome.basis, iterations: outcome.iterations, dualBound: outcome.dualBound)
 }
 
 /// A strong-branching probe on a simplex engine. Probes always use the dual method: the

@@ -134,10 +134,29 @@ public struct InteriorPoint: SolverStrategy {
         }
         let flip: Double = original.sense == .maximize ? -1 : 1
 
-        func plain(_ status: SolveStatus, iterations: Int = 0, mu: Double = 0, primal: Double = 0, dual: Double = 0) -> InteriorPointAnalysis {
+        func plain(
+            _ status: SolveStatus, bound: Double? = nil, iterations: Int = 0, mu: Double = 0, primal: Double = 0,
+            dual: Double = 0
+        ) -> InteriorPointAnalysis {
             InteriorPointAnalysis(
-                base: SolveRecord(status: status, seconds: secondsSince(started), warnings: warnings),
+                base: SolveRecord(status: status, bound: bound, seconds: secondsSince(started), warnings: warnings),
                 iterations: iterations, finalMu: mu, primalResidual: primal, dualResidual: dual, crossover: nil)
+        }
+        // Specification v0.2 §4.4, row STB-03.4: the bound of a run that stops is computed from
+        // the interior iterate's duals, on the problem as given, also where the simplex that
+        // finishes the run is stopped (the owner's decision, 2026-12-08). It is never read off
+        // an objective. The first lines of the function would take a crossover's duals first;
+        // they never run, since the record of a stopped simplex has none. A run stopped before
+        // its first iterate holds y = 0 until its starting point is computed (the bound of the
+        // columns' own bounds, where they give one) and the starting point's y from then on. A
+        // run stopped earlier, in presolve or scaling, holds no multipliers and answers without
+        // a bound (`stoppedInSetUp`).
+        func stoppedBound(_ outcome: IPMOutcome, crossover: SimplexAnalysis? = nil) -> Double? {
+            if let dual = crossover?.base.dual,
+               let bound = checkedBound(ofDuals: dual.map { flip * $0 }, on: original) {
+                return bound
+            }
+            return checkedBound(ofDuals: pre.expandDual(outcome.y), on: original)
         }
 
         switch pre.outcome {
@@ -149,7 +168,9 @@ public struct InteriorPoint: SolverStrategy {
             let x = pre.expandPrimal([])
             if pre.unboundedColumn != nil {
                 return InteriorPointAnalysis(
-                    base: SolveRecord(status: .unbounded, primal: x, seconds: secondsSince(started), warnings: warnings),
+                    base: SolveRecord(
+                        status: .unbounded, primal: x, seconds: secondsSince(started), warnings: warnings,
+                        violation: Violation(of: x, on: original)),
                     iterations: 0, finalMu: 0, primalResidual: 0, dualResidual: 0, crossover: nil)
             }
             let y = pre.expandDual([])
@@ -158,7 +179,7 @@ public struct InteriorPoint: SolverStrategy {
                 base: SolveRecord(
                     status: .optimal, objectiveValue: objective, bound: objective, primal: x,
                     dual: y.map { flip * $0 }, reducedCosts: original.reducedCosts(forDuals: y).map { flip * $0 },
-                    seconds: secondsSince(started), warnings: warnings),
+                    seconds: secondsSince(started), warnings: warnings, violation: Violation(of: x, on: original)),
                 iterations: 0, finalMu: 0, primalResidual: 0, dualResidual: 0, crossover: nil)
 
         case .reduced:
@@ -182,7 +203,7 @@ public struct InteriorPoint: SolverStrategy {
         case .converged:
             break
         case .iterationLimit:
-            return plain(.noSolution(stoppedBy: .iterationLimit), iterations: outcome.iterations, mu: outcome.mu, primal: outcome.primalResidual, dual: outcome.dualResidual)
+            return plain(.noSolution(stoppedBy: .iterationLimit), bound: stoppedBound(outcome), iterations: outcome.iterations, mu: outcome.mu, primal: outcome.primalResidual, dual: outcome.dualResidual)
         case .infeasibleOrUnbounded where crossover == .none:
             return plain(.infeasibleOrUnbounded, iterations: outcome.iterations, mu: outcome.mu, primal: outcome.primalResidual, dual: outcome.dualResidual)
         case .notConverging where crossover == .none:
@@ -220,6 +241,7 @@ public struct InteriorPoint: SolverStrategy {
             // simplex was stopped at a feasible vertex; that vertex stays in `crossover`.
             let (answer, note) = InteriorPoint.answer(forCrossover: finished.base)
             var base = answer
+            if case .noSolution = base.status { base.bound = stoppedBound(outcome, crossover: finished) }
             base.warnings = warnings + finished.warnings.filter { !warnings.contains($0) }
             if let note {
                 base.warnings.append(note)
@@ -230,7 +252,7 @@ public struct InteriorPoint: SolverStrategy {
                 base: base, iterations: outcome.iterations, finalMu: outcome.mu,
                 primalResidual: outcome.primalResidual, dualResidual: outcome.dualResidual, crossover: finished)
         case .stopped(let signal):
-            return plain(.noSolution(stoppedBy: signal.stopReason), iterations: outcome.iterations, mu: outcome.mu, primal: outcome.primalResidual, dual: outcome.dualResidual)
+            return plain(.noSolution(stoppedBy: signal.stopReason), bound: stoppedBound(outcome), iterations: outcome.iterations, mu: outcome.mu, primal: outcome.primalResidual, dual: outcome.dualResidual)
         case .numericalFailure(let message):
             return plain(.numericalFailure(message), iterations: outcome.iterations, mu: outcome.mu, primal: outcome.primalResidual, dual: outcome.dualResidual)
         }
@@ -251,10 +273,11 @@ public struct InteriorPoint: SolverStrategy {
         // the problem as given; when it does not, crossover-lite decides below.
         if pre.unboundedColumn != nil,
            crossover == .none || unexplainedViolation(at: pre.expandPrimal(outcome.x), of: original) == 0 {
+            let x = pre.expandPrimal(outcome.x)
             return InteriorPointAnalysis(
                 base: SolveRecord(
-                    status: .unbounded, primal: pre.expandPrimal(outcome.x), seconds: secondsSince(started),
-                    warnings: warnings),
+                    status: .unbounded, primal: x, seconds: secondsSince(started), warnings: warnings,
+                    violation: Violation(of: x, on: original)),
                 iterations: outcome.iterations, finalMu: outcome.mu, primalResidual: outcome.primalResidual,
                 dualResidual: outcome.dualResidual, crossover: nil)
         }
@@ -267,7 +290,7 @@ public struct InteriorPoint: SolverStrategy {
             status: .optimal, objectiveValue: interiorObjective, bound: interiorObjective, primal: interiorX,
             dual: interiorY.map { flip * $0 },
             reducedCosts: original.reducedCosts(forDuals: interiorY).map { flip * $0 },
-            seconds: secondsSince(started), warnings: warnings)
+            seconds: secondsSince(started), warnings: warnings, violation: Violation(of: interiorX, on: original))
 
         guard crossover == .lite else {
             return InteriorPointAnalysis(
@@ -285,18 +308,29 @@ public struct InteriorPoint: SolverStrategy {
             base = crossed.base
             base.warnings = warnings + crossed.warnings.filter { !warnings.contains($0) }
         } else if case let violation = unexplainedViolation(at: interiorX, of: original),
-                  crossed.status == .infeasible || violation > 0 {
+                  case let unproven = crossed.status == .infeasible || violation > 0
+                      ? nil : answerRejection(of: outcome, presolve: pre, original: original),
+                  crossed.status == .infeasible || violation > 0 || unproven != nil {
             // "Converged" is the worker's word for residuals that are small relative to the
             // largest right-hand side of the presolved, scaled problem. It proves nothing. An
             // "infeasible" from `Simplex.postsolved` is a proof (it comes only with a dual ray
             // that `CompiledLP.farkasCheck` certifies on the problem as given, or for a crossed
             // bound), and a point that violates the problem as given is not a solution of it.
-            // In both cases what the simplex concluded is the answer.
+            // Nor is a point shown optimal whose duals do not prove its objective there within
+            // `Tolerances.ipmResidual`: `answerRejection`, the check `crossover: .none` makes
+            // before it calls a point optimal (specification v0.2 §4.1; review of group STB-08,
+            // finding 2: before it, such a point was returned `.optimal`, its objective reported
+            // as its bound). In each case what the simplex concluded is the answer, and an answer of
+            // `.noSolution` carries the checked bound of the iterate's duals (§4.4, row STB-03.4),
+            // never the interior objective.
             let text = crossed.status == .infeasible
                 ? "crossover-lite proved the model infeasible; the interior point is not a solution of it"
-                : "crossover-lite ended with \(crossed.status), and the interior point violates the problem as given by \(violation) (tolerance \(tolerances.primalFeasibility)); it is not returned"
+                : violation > 0
+                    ? "crossover-lite ended with \(crossed.status), and the interior point violates the problem as given by \(violation) (tolerance \(tolerances.primalFeasibility)); it is not returned"
+                    : "crossover-lite ended with \(crossed.status), and the interior point is not proven optimal on the problem as given: \(unproven ?? ""); it is not returned"
             let (answer, note) = InteriorPoint.answer(forCrossover: crossed.base)
             base = answer
+            if case .noSolution = base.status { base.bound = stoppedBound(outcome, crossover: crossed) }
             base.warnings = warnings + crossed.warnings.filter { !warnings.contains($0) } + [text]
             await sink.warn(text)
             if let note {
@@ -304,6 +338,9 @@ public struct InteriorPoint: SolverStrategy {
                 await sink.warn(note)
             }
         } else {
+            // The interior point holds on the problem as given and its duals prove its objective
+            // there within the tolerance: it is the answer, with its objective as its bound
+            // (row STB-03.4).
             let text = "crossover-lite ended with \(crossed.status); returning the interior solution"
             base.warnings.append(text)
             await sink.warn(text)
@@ -312,6 +349,17 @@ public struct InteriorPoint: SolverStrategy {
         return InteriorPointAnalysis(
             base: base, iterations: outcome.iterations, finalMu: outcome.mu,
             primalResidual: outcome.primalResidual, dualResidual: outcome.dualResidual, crossover: crossed)
+    }
+
+    /// The checked bound (specification v0.2 §4.4) of row multipliers `y` of `problem`, in
+    /// the minimization form, as the model reports it: a lower bound on a minimum, an upper
+    /// bound on a maximum. By weak duality any `y` gives a valid bound or none in exact
+    /// arithmetic. This one is `CompiledLP.dualBound`, computed in doubles and with its drop
+    /// rule, and is as valid as that function is: the open findings on its rounding and on
+    /// what it drops (specification v0.2, rows STB-03.1 and STB-03.2;
+    /// `DualBoundReviewFindingTests`) hold for this bound too.
+    func checkedBound(ofDuals y: [Double], on problem: CompiledLP) -> Double? {
+        problem.dualBound(y: y, tolerance: tolerances.dualFeasibility).map { problem.reportedObjective($0.bound) }
     }
 
     /// Runs the interior-point iterations on a presolved, scaled problem.
@@ -349,6 +397,16 @@ public struct InteriorPoint: SolverStrategy {
     /// then pushed onto it (at most one pivot per held column in the basis). The run on the
     /// real bounds that ends the crossover costs a few iterations when the identification
     /// was right and is still correct when it was not.
+    ///
+    /// The engine judges its vertex on the scaled copy. An optimal vertex is measured, as
+    /// `Simplex.solve` measures its scaled run's answer, on the problem before scaling, the
+    /// presolved one (`Simplex.unscaledViolation`, specification v0.2 §4.1, §4.2): where it
+    /// does not hold, the warning of that check is given and the simplex solves the presolved
+    /// problem again without scaling from the vertex's basis, and the table of §4.2 chooses
+    /// between the two answers (`Simplex.secondRun`; `verification/lean/UnscaledResolve.lean`:
+    /// no answer comes back optimal with a violation beyond `Simplex.nearMissFactor` times the
+    /// tolerances). Review of group STB-08, finding 3 (`neos-3135526-osun`: a vertex 537 times
+    /// the relative rule off one row, returned as optimal).
     package func runCrossover(
         on scaled: CompiledLP, outcome ipm: IPMOutcome, presolve pre: Presolve, original: CompiledLP,
         context: SolveContext, sink: EventSink?, gate: inout WorkGate
@@ -369,16 +427,35 @@ public struct InteriorPoint: SolverStrategy {
         }
         let started = Deadline.now
         let strategy = crossoverSimplex
-        var engine = SimplexEngine(lp: scaled, strategy: strategy, factorization: strategy.makeFactorization(rows: scaled.m))
-        engine.metalPolicy = context.metal
-        engine.kernelProvider = context.candidateKernels
-        engine.threads = context.resolvedThreads
-        engine.budget = ConcurrencyBudget(threads: context.resolvedThreads)
-        engine.eventSink = sink
-        let outcome = try await engine.run(
+        // The engine works on the interior point's scaled copy and keeps the presolved problem
+        // as the one before scaling: an "unbounded" it concludes is checked there
+        // (specification v0.2 §4.1).
+        var engine = strategy.engine(on: scaled, given: reduced, context: context, sink: sink)
+        var outcome = try await engine.run(
             method: .primal, warmStart: .primalPoint(point), cutoff: nil, iterationLimit: nil, gate: &gate,
             face: face, faceDuals: ipm.y)
-        return Simplex.postsolved(outcome, presolve: pre, original: original, seconds: secondsSince(started), warnings: [])
+        // As in `Simplex.solveReduced`: the problem before scaling is `reduced` in both callers,
+        // and the engine's values come back in its space. The second run starts from the basis
+        // reached, under this solve's gate.
+        var warnings: [String] = []
+        if scaling != .none, outcome.status == .optimal,
+            let violation = Simplex.unscaledViolation(of: outcome, on: reduced, tolerances: strategy.tolerances) {
+            let text = Simplex.unscaledWarning(violation)
+            warnings.append(text)
+            await sink?.warn(text)
+            outcome = try await strategy.secondRun(
+                first: outcome, on: reduced, context: context, sink: sink, gate: &gate,
+                faults: SimplexFaultInjection())
+        }
+        // The vertex was accepted under the engine's relative rule, with this solve's tolerances
+        // (`crossoverSimplex`): its record gets the warning of specification v0.2 §4.3 under the
+        // conditions of `Simplex.solve`'s, and the listener hears it, as it hears the engine's
+        // own warnings (fix cycle of the closing review of group STB-04, B1 and B2).
+        let (analysis, floorWarning) = Simplex.postsolvedWithRoundingFloorWarning(
+            outcome, presolve: pre, original: original, seconds: secondsSince(started), warnings: warnings,
+            relativeRule: tolerances)
+        if let floorWarning { await sink?.warn(floorWarning) }
+        return analysis
     }
 }
 

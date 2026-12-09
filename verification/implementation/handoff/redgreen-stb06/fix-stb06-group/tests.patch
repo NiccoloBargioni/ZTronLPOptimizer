@@ -1,0 +1,396 @@
+diff -ruN base/Tests/ZTronLPSimplexTests/StartPerturbationFindingTests.swift new/Tests/ZTronLPSimplexTests/StartPerturbationFindingTests.swift
+--- base/Tests/ZTronLPSimplexTests/StartPerturbationFindingTests.swift	2026-12-09 06:23:25
++++ new/Tests/ZTronLPSimplexTests/StartPerturbationFindingTests.swift	2026-12-09 07:11:11
+@@ -24,24 +24,4 @@
+         let run = try await StartPerturbationTests.run(equal, iterationLimit: 0)
+         #expect(run.starts == 1, "the count is \(run.starts) with every cost 1")
+     }
+-
+-    /// FINDING (a cost of the perturbation at the start; `CheckedDualBoundFindingTests` has
+-    /// the same under `.always`). A dual run that is stopped on a basis the engine calls dual
+-    /// feasible has multipliers that prove a bound, and carries one under `.onStall`: beaconfd
+-    /// stopped after 5, 20 and 50 iterations reports 0, 12,613.76 and 23,566.87. Under
+-    /// `.automatic` its start is perturbed, each of the three stops is still called dual
+-    /// feasible, and none carries a bound: the multipliers held are those of the perturbed
+-    /// costs, and the checked bound of specification v0.2 §4.4 refuses them.
+-    @Test func aStopOfARunPerturbedAtItsStartCarriesABound() async throws {
+-        let lp = try NetlibFixtures.load("beaconfd")
+-        for limit in [5, 20, 50] {
+-            let onStall = try await StartPerturbationTests.run(
+-                lp, Simplex(.dual, perturbation: .onStall, presolve: false), iterationLimit: limit)
+-            #expect(onStall.outcome.dualFeasible && onStall.outcome.dualBound != nil, "limit \(limit), .onStall")
+-            let strategy = Simplex(.dual, perturbation: .automatic, presolve: false)
+-            let run = try await StartPerturbationTests.run(lp, strategy, iterationLimit: limit)
+-            #expect(run.starts == 1 && run.outcome.status == .iterationLimit && run.outcome.dualFeasible, "limit \(limit): \(run.starts)")
+-            #expect(run.outcome.dualBound != nil, "limit \(limit): a stop the engine calls dual feasible carries no bound")
+-        }
+-    }
+ }
+diff -ruN base/Tests/ZTronLPSimplexTests/StartPerturbationTests.swift new/Tests/ZTronLPSimplexTests/StartPerturbationTests.swift
+--- base/Tests/ZTronLPSimplexTests/StartPerturbationTests.swift	2026-12-09 06:25:32
++++ new/Tests/ZTronLPSimplexTests/StartPerturbationTests.swift	2026-12-09 07:11:11
+@@ -685,6 +685,10 @@
+         #expect(abs(whole.objective - reference.objective) <= 1e-9 * reference.objective, "\(whole.objective), \(reference.objective)")
+         let warnings = Self.longCleanUpWarnings(whole, after: "cost")
+         #expect(warnings.count == 1 && warnings.first?.hasSuffix(" iterations, more than the 500 past which it is reported") == true, "\(whole.warnings)")
++        // The count is the clean-up's own, not the run's (review of group STB-06, finding 1).
++        let lengths = try await Self.cleanUpLengths(lp, .dual)
++        #expect(lengths.cleanUp > 500, "\(lengths)")
++        #expect(warnings == ["the clean-up after cost perturbation took \(lengths.cleanUp) iterations, more than the 500 past which it is reported"], "\(lengths), \(warnings)")
+         let starved = try await Self.cleanUpRun(lp, .dual, budget: 20)
+         #expect(starved.status == .numericalFailure("the clean-up after cost perturbation exceeded 20 iterations"), "\(starved.status)")
+     }
+@@ -796,5 +800,353 @@
+             message = text
+         }
+         #expect(message == "the clean-up after cost perturbation exceeded 0 iterations", "\(message)")
++    }
++}
++
++// MARK: - Review of group STB-06: a stop on perturbed costs, and the second run of a node
++
++extension StartPerturbationTests {
++    /// The reduced costs of `outcome`'s basis on the true costs of `lp`, recomputed on a fresh
++    /// factorization by an engine of `strategy`, unscaled as an outcome's are, and their dual
++    /// infeasibility and tolerance in the engine's space.
++    static func trueReducedCosts(
++        of outcome: SimplexOutcome, on lp: CompiledLP, _ strategy: Simplex
++    ) throws -> (d: [Double], infeasibility: Double, tolerance: Double) {
++        var engine = strategy.makeEngine(for: lp, context: SolveContext())
++        engine.loadBasis(outcome.basis)
++        try engine.refactorize()
++        #expect(engine.head == outcome.basis.basic, "the fresh factorization replaced columns of the basis")
++        engine.computePrimals()
++        engine.computeDuals()
++        let fresh = engine.makeOutcome(.iterationLimit, dualFeasible: false, primalFeasible: false)
++        return (fresh.d, engine.dualInfeasibility(), engine.tol.dualFeasibility)
++    }
++
++    /// REVIEW FINDING 2 (review of group STB-06). A run stopped while its costs are perturbed
++    /// is concluded on the true costs: `restoreTrueData` puts them back, and the reduced costs
++    /// the outcome carries, and its flag `dualFeasible`, are those of the true costs. A basis
++    /// dual feasible for the perturbed costs need not be so for the true ones
++    /// (`perturbed_optimum_need_not_be_true_optimum`). beaconfd, without presolve, stopped
++    /// after 20 iterations under `.automatic` (perturbed at its start): the outcome's reduced
++    /// costs are those a fresh factorization of its basis gives on the true costs, and the flag
++    /// says whether their dual infeasibility is within the tolerance. The assignment LP of
++    /// order 8 with every cost 0, stopped before its first pivot after the perturbation at its
++    /// start: every reduced cost of the true costs is 0, and the outcome's are.
++    @Test func aStopOfAPerturbedRunIsConcludedOnTheTrueCosts() async throws {
++        let lp = try NetlibFixtures.load("beaconfd")
++        let strategy = Simplex(.dual, perturbation: .automatic, presolve: false)
++        let run = try await Self.run(lp, strategy, iterationLimit: 20)
++        #expect(run.starts == 1 && run.outcome.status == .iterationLimit, "\(run.starts), \(run.outcome.status)")
++        let truth = try Self.trueReducedCosts(of: run.outcome, on: lp, strategy)
++        var largest = 0.0
++        for (held, recomputed) in zip(run.outcome.d, truth.d) {
++            largest = max(largest, abs(held - recomputed) / (1 + abs(recomputed)))
++        }
++        #expect(largest <= 1e-9, "the outcome's reduced costs differ from those of the true costs by \(largest) (relative)")
++        let feasible = truth.infeasibility <= truth.tolerance
++        #expect(run.outcome.dualFeasible == feasible, "dualFeasible is \(run.outcome.dualFeasible); the true costs leave a dual infeasibility of \(truth.infeasibility)")
++
++        let equal = Self.assignment(8) { _, _ in 0 }
++        let beforeAPivot = try await Self.run(equal, iterationLimit: 0)
++        #expect(beforeAPivot.starts == 1 && beforeAPivot.outcome.status == .iterationLimit, "\(beforeAPivot.starts)")
++        #expect(beforeAPivot.outcome.d.allSatisfy { $0 == 0 } && beforeAPivot.outcome.dualFeasible, "\(beforeAPivot.outcome.d.prefix(8))")
++    }
++
++    /// The same by the engine's pieces, on one row x0 + x1 + x2 ≥ 1 at the all-logical basis,
++    /// as a dual run stopped right after its costs were perturbed leaves it. With the costs
++    /// (−5e-7, 0, 1) the true reduced cost of x0 is −5e-7, beyond the tolerance 1e-7, and the
++    /// perturbation (at least 5e-7·(1 + 5e-7) on x0) makes it positive: the stop is not dual
++    /// feasible for the true costs, and is not called so, whether the engine holds the factors
++    /// of its basis (the reduced costs are recomputed: −5e-7 again) or not (nothing can be
++    /// recomputed, and the reduced costs of the perturbed costs vouch for nothing). With the
++    /// costs (0, 0, 1) the stop is dual feasible for the true costs, and is called so, with
++    /// the true reduced costs (0, 0, 1).
++    @Test func aStopOnPerturbedCostsIsJudgedOnTheTrueCosts() throws {
++        func stopped(_ c: [Double], factored: Bool) throws -> SimplexOutcome {
++            var engine = try Self.startEngine(Self.oneRow(c: c))
++            engine.perturbCosts()
++            engine.lastMethod = .dual
++            let perturbed = engine.dualInfeasibility()
++            #expect(perturbed == 0, "the perturbed costs leave \(perturbed)")
++            if !factored { engine.hasFactor = false }
++            return engine.conclude(.iterationLimit)
++        }
++        for factored in [true, false] {
++            let infeasible = try stopped([-5e-7, 0, 1], factored: factored)
++            #expect(!infeasible.dualFeasible, "factored: \(factored), d = \(infeasible.d)")
++        }
++        let infeasible = try stopped([-5e-7, 0, 1], factored: true)
++        #expect(infeasible.d == [-5e-7, 0, 1, 0], "\(infeasible.d)")
++        let healthy = try stopped([0, 0, 1], factored: true)
++        #expect(healthy.dualFeasible && healthy.d == [0, 0, 1, 0], "\(healthy.dualFeasible), \(healthy.d)")
++    }
++
++    /// REVIEW FINDING 4 (review of group STB-06). The second run of a solve (specification
++    /// v0.2 §4.2), on the problem without scaling, starts from the basis the first run
++    /// reached. When the solve was started as a node (`WarmStart.incremental`, which the
++    /// solve's context carries), that run is a node's start too and is not perturbed at its
++    /// start. The node is the assignment LP of order 8 with every cost 0 below its root, and
++    /// `first` the root's answer, which the node's bound makes violated: from that basis an
++    /// engine started as a node takes the 2 iterations of `.onStall` (0 perturbations at the
++    /// start), and one started from `.basis` is perturbed and takes 1. `Simplex.secondRun`,
++    /// handed the node's context, gives the first answer, and under `.automatic` it is the
++    /// second run under `.onStall`, iteration for iteration.
++    @Test func theSecondRunOfANodesSolveIsNotPerturbedAtItsStart() async throws {
++        let node = try await Self.node(cost: 0)
++        let lp = node.lp.applying([node.change])
++        let first = try await Self.run(node.lp).outcome
++        #expect(first.basis == node.parent)
++        let asANode = try await Self.run(lp, warmStart: .incremental(parent: first.basis, changes: []))
++        let asABasis = try await Self.run(lp, warmStart: .basis(first.basis))
++        #expect(asANode.starts == 0 && asABasis.starts == 1, "\(asANode.starts), \(asABasis.starts)")
++        #expect(asANode.outcome.iterations != asABasis.outcome.iterations, "\(asANode.outcome.iterations)")
++
++        var context = SolveContext()
++        context.warmStart = .incremental(parent: node.parent, changes: [node.change])
++        func secondRun(_ perturbation: Simplex.Perturbation) async throws -> SimplexOutcome {
++            var gate = WorkGate(deadline: .none)
++            return try await Self.strategy(perturbation).secondRun(
++                first: first, on: lp, context: context, sink: nil, gate: &gate, faults: SimplexFaultInjection())
++        }
++        let automatic = try await secondRun(.automatic)
++        let onStall = try await secondRun(.onStall)
++        #expect(automatic.status == .optimal && automatic.objective == 0, "\(automatic.status)")
++        #expect(automatic.iterations == first.iterations + asANode.outcome.iterations, "\(automatic.iterations), \(first.iterations) + \(asANode.outcome.iterations)")
++        #expect(automatic.iterations == onStall.iterations, "\(automatic.iterations), \(onStall.iterations)")
++        #expect(automatic.basis == onStall.basis && automatic.x == onStall.x)
++    }
++}
++
++// MARK: - Review of group STB-06: the finding repaired by finding 2
++
++extension StartPerturbationTests {
++    /// Moved from `StartPerturbationFindingTests`, where it failed on purpose (the second
++    /// finding of group STB-06), its body unchanged: repaired by the review's finding 2. A dual
++    /// run that is stopped on a basis the engine calls dual feasible has multipliers that prove
++    /// a bound, and carries one under `.onStall`: beaconfd stopped after 5, 20 and 50
++    /// iterations reports 0, 12,613.76 and 23,566.87. Under `.automatic` its start is
++    /// perturbed; each of the three stops is dual feasible for the true costs too (their dual
++    /// infeasibility, recomputed on a fresh factorization, is 0), and now that the run is
++    /// concluded on the multipliers of the true costs each carries a bound: 0, 12,739.30 and
++    /// 23,566.87. Before, the multipliers held were those of the perturbed costs, and the
++    /// checked bound of specification v0.2 §4.4 refused them.
++    @Test func aStopOfARunPerturbedAtItsStartCarriesABound() async throws {
++        let lp = try NetlibFixtures.load("beaconfd")
++        for limit in [5, 20, 50] {
++            let onStall = try await StartPerturbationTests.run(
++                lp, Simplex(.dual, perturbation: .onStall, presolve: false), iterationLimit: limit)
++            #expect(onStall.outcome.dualFeasible && onStall.outcome.dualBound != nil, "limit \(limit), .onStall")
++            let strategy = Simplex(.dual, perturbation: .automatic, presolve: false)
++            let run = try await StartPerturbationTests.run(lp, strategy, iterationLimit: limit)
++            #expect(run.starts == 1 && run.outcome.status == .iterationLimit && run.outcome.dualFeasible, "limit \(limit): \(run.starts)")
++            #expect(run.outcome.dualBound != nil, "limit \(limit): a stop the engine calls dual feasible carries no bound")
++        }
++    }
++
++    /// What the stops of that finding now carry, at most the optimum (specification v0.2
++    /// §4.4): beaconfd after 5, 20 and 50 iterations, afiro after 20, kb2 after 5 and share2b
++    /// after 50, each perturbed at its start under `.automatic`, called dual feasible and
++    /// dual feasible for the true costs, carry the checked bound of the true costs'
++    /// multipliers (0, 12,739.30, 23,566.87, −468.07, −3,300 and −589.07 against the
++    /// published optima 33,592.49, −464.75, −1,749.90 and −415.73).
++    @Test func aStopOfARunPerturbedAtItsStartCarriesABoundAtMostTheOptimum() async throws {
++        let strategy = Simplex(.dual, perturbation: .automatic, presolve: false)
++        for (name, limit) in [("beaconfd", 5), ("beaconfd", 20), ("beaconfd", 50), ("afiro", 20), ("kb2", 5), ("share2b", 50)] {
++            let lp = try NetlibFixtures.load(name)
++            let optimum = try #require(ReferenceValues.netlib.first { $0.name == name }).optimalObjective
++            let run = try await Self.run(lp, strategy, iterationLimit: limit)
++            let truth = try Self.trueReducedCosts(of: run.outcome, on: lp, strategy)
++            #expect(run.starts == 1 && run.outcome.status == .iterationLimit, "\(name) at \(limit): \(run.starts), \(run.outcome.status)")
++            #expect(run.outcome.dualFeasible && truth.infeasibility <= truth.tolerance, "\(name) at \(limit): \(truth.infeasibility)")
++            let bound = try #require(run.outcome.dualBound, "\(name) at \(limit)")
++            #expect(lp.sense == .minimize && bound <= optimum + 1e-7 * (1 + abs(optimum)), "\(name) at \(limit): \(bound), optimum \(optimum)")
++        }
++    }
++}
++
++// MARK: - Review of group STB-06: the warning of a long clean-up, the stall rules, the share
++
++extension StartPerturbationTests {
++    /// REVIEW FINDING 1 (review of group STB-06). The threshold of the warning is read from
++    /// the engine's own rows, max(500, m / 10), and "more than" is strict. An engine on 6,000
++    /// rows and 10 columns (a threshold read from m + n would be 601, one read from the
++    /// constant 500) is told of clean-ups of 600 and 601 iterations: the first is not long,
++    /// the second is, once, and the warning names the count and the threshold 600.
++    @Test func theLongCleanUpThresholdReadsTheEnginesRows() async throws {
++        let (rows, columns) = (6_000, 10)
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: rows, cols: columns, (0..<columns).map { (row: $0, col: $0, value: 1.0) }),
++            c: [Double](repeating: 1, count: columns), sense: .minimize,
++            xl: [Double](repeating: 0, count: columns), xu: [Double](repeating: inf, count: columns),
++            rl: [Double](repeating: -inf, count: rows), ru: [Double](repeating: 1, count: rows))
++        var engine = Simplex(.dual, factorization: .sparseQR, presolve: false, scaling: .none)
++            .makeEngine(for: lp, context: SolveContext())
++        let (m, threshold) = (engine.m, SimplexEngine.longCleanUp(rows: rows))
++        #expect(m == rows && threshold == 600, "\(m), \(threshold)")
++        await engine.warnIfLong(cleanUpAfter: "cost", iterations: 600)
++        let atTheThreshold = engine.warnings
++        #expect(atTheThreshold.isEmpty, "\(atTheThreshold)")
++        await engine.warnIfLong(cleanUpAfter: "cost", iterations: 601)
++        let pastIt = engine.warnings
++        #expect(pastIt == ["the clean-up after cost perturbation took 601 iterations, more than the 600 past which it is reported"], "\(pastIt)")
++    }
++
++    /// REVIEW FINDING 1. The clean-up after a bound perturbation warns as the one after a cost
++    /// perturbation does. 600 blocks of `boundTies` (1,200 rows, a threshold of 500) under
++    /// `.always`, by the primal method: the clean-up takes one dual pivot per block, 600, and
++    /// the run ends optimal at −600 and says once, with the clean-up's own count, that the
++    /// clean-up after the bound perturbation was long.
++    @Test func aLongBoundCleanUpWarns() async throws {
++        let lp = Self.boundTies(600)
++        let lengths = try await Self.cleanUpLengths(lp, .primal)
++        #expect(lengths.cleanUp > SimplexEngine.longCleanUp(rows: lp.m), "\(lengths)")
++        let whole = try await Self.cleanUpRun(lp, .primal, budget: nil)
++        #expect(whole.status == .optimal && abs(whole.objective + 600) <= 1e-9, "\(whole.status), \(whole.objective)")
++        let warnings = Self.longCleanUpWarnings(whole, after: "bound")
++        #expect(warnings == ["the clean-up after bound perturbation took \(lengths.cleanUp) iterations, more than the 500 past which it is reported"], "\(lengths), \(whole.warnings)")
++        #expect(Self.longCleanUpWarnings(whole, after: "cost").isEmpty, "\(whole.warnings)")
++    }
++
++    /// REVIEW FINDING 5 (review of group STB-06). The refinement pass is no start: a run of
++    /// the primal method under `.automatic` leaves the wait for the dual method's start up,
++    /// and when its refinement pass takes the dual method, that entry is under
++    /// `suppressPerturbation`, ends the wait and is not perturbed, though 4 of its 5 nonbasic
++    /// reduced costs are zero. The run is `oneRow` with the costs (1, 0, 0, 0, 0), which ends
++    /// with a column of cost 0 basic at 1; its upper bound is then lowered to 1 − 5e-10, a
++    /// violation between the refined tolerance and the run's, and the pass, called as the run
++    /// calls it, repairs it with the dual method.
++    @Test func theRefinementPassOfAPrimalRunIsNotTheDualMethodsStart() async throws {
++        let lp = Self.oneRow(c: [1, 0, 0, 0, 0])
++        var engine = Self.strategy(.automatic, .primal).makeEngine(for: lp, context: SolveContext())
++        engine.faults.skipRefinement = true
++        var gate = WorkGate(deadline: .none)
++        let outcome = try await engine.run(method: .primal, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++        let basic = Int(engine.head[0])
++        let (pending, share, value) = (engine.dualStartPending, engine.zeroReducedCostShare(), engine.x[basic])
++        #expect(outcome.status == .optimal && outcome.objective == 0 && basic >= 1 && basic < 5 && value == 1, "\(outcome.status), \(basic), \(value)")
++        #expect(pending && share == 0.8, "\(pending), \(share)")
++        let lowered = 1 - 5e-10
++        engine.upper[basic] = lowered
++        engine.trueUpper[basic] = lowered
++        let before = engine.iterations
++        try await engine.refine(gate: &gate)
++        let (starts, perturbed, after, stillPending, moved) = (engine.startPerturbations, engine.costsPerturbed, engine.iterations, engine.dualStartPending, engine.x[basic])
++        #expect(after > before && !stillPending && moved <= lowered, "\(before), \(after), \(stillPending), \(moved)")
++        #expect(starts == 0 && !perturbed, "\(starts)")
++    }
++
++    /// `lp` with `count` empty rows of bounds [0, 1] after its own: their logicals are basic at
++    /// 0, on a bound, whatever the method does.
++    static func withEmptyRows(_ lp: CompiledLP, _ count: Int) -> CompiledLP {
++        var entries: [(row: Int, col: Int, value: Double)] = []
++        for j in 0..<lp.n {
++            for p in lp.a.colStart[j]..<lp.a.colStart[j + 1] { entries.append((Int(lp.a.rowIndex[p]), j, lp.a.values[p])) }
++        }
++        return CompiledLP(
++            a: SparseCSC.fromTriplets(rows: lp.m + count, cols: lp.n, entries), c: lp.c, sense: lp.sense, xl: lp.xl,
++            xu: lp.xu, rl: lp.rl + [Double](repeating: 0, count: count), ru: lp.ru + [Double](repeating: 1, count: count))
++    }
++
++    /// REVIEW FINDING 5 (review of group STB-06). The first stall rule of the dual loop (no
++    /// growth of the objective for 1,000 iterations, more than 30% of the basic variables on a
++    /// bound) answers under `.automatic` as under `.onStall`. Its test of growth never records
++    /// any: the best value starts at −∞, and −∞ + ∞ is NaN, above which nothing is. So it
++    /// fires 1,000 iterations into a run of the dual loop whose basic variables are more than
++    /// 30% on a bound, whether the objective grows or not. The assignment LP of order 46 with
++    /// every cost 1 takes 1,081 dual iterations, its objective growing (the second rule, which
++    /// sees growth, does not fire); with 92 empty rows, whose logicals keep half the basic
++    /// variables on a bound, the first rule perturbs the costs at iteration 1,000 under
++    /// `.onStall` and `.automatic`, which then take 1,008 iterations, and not under `.off`,
++    /// which takes the 1,081. All three end on the optimum 46.
++    @Test func theFirstDualStallRuleAnswersUnderAutomatic() async throws {
++        let lp = Self.withEmptyRows(Self.assignment(46) { _, _ in 1 }, 92)
++        let off = try await Self.run(lp, Self.strategy(.off))
++        let onStall = try await Self.run(lp, Self.strategy(.onStall))
++        let automatic = try await Self.run(lp, Self.strategy(.automatic))
++        for (name, run) in [("off", off), ("onStall", onStall), ("automatic", automatic)] {
++            #expect(run.outcome.status == .optimal && run.outcome.objective == 46 && run.starts == 0, "\(name): \(run.outcome.status), \(run.outcome.objective)")
++        }
++        #expect(off.outcome.iterations != onStall.outcome.iterations, "the rule did not fire: \(off.outcome.iterations)")
++        #expect(automatic.outcome.iterations == onStall.outcome.iterations && automatic.outcome.basis == onStall.outcome.basis, "\(automatic.outcome.iterations), \(onStall.outcome.iterations)")
++    }
++
++    /// REVIEW FINDING 5. The stall rule of the primal loop answers under `.automatic` as under
++    /// `.onStall`. Its test of progress never records any either (the best value starts at
++    /// +∞, and ∞ − ∞ is NaN): it fires 1,000 iterations into a phase whose basic variables are
++    /// more than 30% on a bound. 1,100 columns x_j in [0, 1] of cost −1 in one row
++    /// Σ x_j ≤ 2,200, which never binds, and one empty row [0, 1], whose logical keeps half the
++    /// basic variables on a bound: the primal method flips each column to its upper bound,
++    /// 1,100 iterations whose objective falls at every one, and at the check of iteration
++    /// 1,000 the rule perturbs the bounds under `.onStall` and `.automatic` and not under
++    /// `.off`. The perturbation decides nothing here and is seen in the engine's random stream,
++    /// which only a perturbation draws from: `.automatic` draws what `.onStall` draws, `.off`
++    /// nothing. All three end on the optimum −1,100 after 1,100 iterations.
++    @Test func thePrimalStallRuleAnswersUnderAutomatic() async throws {
++        let columns = 1_100
++        let lp = Self.withEmptyRows(
++            denseLP(
++                c: [Double](repeating: -1, count: columns), rows: [[Double](repeating: 1, count: columns)], rl: [-inf],
++                ru: [Double(2 * columns)], xu: [Double](repeating: 1, count: columns)), 1)
++        let drawn = Self.strategy(.off, .primal).makeEngine(for: lp, context: SolveContext()).rng
++        var streams: [Simplex.Perturbation: UInt64] = [:]
++        for perturbation in [Simplex.Perturbation.off, .onStall, .automatic] {
++            var engine = Self.strategy(perturbation, .primal).makeEngine(for: lp, context: SolveContext())
++            var gate = WorkGate(deadline: .none)
++            let outcome = try await engine.run(method: .primal, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++            let (rng, iterations) = (engine.rng, outcome.iterations)
++            #expect(outcome.status == .optimal && outcome.objective == -Double(columns) && iterations == columns, "\(perturbation): \(outcome.status), \(outcome.objective), \(iterations)")
++            streams[perturbation] = rng
++        }
++        #expect(streams[.off] == drawn && streams[.onStall] != drawn, "\(streams)")
++        #expect(streams[.automatic] == streams[.onStall], "\(streams)")
++    }
++
++    /// For the owner (review of group STB-06, "the share's population"): the share of
++    /// §4.6 counts every nonbasic column, fixed ones included, though `perturbCosts` moves only
++    /// those at a bound and a fixed column never enters. Four fixed columns of cost 0 among ten
++    /// (x0 to x3, fixed at 0, in the row x0 + … + x9 ≥ 1), with six movable columns of the
++    /// distinct costs 1 to 6: the share is 0.4 (`share_boundary_examples`), the start is
++    /// perturbed, and no movable column has a zero reduced cost (0 of 6). The perturbation
++    /// decides nothing: the run is that of `.onStall`, iteration for iteration, to the optimum 1.
++    @Test func demonstration_fixedColumnsOfCostZeroMakeTheStartPerturbedForNothing() async throws {
++        let lp = denseLP(
++            c: [0, 0, 0, 0, 1, 2, 3, 4, 5, 6], rows: [[Double](repeating: 1, count: 10)], rl: [1], ru: [inf],
++            xl: [Double](repeating: 0, count: 10), xu: [0, 0, 0, 0, inf, inf, inf, inf, inf, inf])
++        let engine = try Self.startEngine(lp)
++        let measured = Self.shares(engine)
++        #expect(measured.share == 0.4 && measured.movable == 0 && measured.counted == 10 && measured.movableCount == 6, "\(measured)")
++        let automatic = try await Self.run(lp)
++        let onStall = try await Self.run(lp, Self.strategy(.onStall))
++        #expect(automatic.starts == 1 && automatic.outcome.status == .optimal && automatic.outcome.objective == 1, "\(automatic.starts), \(automatic.outcome.status)")
++        #expect(automatic.outcome.iterations == onStall.outcome.iterations && automatic.outcome.basis == onStall.outcome.basis, "\(automatic.outcome.iterations), \(onStall.outcome.iterations)")
++    }
++
++    /// For the owner, the other way: seven fixed columns with the nonzero costs 1 to 7 (x0 to
++    /// x6, fixed at 0) and three movable columns of cost 0, in the row x0 + … + x9 ≥ 1. The
++    /// share is 3 of 10, 0.3, not above 0.30 (`share_boundary_examples`): the start is not
++    /// perturbed, though every column that can enter has a zero reduced cost (3 of 3). The run
++    /// ends on the optimum 0.
++    @Test func demonstration_movableColumnsOfCostZeroAmongFixedOnesLeaveTheStartUnperturbed() async throws {
++        let lp = denseLP(
++            c: [1, 2, 3, 4, 5, 6, 7, 0, 0, 0], rows: [[Double](repeating: 1, count: 10)], rl: [1], ru: [inf],
++            xl: [Double](repeating: 0, count: 10), xu: [0, 0, 0, 0, 0, 0, 0, inf, inf, inf])
++        let engine = try Self.startEngine(lp)
++        let measured = Self.shares(engine)
++        #expect(measured.share == 0.3 && measured.movable == 1 && measured.counted == 10 && measured.movableCount == 3, "\(measured)")
++        let run = try await Self.run(lp)
++        #expect(run.starts == 0 && run.outcome.status == .optimal && run.outcome.objective == 0, "\(run.starts), \(run.outcome.status)")
++    }
++
++    /// The share of §4.6 as the engine measures it, and the share among the nonbasic columns
++    /// and logicals at a bound (those `perturbCosts` moves), with the counts of both.
++    static func shares(_ engine: borrowing SimplexEngine) -> (share: Double, counted: Int, movable: Double, movableCount: Int) {
++        var (movable, zero) = (0, 0)
++        let tolerance = engine.tol.dualFeasibility
++        for j in 0..<engine.total where engine.pos[j] < 0 && (engine.status[j] == .atLower || engine.status[j] == .atUpper) {
++            movable += 1
++            if abs(engine.d[j]) <= tolerance { zero += 1 }
++        }
++        let counted = engine.pos.filter { $0 < 0 }.count
++        return (engine.zeroReducedCostShare(), counted, SimplexEngine.share(of: zero, among: movable), movable)
+     }
+ }

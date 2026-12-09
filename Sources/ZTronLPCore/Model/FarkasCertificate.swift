@@ -26,7 +26,9 @@ public struct FarkasCheck: Sendable, Hashable {
 
 /// A sum that keeps the rounding error of every addition and every product (Ogita, Rump and
 /// Oishi's Sum2 and Dot2): `high + low` is as accurate as a sum in twice the working precision.
-private struct CompensatedSum {
+/// `high` alone is the plain loop's sum, in the same order. Shared inside ZTronLPCore: the row
+/// activities of the record's measure are summed in it too (`CompiledLP.compensatedRowActivity`).
+struct CompensatedSum {
     var high = 0.0
     var low = 0.0
 

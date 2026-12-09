@@ -1,0 +1,16 @@
+# Finding 3, red on the tests-only state (debug), crossover level: swift test --filter ZTronLPInteriorPointTests.StoppedCrossoverAnswerTests
+uptime before:  7:38  up 3 days, 19 hrs, 3 users, load averages: 4.56 47.49 66.35
+uptime after:  7:39  up 3 days, 19 hrs, 3 users, load averages: 5.60 46.29 65.70
+◇ Suite StoppedCrossoverAnswerTests started.
+◇ Test aCrossoverVertexThatHoldsIsReturnedWithoutASecondRun() started.
+◇ Test aCrossoverVertexHoldsOnTheProblemBeforeScaling() started.
+✔ Test aCrossoverVertexThatHoldsIsReturnedWithoutASecondRun() passed after 0.001 seconds.
+✘ Test aCrossoverVertexHoldsOnTheProblemBeforeScaling() recorded an issue at StoppedCrossoverAnswerTests.swift:166:13: Expectation failed: excess <= tolerance * max(1, terms[i])
+aCrossoverVertexHoldsOnTheProblemBeforeScaling: optimal at [-5e-05, 0.0], 0 iterations, warnings []
+✘ Test aCrossoverVertexHoldsOnTheProblemBeforeScaling() failed after 0.001 seconds with 1 issue.
+✘ Suite StoppedCrossoverAnswerTests failed after 5.917 seconds with 4 issues.
+✘ Test run with 4 tests in 1 suite failed after 5.917 seconds with 4 issues.
+✘ Test aCrossoverVertexHoldsOnTheProblemBeforeScaling() recorded an issue at StoppedCrossoverAnswerTests.swift:166:13: Expectation failed: excess <= tolerance * max(1, terms[i])
+↳ row R: excess 5e-05, terms 5e-05, x [-5e-05, 0.0]
+↳ excess <= tolerance * max(1, terms[i]) → false
+↳   excess → 5e-05

@@ -1,0 +1,429 @@
+diff -ruN base/Tests/ZTronLPSimplexTests/BoundShiftFindingTests.swift new/Tests/ZTronLPSimplexTests/BoundShiftFindingTests.swift
+--- base/Tests/ZTronLPSimplexTests/BoundShiftFindingTests.swift	2026-12-09 06:50:15
++++ new/Tests/ZTronLPSimplexTests/BoundShiftFindingTests.swift	1970-01-01 01:00:00
+@@ -1,38 +0,0 @@
+-import Testing
+-import ZTronLPCore
+-import ZTronLPNumerics
+-import ZTronLPTestSupport
+-@testable import ZTronLPSimplex
+-
+-// Findings of group STB-07 (bound shifting in the primal method, specification v0.2 §4.7)
+-// that lie outside its rows. Each test asserts what should hold and fails as the code stands.
+-
+-@Suite struct BoundShiftFindingTests {
+-    /// An "optimal" must hold on the problem. Under a drift of 1e-3 at every iteration of
+-    /// phase 2 (`faults.phaseTwoDrift`), a primal run with an iteration budget — the kind
+-    /// branch and bound gives a node LP, which has no refinement pass — ends "optimal" and
+-    /// "primal feasible" on a point that violates a row by 3.3e-3, with an objective 1.6e-3
+-    /// from the optimum (the fifth member of the family of `BoundShiftTests`, after 14
+-    /// returns to phase 1; 21 of the 40 runs of the family, as given and scaled, do the
+-    /// like, by 2.6e-3 to 4.0e-3). The whole solve of the same problem is right: its
+-    /// refinement pass recomputes the vertex. What ends the run is the primal loop's trust
+-    /// in "nothing prices out" on updated factors once its 8 verifications on a fresh
+-    /// factorization are spent: the values it returns are the ones the updates left, pushes
+-    /// included, and the residual check that would refuse them (it fails on them) is not
+-    /// due, a few iterations after the last one.
+-    ///
+-    /// The loop did this before bound shifting (this run never reaches 25 returns). The
+-    /// count that ends a run, 25 before STB-07.3 and 100 since, decides how many runs get
+-    /// that far: the run of the first member returns 30 times, and was a failure at 25.
+-    @Test func anOptimalReachedUnderLargeDriftHoldsOnTheProblem() async throws {
+-        let instance = BoundShiftTests.family()[4]
+-        let run = try await BoundShiftTests.primalRun(
+-            on: instance.lp, drift: (every: 1, amount: 1e-3), iterationLimit: 50_000, read: BoundShiftTests.counts)
+-        let violation = Simplex.unscaledViolation(of: run.outcome, on: instance.lp, tolerances: .default)
+-        let distance = abs(run.outcome.objective - instance.objective)
+-        #expect(
+-            run.outcome.status != .optimal || violation == nil,
+-            "optimal after \(run.returns) returns to phase 1, with \(String(describing: violation))")
+-        #expect(run.outcome.status != .optimal || distance <= 1e-6, "optimal at \(distance) from the optimum")
+-    }
+-}
+diff -ruN base/Tests/ZTronLPSimplexTests/BoundShiftTests.swift new/Tests/ZTronLPSimplexTests/BoundShiftTests.swift
+--- base/Tests/ZTronLPSimplexTests/BoundShiftTests.swift	2026-12-09 06:50:15
++++ new/Tests/ZTronLPSimplexTests/BoundShiftTests.swift	2026-12-09 07:48:38
+@@ -186,13 +186,14 @@
+ 
+     /// Several excesses at once are judged one by one: the one within its limit is absorbed
+     /// whatever the others are, and `unabsorbed` is the largest of those that are not (here
+-    /// 1e-3 below a lower bound and 2e-3 above an upper one). An infinite value is an
+-    /// excess without limit.
++    /// 2e-3 below a lower bound at the first basis position and 1e-3 above an upper one at
++    /// the third: the largest is not the last one found). An infinite value is an excess
++    /// without limit.
+     @Test func eachExcessIsJudgedOnItsOwnAndTheLargestLeftIsReturned() throws {
+         var values = Self.inside
+-        values[Self.lowerOnly] = 1 - 1e-3
++        values[Self.lowerOnly] = 1 - 2e-3
+         values[Self.upperOnly] = 1 + 5e-6
+-        values[Self.boxed] = 8 + 2e-3
++        values[Self.boxed] = 8 + 1e-3
+         var engine = try Self.engine(values: values)
+         let result = engine.shiftBoundsToValues()
+         #expect(result.shifted == 1 && abs(result.unabsorbed - 2e-3) <= 1e-12, "\(result)")
+@@ -241,10 +242,12 @@
+     /// the working interval holds the true value (`fixed_variable_shift_true_form`). What
+     /// reads `lower == upper` on the working bounds in the primal loop is `exchange`: a fixed
+     /// variable that leaves the basis is labelled fixed, and a shifted one gets the status of
+-    /// the bound it leaves at. With the true bounds back it sits on its one value again; its
+-    /// status in the engine stays that of a bound, which names an existing true bound
+-    /// (`status_names_a_true_bound`), and the basis a run reports calls it fixed
+-    /// (`cleanedStatuses`).
++    /// the bound it leaves at. With the true bounds back it sits on its one value again, and
++    /// its status in the engine is fixed again (`removeBoundPerturbation` gives every nonbasic
++    /// column the status its true bounds call for, as `restoreTrueData` does: review of
++    /// STB-07, finding 3), as in the basis a run reports (`cleanedStatuses`). A status of a
++    /// bound would make the dual clean-up's ratio test take the fixed column as a candidate,
++    /// and the sign checks ask a sign of its reduced cost.
+     @Test func aShiftedFixedVariableIsNotFixedUntilTheTrueBoundsAreBack() throws {
+         let logical = 5 + Self.fixed
+         for shiftIt in [false, true] {
+@@ -269,8 +272,10 @@
+             engine.removeBoundPerturbation()
+             let restored = (engine.lower[Self.fixed], engine.upper[Self.fixed], engine.x[Self.fixed])
+             let reported = engine.cleanedStatuses()[Self.fixed]
++            let kept = engine.status[Self.fixed]
+             #expect(restored.0 == 5 && restored.1 == 5 && restored.2 == 5, "\(restored)")
+             #expect(reported == .fixed, "shifted \(shiftIt): reported as \(reported)")
++            #expect(kept == .fixed, "shifted \(shiftIt): the engine keeps it as \(kept)")
+         }
+     }
+ }
+@@ -482,7 +487,8 @@
+     /// `(every: 5, amount: 1e-3)` every push is a return, and the run still ends at its
+     /// optimum. And the count that ends a run is `phaseReturnLimit`, not 25: pushed by 1e-3
+     /// at every iteration, the run of the first member returns to phase 1 more than 25
+-    /// times (30, measured) and ends optimal at its optimum.
++    /// times (42, measured; 30 while the loop ended on updated values without a residual
++    /// check, review of STB-07, finding 2) and ends optimal at its optimum.
+     @Test func aLargeExcessGoesBackToPhaseOneMoreThanTwentyFiveTimesIfItMust() async throws {
+         let family = Self.family()
+         for instance in family.prefix(2) {
+@@ -810,15 +816,22 @@
+     }
+ 
+     /// The same hook on the family, as given and scaled: a whole run ends optimal at the
+-    /// known optimum with an answer that holds, or says "infeasible" with a dual ray that
+-    /// passes the Farkas check on the problem as given. The second is not a wrong claim: the
++    /// known optimum with an answer that holds, says "infeasible" with a dual ray that passes
++    /// the Farkas check on the problem as given, or ends as the failure of
++    /// `largeDriftStillFails` after exactly 100 returns. The second is not a wrong claim: the
+     /// row bounds of a generated instance are the activities of its point, rounded, and a
+     /// row that every column pushes against its bound can be out of reach by one rounding.
+     /// The run without the hook calls such an instance optimal within the tolerances; a run
+     /// that phase 1 visits again can find the certificate (3 of the 40 runs, measured, with
+-    /// values of 4e-19 and 7e-17).
++    /// values of 4e-19 and 7e-17). The third is the drift winning (15 of the 40 runs,
++    /// measured): each of those ended "optimal" before the repair of review finding 2 only
++    /// because its primal loop trusted values the pushes had left wrong (updated factors, a
++    /// residual the check refuses), and the refinement pass of a whole run put the vertex
++    /// right after it; a node LP, which has no such pass, kept the wrong values
++    /// (`anOptimalReachedUnderLargeDriftHoldsOnTheProblem`).
+     @Test func largeDriftOnTheFamilyEndsAtTheOptimumOrProvesWhatItSays() async throws {
+         var infeasible = 0
++        var failures = 0
+         for instance in Self.family() {
+             for scaling in [ScalingMode.none, .geometricEquilibration] {
+                 let run = try await Self.primalRun(
+@@ -834,12 +847,16 @@
+                     let check = run.outcome.dualRay.map { instance.lp.farkasCheck($0) }
+                     #expect(check?.certifies == true, "\(label): \(String(describing: check))")
+                     #expect((check?.value ?? 1) < 1e-12, "\(label): infeasible by more than a rounding: \(String(describing: check))")
++                case .numericalFailure(let message):
++                    failures += 1
++                    #expect(message == Self.notMaintained && run.returns == 100, "\(label): \(message), \(run.returns) returns")
+                 default:
+                     Issue.record("\(label): \(run.outcome.status)")
+                 }
+             }
+         }
+         #expect(infeasible >= 1 && infeasible <= 4, "\(infeasible) of 40 runs ended infeasible")
++        #expect(failures == 15, "\(failures) of 40 runs failed")
+     }
+ 
+     /// A real drift, no hook: instance 5069 of the hard family of `RefinementBasisSwapTests`
+@@ -887,5 +904,256 @@
+         #expect(
+             failed.status == .numericalFailure("the clean-up after bound perturbation exceeded 500 iterations"),
+             "\(failed.status)")
++    }
++}
++
++// The fix cycle of the review of group STB-07 (`handoff/review-stb07-group/report.md`).
++
++extension BoundShiftTests {
++    /// The review's model of finding 1: minimize −w with x + y = 1, x ≥ 1 + 2.5e-6, y ≥ 0,
++    /// w ≥ 0, w alone in a free row. It is infeasible, by 2.5e-6 (25 tolerances); with the
++    /// lower bound of y at −5e-6, where one shift puts it (`shiftLowerBoundOfY`), it is
++    /// feasible and unbounded along w (`verification/lean/BoundShiftUnbounded.lean`,
++    /// `review_model_relaxation_unbounded`, `review_model_true_problem_infeasible`).
++    static func unboundedOnlyUnderTheShift() -> CompiledLP {
++        denseLP(c: [0, 0, -1], rows: [[1, 1, 0], [0, 0, 1]], rl: [1, -inf], ru: [1, inf], xl: [1 + 2.5e-6, 0, 0])
++    }
++
++    /// Review of STB-07, finding 1. An "unbounded" concluded while bounds are shifted is a
++    /// claim about the shifted problem, a relaxation. Its ray is a ray of the true problem as
++    /// well (`shift_keeps_rays`), but it proves that problem unbounded only if that problem
++    /// has a feasible point (`shifted_ray_proves_unbounded_iff_feasible`), and this one has
++    /// none. The state is planted as `shiftLowerBoundOfY` plants it; a run's start (`prepare`)
++    /// puts the true bounds back, so the test goes through `drive` and then `conclude`, as
++    /// `run` does. The primal method ends phase 1 with y basic at −2.5e-6, inside its working
++    /// bound, and phase 2 finds w unbounded. The run must not say "unbounded" of a point
++    /// outside the true bounds: with the shift taken off, the point is outside; the primal
++    /// method decides again on the true bounds, with no shift allowed, and proves the problem
++    /// infeasible, with a dual ray that passes the engine's check (`certifyInfeasibility`) and
++    /// the Farkas check on the problem as given. Without the shift the run ends so by itself.
++    @Test func anUnboundedEndUnderAShiftHoldsOnTheTrueBounds() async throws {
++        let lp = Self.unboundedOnlyUnderTheShift()
++        for shifted in [false, true] {
++            var engine = Self.hookedEngine(on: lp, drift: nil)
++            if shifted { Self.shiftLowerBoundOfY(in: &engine) }
++            var gate = WorkGate(deadline: .none)
++            let status = try await engine.drive(method: .primal, cutoff: nil, cap: 1_000, gate: &gate)
++            let certified = status == .infeasible && engine.certifyInfeasibility()
++            let outcome = engine.conclude(status)
++            let violation = lp.maxViolation(at: outcome.x)
++            #expect(
++                outcome.status != .unbounded || violation.bounds <= 1e-7,
++                "shifted \(shifted): \(outcome.status) on a point outside the true bounds by \(violation.bounds)")
++            #expect(outcome.status == .infeasible && certified, "shifted \(shifted): \(outcome.status), certified \(certified)")
++            let check = outcome.dualRay.map { lp.farkasCheck($0) }
++            #expect(check?.certifies == true, "shifted \(shifted): \(String(describing: check))")
++        }
++    }
++
++    /// The repair of finding 1 where the true problem is unbounded: minimize −x − w/2 with
++    /// x + y = 1, x + z = 1 + 2.5e-6, all four nonnegative, w alone in a free row. Under the
++    /// shift of y's lower bound the primal loop ends unbounded with y basic at −2.5e-6, between
++    /// its working bound and its true one. Taken off, the shift leaves that point outside; the
++    /// primal method decides again on the true bounds, which takes iterations, and ends
++    /// unbounded from a point inside them, with a ray that passes the check on the problem as
++    /// given (`shifted_ray_with_a_true_point`).
++    @Test func anUnboundedEndUnderAShiftOnAPointOutsideIsDecidedAgainOnTheTrueBounds() async throws {
++        let lp = denseLP(
++            c: [-1, 0, 0, -0.5], rows: [[1, 1, 0, 0], [1, 0, 1, 0], [0, 0, 0, 1]],
++            rl: [1, 1 + 2.5e-6, -inf], ru: [1, 1 + 2.5e-6, inf])
++        var loop = Self.hookedEngine(on: lp, drift: nil)
++        Self.shiftLowerBoundOfY(in: &loop)
++        var gate = WorkGate(deadline: .none)
++        let alone = try await loop.runPrimal(iterationLimit: 1_000, gate: &gate)
++        let loopEnd = (iterations: loop.iterations, y: loop.x[1], basic: loop.pos[1] >= 0)
++        #expect(alone == .unbounded && loopEnd.basic && loopEnd.y < -1e-7, "the loop alone: \(alone), \(loopEnd)")
++
++        var engine = Self.hookedEngine(on: lp, drift: nil)
++        Self.shiftLowerBoundOfY(in: &engine)
++        let status = try await engine.drive(method: .primal, cutoff: nil, cap: 1_000, gate: &gate)
++        let outcome = engine.conclude(status)
++        let point = lp.maxViolation(at: outcome.x)
++        var refused: Double? = .infinity
++        if let ray = outcome.primalRay { refused = lp.rayCheck(ray) }
++        #expect(outcome.status == .unbounded, "\(outcome.status)")
++        #expect(point.bounds <= 1e-7 && point.rows <= 1e-7, "the point is outside the true problem: \(point)")
++        #expect(refused == nil, "the ray fails the check by \(String(describing: refused))")
++        #expect(outcome.iterations > loopEnd.iterations, "\(outcome.iterations) iterations, the loop's \(loopEnd.iterations)")
++    }
++
++    /// What the repair of finding 1 leaves as it was: an "unbounded" concluded under a shift
++    /// whose point is inside the true bounds once the shift is off stands as the primal loop
++    /// made it, with the same ray and no further iteration. Minimize −w with x + y = 1,
++    /// x ≥ 1 − 2.5e-6, y ≥ 0, w ≥ 0, w alone in a free row, under the shift of y's lower bound.
++    @Test func anUnboundedEndUnderAShiftThatLeavesAFeasiblePointStandsAsItIs() async throws {
++        let lp = denseLP(c: [0, 0, -1], rows: [[1, 1, 0], [0, 0, 1]], rl: [1, -inf], ru: [1, inf], xl: [1 - 2.5e-6, 0, 0])
++        var loop = Self.hookedEngine(on: lp, drift: nil)
++        Self.shiftLowerBoundOfY(in: &loop)
++        var gate = WorkGate(deadline: .none)
++        let alone = try await loop.runPrimal(iterationLimit: 1_000, gate: &gate)
++        let loopEnd = (iterations: loop.iterations, ray: loop.lastPrimalRay, perturbed: loop.boundsPerturbed)
++        #expect(alone == .unbounded && loopEnd.perturbed, "the loop alone: \(alone)")
++
++        var engine = Self.hookedEngine(on: lp, drift: nil)
++        Self.shiftLowerBoundOfY(in: &engine)
++        let status = try await engine.drive(method: .primal, cutoff: nil, cap: 1_000, gate: &gate)
++        let outcome = engine.conclude(status)
++        let point = lp.maxViolation(at: outcome.x)
++        #expect(outcome.status == .unbounded && outcome.iterations == loopEnd.iterations, "\(outcome.status), \(outcome.iterations) iterations")
++        #expect(outcome.primalRay != nil && outcome.primalRay == loopEnd.ray, "\(String(describing: outcome.primalRay))")
++        #expect(point.bounds <= 1e-9 && point.rows <= 1e-9, "\(point)")
++    }
++
++    /// What a whole run (`Simplex.solve`) answers on the review's model of finding 1: nothing
++    /// pushes a value out of its bounds there, so no bound is shifted, and the answer is
++    /// `.infeasible` with a dual ray that passes the Farkas check on the problem as given, both
++    /// methods, presolve on and off, before the repair and after it. The shifted state of
++    /// finding 1 is reached only by planting it (`anUnboundedEndUnderAShiftHoldsOnTheTrueBounds`).
++    @Test(arguments: bothMethods)
++    func aWholeRunOnTheModelOfFindingOneAnswersInfeasible(_ method: Simplex.Method) async throws {
++        let lp = Self.unboundedOnlyUnderTheShift()
++        for presolve in [true, false] {
++            let analysis = try await Simplex(method, presolve: presolve).solve(lp)
++            let proved = analysis.dualRay.map { lp.farkasCheck($0).certifies } ?? false
++            #expect(analysis.status == .infeasible && proved, "\(method), presolve \(presolve): \(analysis.status), proved \(proved)")
++        }
++    }
++
++    /// An "optimal" must hold on the problem (review of STB-07, finding 2; until the repair a
++    /// test of `BoundShiftFindingTests`, moved here with its body unchanged). Under a drift of
++    /// 1e-3 at every iteration of phase 2 (`faults.phaseTwoDrift`), a primal run with an
++    /// iteration budget — the kind branch and bound gives a node LP, which has no refinement
++    /// pass — ended "optimal" and "primal feasible" on a point that violated a row by 3.3e-3,
++    /// 1.6e-3 from the optimum (the fifth member of the family, after 14 returns to phase 1):
++    /// once its 8 verifications on a fresh factorization were spent, the primal loop trusted
++    /// "nothing prices out" on updated factors, whose values the pushes had left wrong, and the
++    /// residual check that refuses them was not due. The loop now ends on updated factors only
++    /// when that check passes on them (`residualIsAcceptable`); otherwise it refactors, and the
++    /// recomputed values decide.
++    @Test func anOptimalReachedUnderLargeDriftHoldsOnTheProblem() async throws {
++        let instance = BoundShiftTests.family()[4]
++        let run = try await BoundShiftTests.primalRun(
++            on: instance.lp, drift: (every: 1, amount: 1e-3), iterationLimit: 50_000, read: BoundShiftTests.counts)
++        let violation = Simplex.unscaledViolation(of: run.outcome, on: instance.lp, tolerances: .default)
++        let distance = abs(run.outcome.objective - instance.objective)
++        #expect(
++            run.outcome.status != .optimal || violation == nil,
++            "optimal after \(run.returns) returns to phase 1, with \(String(describing: violation))")
++        #expect(run.outcome.status != .optimal || distance <= 1e-6, "optimal at \(distance) from the optimum")
++    }
++
++    /// Review of STB-07, finding 3, the upper side: a fixed variable shifted upward that
++    /// leaves the basis at its working upper bound is `.atUpper` until the true bounds are
++    /// back, and fixed again after (`removeBoundPerturbation`); the hash of the basis, which
++    /// counts the columns at an upper bound, agrees with the statuses again (`rebuildHash`).
++    @Test func aFixedVariableShiftedUpwardIsFixedAgainWithTheHashOfItsBasis() throws {
++        let logical = 5 + Self.fixed
++        var values = Self.inside
++        values[Self.fixed] = 5 + 5e-6
++        var engine = try Self.engine(values: values)
++        let result = engine.shiftBoundsToValues()
++        #expect(result.shifted == 1 && engine.upper[Self.fixed] == values[Self.fixed], "\(result)")
++        engine.ftranColumn(logical)
++        let position = Int(engine.pos[Self.fixed])
++        engine.x[Self.fixed] = engine.upper[Self.fixed]
++        let updated = engine.exchange(q: logical, r: position, leavingStatus: .atUpper)
++        let leftAs = engine.status[Self.fixed]
++        #expect(updated && leftAs == .atUpper, "left as \(leftAs)")
++        engine.removeBoundPerturbation()
++        let kept = (status: engine.status[Self.fixed], value: engine.x[Self.fixed], hash: engine.basisHash)
++        engine.rebuildHash()
++        #expect(kept.status == .fixed && kept.value == 5, "\(kept)")
++        #expect(kept.hash == engine.basisHash, "the hash of the basis does not match its statuses")
++    }
++
++    /// `removeBoundPerturbation` also takes off the older bound perturbation (`perturbBounds`),
++    /// and for it the statuses it now sets change nothing: that perturbation moves no fixed
++    /// bound and no infinite one, and the status a column has is kept wherever its true bound
++    /// exists (`nonbasicStatus(_:preferred:)`). The boxed column that leaves the basis at its
++    /// perturbed upper bound is at its true upper bound after the removal, still `.atUpper`,
++    /// every other status as it was, and the hash agrees.
++    @Test func removingTheOlderBoundPerturbationKeepsEveryStatus() throws {
++        let logical = 5 + Self.boxed
++        var engine = try Self.engine(values: Self.inside)
++        engine.perturbBounds()
++        #expect(engine.upper[Self.boxed] > 8 && engine.lower[Self.fixed] == 5 && engine.upper[Self.fixed] == 5)
++        engine.ftranColumn(logical)
++        let position = Int(engine.pos[Self.boxed])
++        engine.x[Self.boxed] = engine.upper[Self.boxed]
++        let updated = engine.exchange(q: logical, r: position, leavingStatus: .atUpper)
++        let before = engine.status
++        engine.removeBoundPerturbation()
++        let after = (status: engine.status, value: engine.x[Self.boxed], hash: engine.basisHash)
++        engine.rebuildHash()
++        #expect(updated && before[Self.boxed] == .atUpper && after.status == before, "\(before) → \(after.status)")
++        #expect(after.value == 8 && after.hash == engine.basisHash, "\(after.value)")
++    }
++
++    /// Review of STB-07, finding 4: `phaseReturnLimit` counts returns to phase 1, not pushes.
++    /// Under `(every: 1, amount: 5e-6)` the primal run of a 35 × 35 assignment problem (seed
++    /// 1) is pushed more often than the limit allows returns (172 pushes, 2 returns,
++    /// measured), and its pushes are absorbed: it ends optimal at the optimum of the run
++    /// without the hook. A count of every excess, absorbed or not, would end it as "primal
++    /// feasibility could not be maintained".
++    @Test func manyAbsorbedShiftsDoNotEndTheRun() async throws {
++        let lp = Self.assignment(size: 35, seed: 1)
++        let plain = try await Self.primalRun(on: lp, drift: nil, read: Self.counts)
++        let run = try await Self.primalRun(on: lp, drift: (every: 1, amount: 5e-6), read: Self.counts)
++        #expect(
++            run.drifts > SimplexEngine.phaseReturnLimit + 1 && run.returns <= SimplexEngine.phaseReturnLimit,
++            "\(run.drifts) pushes, \(run.returns) returns")
++        #expect(run.outcome.status == .optimal && plain.outcome.status == .optimal, "\(run.outcome.status)")
++        #expect(abs(run.outcome.objective - plain.outcome.objective) <= 1e-6, "\(run.outcome.objective) for \(plain.outcome.objective)")
++    }
++
++    /// The doc of `shiftLimitFactor`, corrected (review of STB-07, finding 6): an excess beyond
++    /// the limit is not absorbed, and phase 1 repairs it. Pushed by 1e-3 every five iterations
++    /// of phase 2, beyond the limit of every bound of the family's first member, the primal
++    /// loop moves no bound at all, goes back to phase 1 once per push, and ends optimal with
++    /// every basic variable inside its bounds. (Such an excess does not show that the basis
++    /// lost feasibility: on the instances of `aRecomputationCanLeaveAnExcessBeyondTheLimit` it
++    /// appears in runs that end optimal at the optimum.)
++    @Test func demonstration_anExcessBeyondTheLimitIsNotAbsorbedAndPhaseOneRepairsIt() async throws {
++        var engine = Self.hookedEngine(on: Self.family()[0].lp, drift: (every: 5, amount: 1e-3))
++        var gate = WorkGate(deadline: .none)
++        let status = try await engine.runPrimal(iterationLimit: 50_000, gate: &gate)
++        let after = (
++            moved: Self.movedBounds(of: engine), perturbed: engine.boundsPerturbed, drifts: engine.injectedDrifts,
++            returns: engine.phaseOneReturns, left: engine.primalInfeasibility().max)
++        #expect(status == .optimal && after.drifts >= 1 && after.returns == after.drifts, "\(status), \(after)")
++        #expect(after.moved == 0 && !after.perturbed && after.left == 0, "\(after)")
++    }
++
++    /// For the owner (review of STB-07): a shift and the older bound perturbation raise one
++    /// flag, `boundsPerturbed`, and nothing in the primal loop takes it down. Once a shift has
++    /// raised it, it stays up for the rest of that loop, so every rule that perturbs the bounds
++    /// only while it is down — the loop's stall rule (`!boundsPerturbed`) and `.always` at the
++    /// loop's start — does not perturb there. Shown on the flag alone, not on those rules: on
++    /// the first member of the family under `(every: 5, amount: 5e-6)`, the loop stopped after
++    /// k iterations, for every k up to the iterations of the whole loop, has the flag down
++    /// before its first shift and up at every k after it; the whole loop ends optimal with it
++    /// up. `perturbBounds` raises the same flag.
++    @Test func demonstration_afterOneShiftTheBoundsCountAsPerturbedForTheRestOfTheLoop() async throws {
++        let lp = Self.family()[0].lp
++        var whole = Self.hookedEngine(on: lp, drift: (every: 5, amount: 5e-6))
++        var gate = WorkGate(deadline: .none)
++        let status = try await whole.runPrimal(iterationLimit: 50_000, gate: &gate)
++        let total = whole.iterations
++        #expect(status == .optimal && whole.boundsPerturbed && whole.injectedDrifts >= 1, "\(status)")
++        var flags: [Bool] = []
++        for k in 0...total {
++            var stopped = Self.hookedEngine(on: lp, drift: (every: 5, amount: 5e-6))
++            _ = try await stopped.runPrimal(iterationLimit: k, gate: &gate)
++            flags.append(stopped.boundsPerturbed)
++        }
++        let first = flags.firstIndex(of: true) ?? flags.count
++        #expect(first > 0 && first < flags.count, "first shift at \(first) of \(total) iterations")
++        #expect(flags[..<first].allSatisfy { !$0 } && flags[first...].allSatisfy { $0 }, "\(flags)")
++
++        var older = try Self.engine(values: Self.inside)
++        let downBefore = !older.boundsPerturbed
++        older.perturbBounds()
++        let upAfter = older.boundsPerturbed
++        #expect(downBefore && upAfter, "perturbBounds: \(downBefore), \(upAfter)")
+     }
+ }
+diff -ruN base/Tests/ZTronLPSimplexTests/UnboundedClaimTests.swift new/Tests/ZTronLPSimplexTests/UnboundedClaimTests.swift
+--- base/Tests/ZTronLPSimplexTests/UnboundedClaimTests.swift	2026-12-05 18:49:17
++++ new/Tests/ZTronLPSimplexTests/UnboundedClaimTests.swift	2026-12-09 07:44:16
+@@ -1564,7 +1564,11 @@
+     /// row by 1.5e-6 (`m10c_the_point_is_outside`), and a ray that is a true one and passes
+     /// (`m10b_the_ray_holds`); without a perturbation the answer is `.infeasible`. Both
+     /// methods, presolve on and off. Older than the group; §4.1's "from a primal feasible
+-    /// vertex" does not hold of such a run.
++    /// vertex" did not hold of such a run. Since the review of STB-07 (finding 1) the engine's
++    /// `drive` decides an "unbounded" concluded on perturbed or shifted bounds again on the
++    /// true bounds when its point is outside them (`shifted_ray_proves_unbounded_iff_feasible`
++    /// in `verification/lean/BoundShiftUnbounded.lean`), and the answer is no longer `.unbounded`:
++    /// the known issue is gone and the assertion runs as it is.
+     @Test(arguments: bothMethods)
+     func findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_ method: Simplex.Method) async throws {
+         let lp = Self.rowsThatCrossByLittle()
+@@ -1576,9 +1580,7 @@
+                 #expect(plain.status == .infeasible, "\(quiet), presolve \(presolve): \(plain.status)")
+             }
+             let answer = try await Simplex(method, perturbation: .always, presolve: presolve).solve(lp)
+-            withKnownIssue("STB-01 finding F4 (m10a_no_feasible_point): a claim made on perturbed bounds is verified without its point") {
+-                Self.theAnswerIsNotUnbounded(answer.status, "\(method), perturbation always, presolve \(presolve)")
+-            }
++            Self.theAnswerIsNotUnbounded(answer.status, "\(method), perturbation always, presolve \(presolve)")
+         }
+     }
+ 

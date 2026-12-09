@@ -23,12 +23,25 @@ private func hilbertFree(order: Int, costScale: Double) -> (lp: CompiledLP, opti
 private func notConverging() -> [(order: Int, costScale: Double)] { [(6, 1e8), (6, 1e6), (7, 1e6)] }
 
 @Suite struct NonConvergenceTests {
-    /// The oracle: x = 1 satisfies every row exactly.
+    /// The oracle: x = 1 meets every row to the row's rounding floor. Not exactly: the
+    /// generator's b is the plain column-order sum of the row's stored coefficients, so x = 1
+    /// met it exactly only as long as the measure summed the rows the same way. Summed exactly,
+    /// as the record's measure does since the fix cycle of the closing review of group STB-04
+    /// (A3), x = 1 misses a row by up to 3.1e-16 (4.4e-16 once the activity is rounded) at a
+    /// floor of 1.8e-15, at orders 6 and 7 (computed with exact rational arithmetic).
     @Test func theModelsAreFeasible() {
         for (order, scale) in notConverging() {
             let lp = hilbertFree(order: order, costScale: scale).lp
-            let violation = lp.maxViolation(at: [Double](repeating: 1, count: order))
-            #expect(violation.bounds == 0 && violation.rows == 0)
+            let x = [Double](repeating: 1, count: order)
+            let violation = lp.maxViolation(at: x)
+            let floors = lp.roundingFloors(at: x)
+            #expect(violation.bounds == 0 && violation.rows <= (floors.max() ?? 0))
+            let activity = lp.compensatedRowActivity(at: x)
+            for i in 0..<lp.m {
+                #expect(
+                    abs(activity[i] - lp.rl[i]) <= floors[i] && lp.rl[i] == lp.ru[i],
+                    "order \(order), row \(i): \(activity[i]) against \(lp.rl[i]), the floor is \(floors[i])")
+            }
         }
     }
 

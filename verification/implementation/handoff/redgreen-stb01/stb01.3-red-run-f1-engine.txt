@@ -1,0 +1,51 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 35] ZTronLPConditioningTests-product
+[2 / 8] ZTronLPSimplexTests-product
+[5 / 11] ZTronLPSimplexTests-product
+[8 / 12] ZTronLPSimplexTests-product
+[10 / 12] ZTronLPSimplexTests-product
+Build complete! (2,05 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnboundedClaimTests started.
+◇ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+◇ Test case passing 1 argument method → .dual to findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) started.
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:460:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:460:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:460:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3, as an inequality
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:460:9: Expectation failed: verified
+↳ cost 1e-5, ratio 1e3, as an inequality
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:460:9: Expectation failed: verified
+↳ cost 1e-3, ratio 1e5
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:460:9: Expectation failed: verified
+↳ cost 1e-3, ratio 1e5
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:460:9: Expectation failed: verified
+↳ cost 0.05, ratio 1e6
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:460:9: Expectation failed: verified
+↳ cost 0.05, ratio 1e6
+↳ verified → <not evaluated>
+✘ Test findingF1TheEngineDoesNotVerifyItsOwnTrueRays(_:) with 2 test cases failed after 0.001 seconds with 8 issues.
+↳ /// Finding F1 of STB-01 at the engine's own check: on the thin-fall models the engine ends
+↳ /// `.unbounded` with a true ray, its scaled copy accepts that ray
+↳ /// (`h7c_true_ray_passes_scaled`), and the check on the problem as given refuses it
+↳ /// (`c3_incomplete`). Once STB-01.4 acts on the check, these four models end as a
+↳ /// numerical failure for as long as the rule of §4.1 stands as written.
+✘ Suite UnboundedClaimTests failed after 0.001 seconds with 8 issues.
+✘ Test run with 1 test in 1 suite failed after 0.001 seconds with 8 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)
+exit 1

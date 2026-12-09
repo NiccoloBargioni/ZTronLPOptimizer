@@ -1,0 +1,67 @@
+# STB-01.5: UnenterableColumnTests without its withKnownIssue wrapper, on a copy of commit c24c04f (git archive HEAD: the tree before group STB-01; no other file changed).
+# swift test --filter UnenterableColumnTests
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnenterableColumnTests started.
+◇ Test aPivotTheEngineTakesGivesTheOptimum(_:) started.
+◇ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) started.
+◇ Test case passing 1 argument method → .dual to findingAColumnThatMayNotEnterIsReadAsOptimality(_:) started.
+◇ Test case passing 1 argument method → .dual to aPivotTheEngineTakesGivesTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .primal to findingAColumnThatMayNotEnterIsReadAsOptimality(_:) started.
+◇ Test case passing 1 argument method → .primal to aPivotTheEngineTakesGivesTheOptimum(_:) started.
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 5e-12, presolve true: objective 0.0, the optimum is -200000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 5e-12, presolve true: objective 0.0, the optimum is -200000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 5e-12, presolve false: objective 0.0, the optimum is -200000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 5e-12, presolve false: objective 0.0, the optimum is -200000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 2e-12, presolve true: objective 0.0, the optimum is -500000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 2e-12, presolve true: objective 0.0, the optimum is -500000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 2e-12, presolve false: objective 0.0, the optimum is -500000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 2e-12, presolve false: objective 0.0, the optimum is -500000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) with 2 test cases failed after 0.002 seconds with 8 issues.
+↳ /// The finding. With scaling off and `e` between the two thresholds of the primal loop
+↳ /// (the ratio test reads an entry above 1e-12, the pivot step refuses one below 1e-11),
+↳ /// the only column that improves the objective may not enter: it is set aside, no other
+↳ /// candidate is left, and the loop returns "optimal". The answer is `.optimal` with the
+↳ /// objective 0 at (0, 1), with no warning, where the optimum is −2e11 (e = 5e-12) or
+↳ /// −5e11 (e = 2e-12); the reduced cost of x at that point is −1. Both methods, presolve on
+↳ /// and off. (Below 1e-12 the same run ends "unbounded": `UnboundedClaimTests`,
+↳ /// `findingF2AToleratedCrossingIsAnEnginesOwnClaim`.)
+✔ Test aPivotTheEngineTakesGivesTheOptimum(_:) with 2 test cases passed after 0.002 seconds.
+✘ Suite UnenterableColumnTests failed after 0.002 seconds with 8 issues.
+✘ Test run with 2 tests in 1 suite failed after 0.002 seconds with 8 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)
+exit 1

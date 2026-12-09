@@ -1,0 +1,15 @@
+    /// STAND-IN (STB-02.3, red run): the function the step adds, under its name and labels,
+    /// answering as `secondRun` answers today: the second run's outcome with the counters of
+    /// both runs and the warnings of both engines. Nothing is measured, nothing is checked, and
+    /// there is no warning. `secondRun` itself is as STB-02.2 left it.
+    package static func resolved(
+        first: SimplexOutcome, second: SimplexOutcome, on reduced: CompiledLP, tolerances: Tolerances
+    ) -> (outcome: SimplexOutcome, warning: String?) {
+        var second = second
+        second.iterations += first.iterations
+        second.phase1Iterations += first.phase1Iterations
+        second.refactorizations += first.refactorizations
+        second.warnings = first.warnings + second.warnings
+        return (second, nil)
+    }
+

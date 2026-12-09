@@ -1,0 +1,37 @@
+# In the scratch copy, before the tests were written. First block: the reviewer's second model from a cold start (ONE), finding 4 (FOUR) and finding 6 (SIX).
+ONE primal status optimal x [0.0, 2.484714977254775, 4.651973032046055, 13.263699815209263] pos [-1, 1, 0, -1] updates 0 off -1.8360884450477275 0.5022922740686842
+ONE primal before refine pinf (sum: 0.0, max: 0.0)
+ONE dual status optimal x [0.0, 2.484714977254775, 4.651973032046055, 13.263699815209263] pos [-1, 1, 0, -1] updates 0 off -1.8360884450477275 0.5022922740686842
+ONE dual before refine pinf (sum: 0.0, max: 0.0)
+FOUR alpha [1.0, 0.0, 0.0, 0.0, -0.0, -0.0, -0.0, 0.0]
+FOUR updates 1 moved true residual 5.334067009164005e-16 -> 3.8700976446234396e-16
+ONE dual after refine pinf (sum: 0.0, max: 0.0) x [0.0, 2.484714977254775, 4.651973032046055, 13.263699815209263] iterations 1 warnings []
+ONE primal after refine pinf (sum: 0.0, max: 0.0) x [0.0, 2.484714977254775, 4.651973032046055, 13.263699815209263] iterations 1 warnings []
+ONE dual public: optimal x [0.0, 2.484714977254775] violation Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 1.8536283619141614e-12)) warnings []
+ONE primal public: optimal x [0.0, 2.484714977254775] violation Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 1.8536283619141614e-12)) warnings []
+ONE dual public, default strategy: optimal x [0.0, 2.484714977254775] violation Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 1.8536283619141614e-12)) warnings 0
+ONE primal public, default strategy: optimal x [0.0, 2.484714977254775] violation Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 1.8536283619141614e-12)) warnings 0
+ONE primal unrefined on the bounded model: optimal x [0.0, 2.484714977254775, 4.651973032046055, 13.263699815209263] pinf (sum: 0.0, max: 0.0)
+ONE dual unrefined on the bounded model: optimal x [0.0, 2.484714977254775, 4.651973032046055, 13.263699815209263] pinf (sum: 0.0, max: 0.0)
+SIX row 0 residual before 1e+305 finite after false x [nan, -4.800000000199639e+307, inf, nan, nan, 0.0, nan, nan, 1e+305, 7.315873015873016, 5.715873015873016, 4.746176046176046, 8.159018759018759, -inf, 6.412498612498613, 5.802974802974804]
+# Second block: both of the reviewer's models, the run started on the basis of both columns; then each column's bound set on the computed value.
+ONE 9e12 dual stage 1: optimal iterations 1 x [0.0, 2.484714977254775] head [1, 2] off -1.8360884450477275 0.5022922740686842
+ONE 9e12 primal stage 1: optimal iterations 1 x [0.0, 2.484714977254775] head [1, 2] off -1.8360884450477275 0.5022922740686842
+ONE 9e12 dual column 0 without the pass: optimal it 1 head [1, 2] pinf 0.0 violation (bounds: 0.0, rows: 1.8536283619141614e-12)
+ONE 9e12 primal column 0 without the pass: optimal it 1 head [1, 2] pinf 0.0 violation (bounds: 0.0, rows: 1.8536283619141614e-12)
+ONE 9e12 dual column 0 with the pass: optimal it 1 head [1, 2] pinf 0.0 violation (bounds: 0.0, rows: 1.8536283619141614e-12) warnings 0
+ONE 9e12 primal column 0 with the pass: optimal it 1 head [1, 2] pinf 0.0 violation (bounds: 0.0, rows: 1.8536283619141614e-12) warnings 0
+ONE 9e12 primal column 1 without the pass: optimal it 1 head [1, 2] pinf 0.0 violation (bounds: 0.0, rows: 1.8536283619141614e-12)
+ONE 9e12 dual column 1 without the pass: optimal it 1 head [1, 2] pinf 0.0 violation (bounds: 0.0, rows: 1.8536283619141614e-12)
+ONE 9e12 primal column 1 with the pass: optimal it 1 head [1, 2] pinf 0.0 violation (bounds: 0.0, rows: 1.8536283619141614e-12) warnings 0
+ONE 9e12 dual column 1 with the pass: optimal it 1 head [1, 2] pinf 0.0 violation (bounds: 0.0, rows: 1.8536283619141614e-12) warnings 0
+ONE 9e8 primal stage 1: optimal iterations 0 x [1.9389661161792806, 1.935065774503903] head [0, 1] off -6.400359509051157e-08 1.0966591768024614e-07
+ONE 9e8 dual stage 1: optimal iterations 0 x [1.9389661161792806, 1.935065774503903] head [0, 1] off -6.400359509051157e-08 1.0966591768024614e-07
+ONE 9e8 primal column 0 without the pass: optimal it 0 head [0, 1] pinf 0.0 violation (bounds: 0.0, rows: 0.0)
+ONE 9e8 dual column 0 without the pass: optimal it 0 head [0, 1] pinf 0.0 violation (bounds: 0.0, rows: 0.0)
+ONE 9e8 primal column 0 with the pass: optimal it 0 head [0, 1] pinf 0.0 violation (bounds: 6.400359509051157e-08, rows: 0.0) warnings 1
+ONE 9e8 dual column 0 with the pass: optimal it 0 head [0, 1] pinf 0.0 violation (bounds: 6.400359509051157e-08, rows: 0.0) warnings 1
+ONE 9e8 primal column 1 without the pass: optimal it 0 head [0, 1] pinf 0.0 violation (bounds: 0.0, rows: 0.0)
+ONE 9e8 dual column 1 without the pass: optimal it 0 head [0, 1] pinf 0.0 violation (bounds: 0.0, rows: 0.0)
+ONE 9e8 primal column 1 with the pass: optimal it 0 head [0, 1] pinf 1.0966591768024614e-07 violation (bounds: 1.0966591768024614e-07, rows: 0.0) warnings 1
+ONE 9e8 dual column 1 with the pass: optimal it 0 head [0, 1] pinf 1.0966591768024614e-07 violation (bounds: 1.0966591768024614e-07, rows: 0.0) warnings 1

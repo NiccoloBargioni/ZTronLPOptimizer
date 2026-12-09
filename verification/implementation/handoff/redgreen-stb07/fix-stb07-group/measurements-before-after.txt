@@ -1,0 +1,279 @@
+# Measurements before (base sources) and after (repaired sources), scratch pkg4, temporary test files ZZMeasureSTB07Tests.swift / ZZMeasureSTB07BBTests.swift (removed before the kit was cut).
+# Second column: exits of the primal loop on updated factors once the 8 verifications are spent, with the verdict of residualIsAcceptable() (temporary print; each is one extra residual pass after the repair, and each false one is one extra refactorization).
+# netlib = 13 instances x {Simplex(.primal), Simplex(.primal, presolve:false, scaling:.none)}; family plain = no hook; family small = (every 5, 5e-6); family large-budget and familyL = (every 1, 1e-3); assignL = 20 assignment problems under (1, 1e-3); unb = 20 unbounded family (ray = hash of the ray); bb = B&B searches, Simplex(.primal), 1 thread.
+same     netlib|afiro|primal|optimal|it=16|ref=2|obj=-464.75314285714285 
+same     netlib|afiro|primal-raw|optimal|it=16|ref=2|obj=-464.75314285714285 
+same     netlib|sc50a|primal|optimal|it=49|ref=2|obj=-64.5750770585645 
+same     netlib|sc50a|primal-raw|optimal|it=49|ref=2|obj=-64.5750770585645 
+same     netlib|sc50b|primal|optimal|it=49|ref=2|obj=-69.99999999999999 
+same     netlib|sc50b|primal-raw|optimal|it=48|ref=2|obj=-69.99999999999999 
+same     netlib|sc105|primal|optimal|it=99|ref=2|obj=-52.20206121170724 
+same     netlib|sc105|primal-raw|optimal|it=99|ref=2|obj=-52.20206121170724 
+same     netlib|kb2|primal|optimal|it=58|ref=3|obj=-1749.9001299062058 
+same     netlib|kb2|primal-raw|optimal|it=58|ref=2|obj=-1749.9001299062058 
+same     netlib|adlittle|primal|optimal|it=109|ref=3|obj=225494.9631623803 
+same     netlib|adlittle|primal-raw|optimal|it=101|ref=3|obj=225494.9631623803 
+same     netlib|blend|primal|optimal|it=89|ref=2|obj=-30.812149845828237 
+same     netlib|blend|primal-raw|optimal|it=101|ref=3|obj=-30.812149845828237 
+same     netlib|share2b|primal|optimal|it=107|ref=3|obj=-415.73224074141933 
+same     netlib|share2b|primal-raw|optimal|it=125|ref=3|obj=-415.73224074141933 
+same     netlib|stocfor1|primal|optimal|it=88|ref=2|obj=-41131.9762194364 
+same     netlib|stocfor1|primal-raw|optimal|it=88|ref=2|obj=-41131.9762194364 
+same     netlib|scagr7|primal|optimal|it=164|ref=3|obj=-2331389.824330984 
+same     netlib|scagr7|primal-raw|optimal|it=134|ref=3|obj=-2331389.8243309837 
+same     netlib|beaconfd|primal|optimal|it=102|ref=3|obj=33592.4858072 
+same     netlib|beaconfd|primal-raw|optimal|it=107|ref=3|obj=33592.4858072 
+same     netlib|israel|primal|optimal|it=123|ref=3|obj=-896644.8218630463 
+same     netlib|israel|primal-raw|optimal|it=153|ref=3|obj=-896644.8218630463 
+same     netlib|degen2|primal|optimal|it=1011|ref=12|obj=-1435.178 
+same     netlib|degen2|primal-raw|optimal|it=1011|ref=12|obj=-1435.178 
+same     family|1|given|plain|optimal|it=11|ref=2|ret=0|push=0|viol=nil|dist=1.4210854715202004e-14 
+same     family|1|given|small|optimal|it=11|ref=2|ret=0|push=1|viol=nil|dist=1.4210854715202004e-14 
+BEFORE   family|1|given|large-budget|optimal|it=92|ref=12|ret=30|push=30|viol=yes|dist=0.030455371454891633 optimal-exit-updated|residualOK=false=1
+AFTER    family|1|given|large-budget|optimal|it=124|ref=17|ret=42|push=42|viol=nil|dist=2.842170943040401e-14 optimal-exit-updated|residualOK=false=4
+same     family|1|scaled|plain|optimal|it=13|ref=2|ret=0|push=0|viol=nil|dist=2.1316282072803006e-14 
+same     family|1|scaled|small|optimal|it=13|ref=2|ret=0|push=2|viol=nil|dist=2.1316282072803006e-14 
+BEFORE   family|1|scaled|large-budget|optimal|it=49|ref=10|ret=16|push=16|viol=yes|dist=0.007631798748647611 optimal-exit-updated|residualOK=false=1
+AFTER    family|1|scaled|large-budget|optimal|it=80|ref=42|ret=47|push=47|viol=nil|dist=1.4210854715202004e-14 optimal-exit-updated|residualOK=false=31
+same     family|101|given|plain|optimal|it=13|ref=2|ret=0|push=0|viol=nil|dist=4.440892098500626e-16 
+same     family|101|given|small|optimal|it=13|ref=2|ret=0|push=2|viol=nil|dist=4.440892098500626e-16 
+same     family|101|given|large-budget|optimal|it=17|ref=4|ret=4|push=4|viol=nil|dist=0.0 
+same     family|101|scaled|plain|optimal|it=10|ref=2|ret=0|push=0|viol=nil|dist=4.440892098500626e-16 
+same     family|101|scaled|small|optimal|it=10|ref=2|ret=0|push=1|viol=nil|dist=4.440892098500626e-16 
+same     family|101|scaled|large-budget|optimal|it=14|ref=4|ret=4|push=4|viol=nil|dist=0.0 
+same     family|203|given|plain|optimal|it=10|ref=2|ret=0|push=0|viol=nil|dist=7.105427357601002e-15 
+same     family|203|given|small|optimal|it=10|ref=2|ret=0|push=2|viol=nil|dist=7.105427357601002e-15 
+same     family|203|given|large-budget|optimal|it=15|ref=6|ret=7|push=7|viol=nil|dist=7.105427357601002e-15 
+same     family|203|scaled|plain|optimal|it=12|ref=2|ret=0|push=0|viol=nil|dist=0.0 
+same     family|203|scaled|small|optimal|it=12|ref=2|ret=0|push=2|viol=nil|dist=0.0 
+same     family|203|scaled|large-budget|infeasible|it=28|ref=10|ret=11|push=11|viol=yes|dist=0.0008364364388242507 
+same     family|307|given|plain|optimal|it=12|ref=2|ret=0|push=0|viol=nil|dist=1.4210854715202004e-14 
+same     family|307|given|small|optimal|it=12|ref=2|ret=0|push=2|viol=nil|dist=1.4210854715202004e-14 
+same     family|307|given|large-budget|optimal|it=53|ref=13|ret=13|push=13|viol=nil|dist=1.0658141036401503e-14 
+same     family|307|scaled|plain|optimal|it=9|ref=2|ret=0|push=0|viol=nil|dist=1.4210854715202004e-14 
+same     family|307|scaled|small|optimal|it=9|ref=2|ret=0|push=1|viol=nil|dist=1.4210854715202004e-14 
+same     family|307|scaled|large-budget|optimal|it=24|ref=6|ret=5|push=5|viol=nil|dist=0.0 
+same     family|408|given|plain|optimal|it=26|ref=3|ret=0|push=0|viol=nil|dist=1.4210854715202004e-14 
+same     family|408|given|small|optimal|it=26|ref=3|ret=0|push=1|viol=nil|dist=1.4210854715202004e-14 
+BEFORE   family|408|given|large-budget|optimal|it=95|ref=11|ret=14|push=14|viol=yes|dist=0.0016125000522748678 optimal-exit-updated|residualOK=false=1
+AFTER    family|408|given|large-budget|numericalFailure("primal feasibility could not be maintained")|it=607|ref=98|ret=100|push=101|viol=yes|dist=0.009095871287158275 optimal-exit-updated|residualOK=false=76
+same     family|408|scaled|plain|optimal|it=27|ref=3|ret=0|push=0|viol=nil|dist=1.4210854715202004e-14 
+same     family|408|scaled|small|optimal|it=27|ref=3|ret=0|push=2|viol=nil|dist=1.4210854715202004e-14 
+same     family|408|scaled|large-budget|optimal|it=57|ref=7|ret=10|push=10|viol=nil|dist=1.4210854715202004e-14 
+same     family|509|given|plain|optimal|it=16|ref=2|ret=0|push=0|viol=nil|dist=1.4210854715202004e-14 
+same     family|509|given|small|optimal|it=16|ref=2|ret=0|push=3|viol=nil|dist=1.4210854715202004e-14 
+same     family|509|given|large-budget|optimal|it=35|ref=12|ret=10|push=10|viol=nil|dist=0.0 
+same     family|509|scaled|plain|optimal|it=13|ref=2|ret=0|push=0|viol=nil|dist=1.4210854715202004e-14 
+same     family|509|scaled|small|optimal|it=13|ref=2|ret=0|push=2|viol=nil|dist=1.4210854715202004e-14 
+same     family|509|scaled|large-budget|optimal|it=23|ref=7|ret=4|push=4|viol=nil|dist=2.1316282072803006e-14 
+same     family|607|given|plain|optimal|it=26|ref=2|ret=0|push=0|viol=nil|dist=8.881784197001252e-16 
+same     family|607|given|small|optimal|it=26|ref=2|ret=0|push=4|viol=nil|dist=8.881784197001252e-16 
+same     family|607|given|large-budget|infeasible|it=18|ref=9|ret=9|push=9|viol=nil|dist=5.6608598765161195 
+same     family|607|scaled|plain|optimal|it=24|ref=2|ret=0|push=0|viol=nil|dist=1.1546319456101628e-14 
+same     family|607|scaled|small|optimal|it=24|ref=2|ret=0|push=3|viol=nil|dist=1.1546319456101628e-14 
+same     family|607|scaled|large-budget|infeasible|it=18|ref=9|ret=9|push=9|viol=nil|dist=3.9680759884125374 
+same     family|706|given|plain|optimal|it=19|ref=2|ret=0|push=0|viol=nil|dist=0.0 
+same     family|706|given|small|optimal|it=19|ref=2|ret=0|push=3|viol=nil|dist=0.0 
+same     family|706|given|large-budget|optimal|it=65|ref=12|ret=18|push=18|viol=nil|dist=0.0 
+same     family|706|scaled|plain|optimal|it=17|ref=2|ret=0|push=0|viol=nil|dist=0.0 
+same     family|706|scaled|small|optimal|it=17|ref=2|ret=0|push=3|viol=nil|dist=0.0 
+same     family|706|scaled|large-budget|optimal|it=39|ref=9|ret=16|push=16|viol=nil|dist=2.842170943040401e-14 
+same     family|801|given|plain|optimal|it=24|ref=2|ret=0|push=0|viol=nil|dist=2.842170943040401e-14 
+same     family|801|given|small|optimal|it=24|ref=2|ret=0|push=4|viol=nil|dist=2.842170943040401e-14 
+BEFORE   family|801|given|large-budget|optimal|it=499|ref=29|ret=83|push=83|viol=yes|dist=0.003552364268799124 optimal-exit-updated|residualOK=false=1
+AFTER    family|801|given|large-budget|numericalFailure("primal feasibility could not be maintained")|it=590|ref=35|ret=100|push=101|viol=yes|dist=0.010734356023391456 optimal-exit-updated|residualOK=false=2
+same     family|801|scaled|plain|optimal|it=23|ref=2|ret=0|push=0|viol=nil|dist=3.552713678800501e-14 
+same     family|801|scaled|small|optimal|it=23|ref=2|ret=0|push=3|viol=nil|dist=3.552713678800501e-14 
+BEFORE   family|801|scaled|large-budget|optimal|it=506|ref=29|ret=77|push=77|viol=yes|dist=0.012830074646686285 optimal-exit-updated|residualOK=false=1
+AFTER    family|801|scaled|large-budget|numericalFailure("primal feasibility could not be maintained")|it=665|ref=39|ret=100|push=101|viol=yes|dist=0.011184952367706558 optimal-exit-updated|residualOK=false=3
+same     family|909|given|plain|optimal|it=39|ref=3|ret=0|push=0|viol=nil|dist=0.0 
+same     family|909|given|small|optimal|it=39|ref=3|ret=0|push=4|viol=nil|dist=0.0 
+same     family|909|given|large-budget|optimal|it=47|ref=5|ret=8|push=8|viol=nil|dist=0.0 
+same     family|909|scaled|plain|optimal|it=39|ref=3|ret=0|push=0|viol=nil|dist=0.0 
+same     family|909|scaled|small|optimal|it=39|ref=3|ret=0|push=5|viol=nil|dist=0.0 
+BEFORE   family|909|scaled|large-budget|optimal|it=197|ref=16|ret=40|push=40|viol=yes|dist=0.014975170527861792 optimal-exit-updated|residualOK=false=1
+AFTER    family|909|scaled|large-budget|numericalFailure("primal feasibility could not be maintained")|it=347|ref=50|ret=100|push=101|viol=yes|dist=0.005579950539427614 optimal-exit-updated|residualOK=false=31
+same     family|1005|given|plain|optimal|it=21|ref=2|ret=0|push=0|viol=nil|dist=0.0 
+same     family|1005|given|small|optimal|it=21|ref=2|ret=0|push=1|viol=nil|dist=0.0 
+BEFORE   family|1005|given|large-budget|optimal|it=196|ref=13|ret=24|push=24|viol=yes|dist=0.0026574055422941 optimal-exit-updated|residualOK=false=1
+AFTER    family|1005|given|large-budget|numericalFailure("primal feasibility could not be maintained")|it=606|ref=58|ret=100|push=101|viol=yes|dist=0.002486018130866796 optimal-exit-updated|residualOK=false=36
+same     family|1005|scaled|plain|optimal|it=31|ref=2|ret=0|push=0|viol=nil|dist=0.0 
+same     family|1005|scaled|small|optimal|it=31|ref=2|ret=0|push=2|viol=nil|dist=0.0 
+BEFORE   family|1005|scaled|large-budget|optimal|it=212|ref=15|ret=32|push=32|viol=yes|dist=0.007498167857406202 optimal-exit-updated|residualOK=false=1
+AFTER    family|1005|scaled|large-budget|numericalFailure("primal feasibility could not be maintained")|it=595|ref=54|ret=100|push=101|viol=yes|dist=0.003955783891484543 optimal-exit-updated|residualOK=false=33
+same     family|1101|given|plain|optimal|it=42|ref=3|ret=0|push=0|viol=nil|dist=2.842170943040401e-14 
+same     family|1101|given|small|optimal|it=39|ref=3|ret=0|push=3|viol=nil|dist=0.0 
+BEFORE   family|1101|given|large-budget|optimal|it=182|ref=13|ret=26|push=26|viol=yes|dist=0.0018846536526666569 optimal-exit-updated|residualOK=false=1
+AFTER    family|1101|given|large-budget|optimal|it=504|ref=43|ret=81|push=81|viol=nil|dist=0.0 optimal-exit-updated|residualOK=false=24
+same     family|1101|scaled|plain|optimal|it=45|ref=3|ret=0|push=0|viol=nil|dist=2.842170943040401e-14 
+same     family|1101|scaled|small|optimal|it=45|ref=3|ret=0|push=2|viol=nil|dist=2.842170943040401e-14 
+same     family|1101|scaled|large-budget|optimal|it=74|ref=7|ret=8|push=8|viol=nil|dist=5.684341886080802e-14 
+same     family|1204|given|plain|optimal|it=27|ref=2|ret=0|push=0|viol=nil|dist=2.842170943040401e-14 
+same     family|1204|given|small|optimal|it=27|ref=2|ret=0|push=2|viol=nil|dist=2.842170943040401e-14 
+BEFORE   family|1204|given|large-budget|optimal|it=188|ref=12|ret=29|push=29|viol=yes|dist=0.007063624423381043 optimal-exit-updated|residualOK=false=1
+AFTER    family|1204|given|large-budget|optimal|it=400|ref=28|ret=64|push=64|viol=nil|dist=0.0 optimal-exit-updated|residualOK=false=11
+same     family|1204|scaled|plain|optimal|it=42|ref=3|ret=0|push=0|viol=nil|dist=2.842170943040401e-14 
+same     family|1204|scaled|small|optimal|it=42|ref=3|ret=0|push=1|viol=nil|dist=2.842170943040401e-14 
+BEFORE   family|1204|scaled|large-budget|optimal|it=269|ref=15|ret=34|push=34|viol=yes|dist=0.00045773791882197656 optimal-exit-updated|residualOK=false=1
+AFTER    family|1204|scaled|large-budget|numericalFailure("primal feasibility could not be maintained")|it=753|ref=44|ret=100|push=101|viol=yes|dist=0.03114605155471395 optimal-exit-updated|residualOK=false=16
+same     family|1309|given|plain|optimal|it=46|ref=3|ret=0|push=0|viol=nil|dist=2.1316282072803006e-14 
+same     family|1309|given|small|optimal|it=46|ref=3|ret=0|push=4|viol=nil|dist=2.1316282072803006e-14 
+same     family|1309|given|large-budget|optimal|it=51|ref=5|ret=4|push=4|viol=nil|dist=7.105427357601002e-15 
+same     family|1309|scaled|plain|optimal|it=55|ref=3|ret=0|push=0|viol=nil|dist=2.1316282072803006e-14 
+same     family|1309|scaled|small|optimal|it=55|ref=3|ret=0|push=2|viol=nil|dist=2.1316282072803006e-14 
+same     family|1309|scaled|large-budget|optimal|it=58|ref=5|ret=4|push=4|viol=nil|dist=0.0 
+same     family|1404|given|plain|optimal|it=42|ref=3|ret=0|push=0|viol=nil|dist=1.4210854715202004e-14 
+same     family|1404|given|small|optimal|it=42|ref=3|ret=0|push=3|viol=nil|dist=1.4210854715202004e-14 
+same     family|1404|given|large-budget|optimal|it=63|ref=6|ret=6|push=6|viol=nil|dist=0.0 
+same     family|1404|scaled|plain|optimal|it=31|ref=2|ret=0|push=0|viol=nil|dist=2.842170943040401e-14 
+same     family|1404|scaled|small|optimal|it=31|ref=2|ret=0|push=1|viol=nil|dist=2.842170943040401e-14 
+BEFORE   family|1404|scaled|large-budget|optimal|it=293|ref=16|ret=33|push=33|viol=yes|dist=5.277778249990206e-05 optimal-exit-updated|residualOK=false=1
+AFTER    family|1404|scaled|large-budget|optimal|it=694|ref=45|ret=82|push=82|viol=nil|dist=4.263256414560601e-14 optimal-exit-updated|residualOK=false=22
+same     family|1502|given|plain|optimal|it=50|ref=3|ret=0|push=0|viol=nil|dist=3.552713678800501e-14 
+same     family|1502|given|small|optimal|it=50|ref=3|ret=0|push=1|viol=nil|dist=3.552713678800501e-14 
+BEFORE   family|1502|given|large-budget|optimal|it=259|ref=17|ret=16|push=16|viol=yes|dist=0.011352599545741526 optimal-exit-updated|residualOK=false=1
+AFTER    family|1502|given|large-budget|numericalFailure("primal feasibility could not be maintained")|it=1436|ref=99|ret=100|push=101|viol=yes|dist=0.0025365885833661395 optimal-exit-updated|residualOK=false=55
+same     family|1502|scaled|plain|optimal|it=47|ref=3|ret=0|push=0|viol=nil|dist=1.7763568394002505e-14 
+same     family|1502|scaled|small|optimal|it=47|ref=3|ret=0|push=2|viol=nil|dist=1.7763568394002505e-14 
+BEFORE   family|1502|scaled|large-budget|optimal|it=335|ref=20|ret=19|push=19|viol=yes|dist=0.004848637078003648 optimal-exit-updated|residualOK=false=1
+AFTER    family|1502|scaled|large-budget|numericalFailure("primal feasibility could not be maintained")|it=785|ref=102|ret=100|push=101|viol=yes|dist=0.010020754729380243 optimal-exit-updated|residualOK=false=73
+same     family|1606|given|plain|optimal|it=59|ref=3|ret=0|push=0|viol=nil|dist=0.0 
+same     family|1606|given|small|optimal|it=60|ref=3|ret=0|push=3|viol=nil|dist=0.0 
+same     family|1606|given|large-budget|optimal|it=73|ref=6|ret=7|push=7|viol=nil|dist=5.684341886080802e-14 
+same     family|1606|scaled|plain|optimal|it=38|ref=2|ret=0|push=0|viol=nil|dist=0.0 
+same     family|1606|scaled|small|optimal|it=38|ref=2|ret=0|push=2|viol=nil|dist=0.0 
+BEFORE   family|1606|scaled|large-budget|optimal|it=87|ref=11|ret=15|push=15|viol=yes|dist=0.024844119028557543 optimal-exit-updated|residualOK=false=1
+AFTER    family|1606|scaled|large-budget|optimal|it=192|ref=82|ret=85|push=85|viol=nil|dist=1.1368683772161603e-13 optimal-exit-updated|residualOK=false=68
+same     family|1705|given|plain|optimal|it=51|ref=3|ret=0|push=0|viol=nil|dist=5.684341886080802e-14 
+same     family|1705|given|small|optimal|it=52|ref=3|ret=0|push=4|viol=nil|dist=5.684341886080802e-14 
+BEFORE   family|1705|given|large-budget|optimal|it=489|ref=22|ret=49|push=49|viol=yes|dist=0.0009475110606445014 optimal-exit-updated|residualOK=false=1
+AFTER    family|1705|given|large-budget|numericalFailure("primal feasibility could not be maintained")|it=903|ref=47|ret=100|push=101|viol=yes|dist=0.0029960606613030905 optimal-exit-updated|residualOK=false=17
+same     family|1705|scaled|plain|optimal|it=39|ref=3|ret=0|push=0|viol=nil|dist=5.684341886080802e-14 
+same     family|1705|scaled|small|optimal|it=39|ref=3|ret=0|push=3|viol=nil|dist=5.684341886080802e-14 
+BEFORE   family|1705|scaled|large-budget|optimal|it=356|ref=19|ret=40|push=40|viol=yes|dist=0.005268681913094042 optimal-exit-updated|residualOK=false=1
+AFTER    family|1705|scaled|large-budget|numericalFailure("primal feasibility could not be maintained")|it=884|ref=46|ret=100|push=101|viol=yes|dist=0.00441121336777428 optimal-exit-updated|residualOK=false=18
+same     family|1803|given|plain|optimal|it=58|ref=3|ret=0|push=0|viol=nil|dist=0.0 
+same     family|1803|given|small|optimal|it=58|ref=3|ret=0|push=3|viol=nil|dist=0.0 
+BEFORE   family|1803|given|large-budget|optimal|it=495|ref=21|ret=26|push=26|viol=yes|dist=0.0011778334859116057 optimal-exit-updated|residualOK=false=1
+AFTER    family|1803|given|large-budget|numericalFailure("primal feasibility could not be maintained")|it=1800|ref=83|ret=100|push=101|viol=yes|dist=0.01189251843337047 optimal-exit-updated|residualOK=false=30
+same     family|1803|scaled|plain|optimal|it=65|ref=3|ret=0|push=0|viol=nil|dist=0.0 
+same     family|1803|scaled|small|optimal|it=65|ref=3|ret=0|push=3|viol=nil|dist=0.0 
+BEFORE   family|1803|scaled|large-budget|optimal|it=431|ref=20|ret=22|push=22|viol=yes|dist=0.0011778334859400275 optimal-exit-updated|residualOK=false=1
+AFTER    family|1803|scaled|large-budget|numericalFailure("primal feasibility could not be maintained")|it=1812|ref=91|ret=100|push=101|viol=yes|dist=0.014445901546082496 optimal-exit-updated|residualOK=false=39
+same     family|1901|given|plain|optimal|it=69|ref=3|ret=0|push=0|viol=nil|dist=2.842170943040401e-14 
+same     family|1901|given|small|optimal|it=69|ref=3|ret=0|push=2|viol=nil|dist=2.842170943040401e-14 
+BEFORE   family|1901|given|large-budget|optimal|it=224|ref=13|ret=16|push=16|viol=yes|dist=0.016687594288782748 optimal-exit-updated|residualOK=false=1
+AFTER    family|1901|given|large-budget|numericalFailure("primal feasibility could not be maintained")|it=963|ref=72|ret=100|push=101|viol=yes|dist=0.005841109087100449 optimal-exit-updated|residualOK=false=45
+same     family|1901|scaled|plain|optimal|it=74|ref=4|ret=0|push=0|viol=nil|dist=2.842170943040401e-14 
+same     family|1901|scaled|small|optimal|it=74|ref=4|ret=0|push=3|viol=nil|dist=2.842170943040401e-14 
+BEFORE   family|1901|scaled|large-budget|optimal|it=198|ref=13|ret=16|push=16|viol=yes|dist=0.002856418147757722 optimal-exit-updated|residualOK=false=1
+AFTER    family|1901|scaled|large-budget|numericalFailure("primal feasibility could not be maintained")|it=1000|ref=67|ret=100|push=101|viol=yes|dist=0.014222799458593727 optimal-exit-updated|residualOK=false=43
+same     unb|1|unbounded|it=15|ref=2|push=0|ray=a8a9569ae68fe354|loop=unbounded|perturbed=false|infeasAfterRemoval=0.0 
+same     unb|101|unbounded|it=12|ref=2|push=1|ray=9670ba83ee780ac1|loop=unbounded|perturbed=true|infeasAfterRemoval=0.0 
+same     unb|203|unbounded|it=9|ref=2|push=1|ray=c51780a6c73833d5|loop=unbounded|perturbed=true|infeasAfterRemoval=0.0 
+same     unb|307|unbounded|it=9|ref=2|push=1|ray=4d64716e3c16c40f|loop=unbounded|perturbed=true|infeasAfterRemoval=0.0 
+same     unb|408|unbounded|it=17|ref=2|push=0|ray=6f6f76b987443a07|loop=unbounded|perturbed=false|infeasAfterRemoval=0.0 
+same     unb|509|unbounded|it=12|ref=2|push=2|ray=8d4528e188f00d7c|loop=unbounded|perturbed=true|infeasAfterRemoval=0.0 
+same     unb|607|unbounded|it=26|ref=2|push=4|ray=f6148441c9c11a98|loop=unbounded|perturbed=true|infeasAfterRemoval=0.0 
+same     unb|706|unbounded|it=18|ref=2|push=3|ray=d5ffc82d2b79ca73|loop=unbounded|perturbed=true|infeasAfterRemoval=0.0 
+same     unb|801|unbounded|it=33|ref=2|push=1|ray=effa9c521819b297|loop=unbounded|perturbed=true|infeasAfterRemoval=0.0 
+same     unb|909|unbounded|it=41|ref=3|push=1|ray=fff2544d18346f3c|loop=unbounded|perturbed=true|infeasAfterRemoval=0.0 
+same     unb|1005|unbounded|it=28|ref=3|push=0|ray=826f672dc970d338|loop=unbounded|perturbed=false|infeasAfterRemoval=0.0 
+same     unb|1101|unbounded|it=29|ref=2|push=0|ray=e849a462f9da5b41|loop=unbounded|perturbed=false|infeasAfterRemoval=0.0 
+same     unb|1204|unbounded|it=20|ref=2|push=1|ray=4d4ba061766947c6|loop=unbounded|perturbed=true|infeasAfterRemoval=0.0 
+same     unb|1309|unbounded|it=37|ref=2|push=0|ray=96004105ed034b42|loop=unbounded|perturbed=false|infeasAfterRemoval=0.0 
+same     unb|1404|unbounded|it=40|ref=3|push=0|ray=9fd0eced3d780819|loop=unbounded|perturbed=false|infeasAfterRemoval=0.0 
+same     unb|1502|unbounded|it=37|ref=2|push=0|ray=5b0f9c3a88189043|loop=unbounded|perturbed=false|infeasAfterRemoval=0.0 
+same     unb|1606|unbounded|it=31|ref=2|push=0|ray=ed9857f67a34b8e4|loop=unbounded|perturbed=false|infeasAfterRemoval=0.0 
+same     unb|1705|unbounded|it=34|ref=2|push=2|ray=a569bcdb23909d14|loop=unbounded|perturbed=true|infeasAfterRemoval=0.0 
+same     unb|1803|unbounded|it=74|ref=3|push=0|ray=156315bc0c0f56ab|loop=unbounded|perturbed=false|infeasAfterRemoval=0.0 
+same     unb|1901|unbounded|it=77|ref=4|push=0|ray=a5577908d935ad42|loop=unbounded|perturbed=false|infeasAfterRemoval=0.0 
+same     assignL|5|1|optimal|it=32|ref=6|ret=12|push=12 
+same     assignL|5|2|optimal|it=57|ref=9|ret=23|push=23 
+same     assignL|5|3|optimal|it=103|ref=13|ret=47|push=47 
+same     assignL|5|4|numericalFailure("primal feasibility could not be maintained")|it=219|ref=14|ret=100|push=101 
+same     assignL|6|1|optimal|it=130|ref=9|ret=59|push=59 
+same     assignL|6|2|numericalFailure("primal feasibility could not be maintained")|it=225|ref=10|ret=100|push=101 
+same     assignL|6|3|optimal|it=90|ref=12|ret=38|push=38 
+same     assignL|6|4|optimal|it=112|ref=13|ret=47|push=47 
+same     assignL|8|1|optimal|it=57|ref=12|ret=19|push=19 
+same     assignL|8|2|optimal|it=60|ref=12|ret=21|push=21 
+same     assignL|8|3|optimal|it=111|ref=12|ret=39|push=39 
+same     assignL|8|4|optimal|it=96|ref=12|ret=37|push=37 
+same     assignL|10|1|optimal|it=135|ref=13|ret=47|push=47 
+same     assignL|10|2|optimal|it=115|ref=11|ret=36|push=36 
+same     assignL|10|3|optimal|it=205|ref=14|ret=83|push=83 
+same     assignL|10|4|optimal|it=137|ref=13|ret=51|push=51 
+same     assignL|12|1|optimal|it=96|ref=12|ret=30|push=30 
+same     assignL|12|2|optimal|it=102|ref=12|ret=32|push=32 
+same     assignL|12|3|optimal|it=122|ref=13|ret=39|push=39 
+same     assignL|12|4|optimal|it=181|ref=15|ret=70|push=70 
+BEFORE   familyL|1|given|optimal|it=92|ref=13|ret=30|push=30 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1|given|optimal|it=124|ref=17|ret=42|push=42 optimal-exit-updated|residualOK=false=4
+BEFORE   familyL|1|scaled|optimal|it=49|ref=11|ret=16|push=16 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1|scaled|optimal|it=80|ref=42|ret=47|push=47 optimal-exit-updated|residualOK=false=31
+same     familyL|101|given|optimal|it=17|ref=4|ret=4|push=4 
+same     familyL|101|scaled|optimal|it=14|ref=4|ret=4|push=4 
+same     familyL|203|given|optimal|it=15|ref=6|ret=7|push=7 
+same     familyL|203|scaled|infeasible|it=28|ref=10|ret=11|push=11 
+same     familyL|307|given|optimal|it=53|ref=13|ret=13|push=13 
+same     familyL|307|scaled|optimal|it=24|ref=6|ret=5|push=5 
+BEFORE   familyL|408|given|optimal|it=95|ref=12|ret=14|push=14 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|408|given|numericalFailure("primal feasibility could not be maintained")|it=607|ref=98|ret=100|push=101 optimal-exit-updated|residualOK=false=76
+same     familyL|408|scaled|optimal|it=57|ref=7|ret=10|push=10 
+same     familyL|509|given|optimal|it=35|ref=12|ret=10|push=10 
+same     familyL|509|scaled|optimal|it=23|ref=7|ret=4|push=4 
+same     familyL|607|given|infeasible|it=18|ref=9|ret=9|push=9 
+same     familyL|607|scaled|infeasible|it=18|ref=9|ret=9|push=9 
+same     familyL|706|given|optimal|it=65|ref=12|ret=18|push=18 
+same     familyL|706|scaled|optimal|it=39|ref=9|ret=16|push=16 
+BEFORE   familyL|801|given|optimal|it=499|ref=30|ret=83|push=83 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|801|given|numericalFailure("primal feasibility could not be maintained")|it=590|ref=35|ret=100|push=101 optimal-exit-updated|residualOK=false=2
+BEFORE   familyL|801|scaled|optimal|it=506|ref=30|ret=77|push=77 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|801|scaled|numericalFailure("primal feasibility could not be maintained")|it=665|ref=39|ret=100|push=101 optimal-exit-updated|residualOK=false=3
+same     familyL|909|given|optimal|it=47|ref=5|ret=8|push=8 
+BEFORE   familyL|909|scaled|optimal|it=197|ref=17|ret=40|push=40 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|909|scaled|numericalFailure("primal feasibility could not be maintained")|it=347|ref=50|ret=100|push=101 optimal-exit-updated|residualOK=false=31
+BEFORE   familyL|1005|given|optimal|it=196|ref=14|ret=24|push=24 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1005|given|numericalFailure("primal feasibility could not be maintained")|it=606|ref=58|ret=100|push=101 optimal-exit-updated|residualOK=false=36
+BEFORE   familyL|1005|scaled|optimal|it=212|ref=16|ret=32|push=32 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1005|scaled|numericalFailure("primal feasibility could not be maintained")|it=595|ref=54|ret=100|push=101 optimal-exit-updated|residualOK=false=33
+BEFORE   familyL|1101|given|optimal|it=182|ref=14|ret=26|push=26 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1101|given|optimal|it=504|ref=43|ret=81|push=81 optimal-exit-updated|residualOK=false=24
+same     familyL|1101|scaled|optimal|it=74|ref=7|ret=8|push=8 
+BEFORE   familyL|1204|given|optimal|it=188|ref=13|ret=29|push=29 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1204|given|optimal|it=400|ref=28|ret=64|push=64 optimal-exit-updated|residualOK=false=11
+BEFORE   familyL|1204|scaled|optimal|it=269|ref=16|ret=34|push=34 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1204|scaled|numericalFailure("primal feasibility could not be maintained")|it=753|ref=44|ret=100|push=101 optimal-exit-updated|residualOK=false=16
+same     familyL|1309|given|optimal|it=51|ref=5|ret=4|push=4 
+same     familyL|1309|scaled|optimal|it=58|ref=5|ret=4|push=4 
+same     familyL|1404|given|optimal|it=63|ref=6|ret=6|push=6 
+BEFORE   familyL|1404|scaled|optimal|it=293|ref=17|ret=33|push=33 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1404|scaled|optimal|it=694|ref=45|ret=82|push=82 optimal-exit-updated|residualOK=false=22
+BEFORE   familyL|1502|given|optimal|it=259|ref=18|ret=16|push=16 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1502|given|numericalFailure("primal feasibility could not be maintained")|it=1436|ref=99|ret=100|push=101 optimal-exit-updated|residualOK=false=55
+BEFORE   familyL|1502|scaled|optimal|it=335|ref=21|ret=19|push=19 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1502|scaled|numericalFailure("primal feasibility could not be maintained")|it=785|ref=102|ret=100|push=101 optimal-exit-updated|residualOK=false=73
+same     familyL|1606|given|optimal|it=73|ref=6|ret=7|push=7 
+BEFORE   familyL|1606|scaled|optimal|it=87|ref=12|ret=15|push=15 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1606|scaled|optimal|it=192|ref=82|ret=85|push=85 optimal-exit-updated|residualOK=false=68
+BEFORE   familyL|1705|given|optimal|it=489|ref=23|ret=49|push=49 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1705|given|numericalFailure("primal feasibility could not be maintained")|it=903|ref=47|ret=100|push=101 optimal-exit-updated|residualOK=false=17
+BEFORE   familyL|1705|scaled|optimal|it=356|ref=20|ret=40|push=40 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1705|scaled|numericalFailure("primal feasibility could not be maintained")|it=884|ref=46|ret=100|push=101 optimal-exit-updated|residualOK=false=18
+BEFORE   familyL|1803|given|optimal|it=495|ref=22|ret=26|push=26 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1803|given|numericalFailure("primal feasibility could not be maintained")|it=1800|ref=83|ret=100|push=101 optimal-exit-updated|residualOK=false=30
+BEFORE   familyL|1803|scaled|optimal|it=431|ref=21|ret=22|push=22 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1803|scaled|numericalFailure("primal feasibility could not be maintained")|it=1812|ref=91|ret=100|push=101 optimal-exit-updated|residualOK=false=39
+BEFORE   familyL|1901|given|optimal|it=224|ref=14|ret=16|push=16 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1901|given|numericalFailure("primal feasibility could not be maintained")|it=963|ref=72|ret=100|push=101 optimal-exit-updated|residualOK=false=45
+BEFORE   familyL|1901|scaled|optimal|it=198|ref=14|ret=16|push=16 optimal-exit-updated|residualOK=false=1
+AFTER    familyL|1901|scaled|numericalFailure("primal feasibility could not be maintained")|it=1000|ref=67|ret=100|push=101 optimal-exit-updated|residualOK=false=43
+same     5069|optimal|it=1518|ref=65 optimal-exit-updated|residualOK=true=1
+same     bb|knapsack-8x30-s17|mostFractional|optimal|obj=235.0|nodes=320|lpit=1054 
+same     bb|knapsack-8x30-s17|pseudocost(reliability: 4)|optimal|obj=235.0|nodes=89|lpit=885 
+same     bb|milp-12x40-s5-u3|mostFractional|optimal|obj=1169.0|nodes=2554|lpit=6455 
+same     bb|milp-12x40-s5-u3|pseudocost(reliability: 4)|optimal|obj=1169.0|nodes=362|lpit=1322 
+same     bb|milp-15x50-s9-mixed|mostFractional|optimal|obj=1836.1315233747137|nodes=387|lpit=2718 
+same     bb|milp-15x50-s9-mixed|pseudocost(reliability: 4)|optimal|obj=1836.1315233747137|nodes=184|lpit=1915 
+# 42 of 233 runs changed; all changed runs are under the hook (every 1, 1e-3).

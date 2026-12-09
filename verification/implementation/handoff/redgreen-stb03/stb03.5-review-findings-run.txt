@@ -1,0 +1,64 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CheckedNodeBoundFindingTests started.
+◇ Suite CheckedNodeBoundRuleTests started.
+◇ Suite CheckedNodeBoundTests started.
+◇ Test aNodeStoppedAtTheCutoffHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test anIntegralLeafHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test aPseudocostIsMeasuredFromTheParentsObjective() started.
+◇ Test aNodesBoundIsTheSmallerOfItsObjectiveAndItsCheckedBound() started.
+◇ Test aRootWithNoCheckedBoundReportsNoBoundOfItsOwn() started.
+◇ Test aNodeClosedOnItsCheckedBoundHandsItOver() started.
+◇ Test withNoCheckedBoundANodeKeepsItsParentsBound() started.
+◇ Test theSimplexNodeResultCarriesItsCheckedBound() started.
+◇ Test aNodeBelowTheCutoffByItsCheckedBoundIsBranched() started.
+◇ Test boundEventsNeverPassTheOptimum() started.
+✔ Test aNodesBoundIsTheSmallerOfItsObjectiveAndItsCheckedBound() passed after 0.001 seconds.
+✔ Test withNoCheckedBoundANodeKeepsItsParentsBound() passed after 0.001 seconds.
+✔ Test aNodeBelowTheCutoffByItsCheckedBoundIsBranched() passed after 0.001 seconds.
+✔ Test aNodeClosedOnItsCheckedBoundHandsItOver() passed after 0.001 seconds.
+✘ Test anIntegralLeafHandsOverNoMoreThanItsCheckedBound() recorded an issue at CheckedNodeBoundTests.swift:232:9: Expectation failed: expansion.pruned <= 1
+↳ handed over 2.0
+↳ expansion.pruned <= 1 → false
+↳   expansion.pruned → 2.0
+↳   1 → 1.0
+✘ Test aPseudocostIsMeasuredFromTheParentsObjective() recorded an issue at CheckedNodeBoundTests.swift:247:13: Expectation failed: entry.upSum == 0.5
+↳ inherited 1.0: gain 1.5
+↳ entry.upSum == 0.5 → false
+↳   entry.upSum → 1.5
+✘ Test aNodeStoppedAtTheCutoffHandsOverNoMoreThanItsCheckedBound() recorded an issue at CheckedNodeBoundTests.swift:221:9: Expectation failed: expansion.pruned <= 1
+↳ handed over 1.9
+↳ expansion.pruned <= 1 → false
+↳   expansion.pruned → 1.9
+↳   1 → 1.0
+✔ Test theSimplexNodeResultCarriesItsCheckedBound() passed after 0.001 seconds.
+✘ Test anIntegralLeafHandsOverNoMoreThanItsCheckedBound() failed after 0.001 seconds with 1 issue.
+↳ /// Item 2. The engine answers the integral point (1, 1), objective 2, with the checked
+↳ /// bound 1. The point becomes the incumbent; the subtree is closed, and it hands over at
+↳ /// most its checked bound, not the point's objective.
+✘ Test aNodeStoppedAtTheCutoffHandsOverNoMoreThanItsCheckedBound() failed after 0.001 seconds with 1 issue.
+↳ /// Item 1. The engine stops the node at the cutoff 1.9 and its checked bound is 1: what is
+↳ /// closed holds points down to 1, and the node hands over at most 1.
+✔ Test aRootWithNoCheckedBoundReportsNoBoundOfItsOwn() passed after 0.001 seconds.
+✘ Test aPseudocostIsMeasuredFromTheParentsObjective() recorded an issue at CheckedNodeBoundTests.swift:246:13: Expectation failed: entry.upCount == 1
+↳ inherited -inf: 0 gains recorded
+↳ entry.upCount == 1 → false
+↳   entry.upCount → 0
+✔ Suite CheckedNodeBoundRuleTests passed after 0.001 seconds.
+✘ Test aPseudocostIsMeasuredFromTheParentsObjective() recorded an issue at CheckedNodeBoundTests.swift:247:13: Expectation failed: entry.upSum == 0.5
+↳ inherited -inf: gain 0.0
+↳ entry.upSum == 0.5 → false
+↳   entry.upSum → 0.0
+✘ Test aPseudocostIsMeasuredFromTheParentsObjective() failed after 0.001 seconds with 3 issues.
+↳ /// Item 4. A pseudocost is the objective gained per unit of fractionality removed: the
+↳ /// child's objective 1.75 against its parent's 1.5, over the fraction 0.5, is 0.5, whatever
+↳ /// bound the node inherited (1, the parent's checked bound; −∞, under a root without one).
+✘ Suite CheckedNodeBoundFindingTests failed after 0.001 seconds with 5 issues.
+↳ /// Findings of the review of STB-03.5 (2026-12-08), each failing on the code as it stands; a
+↳ /// suite of its own, no known-issue wrapper. Named by what should hold.
+✔ Test boundEventsNeverPassTheOptimum() passed after 1.489 seconds.
+✔ Suite CheckedNodeBoundTests passed after 1.489 seconds.
+✘ Test run with 10 tests in 3 suites failed after 1.489 seconds with 5 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

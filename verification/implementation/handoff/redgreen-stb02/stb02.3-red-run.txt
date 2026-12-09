@@ -1,0 +1,1617 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 1]
+[1 / 48] ZTronLPConditioningTests-product
+[2 / 46] ZTronLPSimplex
+[3 / 49]
+[5 / 49] ZTronLPSimplex
+[18 / 64] ZTronLPCPSAT
+[22 / 72] ZTronLPInteriorPoint
+[24 / 72] ZTronLPCPSAT
+[30 / 72] ZTronLPInteriorPointTests-product
+[31 / 75] ZTronLPBranchAndBound
+[32 / 75] ZTronLPInteriorPoint
+[36 / 79] ZTronLPBranchAndBound
+[40 / 81] ZTronLPSimplex-product
+[46 / 88] ZTronLPCPSAT
+[56 / 96] ZTronLPSimplexTests-product
+[58 / 107] ZTronLPInteriorPointTests-product
+[61 / 110] ZTronLPOptimizer
+[63 / 119] ZTronLPOptimizer
+[66 / 119] ZTronLPSimplexTests-product
+[67 / 119] ZTronLPSimplexTests-product
+[69 / 119] ZTronLPSimplexTests-product
+[69 / 119] ZTronLPOptimizer
+[72 / 128] ZTronLPInteriorPointTests-product
+[75 / 130] ZTronLPBenchmarks-product
+[76 / 130] ZTronLPInteriorPointTests-product
+[79 / 130] ZTronLPInteriorPointTests-product
+[81 / 130] ZTronLPInteriorPointTests-product
+[85 / 130] ZTronLPBranchAndBoundTests-product
+[88 / 130] ZTronLPBranchAndBoundTests-product
+[89 / 130] ZTronLPInteriorPointTests-product
+[92 / 130] ZTronLPTestSupportTests-product
+[94 / 130] ZTronLPTestSupportTests-product
+[97 / 132] ZTronLPInteriorPointTests-product
+[101 / 134] ZTronLPInteriorPointTests-product
+[105 / 135] ZTronLPBranchAndBoundTests-product
+[113 / 144] ZTronLPTestSupportTests-product
+[116 / 143] ZTronLPOptimizer-product
+[118 / 143] ZTronLPIntegrationTests-product
+[119 / 152] ZTronLPOptimizerTests-product
+[121 / 162] ZTronLPIntegrationTests-product
+[122 / 162] ZTronLPCPSATTests-product
+[128 / 162] ZTronLPOptimizerTests-product
+[129 / 162] ZTronLPOptimizerTests-product
+[130 / 162] ZTronLPOptimizerTests-product
+[133 / 162] ZTronLPLivenessTests-product
+[137 / 163] ZTronLPLivenessTests-product
+[140 / 163] ZTronLPIntegrationTests-product
+[141 / 163] ZTronLPCPSATTests-product
+[143 / 165] ZTronLPOptimizerTests-product
+[148 / 167] ZTronLPLivenessTests-product
+[153 / 169] ZTronLPIntegrationTests-product
+[156 / 170] ZTronLPSimplexTests-product
+[162 / 175] ZTronLPCPSATTests-product
+[164 / 175] ZTronLPIntegrationTests-product
+[167 / 176] ZTronLPLivenessTests-product
+[168 / 176] ZTronLPIntegrationTests-product
+[170 / 177] ZTronLPCPSATTests-product
+[172 / 177] ZTronLPCPSATTests-product
+[174 / 178] ZTronLPBranchAndBoundTests-product
+[176 / 178] ZTronLPBranchAndBoundTests-product
+Build complete! (15,06 s)
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1243:13: Expectation failed: returned.outcome.dualRay == [1]
+↳ ray [-1.0]: Optional([-1.0])
+↳ returned.outcome.dualRay == [1] → false
+↳   returned.outcome.dualRay → [-1.0]
+↳     some → [-1.0]
+↳   [1] → [1.0]
+↳     some → [1.0]
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1199:17: Expectation failed: got.outcome.status != .unbounded
+↳ first wrong by 5e-07, ray Optional([1.0, 0.0])
+↳ got.outcome.status != .unbounded → false
+↳   got.outcome.status → .unbounded
+✘ Test theAnswerKeptCarriesItsObjectiveAsItsBound(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:1119:9: Expectation failed: kept.status == .optimal && abs(kept.objective + 10) <= 1e-9
+↳ .numericalFailure("the basis residual check failed three times in a row"), -510.0
+↳ kept.status == .optimal && abs(kept.objective + 10) <= 1e-9 → false
+↳   kept.status == .optimal → false
+↳   abs(kept.objective + 10) <= 1e-9 → <not evaluated>
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:952:9: Expectation failed: kept.status == .optimal
+↳ .numericalFailure("the basis residual check failed three times in a row")
+↳ kept.status == .optimal → false
+↳   kept.status → .numericalFailure("the basis residual check failed three times in a row")
+↳     numericalFailure → "the basis residual check failed three times in a row"
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:952:9: Expectation failed: kept.status == .optimal
+↳ .numericalFailure("the basis residual check failed three times in a row")
+↳ kept.status == .optimal → false
+↳   kept.status → .numericalFailure("the basis residual check failed three times in a row")
+↳     numericalFailure → "the basis residual check failed three times in a row"
+✘ Test theAnswerKeptCarriesItsObjectiveAsItsBound(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:1119:9: Expectation failed: kept.status == .optimal && abs(kept.objective + 10) <= 1e-9
+↳ .numericalFailure("the basis residual check failed three times in a row"), -510.0
+↳ kept.status == .optimal && abs(kept.objective + 10) <= 1e-9 → false
+↳   kept.status == .optimal → false
+↳   abs(kept.objective + 10) <= 1e-9 → <not evaluated>
+✘ Test aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:1339:9: Expectation failed: kept.status == .optimal && UnscaledResolveTests.isTheAnswer(of: near, kept)
+↳ .numericalFailure("an unbounded ray could not be verified")
+↳ kept.status == .optimal && UnscaledResolveTests.isTheAnswer(of: near, kept) → false
+↳   kept.status == .optimal → false
+↳   UnscaledResolveTests.isTheAnswer(of: near, kept) → <not evaluated>
+✘ Test theAnswerKeptCarriesItsObjectiveAsItsBound(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:1120:25: Expectation failed: kept.dualBound
+↳ kept.dualBound → nil
+↳   kept → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("the basis residual check failed three times in a row"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: -510.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [10.0, 1000000000.0], y: [-5e-07], d: [-1.0, 0.0, -5e-07], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper], basic: [1]), primalRay: nil, dualRay: nil, iterations: 1, phase1Iterations: 0, refactorizations: 5, degeneracy: 0.0, warnings: [])
+↳     status → .numericalFailure("the basis residual check failed three times in a row")
+↳       numericalFailure → "the basis residual check failed three times in a row"
+↳     finalMethod → .dual
+↳     objective → -510.0
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [10.0, 1000000000.0]
+↳     y → [-5e-07]
+↳     d → [-1.0, 0.0, -5e-07]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper], basic: [1])
+↳       status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper]
+↳       basic → [1]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 1
+↳     phase1Iterations → 0
+↳     refactorizations → 5
+↳     degeneracy → 0.0
+↳     warnings → []
+↳   dualBound → nil
+✘ Test aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:1341:9: Expectation failed: left.contains("5e-07") && left.contains(Simplex.unverifiedRay)
+↳ ["a warning of the scaled run", "the dual method concluded that the problem is unbounded with a ray that does not pass the check on the problem as given (CompiledLP.rayCheck); it runs once more from the same basis, factored afresh, with a pivot tolerance of 1e-06"]
+↳ left.contains("5e-07") && left.contains(Simplex.unverifiedRay) → false
+↳   left.contains("5e-07") → false
+↳   left.contains(Simplex.unverifiedRay) → <not evaluated>
+✘ Test theAnswerKeptCarriesItsObjectiveAsItsBound(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:1120:25: Expectation failed: kept.dualBound
+↳ kept.dualBound → nil
+↳   kept → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("the basis residual check failed three times in a row"), finalMethod: ZTronLPSimplex.Simplex.Method.primal, objective: -510.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [10.0, 1000000000.0], y: [-5e-07], d: [-1.0, 0.0, -5e-07], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper], basic: [1]), primalRay: nil, dualRay: nil, iterations: 2, phase1Iterations: 0, refactorizations: 5, degeneracy: 0.0, warnings: [])
+↳     status → .numericalFailure("the basis residual check failed three times in a row")
+↳       numericalFailure → "the basis residual check failed three times in a row"
+↳     finalMethod → .primal
+↳     objective → -510.0
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [10.0, 1000000000.0]
+↳     y → [-5e-07]
+↳     d → [-1.0, 0.0, -5e-07]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper], basic: [1])
+↳       status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper]
+↳       basic → [1]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 2
+↳     phase1Iterations → 0
+↳     refactorizations → 5
+↳     degeneracy → 0.0
+↳     warnings → []
+↳   dualBound → nil
+✘ Test anOptimalSecondAnswerIsMeasuredOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1065:31: Expectation failed: near.got.warning
+↳ near.got.warning → nil
+↳   near.got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: true, x: [10.0, 10.0], y: [0.0], d: [5e-07, -1.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: true, x: [10.0, 10.0], y: [0.0], d: [5e-07, -1.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .optimal
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → true
+↳       dualFeasible → true
+↳       x → [10.0, 10.0]
+↳       y → [0.0]
+↳       d → [5e-07, -1.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   warning → nil
+✘ Test aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:1339:9: Expectation failed: kept.status == .optimal && UnscaledResolveTests.isTheAnswer(of: near, kept)
+↳ .numericalFailure("an unbounded ray could not be verified")
+↳ kept.status == .optimal && UnscaledResolveTests.isTheAnswer(of: near, kept) → false
+↳   kept.status == .optimal → false
+↳   UnscaledResolveTests.isTheAnswer(of: near, kept) → <not evaluated>
+✘ Test aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:1341:9: Expectation failed: left.contains("5e-07") && left.contains(Simplex.unverifiedRay)
+↳ ["a warning of the scaled run", "the primal method concluded that the problem is unbounded with a ray that does not pass the check on the problem as given (CompiledLP.rayCheck); it runs once more from the same basis, factored afresh, with a pivot tolerance of 1e-06"]
+↳ left.contains("5e-07") && left.contains(Simplex.unverifiedRay) → false
+↳   left.contains("5e-07") → false
+↳   left.contains(Simplex.unverifiedRay) → <not evaluated>
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1262:21: Expectation failed: UnscaledResolveTests.isTheAnswer(of: first, got.outcome)
+↳ first wrong by 5e-07, ray Optional([1.0]): .infeasible
+↳ UnscaledResolveTests.isTheAnswer(of: first, got.outcome) → false
+↳   first → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [5.0, 0.0], y: [0.0], d: [0.0, -5e-07, 1.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0]), primalRay: nil, dualRay: nil, iterations: 7, phase1Iterations: 3, refactorizations: 2, degeneracy: 0.0, warnings: ["a warning of the scaled run"])
+↳     status → .optimal
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → 0.0
+↳       some → 0.0
+↳     primalFeasible → true
+↳     dualFeasible → true
+↳     x → [5.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, -5e-07, 1.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0])
+↳       status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower]
+↳       basic → [0]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 7
+↳     phase1Iterations → 3
+↳     refactorizations → 2
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run"]
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .infeasible
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → [1.0]
+↳       some → [1.0]
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:954:9: Expectation failed: UnscaledResolveTests.isTheAnswer(of: near.first, kept)
+↳ [10.0, 1.0]
+↳ UnscaledResolveTests.isTheAnswer(of: near.first, kept) → false
+↳   near.first → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.primal, objective: -10.0, dualBound: Optional(-10.0), primalFeasible: true, dualFeasible: true, x: [10.0, 0.0], y: [0.0], d: [-1.0, -5e-07, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 1, phase1Iterations: 0, refactorizations: 1, degeneracy: 0.0, warnings: [])
+↳     status → .optimal
+↳     finalMethod → .primal
+↳     objective → -10.0
+↳     dualBound → -10.0
+↳       some → -10.0
+↳     primalFeasible → true
+↳     dualFeasible → true
+↳     x → [10.0, 0.0]
+↳     y → [0.0]
+↳     d → [-1.0, -5e-07, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 1
+↳     phase1Iterations → 0
+↳     refactorizations → 1
+↳     degeneracy → 0.0
+↳     warnings → []
+↳   kept → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("the basis residual check failed three times in a row"), finalMethod: ZTronLPSimplex.Simplex.Method.primal, objective: -10.0000005, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [10.0, 1.0], y: [-5e-07], d: [-1.0, 0.0, -5e-07], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper], basic: [1]), primalRay: nil, dualRay: nil, iterations: 2, phase1Iterations: 0, refactorizations: 5, degeneracy: 0.0, warnings: [])
+↳     status → .numericalFailure("the basis residual check failed three times in a row")
+↳       numericalFailure → "the basis residual check failed three times in a row"
+↳     finalMethod → .primal
+↳     objective → -10.0000005
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [10.0, 1.0]
+↳     y → [-5e-07]
+↳     d → [-1.0, 0.0, -5e-07]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper], basic: [1])
+↳       status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper]
+↳       basic → [1]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 2
+↳     phase1Iterations → 0
+↳     refactorizations → 5
+↳     degeneracy → 0.0
+↳     warnings → []
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1268:17: Expectation failed: (got.warning ?? "").contains("infeasible")
+↳ first wrong by 5e-07, ray Optional([1.0]): 
+↳ (got.warning ?? "").contains("infeasible") → false
+↳   (got.warning ?? "") → ""
+✘ Test aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:1348:9: Expectation failed: missed.contains("1.0") && missed.contains(Simplex.unverifiedRay)
+↳ ["a warning of the scaled run", "the dual method concluded that the problem is unbounded with a ray that does not pass the check on the problem as given (CompiledLP.rayCheck); it runs once more from the same basis, factored afresh, with a pivot tolerance of 1e-06"]
+↳ missed.contains("1.0") && missed.contains(Simplex.unverifiedRay) → false
+↳   missed.contains("1.0") → false
+↳   missed.contains(Simplex.unverifiedRay) → <not evaluated>
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:956:9: Expectation failed: UnscaledResolveTests.names(near.left, in: left) && left.contains("ill-conditioned")
+↳ []
+↳ UnscaledResolveTests.names(near.left, in: left) && left.contains("ill-conditioned") → false
+↳   UnscaledResolveTests.names(near.left, in: left) → false
+↳   left.contains("ill-conditioned") → <not evaluated>
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:957:9: Expectation failed: left.contains(KeptAnswerTests.residualFailure)
+↳ []
+↳ left.contains(KeptAnswerTests.residualFailure) → false
+↳   left → ""
+↳   KeptAnswerTests.residualFailure → "the basis residual check failed three times in a row"
+✘ Test aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:1348:9: Expectation failed: missed.contains("1.0") && missed.contains(Simplex.unverifiedRay)
+↳ ["a warning of the scaled run", "the primal method concluded that the problem is unbounded with a ray that does not pass the check on the problem as given (CompiledLP.rayCheck); it runs once more from the same basis, factored afresh, with a pivot tolerance of 1e-06"]
+↳ missed.contains("1.0") && missed.contains(Simplex.unverifiedRay) → false
+↳   missed.contains("1.0") → false
+↳   missed.contains(Simplex.unverifiedRay) → <not evaluated>
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1201:21: Expectation failed: UnscaledResolveTests.isTheAnswer(of: first, got.outcome)
+↳ first wrong by 5e-07, ray Optional([1.0, 0.0]): .unbounded
+↳ UnscaledResolveTests.isTheAnswer(of: first, got.outcome) → false
+↳   first → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [0.0, 0.0], y: [0.0], d: [-5e-07, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 7, phase1Iterations: 3, refactorizations: 2, degeneracy: 0.0, warnings: ["a warning of the scaled run"])
+↳     status → .optimal
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → 0.0
+↳       some → 0.0
+↳     primalFeasible → true
+↳     dualFeasible → true
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [-5e-07, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 7
+↳     phase1Iterations → 3
+↳     refactorizations → 2
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run"]
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0, 0.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .unbounded
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → true
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → [1.0, 0.0]
+↳       some → [1.0, 0.0]
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1205:17: Expectation failed: (got.warning ?? "").contains("unbounded")
+↳ first wrong by 5e-07, ray Optional([1.0, 0.0]): 
+↳ (got.warning ?? "").contains("unbounded") → false
+↳   (got.warning ?? "") → ""
+✘ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) recorded an issue with 2 arguments method → .primal, c1 → 1.0 at UnscaledResolveTests.swift:1001:9: Expectation failed: got.outcome.warnings == first.warnings + alone.warnings + [warning]
+↳ ["a warning of the scaled run"]
+↳ got.outcome.warnings == first.warnings + alone.warnings + [warning] → false
+↳   got.outcome.warnings → ["a warning of the scaled run"]
+↳   first.warnings + alone.warnings + [warning] → ["a warning of the scaled run", "the scaled run\'s answer is not returned: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0), and the run without scaling, which was to repair it, ended in a numerical failure: the basis residual check failed three times in a row"]
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:970:9: Expectation failed: UnscaledResolveTests.names(far.left, in: missed)
+↳ []
+↳ UnscaledResolveTests.names(far.left, in: missed) → false
+↳   far.left → UnscaledViolation(primal: 0.0, dual: 1.0)
+↳     primal → 0.0
+↳     dual → 1.0
+↳   missed → ""
+✘ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) recorded an issue with 2 arguments method → .primal, c1 → 1.0 at UnscaledResolveTests.swift:1002:9: Expectation failed: got.heard == alone.warnings + [warning]
+↳ []
+↳ got.heard == alone.warnings + [warning] → false
+↳   got.heard → []
+↳   alone.warnings + [warning] → ["the scaled run\'s answer is not returned: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0), and the run without scaling, which was to repair it, ended in a numerical failure: the basis residual check failed three times in a row"]
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:971:9: Expectation failed: missed.contains(KeptAnswerTests.residualFailure)
+↳ []
+↳ missed.contains(KeptAnswerTests.residualFailure) → false
+↳   missed → ""
+↳   KeptAnswerTests.residualFailure → "the basis residual check failed three times in a row"
+✘ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) recorded an issue with 2 arguments method → .dual, c1 → 1.0 at UnscaledResolveTests.swift:1001:9: Expectation failed: got.outcome.warnings == first.warnings + alone.warnings + [warning]
+↳ ["a warning of the scaled run"]
+↳ got.outcome.warnings == first.warnings + alone.warnings + [warning] → false
+↳   got.outcome.warnings → ["a warning of the scaled run"]
+↳   first.warnings + alone.warnings + [warning] → ["a warning of the scaled run", "the scaled run\'s answer is not returned: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0), and the run without scaling, which was to repair it, ended in a numerical failure: the basis residual check failed three times in a row"]
+✘ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) recorded an issue with 2 arguments method → .dual, c1 → 5e-07 at UnscaledResolveTests.swift:997:9: Expectation failed: UnscaledResolveTests.isTheAnswer(of: expected.outcome, got.outcome)
+↳ .numericalFailure("the basis residual check failed three times in a row")
+↳ UnscaledResolveTests.isTheAnswer(of: expected.outcome, got.outcome) → false
+↳   expected.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: -10.0, dualBound: Optional(-10.0), primalFeasible: true, dualFeasible: true, x: [10.0, 0.0], y: [0.0], d: [-1.0, -5e-07, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 101, phase1Iterations: 10, refactorizations: 1005, degeneracy: 0.0, warnings: ["a warning of the scaled run"])
+↳     status → .optimal
+↳     finalMethod → .dual
+↳     objective → -10.0
+↳     dualBound → -10.0
+↳       some → -10.0
+↳     primalFeasible → true
+↳     dualFeasible → true
+↳     x → [10.0, 0.0]
+↳     y → [0.0]
+↳     d → [-1.0, -5e-07, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 101
+↳     phase1Iterations → 10
+↳     refactorizations → 1005
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run"]
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("the basis residual check failed three times in a row"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: -10.0000005, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [10.0, 1.0], y: [-5e-07], d: [-1.0, 0.0, -5e-07], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper], basic: [1]), primalRay: nil, dualRay: nil, iterations: 101, phase1Iterations: 10, refactorizations: 1005, degeneracy: 0.0, warnings: ["a warning of the scaled run"])
+↳     status → .numericalFailure("the basis residual check failed three times in a row")
+↳       numericalFailure → "the basis residual check failed three times in a row"
+↳     finalMethod → .dual
+↳     objective → -10.0000005
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [10.0, 1.0]
+↳     y → [-5e-07]
+↳     d → [-1.0, 0.0, -5e-07]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper], basic: [1])
+↳       status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper]
+↳       basic → [1]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 101
+↳     phase1Iterations → 10
+↳     refactorizations → 100✘ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) recorded an issue with 2 arguments method → .dual, c1 → 5e-07 at UnscaledResolveTests.swift:1002:9: Expectation failed: got.heard == alone.warnings + [warning]
+↳ []
+↳ got.heard == alone.warnings + [warning] → false
+↳   got.heard → []
+↳   alone.warnings + [warning] → ["the solution is optimal within the tolerances of the scaled problem, but a violation remains on the problem as given that solving again without scaling could not remove (a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07; that run ended in a numerical failure: the basis residual check failed three times in a row): the problem is ill-conditioned or badly scaled"]
+✘ Test aFirstAnswerThatViolatesNothingIsKept() recorded an issue at UnscaledResolveTests.swift:1095:9: Expectation failed: got.outcome.status == .optimal && UnscaledResolveTests.isTheAnswer(of: first, got.outcome)
+↳ got.outcome.status == .optimal && UnscaledResolveTests.isTheAnswer(of: first, got.outcome) → false
+↳   got.outcome.status == .optimal → false
+↳   UnscaledResolveTests.isTheAnswer(of: first, got.outcome) → <not evaluated>
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:956:9: Expectation failed: UnscaledResolveTests.names(near.left, in: left) && left.contains("ill-conditioned")
+↳ []
+↳ UnscaledResolveTests.names(near.left, in: left) && left.contains("ill-conditioned") → false
+↳   UnscaledResolveTests.names(near.left, in: left) → false
+↳   left.contains("ill-conditioned") → <not evaluated>
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1269:17: Expectation failed: Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false))
+↳ first wrong by 5e-07, ray Optional([1.0])
+↳ Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false)) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .infeasible
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → [1.0]
+↳         some → [1.0]
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   Self.row(first, wrongBy: wrong, unproved, certified: false) → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [5.0, 0.0], y: [0.0], d: [0.0, -5e-07, 1.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the run without scaling concluded \"infeasible\", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the solution is the scaled run\'s, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [5.0, 0.0], y: [0.0], d: [0.0, -5e-07, 1.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .optimal
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → 0.0
+↳         some → 0.0
+↳       primalFeasible → true
+↳       dualFeasible → true
+↳       x → [5.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, -5e-07, 1.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0])
+↳         status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower]
+↳         basic → [0]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the run without scaling concluded "infeasible", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the solution is the scaled run's, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"
+↳       some → "the run without scaling concluded "infeasible", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the solution is the scaled run's, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"
+✘ Test anInfeasibleClaimWithoutARayIsProvedByACrossedBound() recorded an issue at UnscaledResolveTests.swift:1288:9: Expectation failed: UnscaledResolveTests.isAFailure(Simplex.uncertifiedInfeasibility, refused.outcome)
+↳ .infeasible
+↳ UnscaledResolveTests.isAFailure(Simplex.uncertifiedInfeasibility, refused.outcome) → false
+↳   Simplex.uncertifiedInfeasibility → "infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"
+↳   refused.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .infeasible
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✔ Test aHealthySecondRunIsTakenWithoutAWord(_:c1:) with 4 test cases passed after 0.003 seconds.
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:957:9: Expectation failed: left.contains(KeptAnswerTests.residualFailure)
+↳ []
+↳ left.contains(KeptAnswerTests.residualFailure) → false
+↳   left → ""
+↳   KeptAnswerTests.residualFailure → "the basis residual check failed three times in a row"
+✘ Test theAnswerKeptCarriesItsObjectiveAsItsBound(_:) with 2 test cases failed after 0.003 seconds with 4 issues.
+↳ /// POTENTIALLY PROBLEMATIC (§13.17, item 12), seen at the bound: for STB-03. A
+↳ /// demonstration of what the rule does, not a promise of the specification.
+↳ ///
+↳ /// The answer that is kept is the scaled run's as it is, and an optimal outcome carries its
+↳ /// objective as its dual bound. On the model of `theLimitKeepsAnAnswerFarFromTheOptimum`
+↳ /// (5 tolerances out, 500 above the optimum) what `secondRun` returns after a failed second
+↳ /// run says that -10 is a lower bound of an optimum of -510.
+✘ Test anOptimalSecondAnswerIsMeasuredOnTheProblem() failed after 0.003 seconds with 1 issue.
+↳ /// The second answer is measured as the first is, each on its own values: an optimal second
+↳ /// answer that holds is taken; one with a violation is taken only where it is near and the
+↳ /// first is not; two answers beyond the limit make the failure of the table. Each case is
+↳ /// the table's row for the flags a reader of the numbers would state (the allowance of the
+↳ /// reduced cost is 1e-7: 5e-7 and 9e-7 are near, 1e-5 and 1 are not).
+✘ Test aClaimTheSecondRunWithdrawsKeepsANearFirstAnswer(_:) with 2 test cases failed after 0.003 seconds with 6 issues.
+↳ /// `supportcase35` in small (§4.2): the second run concludes "unbounded" with a ray that
+↳ /// fails the check twice, and the engine withdraws the claim (`faults.rejectedRays = 2`,
+↳ /// STB-01.4). Beside a near first answer that answer is kept, `.optimal`, and the warning
+↳ /// names the violation left and the withdrawn claim; beside a far one the withdrawal is
+↳ /// what comes back, with a warning that names what the first answer missed by.
+✘ Test anInfeasibleClaimWithoutARayIsProvedByACrossedBound() failed after 0.003 seconds with 1 issue.
+↳ /// An "infeasible" with no dual ray is the engine's answer to a crossed bound, which no
+↳ /// combination of rows proves: it is certified by the bound that is crossed on the problem
+↳ /// (`CompiledLP.firstCrossedBound`, `d1_crossed_column`), and by nothing where none is.
+✔ Test aCertifiedClaimOfTheSecondRunIsReturned(_:) with 2 test cases passed after 0.003 seconds.
+✘ Test theRayIsCheckedAtTheTolerancesOfTheStrategy() recorded an issue at UnscaledResolveTests.swift:1219:9: Expectation failed: UnscaledResolveTests.isAFailure(Simplex.unverifiedRay, strict.outcome)
+↳ .unbounded
+↳ UnscaledResolveTests.isAFailure(Simplex.unverifiedRay, strict.outcome) → false
+↳   Simplex.unverifiedRay → "an unbounded ray could not be verified"
+↳   strict.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0, 0.9999995]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .unbounded
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → true
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → [1.0, 0.9999995]
+↳       some → [1.0, 0.9999995]
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test theRayIsCheckedAtTheTolerancesOfTheStrategy() failed after 0.003 seconds with 1 issue.
+↳ /// The ray is checked at the dual feasibility tolerance the strategy was given. (1, 1 - 5e-7)
+↳ /// leaves the row by 5e-7, where the allowance is twice the tolerance: refused at 1e-7,
+↳ /// passed at 1e-6.
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:970:9: Expectation failed: UnscaledResolveTests.names(far.left, in: missed)
+↳ []
+↳ UnscaledResolveTests.names(far.left, in: missed) → false
+↳   far.left → UnscaledViolation(primal: 0.0, dual: 1.0)
+↳     primal → 0.0
+↳     dual → 1.0
+↳   missed → ""
+✘ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) recorded an issue with 2 arguments method → .primal, c1 → 5e-07 at UnscaledResolveTests.swift:997:9: Expectation failed: UnscaledResolveTests.isTheAnswer(of: expected.outcome, got.outcome)
+↳ .numericalFailure("the basis residual check failed three times in a row")
+↳ UnscaledResolveTests.isTheAnswer(of: expected.outcome, got.outcome) → false
+↳   expected.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.primal, objective: -10.0, dualBound: Optional(-10.0), primalFeasible: true, dualFeasible: true, x: [10.0, 0.0], y: [0.0], d: [-1.0, -5e-07, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 102, phase1Iterations: 10, refactorizations: 1005, degeneracy: 0.0, warnings: ["a warning of the scaled run"])
+↳     status → .optimal
+↳     finalMethod → .primal
+↳     objective → -10.0
+↳     dualBound → -10.0
+↳       some → -10.0
+↳     primalFeasible → true
+↳     dualFeasible → true
+↳     x → [10.0, 0.0]
+↳     y → [0.0]
+↳     d → [-1.0, -5e-07, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 102
+↳     phase1Iterations → 10
+↳     refactorizations → 1005
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run"]
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("the basis residual check failed three times in a row"), finalMethod: ZTronLPSimplex.Simplex.Method.primal, objective: -10.0000005, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [10.0, 1.0], y: [-5e-07], d: [-1.0, 0.0, -5e-07], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper], basic: [1]), primalRay: nil, dualRay: nil, iterations: 102, phase1Iterations: 10, refactorizations: 1005, degeneracy: 0.0, warnings: ["a warning of the scaled run"])
+↳     status → .numericalFailure("the basis residual check failed three times in a row")
+↳       numericalFailure → "the basis residual check failed three times in a row"
+↳     finalMethod → .primal
+↳     objective → -10.0000005
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [10.0, 1.0]
+↳     y → [-5e-07]
+↳     d → [-1.0, 0.0, -5e-07]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper], basic: [1])
+↳       status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atUpper]
+↳       basic → [1]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 102
+↳     phase1Iterations → 10
+↳     refactorizations → 1005
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run"]
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:971:9: Expectation failed: missed.contains(KeptAnswerTests.residualFailure)
+↳ []
+↳ missed.contains(KeptAnswerTests.residualFailure) → false
+↳   missed → ""
+↳   KeptAnswerTests.residualFailure → "the basis residual check failed three times in a row"
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1262:21: Expectation failed: UnscaledResolveTests.isTheAnswer(of: first, got.outcome)
+↳ first wrong by 5e-07, ray Optional([-1.0]): .infeasible
+↳ UnscaledResolveTests.isTheAnswer(of: first, got.outcome) → false
+↳   first → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [5.0, 0.0], y: [0.0], d: [0.0, -5e-07, 1.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0]), primalRay: nil, dualRay: nil, iterations: 7, phase1Iterations: 3, refactorizations: 2, degeneracy: 0.0, warnings: ["a warning of the scaled run"])
+↳     status → .optimal
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → 0.0
+↳       some → 0.0
+↳     primalFeasible → true
+↳     dualFeasible → true
+↳     x → [5.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, -5e-07, 1.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0])
+↳       status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower]
+↳       basic → [0]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 7
+↳     phase1Iterations → 3
+↳     refactorizations → 2
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run"]
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([-1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .infeasible
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → [-1.0]
+↳       some → [-1.0]
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test aFailedSecondRunKeepsANearFirstAnswer(_:) with 2 test cases failed after 0.004 seconds with 12 issues.
+↳ /// STB-02.3, the row's check. With three failing residual checks the second run ends in a
+↳ /// numerical failure. On `mixedRowLP(k: 20, c1: 5e-7)` the first answer misses by 5
+↳ /// tolerances: it is kept, `.optimal`, its objective the optimum to 1e-6, with a warning
+↳ /// that names the violation left. On `mixedRowLP(k: 20)` it misses by 1e7 tolerances and is
+↳ /// 1 above the optimum: the answer is the second run's failure, with a warning that names
+↳ /// what the first answer missed by.
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1268:17: Expectation failed: (got.warning ?? "").contains("infeasible")
+↳ first wrong by 5e-07, ray Optional([-1.0]): 
+↳ (got.warning ?? "").contains("infeasible") → false
+↳   (got.warning ?? "") → ""
+✘ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) recorded an issue with 2 arguments method → .primal, c1 → 5e-07 at UnscaledResolveTests.swift:1001:9: Expectation failed: got.outcome.warnings == first.warnings + alone.warnings + [warning]
+↳ ["a warning of the scaled run"]
+↳ got.outcome.warnings == first.warnings + alone.warnings + [warning] → false
+↳   got.outcome.warnings → ["a warning of the scaled run"]
+↳   first.warnings + alone.warnings + [warning] → ["a warning of the scaled run", "the solution is optimal within the tolerances of the scaled problem, but a violation remains on the problem as given that solving again without scaling could not remove (a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07; that run ended in a numerical failure: the basis residual check failed three times in a row): the problem is ill-conditioned or badly scaled"]
+✘ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) recorded an issue with 2 arguments method → .primal, c1 → 5e-07 at UnscaledResolveTests.swift:1002:9: Expectation failed: got.heard == alone.warnings + [warning]
+↳ []
+↳ got.heard == alone.warnings + [warning] → false
+↳   got.heard → []
+↳   alone.warnings + [warning] → ["the solution is optimal within the tolerances of the scaled problem, but a violation remains on the problem as given that solving again without scaling could not remove (a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07; that run ended in a numerical failure: the basis residual check failed three times in a row): the problem is ill-conditioned or badly scaled"]
+✘ Test whatComesBackIsTheTableOnWhatIsMeasured(_:c1:) with 4 test cases failed after 0.004 seconds with 10 issues.
+↳ /// What comes back is the table's choice on what is measured, once: the answer, the
+↳ /// counters of both runs (the first answer is marked, so that a sum can be told from its
+↳ /// terms and from a sum made twice) and the warnings of both engines, the first run's
+↳ /// first. The table's warning comes after them, and the sink is sent it after whatever the
+↳ /// second engine sent; the warnings of the first run are not sent again.
+✘ Test aFirstAnswerThatViolatesNothingIsKept() recorded an issue at UnscaledResolveTests.swift:1099:9: Expectation failed: Self.agree(got, expected)
+↳ 
+↳ Self.agree(got, expected) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("the basis is singular"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [10.0, 10.0], y: [0.0], d: [-1.0, -1.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("the basis is singular"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [10.0, 10.0], y: [0.0], d: [-1.0, -1.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .numericalFailure("the basis is singular")
+↳         numericalFailure → "the basis is singular"
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [10.0, 10.0]
+↳       y → [0.0]
+↳       d → [-1.0, -1.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   expected → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: true, x: [10.0, 10.0], y: [0.0], d: [-1.0, -1.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the solution is optimal within the tolerances of the scaled problem, but a violation remains on the problem as given that solving again without scaling could not remove (a bound exceeded by 0.0, a reduced cost of the wrong sign by 0.0; that run ended in a numerical failure: the basis is singular): the problem is ill-conditioned or badly scaled"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: true, x: [10.0, 10.0], y: [0.0], d: [-1.0, -1.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .optimal
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → true
+↳       dualFeasible → true
+↳       x → [10.0, 10.0]
+↳       y → [0.0]
+↳       d → [-1.0, -1.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.atUpper, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the solution is optimal within the tolerances of the scaled problem, but a violation remains on the problem as given that solving again without scaling could not remove (a bound exceeded by 0.0, a reduced cost of the wrong sign by 0.0; that run ended in a numerical failure: the basis is singular): the problem is ill-conditioned or badly scaled"
+↳       some → "the solution is optimal within the tolerances of the scaled problem, but a violation remains on the problem as given that solving again without scaling could not remove (a bound exceeded by 0.0, a reduced cost of the wrong sign by 0.0; that run ended in a numerical failure: the basis is singular): the problem is ill-conditioned or badly scaled"
+✘ Test aFirstAnswerThatViolatesNothingIsKept() recorded an issue at UnscaledResolveTests.swift:1100:9: Expectation failed: (got.warning ?? "").contains("the basis is singular")
+↳ 
+↳ (got.warning ?? "").contains("the basis is singular") → false
+↳   (got.warning ?? "") → ""
+✘ Test aFirstAnswerThatViolatesNothingIsKept() failed after 0.004 seconds with 3 issues.
+↳ /// A first answer that violates nothing is no reason for a second run, and `solveReduced`
+↳ /// makes none. Handed in all the same, it is measured as it is: nothing is violated, so it
+↳ /// is near (`a2_clean_near`) and the table never makes a failure of it
+↳ /// (`d3_clean_first_is_never_failed`): it is kept where the second run fails, and a second
+↳ /// run that ends in a clean optimum is taken.
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1206:17: Expectation failed: Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false))
+↳ first wrong by 5e-07, ray Optional([1.0, 0.0])
+↳ Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false)) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0, 0.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0, 0.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .unbounded
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → true
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → [1.0, 0.0]
+↳         some → [1.0, 0.0]
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   Self.row(first, wrongBy: wrong, unproved, certified: false) → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [0.0, 0.0], y: [0.0], d: [-5e-07, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the run without scaling concluded \"unbounded\", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the solution is the scaled run\'s, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [0.0, 0.0], y: [0.0], d: [-5e-07, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .optimal
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → 0.0
+↳         some → 0.0
+↳       primalFeasible → true
+↳       dualFeasible → true
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [-5e-07, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the solution is the scaled run's, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"
+↳       some → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the solution is the scaled run's, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1199:17: Expectation failed: got.outcome.status != .unbounded
+↳ first wrong by 5e-07, ray Optional([1.0])
+↳ got.outcome.status != .unbounded → false
+↳   got.outcome.status → .unbounded
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1269:17: Expectation failed: Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false))
+↳ first wrong by 5e-07, ray Optional([-1.0])
+↳ Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false)) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([-1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([-1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .infeasible
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → [-1.0]
+↳         some → [-1.0]
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   Self.row(first, wrongBy: wrong, unproved, certified: false) → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [5.0, 0.0], y: [0.0], d: [0.0, -5e-07, 1.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the run without scaling concluded \"infeasible\", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the solution is the scaled run\'s, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [5.0, 0.0], y: [0.0], d: [0.0, -5e-07, 1.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .optimal
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → 0.0
+↳         some → 0.0
+↳       primalFeasible → true
+↳       dualFeasible → true
+↳       x → [5.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, -5e-07, 1.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0])
+↳         status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower]
+↳         basic → [0]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the run without scaling concluded "infeasible", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the solution is the scaled run's, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"
+↳       some → "the run without scaling concluded "infeasible", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the solution is the scaled run's, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1201:21: Expectation failed: UnscaledResolveTests.isTheAnswer(of: first, got.outcome)
+↳ first wrong by 5e-07, ray Optional([1.0]): .unbounded
+↳ UnscaledResolveTests.isTheAnswer(of: first, got.outcome) → false
+↳   first → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [0.0, 0.0], y: [0.0], d: [-5e-07, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 7, phase1Iterations: 3, refactorizations: 2, degeneracy: 0.0, warnings: ["a warning of the scaled run"])
+↳     status → .optimal
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → 0.0
+↳       some → 0.0
+↳     primalFeasible → true
+↳     dualFeasible → true
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [-5e-07, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 7
+↳     phase1Iterations → 3
+↳     refactorizations → 2
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run"]
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .unbounded
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → true
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → [1.0]
+↳       some → [1.0]
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1205:17: Expectation failed: (got.warning ?? "").contains("unbounded")
+↳ first wrong by 5e-07, ray Optional([1.0]): 
+↳ (got.warning ?? "").contains("unbounded") → false
+↳   (got.warning ?? "") → ""
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1262:21: Expectation failed: UnscaledResolveTests.isTheAnswer(of: first, got.outcome)
+↳ first wrong by 5e-07, ray nil: .infeasible
+↳ UnscaledResolveTests.isTheAnswer(of: first, got.outcome) → false
+↳   first → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [5.0, 0.0], y: [0.0], d: [0.0, -5e-07, 1.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0]), primalRay: nil, dualRay: nil, iterations: 7, phase1Iterations: 3, refactorizations: 2, degeneracy: 0.0, warnings: ["a warning of the scaled run"])
+↳     status → .optimal
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → 0.0
+↳       some → 0.0
+↳     primalFeasible → true
+↳     dualFeasible → true
+↳     x → [5.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, -5e-07, 1.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower], basic: [0])
+↳       status → [ZTronLPCore.BasisStatus.basic, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower]
+↳       basic → [0]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 7
+↳     phase1Iterations → 3
+↳     refactorizations → 2
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run"]
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .infeasible
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1268:17: Expectation failed: (got.warning ?? "").contains("infeasible")
+↳ first wrong by 5e-07, ray nil: 
+↳ (got.warning ?? "").contains("infeasible") → false
+↳   (got.warning ?? "") → ""
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1206:17: Expectation failed: Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false))
+↳ first wrong by 5e-07, ray Optional([1.0])
+↳ Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false)) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .unbounded
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → true
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → [1.0]
+↳         some → [1.0]
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   Self.row(first, wrongBy: wrong, unproved, certified: false) → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [0.0, 0.0], y: [0.0], d: [-5e-07, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the run without scaling concluded \"unbounded\", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the solution is the scaled run\'s, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [0.0, 0.0], y: [0.0], d: [-5e-07, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .optimal
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → 0.0
+↳         some → 0.0
+↳       primalFeasible → true
+↳       dualFeasible → true
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [-5e-07, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the solution is the scaled run's, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"
+↳       some → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the solution is the scaled run's, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1199:17: Expectation failed: got.outcome.status != .unbounded
+↳ first wrong by 5e-07, ray nil
+↳ got.outcome.status != .unbounded → false
+↳   got.outcome.status → .unbounded
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1201:21: Expectation failed: UnscaledResolveTests.isTheAnswer(of: first, got.outcome)
+↳ first wrong by 5e-07, ray nil: .unbounded
+↳ UnscaledResolveTests.isTheAnswer(of: first, got.outcome) → false
+↳   first → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [0.0, 0.0], y: [0.0], d: [-5e-07, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 7, phase1Iterations: 3, refactorizations: 2, degeneracy: 0.0, warnings: ["a warning of the scaled run"])
+↳     status → .optimal
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → 0.0
+↳       some → 0.0
+↳     primalFeasible → true
+↳     dualFeasible → true
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [-5e-07, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 7
+↳     phase1Iterations → 3
+↳     refactorizations → 2
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run"]
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .unbounded
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → true
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1205:17: Expectation failed: (got.warning ?? "").contains("unbounded")
+↳ first wrong by 5e-07, ray nil: 
+↳ (got.warning ?? "").contains("unbounded") → false
+↳   (got.warning ?? "") → ""
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1264:21: Expectation failed: UnscaledResolveTests.isAFailure(Simplex.uncertifiedInfeasibility, got.outcome)
+↳ first wrong by 1.0, ray Optional([1.0]): .infeasible
+↳ UnscaledResolveTests.isAFailure(Simplex.uncertifiedInfeasibility, got.outcome) → false
+↳   Simplex.uncertifiedInfeasibility → "infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .infeasible
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → [1.0]
+↳       some → [1.0]
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1268:17: Expectation failed: (got.warning ?? "").contains("infeasible")
+↳ first wrong by 1.0, ray Optional([1.0]): 
+↳ (got.warning ?? "").contains("infeasible") → false
+↳   (got.warning ?? "") → ""
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1206:17: Expectation failed: Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false))
+↳ first wrong by 5e-07, ray nil
+↳ Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false)) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .unbounded
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → true
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   Self.row(first, wrongBy: wrong, unproved, certified: false) → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [0.0, 0.0], y: [0.0], d: [-5e-07, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the run without scaling concluded \"unbounded\", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the solution is the scaled run\'s, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.optimal, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: Optional(0.0), primalFeasible: true, dualFeasible: true, x: [0.0, 0.0], y: [0.0], d: [-5e-07, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .optimal
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → 0.0
+↳         some → 0.0
+↳       primalFeasible → true
+↳       dualFeasible → true
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [-5e-07, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the solution is the scaled run's, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"
+↳       some → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the solution is the scaled run's, optimal within the tolerances of the scaled problem, with a bound exceeded by 0.0, a reduced cost of the wrong sign by 5e-07 on the problem as given"
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1199:17: Expectation failed: got.outcome.status != .unbounded
+↳ first wrong by 1.0, ray Optional([1.0, 0.0])
+↳ got.outcome.status != .unbounded → false
+↳   got.outcome.status → .unbounded
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1269:17: Expectation failed: Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false))
+↳ first wrong by 1.0, ray Optional([1.0])
+↳ Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false)) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .infeasible
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → [1.0]
+↳         some → [1.0]
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   Self.row(first, wrongBy: wrong, unproved, certified: false) → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the run without scaling concluded \"infeasible\", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the scaled run\'s answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established")
+↳         numericalFailure → "infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the run without scaling concluded "infeasible", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+↳       some → "the run without scaling concluded "infeasible", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1203:21: Expectation failed: UnscaledResolveTests.isAFailure(Simplex.unverifiedRay, got.outcome)
+↳ first wrong by 1.0, ray Optional([1.0, 0.0]): .unbounded
+↳ UnscaledResolveTests.isAFailure(Simplex.unverifiedRay, got.outcome) → false
+↳   Simplex.unverifiedRay → "an unbounded ray could not be verified"
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0, 0.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .unbounded
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → true
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → [1.0, 0.0]
+↳       some → [1.0, 0.0]
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1205:17: Expectation failed: (got.warning ?? "").contains("unbounded")
+↳ first wrong by 1.0, ray Optional([1.0, 0.0]): 
+↳ (got.warning ?? "").contains("unbounded") → false
+↳   (got.warning ?? "") → ""
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1264:21: Expectation failed: UnscaledResolveTests.isAFailure(Simplex.uncertifiedInfeasibility, got.outcome)
+↳ first wrong by 1.0, ray Optional([-1.0]): .infeasible
+↳ UnscaledResolveTests.isAFailure(Simplex.uncertifiedInfeasibility, got.outcome) → false
+↳   Simplex.uncertifiedInfeasibility → "infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([-1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .infeasible
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → [-1.0]
+↳       some → [-1.0]
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1268:17: Expectation failed: (got.warning ?? "").contains("infeasible")
+↳ first wrong by 1.0, ray Optional([-1.0]): 
+↳ (got.warning ?? "").contains("infeasible") → false
+↳   (got.warning ?? "") → ""
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1206:17: Expectation failed: Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false))
+↳ first wrong by 1.0, ray Optional([1.0, 0.0])
+↳ Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false)) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0, 0.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0, 0.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .unbounded
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → true
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → [1.0, 0.0]
+↳         some → [1.0, 0.0]
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   Self.row(first, wrongBy: wrong, unproved, certified: false) → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("an unbounded ray could not be verified"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the run without scaling concluded \"unbounded\", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run\'s answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("an unbounded ray could not be verified"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .numericalFailure("an unbounded ray could not be verified")
+↳         numericalFailure → "an unbounded ray could not be verified"
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+↳       some → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1199:17: Expectation failed: got.outcome.status != .unbounded
+↳ first wrong by 1.0, ray Optional([1.0])
+↳ got.outcome.status != .unbounded → false
+↳   got.outcome.status → .unbounded
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1269:17: Expectation failed: Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false))
+↳ first wrong by 1.0, ray Optional([-1.0])
+↳ Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false)) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([-1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: Optional([-1.0]), iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .infeasible
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → [-1.0]
+↳         some → [-1.0]
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   Self.row(first, wrongBy: wrong, unproved, certified: false) → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the run without scaling concluded \"infeasible\", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the scaled run\'s answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established")
+↳         numericalFailure → "infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the run without scaling concluded "infeasible", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+↳       some → "the run without scaling concluded "infeasible", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1203:21: Expectation failed: UnscaledResolveTests.isAFailure(Simplex.unverifiedRay, got.outcome)
+↳ first wrong by 1.0, ray Optional([1.0]): .unbounded
+↳ UnscaledResolveTests.isAFailure(Simplex.unverifiedRay, got.outcome) → false
+↳   Simplex.unverifiedRay → "an unbounded ray could not be verified"
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .unbounded
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → true
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → [1.0]
+↳       some → [1.0]
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1205:17: Expectation failed: (got.warning ?? "").contains("unbounded")
+↳ first wrong by 1.0, ray Optional([1.0]): 
+↳ (got.warning ?? "").contains("unbounded") → false
+↳   (got.warning ?? "") → ""
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1264:21: Expectation failed: UnscaledResolveTests.isAFailure(Simplex.uncertifiedInfeasibility, got.outcome)
+↳ first wrong by 1.0, ray nil: .infeasible
+↳ UnscaledResolveTests.isAFailure(Simplex.uncertifiedInfeasibility, got.outcome) → false
+↳   Simplex.uncertifiedInfeasibility → "infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .infeasible
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → false
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1268:17: Expectation failed: (got.warning ?? "").contains("infeasible")
+↳ first wrong by 1.0, ray nil: 
+↳ (got.warning ?? "").contains("infeasible") → false
+↳   (got.warning ?? "") → ""
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1206:17: Expectation failed: Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false))
+↳ first wrong by 1.0, ray Optional([1.0])
+↳ Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false)) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: Optional([1.0]), dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .unbounded
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → true
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → [1.0]
+↳         some → [1.0]
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   Self.row(first, wrongBy: wrong, unproved, certified: false) → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("an unbounded ray could not be verified"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the run without scaling concluded \"unbounded\", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run\'s answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("an unbounded ray could not be verified"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .numericalFailure("an unbounded ray could not be verified")
+↳         numericalFailure → "an unbounded ray could not be verified"
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+↳       some → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1199:17: Expectation failed: got.outcome.status != .unbounded
+↳ first wrong by 1.0, ray nil
+↳ got.outcome.status != .unbounded → false
+↳   got.outcome.status → .unbounded
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1269:17: Expectation failed: Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false))
+↳ first wrong by 1.0, ray nil
+↳ Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false)) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.infeasible, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .infeasible
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   Self.row(first, wrongBy: wrong, unproved, certified: false) → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the run without scaling concluded \"infeasible\", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the scaled run\'s answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established")
+↳         numericalFailure → "infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the run without scaling concluded "infeasible", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+↳       some → "the run without scaling concluded "infeasible", but no dual ray proves it on the problem as given (CompiledLP.farkasCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+✘ Test theProofOfAnInfeasibleClaimIsCheckedOnTheProblem() failed after 0.009 seconds with 19 issues.
+↳ /// An "infeasible" of the second run is returned where its dual ray, or the negative of it,
+↳ /// is a Farkas certificate on the problem (`farkasCheck`), and the ray that comes back is
+↳ /// the one that certifies; a ray that proves nothing there is not used.
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1203:21: Expectation failed: UnscaledResolveTests.isAFailure(Simplex.unverifiedRay, got.outcome)
+↳ first wrong by 1.0, ray nil: .unbounded
+↳ UnscaledResolveTests.isAFailure(Simplex.unverifiedRay, got.outcome) → false
+↳   Simplex.unverifiedRay → "an unbounded ray could not be verified"
+↳   got.outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳     status → .unbounded
+↳     finalMethod → .dual
+↳     objective → 0.0
+↳     dualBound → nil
+↳     primalFeasible → true
+↳     dualFeasible → false
+↳     x → [0.0, 0.0]
+↳     y → [0.0]
+↳     d → [0.0, 0.0, 0.0]
+↳     basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳       status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳       basic → [2]
+↳     primalRay → nil
+↳     dualRay → nil
+↳     iterations → 19
+↳     phase1Iterations → 9
+↳     refactorizations → 6
+↳     degeneracy → 0.0
+↳     warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1205:17: Expectation failed: (got.warning ?? "").contains("unbounded")
+↳ first wrong by 1.0, ray nil: 
+↳ (got.warning ?? "").contains("unbounded") → false
+↳   (got.warning ?? "") → ""
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() recorded an issue at UnscaledResolveTests.swift:1206:17: Expectation failed: Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false))
+↳ first wrong by 1.0, ray nil
+↳ Self.agree(got, Self.row(first, wrongBy: wrong, unproved, certified: false)) → false
+↳   Self → ChosenAnswerTests
+↳   got → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: nil)
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.unbounded, finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: true, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .unbounded
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → true
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → nil
+↳   Self.row(first, wrongBy: wrong, unproved, certified: false) → (outcome: ZTronLPSimplex.SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("an unbounded ray could not be verified"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"]), warning: Optional("the run without scaling concluded \"unbounded\", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run\'s answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"))
+↳     outcome → SimplexOutcome(status: ZTronLPSimplex.SimplexOutcome.Status.numericalFailure("an unbounded ray could not be verified"), finalMethod: ZTronLPSimplex.Simplex.Method.dual, objective: 0.0, dualBound: nil, primalFeasible: false, dualFeasible: false, x: [0.0, 0.0], y: [0.0], d: [0.0, 0.0, 0.0], basis: ZTronLPCore.Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2]), primalRay: nil, dualRay: nil, iterations: 19, phase1Iterations: 9, refactorizations: 6, degeneracy: 0.0, warnings: ["a warning of the scaled run", "a warning of the run without scaling"])
+↳       status → .numericalFailure("an unbounded ray could not be verified")
+↳         numericalFailure → "an unbounded ray could not be verified"
+↳       finalMethod → .dual
+↳       objective → 0.0
+↳       dualBound → nil
+↳       primalFeasible → false
+↳       dualFeasible → false
+↳       x → [0.0, 0.0]
+↳       y → [0.0]
+↳       d → [0.0, 0.0, 0.0]
+↳       basis → Basis(status: [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic], basic: [2])
+↳         status → [ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.atLower, ZTronLPCore.BasisStatus.basic]
+↳         basic → [2]
+↳       primalRay → nil
+↳       dualRay → nil
+↳       iterations → 19
+↳       phase1Iterations → 9
+↳       refactorizations → 6
+↳       degeneracy → 0.0
+↳       warnings → ["a warning of the scaled run", "a warning of the run without scaling"]
+↳     warning → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+↳       some → "the run without scaling concluded "unbounded", but no primal ray proves it on the problem as given (CompiledLP.rayCheck), and the claim is not used; the scaled run's answer is not returned in its place: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 1.0); the status of the problem is not established"
+✘ Test theRayOfAnUnboundedClaimIsCheckedOnTheProblem() failed after 0.009 seconds with 24 issues.
+↳ /// An "unbounded" of the second run is returned where its ray passes `rayCheck` on the
+↳ /// problem, whatever the first answer is, and is not used where it does not: a near first
+↳ /// answer is then kept, with a warning that names the claim, and beside a far one the solve
+↳ /// ends in the failure of a ray that nothing verifies.
+✘ Suite ChosenAnswerTests failed after 0.010 seconds with 81 issues.
+✘ Test run with 12 tests in 1 suite failed after 0.010 seconds with 81 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

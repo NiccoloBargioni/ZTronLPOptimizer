@@ -1,0 +1,42 @@
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift new/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-09 04:36:22
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-09 04:50:53
+@@ -1193,6 +1193,13 @@
+             cost = trueCost
+             costsPerturbed = false
+         }
++        // What the run inside the boxes left is that of their bounds and of its costs: the
++        // values and the reduced costs are those of the true data again, as at phase 1's end.
++        if !hasFactor {
++            try refactorize()
++            computePrimals()
++        }
++        await computeDualsAsync()
+         switch boxed {
+         case .optimal, .infeasible:
+             // "Infeasible inside the box" proves nothing about the real problem; the primal
+diff -ruN base/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift new/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift
+--- base/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift	2026-12-09 04:32:30
++++ new/Sources/ZTronLPSimplex/SimplexEngine+Dual.swift	2026-12-09 04:50:53
+@@ -85,8 +85,10 @@
+         return (remaining, flipped)
+     }
+ 
+-    /// Dual phase 1: boxes every nonbasic column that lacks a finite bound at ±1e6 and puts
+-    /// each nonbasic on the side its reduced cost asks for. The basis is then dual feasible.
++    /// The fallback of dual phase 1 when the subproblem stops at its own iteration limit with
++    /// iterations of the run's cap left (`runDualFromAnyStart`): boxes every nonbasic column
++    /// that lacks a finite bound at ±1e6 and puts each nonbasic on the side its reduced cost
++    /// asks for. The basis is then dual feasible.
+     mutating func installArtificialBounds() {
+         let big = Self.artificialBound
+         for j in 0..<total where pos[j] < 0 {
+@@ -121,6 +123,8 @@
+             placeNonbasic(j)
+         }
+         artificialBounds = false
++        // The nonbasics moved: the basic values follow them, or they would satisfy no row.
++        if hasFactor { computePrimals() }
+     }
+ 
+     /// Dual phase 1 by the boxed subproblem (specification v0.2 §4.5): replaces the working

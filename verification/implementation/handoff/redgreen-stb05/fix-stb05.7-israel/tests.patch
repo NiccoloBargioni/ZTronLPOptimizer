@@ -1,0 +1,302 @@
+diff -ruN base/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift new/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift
+--- base/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift	2026-12-09 05:19:02
++++ new/Tests/ZTronLPSimplexTests/DualPhaseOneTests.swift	2026-12-09 05:36:22
+@@ -943,8 +943,10 @@
+     /// scaling (the two ways `NetlibSimplexTests` runs it): the start as it is, through
+     /// phase 1, and the fallback with the hook at 0, which is the start before phase 1
+     /// existed (`theFallbackIsTheStartBeforePhaseOne`), both reach the published optimum to
+-    /// the tolerance of the netlib tests. The start as it is installs the ±1e6 boxes in no
+-    /// run.
++    /// the tolerance of the netlib tests. The start as it is installs the ±1e6 boxes in one
++    /// run only: `israel` without presolve, whose phase 1 stops at its budget of m + n
++    /// iterations and falls back by design (`phaseOneBudgetFactor`; the fix cycle of
++    /// STB-05.7). Before the budget it installed them in no run.
+     @Test func netlibAgreesThroughPhaseOneAndThroughTheFallback() async throws {
+         for instance in ReferenceValues.netlib {
+             let lp = try NetlibFixtures.load(instance.name)
+@@ -957,7 +959,8 @@
+                     ReferenceValues.relativeError($0.objectiveValue ?? .infinity, reference: instance.optimalObjective)
+                 }
+                 #expect(errors[0] <= ReferenceValues.relativeTolerance && errors[1] <= ReferenceValues.relativeTolerance, "\(name): \(errors)")
+-                #expect(run.installs == 0 && !fallback.leftABox, "\(name): \(run.installs), \(fallback.leftABox)")
++                let fallsBack = instance.name == "israel" && !strategy.presolve
++                #expect(run.installs == (fallsBack ? 1 : 0) && !fallback.leftABox, "\(name): \(run.installs), \(fallback.leftABox)")
+             }
+         }
+     }
+diff -ruN base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift
+--- base/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	2026-12-09 05:11:08
++++ new/Tests/ZTronLPSimplexTests/PhaseOneRunTests.swift	2026-12-09 05:36:40
+@@ -1,6 +1,7 @@
+ import Testing
+ import ZTronLPCore
+ import ZTronLPNumerics
++import ZTronLPTestSupport
+ @testable import ZTronLPSimplex
+ 
+ // The run of dual phase 1 (`runDualPhaseOne`, specification v0.2 §4.5, row STB-05.3): the
+@@ -493,5 +494,216 @@
+             let distance = try Self.distanceFromItsBasis(&engine)
+             #expect(distance.rows <= 1e-9 && distance.values <= 1e-9 && distance.duals <= 1e-9, "\(name): \(distance)")
+         }
++    }
++}
++
++// MARK: - Phase 1's own budget (the regression found by STB-05.7 on `israel`)
++
++extension PhaseOneRunTests {
++    /// netlib `israel` (174 rows, 142 columns), without presolve and scaling: m + n = 316.
++    private static func israel() throws -> (lp: CompiledLP, optimum: Double) {
++        let lp = try NetlibFixtures.load("israel")
++        let published = try #require(ReferenceValues.netlib.first { $0.name == "israel" }).optimalObjective
++        return (lp, published)
++    }
++
++    /// Found by the corpus check of STB-05.7 (2026-12-09), red until phase 1 had a budget of
++    /// its own (that step's fix cycle); the body is the finding's, unchanged. On netlib's
++    /// `israel` without presolve and scaling the dual method's run on the phase-1 subproblem
++    /// stalls: within its first 100 pivots the subproblem's objective is −1, and it stays
++    /// there, although the model has an optimum and the subproblem's minimum is therefore 0.
++    /// Without a budget, with `perturbation: .off`, nothing ended the stall: phase 1 was still
++    /// running after 20,000 iterations, the run spent its whole iteration cap there and ended
++    /// at the limit. With the default `.onStall` the dual method perturbed its costs after
++    /// 1,000 iterations without growth; phase 1 then ended after 1,325 iterations and the run
++    /// took 1,499. The start before phase 1 existed, which the hook at 0 gives, takes 228
++    /// iterations with either setting.
++    ///
++    /// What holds, for both settings: with a cap of 600 iterations, more than twice what the
++    /// fallback needs, the dual method reaches the optimum of `israel`. The control is the
++    /// fallback under the same cap.
++    @Test(arguments: [Simplex.Perturbation.off, .onStall])
++    func phaseOneEndsOnIsrael(_ perturbation: Simplex.Perturbation) async throws {
++        let lp = try NetlibFixtures.load("israel")
++        let published = try #require(ReferenceValues.netlib.first { $0.name == "israel" }).optimalObjective
++        let strategy = Simplex(.dual, perturbation: perturbation, maxIterations: 600, presolve: false, scaling: .none)
++
++        let before = try await DualPhaseOneTests.dualRun(lp, strategy, phaseOneIterationLimit: 0)
++        let error = ReferenceValues.relativeError(before.analysis.objectiveValue ?? .infinity, reference: published)
++        #expect(before.analysis.status == .optimal && error <= ReferenceValues.relativeTolerance, "\(before.analysis.status), \(error)")
++
++        let run = try await DualPhaseOneTests.dualRun(lp, strategy)
++        #expect(
++            run.analysis.status == .optimal,
++            "\(run.analysis.status) after \(run.analysis.iterations) iterations, \(run.analysis.phase1Iterations) of them in phase 1; the fallback: \(before.analysis.iterations)")
++    }
++
++    /// What `phaseOneEndsOnIsrael` does not assert. With a cap of 600, in both settings, phase 1
++    /// spends exactly its budget, m + n = 316 iterations, and the run falls back: one install of
++    /// the ±1e6 boxes, the warning once. The fallback starts from the basis the start was
++    /// entered with, so it is the start before phase 1 existed: the run takes 316 iterations
++    /// and then as many as the hook at 0 takes (228; 544 in all, measured 2026-12-09), and
++    /// reaches the published optimum.
++    @Test(arguments: [Simplex.Perturbation.off, .onStall])
++    func israelFallsBackAtTheBudgetFromItsStart(_ perturbation: Simplex.Perturbation) async throws {
++        let (lp, optimum) = try Self.israel()
++        let strategy = Simplex(.dual, perturbation: perturbation, maxIterations: 600, presolve: false, scaling: .none)
++        let budget = SimplexEngine.phaseOneBudgetFactor * (lp.m + lp.n)
++        let alone = try await DualPhaseOneTests.dualRun(lp, strategy, phaseOneIterationLimit: 0)
++        let run = try await DualPhaseOneTests.dualRun(lp, strategy, phaseOneIterationLimit: nil)
++        let (iterations, counted, installs) = (run.analysis.iterations, run.analysis.phase1Iterations, run.installs)
++        let warned = run.analysis.warnings.filter { $0 == DualPhaseOneTests.fallbackWarning }.count
++        let error = ReferenceValues.relativeError(run.analysis.objectiveValue ?? .infinity, reference: optimum)
++        #expect(budget == 316 && counted == budget && installs == 1 && warned == 1, "\(budget), \(counted), \(installs), \(warned)")
++        #expect(iterations == budget + alone.analysis.iterations && iterations <= 600, "\(iterations), the fallback alone \(alone.analysis.iterations)")
++        #expect(run.analysis.status == .optimal && error <= ReferenceValues.relativeTolerance && !run.leftABox, "\(run.analysis.status), \(error)")
++    }
++
++    /// The budget is counted from the call: entered with 100 iterations behind it and a cap of
++    /// 10,000, phase 1 on `israel` spends 316 more, and the fallback then takes what it takes
++    /// from a fresh start.
++    @Test func theBudgetIsCountedFromTheCall() async throws {
++        let (lp, _) = try Self.israel()
++        let strategy = Simplex(.dual, presolve: false, scaling: .none)
++        var gate = WorkGate(deadline: .none)
++        var alone = try Self.engine(on: lp, strategy)
++        alone.faults.phaseOneIterationLimit = 0
++        let control = try await alone.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++
++        var engine = try Self.engine(on: lp, strategy)
++        engine.iterations = 100
++        let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++        let (iterations, counted, installs) = (engine.iterations, engine.phase1Iterations, engine.artificialBoundInstalls)
++        #expect(control == .optimal && status == .optimal && counted == lp.m + lp.n && installs == 1, "\(control), \(status), \(counted), \(installs)")
++        #expect(iterations == 100 + counted + alone.iterations, "\(iterations), the fallback alone \(alone.iterations)")
++    }
++
++    /// The run's cap rules when less of it is left than the budget: with a cap of 200 phase 1
++    /// spends all 200 on `israel`, and nothing falls back.
++    @Test func aCapUnderTheBudgetRules() async throws {
++        let (lp, _) = try Self.israel()
++        let run = try await DualPhaseOneTests.dualRun(
++            lp, Simplex(.dual, maxIterations: 200, presolve: false, scaling: .none), phaseOneIterationLimit: nil)
++        let (iterations, counted, installs) = (run.analysis.iterations, run.analysis.phase1Iterations, run.installs)
++        let warned = run.analysis.warnings.contains(DualPhaseOneTests.fallbackWarning)
++        #expect(iterations == 200 && counted == 200 && installs == 0 && !warned, "\(run.analysis.status), \(iterations), \(counted), \(installs), \(warned)")
++        #expect(run.analysis.status == .noSolution(stoppedBy: .iterationLimit) && !run.leftABox, "\(run.analysis.status)")
++    }
++
++    /// A test's hook replaces the budget both ways on `israel`: at 0 phase 1 makes no pivot
++    /// and the run falls back at once; above the budget phase 1 runs past it and ends, under
++    /// `.onStall`, without falling back (1,325 iterations in phase 1, as before the budget).
++    @Test func theHookReplacesTheBudget() async throws {
++        let (lp, optimum) = try Self.israel()
++        let strategy = Simplex(.dual, presolve: false, scaling: .none)
++        for hook in [0, 10_000] {
++            let run = try await DualPhaseOneTests.dualRun(lp, strategy, phaseOneIterationLimit: hook)
++            let (counted, installs) = (run.analysis.phase1Iterations, run.installs)
++            let warned = run.analysis.warnings.filter { $0 == DualPhaseOneTests.fallbackWarning }.count
++            let error = ReferenceValues.relativeError(run.analysis.objectiveValue ?? .infinity, reference: optimum)
++            #expect(run.analysis.status == .optimal && error <= ReferenceValues.relativeTolerance, "hook \(hook): \(run.analysis.status), \(error)")
++            if hook == 0 {
++                #expect(counted == 0 && installs == 1 && warned == 1, "hook 0: \(counted), \(installs), \(warned)")
++            } else {
++                #expect(counted > lp.m + lp.n && installs == 0 && warned == 0, "hook \(hook): \(counted), \(installs), \(warned)")
++            }
++        }
++    }
++
++    /// The fallback after a stop at the budget is the old start, exactly. On each LP of the
++    /// family, with the hook at k = 1 and 2 where phase 1 makes k pivots and then falls back,
++    /// the start ends with the same status, basis and values, and the same number of iterations
++    /// after phase 1's k, as with the hook at 0, where phase 1 makes none
++    /// (`DualPhaseOneTests.theFallbackIsTheStartBeforePhaseOne`).
++    @Test func theFallbackAfterABudgetStopIsTheOldStart() async throws {
++        var compared = 0
++        for (number, member) in DualPhaseOneTests.family.enumerated() {
++            let strategy = DualPhaseOneTests.strategy(scaled: member.scaled)
++            var gate = WorkGate(deadline: .none)
++            var old = try Self.engine(on: member.instance.lp, strategy)
++            old.faults.phaseOneIterationLimit = 0
++            let expected = try await old.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++            for k in [1, 2] {
++                var engine = try Self.engine(on: member.instance.lp, strategy)
++                engine.faults.phaseOneIterationLimit = k
++                let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++                guard engine.artificialBoundInstalls == 1 else { continue }
++                compared += 1
++                let name = "LP \(number), hook \(k)"
++                let moved = zip(engine.x, old.x).map { abs($0 - $1) }.max() ?? .infinity
++                #expect(status == expected && status == .optimal && engine.head == old.head, "\(name): \(status), \(expected)")
++                #expect(engine.iterations - k == old.iterations, "\(name): \(engine.iterations) after \(k) in phase 1, \(old.iterations) with the hook at 0")
++                #expect(moved == 0, "\(name): \(moved)")
++            }
++        }
++        #expect(compared >= 20, "\(compared) runs fell back")
++    }
++
++    /// The edge of the budget, shown with the hook, its equivalent (no small LP is known whose
++    /// phase 1 needs exactly m + n pivots): a phase 1 that needs exactly k pivots, given k,
++    /// falls back, because the dual method tests its limit before optimality
++    /// (`demonstration_aDualFeasibleBasisOnTheLastAllowedPivotIsReportedAsTheLimit`); given
++    /// k + 1 it ends and nothing falls back. On the first LP of the family.
++    @Test func demonstration_aPhaseOneThatNeedsExactlyItsBudgetFallsBack() async throws {
++        let member = DualPhaseOneTests.family[0]
++        let strategy = DualPhaseOneTests.strategy(scaled: member.scaled)
++        var gate = WorkGate(deadline: .none)
++        var control = try Self.engine(on: member.instance.lp, strategy)
++        _ = try await control.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++        let needed = control.phase1Iterations
++        #expect(needed > 0 && control.artificialBoundInstalls == 0, "\(needed)")
++        for (hook, fallsBack) in [(needed, true), (needed + 1, false)] {
++            var engine = try Self.engine(on: member.instance.lp, strategy)
++            engine.faults.phaseOneIterationLimit = hook
++            let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++            let (counted, installs) = (engine.phase1Iterations, engine.artificialBoundInstalls)
++            #expect(status == .optimal && counted == needed && installs == (fallsBack ? 1 : 0), "hook \(hook): \(status), \(counted), \(installs)")
++        }
++    }
++
++    /// If the basis the start was entered with is refused when it is factored again for the
++    /// fallback, the start goes on as its own factorization does (`refactorize`: a repair, or
++    /// the all-logical basis, and a new attempt): on the first LP of the family, with the hook
++    /// at 1 and that factorization refused once as singular, the run reaches the optimum the
++    /// run without the refusal reaches.
++    @Test func aRefusedFactorizationOfTheStartsBasisIsRepairedAsTheStartRepairsIt() async throws {
++        let member = DualPhaseOneTests.family[0]
++        let strategy = DualPhaseOneTests.strategy(scaled: member.scaled)
++        var gate = WorkGate(deadline: .none)
++        var count = try DualPhaseOneTests.engine(on: member.instance.lp, strategy, factorization: StagedBasis())
++        if count.restoreDualFeasibilityByFlipping().flipped { count.computePrimals() }
++        _ = try await count.runDualPhaseOne(iterationLimit: count.iterations + 1, gate: &gate)
++        let before = (count.factor as? StagedBasis)?.calls ?? 0
++        var plain = try Self.engine(on: member.instance.lp, strategy)
++        plain.faults.phaseOneIterationLimit = 1
++        _ = try await plain.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++        let reached = plain.objectiveValue()
++
++        for naming in [true, false] {
++            let staged = StagedBasis(rejectAt: before + 1, naming: naming)
++            var engine = try DualPhaseOneTests.engine(on: member.instance.lp, strategy, factorization: staged)
++            engine.faults.phaseOneIterationLimit = 1
++            let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: 10_000, gate: &gate)
++            let calls = (engine.factor as? StagedBasis)?.calls ?? 0
++            let objective = engine.objectiveValue()
++            let error = abs(objective - reached) / (1 + abs(reached))
++            let name = "naming \(naming)"
++            #expect(calls > before + 1 && engine.artificialBoundInstalls == 1, "\(name): \(calls), refused at \(before + 1)")
++            #expect(status == .optimal && error <= 1e-9, "\(name): \(status), \(objective), without the refusal \(reached)")
++        }
++    }
++
++    /// The cap may be anything the caller gives, a negative `maxIterations` included, and the
++    /// start may be entered past it (review of STB-05.6, B). Entered with 1 iteration behind
++    /// it and a cap of `Int.min`, the start returns `.iterationLimit` at once; the budget's
++    /// comparison with what is left of the cap is not made, so `cap − iterations` cannot
++    /// overflow.
++    @Test func aStartPastANegativeCapDoesNotOverflow() async throws {
++        let member = DualPhaseOneTests.family[0]
++        var engine = try Self.engine(on: member.instance.lp, DualPhaseOneTests.strategy(scaled: member.scaled))
++        engine.iterations = 1
++        var gate = WorkGate(deadline: .none)
++        let status = try await engine.runDualFromAnyStart(cutoff: nil, cap: Int.min, gate: &gate)
++        #expect(status == .iterationLimit && engine.iterations == 1 && engine.artificialBoundInstalls == 0, "\(status), \(engine.iterations)")
+     }
+ }
+diff -ruN base/Tests/ZTronLPSimplexTests/PhaseOneStallFindingTests.swift new/Tests/ZTronLPSimplexTests/PhaseOneStallFindingTests.swift
+--- base/Tests/ZTronLPSimplexTests/PhaseOneStallFindingTests.swift	2026-12-09 05:19:02
++++ new/Tests/ZTronLPSimplexTests/PhaseOneStallFindingTests.swift	1970-01-01 01:00:00
+@@ -1,44 +0,0 @@
+-import Testing
+-import ZTronLPCore
+-import ZTronLPTestSupport
+-@testable import ZTronLPSimplex
+-
+-// Found by the corpus check of STB-05.7 (2026-12-09). Kept failing on purpose until the repair
+-// is decided: the test is named by what should hold and fails on the code as it is; its
+-// controls show the situation and pass. The suite is in a file of its own because a test
+-// filter also matches the name of the file a test is in: inside `DualPhaseOneTests.swift` it
+-// would run, and fail, under the group's filter.
+-
+-@Suite struct PhaseOneStallFindingTests {
+-    /// On netlib's `israel` (174 rows, 142 columns) without presolve and scaling the dual
+-    /// method's run on the phase-1 subproblem stalls: within its first 100 pivots the
+-    /// subproblem's objective is −1, and it stays there, pivot after pivot, although the
+-    /// model has an optimum and the subproblem's minimum is therefore 0.
+-    ///
+-    /// Measured without a cap of the test's own. With `perturbation: .off` nothing ends the
+-    /// stall: phase 1 was still running after 20,000 iterations, the run spends its whole
+-    /// iteration cap there and ends at the limit, and with the cap spent nothing falls back.
+-    /// With the default `.onStall` the dual method perturbs its costs after 1,000 iterations
+-    /// without growth; phase 1 then ends after 1,325 iterations and the run takes 1,499. The
+-    /// start before phase 1 existed, which the hook at 0 gives, takes 228 iterations with
+-    /// either setting.
+-    ///
+-    /// What should hold, for both settings: with a cap of 600 iterations, more than twice
+-    /// what the fallback needs, the dual method reaches the optimum of `israel`. As the code
+-    /// is, all 600 are spent in phase 1. The control is the fallback under the same cap.
+-    @Test(arguments: [Simplex.Perturbation.off, .onStall])
+-    func phaseOneEndsOnIsrael(_ perturbation: Simplex.Perturbation) async throws {
+-        let lp = try NetlibFixtures.load("israel")
+-        let published = try #require(ReferenceValues.netlib.first { $0.name == "israel" }).optimalObjective
+-        let strategy = Simplex(.dual, perturbation: perturbation, maxIterations: 600, presolve: false, scaling: .none)
+-
+-        let before = try await DualPhaseOneTests.dualRun(lp, strategy, phaseOneIterationLimit: 0)
+-        let error = ReferenceValues.relativeError(before.analysis.objectiveValue ?? .infinity, reference: published)
+-        #expect(before.analysis.status == .optimal && error <= ReferenceValues.relativeTolerance, "\(before.analysis.status), \(error)")
+-
+-        let run = try await DualPhaseOneTests.dualRun(lp, strategy)
+-        #expect(
+-            run.analysis.status == .optimal,
+-            "\(run.analysis.status) after \(run.analysis.iterations) iterations, \(run.analysis.phase1Iterations) of them in phase 1; the fallback: \(before.analysis.iterations)")
+-    }
+-}

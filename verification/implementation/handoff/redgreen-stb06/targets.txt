@@ -1,0 +1,52 @@
+The seven targets on the final state of STB-06.5, second delivery (scratch copy; swift test -Xswiftc -warnings-as-errors --filter <target>), against baseline.txt (the checkout as synced at 05:52).
+
+final-ZTronLPSimplexTests exit 1 56 s
+final-ZTronLPBranchAndBoundTests exit 1 36 s
+final-ZTronLPInteriorPointTests exit 0 39 s
+final-ZTronLPOptimizerTests exit 0 7 s
+final-ZTronLPIntegrationTests exit 0 10 s
+final-ZTronLPCPSATTests exit 0 41 s
+final-ZTronLPLivenessTests exit 0 114 s
+
+== ZTronLPSimplexTests
+baseline: ✘ Test run with 339 tests in 45 suites failed after 34.841 seconds with 110 issues (including 89 known issues).
+final:    ✘ Test run with 373 tests in 47 suites failed after 52.204 seconds with 114 issues (including 89 known issues).
+tests whose result differs (< baseline, > final), the new passing tests of StartPerturbationTests left out:
+> ✘ Test aStopOfARunPerturbedAtItsStartCarriesABound() failed
+> ✘ Test anAssignmentLPWithEqualCostsOfOneIsPerturbedAtOnce() failed
+
+== ZTronLPBranchAndBoundTests
+baseline: ✘ Test run with 234 tests in 52 suites failed after 38.833 seconds with 29 issues (including 28 known issues).
+final:    ✘ Test run with 234 tests in 52 suites failed after 30.583 seconds with 29 issues (including 28 known issues).
+tests whose result differs (< baseline, > final), the new passing tests of StartPerturbationTests left out:
+(none)
+
+== ZTronLPInteriorPointTests
+baseline: ━ Test run with 86 tests in 24 suites passed after 43.836 seconds with 8 known issues.
+final:    ━ Test run with 86 tests in 24 suites passed after 33.348 seconds with 8 known issues.
+tests whose result differs (< baseline, > final), the new passing tests of StartPerturbationTests left out:
+(none)
+
+== ZTronLPOptimizerTests
+baseline: ✔ Test run with 55 tests in 16 suites passed after 4.772 seconds.
+final:    ✔ Test run with 55 tests in 16 suites passed after 3.712 seconds.
+tests whose result differs (< baseline, > final), the new passing tests of StartPerturbationTests left out:
+(none)
+
+== ZTronLPIntegrationTests
+baseline: ━ Test run with 23 tests in 7 suites passed after 11.237 seconds with 14 known issues.
+final:    ━ Test run with 23 tests in 7 suites passed after 7.267 seconds with 14 known issues.
+tests whose result differs (< baseline, > final), the new passing tests of StartPerturbationTests left out:
+(none)
+
+== ZTronLPCPSATTests
+baseline: ━ Test run with 115 tests in 16 suites passed after 29.081 seconds with 4 known issues.
+final:    ━ Test run with 115 tests in 16 suites passed after 37.479 seconds with 4 known issues.
+tests whose result differs (< baseline, > final), the new passing tests of StartPerturbationTests left out:
+(none)
+
+== ZTronLPLivenessTests
+baseline: ✔ Test run with 26 tests in 11 suites passed after 114.191 seconds.
+final:    ✔ Test run with 26 tests in 11 suites passed after 110.572 seconds.
+tests whose result differs (< baseline, > final), the new passing tests of StartPerturbationTests left out:
+(none)

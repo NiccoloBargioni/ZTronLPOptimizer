@@ -1,0 +1,45 @@
+Building for debugging...
+Build complete! (14,82 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite SecondRunTests started.
+◇ Test theSecondRunStopsWithTheSolve(_:) started.
+◇ Test theWarningsOfTheFirstRunComeFirst(_:) started.
+◇ Test whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+◇ Test theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test case passing 1 argument method → .dual to theWarningsOfTheFirstRunComeFirst(_:) started.
+◇ Test case passing 1 argument method → .dual to theSecondRunStopsWithTheSolve(_:) started.
+◇ Test case passing 1 argument method → .primal to whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+◇ Test case passing 1 argument method → .primal to theSecondRunStopsWithTheSolve(_:) started.
+◇ Test case passing 1 argument method → .dual to whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+◇ Test theSecondRunIsStillReached(_:) started.
+◇ Test case passing 1 argument method → .dual to theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test case passing 1 argument method → .primal to theWarningsOfTheFirstRunComeFirst(_:) started.
+◇ Test case passing 1 argument method → .primal to theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test case passing 1 argument method → .dual to theSecondRunIsStillReached(_:) started.
+◇ Test case passing 1 argument method → .primal to theSecondRunIsStillReached(_:) started.
+✔ Test theSecondRunStopsWithTheSolve(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test theWarningsOfTheFirstRunComeFirst(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) with 2 test cases passed after 0.001 seconds.
+✘ Test theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) recorded an issue with 1 argument method → .primal at UnscaledResolveTests.swift:641:9: Expectation failed: failed.status == .numericalFailure(KeptAnswerTests.residualFailure)
+↳ .optimal
+↳ failed.status == .numericalFailure(KeptAnswerTests.residualFailure) → false
+↳   failed.status → .optimal
+↳   .numericalFailure(KeptAnswerTests.residualFailure) → .numericalFailure("the basis residual check failed three times in a row")
+↳     numericalFailure → "the basis residual check failed three times in a row"
+✘ Test theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) recorded an issue with 1 argument method → .dual at UnscaledResolveTests.swift:641:9: Expectation failed: failed.status == .numericalFailure(KeptAnswerTests.residualFailure)
+↳ .optimal
+↳ failed.status == .numericalFailure(KeptAnswerTests.residualFailure) → false
+↳   failed.status → .optimal
+↳   .numericalFailure(KeptAnswerTests.residualFailure) → .numericalFailure("the basis residual check failed three times in a row")
+↳     numericalFailure → "the basis residual check failed three times in a row"
+✘ Test theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) with 2 test cases failed after 0.002 seconds with 2 issues.
+↳ /// `faults` is set on the second engine before it runs: with three failing residual checks
+↳ /// that run ends in the engine's numerical failure, where without them it reaches the
+↳ /// optimum. This is the hook row STB-02.3 needs.
+✔ Test theSecondRunIsStillReached(_:) with 2 test cases passed after 0.003 seconds.
+✘ Suite SecondRunTests failed after 0.004 seconds with 2 issues.
+✘ Test run with 5 tests in 1 suite failed after 0.004 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

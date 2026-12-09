@@ -1,0 +1,331 @@
+# swift test --filter DualPhaseOneTests with the step's tests appended and the body of STB-05.3's stub (return .iterationLimit) put back in runDualPhaseOne (10.38 s with its build)
+# the three tests of this step are red; so are the five of STB-05.3 that call the function
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✘ Test aThrowLeavesTheBoxesToTheConclusion() recorded an issue at DualPhaseOneTests.swift:500:13: Expectation failed: failure ? thrown is EngineFailure : thrown as? StopSignal == .cancelled
+↳ nil
+↳ failure ? thrown is EngineFailure : thrown as? StopSignal == .cancelled → <not evaluated>
+✘ Test aThrowLeavesTheBoxesToTheConclusion() recorded an issue at DualPhaseOneTests.swift:501:13: Expectation failed: flag && counted == (failure ? 1 : 0)
+↳ failure false: false, 0
+↳ flag && counted == (failure ? 1 : 0) → false
+↳   flag → false
+↳   counted == (failure ? 1 : 0) → <not evaluated>
+✘ Test theResultRestsOnTheSubproblemsOptimum() recorded an issue at DualPhaseOneTests.swift:594:13: Expectation failed: counted == pivots && pivots > 0
+↳ scaled false: 0, 1
+↳ counted == pivots && pivots > 0 → false
+↳   counted == pivots → false
+↳   pivots > 0 → <not evaluated>
+✘ Test anUnboundedLPIsDualInfeasible() recorded an issue at DualPhaseOneTests.swift:564:13: Expectation failed: result == .dualInfeasible && !flag
+↳ scaled false: .iterationLimit
+↳ result == .dualInfeasible && !flag → false
+↳   result == .dualInfeasible → false
+↳   !flag → <not evaluated>
+✘ Test aThrowLeavesTheBoxesToTheConclusion() recorded an issue at DualPhaseOneTests.swift:500:13: Expectation failed: failure ? thrown is EngineFailure : thrown as? StopSignal == .cancelled
+↳ nil
+↳ failure ? thrown is EngineFailure : thrown as? StopSignal == .cancelled → <not evaluated>
+✘ Test anInfeasibleSubproblemIsNotAVerdict() recorded an issue at DualPhaseOneTests.swift:478:9: Expectation failed: result == .dualInfeasible && left == nil && !flag
+↳ .iterationLimit
+↳ result == .dualInfeasible && left == nil && !flag → false
+↳   result == .dualInfeasible && left == nil → false
+↳   !flag → <not evaluated>
+✘ Test aThrowLeavesTheBoxesToTheConclusion() recorded an issue at DualPhaseOneTests.swift:501:13: Expectation failed: flag && counted == (failure ? 1 : 0)
+↳ failure true: false, 0
+↳ flag && counted == (failure ? 1 : 0) → false
+↳   flag → false
+↳   counted == (failure ? 1 : 0) → <not evaluated>
+✘ Test anUnboundedLPIsDualInfeasible() recorded an issue at DualPhaseOneTests.swift:564:13: Expectation failed: result == .dualInfeasible && !flag
+↳ scaled true: .iterationLimit
+↳ result == .dualInfeasible && !flag → false
+↳   result == .dualInfeasible → false
+↳   !flag → <not evaluated>
+✘ Test theResultRestsOnTheSubproblemsOptimum() recorded an issue at DualPhaseOneTests.swift:594:13: Expectation failed: counted == pivots && pivots > 0
+↳ scaled true: 0, 1
+↳ counted == pivots && pivots > 0 → false
+↳   counted == pivots → false
+↳   pivots > 0 → <not evaluated>
+✘ Test thePrimalMethodDecidesFromTheBasisHandedOn() recorded an issue at DualPhaseOneTests.swift:609:13: Expectation failed: result == .dualInfeasible && basis == [1]
+↳ scaled false: .iterationLimit, [2]
+↳ result == .dualInfeasible && basis == [1] → false
+↳   result == .dualInfeasible → false
+↳   basis == [1] → <not evaluated>
+✘ Test theVerdictIsTakenOnTheTrueCosts() recorded an issue at DualPhaseOneTests.swift:520:9: Expectation failed: result == .dualInfeasible && !perturbed && engine.cost == engine.trueCost
+↳ .iterationLimit
+↳ result == .dualInfeasible && !perturbed && engine.cost == engine.trueCost → false
+↳   result == .dualInfeasible && !perturbed → false
+↳   engine.cost == engine.trueCost → <not evaluated>
+✘ Test phaseOneRecomputesDualsOnAFactoredBasis() recorded an issue at DualPhaseOneTests.swift:451:9: Expectation failed: result == .iterationLimit && counted == 1 && !flag && factored
+↳ .iterationLimit, 0, false, true
+↳ result == .iterationLimit && counted == 1 && !flag && factored → false
+↳   result == .iterationLimit && counted == 1 && !flag → false
+↳   factored → <not evaluated>
+✘ Test thePrimalMethodDecidesFromTheBasisHandedOn() recorded an issue at DualPhaseOneTests.swift:609:13: Expectation failed: result == .dualInfeasible && basis == [1]
+↳ scaled true: .iterationLimit, [2]
+↳ result == .dualInfeasible && basis == [1] → false
+↳   result == .dualInfeasible → false
+↳   basis == [1] → <not evaluated>
+✔ Test aStoppedRunIsConcludedOnTheTrueBounds() passed after 0.001 seconds.
+✔ Test removingFromANegativeObjectiveGivesTheStartBack() passed after 0.001 seconds.
+✘ Test aThrowLeavesTheBoxesToTheConclusion() failed after 0.001 seconds with 4 issues.
+↳ /// A stop signal and a failure inside the run are thrown on with the boxes in place, and
+↳ /// the run's conclusion takes them off (STB-05.1). The failure is three failed residual
+↳ /// checks, planted to come after the first pivot, which is counted.
+✘ Test anInfeasibleSubproblemIsNotAVerdict() failed after 0.001 seconds with 1 issue.
+↳ /// An end that is not a verdict. minimize −y with 1e4·x + 5e-7·y ≤ 1, 0 ≤ x ≤ 1, y ≥ 0 has
+↳ /// the optimum −2e6. Under the boxes y sits at 1 and the row at 5e-7, above its box by
+↳ /// more than the tolerance, and the one entry that could repair it is too small beside
+↳ /// 1e4 for a pivot: `runDual` says "infeasible" of a subproblem that has the point 0, and
+↳ /// leaves a ray. Phase 1 reads the basis it ended on, which is not dual feasible, and
+↳ /// drops the ray.
+✔ Test aCutoffDoesNotEndARunUnderTheBoxes() passed after 0.001 seconds.
+✘ Test anUnboundedLPIsDualInfeasible() failed after 0.001 seconds with 2 issues.
+↳ /// The row's test (STB-05.4): phase 1 returns `.dualInfeasible`, and the working bounds
+↳ /// are the true ones again, which are the problem's.
+✘ Test theResultRestsOnTheSubproblemsOptimum() failed after 0.001 seconds with 2 issues.
+↳ /// What the result rests on: the subproblem solved to optimality. The dual method under
+↳ /// the boxes ends "optimal" on a point inside every box with a negative objective, which
+↳ /// is what refutes dual feasibility for the true bounds
+↳ /// (`negative_value_refutes_dual_feasibility`); on the row's model it is the point
+↳ /// (1, 1, 0) with the objective −1 (`spec_example_subproblem_minimum`). The run inside
+↳ /// `runDualPhaseOne` is that run: it has its number of pivots.
+✘ Test theVerdictIsTakenOnTheTrueCosts() failed after 0.001 seconds with 1 issue.
+↳ /// The verdict is taken on the true costs. The all-logical basis of the finite example is
+↳ /// dual feasible for the working costs (1, 2), as a perturbation inside the run could
+↳ /// leave them, and not for the true ones (−1, 2): the run under the boxes is over at once,
+↳ /// the true costs come back, the reduced costs are those of the true costs, and the
+↳ /// result is `.dualInfeasible`.
+✔ Test removingWithoutTheBoxesChangesNothing() passed after 0.001 seconds.
+✔ Test theNextRunSolvesTheTrueProblem() passed after 0.001 seconds.
+✔ Test theBoxIsChosenByTheTrueBounds() passed after 0.001 seconds.
+✘ Test phaseOneRecomputesDualsOnAFactoredBasis() failed after 0.001 seconds with 1 issue.
+↳ /// The iteration limit, reached right after a pivot whose update the factorization
+↳ /// refused: `runDual` returns with the new basis and no factors of it. The result is the
+↳ /// limit itself, the pivot is counted, the boxes are off, and the basis is factored: the
+↳ /// reduced costs and the values are those a fresh factorization gives, not what the old
+↳ /// factors make of the new basis.
+✔ Test theSubproblemIsNotPerturbedAtItsStart() passed after 0.001 seconds.
+✔ Test withoutAFactorizationTheBasicValuesAreLeftAsTheyAre() passed after 0.001 seconds.
+✘ Test thePrimalMethodDecidesFromTheBasisHandedOn() failed after 0.001 seconds with 2 issues.
+↳ /// The basis phase 1 hands on is the one the subproblem ended on, with y basic, and the
+↳ /// primal method decides from it: unbounded, with a ray that passes the engine's own
+↳ /// check on the problem as given (`unboundedIsVerified`), as `improving_recession_direction`
+↳ /// says there is. Only the engine's pieces are called; nothing is wired.
+✔ Test theTrueDataComesBackFromTheBoxes() passed after 0.001 seconds.
+✔ Test theObjectiveIsMinusTheWeightedDualInfeasibility() passed after 0.001 seconds.
+✔ Test phaseOneBoxesFollowTheTable() passed after 0.001 seconds.
+✔ Test removingRestoresTheTrueBounds() passed after 0.002 seconds.
+✔ Test aNonbasicIsPlacedByTheSignOfItsReducedCost() passed after 0.002 seconds.
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 0: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 0: 11.496306511390848
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 11.496306511390848
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 1: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 1: 62.63149816431219
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 62.63149816431219
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 2: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 2: 9.008795474315164
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 9.008795474315164
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 3: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 3: 17.472901450881093
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 17.472901450881093
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 4: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 4: 9.208467057012934
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 9.208467057012934
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 5: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 5: 79.8952440569384
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 79.8952440569384
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 6: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 6: 10.367163014639976
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 10.367163014639976
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 7: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 7: 6.4083499792951635
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 6.4083499792951635
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 8: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 8: 10.40968539598912
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 10.40968539598912
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 9: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 9: 93.5756992266539
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 93.5756992266539
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 10: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 10: 10.31477095822119
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 10.31477095822119
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 11: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 11: 3.0435943151280487
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 3.0435943151280487
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 12: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 12: 13.059536037626287
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 13.059536037626287
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 13: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 13: 43.742385888213775
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 43.742385888213775
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 14: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 14: 11.312222288675525
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 11.312222288675525
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 15: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 15: 35.256078092270236
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 35.256078092270236
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 16: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 16: 3.9851243804451997
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 3.9851243804451997
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 17: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 17: 9.872417218028003
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 9.872417218028003
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 18: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 18: 51.957338091495316
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 51.957338091495316
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:426:13: Expectation failed: result == .dualFeasible && counted > 0 && counted == iterations
+↳ LP 19: .iterationLimit, 0 of 0
+↳ result == .dualFeasible && counted > 0 && counted == iterations → false
+↳   result == .dualFeasible && counted > 0 → false
+↳   counted == iterations → <not evaluated>
+✘ Test aFiniteLPGetsADualFeasibleBasis() recorded an issue at DualPhaseOneTests.swift:432:13: Expectation failed: infeasibility <= 1e-7
+↳ LP 19: 5.91105650904251
+↳ infeasibility <= 1e-7 → false
+↳   infeasibility → 5.91105650904251
+↳   1e-7 → 1e-07
+✘ Test aFiniteLPGetsADualFeasibleBasis() failed after 0.016 seconds with 40 issues.
+↳ /// The row's test (STB-05.3). Each LP of the family has a free and a lower-only column and
+↳ /// an all-logical basis that no flip makes dual feasible. Phase 1 ends `.dualFeasible`
+↳ /// after at least one iteration, all of them counted, with the boxes off and the true
+↳ /// costs in place, and the basis is dual feasible on a fresh factorization.
+↳ ///
+↳ /// Of the row's "no value above 1,000 during the run" this test holds what is proved: a
+↳ /// nonbasic value is at most 1,000 at every vertex
+↳ /// (`nonbasic_values_are_bounded_by_the_free_box`), and so is every value at the
+↳ /// subproblem's optimum, which lies inside the boxes (`box_feasible_values_are_bounded`).
+↳ /// A basic value on the way is not (`values_are_bounded_by_the_free_box_false`):
+↳ /// `PhaseOneValuesFindingTests` has the row's sentence.
+✘ Suite DualPhaseOneTests failed after 0.016 seconds with 53 issues.
+✘ Test run with 21 tests in 1 suite failed after 0.017 seconds with 53 issues.

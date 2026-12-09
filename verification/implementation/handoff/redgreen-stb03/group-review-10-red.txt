@@ -1,0 +1,16 @@
+# Red round of the fix pass of the closing review of group STB-03, before any source change (Tue Dec  8 02:53:44 CET 2026)
+# (second run: the first, group-review-red-run-first.txt, had two mistakes in test scripts: the down side of OptimalAnswerFindingTests' engine, and too few checks in withNothingRefusedTheBoundIsTheSmallestPart)
+# swift test --filter 'ZTronLPBranchAndBoundTests\.(GroupReview|AcceptedBound|ObjectiveStepBound|NodeBoundFinding|PlungingFinding|ProbePseudocost|RefusalWarning|OptimalAnswer|BoundThroughTheLayers|PartsAccounting)'
+# extract for finding 10 from group-review-red-run.txt
+◇ Test theRefusalWarningNamesItsNumbersInTheModelsSense() started.
+✘ Test theRefusalWarningNamesItsNumbersInTheModelsSense() recorded an issue at GroupReviewFindingTests.swift:416:9: Expectation failed: warning.contains("bound of -2.0")
+↳ a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)
+↳ warning.contains("bound of -2.0") → false
+↳   warning → "a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)"
+✘ Test theRefusalWarningNamesItsNumbersInTheModelsSense() recorded an issue at GroupReviewFindingTests.swift:417:9: Expectation failed: warning.contains("objective of -1.75")
+↳ a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)
+↳ warning.contains("objective of -1.75") → false
+↳   warning → "a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)"
+✘ Test theRefusalWarningNamesItsNumbersInTheModelsSense() failed after 0.003 seconds with 2 issues.
+✘ Test run with 61 tests in 16 suites failed after 1.722 seconds with 20 issues.
+# end of run Tue Dec  8 02:53:52 CET 2026

@@ -1,0 +1,66 @@
+Building for debugging...
+Build complete! (6,09 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite SearchExhaustedTests started.
+◇ Test aBoundWithinTheGapIsOptimal(_:_:) started.
+◇ Test aMaximizingSearchIsJudgedInItsOwnSense() started.
+◇ Test underAnObjectiveStepATreeClosedAtTheCutoffIsOptimal() started.
+◇ Test underAnObjectiveStepABoundBelowTheCutoffIsNotOptimal() started.
+◇ Test withAnEngineGivingNoCheckedBoundTheAnswerIsFeasibleWithoutABound() started.
+◇ Test aBoundJustOutsideTheGapIsNotOptimal() started.
+◇ Test aBoundHandedOverExactlyAtTheCutoffIsWithinTheGap() started.
+◇ Test withoutAnIncumbentNoBoundIsWithinTheGap() started.
+◇ Test theFinishedEventCarriesTheStatus() started.
+◇ Test afterARefusedBoundATreeRunEmptyIsFeasibleNotOptimal(_:) started.
+◇ Test aTreeRunEmptyWithItsBoundOutsideTheGapIsFeasibleNotOptimal() started.
+◇ Test aSearchStoppedByALimitIsNamedByTheLimit() started.
+◇ Test case passing 2 arguments checked → 1.5, maximizing → false to aBoundWithinTheGapIsOptimal(_:_:) started.
+◇ Test case passing 2 arguments checked → 1.4999, maximizing → false to aBoundWithinTheGapIsOptimal(_:_:) started.
+◇ Test case passing 2 arguments checked → 1.4999, maximizing → true to aBoundWithinTheGapIsOptimal(_:_:) started.
+◇ Test aTreeRunEmptyWithoutAnIncumbentIsInfeasible() started.
+◇ Test case passing 2 arguments checked → 1.5, maximizing → true to aBoundWithinTheGapIsOptimal(_:_:) started.
+◇ Test case passing 1 argument maximizing → false to afterARefusedBoundATreeRunEmptyIsFeasibleNotOptimal(_:) started.
+◇ Test case passing 1 argument maximizing → true to afterARefusedBoundATreeRunEmptyIsFeasibleNotOptimal(_:) started.
+✔ Test underAnObjectiveStepATreeClosedAtTheCutoffIsOptimal() passed after 0.001 seconds.
+✔ Test underAnObjectiveStepABoundBelowTheCutoffIsNotOptimal() passed after 0.001 seconds.
+✔ Test withAnEngineGivingNoCheckedBoundTheAnswerIsFeasibleWithoutABound() passed after 0.001 seconds.
+✔ Test aBoundWithinTheGapIsOptimal(_:_:) with 4 test cases passed after 0.001 seconds.
+✔ Test aMaximizingSearchIsJudgedInItsOwnSense() passed after 0.001 seconds.
+✔ Test aTreeRunEmptyWithoutAnIncumbentIsInfeasible() passed after 0.001 seconds.
+✔ Test aBoundJustOutsideTheGapIsNotOptimal() passed after 0.001 seconds.
+✔ Test withoutAnIncumbentNoBoundIsWithinTheGap() passed after 0.001 seconds.
+✔ Test aSearchStoppedByALimitIsNamedByTheLimit() passed after 0.001 seconds.
+✔ Test aTreeRunEmptyWithItsBoundOutsideTheGapIsFeasibleNotOptimal() passed after 0.001 seconds.
+✔ Test theFinishedEventCarriesTheStatus() passed after 0.001 seconds.
+✔ Test afterARefusedBoundATreeRunEmptyIsFeasibleNotOptimal(_:) with 2 test cases passed after 0.001 seconds.
+✘ Test aBoundHandedOverExactlyAtTheCutoffIsWithinTheGap() recorded an issue at SearchExhaustedTests.swift:208:9: Expectation failed: at.boundWithinGap
+↳ at.boundWithinGap → false
+↳   at → TreeSummary(closeReason: ZTronLPBranchAndBound.CloseReason.complete, incumbent: ZTronLPBranchAndBound.Incumbent(objective: 1.5, x: Optional([0.0])), provenBound: 1.49985, relativeGap: Optional(0.000100000000000063), nodesProcessed: 2, nodesOpen: 0, lpIterations: 0, incumbentHistory: [ZTronLPBranchAndBound.IncumbentEvent(objective: 1.5, node: 0, seconds: 8.292e-06, source: "test")], warnings: [], waiters: 0, boundWithinGap: false)
+↳     closeReason → .complete
+↳     incumbent → Incumbent(objective: 1.5, x: Optional([0.0]))
+↳       objective → 1.5
+↳       x → [0.0]
+↳         some → [0.0]
+↳     provenBound → 1.49985
+↳     relativeGap → 0.000100000000000063
+↳       some → 0.000100000000000063
+↳     nodesProcessed → 2
+↳     nodesOpen → 0
+↳     lpIterations → 0
+↳     incumbentHistory → [ZTronLPBranchAndBound.IncumbentEvent(objective: 1.5, node: 0, seconds: 8.292e-06, source: "test")]
+↳     warnings → []
+↳     waiters → 0
+↳     boundWithinGap → false
+↳   boundWithinGap → false
+✘ Test aBoundHandedOverExactlyAtTheCutoffIsWithinTheGap() failed after 0.002 seconds with 1 issue.
+↳ /// "Within the gap" at the end of a search is the pruning test itself (§4.4), as it is
+↳ /// where the search closes by its gap: a bound handed over by a prune exactly at the
+↳ /// cutoff counts as closed. For the incumbent 1.5 the difference to the cutoff, computed
+↳ /// again, is above the slack by a rounding (1.5000000000000945e-4 against 1.5e-4); the
+↳ /// tree does not compute it again.
+✘ Suite SearchExhaustedTests failed after 0.003 seconds with 1 issue.
+✘ Test run with 13 tests in 1 suite failed after 0.003 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

@@ -1,0 +1,82 @@
+
+==== (a1) rowAllowance of 1e308*x + 1e308*y, x, y in [0, 1e-300], ru = 1e8
+v2 (no U) 0.0 [min=True w=None] nan [min=True w=0] 2.5e-323 [min=True w=1] 2.5e-323 [min=False w=None] nan [min=False w=0] 0.0006661893259263255 [min=False w=1] 0.0006661893259263255
+v2 (no U) -0.0 [min=True w=None] nan [min=True w=0] 2.5e-323 [min=True w=1] 2.5e-323 [min=False w=None] nan [min=False w=0] 0.0006661893259263255 [min=False w=1] 0.0006661893259263255
+U 0.0 [min=True w=None] 2.5e-323 [min=True w=0] 2.5e-323 [min=True w=1] 2.5e-323 [min=False w=None] 0.001332378651852651 [min=False w=0] 0.0006661893259263255 [min=False w=1] 0.0006661893259263255
+U -0.0 [min=True w=None] 2.5e-323 [min=True w=0] 2.5e-323 [min=True w=1] 2.5e-323 [min=False w=None] 0.001332378651852651 [min=False w=0] 0.0006661893259263255 [min=False w=1] 0.0006661893259263255
+
+==== (a2) propagate 1e308*x + 1e308*y <= 1e8, x, y in [1e-300, 2e-300]
+v2 (no U) 0.0 consistent work 2 bounds [1e-300, 1e-300] [2e-300, 2e-300] E nan nan
+v2 (no U) -0.0 consistent work 2 bounds [1e-300, 1e-300] [2e-300, 2e-300] E nan nan
+U 0.0 ('infeasible', 0) work 0 bounds [1e-300, 1e-300] [2e-300, 2e-300] E 0.001332378651852651 0.002664757303705302
+U -0.0 ('infeasible', 0) work 0 bounds [1e-300, 1e-300] [2e-300, 2e-300] E 0.001332378651852651 0.002664757303705302
+tau 0.0 column test passes for v in [ 9.999999999977796e-301 , 2.000000000004441e-300 ]
+   grid admitted: 0 of 225  detail at (lo, lo): (False, 'row 0 (activity 199999999.99955592, slack 0.00044408920984907653)')
+   below lo rejected by the column test: (False, 'below lower 0')
+tau -0.0 column test passes for v in [ 9.999999999977796e-301 , 2.000000000004441e-300 ]
+   grid admitted: 0 of 225  detail at (lo, lo): (False, 'row 0 (activity 199999999.99955592, slack 0.00044408920984907653)')
+   below lo rejected by the column test: (False, 'below lower 0')
+
+==== (a3) drained tighten 1e308*x0 + 1e308*x1 <= 1, x0 in [0, inf), x1 in [0, 1e-300]
+v2 (no U) 0.0 bounds [0.0, 0.0] [inf, 1e-300] work 2 queue [] one-pass implied x0 (-inf, 1.000000000004442e-308)
+v2 (no U) -0.0 bounds [0.0, 0.0] [inf, 1e-300] work 2 queue [] one-pass implied x0 (-inf, 1.000000000004442e-308)
+v2 (no U) 1e-07 bounds [0.0, 0.0] [inf, 1e-300] work 2 queue [] one-pass implied x0 (-inf, 1.000000000011104e-07)
+U 0.0 bounds [0.0, 0.0] [1.000000000004442e-308, 1e-300] work 3 queue [] one-pass implied x0 (-inf, 1.000000000004442e-308)
+U -0.0 bounds [0.0, 0.0] [1.000000000004442e-308, 1e-300] work 3 queue [] one-pass implied x0 (-inf, 1.000000000004442e-308)
+U 1e-07 bounds [0.0, 0.0] [inf, 1e-300] work 2 queue [] one-pass implied x0 (-inf, 1.000000000011104e-07)
+tau 0.0 largest admitted x0 (x1 = 0): 1.00000000000222e-308 0x0.730d67819fa60p-1022
+   x1 = -5e-324 admitted? (False, 'below lower 1')
+   (big, 0): (True, 'admitted')  (big.nextUp, 0): (False, 'row 0 (activity 1.0000000000022207, slack 2.220446049255244e-12)')
+   (big/2, 1e-300)? (False, 'row 0 (activity 100000000.0, slack 0.0002220446049250313)')
+tau -0.0 largest admitted x0 (x1 = 0): 1.00000000000222e-308 0x0.730d67819fa60p-1022
+   x1 = -5e-324 admitted? (False, 'below lower 1')
+   (big, 0): (True, 'admitted')  (big.nextUp, 0): (False, 'row 0 (activity 1.0000000000022207, slack 2.220446049255244e-12)')
+   (big/2, 1e-300)? (False, 'row 0 (activity 100000000.0, slack 0.0002220446049250313)')
+
+==== (b) D-M's cost: running against one pass, the old sentence, the largest admitted x0
+DM-1 [v2 (no U)] one-pass -19.999999899777848 running -19.999999626953578 excess 2.72824269842431e-07 work 22 bounds-others [1.0, 1.0] [2.0, 2.0] E'one 1.0013328005432665e-07
+DM-1 [U] one-pass -19.999999899777848 running -19.999999626953578 excess 2.72824269842431e-07 work 22 bounds-others [1.0, 1.0] [2.0, 2.0] E'one 1.0013328005432665e-07
+   old sentence bound in x: 2.729575498960921e-08; excess/old = 9.995
+   largest admitted x0 with the others at 1.0: -19.999999899911185  (one-pass -19.999999899777848; kept by one-pass: True, by running: True)
+DM-1b [v2 (no U)] one-pass -199.99999989777046 running -199.9999997279972 excess 1.6977327277345466e-07 work 202 bounds-others [1.0, 1.0] [2.0, 2.0] E'one 1.0133679734015911e-07
+DM-1b [U] one-pass -199.99999989777046 running -199.9999997279972 excess 1.6977327277345466e-07 work 202 bounds-others [1.0, 1.0] [2.0, 2.0] E'one 1.0133679734015911e-07
+   old sentence bound in x: 1.7111005945481318e-09; excess/old = 99.22
+   largest admitted x0 with the others at 1.0: -199.99999989911183  (one-pass -199.99999989777046; kept by one-pass: True, by running: True)
+DM-1t [v2 (no U)] one-pass 1.000000700004444e-15 running 1.000000850004444e-15 excess 1.4999999997299381e-22 work 42 bounds-others [0.0, 0.0] [333333336.6703722, 333333336.6703722] E'one 7.000000000046661e-07
+DM-1t [U] one-pass 1.000000700004444e-15 running 1.000000850004444e-15 excess 1.4999999997299381e-22 work 42 bounds-others [0.0, 0.0] [333333336.6703722, 333333336.6703722] E'one 7.000000000046661e-07
+   old sentence bound in x: 2.5000000000166598e-23; excess/old = 6
+   largest admitted x0 with the others at -1e-07: 1.0000007000022214e-15  (one-pass 1.000000700004444e-15; kept by one-pass: True, by running: True)
+C4R2-F1 smallest admitted y: 0.009999899999977796
+C4R2-F1 magnitude [v2 (no U)] one-pass 5.000100100090493 running 5.000100966941745 excess 8.668512521126104e-07 work 1002 bounds-others [0.01, 0.01] [1.0, 1.0] E'one 0.00010010006772872341
+C4R2-F1 magnitude [U] one-pass 5.000100100090493 running 5.000100966941745 excess 8.668512521126104e-07 work 1002 bounds-others [0.01, 0.01] [1.0, 1.0] E'one 0.00010010006772872341
+   old sentence bound in x: 1.7338379621151067e-09; excess/old = 500
+   largest admitted x0 with the others at 0.009999899999977796: 5.000100100055739  (one-pass 5.000100100090493; kept by one-pass: True, by running: True)
+C4R2-F1 tau [v2 (no U)] one-pass 1.100000000012537e-26 running 1.640038400018575e-20 excess 1.640037300018575e-20 work 1002 bounds-others [0.0, 0.0] [1.0, 1.0] E'one 1.1000000000075293e-06
+C4R2-F1 tau [U] one-pass 1.100000000012537e-26 running 1.640038400018575e-20 excess 1.640037300018575e-20 work 1002 bounds-others [0.0, 0.0] [1.0, 1.0] E'one 1.1000000000075293e-06
+   old sentence bound in x: 3.276800000022193e-23; excess/old = 500.5
+   largest admitted x0 with the others at -1e-07: 1.1000000000046639e-26  (one-pass 1.100000000012537e-26; kept by one-pass: True, by running: True)
+n*0.01+5 = 15.0
+DM-2 [v2 (no U)] one-pass 13.000000000000002 running 14.000000000000002 excess 1.0 work 2 bounds-others [] [] E'one 2.5e-323
+DM-2 [U] one-pass 13.000000000000002 running 14.000000000000002 excess 1.0 work 2 bounds-others [] [] E'one 2.5e-323
+   old sentence bound in x: 2.0001332356580627e-07; excess/old = 5e+06
+   DM-2 admits 0.9999998999977796 (False, 'row 0 (activity 5e-324, slack 0.0)')
+   DM-2 admits 1.0 (False, 'row 0 (activity 5e-324, slack 0.0)')
+   DM-2 admits 13.0 (False, 'row 0 (activity 6.4e-323, slack 0.0)')
+   DM-2 admits 100.0 (False, 'row 0 (activity 4.94e-322, slack 0.0)')
+DM-2 ru=5e-323 [v2 (no U)] one-pass 23.000000000000004 running 24.000000000000004 excess 1.0 work 2 bounds-others [] [] E'one 2.5e-323
+DM-2 ru=5e-323 [U] one-pass 23.000000000000004 running 24.000000000000004 excess 1.0 work 2 bounds-others [] [] E'one 2.5e-323
+   old sentence bound in x: 2.0001332356580627e-07; excess/old = 5e+06
+   start not admitted (False, 'row 0 (activity 1.14e-322, slack 0.0)')
+   DM-2 ru=5e-323 admits 10.0 (True, 'admitted')
+   DM-2 ru=5e-323 admits 10.5 (True, 'admitted')
+   DM-2 ru=5e-323 admits 10.500000000000002 (False, 'row 0 (activity 5.4e-323, slack 0.0)')
+   DM-2 ru=5e-323 admits 11.0 (False, 'row 0 (activity 5.4e-323, slack 0.0)')
+
+==== (b) C4R2-F2 at tau = 1e-7: 1e308*x0 + 1e308*x1 <= 1
+largest admitted x0 (x1 = -1e-7): 1.0000000000044408e-07 (True, 'admitted') (False, 'row 0 (activity 4.4409462568307296e+289, slack 4.440892098510487e+289)')
+x1 = -1e-7 - 1 ulp: (False, 'below lower 1')
+
+==== (c) x - y = 0, x, y in [0, 1e6], tau = -1e-7
+v2 (no U) ('infeasible', 0) work 0
+U ('infeasible', 0) work 0
+admits (1e5, 1e5): (True, 'admitted')

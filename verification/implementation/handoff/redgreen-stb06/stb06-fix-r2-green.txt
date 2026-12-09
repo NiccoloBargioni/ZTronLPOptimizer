@@ -1,0 +1,299 @@
+Building for debugging...
+Build complete! (4,74 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite StartPerturbationTests started.
+◇ Suite CheckedDualBoundFindingTests started.
+◇ Suite StallRuleTests started.
+◇ Suite SecondRunTests started.
+◇ Test theRefinementPassOfAPrimalRunIsNotTheDualMethodsStart() started.
+◇ Test aSecondOpinionOfTheDualMethodIsItsStart() started.
+◇ Suite CheckedDualBoundTests started.
+◇ Test nodeStartsAreNotPerturbed() started.
+◇ Suite StartPerturbationFindingTests started.
+◇ Test aboveTheShareIsTheIntegerRule() started.
+◇ Test theLongCleanUpThresholdReadsTheEnginesRows() started.
+◇ Test onlyAutomaticCountsAStartPerturbation() started.
+◇ Test theShareCountsFixedAndFreeColumnsAndLogicals() started.
+◇ Test aRunPerturbsItsStartOnce() started.
+◇ Test aNodeStartFollowsOnStall() started.
+◇ Test theCleanUpOfTheBoundsHasNoCapOfItsOwnEither() started.
+◇ Test theFallbackInsideTheBigBoxesIsTheStart() started.
+◇ Test aRunWithACutoffIsNotPerturbedAtItsStart() started.
+◇ Test thePrimalStallRuleAnswersUnderAutomatic() started.
+◇ Test aLongBoundCleanUpWarns() started.
+◇ Test aStopOfAPerturbedRunIsConcludedOnTheTrueCosts() started.
+◇ Test automaticAnswersAStallAsOnStallDoes() started.
+◇ Test demonstration_fixedColumnsOfCostZeroMakeTheStartPerturbedForNothing() started.
+◇ Test aStopOfARunPerturbedAtItsStartCarriesABoundAtMostTheOptimum() started.
+◇ Test aDegenerateStartIsPerturbedAtOnce() started.
+◇ Test theStartPerturbationKeepsTheStartDualFeasible() started.
+◇ Test thePrimalMethodRunsAsUnderOnStall() started.
+◇ Test aLongCleanUpIsNotAFailure() started.
+◇ Test aCleanUpEndsAtTheRunsIterationLimit() started.
+◇ Test aStopOfARunPerturbedAtItsStartCarriesABound() started.
+◇ Test theDualStallWindowRuleAnswersUnderAutomatic() started.
+◇ Test theCleanUpFindsTheTrueOptimum() started.
+◇ Test aCleanUpOfMoreThanTwentyIterationsEndsOptimal() started.
+◇ Test threeOfTenDoNotPerturbAndFourOfTenDo() started.
+◇ Test theDefaultIsAutomatic() started.
+◇ Test aNodeStartThroughSolveFollowsOnStall() started.
+◇ Test everyOtherStartIsPerturbedLikeAColdStart() started.
+◇ Test aDualStallIsAnsweredUnderAutomatic() started.
+◇ Test aNodeStartWhoseBasisDoesNotFitIsIgnoredWithAWarning() started.
+◇ Test aStopOnPerturbedCostsIsJudgedOnTheTrueCosts() started.
+◇ Test theShareIsThirtyPercent() started.
+◇ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() started.
+◇ Test demonstration_movableColumnsOfCostZeroAmongFixedOnesLeaveTheStartUnperturbed() started.
+◇ Test aStartFeasibleWithinTheDefaultToleranceBecomesExactlyFeasible() started.
+◇ Test aProblemWithoutNonbasicColumnsHasTheShareZero() started.
+◇ Test theSecondRunOfANodesSolveIsNotPerturbedAtItsStart() started.
+◇ Test theFirstDualStallRuleTakesTheRunOfOnStallWithoutAWitness() started.
+◇ Test anInfeasibleOutcomeCarriesNoBound(_:) started.
+◇ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() started.
+◇ Test theCleanUpAfterABoundPerturbationIsNotAStart() started.
+◇ Test aFailureOfTheEngineCarriesNoBound(_:) started.
+◇ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) started.
+◇ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) started.
+◇ Test phaseOneIsNotPerturbedAndPhaseTwoIs() started.
+◇ Test aCleanUpIsLongPastFiveHundredIterationsOrATenthOfTheRows() started.
+◇ Test theDualWitnessGrowsAtEveryCheck() started.
+◇ Test thePrimalWitnessFallsAtEveryCheck() started.
+◇ Test theDualLoopDoesNotPerturbARunThatKeepsGrowing(_:) started.
+◇ Test thePrimalLoopDoesNotPerturbARunThatKeepsFalling(_:) started.
+◇ Test whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+◇ Test demonstration_aReferenceAtInfinityGivesANaNThreshold() started.
+◇ Test theSecondRunStopsWithTheSolve(_:) started.
+◇ Test theTimeLimitOfASolveHoldsForItsSecondRun(_:) started.
+◇ Test theSecondEngineReportsToTheSinkOfTheSolve(_:) started.
+◇ Test theSecondRunIsStillReached(_:) started.
+◇ Test theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test theListenerOfASolveHearsItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .dual to anInfeasibleOutcomeCarriesNoBound(_:) started.
+◇ Test case passing 1 argument method → .primal to anInfeasibleOutcomeCarriesNoBound(_:) started.
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ the engine, primal: .infeasible with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:239:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .primal: .infeasible with the bound 1.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 1.0
+↳     some → 1.0
+◇ Test onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) started.
+◇ Test theSecondEngineHasTheResourcesOfTheContext() started.
+◇ Test bothEnginesOfASolveHaveItsResources() started.
+◇ Test theWarningsOfTheFirstRunComeFirst(_:) started.
+◇ Test case passing 1 argument method → .dual to aFailureOfTheEngineCarriesNoBound(_:) started.
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ certificate refused, dual: .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established") with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+◇ Test case passing 1 argument method → .primal to aFailureOfTheEngineCarriesNoBound(_:) started.
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ certificate refused, primal: .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established") with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+◇ Test aDualFeasibleStopCarriesABoundWhenCostsAreNotPerturbed() started.
+◇ Test aRunStoppedOnAFaceCarriesNoBoundOfTheFace() started.
+◇ Test anOptimalRunsBoundIsItsObjective(_:) started.
+◇ Test anOptimalNodesBoundIsItsObjective() started.
+◇ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() started.
+◇ Test case passing 1 argument method → .dual to aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) started.
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ unbounded inside the drop limit, dual: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 0.0
+↳     some → 0.0
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:286:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .dual: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 0.0
+↳     some → 0.0
+◇ Test aStoppedDualRunReportsACheckedBound(_:) started.
+◇ Test anUnboundedOutcomeCarriesNoBound(_:) started.
+◇ Test case passing 1 argument method → .primal to aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) started.
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ unbounded inside the drop limit, primal: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 0.0
+↳     some → 0.0
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:286:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .primal: .numericalFailure("an unbounded ray could not be verified") with the bound 0.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 0.0
+↳     some → 0.0
+◇ Test anAssignmentLPWithEqualCostsOfOneIsPerturbedAtOnce() started.
+◇ Test case passing 1 argument method → .dual to theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) started.
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:269:9: Expectation failed: bound <= optimum + 1e-7 * (1 + abs(optimum))
+↳ .dual: the analysis reports the bound -10.0, the optimum is -510.0
+↳ bound <= optimum + 1e-7 * (1 + abs(optimum)) → false
+↳   bound → -10.0
+↳   optimum + 1e-7 * (1 + abs(optimum)) → -509.9999489
+◇ Test case passing 1 argument method → .primal to theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) started.
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) recorded an issue with 1 argument method → .primal at CheckedDualBoundTests.swift:269:9: Expectation failed: bound <= optimum + 1e-7 * (1 + abs(optimum))
+↳ .primal: the analysis reports the bound -10.0, the optimum is -510.0
+↳ bound <= optimum + 1e-7 * (1 + abs(optimum)) → false
+↳   bound → -10.0
+↳   optimum + 1e-7 * (1 + abs(optimum)) → -509.9999489
+✔ Test theShareCountsFixedAndFreeColumnsAndLogicals() passed after 0.092 seconds.
+✔ Test theRefinementPassOfAPrimalRunIsNotTheDualMethodsStart() passed after 0.092 seconds.
+✔ Test aRunPerturbsItsStartOnce() passed after 0.092 seconds.
+✔ Test aSecondOpinionOfTheDualMethodIsItsStart() passed after 0.092 seconds.
+✔ Test theLongCleanUpThresholdReadsTheEnginesRows() passed after 0.092 seconds.
+✔ Test automaticAnswersAStallAsOnStallDoes() passed after 0.093 seconds.
+✔ Test demonstration_fixedColumnsOfCostZeroMakeTheStartPerturbedForNothing() passed after 0.093 seconds.
+✔ Test aboveTheShareIsTheIntegerRule() passed after 0.093 seconds.
+✔ Test theStartPerturbationKeepsTheStartDualFeasible() passed after 0.093 seconds.
+✔ Test aDegenerateStartIsPerturbedAtOnce() passed after 0.093 seconds.
+✔ Test nodeStartsAreNotPerturbed() passed after 0.093 seconds.
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:85:9: Expectation failed: outcome.dualBound == nil
+↳ the engine, dual: .infeasible with the bound 1.0
+↳ outcome.dualBound == nil → false
+↳   outcome.dualBound → 1.0
+↳     some → 1.0
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) recorded an issue with 1 argument method → .dual at CheckedDualBoundTests.swift:239:9: Expectation failed: analysis.bound == nil
+↳ the analysis, .dual: .infeasible with the bound 1.0
+↳ analysis.bound == nil → false
+↳   analysis.bound → 1.0
+↳     some → 1.0
+✔ Test theCleanUpFindsTheTrueOptimum() passed after 0.095 seconds.
+✔ Test threeOfTenDoNotPerturbAndFourOfTenDo() passed after 0.095 seconds.
+✔ Test theDefaultIsAutomatic() passed after 0.114 seconds.
+✔ Test aRunWithACutoffIsNotPerturbedAtItsStart() passed after 0.115 seconds.
+◇ Test case passing 1 argument perturbation → .onStall to theDualLoopDoesNotPerturbARunThatKeepsGrowing(_:) started.
+◇ Test case passing 1 argument perturbation → .automatic to theDualLoopDoesNotPerturbARunThatKeepsGrowing(_:) started.
+◇ Test case passing 1 argument perturbation → .onStall to thePrimalLoopDoesNotPerturbARunThatKeepsFalling(_:) started.
+◇ Test case passing 1 argument perturbation → .automatic to thePrimalLoopDoesNotPerturbARunThatKeepsFalling(_:) started.
+✔ Test everyOtherStartIsPerturbedLikeAColdStart() passed after 0.135 seconds.
+✔ Test aStopOnPerturbedCostsIsJudgedOnTheTrueCosts() passed after 0.135 seconds.
+◇ Test case passing 1 argument method → .dual to whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+◇ Test case passing 1 argument method → .primal to whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) started.
+◇ Test case passing 1 argument method → .dual to theSecondRunStopsWithTheSolve(_:) started.
+◇ Test case passing 1 argument method → .primal to theSecondRunStopsWithTheSolve(_:) started.
+✔ Test theShareIsThirtyPercent() passed after 0.136 seconds.
+◇ Test case passing 1 argument method → .dual to theTimeLimitOfASolveHoldsForItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .primal to theTimeLimitOfASolveHoldsForItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .dual to theSecondEngineReportsToTheSinkOfTheSolve(_:) started.
+◇ Test case passing 1 argument method → .primal to theSecondEngineReportsToTheSinkOfTheSolve(_:) started.
+✔ Test theShareCountsNonbasicReducedCostsWithinTheTolerance() passed after 0.144 seconds.
+✔ Test demonstration_movableColumnsOfCostZeroAmongFixedOnesLeaveTheStartUnperturbed() passed after 0.144 seconds.
+✔ Test aStartFeasibleWithinTheDefaultToleranceBecomesExactlyFeasible() passed after 0.144 seconds.
+◇ Test case passing 1 argument method → .dual to theSecondRunIsStillReached(_:) started.
+◇ Test case passing 1 argument method → .primal to theSecondRunIsStillReached(_:) started.
+✔ Test aProblemWithoutNonbasicColumnsHasTheShareZero() passed after 0.146 seconds.
+◇ Test case passing 1 argument method → .dual to theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test case passing 1 argument method → .primal to theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) started.
+◇ Test case passing 1 argument method → .dual to theListenerOfASolveHearsItsSecondRun(_:) started.
+◇ Test case passing 1 argument method → .primal to theListenerOfASolveHearsItsSecondRun(_:) started.
+✔ Test aNodeStartWhoseBasisDoesNotFitIsIgnoredWithAWarning() passed after 0.149 seconds.
+✘ Test anInfeasibleOutcomeCarriesNoBound(_:) with 2 test cases failed after 0.153 seconds with 4 issues.
+↳ /// FINDING (to decide). x + y ≥ 1 with x, y ≤ 0.25 and costs 1, 1: the outcome of this
+↳ /// infeasible problem now carries the bound 1, and the public analysis reports it beside
+↳ /// the status `.infeasible`. The number is no false claim (a problem with no point has no
+↳ /// value below it), but it was `nil` before the step.
+✔ Test demonstration_aDualToleranceOfOneMillionthLeavesANegativeReducedCost() passed after 0.153 seconds.
+◇ Test case passing 1 argument method → .dual to onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) started.
+◇ Test case passing 1 argument method → .primal to onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) started.
+◇ Test case passing 1 argument method → .dual to theWarningsOfTheFirstRunComeFirst(_:) started.
+◇ Test case passing 1 argument method → .primal to theWarningsOfTheFirstRunComeFirst(_:) started.
+✘ Test aFailureOfTheEngineCarriesNoBound(_:) with 2 test cases failed after 0.155 seconds with 2 issues.
+↳ /// FINDING (to decide). The same problem with the engine's certificate refused on demand:
+↳ /// the engine reports a numerical failure, which claims nothing, and it now carries the
+↳ /// bound 1. `Simplex.secondRun` clears the bound of a failure it reports itself; the
+↳ /// engine's own does not.
+✔ Test theCleanUpAfterABoundPerturbationIsNotAStart() passed after 0.155 seconds.
+◇ Test case passing 1 argument method → .dual to anOptimalRunsBoundIsItsObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to anOptimalRunsBoundIsItsObjective(_:) started.
+✘ Test aProblemUnboundedInsideTheDropLimitCarriesNoBound(_:) with 2 test cases failed after 0.181 seconds with 4 issues.
+↳ /// FOUND by the second reader of STB-03.3 (`handoff/review-stb03-3/report-second-reader.md`),
+↳ /// its case as proposed: costs −1000 and 1000 − 1e-5 on x1 − x2 = 0 with x ≥ 0. Along
+↳ /// (1, 1) the objective falls by 1e-5 per unit: the problem is unbounded, and no number is
+↳ /// a bound of it. At y = −1000 the second reduced cost is −1e-5, beyond the engine's dual
+↳ /// tolerance and inside the drop limit of STB-03.2 (1e-7·1000): the checked bound drops it
+↳ /// and gives 0 (§13.17 item 13 (b), now reached through the engine). The run does not end
+↳ /// `.unbounded`: its ray is refused and it ends as a numerical failure, which this test
+↳ /// does not ask about. The outcome and the analysis carry the bound 0.
+◇ Test case passing 1 argument perturbation → .onStall to aStoppedDualRunReportsACheckedBound(_:) started.
+◇ Test case passing 1 argument perturbation → .always to aStoppedDualRunReportsACheckedBound(_:) started.
+◇ Test case passing 1 argument method → .dual to anUnboundedOutcomeCarriesNoBound(_:) started.
+◇ Test case passing 1 argument method → .primal to anUnboundedOutcomeCarriesNoBound(_:) started.
+✘ Test anAssignmentLPWithEqualCostsOfOneIsPerturbedAtOnce() recorded an issue at StartPerturbationFindingTests.swift:25:9: Expectation failed: run.starts == 1
+↳ the count is 0 with every cost 1
+↳ run.starts == 1 → false
+↳   run.starts → 0
+✘ Test theAnalysisOfAKeptAnswerCarriesABoundAtMostTheOptimum(_:) with 2 test cases failed after 0.208 seconds with 2 issues.
+↳ /// REVIEW FINDING 2. The outcome's bound of a kept answer is checked since STB-03.3
+↳ /// (`theAnswerKeptCarriesACheckedBound`), but no caller sees it: the analysis of an optimal
+↳ /// answer reports its objective as its bound. On the model of that test the analysis says
+↳ /// that about −10 is a bound of an optimum of −510 (§13.17 item 12 (a), not repaired).
+✔ Test phaseOneIsNotPerturbedAndPhaseTwoIs() passed after 0.208 seconds.
+✔ Test aCleanUpIsLongPastFiveHundredIterationsOrATenthOfTheRows() passed after 0.208 seconds.
+✔ Test theSecondRunOfANodesSolveIsNotPerturbedAtItsStart() passed after 0.227 seconds.
+✔ Test aNodeStartThroughSolveFollowsOnStall() passed after 0.232 seconds.
+✔ Test aStopOfAPerturbedRunIsConcludedOnTheTrueCosts() passed after 0.233 seconds.
+✔ Test whatComesBackIsTheRunWithoutScalingFromTheBasisReached(_:) with 2 test cases passed after 0.151 seconds.
+✔ Test demonstration_aReferenceAtInfinityGivesANaNThreshold() passed after 0.151 seconds.
+✔ Test theSecondRunStopsWithTheSolve(_:) with 2 test cases passed after 0.151 seconds.
+✔ Test theSecondEngineReportsToTheSinkOfTheSolve(_:) with 2 test cases passed after 0.151 seconds.
+✔ Test theFaultsAreSetOnTheSecondEngineBeforeItRuns(_:) with 2 test cases passed after 0.151 seconds.
+✔ Test theListenerOfASolveHearsItsSecondRun(_:) with 2 test cases passed after 0.151 seconds.
+✔ Test theSecondRunIsStillReached(_:) with 2 test cases passed after 0.151 seconds.
+✔ Test theSecondEngineHasTheResourcesOfTheContext() passed after 0.144 seconds.
+✔ Test bothEnginesOfASolveHaveItsResources() passed after 0.144 seconds.
+✔ Test theWarningsOfTheFirstRunComeFirst(_:) with 2 test cases passed after 0.144 seconds.
+✔ Test aRunStoppedOnAFaceCarriesNoBoundOfTheFace() passed after 0.144 seconds.
+✘ Test anAssignmentLPWithEqualCostsOfOneIsPerturbedAtOnce() failed after 0.143 seconds with 1 issue.
+↳ /// FINDING (the row of STB-06.2, read with costs that are not 0). "An assignment LP with
+↳ /// equal costs has `startPerturbations == 1` before its first pivot." At the all-logical
+↳ /// basis the reduced costs are the costs, so the share of zero reduced costs is the share
+↳ /// of columns whose cost is 0: with every cost 1 it is 0 of 64, and the rule of the same
+↳ /// row (above 0.30) does not perturb. The run is the one of `.onStall`, 36 iterations;
+↳ /// with the costs perturbed from the start (`.always`) it takes 12. The start is
+↳ /// degenerate in ties, not in zeros: every ratio of the first ratio test is 1, and the
+↳ /// zeros appear with the first pivot. The gap grows with the order: at 20, 40, 60 and 80
+↳ /// the run takes 210, 820, 1,830 and 3,240 iterations under `.automatic`, `.onStall` and
+↳ /// `.off` alike, and 35, 84, 126 and 157 under `.always`.
+✔ Test onlyAutomaticCountsAStartPerturbation() passed after 0.238 seconds.
+✔ Test theCleanUpOfTheBoundsHasNoCapOfItsOwnEither() passed after 0.239 seconds.
+✘ Suite CheckedDualBoundFindingTests failed after 0.253 seconds with 12 issues.
+✘ Suite StartPerturbationFindingTests failed after 0.285 seconds with 1 issue.
+✔ Test anUnboundedOutcomeCarriesNoBound(_:) with 2 test cases passed after 0.299 seconds.
+✔ Test onlyTheDeadlineTellsTheGateOfTheSolveFromAnother(_:) with 2 test cases passed after 0.365 seconds.
+✔ Test aStopOfARunPerturbedAtItsStartCarriesABoundAtMostTheOptimum() passed after 0.573 seconds.
+✔ Test aCleanUpEndsAtTheRunsIterationLimit() passed after 0.574 seconds.
+✔ Test aStopOfARunPerturbedAtItsStartCarriesABound() passed after 0.649 seconds.
+✔ Test aCleanUpOfMoreThanTwentyIterationsEndsOptimal() passed after 1.019 seconds.
+✔ Test theTimeLimitOfASolveHoldsForItsSecondRun(_:) with 2 test cases passed after 1.274 seconds.
+✔ Suite SecondRunTests passed after 1.393 seconds.
+✔ Test aDualFeasibleStopCarriesABoundWhenCostsAreNotPerturbed() passed after 1.858 seconds.
+✔ Test aDualFeasibleStopCarriesABoundUnderPerturbedCosts() passed after 1.914 seconds.
+STB-03.3 onStall: 69 of 90 runs stopped, 30 with a bound
+STB-03.3 always: 68 of 90 runs stopped, 29 with a bound
+✔ Test aStoppedDualRunReportsACheckedBound(_:) with 2 test cases passed after 2.061 seconds.
+STB-03.3 nodes: 25 optimal, 0 without a bound
+✔ Test anOptimalNodesBoundIsItsObjective() passed after 2.941 seconds.
+✔ Test anOptimalRunsBoundIsItsObjective(_:) with 2 test cases passed after 3.776 seconds.
+✔ Suite CheckedDualBoundTests passed after 3.885 seconds.
+✔ Test theFallbackInsideTheBigBoxesIsTheStart() passed after 9.520 seconds.
+✔ Test theDualStallWindowRuleAnswersUnderAutomatic() passed after 9.800 seconds.
+✔ Test theFirstDualStallRuleTakesTheRunOfOnStallWithoutAWitness() passed after 11.610 seconds.
+✔ Test theDualLoopDoesNotPerturbARunThatKeepsGrowing(_:) with 2 test cases passed after 12.015 seconds.
+✔ Test thePrimalLoopDoesNotPerturbARunThatKeepsFalling(_:) with 2 test cases passed after 12.358 seconds.
+✔ Test theDualWitnessGrowsAtEveryCheck() passed after 12.599 seconds.
+✔ Test thePrimalWitnessFallsAtEveryCheck() passed after 12.833 seconds.
+✔ Suite StallRuleTests passed after 12.899 seconds.
+✔ Test thePrimalStallRuleAnswersUnderAutomatic() passed after 14.737 seconds.
+✔ Test aLongCleanUpIsNotAFailure() passed after 15.027 seconds.
+✔ Test aLongBoundCleanUpWarns() passed after 15.517 seconds.
+✔ Test thePrimalMethodRunsAsUnderOnStall() passed after 16.046 seconds.
+✔ Test aDualStallIsAnsweredUnderAutomatic() passed after 16.211 seconds.
+✔ Test aNodeStartFollowsOnStall() passed after 16.458 seconds.
+✔ Suite StartPerturbationTests passed after 16.459 seconds.
+✘ Test run with 73 tests in 6 suites failed after 16.459 seconds with 13 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

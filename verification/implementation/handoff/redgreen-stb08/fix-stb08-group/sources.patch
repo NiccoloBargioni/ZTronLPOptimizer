@@ -1,0 +1,116 @@
+diff -ruN base/Sources/ZTronLPInteriorPoint/InteriorPoint.swift new/Sources/ZTronLPInteriorPoint/InteriorPoint.swift
+--- base/Sources/ZTronLPInteriorPoint/InteriorPoint.swift	2026-12-09 04:36:22
++++ new/Sources/ZTronLPInteriorPoint/InteriorPoint.swift	2026-12-09 08:12:42
+@@ -308,16 +308,26 @@
+             base = crossed.base
+             base.warnings = warnings + crossed.warnings.filter { !warnings.contains($0) }
+         } else if case let violation = unexplainedViolation(at: interiorX, of: original),
+-                  crossed.status == .infeasible || violation > 0 {
++                  case let unproven = crossed.status == .infeasible || violation > 0
++                      ? nil : answerRejection(of: outcome, presolve: pre, original: original),
++                  crossed.status == .infeasible || violation > 0 || unproven != nil {
+             // "Converged" is the worker's word for residuals that are small relative to the
+             // largest right-hand side of the presolved, scaled problem. It proves nothing. An
+             // "infeasible" from `Simplex.postsolved` is a proof (it comes only with a dual ray
+             // that `CompiledLP.farkasCheck` certifies on the problem as given, or for a crossed
+             // bound), and a point that violates the problem as given is not a solution of it.
+-            // In both cases what the simplex concluded is the answer.
++            // Nor is a point shown optimal whose duals do not prove its objective there within
++            // `Tolerances.ipmResidual`: `answerRejection`, the check `crossover: .none` makes
++            // before it calls a point optimal (specification v0.2 §4.1; review of group STB-08,
++            // finding 2: before it, such a point was returned `.optimal`, its objective reported
++            // as its bound). In each case what the simplex concluded is the answer, and an answer of
++            // `.noSolution` carries the checked bound of the iterate's duals (§4.4, row STB-03.4),
++            // never the interior objective.
+             let text = crossed.status == .infeasible
+                 ? "crossover-lite proved the model infeasible; the interior point is not a solution of it"
+-                : "crossover-lite ended with \(crossed.status), and the interior point violates the problem as given by \(violation) (tolerance \(tolerances.primalFeasibility)); it is not returned"
++                : violation > 0
++                    ? "crossover-lite ended with \(crossed.status), and the interior point violates the problem as given by \(violation) (tolerance \(tolerances.primalFeasibility)); it is not returned"
++                    : "crossover-lite ended with \(crossed.status), and the interior point is not proven optimal on the problem as given: \(unproven ?? ""); it is not returned"
+             let (answer, note) = InteriorPoint.answer(forCrossover: crossed.base)
+             base = answer
+             if case .noSolution = base.status { base.bound = stoppedBound(outcome, crossover: crossed) }
+@@ -328,6 +338,9 @@
+                 await sink.warn(note)
+             }
+         } else {
++            // The interior point holds on the problem as given and its duals prove its objective
++            // there within the tolerance: it is the answer, with its objective as its bound
++            // (row STB-03.4).
+             let text = "crossover-lite ended with \(crossed.status); returning the interior solution"
+             base.warnings.append(text)
+             await sink.warn(text)
+@@ -384,6 +397,16 @@
+     /// then pushed onto it (at most one pivot per held column in the basis). The run on the
+     /// real bounds that ends the crossover costs a few iterations when the identification
+     /// was right and is still correct when it was not.
++    ///
++    /// The engine judges its vertex on the scaled copy. An optimal vertex is measured, as
++    /// `Simplex.solve` measures its scaled run's answer, on the problem before scaling, the
++    /// presolved one (`Simplex.unscaledViolation`, specification v0.2 §4.1, §4.2): where it
++    /// does not hold, the warning of that check is given and the simplex solves the presolved
++    /// problem again without scaling from the vertex's basis, and the table of §4.2 chooses
++    /// between the two answers (`Simplex.secondRun`; `verification/lean/UnscaledResolve.lean`:
++    /// no answer comes back optimal with a violation beyond `Simplex.nearMissFactor` times the
++    /// tolerances). Review of group STB-08, finding 3 (`neos-3135526-osun`: a vertex 537 times
++    /// the relative rule off one row, returned as optimal).
+     package func runCrossover(
+         on scaled: CompiledLP, outcome ipm: IPMOutcome, presolve pre: Presolve, original: CompiledLP,
+         context: SolveContext, sink: EventSink?, gate: inout WorkGate
+@@ -408,15 +431,28 @@
+         // as the one before scaling: an "unbounded" it concludes is checked there
+         // (specification v0.2 §4.1).
+         var engine = strategy.engine(on: scaled, given: reduced, context: context, sink: sink)
+-        let outcome = try await engine.run(
++        var outcome = try await engine.run(
+             method: .primal, warmStart: .primalPoint(point), cutoff: nil, iterationLimit: nil, gate: &gate,
+             face: face, faceDuals: ipm.y)
++        // As in `Simplex.solveReduced`: the problem before scaling is `reduced` in both callers,
++        // and the engine's values come back in its space. The second run starts from the basis
++        // reached, under this solve's gate.
++        var warnings: [String] = []
++        if scaling != .none, outcome.status == .optimal,
++            let violation = Simplex.unscaledViolation(of: outcome, on: reduced, tolerances: strategy.tolerances) {
++            let text = Simplex.unscaledWarning(violation)
++            warnings.append(text)
++            await sink?.warn(text)
++            outcome = try await strategy.secondRun(
++                first: outcome, on: reduced, context: context, sink: sink, gate: &gate,
++                faults: SimplexFaultInjection())
++        }
+         // The vertex was accepted under the engine's relative rule, with this solve's tolerances
+         // (`crossoverSimplex`): its record gets the warning of specification v0.2 §4.3 under the
+         // conditions of `Simplex.solve`'s, and the listener hears it, as it hears the engine's
+         // own warnings (fix cycle of the closing review of group STB-04, B1 and B2).
+         let (analysis, floorWarning) = Simplex.postsolvedWithRoundingFloorWarning(
+-            outcome, presolve: pre, original: original, seconds: secondsSince(started), warnings: [],
++            outcome, presolve: pre, original: original, seconds: secondsSince(started), warnings: warnings,
+             relativeRule: tolerances)
+         if let floorWarning { await sink?.warn(floorWarning) }
+         return analysis
+diff -ruN base/Sources/ZTronLPSimplex/Simplex+UnscaledCheck.swift new/Sources/ZTronLPSimplex/Simplex+UnscaledCheck.swift
+--- base/Sources/ZTronLPSimplex/Simplex+UnscaledCheck.swift	2026-12-06 12:16:50
++++ new/Sources/ZTronLPSimplex/Simplex+UnscaledCheck.swift	2026-12-09 07:46:51
+@@ -30,7 +30,11 @@
+     ///
+     /// An answer with a value that is not finite violates everything. An outcome whose arrays
+     /// do not fit `lp` is not an answer to it and is not measured.
+-    static func unscaledViolation(
++    ///
++    /// `Simplex.solve` measures its scaled run's answer with it, and so does the interior
++    /// point's crossover (`InteriorPoint.runCrossover`), whose engine also works on a scaled copy
++    /// of the presolved problem.
++    package static func unscaledViolation(
+         of outcome: SimplexOutcome, on lp: CompiledLP, tolerances: Tolerances
+     ) -> UnscaledViolation? {
+         let n = lp.n
+@@ -116,7 +120,7 @@
+     }
+ 
+     /// The warning of a run whose scaled optimum did not hold on the problem as given.
+-    static func unscaledWarning(_ violation: UnscaledViolation) -> String {
++    package static func unscaledWarning(_ violation: UnscaledViolation) -> String {
+         "the basis that is optimal for the scaled problem is not optimal for the problem as given: unscaled, a bound "
+             + "is exceeded by \(violation.primal) and a reduced cost has the wrong sign by \(violation.dual), beyond "
+             + "the tolerances; solved again without scaling, from that basis"

@@ -191,7 +191,7 @@ The problems both trees finished, in five groups of equal count by compressed fi
 | Problem | Size | Reference | Strategy | Answer | Violation of the returned point | HEAD on the same run |
 |---|---|---|---|---|---|---|
 | `bley_xs1` | 3290×3243 | best 3855895.859999982 | InteriorPoint | 2.92014e+06 ✗ point 10.2s | rows 1.2e-05, bounds 1.3e-08, integrality 0.5 | infeasibleOrUnbounded ✗ 0.0s |
-| `neos-3135526-osun` | 1546×192 | inf  | InteriorPoint | 0 ✗ point 0.5s | rows 5.4e-05, bounds 1.1e-10, integrality 0.00019 | 0 ✗ point 0.5s |
+| `neos-3135526-osun`ƒ | inf  | InteriorPoint | 0 ✗ point 0.5s | rows 5.4e-05, bounds 1.1e-10, integrality 0.00019 | 0 ✗ point 0.5s |
 | `neos-3421095-cinca` | 1218×896 | opt 44269368.138 | InteriorPoint | 3.65903e+07 ✗ point 0.4s | rows 1.1e+02, bounds 4.5e-13, integrality 3.9e-12 | 3.65904e+07 ✗ point 0.5s |
 | `neos-585467` | 2166×2116 | opt 399.3739 | Simplex dual | -1.99971e+06 ✗ point 3.1s | rows 0.00035, bounds 1.8e-10, integrality 0.5 | -1.99971e+06 ✗ point 2.2s |
 | `shiftreg5-1` | 31424×48736 | opt 520.2562364680399 | InteriorPoint | 520.84 ✗ bound 60.0s | rows 3.7e-11, bounds 0, integrality 0.45 | 520.84 ✗ bound 60.0s |

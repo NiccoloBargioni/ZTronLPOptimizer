@@ -1,0 +1,51 @@
+PASS D-A gamma_1 rounded up
+     gamma = 4.440892098500629e-16, exact 4.4408920985006281e-16
+PASS D-A gamma_2 rounded up
+     gamma = 5.551115123125787e-16, exact 5.5511151231257857e-16
+PASS D-A gamma_3 rounded up
+     gamma = 6.661338147750944e-16, exact 6.6613381477509442e-16
+PASS D-A gamma_1000 rounded up
+     gamma = 1.1135536936991561e-13, exact 1.113553693699156e-13
+PASS D-A gamma_24001 rounded up
+     gamma = 2.664979348317328e-12, exact 2.6649793483173279e-12
+PASS D-A E grows by gamma*(tau*(u+S_c) + M) on 2x0 - 3x1 + 0.5x2
+     E brief 3.5016653345602527e-07, E D-A 3.50166550109371e-07, difference 1.6653345739954263e-14, predicted 1.6653345602524195e-14 (within 4 ulp(E) = 2.117582368135751e-22)
+PASS D-A widening on x <= -1e-12 (gamma_1 = 4.440892098500629e-16)
+     upper brief 9.999900000111024e-08, D-A 9.999900000111035e-08 (difference 1.0587911840678754e-22: gamma*tau ~ 4.4e-23 plus gamma*|N|)
+     H-A m=24000 brief  implied upper of x0 562949953421062.06 = 2^49 -249.937500, integer bound 562949953421062.0
+     H-A m=24000 D-A    implied upper of x0 562949953422562.4 = 2^49 +1250.375000, integer bound 562949953422562.0
+PASS D-A H-A (m = 24000): point admitted, brief cuts it, D-A keeps it
+     admits(p) = True (admitted)
+PASS D-B [1e6+1.5e-6, 1e6+0.5] integer
+     brief [[1000001.0], [1000000.0]], D-B [[1000000.0], [1000000.0]]; admits(1e6) = True
+PASS D-B integrality 1.5, [0.2, 3.2]
+     brief [[0.2], [3.2]] (rounds nothing), D-B [[1.0], [3.0]]
+PASS D-B setBounds with integrality 1.5 keeps the caller's bounds
+     after setBounds(0.2, 3.2): [[0.2], [3.2]]
+PASS D-B accepted() with integrality 1.5 takes no integer bound
+     integer: None, continuous: 3
+PASS D-B -0 becomes +0; a non-finite result keeps the bound
+     lower 0.0 (sign +1), upper 1.7976931348623157e+308
+PASS D-B integrality 0, [3.00000005, 10]
+     brief 4.0, D-B 3.0; admits(3) = True
+     D-B integral bound b = 450347580818.0, lower: 450347580817.0 (tau + r*b = 0.9999726066167641; fl(b -+ that) = 450347580817.0)
+     D-B integral bound b = 450347580818.0, upper: 450347580819.0 (tau + r*b = 0.9999726066167641; fl(b -+ that) = 450347580819.0)
+     t = 0.0: 811 of 7804 bounds differ from today's rounding; e.g. x=-351155.0000001 upper: today -351156.0, D-B -351155.0
+     t = 1e-09: 838 of 8060 bounds differ from today's rounding; e.g. x=120625.0000001 lower: today 120626.0, D-B 120625.0
+     t = 1e-06: 0 of 8012 bounds differ from today's rounding
+     t = 0.001: 0 of 8016 bounds differ from today's rounding
+     t = 0.49: 0 of 8108 bounds differ from today's rounding
+PASS D-B equals today's rounding for |b| < 4e5 when t >= tau + r*|b| (t in {1e-6, 1e-3, 0.49})
+     
+PASS D-B differs (widens) for valid t below tau + r*|b| (t in {0, 1e-9}): the decision's sentence 'for abs(b) below 4e5 and a valid tolerance this is exactly today's rounding' needs t >= tau + r*abs(b)
+     
+PASS D-C 1x + 5x <= 5.9999993 (two entries of one column)
+     column scope (literal PRP-01.4): ('infeasible', 0) [[1.0], [0.999999400004441]]; entry scope: consistent [[1.0], [0.9999999000377482]]; admits(0.9999999) = True
+PASS D-D 0*x <= -5e-8 (one stored 0)
+     u literal (0): ('infeasible', 0); u = 1: consistent; admits(0.5) = True
+PASS D-F sides 0.5x1 - 0.25x2 in [0.5000000505022205, 0.4999999504977796]
+     rl - ru = 1.0000444089497407e-07, brief threshold 1.0000444089210294e-07, + 2 ulp = 1.0000444111414755e-07; brief ('infeasible', 0), D-F consistent; admits(p) = True
+PASS D-G x given [0.3, 0.2999997999986677]
+     brief ('infeasible', 0), D-G consistent; thresholds 0.29999989999933385 / 0.29999989999933385; admits(p) = True
+
+20 of 20 checks pass

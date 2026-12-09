@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.7666e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.0625e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.0292e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.6792e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.5416e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.9833e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000249791"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.4416e-05"/>
+    <testsuite name="TestResults" errors="0" tests="5" failures="54" skipped="0" time="0.002232041">
+        <testcase classname="ZTronLPCoreTests.PropagationTestsFixFindings" name="f2AnUnderflowingProductDoesNotLoseItsPoint()" time="0.001930375">
+            <failure message="Expectation failed: propagator.upper[0] &gt;= 1e-323 (error): (a) rl 0.0: upper 0.0 excludes x = 1e-323"/>
+            <failure message="Expectation failed: keeps([1e-323], propagator) (error): (a) rl 0.0"/>
+            <failure message="Expectation failed: propagator.upper[0] &gt;= 1e-323 (error): (a) rl -inf: upper 0.0 excludes x = 1e-323"/>
+            <failure message="Expectation failed: keeps([1e-323], propagator) (error): (a) rl -inf"/>
+            <failure message="Expectation failed: verdict == .consistent (error): (b) A, B .infeasible(row: Optional(1)) at work 3, queue [1], x in [0.0, 0.0]"/>
+            <failure message="Expectation failed: propagator.lower[0] &lt;= 1e-323 &amp;&amp; propagator.upper[0] &gt;= 1e-323 (error): (b) A, B x in [0.0, 0.0]"/>
+            <failure message="Expectation failed: verdict == .consistent (error): (b) B, A .infeasible(row: Optional(0)) at work 4, queue [0], x in [0.0, 0.0]"/>
+            <failure message="Expectation failed: propagator.lower[0] &lt;= 1e-323 &amp;&amp; propagator.upper[0] &gt;= 1e-323 (error): (b) B, A x in [0.0, 0.0]"/>
+            <failure message="Expectation failed: !infeasible (error): (b) rl −∞, A, B .infeasible(row: Optional(1)) at work 3, queue [1], x in [0.0, 0.0]"/>
+            <failure message="Expectation failed: propagator.lower[0] &lt;= 1e-323 &amp;&amp; propagator.upper[0] &gt;= 1e-323 (error): (b) rl −∞, A, B x in [0.0, 0.0]"/>
+            <failure message="Expectation failed: keeps([1e-323], propagator) (error): (b) rl −∞, A, B"/>
+            <failure message="Expectation failed: !infeasible (error): (b) rl −∞, B, A .infeasible(row: Optional(0)) at work 4, queue [0], x in [0.0, 0.0]"/>
+            <failure message="Expectation failed: propagator.lower[0] &lt;= 1e-323 &amp;&amp; propagator.upper[0] &gt;= 1e-323 (error): (b) rl −∞, B, A x in [0.0, 0.0]"/>
+            <failure message="Expectation failed: keeps([1e-323], propagator) (error): (b) rl −∞, B, A"/>
+            <failure message="Expectation failed: c.upper[0] &gt;= 0.5 (error): (c) upper 0.0 excludes x = 0.5, work 2, queue []"/>
+            <failure message="Expectation failed: dVerdict == .consistent (error): (d) .infeasible(row: Optional(1)) at work 3, x in [0.0, 0.0]"/>
+            <failure message="Expectation failed: d.lower[0] &lt;= smallest &amp;&amp; d.upper[0] &gt;= 0.5 (error): (d) x in [0.0, 0.0]"/>
+            <failure message="Expectation failed: e.upper[0] &gt;= tiny (error): (e) upper 0.0 excludes x = 5e-324"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsFixFindings" name="f1NegativeToleranceExcludesNoAdmittedPoint()" time="0.001540958">
+            <failure message="Expectation failed: allowance &gt;= tau (error): (a) E′ without x -0.500000000003331, below τ·u_i = -0.5"/>
+            <failure message="Expectation failed: implied &gt;= largest (error): (a) implied upper 0.49999999999888967 excludes x = 0.5000000000011102"/>
+            <failure message="Expectation failed: tightened.upper[0] &gt;= largest (error): (a) tighten: upper 0.49999999999888967 excludes x = 0.5000000000011102"/>
+            <failure message="Expectation failed: keeps([smallest], tightened) &amp;&amp; keeps([largest], tightened) (error): (a) tighten"/>
+            <failure message="Expectation failed: verdict == .consistent (error): (a) .infeasible(row: Optional(0)) at work 0, x in [0.0, 10.0]"/>
+            <failure message="Expectation failed: allowance &gt;= tau (error): (b) E′ without x -1.0000000000066619e-07, below τ·u_i = -1e-07"/>
+            <failure message="Expectation failed: implied &gt;= largest (error): (b) implied upper 9.999999999977794e-08 excludes x = 1.0000000000022204e-07"/>
+            <failure message="Expectation failed: tightened.upper[0] &gt;= largest (error): (b) tighten: upper 9.999999999977794e-08 excludes x = 1.0000000000022204e-07"/>
+            <failure message="Expectation failed: keeps([smallest], tightened) &amp;&amp; keeps([largest], tightened) (error): (b) tighten"/>
+            <failure message="Expectation failed: verdict == .consistent (error): (b) .infeasible(row: Optional(0)) at work 0, x in [0.0, 1.0]"/>
+            <failure message="Expectation failed: c.upper[0] &gt;= largest &amp;&amp; c.upper[1] &gt;= largest (error): (c) upper bounds [1.5000000000000002, 1.5000000000000002] exclude the admitted x = 1.5000000000044411 or y = 1.5000000000044411"/>
+            <failure message="Expectation failed: keeps([largest, 0.5], c) &amp;&amp; keeps([0.5, largest], c) (error): (c) bounds [[0.0, 0.0], [1.5000000000000002, 1.5000000000000002]]"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsFixFindings" name="f4AnInfiniteCoefficientOffersNoBound()" time="0.001341541">
+            <failure message="Expectation failed: implied.lower == -inf &amp;&amp; implied.upper == inf (error): (a) integer implied bounds of x0 (-inf, 5e-324), not (−∞, +∞)"/>
+            <failure message="Expectation failed: tightened.upper[0] == 5 &amp;&amp; tightened.lower[0] &lt;= 1 (error): (a) integer tighten: x0 in [0.0, 0.0], work 3, queue [0]"/>
+            <failure message="Expectation failed: keeps([1, 0], tightened) &amp;&amp; keeps([5, 1], tightened) (error): (a) integer tighten"/>
+            <failure message="Expectation failed: propagator.upper[0] == 5 (error): (a) integer propagate: x0 in [0.0, 0.0], work 5"/>
+            <failure message="Expectation failed: keeps([1, 0], propagator) (error): (a) integer"/>
+            <failure message="Expectation failed: implied.lower == -inf &amp;&amp; implied.upper == inf (error): (b) continuous implied bounds of x0 (-inf, 5e-324), not (−∞, +∞)"/>
+            <failure message="Expectation failed: tightened.upper[0] == 5 &amp;&amp; tightened.lower[0] &lt;= 1 (error): (b) continuous tighten: x0 in [0.0, 5e-324], work 3, queue []"/>
+            <failure message="Expectation failed: keeps([1, 0], tightened) &amp;&amp; keeps([5, 1], tightened) (error): (b) continuous tighten"/>
+            <failure message="Expectation failed: propagator.upper[0] == 5 (error): (b) continuous propagate: x0 in [0.0, 5e-324], work 3"/>
+            <failure message="Expectation failed: keeps([1, 0], propagator) (error): (b) continuous"/>
+            <failure message="Expectation failed: implied.lower == -inf &amp;&amp; implied.upper == inf (error): (c) −∞, continuous implied bounds of x0 (-5e-324, inf), not (−∞, +∞)"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsFixFindings" name="f3AnInfiniteToleranceGivesAnIntegerColumnItsInfiniteReadings()" time="0.00130175">
+            <failure message="Expectation failed: a.lower == [-inf] &amp;&amp; a.upper == [inf] (error): (a) initializer: [5.0, 3.0]"/>
+            <failure message="Expectation failed: aVerdict == .consistent (error): (a) .infeasible(row: Optional(0)) at work 0, [5.0, 3.0]"/>
+            <failure message="Expectation failed: keeps([4], aRun) (error): (a) [5.0, 3.0]"/>
+            <failure message="Expectation failed: b.lower == [-inf] &amp;&amp; b.upper == [inf] (error): (b) initializer: [3.2, 3.8]"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsFixFindings" name="f1eNegativeToleranceGivesContinuousColumnsNoRoomInTheAllowance()" time="0.001654667">
+            <failure message="Expectation failed: verdict == .consistent (error): (a) A, B .infeasible(row: Optional(1)) at work 3, x in [0.0, 2.999999900013324]"/>
+            <failure message="Expectation failed: verdict == .consistent (error): (a) B, A .infeasible(row: Optional(1)) at work 3, x in [2.9999998999866757, 10.0]"/>
+            <failure message="Expectation failed: propagator.upper[1] &gt;= largestY (error): (b) A, B y ≤ 1.500000000024428 excludes (2.5, 2) and (2.500000000005551, 2.000000000015543)"/>
+            <failure message="Expectation failed: propagator.lower[0] &lt;= smallestX &amp;&amp; propagator.upper[0] &gt;= largestX (error): (b) A, B x in [1.0000000000022204, 2.500000000007773]"/>
+            <failure message="Expectation failed: keeps([2.5, 2], propagator) (error): (b) A, B bounds [[1.0000000000022204, 0.0], [2.500000000007773, 1.500000000024428]]"/>
+            <failure message="Expectation failed: propagator.upper[1] &gt;= largestY (error): (b) B, A y ≤ 1.500000000024428 excludes (2.5, 2) and (2.500000000005551, 2.000000000015543)"/>
+            <failure message="Expectation failed: propagator.lower[0] &lt;= smallestX &amp;&amp; propagator.upper[0] &gt;= largestX (error): (b) B, A x in [1.0000000000022204, 2.500000000007773]"/>
+            <failure message="Expectation failed: keeps([2.5, 2], propagator) (error): (b) B, A bounds [[1.0000000000022204, 0.0], [2.500000000007773, 1.500000000024428]]"/>
+            <failure message="Expectation failed: allowance &gt;= -0.5 (error): (c) E -1.500000000009993, below τ·u_i = −0.5"/>
+        </testcase>
+    </testsuite>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.3708e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.125e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.7167e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.5375e-05"/>
+</testsuites>

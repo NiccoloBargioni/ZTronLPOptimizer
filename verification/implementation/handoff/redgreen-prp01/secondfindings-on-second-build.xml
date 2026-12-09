@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.5292e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.4458e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.9666e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.5417e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="7.1875e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.9209e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.1e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.4291e-05"/>
+    <testsuite name="TestResults" errors="0" tests="6" failures="12" skipped="0" time="0.012443416">
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="sidesTestAtANegativeToleranceReportsASmallEquality()" time="0.00043875"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="duAllowanceAtZeroToleranceIsANumber()" time="0.000942834">
+            <failure message="Expectation failed: allowance.isFinite (error): τ = 0.0, atMinimum true, without nil: E nan (NaN: the τ part is 0·∞)"/>
+            <failure message="Expectation failed: allowance &gt;= ceiling (error): τ = 0.0, atMinimum true, without nil: E nan below the exact 2.5e-323"/>
+            <failure message="Expectation failed: allowance.isFinite (error): τ = 0.0, atMinimum false, without nil: E nan (NaN: the τ part is 0·∞)"/>
+            <failure message="Expectation failed: allowance &gt;= ceiling (error): τ = 0.0, atMinimum false, without nil: E nan below the exact 0.0013323786518526506"/>
+            <failure message="Expectation failed: allowance.isFinite (error): τ = -0.0, atMinimum true, without nil: E nan (NaN: the τ part is 0·∞)"/>
+            <failure message="Expectation failed: allowance &gt;= ceiling (error): τ = -0.0, atMinimum true, without nil: E nan below the exact 2.5e-323"/>
+            <failure message="Expectation failed: allowance.isFinite (error): τ = -0.0, atMinimum false, without nil: E nan (NaN: the τ part is 0·∞)"/>
+            <failure message="Expectation failed: allowance &gt;= ceiling (error): τ = -0.0, atMinimum false, without nil: E nan below the exact 0.0013323786518526506"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="duRowTestAtZeroToleranceReportsTheRow()" time="0.001586833">
+            <failure message="Expectation failed: verdict == .infeasible(row: 0) (error): τ = 0.0: .consistent at work 2, E nan"/>
+            <failure message="Expectation failed: verdict == .infeasible(row: 0) (error): τ = -0.0: .consistent at work 2, E nan"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="dmRunningSumsLoosenByAtMostTheDerivedCost()" time="0.012193834"/>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="duTightenAtZeroToleranceBoundsTheColumn()" time="0.000798083">
+            <failure message="Expectation failed: tightened.upper[0].isFinite (error): τ = 0.0: x0 ≤ inf (no bound), work 2"/>
+            <failure message="Expectation failed: tightened.upper[0].isFinite (error): τ = -0.0: x0 ≤ inf (no bound), work 2"/>
+        </testcase>
+        <testcase classname="ZTronLPCoreTests.PropagationTestsSecondFindings" name="dmOverflowingRunningSumLoosensOnly()" time="0.000392875"/>
+    </testsuite>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.7375e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="6.3917e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.7333e-05"/>
+    <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="5.9416e-05"/>
+</testsuites>

@@ -1,0 +1,46 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CheckedNodeBoundFindingTests started.
+◇ Suite CheckedNodeBoundRuleTests started.
+◇ Suite CheckedNodeBoundTests started.
+◇ Test aPseudocostIsMeasuredFromTheParentsObjective() started.
+◇ Test aNodeStoppedAtTheCutoffUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test aNodeStoppedAtTheCutoffHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test anIntegralLeafUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test anIntegralLeafHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test withNoCheckedBoundANodeKeepsItsParentsBound() started.
+◇ Test aRootWithNoCheckedBoundReportsNoBoundOfItsOwn() started.
+◇ Test aNodeBelowTheCutoffByItsCheckedBoundIsBranched() started.
+◇ Test boundEventsNeverPassTheOptimum() started.
+◇ Test aNodesBoundIsTheSmallerOfItsObjectiveAndItsCheckedBound() started.
+◇ Test aNodeClosedOnItsCheckedBoundHandsItOver() started.
+◇ Test theSimplexNodeResultCarriesItsCheckedBound() started.
+✔ Test aNodeStoppedAtTheCutoffHandsOverNoMoreThanItsCheckedBound() passed after 0.001 seconds.
+✔ Test aNodesBoundIsTheSmallerOfItsObjectiveAndItsCheckedBound() passed after 0.001 seconds.
+✔ Test aNodeStoppedAtTheCutoffUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() passed after 0.001 seconds.
+✔ Test aNodeBelowTheCutoffByItsCheckedBoundIsBranched() passed after 0.001 seconds.
+✔ Test aNodeClosedOnItsCheckedBoundHandsItOver() passed after 0.001 seconds.
+✔ Test withNoCheckedBoundANodeKeepsItsParentsBound() passed after 0.001 seconds.
+✔ Test anIntegralLeafHandsOverNoMoreThanItsCheckedBound() passed after 0.001 seconds.
+✔ Test aPseudocostIsMeasuredFromTheParentsObjective() passed after 0.001 seconds.
+✘ Test anIntegralLeafUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() recorded an issue at CheckedNodeBoundTests.swift:261:9: Expectation failed: expansion.pruned <= 0.5
+↳ handed over inf
+↳ expansion.pruned <= 0.5 → false
+↳   expansion.pruned → inf
+✘ Test anIntegralLeafUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() failed after 0.001 seconds with 1 issue.
+↳ /// Item 2 under an objective step (found while repairing it): the point (1, 1), objective 2,
+↳ /// becomes the incumbent and the cutoff 1 + 2e-9; the checked bound 0.5 does not reach it.
+↳ /// Nothing is left to branch on, so the leaf is closed; it hands over its checked bound,
+↳ /// not the infinity of what a step cutoff closes.
+✘ Suite CheckedNodeBoundFindingTests failed after 0.001 seconds with 1 issue.
+↳ /// Findings of the review of STB-03.5 (2026-12-08), each failing on the code as it stands; a
+↳ /// suite of its own, no known-issue wrapper. Named by what should hold.
+✔ Test aRootWithNoCheckedBoundReportsNoBoundOfItsOwn() passed after 0.001 seconds.
+✔ Test theSimplexNodeResultCarriesItsCheckedBound() passed after 0.001 seconds.
+✔ Suite CheckedNodeBoundRuleTests passed after 0.001 seconds.
+✔ Test boundEventsNeverPassTheOptimum() passed after 1.450 seconds.
+✔ Suite CheckedNodeBoundTests passed after 1.451 seconds.
+✘ Test run with 12 tests in 3 suites failed after 1.451 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

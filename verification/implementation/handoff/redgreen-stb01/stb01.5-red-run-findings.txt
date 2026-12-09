@@ -1,0 +1,282 @@
+# STB-01.5 and the closing review of group STB-01: the eight finding tests they wrote, without their withKnownIssue wrappers, on the tree as the step leaves it.
+# swift test --filter 'findingF5APublicRayIsNotCheckedOnTheProblemAsGiven|findingF2AToleratedCrossingIsAnEnginesOwnClaim|findingAColumnThatMayNotEnterIsReadAsOptimality|findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint|findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees|findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace|aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure|findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn'
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ScaledInputTests started.
+◇ Suite UnenterableColumnTests started.
+◇ Suite UnboundedClaimTests started.
+◇ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) started.
+◇ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) started.
+◇ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) started.
+◇ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) started.
+◇ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) started.
+◇ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) started.
+◇ Test case passing 1 argument method → .primal to findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) started.
+◇ Test case passing 1 argument method → .dual to findingAColumnThatMayNotEnterIsReadAsOptimality(_:) started.
+◇ Test case passing 1 argument method → .dual to findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) started.
+◇ Test case passing 1 argument method → .primal to findingAColumnThatMayNotEnterIsReadAsOptimality(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) started.
+◇ Test case passing 1 argument method → .primal to findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) started.
+◇ Test case passing 1 argument method → .dual to findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) started.
+◇ Test case passing 1 argument method → .dual to findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) started.
+✘ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ primal, alone: ray [1.0], excess Optional(0.0)
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 5e-12, presolve true: objective 0.0, the optimum is -200000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+✘ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ dual, alone: ray [1.0], excess Optional(0.0)
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 5e-12, presolve true: objective 0.0, the optimum is -200000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+✘ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) recorded an issue with 1 argument method → .primal at ScaledInputTests.swift:69:9: Expectation failed: arrived.rayCheck(ray) == nil
+↳ presolve off: ray [0.03125, 32.0], excess Optional(0.9990234375)
+↳ arrived.rayCheck(ray) == nil → false
+↳   arrived.rayCheck(ray) → 0.9990234375
+↳     some → 0.9990234375
+◇ Test case passing 1 argument method → .primal to findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) started.
+✘ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) recorded an issue with 1 argument method → .dual at ScaledInputTests.swift:69:9: Expectation failed: arrived.rayCheck(ray) == nil
+↳ presolve off: ray [0.03125, 32.0], excess Optional(0.9990234375)
+↳ arrived.rayCheck(ray) == nil → false
+↳   arrived.rayCheck(ray) → 0.9990234375
+↳     some → 0.9990234375
+◇ Test case passing 1 argument method → .primal to findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) started.
+✘ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1605:9: Expectation failed: one == other
+↳ primal, alone: .unbounded with presolve, .optimal without
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 5e-12, presolve false: objective 0.0, the optimum is -200000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+✘ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1605:9: Expectation failed: one == other
+↳ dual, alone: .unbounded with presolve, .optimal without
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+✘ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, no scaling, presolve true
+↳ status != .unbounded → false
+↳   status → .unbounded
+✘ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ primal, beside a feasible rest: ray [0.0, 0.0, 1.0], excess Optional(0.0)
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 2e-12, presolve true: objective 0.0, the optimum is -500000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+✘ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, perturbation always, presolve true
+↳ status != .unbounded → false
+↳   status → .unbounded
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 5e-12, presolve false: objective 0.0, the optimum is -200000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 200000000000.0
+↳   1e-6 / e → 200000.0
+✘ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1605:9: Expectation failed: one == other
+↳ primal, beside a feasible rest: .unbounded with presolve, .optimal without
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+✘ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ dual, beside a feasible rest: ray [0.0, 0.0, 1.0], excess Optional(0.0)
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 0.0
+↳     some → 0.0
+✘ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, no scaling, presolve false
+↳ status != .unbounded → false
+↳   status → .unbounded
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ primal, e 2e-12, presolve false: objective 0.0, the optimum is -500000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+✘ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, perturbation always, presolve true
+↳ status != .unbounded → false
+↳   status → .unbounded
+◇ Test case passing 1 argument method → .dual to findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .dual to findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) started.
+✘ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) with 2 test cases failed after 0.002 seconds with 2 issues.
+↳ /// The same two spaces for an "unbounded" answer (closing review of STB-01, finding 2).
+↳ /// With the presolve on, the problem that arrived is the problem: the ray passes
+↳ /// `rayCheck` on it. With the presolve off the ray comes back in the space before the
+↳ /// first scaling: it is a ray of the problem before scaling and none of the one the
+↳ /// caller handed in.
+✘ Suite ScaledInputTests failed after 0.002 seconds with 2 issues.
+✘ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1605:9: Expectation failed: one == other
+↳ dual, beside a feasible rest: .unbounded with presolve, .optimal without
+↳ one == other → false
+↳   one → .unbounded
+↳   other → .optimal
+✘ Test findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees(_:) with 2 test cases failed after 0.002 seconds with 8 issues.
+↳ /// Finding F1 of STB-01 at presolve's own proof, found by the closing review of the group
+↳ /// (finding 5), with the default settings. An empty column that improves forever makes a
+↳ /// feasible problem unbounded however thin the fall (`unbounded_of_empty_falling_column`),
+↳ /// and presolve compares the cost with 0: on `min −1e-9·z`, z ≥ 0, alone or beside
+↳ /// `min x` with `x + y ≥ 1`, the answer with presolve is `.unbounded` along z, which is
+↳ /// right. Its ray, an exact one, is refused by the rule of §4.1, whose objective test asks
+↳ /// for a fall beyond τ (`thin_empty_column_is_refused`, `m11_thin_empty_column`):
+↳ /// presolve's proof does not pass through `rayCheck`, and this public "unbounded" carries
+↳ /// a ray that fails it. Without presolve the column is the engine's, its reduced cost of
+↳ /// −1e-9 is within the dual tolerance, and the answer is `.optimal` with the objective 0:
+↳ /// presolve on and off give two statuses.
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 2e-12, presolve true: objective 0.0, the optimum is -500000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+✘ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, no scaling, presolve true
+↳ status != .unbounded → false
+↳   status → .unbounded
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .dual at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+↳ dual, e 2e-12, presolve false: objective 0.0, the optimum is -500000000000.0
+↳ abs(objective + 1 / e) <= 1e-6 / e → false
+↳   abs(objective + 1 / e) → 500000000000.0
+↳   1e-6 / e → 500000.0
+✘ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ primal, no scaling, presolve: ray [1.0, -5e-13], excess Optional(4.9999999999999996e-05)
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 4.9999999999999996e-05
+↳     some → 4.9999999999999996e-05
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) with 2 test cases failed after 0.002 seconds with 8 issues.
+↳ /// The finding. With scaling off and `e` between the two thresholds of the primal loop
+↳ /// (the ratio test reads an entry above 1e-12, the pivot step refuses one below 1e-11),
+↳ /// the only column that improves the objective may not enter: it is set aside, no other
+↳ /// candidate is left, and the loop returns "optimal". The answer is `.optimal` with the
+↳ /// objective 0 at (0, 1), with no warning, where the optimum is −2e11 (e = 5e-12) or
+↳ /// −5e11 (e = 2e-12); the reduced cost of x at that point is −1. Both methods, presolve on
+↳ /// and off. (At and below 1e-12 the ratio test reads no entry and the same run ends
+↳ /// "unbounded": `UnboundedClaimTests`, `findingF2AToleratedCrossingIsAnEnginesOwnClaim`.)
+✘ Suite UnenterableColumnTests failed after 0.002 seconds with 8 issues.
+✘ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ primal, perturbation always, presolve false
+↳ status != .unbounded → false
+↳   status → .unbounded
+✘ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, no scaling, presolve false
+↳ status != .unbounded → false
+↳   status → .unbounded
+✘ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) with 2 test cases failed after 0.002 seconds with 4 issues.
+↳ /// Findings F2 and F3 of STB-01 at the engine (`c2_unsound`, `e1_row_unsound`; here
+↳ /// `m7g_reduced_optimum`, `m7a_optimum` and `m7b_passes_reduced`): until this step they
+↳ /// were shown on directions handed to `rayCheck`. min −x with x, y ≥ 0 and
+↳ /// `5e-13·x + y = 1` has the optimum −2e12. With scaling off the entry is below the floor
+↳ /// of 1e-12 under which the ratio test reads no entry, nothing stops the step, and the
+↳ /// engine claims "unbounded" along (1, −5e-13); y crosses its bound within the tolerance,
+↳ /// the check passes the direction, and the answer is `.unbounded`, presolve on and off.
+↳ /// With the default scaling the answer is the optimum.
+✘ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+↳ dual, perturbation always, presolve false
+↳ status != .unbounded → false
+↳   status → .unbounded
+✘ Test findingF4AClaimMadeOnPerturbedBoundsHasNoFeasiblePoint(_:) with 2 test cases failed after 0.002 seconds with 4 issues.
+↳ /// Finding F4 of STB-01 by another way, found by the closing review of the group
+↳ /// (finding 1), with the default scaling: a claim made on perturbed bounds. The primal
+↳ /// method relaxes the bounds of its basic variables by up to 1e-6·(1 + |bound|) when the
+↳ /// strategy asks for a perturbation (or after a stall), a claim of "unbounded" leaves the
+↳ /// run without the clean-up that an "optimal" gets, and the run's end puts the true bounds
+↳ /// back and calls the point feasible. On `rowsThatCrossByLittle`, which has no feasible
+↳ /// point (`m10a_no_feasible_point`, `m10d_not_unbounded`), the answer with
+↳ /// `perturbation: .always` is `.unbounded` with the point (1, 0), which leaves the second
+↳ /// row by 1.5e-6 (`m10c_the_point_is_outside`), and a ray that is a true one and passes
+↳ /// (`m10b_the_ray_holds`); without a perturbation the answer is `.infeasible`. Both
+↳ /// methods, presolve on and off. Older than the group; §4.1's "from a primal feasible
+↳ /// vertex" does not hold of such a run.
+✘ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1420:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ dual, no scaling, presolve: ray [1.0, -5e-13], excess Optional(4.9999999999999996e-05)
+↳ lp.rayCheck(ray) == nil → false
+↳   lp.rayCheck(ray) → 4.9999999999999996e-05
+↳     some → 4.9999999999999996e-05
+✘ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) with 2 test cases failed after 0.003 seconds with 2 issues.
+↳ /// Finding F5 of STB-01, found by this step (`m7h_instance_below_the_floor`): a claim is
+↳ /// checked on what presolve leaves (§4.1: "in a whole solve … the presolved problem"),
+↳ /// and the ray the caller receives is not checked on the problem as given.
+↳ ///
+↳ /// `behindASingletonRow(5e-13, 1e8)` has the optimum −2e12. With the default scaling the
+↳ /// engine finds it, presolve on and off. With scaling off and presolve off it finds it as
+↳ /// well: the row `1e8·y ≥ 0` is the engine's own, its entry in the entering column is
+↳ /// 5e-5, and it stops the step. With scaling off and presolve on that row is gone and the
+↳ /// one entry left, 5e-13, is below the floor of 1e-12 under which the ratio test reads no
+↳ /// entry (`max(pivot·‖α‖∞, 1e-12)`; ten times the pivot tolerance, as the second pass of
+↳ /// §4.1 has it, does not move that floor). The engine claims "unbounded" along
+↳ /// (1, −5e-13), and the check on what presolve left passes it: y crosses its bound within
+↳ /// the tolerance (`m7b_passes_reduced`; the blind spot of findings F2 and F3). The answer
+↳ /// is `.unbounded` with a ray that `rayCheck` refuses on the problem as given, by 5e-5 in
+↳ /// the removed row (`m7c_fails_given`): the check the engine would have made with the row
+↳ /// in hand, which no one makes for the caller. The answer was `.unbounded` before STB-01
+↳ /// too; the check does not catch it.
+✘ Suite UnboundedClaimTests failed after 0.003 seconds with 18 issues.
+✘ Test run with 6 tests in 3 suites failed after 0.003 seconds with 28 issues.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnverifiedNodeClaimTests started.
+◇ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) started.
+◇ Test findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) started.
+◇ Test case passing 1 argument method → .primal to findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) started.
+◇ Test case passing 1 argument method → .primal to aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) started.
+◇ Test case passing 1 argument method → .dual to aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) started.
+◇ Test case passing 1 argument method → .dual to findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) started.
+✘ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) recorded an issue with 1 argument method → .dual at UnverifiedNodeClaimTests.swift:254:9: Expectation failed: reason.contains(unverified)
+↳ dual: a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]
+↳ reason.contains(unverified) → false
+↳   reason → "a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]"
+↳   unverified → "an unbounded ray could not be verified"
+✘ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) recorded an issue with 1 argument method → .primal at UnverifiedNodeClaimTests.swift:254:9: Expectation failed: reason.contains(unverified)
+↳ primal: a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]
+↳ reason.contains(unverified) → false
+↳   reason → "a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]"
+↳   unverified → "an unbounded ray could not be verified"
+✘ Test findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) recorded an issue with 1 argument method → .primal at UnverifiedNodeClaimTests.swift:246:9: Expectation failed: status != .optimal && status != .infeasible
+↳ primal: .optimal
+↳ status != .optimal && status != .infeasible → false
+↳   status != .optimal → false
+↳   status != .infeasible → <not evaluated>
+✘ Test findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) recorded an issue with 1 argument method → .dual at UnverifiedNodeClaimTests.swift:246:9: Expectation failed: status != .optimal && status != .infeasible
+↳ dual: .optimal
+↳ status != .optimal && status != .infeasible → false
+↳   status != .optimal → false
+↳   status != .infeasible → <not evaluated>
+✘ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) with 2 test cases failed after 0.002 seconds with 2 issues.
+↳ /// §4.1: "Branch and bound treats the failure as it treats any failed node LP." A node LP
+↳ /// that withdraws its claim on each of the tree's three attempts (rule L5) ends the search
+↳ /// as a numerical failure: no node is dropped and nothing is called proven.
+↳ ///
+↳ /// A finding beside it, older than the group and the node's side of
+↳ /// `UnverifiedRootClaimTests.findingTheReasonOfTheRootsFailureIsLost`: the reason the
+↳ /// search gives is "a node LP hit its iteration limit three times", whatever the node LP's
+↳ /// own reason was.
+✘ Test findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_:) with 2 test cases failed after 0.002 seconds with 2 issues.
+↳ /// A finding on `TreeSearch`, older than the group: a node LP that ends `.unbounded` beside
+↳ /// an optimal root is dropped with a warning, its subtree counts as closed, and the search
+↳ /// goes on to an answer it calls proven. Since STB-01.4 such a claim has a ray that passed
+↳ /// the check under the node's bounds, which contradicts the root's optimum, and it is
+↳ /// treated worse than a claim that was withdrawn (the test above). Here every node LP makes
+↳ /// the claim, both children of the root are dropped, and the search answers `.optimal`
+↳ /// with the objective 0, of a point a heuristic found, where the optimum is −0.1.
+✘ Suite UnverifiedNodeClaimTests failed after 0.002 seconds with 4 issues.
+✘ Test run with 2 tests in 1 suite failed after 0.002 seconds with 4 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)
+  - ZTronLPBranchAndBoundTests (Swift Testing)
+exit 1

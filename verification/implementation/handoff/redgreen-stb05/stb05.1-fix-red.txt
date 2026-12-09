@@ -1,0 +1,31 @@
+Building for debugging...
+Build complete! (6,84 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite PhaseOneBoundsTests started.
+◇ Test aReducedCostOfMinusZeroIsPlacedLikeZero() started.
+◇ Test pushingDualsStartsFromTheTrueBounds() started.
+◇ Test demonstration_aHugeFiniteTrueBoundCountsAsFinite() started.
+◇ Test demonstration_aReducedCostThatIsNotANumberIsPlacedAtTheUpperEnd() started.
+◇ Test demonstration_theBoxesOfDualPhaseOneReplaceAFiniteTrueBound() started.
+✘ Test pushingDualsStartsFromTheTrueBounds() recorded an issue at PhaseOneBoundsTests.swift:72:9: Expectation failed: engine.lower == engine.trueLower && engine.upper == engine.trueUpper
+↳ engine.lower == engine.trueLower && engine.upper == engine.trueUpper → false
+↳   engine.lower == engine.trueLower → false
+↳   engine.upper == engine.trueUpper → <not evaluated>
+✔ Test aReducedCostOfMinusZeroIsPlacedLikeZero() passed after 0.003 seconds.
+✘ Test pushingDualsStartsFromTheTrueBounds() failed after 0.003 seconds with 1 issue.
+↳ /// `pushDuals` (`SimplexEngine+Crossover.swift`, line 58) restores the true data before it
+↳ /// reads the bounds when one of the flags it names itself is up. Found while STB-05.1 was
+↳ /// built: the flag STB-05.1 adds, `phaseOneBounds`, was not among them, so a push on an
+↳ /// engine left under the boxes read the boxes as bounds; repaired in the review's fix
+↳ /// cycle by naming the flag there. No run reaches the line with the boxes in place as
+↳ /// long as the phase-1 run takes them off before it returns; the line is the guard for
+↳ /// the day one does not. What should hold: the push starts from the true bounds.
+✔ Test demonstration_aReducedCostThatIsNotANumberIsPlacedAtTheUpperEnd() passed after 0.003 seconds.
+✔ Test demonstration_theBoxesOfDualPhaseOneReplaceAFiniteTrueBound() passed after 0.003 seconds.
+✔ Test demonstration_aHugeFiniteTrueBoundCountsAsFinite() passed after 0.008 seconds.
+✘ Suite PhaseOneBoundsTests failed after 0.008 seconds with 1 issue.
+✘ Test run with 5 tests in 1 suite failed after 0.009 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

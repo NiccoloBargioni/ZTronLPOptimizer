@@ -1,0 +1,26 @@
+# Red round of the fix pass of the closing review of group STB-03, before any source change (Tue Dec  8 02:53:44 CET 2026)
+# (second run: the first, group-review-red-run-first.txt, had two mistakes in test scripts: the down side of OptimalAnswerFindingTests' engine, and too few checks in withNothingRefusedTheBoundIsTheSmallestPart)
+# swift test --filter 'ZTronLPBranchAndBoundTests\.(GroupReview|AcceptedBound|ObjectiveStepBound|NodeBoundFinding|PlungingFinding|ProbePseudocost|RefusalWarning|OptimalAnswer|BoundThroughTheLayers|PartsAccounting)'
+# extract for finding 3 from group-review-red-run.txt
+◇ Test theFinalBoundIsNotBelowABoundTheSearchReported() started.
+◇ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() started.
+◇ Test aNodeStoppedAtTheCutoffHandsOverAtLeastTheBoundItCameWith() started.
+✘ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() recorded an issue at GroupReviewFindingTests.swift:323:9: Expectation failed: answer.nodeBound(objective: 1.6, parent: 1.0) >= 1.0
+↳ answer.nodeBound(objective: 1.6, parent: 1.0) >= 1.0 → false
+↳   answer.nodeBound(objective: 1.6, parent: 1.0) → 0.3
+✘ Test aNodeStoppedAtTheCutoffHandsOverAtLeastTheBoundItCameWith() recorded an issue at GroupReviewFindingTests.swift:336:9: Expectation failed: expansion.pruned >= 1.0 && expansion.pruned <= search.currentCutoff()
+↳ handed over 0.3
+↳ expansion.pruned >= 1.0 && expansion.pruned <= search.currentCutoff() → false
+↳   expansion.pruned >= 1.0 → false
+↳   expansion.pruned <= search.currentCutoff() → <not evaluated>
+✘ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() recorded an issue at GroupReviewFindingTests.swift:327:9: Expectation failed: expansion.children.allSatisfy { $0.bound >= 1.0 }
+↳ children at [0.3, 0.3]
+↳ expansion.children.allSatisfy { $0.bound >= 1.0 } → <not evaluated>
+✘ Test theFinalBoundIsNotBelowABoundTheSearchReported() recorded an issue at GroupReviewFindingTests.swift:359:9: Expectation failed: reported.allSatisfy { bound >= $0 }
+↳ final bound 0.3 after the bound events [1.0]
+↳ reported.allSatisfy { bound >= $0 } → <not evaluated>
+✘ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() failed after 0.003 seconds with 2 issues.
+✘ Test aNodeStoppedAtTheCutoffHandsOverAtLeastTheBoundItCameWith() failed after 0.003 seconds with 1 issue.
+✘ Test theFinalBoundIsNotBelowABoundTheSearchReported() failed after 0.003 seconds with 1 issue.
+✘ Test run with 61 tests in 16 suites failed after 1.722 seconds with 20 issues.
+# end of run Tue Dec  8 02:53:52 CET 2026

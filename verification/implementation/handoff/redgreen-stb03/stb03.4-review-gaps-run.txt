@@ -1,0 +1,47 @@
+# STB-03.4, review of the step, items 1 and 2: green run of the suite with the tests written for the review
+# command (in the checkout, 2026-12-08): swift test --filter ZTronLPInteriorPointTests.CheckedBoundTests
+# third of three runs of the finished suite, all exit 0 (9.509 s, 10.249 s, 9.870 s); the counts are the same in all three
+# except aBoundThroughAStoppedCrossoverIsValid (time limits: 24, 20, 21 of 60). Build lines are short because another session's
+# SwiftPM had built the package; the copy used for the mutation runs built the same test files without a warning.
+# exit code: 0
+
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+Build complete! (0,70 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite CheckedBoundTests started.
+◇ Test aStopInPresolveOrScalingHasNoBound() started.
+◇ Test aConvergedRunWhoseCrossoverIsStoppedGivesAValidBound() started.
+◇ Test aStopDuringTheIterationsGivesAValidBound() started.
+◇ Test aStopInTheFinishingSimplexFallsBackToTheIteratesDuals() started.
+◇ Test whatPresolveRemovesIsCountedOnceAtAStop() started.
+◇ Test aBoundThroughAStoppedCrossoverIsValid() started.
+◇ Test aStopBeforeTheFirstIterateHoldsZeroOrTheStartingPoint() started.
+◇ Test aStoppedInteriorPointBoundIsValid() started.
+◇ Test theConstantAndTheSenseAreCountedOnceAtAStop() started.
+◇ Test anUnboundedModelGetsNoBoundAtAStop() started.
+aStopInPresolveOrScalingHasNoBound: 10 of 10 runs stopped in presolve or scaling answer without a bound
+✔ Test aStopInPresolveOrScalingHasNoBound() passed after 0.036 seconds.
+aStopBeforeTheFirstIterateHoldsZeroOrTheStartingPoint: 4 of 4 runs stopped before the starting point report the bound of y = 0; 8 of 8 runs stopped after it, with 0 iterations, report another valid bound
+✔ Test aStopBeforeTheFirstIterateHoldsZeroOrTheStartingPoint() passed after 0.042 seconds.
+anUnboundedModelGetsNoBoundAtAStop: 25 of 32 runs stop at their limit; their bounded twins report a bound at 20 of them
+✔ Test anUnboundedModelGetsNoBoundAtAStop() passed after 0.554 seconds.
+aConvergedRunWhoseCrossoverIsStoppedGivesAValidBound: 4 of 12 models taken; 4 answer .noSolution beside the stopped crossover, 4 of them with a bound; 0 return the interior solution
+✔ Test aConvergedRunWhoseCrossoverIsStoppedGivesAValidBound() passed after 0.738 seconds.
+whatPresolveRemovesIsCountedOnceAtAStop: presolve changes 12 of 12 models, 12 optima confirmed by a free run; presolve on: 36 of 36 runs stop, 20 with a bound closer than the share (12 of them maximizing); presolve off: 36 stop, 14 with such a bound
+✔ Test whatPresolveRemovesIsCountedOnceAtAStop() passed after 0.783 seconds.
+theConstantAndTheSenseAreCountedOnceAtAStop: 16 of 16 optima confirmed by a free run; 48 of 48 runs stop at their limit; with a bound closer than the constant: min+ 11, min- 4, max+ 9, max- 6, max>0 9
+✔ Test theConstantAndTheSenseAreCountedOnceAtAStop() passed after 0.805 seconds.
+aStopDuringTheIterationsGivesAValidBound: cancelled (of 24 each) default 24 (17 with a bound), presolve off 24 (17 with a bound), crossover none 24 (17 with a bound); at a limit (of 16 each) presolve off 16 (14 with a bound), crossover none 16 (14 with a bound)
+✔ Test aStopDuringTheIterationsGivesAValidBound() passed after 0.839 seconds.
+aStoppedInteriorPointBoundIsValid: 43 of 60 runs stop at their limit, 31 of them with a bound (2 of a maximizing model, 0 with a positive maximum); presolve changes 5 of 20 models
+✔ Test aStoppedInteriorPointBoundIsValid() passed after 0.999 seconds.
+aStopInTheFinishingSimplexFallsBackToTheIteratesDuals: 9 of 9 runs stop in the finishing simplex (6 answered .noSolution by it, 3 stopped at a feasible vertex); 0 carry the crossover's duals, 9 fall back to the iterate's; 9 report a bound other than the simplex's own; 3 maximizing with a bound
+✔ Test aStopInTheFinishingSimplexFallsBackToTheIteratesDuals() passed after 6.047 seconds.
+aBoundThroughAStoppedCrossoverIsValid: 21 of 60 runs stop in the finishing simplex, 21 of them with a bound, 0 with the crossover's duals
+✔ Test aBoundThroughAStoppedCrossoverIsValid() passed after 9.870 seconds.
+✔ Suite CheckedBoundTests passed after 9.870 seconds.
+✔ Test run with 10 tests in 1 suite passed after 9.870 seconds.

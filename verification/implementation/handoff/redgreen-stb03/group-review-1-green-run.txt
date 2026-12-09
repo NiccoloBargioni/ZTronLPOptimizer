@@ -1,0 +1,270 @@
+# Finding 1 repaired (no override at .complete; under a step what reaches the cutoff contributes nothing, wherever recorded) and the check at an arriving incumbent under a step, after findings 3 and 2 (Tue Dec  8 02:56:05 CET 2026)
+# swift test --filter 'ZTronLPBranchAndBoundTests\.(GroupReview|AcceptedBound|ObjectiveStepBound|NodeBoundFinding|PlungingFinding|ProbePseudocost|RefusalWarning|OptimalAnswer|BoundThroughTheLayers|PartsAccounting|CheckedNode)'
+Building for debugging...
+Build complete! (4,85 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite AcceptedBoundRefusalFindingTests started.
+◇ Suite ProbePseudocostFindingTests started.
+◇ Suite RefusalWarningFindingTests started.
+◇ Suite ObjectiveStepBoundFindingTests started.
+◇ Suite GroupReviewCostTests started.
+◇ Suite CheckedNodeBoundFindingTests started.
+◇ Suite NodeBoundFindingTests started.
+◇ Suite OptimalAnswerFindingTests started.
+◇ Suite CheckedNodeBoundWordingTests started.
+◇ Suite BoundThroughTheLayersTests started.
+◇ Suite PlungingFindingTests started.
+◇ Suite CheckedNodeBoundRuleTests started.
+◇ Suite CheckedNodeBoundTests started.
+◇ Suite AcceptedBoundGapTests started.
+◇ Suite AcceptedBoundTests started.
+◇ Suite PartsAccountingTests started.
+◇ Suite GroupReviewSoundTests started.
+◇ Suite AcceptedBoundAnswerTests started.
+◇ Test theRefusalWarningNamesItsNumbersInTheModelsSense() started.
+◇ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() started.
+◇ Suite GroupReviewWordingTests started.
+◇ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() started.
+◇ Test afterAToleranceTripNoLaterMinimumIsReported() started.
+◇ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() started.
+◇ Test aBoundRefusedOnceIsNotTakenBackByALaterMinimum() started.
+◇ Test aNodeStoppedAtTheCutoffHandsOverAtLeastTheBoundItCameWith() started.
+◇ Test aProbeEndingBelowItsNodesObjectiveRecordsNoPseudocost() started.
+◇ Test aSearchStoppedByALimitUnderAStepReportsItsSmallestOpenBound() started.
+◇ Test aRefusalLeavesNoBoundAlsoWhereTheLastAcceptedOneWasWithinTheSlack() started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() started.
+◇ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() started.
+◇ Test aPseudocostIsMeasuredFromTheParentsObjective() started.
+◇ Test aNodeStoppedAtTheCutoffUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test aRootStoppedBeforeItsExpansionHandsOverItsBound() started.
+◇ Test theFinalBoundIsNotBelowABoundTheSearchReported() started.
+◇ Test anIntegralLeafHandsOverNoMoreThanItsCheckedBound() started.
+◇ Suite AcceptedBoundFindingTests started.
+◇ Test aConstantReachesTheIncumbentAndTheBoundAlike() started.
+◇ Test aNodeStoppedAtTheCutoffHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() started.
+◇ Test aRootWithNoCheckedBoundReportsNoBoundOfItsOwn() started.
+◇ Test aMaximizingModelWithAConstantReportsItsBoundInItsOwnSense() started.
+◇ Test theSimplexNodeResultCarriesItsCheckedBound() started.
+◇ Test anIntegralLeafUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() started.
+◇ Test aNodesBoundIsTheSmallerOfItsObjectiveAndItsCheckedBound() started.
+◇ Test withNoCheckedBoundANodeKeepsItsParentsBound() started.
+◇ Test aNodeBelowTheCutoffByItsCheckedBoundIsBranched() started.
+◇ Test aNodeClosedOnItsCheckedBoundHandsItOver() started.
+◇ Test boundEventsNeverPassTheOptimum() started.
+◇ Test anObjectiveAboveTheMinimumReachesNoBound() started.
+◇ Test anInheritedBoundCanBeAboveTheNodesObjective() started.
+◇ Test theWarningNamesEachNumberByItsRole() started.
+◇ Test theGapIsTestedAfterTheBoundIsChecked() started.
+◇ Test aSearchWhoseBoundAgreesWithItsIncumbentIsLeftAsItIs() started.
+◇ Test aSecondRefusalAddsNoSecondWarning() started.
+◇ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() started.
+◇ Test aBoundAboveTheIncumbentIsRefused() started.
+◇ Test aRefusedBoundReachesTheAnswer() started.
+◇ Test aNegativeIncumbentsSlackLiesAboveIt() started.
+◇ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() started.
+◇ Test aPartInFlightCountsInTheCheck() started.
+◇ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() started.
+◇ Test anIncumbentBelowEveryPartLeavesNoBound() started.
+◇ Test aBoundWithinTheGapsSlackIsAccepted() started.
+◇ Test theDeterministicRestartMovesNoBound() started.
+◇ Test anIntegralLeafHandsOverAtMostItsPointsObjective() started.
+◇ Test aNodeAtItsIterationLimitIsRetriedAtItsBound() started.
+◇ Test theMemoryBudgetMovesNoBound() started.
+◇ Test theChildrenCarryTheLargerOfTheNodesBoundAndTheirProbes() started.
+◇ Test aNodeAtTheCutoffHandsOverItsBound() started.
+◇ Test reducedCostFixingHandsOverTheCutoffForWhatItFixedAway() started.
+◇ Test case passing 1 argument engine → "dual" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test case passing 1 argument engine → "primal" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() recorded an issue at GroupReviewOpenFindingTests.swift:92:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, objective 1.5, bound 0.3, gap 0.7999999999999999
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+✘ Test theRefusalWarningNamesItsNumbersInTheModelsSense() recorded an issue at GroupReviewFindingTests.swift:416:9: Expectation failed: warning.contains("bound of -2.0")
+↳ a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)
+↳ warning.contains("bound of -2.0") → false
+↳   warning → "a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)"
+✘ Test aProbeEndingBelowItsNodesObjectiveRecordsNoPseudocost() recorded an issue at GroupReviewFindingTests.swift:400:9: Expectation failed: entry.downCount == 0
+↳ 1 observation(s) of the down side, gain 0.0
+↳ entry.downCount == 0 → false
+↳   entry.downCount → 1
+✘ Test theRefusalWarningNamesItsNumbersInTheModelsSense() recorded an issue at GroupReviewFindingTests.swift:417:9: Expectation failed: warning.contains("objective of -1.75")
+↳ a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)
+↳ warning.contains("objective of -1.75") → false
+↳   warning → "a proven bound of 2.0 is above the incumbent's objective of 1.75 by more than the gap; the bound was not used (internal minimization form)"
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() recorded an issue at GroupReviewOpenFindingTests.swift:113:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, bound -inf, gap inf
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+◇ Test case passing 1 argument engine → "unchecked" to everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) started.
+◇ Test theProvenBoundMovesOnlyWhereThePartsOrTheIncumbentChange() started.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() recorded an issue at GroupReviewOpenFindingTests.swift:102:9: Expectation failed: analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize)
+↳ .optimal, objective 1.5, bound -inf, gap inf
+↳ analysis.status != .optimal || provenWithinTheGap(analysis, sense: .minimize) → false
+↳   analysis.status != .optimal → false
+↳   provenWithinTheGap(analysis, sense: .minimize) → false
+◇ Test aChildAtTheBestBoundIsDivedIntoAlsoAtMinusInfinity() started.
+◇ Test withNothingRefusedTheBoundIsTheSmallestPart(_:) started.
+◇ Test aCheckedBoundAtTheCutoffHandsOverWhatTheCutoffCloses() started.
+◇ Test theInteriorPointsRootCarriesACheckedBound() started.
+◇ Test aStopOnACrossoverFaceReportsABoundOfTheProblem() started.
+◇ Test aBoundOfMinusInfinityGivesAnInfiniteGapAndNoEvent() started.
+◇ Test aNodesCheckedBoundIsOfTheNodesBox() started.
+◇ Test aBoundThatIsNotANumberPassesAndTheWarningNamesTheFirstRefusal() started.
+◇ Test aDiveThatNeverStartsLeavesItsChildAPart() started.
+◇ Test aMaximizingModelsBoundIsNegatedOnceInItsEvents() started.
+◇ Test theConstantIsInTheIncumbentsObjectiveAndInTheCheckedBound() started.
+◇ Test aCheckedBoundThatOverflowsIsNoBound() started.
+◇ Test aCutoffAnswerWithoutACheckedBoundHandsOverTheBoundTheNodeCameWith() started.
+◇ Test twoNodesInFlightBothCount() started.
+◇ Test aTreeClosedBeforeTheRootIsRecordedKeepsTheRootsBound() started.
+◇ Test aValidBoundIsRefusedBesideAnIncumbentAdmittedWithinTheTolerance() started.
+◇ Test theCheckReadsTheSmallestPartOnlyAndOnlyWhereItCan() started.
+◇ Test aNodesBoundIsCheckedNotItsParentsObjective() started.
+◇ Test theSearchRunsNoCutLoop() started.
+◇ Test underAStepOnlyWhatReachesTheCutoffHandsOverNothing() started.
+◇ Test aProbeWithoutABoundLeavesTheChildAtItsNodesBound() started.
+✔ Test aNodeStoppedAtTheCutoffHandsOverAtLeastTheBoundItCameWith() passed after 0.004 seconds.
+✔ Test aBoundRefusedOnceIsNotTakenBackByALaterMinimum() passed after 0.004 seconds.
+✔ Test underAStepWhatTheTreePrunesAtTheCutoffCountsAsAWorkersClose() passed after 0.004 seconds.
+✔ Test aRefusalLeavesNoBoundAlsoWhereTheLastAcceptedOneWasWithinTheSlack() passed after 0.004 seconds.
+✔ Test aSearchStoppedByALimitUnderAStepReportsItsSmallestOpenBound() passed after 0.004 seconds.
+✔ Test afterAToleranceTripNoLaterMinimumIsReported() passed after 0.004 seconds.
+✔ Test aNodeStoppedAtTheCutoffUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() passed after 0.004 seconds.
+✔ Test aCheckedBoundNeverLowersTheBoundANodeCameWith() passed after 0.004 seconds.
+✔ Test aPseudocostIsMeasuredFromTheParentsObjective() passed after 0.004 seconds.
+◇ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() started.
+✔ Test aSearchRunEmptyUnderAStepReportsNoMoreThanItsCheckedBounds() passed after 0.004 seconds.
+✔ Test aNodeStoppedAtTheCutoffHandsOverNoMoreThanItsCheckedBound() passed after 0.004 seconds.
+✔ Test anIntegralLeafHandsOverNoMoreThanItsCheckedBound() passed after 0.004 seconds.
+✔ Test aSearchUnderAStepWhoseEngineGivesNoCheckedBoundReportsNoBound() passed after 0.004 seconds.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterAWeakHandOver() failed after 0.004 seconds with 1 issue.
+↳ /// Every LP of the search gives the valid, weak checked bound 0.3: the leaves hand over
+↳ /// 0.3, the tree runs empty, and the answer is `.optimal` with the bound 0.3 beside the
+↳ /// objective 1.5.
+✘ Test aProbeEndingBelowItsNodesObjectiveRecordsNoPseudocost() failed after 0.004 seconds with 1 issue.
+↳ /// The node's LP is 1.5 at (1.5, 0.25). The probe of x0 ≤ 1 stops with the valid bound 1.2,
+↳ /// below 1.5; the probe of x0 ≥ 2 ends at 1.7. Only the second is an observation.
+✘ Test theRefusalWarningNamesItsNumbersInTheModelsSense() failed after 0.005 seconds with 2 issues.
+↳ /// The refusing search on a maximizing model: the incumbent's objective is −1.75 in the
+↳ /// model's sense, and the bound refused is −2 (an upper bound, below the incumbent).
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_afterARefusedBound() failed after 0.004 seconds with 1 issue.
+↳ /// The refusing search run to its end (`RefusedBoundSearch`, the dive answered infeasible):
+↳ /// the bound was refused, the tree runs empty, and the answer is `.optimal` with no bound.
+✔ Test aRootWithNoCheckedBoundReportsNoBoundOfItsOwn() passed after 0.004 seconds.
+✔ Test anIntegralLeafUnderAnObjectiveStepHandsOverNoMoreThanItsCheckedBound() passed after 0.004 seconds.
+✔ Test aNodesBoundIsTheSmallerOfItsObjectiveAndItsCheckedBound() passed after 0.004 seconds.
+✔ Test aConstantReachesTheIncumbentAndTheBoundAlike() passed after 0.005 seconds.
+✔ Test aNodeBelowTheCutoffByItsCheckedBoundIsBranched() passed after 0.004 seconds.
+✔ Test aNodeClosedOnItsCheckedBoundHandsItOver() passed after 0.005 seconds.
+✔ Test theSimplexNodeResultCarriesItsCheckedBound() passed after 0.005 seconds.
+✔ Test theFinalBoundIsNotBelowABoundTheSearchReported() passed after 0.005 seconds.
+✔ Test withNoCheckedBoundANodeKeepsItsParentsBound() passed after 0.005 seconds.
+✔ Test theWarningNamesEachNumberByItsRole() passed after 0.005 seconds.
+✔ Test theGapIsTestedAfterTheBoundIsChecked() passed after 0.005 seconds.
+✔ Test aSearchWhoseBoundAgreesWithItsIncumbentIsLeftAsItIs() passed after 0.005 seconds.
+✔ Test aSecondRefusalAddsNoSecondWarning() passed after 0.005 seconds.
+✔ Test aMaximizingModelWithAConstantReportsItsBoundInItsOwnSense() passed after 0.005 seconds.
+✔ Test aBoundAboveTheIncumbentIsRefused() passed after 0.005 seconds.
+✘ Test aSearchReportedOptimalHasItsGapWithinTheSetting_withAnEngineGivingNoCheckedBound() failed after 0.005 seconds with 1 issue.
+↳ /// An engine that gives no checked bound: the root's bound is −∞, so is every leaf's, and
+↳ /// the answer is `.optimal` with no bound and a gap of infinity.
+◇ Test case passing 1 argument selection → .bestBound to withNothingRefusedTheBoundIsTheSmallestPart(_:) started.
+✘ Test aChildAtTheBestBoundIsDivedIntoAlsoAtMinusInfinity() recorded an issue at GroupReviewFindingTests.swift:372:9: Expectation failed: dive != nil
+↳ dive != nil → false
+↳   dive → nil
+◇ Test case passing 1 argument selection → .depthFirst to withNothingRefusedTheBoundIsTheSmallestPart(_:) started.
+✔ Test aNegativeIncumbentsSlackLiesAboveIt() passed after 0.011 seconds.
+✔ Test anObjectiveAboveTheMinimumReachesNoBound() passed after 0.011 seconds.
+✔ Test aPartInFlightCountsInTheCheck() passed after 0.011 seconds.
+✔ Test aRefusedBoundReachesTheAnswer() passed after 0.011 seconds.
+✔ Test aFinishedNodeThatPutsEveryPartAboveTheIncumbentRaisesNoBound() passed after 0.011 seconds.
+✔ Test anInheritedBoundCanBeAboveTheNodesObjective() passed after 0.012 seconds.
+✔ Test underAnObjectiveStepTheEndOfASearchIsNoContradiction() passed after 0.012 seconds.
+✔ Test anIncumbentBelowEveryPartLeavesNoBound() passed after 0.012 seconds.
+✔ Test anIntegralLeafHandsOverAtMostItsPointsObjective() passed after 0.012 seconds.
+✔ Test aBoundWithinTheGapsSlackIsAccepted() passed after 0.012 seconds.
+✔ Test theMemoryBudgetMovesNoBound() passed after 0.011 seconds.
+✔ Test theChildrenCarryTheLargerOfTheNodesBoundAndTheirProbes() passed after 0.011 seconds.
+✔ Test aNodeAtTheCutoffHandsOverItsBound() passed after 0.011 seconds.
+✔ Test reducedCostFixingHandsOverTheCutoffForWhatItFixedAway() passed after 0.011 seconds.
+✔ Test aNodeAtItsIterationLimitIsRetriedAtItsBound() passed after 0.012 seconds.
+✔ Test theProvenBoundMovesOnlyWhereThePartsOrTheIncumbentChange() passed after 0.010 seconds.
+✘ Test aChildAtTheBestBoundIsDivedIntoAlsoAtMinusInfinity() failed after 0.009 seconds with 1 issue.
+✔ Test aCheckedBoundAtTheCutoffHandsOverWhatTheCutoffCloses() passed after 0.009 seconds.
+✔ Test theInteriorPointsRootCarriesACheckedBound() passed after 0.009 seconds.
+✔ Test aStopOnACrossoverFaceReportsABoundOfTheProblem() passed after 0.009 seconds.
+✔ Test aBoundOfMinusInfinityGivesAnInfiniteGapAndNoEvent() passed after 0.009 seconds.
+✔ Test aNodesCheckedBoundIsOfTheNodesBox() passed after 0.009 seconds.
+✔ Test aBoundThatIsNotANumberPassesAndTheWarningNamesTheFirstRefusal() passed after 0.009 seconds.
+✔ Test aDiveThatNeverStartsLeavesItsChildAPart() passed after 0.009 seconds.
+✔ Test aMaximizingModelsBoundIsNegatedOnceInItsEvents() passed after 0.009 seconds.
+✔ Test theConstantIsInTheIncumbentsObjectiveAndInTheCheckedBound() passed after 0.009 seconds.
+✔ Test aCheckedBoundThatOverflowsIsNoBound() passed after 0.009 seconds.
+✔ Test aCutoffAnswerWithoutACheckedBoundHandsOverTheBoundTheNodeCameWith() passed after 0.009 seconds.
+✔ Test twoNodesInFlightBothCount() passed after 0.009 seconds.
+✔ Test aTreeClosedBeforeTheRootIsRecordedKeepsTheRootsBound() passed after 0.009 seconds.
+✔ Test aValidBoundIsRefusedBesideAnIncumbentAdmittedWithinTheTolerance() passed after 0.009 seconds.
+✔ Test theCheckReadsTheSmallestPartOnlyAndOnlyWhereItCan() passed after 0.009 seconds.
+✔ Test aNodesBoundIsCheckedNotItsParentsObjective() passed after 0.009 seconds.
+✔ Test underAStepOnlyWhatReachesTheCutoffHandsOverNothing() passed after 0.009 seconds.
+✔ Test aProbeWithoutABoundLeavesTheChildAtItsNodesBound() passed after 0.009 seconds.
+✔ Suite NodeBoundFindingTests passed after 0.013 seconds.
+✔ Suite AcceptedBoundRefusalFindingTests passed after 0.013 seconds.
+✔ Suite ObjectiveStepBoundFindingTests passed after 0.013 seconds.
+✔ Suite GroupReviewCostTests passed after 0.013 seconds.
+✔ Suite CheckedNodeBoundFindingTests passed after 0.013 seconds.
+✔ Test underAnObjectiveStepAnIncumbentBelowEveryPartIsWarnedAbout() passed after 0.008 seconds.
+✘ Suite ProbePseudocostFindingTests failed after 0.013 seconds with 1 issue.
+↳ /// Finding 9. A probe whose bound is below its node's LP objective measured no gain (a child's
+↳ /// minimum is never below its parent's), yet it was recorded as a pseudocost observation of
+↳ /// zero, and counted toward reliability. Lean: `NodeBound.child_minimum_not_below_parent_minimum`,
+↳ /// `probe_below_objective_fits_every_gain`. The engine here stands for a simplex probe
+↳ /// stopped at its iteration limit with the checked bound of the multipliers it holds.
+✘ Suite RefusalWarningFindingTests failed after 0.013 seconds with 2 issues.
+↳ /// Finding 10. The refusal's warning named both numbers in the internal minimization form;
+↳ /// every other number the search reports is in the model's sense.
+✔ Suite CheckedNodeBoundRuleTests passed after 0.013 seconds.
+✔ Suite BoundThroughTheLayersTests passed after 0.013 seconds.
+✔ Suite AcceptedBoundGapTests passed after 0.013 seconds.
+✔ Suite AcceptedBoundTests passed after 0.013 seconds.
+✘ Suite PlungingFindingTests failed after 0.015 seconds with 1 issue.
+↳ /// Finding 8. With a best bound of −∞, `shouldDive` compared against −∞ + ∞ = NaN and no
+↳ /// worker dived. A child at the best bound is within 10% of it, at −∞ too.
+✔ Suite GroupReviewSoundTests passed after 0.015 seconds.
+✔ Test theDeterministicRestartMovesNoBound() passed after 0.015 seconds.
+✔ Suite AcceptedBoundFindingTests passed after 0.015 seconds.
+✔ Test aRootStoppedBeforeItsExpansionHandsOverItsBound() passed after 0.015 seconds.
+✔ Suite PartsAccountingTests passed after 0.015 seconds.
+✔ Suite CheckedNodeBoundWordingTests passed after 0.015 seconds.
+✔ Test withNothingRefusedTheBoundIsTheSmallestPart(_:) with 2 test cases passed after 0.037 seconds.
+✔ Suite AcceptedBoundAnswerTests passed after 0.041 seconds.
+✔ Test theSearchRunsNoCutLoop() passed after 0.067 seconds.
+✔ Suite GroupReviewWordingTests passed after 0.071 seconds.
+✔ Test boundEventsNeverPassTheOptimum() passed after 1.747 seconds.
+✔ Suite CheckedNodeBoundTests passed after 1.747 seconds.
+MEASURE group-review-4 dual: 50 optimal of 50, 0 without a bound within the gap, widest gap 0.0
+MEASURE group-review-4 unchecked: 50 optimal of 50, 47 without a bound within the gap, widest gap 0.028732927806097056
+✘ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) recorded an issue with 1 argument engine → "unchecked" at GroupReviewOpenFindingTests.swift:156:9: Expectation failed: open.isEmpty
+↳ 47 of 50 optimal answers have no bound within the gap: ["seed 5300: gap 0.020067476383265833", "seed 5301: gap 0.015306435294478126", "seed 5302: gap 0.02299193861693874", "seed 5303: gap 0.021718005453951354", "seed 5304: gap 0.021153846153846155"]
+↳ open.isEmpty → false
+↳   open → ["seed 5300: gap 0.020067476383265833", "seed 5301: gap 0.015306435294478126", "seed 5302: gap 0.02299193861693874", "seed 5303: gap 0.021718005453951354", "seed 5304: gap 0.021153846153846155", "seed 5305: gap 0.014743236626270018", "seed 5306: gap 0.017746547835462857", "seed 5307: gap 0.015846787961562876", "seed 5308: gap 0.021139897941306142", "seed 5309: gap 0.019419254049173794", "seed 5310: gap 0.024053432983270017", "seed 5311: gap 0.00527328714395682", "seed 5312: gap 0.007574995810289917", "seed 5313: gap 0.004362139917695436", "seed 5314: gap 0.012341536167039617", "seed 5316: gap 0.010029444078224611", "seed 5318: gap 0.013485239130141241", "seed 5319: gap 0.01185271230283575", "seed 5320: gap 0.014625959079283888", "seed 5321: gap 0.009453105666914183", "seed 5322: gap 0.008599290780141763", "seed 5323: gap 0.024051194276200942", "seed 5324: gap 0.014141414141414165", "seed 5325: gap 0.015582482168816686", "seed 5326: gap 0.021338634857521566", "seed 5327: gap 0.010015874871667356", "seed 5328: gap 0.02542195323636983", "seed 5329: gap 0.02408710730314151", "seed 5330: gap 0.009042166484914474", "seed 5331: gap 0.028732927806097056", "seed 5332: gap 0.006934306569343121", "seed 5333: gap 0.015550239234449625", "seed 5335: gap 0.014791373652133165", "seed 5336: gap 0.0063070900391474305", "seed 5337: gap 0.0049623427188406535", "seed 5338: gap 0.020915925491818355", "seed 5339: gap 0.0029127104261271585", "seed 5340: gap 0.020251252578838863", "seed 5341: gap 0.012267990074441616", "seed 5342: gap 0.015841450216450146", "seed 5343: gap 0.013979570396158563", "seed 5344: gap 0.015295774647887237", "seed 5345: gap 0.013234545720916825", "seed 5346: gap 0.008090614886731346", "seed 5347: gap 0.013868162016310186", "seed 5348: gap 0.01866247673384716", "seed 5349: gap 0.020354315868827765"]
+↳   isEmpty → false
+MEASURE group-review-4 primal: 50 optimal of 50, 0 without a bound within the gap, widest gap 0.0
+✘ Test everyAnswerReportedOptimalOnTheRandomInstancesHasItsGapWithinTheSetting(_:) with 3 test cases failed after 1.792 seconds with 1 issue.
+↳ /// The measurement: on the 50 `randomMILP` instances of `boundEventsNeverPassTheOptimum`
+↳ /// (they maximize with integral costs on integer columns: an objective step of 1), how many
+↳ /// answers are `.optimal` without a bound within the gap, with the dual simplex, the primal
+↳ /// simplex, and the dual simplex without checked bounds. Each run prints its counts
+↳ /// (`MEASURE group-review-4`). The doc promises none.
+✘ Suite OptimalAnswerFindingTests failed after 1.793 seconds with 4 issues.
+↳ /// Finding 4. A tree run empty is `.optimal` whatever its gap.
+✘ Test run with 75 tests in 20 suites failed after 1.793 seconds with 8 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)
+# end of run Tue Dec  8 02:56:15 CET 2026
