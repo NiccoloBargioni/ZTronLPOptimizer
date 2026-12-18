@@ -14,6 +14,7 @@
 
   Sections: B (the bases), V (variable upper bounds), C (one continuous term), I (one integer
   term), S (the whole row keeps its slack), O (the mixed oracle).
+  Section W (a stored row that is implied by its base: rounded side up, binary coefficients down).
 
   Self-contained; core Lean only (no Mathlib); everything over `Rat` (and `Int` where
   integrality is meant).  `lsum` is copied from KnapsackRow.lean / GomorySubstitution.lean.
@@ -327,6 +328,113 @@ theorem S3_slack_kept (I : List IntT) (Lo Up : List BdT) (V : List VubT) (Sh Co 
     grind
   exact ⟨by grind, e⟩
 
+/-! # W: a stored row that is implied by its base (CUT-19, the rounded substitution)
+
+The code stores `b′` and the coefficient `g′` of each binary in doubles.  The repair keeps
+`b ≤ b′` (stored right-hand side never below the exact one) and `g′ ≤ g` (stored coefficient of
+a binary never above the exact one; the binary is at least 0).  The section states why that
+keeps the stored row implied by the base, and the review's example where rounding to nearest
+does not. -/
+
+/-- **W1.** A larger right-hand side is weaker. -/
+theorem W1_weaker_side (lhs b b' : Rat) (h : lhs ≤ b) (hb : b ≤ b') : lhs ≤ b' := by
+  grind
+
+/-- **W2.** A smaller coefficient on a variable that is at least 0 gives a smaller term. -/
+theorem W2_coefficient_down (g g' y : Rat) (hg : g' ≤ g) (hy : 0 ≤ y) : g' * y ≤ g * y := by
+  have := Rat.mul_nonneg (show 0 ≤ g - g' by grind) hy
+  grind
+
+/-- **W2 needs `0 ≤ y`:** `g′ = 0`, `g = 1`, `y = −1`. -/
+theorem W2_needs_nonneg_y : ∃ g' g y : Rat, g' ≤ g ∧ y < 0 ∧ g * y < g' * y :=
+  ⟨0, 1, -1, by decide +kernel⟩
+
+/-- **W3 (side).** The second-order accounting `|S − (high + low)| ≤ err` and a stored
+`r ≥ high + low + err` give `S ≤ r`. -/
+theorem W3_side_from_accounting (S high low err r : Rat)
+    (h1 : S - (high + low) ≤ err) (_h2 : (high + low) - S ≤ err) (hr : high + low + err ≤ r) :
+    S ≤ r := by
+  grind
+
+/-- **W3 (coefficient).** The same accounting and a stored `r ≤ high + low − err` give
+`r ≤ S`. -/
+theorem W3_coefficient_from_accounting (S high low err r : Rat)
+    (_h1 : S - (high + low) ≤ err) (h2 : (high + low) - S ≤ err) (hr : r ≤ high + low - err) :
+    r ≤ S := by
+  grind
+
+/-- A binary term of the substituted row: the exact coefficient `g`, the stored one `g'`, the
+value `y`. -/
+structure BinT where
+  g : Rat
+  g' : Rat
+  y : Rat
+
+/-- **W4.** Every stored coefficient at most the exact one, every binary at least 0: the
+stored sum is at most the exact one. -/
+theorem W4_binaries_down :
+    ∀ (ys : List BinT), (∀ k ∈ ys, k.g' ≤ k.g ∧ 0 ≤ k.y) →
+      lsum ys (fun k => k.g' * k.y) ≤ lsum ys (fun k => k.g * k.y)
+  | [], _ => by simp only [lsum]; grind
+  | k :: ks, h => by
+    simp only [lsum]
+    have hk := h k (List.mem_cons_self ..)
+    have t := W2_coefficient_down k.g k.g' k.y hk.1 hk.2
+    have r := W4_binaries_down ks (fun j hj => h j (List.mem_cons_of_mem _ hj))
+    grind
+
+/-- **W5.** The stored row: `R` the part stored exactly, `ys` the binaries with stored
+coefficients, `b ≤ b′`.  Where the exact substituted row holds (by S3, where the base holds),
+the stored row holds. -/
+theorem W5_stored_row_implied (R b b' : Rat) (ys : List BinT)
+    (hys : ∀ k ∈ ys, k.g' ≤ k.g ∧ 0 ≤ k.y) (hb : b ≤ b')
+    (h : R + lsum ys (fun k => k.g * k.y) ≤ b) :
+    R + lsum ys (fun k => k.g' * k.y) ≤ b' := by
+  have := W4_binaries_down ys hys
+  grind
+
+/-- **W6.** Complementing a binary after its coefficient was stored: the identity of
+`I2_complement` for the stored `g′`, and the second step's row (from the stored row
+`g′·y + R ≤ b`, with a stored `b₂′ ≥ b − g′·U`) holds where the stored row does.
+Change from the brief: the brief's "for `b ≤ b′` chosen at the second step" is read as the
+hypothesis `b − g′·U ≤ b₂′` alone; no further `b ≤ b′` is needed (here `b` is already the
+first step's stored side). -/
+theorem W6_complement_after (g' y U b R b2' : Rat) :
+    g' * y - b = (-g') * (U - y) - (b - g' * U) ∧
+    (b - g' * U ≤ b2' → g' * y + R ≤ b → (-g') * (U - y) + R ≤ b2') := by
+  refine ⟨by grind, fun hb2 h => ?_⟩
+  grind
+
+/-- **W7.** The review's example in the exact values of the doubles:
+`a` = the double 0.1, `b` = the double 0.30000000000000004, `L = 6·10^15`.
+(o) the substitution `x₁ = L + x̄₁`, `x₂ = L + x̄₂` cancels the two products;
+(i) `z = 3, x₁ = x₂ = L` satisfies the base; (ii) at `(z̄, x̄₁, x̄₂) = (3, 0, 0)` the row with
+the right-hand side `1/4` (what rounding to nearest stored) fails; (iii) with `b` it holds;
+and `1/4 < b`. -/
+theorem W7_nearest_loses :
+    let a : Rat := 3602879701896397 / 36028797018963968
+    let b : Rat := 1351079888211149 / 4503599627370496
+    let L : Rat := 6000000000000000
+    (∀ zb x1 x2 : Rat, a * zb + a * (L + x1) - a * (L + x2) = a * zb + a * x1 - a * x2) ∧
+    a * 3 + a * L - a * L ≤ b ∧
+    ¬ (a * 3 + a * 0 - a * 0 ≤ 1 / 4) ∧
+    a * 3 + a * 0 - a * 0 ≤ b ∧
+    (1 / 4 : Rat) < b := by
+  intro a b L
+  refine ⟨fun zb x1 x2 => by grind, ?_⟩
+  decide +kernel
+
+/-- **W8.** The cut §6.10 step 3 builds from the wrong side, with `δ = a`: `β = (1/4)/a` has
+floor 2 while `b/a` has floor 3; the cut `z̄ + x̄₁ − x̄₂ ≤ 2` fails at `(3, 0, 0)`, the point of
+W7 (i), which the base admits. -/
+theorem W8_cut_of_the_example :
+    let a : Rat := 3602879701896397 / 36028797018963968
+    let b : Rat := 1351079888211149 / 4503599627370496
+    (2 ≤ (1 / 4) / a ∧ (1 / 4) / a < 3) ∧ (3 ≤ b / a ∧ b / a < 4) ∧
+    ((1 / 4) / a).floor = 2 ∧ (b / a).floor = 3 ∧
+    ¬ ((3 : Rat) + 0 - 0 ≤ 2) := by
+  decide +kernel
+
 /-! # O: the mixed oracle (CUT-19.1, CUT-19.2) -/
 
 section Oracle
@@ -446,3 +554,13 @@ end MIRSubstitution
 #print axioms MIRSubstitution.O4a
 #print axioms MIRSubstitution.O4b
 #print axioms MIRSubstitution.O4c
+#print axioms MIRSubstitution.W1_weaker_side
+#print axioms MIRSubstitution.W2_coefficient_down
+#print axioms MIRSubstitution.W2_needs_nonneg_y
+#print axioms MIRSubstitution.W3_side_from_accounting
+#print axioms MIRSubstitution.W3_coefficient_from_accounting
+#print axioms MIRSubstitution.W4_binaries_down
+#print axioms MIRSubstitution.W5_stored_row_implied
+#print axioms MIRSubstitution.W6_complement_after
+#print axioms MIRSubstitution.W7_nearest_loses
+#print axioms MIRSubstitution.W8_cut_of_the_example
