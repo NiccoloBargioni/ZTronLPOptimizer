@@ -1,0 +1,10 @@
+{
+ "step": "PRE-16.2",
+ "cells": [
+  {
+   "old": "A column merged into j earlier in the same call makes the merged bounds those of j for the next pair of j. Mode `.full` only. | `plantedProportionalDuplicatesAreMerged`",
+   "add": " **The order of steps 2 to 4 (found by the author at step 2, 2026-12-14; settled by the session).** With the merge built and its postsolve not, two tests of PRE-15 no longer hold as written. `plantedDominatedDuplicatesAreFixed` (PRE-15.4) asserted, with P8 alone, that every proportional duplicate stays and that every firing is a domination: true only while the merge was missing; exactly those two expectations change (the counts are the dominations plus the merges; that a proportional duplicate stays is dropped, since this step's own test asserts the merge). `dominatedDuplicatesPostsolve` (PRE-15.5) takes the planted point through `reducePrimal` and `expandPrimal`, which are steps 4 and 3: it is red after step 2 and after step 3 and is not changed; steps 2 to 4 are green together, are applied one after the other, and steps 2 and 3 are closed in the journal with that one test red and named. A test helper with an exhaustive switch over the steps gets the new case."
+  }
+ ],
+ "note": "PRE-16.2, found by the author: the rows' order leaves PRE-15.5's dominatedDuplicatesPostsolve red between step 2 and step 4 (it goes through reducePrimal and expandPrimal); the session's decision: the test is not changed, steps 2 to 4 are applied one after the other and 2 and 3 closed with that one test red. plantedDominatedDuplicatesAreFixed (PRE-15.4) changes in exactly the two expectations that pinned the missing merge. Recorded in row PRE-16.2."
+}

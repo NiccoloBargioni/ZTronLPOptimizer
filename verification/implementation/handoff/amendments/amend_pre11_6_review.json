@@ -1,0 +1,10 @@
+{
+ "step": "PRE-11.6",
+ "cells": [
+  {
+   "old": "The author's deviations from the revised paragraphs are written into §7.2 and §4.1 (\"As built, 2026-12-13\"). | The two invariant suites pass with the rule on; `aSingletonInAnInequalityRowIsLeftAlone`",
+   "add": " **Closing review of the group (Fable 5.2 at xhigh effort, 2026-12-13): critical 0, high 0, medium 1, low 2; \"the group can stand\".** Nothing was repaired; each finding is a failing test (`ReviewPRE11Group…FindingTests` in the Core, Simplex and InteriorPoint test targets). Medium: the interior point's second solve starts a new time limit (the simplex keeps one). Low: the header's sentence on what the default case keeps is wrong (costs half a unit in the last place off their product are kept in part); the switch `zeroCost` cannot be set by a caller of the engines. And two open findings of the step reviews reach a default answer since this step: F1 of PRE-11.3 (`min x + 1e-300·t`, `x + 1e-300·t = 1e9`: \"optimal\" with the objective +∞ and the point (0, +∞) in both engines, where the simplex without presolve gives a numerical failure) and F1 of PRE-11.5 (the logical of a range row rounded to an equation is `.fixed` in the basis of the answer). Six gaps in the tests of the repairs closed by tests that pass on the code and fail on their mutants, each run by the session. Report: `verification/implementation/handoff/review-pre11/group/report.md`."
+  }
+ ],
+ "note": "PRE-11.6: closing review of the group recorded (3 findings, 0 fixed; two open step-review findings reach a default answer since the step); findings filed as failing tests, nothing repaired."
+}

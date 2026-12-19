@@ -1,0 +1,39 @@
+2 runner(s) at a time (asked 2; at most 3 fit: each watched at budget 4096 MB + 2 GB, together at most 75% of 24 GB)
+15:26:45 gt2 done
+15:26:45 22433 done
+15:27:00 aflow30a done
+15:27:01 10teams done
+15:27:18 a1c1s1 done
+15:27:25 trento1 done
+## Panel run `wd`
+
+| Instance | Class | Rows×cols | Reference | dual | bbdual |
+|---|---|---|---|---|---|
+| `gt2` | guard | 29×188 | opt 21166 | 13460.2 ✓ bound 0.0s | 21166 ✓ 0.1s |
+| `22433` | guard | 198×429 | opt 21477 | 21240.5 ✓ bound 0.0s | 21477 ✓ 0.3s |
+| `aflow30a` | no-incumbent | 479×842 | opt 1158 | 983.167 ✓ bound 0.1s | — noSolution bound 1064.67 15.0s |
+| `10teams` | no-incumbent | 230×2025 | opt 924 | 917 ✓ bound 0.6s | — noSolution bound 917 15.0s |
+| `a1c1s1` | lp-speed | 3312×3648 | opt 11503.4 | 997.53 ✓ bound 2.7s | — noSolution bound 1714.83 15.0s |
+| `trento1` | lp-speed | 1265×7687 | opt 5.18949e+06 | — noSolution bound 5.12759e+06 10.0s | — noSolution 15.0s |
+
+| Instance | Strategy | iterations/s | nodes/s | incumbents by source | peak RSS MB |
+|---|---|---|---|---|---|
+| `gt2` | dual | 6597 |  |  | 9 |
+| `gt2` | bbdual |  | 21425 | rounding 3 | 13 |
+| `22433` | dual | 15942 |  |  | 12 |
+| `22433` | bbdual |  | 58 | lp 1 | 19 |
+| `aflow30a` | dual | 8293 |  |  | 23 |
+| `aflow30a` | bbdual |  | 164 |  | 114 |
+| `10teams` | dual | 8516 |  |  | 19 |
+| `10teams` | bbdual |  | 9.4 |  | 32 |
+| `a1c1s1` | dual | 651 |  |  | 24 |
+| `a1c1s1` | bbdual |  | 3.1 |  | 49 |
+| `trento1` | dual | 584 |  |  | 72 |
+| `trento1` | bbdual |  | 0.0 |  | 70 |
+
+| Class | dual | bbdual |
+|---|---|---|
+| guard | solved 0, bound 2, point 0, nothing 0, ✗ 0 | solved 2, bound 0, point 0, nothing 0, ✗ 0 |
+| no-incumbent | solved 0, bound 2, point 0, nothing 0, ✗ 0 | solved 0, bound 0, point 0, nothing 2, ✗ 0 |
+| lp-speed | solved 0, bound 1, point 0, nothing 1, ✗ 0 | solved 0, bound 0, point 0, nothing 2, ✗ 0 |
+exit 0 after 41 s

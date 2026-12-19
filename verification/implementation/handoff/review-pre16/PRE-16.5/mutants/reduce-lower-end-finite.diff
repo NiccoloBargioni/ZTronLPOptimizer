@@ -1,0 +1,11 @@
+--- ../pkg/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-14 10:23:46
++++ m2.swift	2026-12-14 11:29:03
+@@ -2008,7 +2008,7 @@
+                 let removedOnUpperEnd = ofRemoved == .fixed || ofRemoved == (ratio > 0 ? .atUpper : .atLower)
+                 if range.lower == range.upper {
+                     status[kept] = .fixed
+-                } else if (ofKept == .atLower || ofKept == .fixed) && removedOnLowerEnd && range.lower.isFinite {
++                } else if (ofKept == .atLower || ofKept == .fixed) && removedOnLowerEnd {
+                     status[kept] = .atLower
+                 } else if (ofKept == .atUpper || ofKept == .fixed) && removedOnUpperEnd && range.upper.isFinite {
+                     status[kept] = .atUpper

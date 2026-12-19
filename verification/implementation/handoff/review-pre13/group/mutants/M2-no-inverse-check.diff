@@ -1,0 +1,11 @@
+--- PresolveRules+DuplicateRows.swift
++++ PresolveRules+DuplicateRows.swift
+@@ -276,7 +276,7 @@
+         guard !a.columns.isEmpty, a.columns == b.columns else { return nil }
+         let ratio = b.divisor / a.divisor
+         let inverse = a.divisor / b.divisor
+-        guard ratio.isFinite, ratio != 0, inverse.isFinite, inverse != 0 else { return nil }
++        guard ratio.isFinite, ratio != 0 else { return nil }
+         for j in a.values.indices {
+             let p = a.values[j]
+             let q = b.values[j]

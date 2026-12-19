@@ -256,6 +256,12 @@ let package = Package(
             dependencies: ["ZTronLPOptimizer", "ZTronLPTestSupport"],
             swiftSettings: swiftSettings
         ),
+        // The verdict of the benchmark section `mip-cuts` (findings of the review of group CUT-18).
+        .testTarget(
+            name: "ZTronLPBenchmarksTests",
+            dependencies: ["ZTronLPBenchmarks", "ZTronLPOptimizer"],
+            swiftSettings: swiftSettings
+        ),
         // Every L-rule of §12.2.
         .testTarget(
             name: "ZTronLPLivenessTests",

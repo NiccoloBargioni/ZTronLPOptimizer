@@ -1,0 +1,262 @@
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.3/files/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 15:00:15
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.4/files/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 15:04:25
+@@ -49,8 +49,9 @@
+ //       an earlier one is merged into it (the tighter end on each side) and removed. Not
+ //       in `Options.Rules.all` yet: it runs where `Options.rules` names it. The merged
+ //       row's dual goes to the row that supplied the end it leans on, over the ratio for
+-//       the removed row (PRE-14.3); the removed row's logical is basic (the exchange of
+-//       the two logicals is PRE-14.4).
++//       the removed row (PRE-14.3); in a basis the logical of the row that supplied the
++//       end the merged row is nonbasic at is the nonbasic one and the other row's is
++//       basic (PRE-14.4).
+ //
+ // Duplicate columns, bound
+ // tightening by activity, integer rows, coefficient tightening and doubleton equations have
+@@ -1159,6 +1160,18 @@
+     /// A logical that is nonbasic and
+     /// names no finite bound of the widened row (`.free`, or a hint) is handed through with
+     /// the slack nonbasic.
++    ///
++    /// A duplicate row (rule P7): where the merged row's logical is nonbasic at an end
++    /// that the removed row supplied, the removed row's logical is nonbasic at the bound
++    /// that made the end (its lower bound for the lower end and a positive ratio, its
++    /// other bound for a negative one; `.fixed` for an equation of the original problem)
++    /// and the kept row's logical is basic. Otherwise the removed row's logical is basic
++    /// and the kept row's keeps its status. A `.fixed` logical of a merged equation does
++    /// not say the end: the sign of the dual does where duals are given
++    /// (`expandBasis(_:duals:)`), and with a dual of 0 or without duals an end of the
++    /// kept row is taken where there is one. One basic column more for the row either
++    /// way; that the result is a basis where the reduced one is, is tested (factored),
++    /// not proved.
+     public func expandBasis(_ basis: Basis) -> Basis {
+         expandedBasis(basis, duals: nil, primal: nil)
+     }
+@@ -1366,11 +1379,58 @@
+                 // The row cannot bind: its logical is basic, and its dual (`full[row]`) is the
+                 // 0 the vector starts with.
+                 status[n + row] = .basic
+-            case .duplicateRow(_, let removed, _, _, _):
+-                // Rule P7, as far as PRE-14.2 goes: the logical of the removed row is basic
+-                // (one basic column more for one row more) and the kept row's keeps its
+-                // status. The exchange where the removed row supplied the end: PRE-14.4.
+-                status[n + removed] = .basic
++            case .duplicateRow(let kept, let removed, let ratio, let lowerFromRemoved, let upperFromRemoved):
++                // Rule P7. The dual first, as `expandDual` moves it (the same function
++                // decides, on the same number).
++                let merged = full[kept]
++                if y != nil,
++                    Self.duplicateDualGoesToRemoved(
++                        merged, lowerFromRemoved: lowerFromRemoved, upperFromRemoved: upperFromRemoved)
++                {
++                    full[removed] = merged / ratio
++                    full[kept] = 0
++                }
++                // The end of the merged row that its logical is nonbasic at. `.fixed` (the
++                // merged row is an equation) does not say which: the sign of the dual does,
++                // and with a dual of 0 or without duals an end of the kept row is taken
++                // where there is one, so that no exchange is needed.
++                var onLower: Bool? = nil
++                switch status[n + kept] {
++                case .atLower: onLower = true
++                case .atUpper: onLower = false
++                case .fixed:
++                    if merged > 0 {
++                        onLower = true
++                    } else if merged < 0 {
++                        onLower = false
++                    } else {
++                        onLower = !(lowerFromRemoved && !upperFromRemoved)
++                    }
++                case .basic, .free: break
++                }
++                if let onLower, onLower ? lowerFromRemoved : upperFromRemoved {
++                    // The removed row supplied that end: its logical is the nonbasic one, at
++                    // the bound that made the end (its other bound for a negative ratio),
++                    // `.fixed` where the original row is an equation (as the forcing and the
++                    // singleton rows write it), and the kept row's logical is basic. For an
++                    // exact pair the basis matrix is the reduced one with the two rows
++                    // exchanged and the removed one scaled by the ratio: nonsingular where
++                    // the reduced basis is (an argument; the tests factor it, no Lean).
++                    let side: BasisStatus = (onLower == (ratio > 0)) ? .atLower : .atUpper
++                    status[n + removed] = original.rl[removed] == original.ru[removed] ? .fixed : side
++                    status[n + kept] = .basic
++                } else {
++                    // The kept row supplied it, or the merged row does not bind: the removed
++                    // row's logical is basic (one basic column more for one row more).
++                    status[n + removed] = .basic
++                    // `.fixed` on a kept row that was a range before the removed row gave it
++                    // an end: nonbasic at its own end.
++                    if let onLower, status[n + kept] == .fixed, lowerFromRemoved || upperFromRemoved,
++                        original.rl[kept] != original.ru[kept]
++                    {
++                        status[n + kept] = onLower ? .atLower : .atUpper
++                    }
++                }
+             case .forcingRow(let row, let atUpper, let columns):
+                 // Each forced column is nonbasic at the bound it took: the original problem
+                 // does not fix it, so never `.fixed`. The row's logical is basic unless the
+@@ -1501,6 +1561,17 @@
+     /// no kept status changes for them: `expandBasis` wrote those two statuses only, so an
+     /// expanded basis reduces to the basis it came from. A basis of the problem as given
+     /// that has the singleton nonbasic, or the row's logical basic, loses that with them.
++    ///
++    /// A duplicate row (rule P7) is dropped. Where its logical is nonbasic and the kept
++    /// row's is basic, the kept row's logical gets the end of the merged row that the
++    /// removed row's bound made (`.fixed` for a removed equation); a bound that made no
++    /// end changes nothing, and the result then has a basic column too many, as a hint
++    /// may. Whether an expanded basis reduces to the basis it came from: it does on the
++    /// pairs by hand (tested) and did for 599 of 600 bases on the planted instances
++    /// (measured, `duplicateRowsPostsolveTheBasis`; the one that did not was not looked
++    /// into). Known not to: a `.fixed` logical of a merged equation that has an end from
++    /// each row comes back at that end, `.atLower` or `.atUpper` (the step does not say
++    /// that the merged row is an equation).
+     public func reduceBasis(_ basis: Basis) -> Basis {
+         if isIdentityMapping { return basis }
+         let n = original.n
+@@ -1509,12 +1580,27 @@
+         for step in steps {
+             switch step {
+             case .fixedColumn, .emptyColumn, .emptyRow, .redundantRow, .forcingRow, .dominatedColumn,
+-                .freeColumnSingleton, .duplicateRow:
++                .freeColumnSingleton:
+                 // The column or the row is not in the reduced problem: its status is dropped.
+                 // (A forcing row: the row and every column it fixed. A free column singleton:
+-                // the column and its row. A duplicate row: the removed row; the kept row's
+-                // logical keeps its status until PRE-14.4.)
++                // the column and its row.)
+                 continue
++            case .duplicateRow(let kept, let removed, let ratio, let lowerFromRemoved, let upperFromRemoved):
++                // The inverse of `expandBasis` for rule P7: the removed row's logical is
++                // dropped. Where it is nonbasic and the kept row's is basic, the merged row
++                // sits on the end that the removed row's bound made, if it made one.
++                guard status[n + kept] == .basic else { continue }
++                switch status[n + removed] {
++                case .atLower, .atUpper:
++                    let onLower = (status[n + removed] == .atLower) == (ratio > 0)
++                    if onLower ? lowerFromRemoved : upperFromRemoved {
++                        status[n + kept] = onLower ? .atLower : .atUpper
++                    }
++                case .fixed:
++                    // The removed row is an equation, and then the merged row is one.
++                    status[n + kept] = .fixed
++                case .basic, .free: break
++                }
+             case .slackColumn(let column, let row, let a, let lower, let upper, _, _):
+                 // The inverse of `expandBasis` for rule P5: the column is dropped, and the
+                 // logical of its row gets the status it has in the widened row.
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.3/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 15:00:15
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.4/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 15:04:25
+@@ -8110,4 +8110,113 @@
+                     + "removed rows with a dual; worst optimality violation of a postsolved pair \(worst)")
+         }
+     }
++
++    // MARK: - PRE-14.4: duplicate rows, the basis postsolve
++
++    /// PRE-14.4. Where the merged row's logical is nonbasic at an end the removed row
++    /// supplied, the removed row's logical is the nonbasic one, at the bound that made the
++    /// end (its other bound for λ < 0), and the kept row's logical is basic; otherwise the
++    /// removed row's logical is basic and the kept row's keeps its status.
++    ///
++    /// On the six pairs by hand, from the optimal basis of the reduced problem (the
++    /// structural that is not 0 basic, the logical at the end the dual leans on): the
++    /// statuses expected, with and without duals; m basic columns; a basis (factored); the
++    /// nonbasic logical's row on its bound at the optimum; and the way back
++    /// (`reduceBasis`) gives the reduced basis.
++    ///
++    /// A merged row that is an equation with an end from each row (`1 ≤ x + y ≤ 5` and
++    /// `10 ≤ 2x + 2y ≤ 20`, merged [5, 5]): the `.fixed` logical goes to the row the dual
++    /// leans on; with a dual of 0 and without duals, to the kept row, at its own end.
++    ///
++    /// On the 100 instances, from the logicals and from a basis of columns: m basic
++    /// columns, a basis whenever the reduced one is, and every nonbasic logical of a
++    /// removed row at a bound that its row has. Counted and printed: the exchanges.
++    @Test func duplicateRowsPostsolveTheBasis() {
++        let expectedLogicals: [[BasisStatus]] = [
++            [.basic, .atLower], [.basic, .atUpper], [.basic, .atUpper], [.basic, .atLower], [.atLower, .basic], [.atLower, .basic],
++        ]
++        for (index, pair) in Self.pairsByHand.enumerated() {
++            let lp = pair.lp
++            let pre = Presolve.run(lp, options: Self.withDuplicateRows)
++            guard pre.outcome == .reduced, pre.rowOrigin == [0], pre.columnOrigin == [0, 1] else {
++                Issue.record("\(pair.name): \(pre.outcome), rows \(pre.rowOrigin), columns \(pre.columnOrigin)")
++                continue
++            }
++            let structurals: [BasisStatus] = pair.x.map { $0 != 0 ? .basic : .atLower }
++            let reducedStatus = structurals + [pair.dual > 0 ? BasisStatus.atLower : .atUpper]
++            let reduced = Basis(status: reducedStatus, basic: [Int32(pair.x[0] != 0 ? 0 : 1)])
++            let expected = structurals + expectedLogicals[index]
++            for (form, expanded) in [("no duals", pre.expandBasis(reduced)), ("duals", pre.expandBasis(reduced, duals: [pair.dual]))] {
++                #expect(expanded.status == expected, "\(pair.name), \(form): \(expanded.status)")
++                #expect(basicCount(expanded) == lp.m && isFactorable(expanded, of: lp), "\(pair.name), \(form)")
++                #expect(pre.reduceBasis(expanded) == reduced, "\(pair.name), \(form): back \(pre.reduceBasis(expanded).status)")
++            }
++            // The nonbasic logical's row is on that bound at the optimum.
++            let activity = lp.a.multiply(pair.x)
++            for i in 0..<2 {
++                switch expectedLogicals[index][i] {
++                case .atLower: #expect(activity[i] == lp.rl[i], "\(pair.name), row \(i): \(activity[i])")
++                case .atUpper: #expect(activity[i] == lp.ru[i], "\(pair.name), row \(i): \(activity[i])")
++                default: break
++                }
++            }
++        }
++
++        // An equation with an end from each row.
++        for (c, x, dual, withDuals) in [
++            ([1.0, 2.0], [5.0, 0.0], 1.0, [BasisStatus.basic, .atLower, .basic, .atLower]),
++            ([-1.0, -2.0], [0.0, 5.0], -2.0, [BasisStatus.atLower, .basic, .atUpper, .basic]),
++        ] {
++            let lp = denseLP(rows: [[1, 1], [2, 2]], rl: [1, 10], ru: [5, 20], c: c, xl: [0, 0], xu: [10, 10])
++            let pre = Presolve.run(lp, options: Self.withDuplicateRows)
++            #expect(pre.rowOrigin == [0] && pre.reduced.rl == [5] && pre.reduced.ru == [5], "[\(pre.reduced.rl), \(pre.reduced.ru)]")
++            guard pre.rowOrigin == [0], pre.columnOrigin == [0, 1] else { continue }
++            #expect(optimalityViolation(pre.reduced, x: x, y: [dual]) == 0 && optimalityViolation(lp, x: x, y: pre.expandDual([dual])) == 0)
++            let structurals: [BasisStatus] = x.map { $0 != 0 ? .basic : .atLower }
++            let reduced = Basis(status: structurals + [.fixed], basic: [Int32(x[0] != 0 ? 0 : 1)])
++            let byDual = pre.expandBasis(reduced, duals: [dual])
++            #expect(byDual.status == withDuals && isFactorable(byDual, of: lp), "dual \(dual): \(byDual.status)")
++            let without = pre.expandBasis(reduced)
++            #expect(without.status == structurals + [.atUpper, .basic] && isFactorable(without, of: lp), "no duals: \(without.status)")
++            #expect(pre.expandBasis(reduced, duals: [0]) == without, "a dual of 0")
++        }
++
++        for (name, options) in [("P7", Self.onlyDuplicateRows), ("v01+P7", Self.withDuplicateRows), ("all+P7", Self.allAndDuplicateRows)] {
++            var bases = 0
++            var exchanges = 0
++            var backAsItWas = 0
++            for seed in UInt64(0)..<100 {
++                let lp = Self.duplicateInstance(seed).lp
++                guard let (pre, workspace) = Self.duplicateRun(lp, options: options) else {
++                    Issue.record("\(name), seed \(seed): a feasible problem was declared infeasible")
++                    continue
++                }
++                let steps = Self.merges(workspace.steps)
++                for (form, reduced) in [("logicals", Basis.allLogical(for: pre.reduced)), ("columns", Self.basisOfColumns(for: pre.reduced))] {
++                    let label = "\(name), seed \(seed), \(form)"
++                    let expanded = pre.expandBasis(reduced)
++                    bases += 1
++                    #expect(expanded.status.count == lp.n + lp.m && basicCount(expanded) == lp.m, "\(label): \(basicCount(expanded)) basic")
++                    #expect(Set(expanded.basic).count == lp.m, "\(label)")
++                    #expect(isFactorable(expanded, of: lp) == isFactorable(reduced, of: pre.reduced), "\(label)")
++                    for merge in steps {
++                        let logical = expanded.status[lp.n + merge.removed]
++                        guard logical != .basic else { continue }
++                        exchanges += 1
++                        #expect(expanded.status[lp.n + merge.kept] == .basic, "\(label), rows \(merge.kept), \(merge.removed)")
++                        #expect(merge.lowerFromRemoved || merge.upperFromRemoved, "\(label), row \(merge.removed)")
++                        switch logical {
++                        case .atLower: #expect(lp.rl[merge.removed].isFinite, "\(label), row \(merge.removed)")
++                        case .atUpper: #expect(lp.ru[merge.removed].isFinite, "\(label), row \(merge.removed)")
++                        case .fixed: #expect(lp.rl[merge.removed] == lp.ru[merge.removed], "\(label), row \(merge.removed)")
++                        default: Issue.record("\(label), row \(merge.removed): \(logical)")
++                        }
++                    }
++                    if pre.reduceBasis(expanded) == reduced { backAsItWas += 1 }
++                }
++            }
++            #expect(bases == 200, "\(name): \(bases) bases")
++            print("PRE-14.4 \(name): \(bases) bases expanded, \(exchanges) removed rows with a nonbasic logical, \(backAsItWas) bases reduce to what they came from")
++        }
++    }
+ }

@@ -1,0 +1,14 @@
+{
+ "step": "PRE-18.2",
+ "cells": [
+  {
+   "old": "that answer is returned with a warning naming the second solve. | `anInfeasibleReducedProblemIsCertifiedOnTheOriginal`",
+   "add": " **Built and applied 2026-12-14.** The decision is one function, `Simplex.certificateSolve(after:reducedStatus:)` (package access; it reads `usedRulesBeyondV01` and the status and returns the warning or nothing), asked in `solveReduced` before the two older second-solve checks. The second solve runs on the identity presolve with the same deadline and the caller's own start; the answer's seconds are both runs', its iteration counts the second run's."
+  },
+  {
+   "old": "`.infeasible` with a `dualRay` that passes `farkasGap`, and the warning. | Fable 5.2 · high | no |",
+   "add": " **Green.** 50 bases, both methods: infeasible, a ray that passes on the problem as given, the warning once, the same ray as the solve without presolve. Seen red on the warning only: on this plant the solves were infeasible with a passing ray before the rule too. **Where the rule changes an answer:** `ReviewPRE14GroupMergedScaleFindingTests`, the dual and the primal simplex with the default presolve on the two models of §13.17 item 34 (f) (2): red before, green with this step, not edited."
+  }
+ ],
+ "note": "Built by the author of step 1, 2 min 9 s to green. The simplex target after it: 29 failing names, all red before. 41 s in the journal."
+}

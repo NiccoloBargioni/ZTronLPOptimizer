@@ -1,0 +1,51 @@
+1500a1501,1503
+>         nonisolated(unsafe) static var c6Rank: [Int]? = nil
+>         nonisolated(unsafe) static var c6AvoidFree = false
+>         nonisolated(unsafe) static var c6ZeroExact = false
+1511a1515,1516
+>             /// EXPERIMENT of the closing review: the row holds another free column not yet paid.
+>             var touchesFree = false
+1621a1627
+>                     var touchesFree = false
+1628a1635,1636
+>                         } else if isFree(j) {
+>                             touchesFree = true
+1635c1643,1644
+<                             row: i, sigma: 1, bound: lower, entry: entry, ofTheCut: ofTheCut.contains(2 * i)))
+---
+>                             row: i, sigma: 1, bound: lower, entry: entry, ofTheCut: ofTheCut.contains(2 * i),
+>                             touchesFree: touchesFree))
+1639c1648,1649
+<                             row: i, sigma: -1, bound: upper, entry: entry, ofTheCut: ofTheCut.contains(2 * i + 1)))
+---
+>                             row: i, sigma: -1, bound: upper, entry: entry, ofTheCut: ofTheCut.contains(2 * i + 1),
+>                             touchesFree: touchesFree))
+1646a1657
+>                 if Self.c6AvoidFree, s.touchesFree != t.touchesFree { return !s.touchesFree }
+1652c1663,1672
+<             while let k = (0..<n).first(where: { isFree($0) && coefficientError[$0] != 0 }) {
+---
+>             var skip = [Bool](repeating: false, count: n)
+>             func wanted(_ j: Int) -> Bool {
+>                 guard isFree(j) else { return false }
+>                 if coefficientError[j] != 0 { return true }
+>                 return Self.c6ZeroExact && !skip[j] && coefficient[j] != 0 && abs(coefficient[j]) < floor
+>             }
+>             while let k = Self.c6Rank == nil
+>                 ? (0..<n).first(where: wanted)
+>                 : (0..<n).filter(wanted).min(by: { Self.c6Rank![$0] < Self.c6Rank![$1] })
+>             {
+1657c1677,1680
+<                 guard let preferred = usable.min(by: before) else { return .unbounded(column: Int32(k)) }
+---
+>                 guard let preferred = usable.min(by: before) else {
+>                     if error == 0 { skip[k] = true; continue }
+>                     return .unbounded(column: Int32(k))
+>                 }
+1676c1699,1702
+<                 if !atZero { pay(column: k, by: preferred, to: preferred.raises ? high : low, lp: lp) }
+---
+>                 if !atZero {
+>                     if error == 0 { skip[k] = true; continue }
+>                     pay(column: k, by: preferred, to: preferred.raises ? high : low, lp: lp)
+>                 }

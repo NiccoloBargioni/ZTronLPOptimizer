@@ -1,0 +1,104 @@
+◇ Test run started.
+✔ Test anEndIsMovedOntoAnEndThatAnEarlierMergeSupplied() passed after 0.001 seconds.
+✔ Test aMoveIsRefusedInTheRemovedRowsUnitsInAChain() passed after 0.001 seconds.
+✘ Test theDefaultRulesDoNotCallAModelWithAPointInfeasible(box:) recorded an issue with 1 argument box → 10000000000.0 at ReviewPRE14GroupRoundedChainFindingTests.swift:52:69: Issue recorded
+✔ Test inBoundsOnlyTheRuleNeitherMergesNorGivesAVerdict() passed after 0.001 seconds.
+✘ Test theDefaultRulesDoNotCallAModelWithAPointInfeasible(box:) recorded an issue with 1 argument box → inf at ReviewPRE14GroupRoundedChainFindingTests.swift:52:69: Issue recorded
+✔ Suite ReviewPRE14GroupGapTests passed after 0.001 seconds.
+✘ Test theDefaultRulesDoNotCallAModelWithAPointInfeasible(box:) with 2 test cases failed after 0.001 seconds with 2 issues.
+✘ Test theRuleAloneDoesNotGiveAVerdictAcrossARoundedMultiple(box:) recorded an issue with 1 argument box → inf at ReviewPRE14GroupRoundedChainFindingTests.swift:60:9: Expectation failed: verdict == nil
+✘ Test theRuleAloneDoesNotGiveAVerdictAcrossARoundedMultiple(box:) recorded an issue with 1 argument box → 10000000000.0 at ReviewPRE14GroupRoundedChainFindingTests.swift:60:9: Expectation failed: verdict == nil
+✘ Test theRuleAloneDoesNotGiveAVerdictAcrossARoundedMultiple(box:) with 2 test cases failed after 0.001 seconds with 2 issues.
+✘ Suite ReviewPRE14GroupRoundedChainFindingTests failed after 0.001 seconds with 4 issues.
+✘ Test theAnswerDoesNotDependOnWhichRowComesFirst() recorded an issue at ReviewPRE14GroupRowOrderFindingTests.swift:36:9: Expectation failed: second.outcome == first.outcome
+✘ Test theAnswerDoesNotDependOnWhichRowComesFirst() failed after 0.001 seconds with 1 issue.
+✘ Suite ReviewPRE14GroupRowOrderFindingTests failed after 0.001 seconds with 1 issue.
+✘ Test run with 6 tests in 3 suites failed after 0.001 seconds with 5 issues.
+◇ Test run started.
+✘ Test theDualSimplexWithoutPresolveDoesNotCallAPointWithinTheToleranceInfeasible() recorded an issue at ReviewPRE14GroupEngineFindingTests.swift:39:9: Expectation failed: "\(answer.status)" == "optimal"
+✘ Test theInteriorPointFindsAPointTheSimplexFinds() recorded an issue at ReviewPRE14GroupEngineFindingTests.swift:51:9: Expectation failed: "\(answer.status)" == "optimal"
+✘ Test thePrimalSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 738, an equation moved from a row of 300 into a row of 1000 at ReviewPRE14GroupMergedScaleFindingTests.swift:97:9: Expectation failed: "\(answer.status)" == "optimal"
+✘ Test thePrimalSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 699, an end moved into a row a million times larger at ReviewPRE14GroupMergedScaleFindingTests.swift:97:9: Expectation failed: "\(answer.status)" == "optimal"
+✘ Test theDualSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 738, an equation moved from a row of 300 into a row of 1000 at ReviewPRE14GroupMergedScaleFindingTests.swift:89:9: Expectation failed: "\(answer.status)" == "optimal"
+✘ Test theDualSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 699, an end moved into a row a million times larger at ReviewPRE14GroupMergedScaleFindingTests.swift:89:9: Expectation failed: "\(answer.status)" == "optimal"
+✘ Test theDualSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 699, an end moved into a row a million times larger at ReviewPRE14GroupMergedScaleFindingTests.swift:90:9: Expectation failed: answer.objectiveValue.map { abs($0 - objective) <= 1e-6 } ?? false
+✘ Test theDualSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 738, an equation moved from a row of 300 into a row of 1000 at ReviewPRE14GroupMergedScaleFindingTests.swift:90:9: Expectation failed: answer.objectiveValue.map { abs($0 - objective) <= 1e-6 } ?? false
+✘ Test theDualSimplexWithoutPresolveDoesNotCallAPointWithinTheToleranceInfeasible() failed after 0.005 seconds with 1 issue.
+✘ Test theInteriorPointFindsAPointTheSimplexFinds() failed after 0.005 seconds with 1 issue.
+✘ Test thePrimalSimplexWithItsDefaultPresolveFindsThePoint(model:) with 2 test cases failed after 0.005 seconds with 2 issues.
+✘ Test theDualSimplexWithItsDefaultPresolveFindsThePoint(model:) with 2 test cases failed after 0.005 seconds with 4 issues.
+✘ Suite ReviewPRE14GroupEngineFindingTests failed after 0.005 seconds with 2 issues.
+✔ Test theRemovedRowOfAMovedEndGetsTheDual(model:) with 4 test cases passed after 0.006 seconds.
+✘ Test theInteriorPointWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 738, an equation moved from a row of 300 into a row of 1000 at ReviewPRE14GroupMergedScaleFindingTests.swift:106:9: Expectation failed: "\(answer.status)" == "optimal"
+✘ Test theInteriorPointWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 699, an end moved into a row a million times larger at ReviewPRE14GroupMergedScaleFindingTests.swift:106:9: Expectation failed: "\(answer.status)" == "optimal"
+✘ Test theInteriorPointWithItsDefaultPresolveFindsThePoint(model:) with 2 test cases failed after 0.008 seconds with 2 issues.
+✘ Suite ReviewPRE14GroupMergedScaleFindingTests failed after 0.008 seconds with 8 issues.
+✔ Test inBoundsOnlyTheRuleDoesNothingOnTheFamilies() passed after 0.077 seconds.
+ReviewPRE14GroupMeasurementTests: verdicts 339, only with the rule 279, second solves of the dual simplex 279, interior point differs 15
+✔ Test theVerdictsOfTheRuleOnTheFamilies() passed after 0.604 seconds.
+✔ Suite ReviewPRE14GroupMeasurementTests passed after 0.604 seconds.
+✔ Test ofTheNetlibFixturesOnlyDegen2HasADuplicateRowAndItsAnswerIsThePinnedOne() passed after 1.478 seconds.
+✔ Suite ReviewPRE14GroupConfirmationTests passed after 1.478 seconds.
+✘ Test run with 9 tests in 4 suites failed after 1.478 seconds with 10 issues.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+✘ Test thePresolvesOwnPointIsWithinTheToleranceOfARemovedRow() recorded an issue at ReviewPRE14GroupMergedScaleFindingTests.swift:141:9: Expectation failed: violation.rows <= 1e-7
+↳ (bounds: 0.0, rows: 6.299997039604932e-07)
+↳ violation.rows <= 1e-7 → false
+↳   violation.rows → 6.299997039604932e-07
+↳   1e-7 → 1e-07
+✘ Test thePresolvesOwnPointIsWithinTheToleranceOfARemovedRow() failed after 0.001 seconds with 1 issue.
+✘ Suite ReviewPRE14GroupMergedScaleLooseFindingTests failed after 0.001 seconds with 1 issue.
+↳ /// The other direction, |λ| > 1 (seed 669 of the families): a point within the tolerance
+↳ /// of the merged row is |λ| times that from the removed row, which the rule's comment
+↳ /// states (`removed_lower_pos`). Here the presolve's own answer is such a point.
+↳ ///
+↳ ///     row 0:   3x + 1000y + 0.7z  in [999.99999995, 1001.99999995]
+↳ ///     row 1:  −7 times row 0      = −7000.00000063         (row 0 = 1000.00000009)
+↳ ///     row 2:  −1 times row 0      in [−1002.00000015, −1000.00000015]
+↳ ///     row 3:   2 times row 0      ≥ 1999.999998
+↳ ///     x in [0, 10], y in [−1, 1], z in [0, 10]; cost 0.5x + z
+↳ ///
+↳ /// The point (0, 1 + 9e-11, 0) is within 6e-8 of every row and 9e-11 of y's bound. The
+↳ /// default presolve merges the three rows into `row 0 = 1000.00000009` and answers "solved"
+↳ /// at (0, 1, 0): row 0 is missed by 9e-8, inside the tolerance of the kept row, and row 1,
+↳ /// seven times row 0, by 6.3e-7. (Without rule P7 the dual simplex answers at
+↳ /// (0, 1 + 1.5e-10, 0), row 1 missed by 4.2e-7.)
+✘ Test theDualSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 738, an equation moved from a row of 300 into a row of 1000 at ReviewPRE14GroupMergedScaleFindingTests.swift:89:9: Expectation failed: "\(answer.status)" == "optimal"
+↳ .infeasible
+↳ "\(answer.status)" == "optimal" → false
+↳   "\(answer.status)" → "infeasible"
+✘ Test thePrimalSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 699, an end moved into a row a million times larger at ReviewPRE14GroupMergedScaleFindingTests.swift:97:9: Expectation failed: "\(answer.status)" == "optimal"
+↳ .infeasible
+↳ "\(answer.status)" == "optimal" → false
+↳   "\(answer.status)" → "infeasible"
+✘ Test theDualSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 738, an equation moved from a row of 300 into a row of 1000 at ReviewPRE14GroupMergedScaleFindingTests.swift:90:9: Expectation failed: answer.objectiveValue.map { abs($0 - objective) <= 1e-6 } ?? false
+↳ nil against -0.00099999985
+↳ answer.objectiveValue.map { abs($0 - objective) <= 1e-6 } ?? false → false
+↳   answer.objectiveValue.map { abs($0 - objective) <= 1e-6 } → nil
+✘ Test thePrimalSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 738, an equation moved from a row of 300 into a row of 1000 at ReviewPRE14GroupMergedScaleFindingTests.swift:97:9: Expectation failed: "\(answer.status)" == "optimal"
+↳ .infeasible
+↳ "\(answer.status)" == "optimal" → false
+↳   "\(answer.status)" → "infeasible"
+✘ Test theDualSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 699, an end moved into a row a million times larger at ReviewPRE14GroupMergedScaleFindingTests.swift:89:9: Expectation failed: "\(answer.status)" == "optimal"
+↳ .infeasible
+↳ "\(answer.status)" == "optimal" → false
+↳   "\(answer.status)" → "infeasible"
+✘ Test theDualSimplexWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 699, an end moved into a row a million times larger at ReviewPRE14GroupMergedScaleFindingTests.swift:90:9: Expectation failed: answer.objectiveValue.map { abs($0 - objective) <= 1e-6 } ?? false
+↳ nil against -1.5006499350064668
+↳ answer.objectiveValue.map { abs($0 - objective) <= 1e-6 } ?? false → false
+↳   answer.objectiveValue.map { abs($0 - objective) <= 1e-6 } → nil
+✘ Test thePrimalSimplexWithItsDefaultPresolveFindsThePoint(model:) with 2 test cases failed after 0.003 seconds with 2 issues.
+✘ Test theDualSimplexWithItsDefaultPresolveFindsThePoint(model:) with 2 test cases failed after 0.004 seconds with 4 issues.
+✘ Test theInteriorPointWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 738, an equation moved from a row of 300 into a row of 1000 at ReviewPRE14GroupMergedScaleFindingTests.swift:106:9: Expectation failed: "\(answer.status)" == "optimal"
+↳ .infeasible
+↳ "\(answer.status)" == "optimal" → false
+↳   "\(answer.status)" → "infeasible"
+✘ Test theInteriorPointWithItsDefaultPresolveFindsThePoint(model:) recorded an issue with 1 argument model → seed 699, an end moved into a row a million times larger at ReviewPRE14GroupMergedScaleFindingTests.swift:106:9: Expectation failed: "\(answer.status)" == "optimal"
+↳ .infeasible
+↳ "\(answer.status)" == "optimal" → false
+↳   "\(answer.status)" → "infeasible"
+✘ Test theInteriorPointWithItsDefaultPresolveFindsThePoint(model:) with 2 test cases failed after 0.006 seconds with 2 issues.
+✘ Suite ReviewPRE14GroupMergedScaleFindingTests failed after 0.006 seconds with 8 issues.
+✘ Test run with 4 tests in 2 suites failed after 0.007 seconds with 9 issues.

@@ -1,0 +1,387 @@
+--- ../work15r/CutTests.before.swift	2026-12-12 06:45:30
++++ Tests/ZTronLPBranchAndBoundTests/CutTests.swift	2026-12-12 06:51:17
+@@ -1125,7 +1125,9 @@
+                 let reference = tableau.position[c] == -1 ? dense[r][c] : (c == Int(basicColumn) ? 1 : 0)
+                 let close =
+                     relative
+-                    ? matchesEntry(entries[c], reference, rowScale: max(largest, 1), tolerance: tolerance)
++                    ? matchesEntry(
++                        entries[c], reference, rowScale: tableau.position[c] == -1 ? largest : max(largest, 1),
++                        tolerance: tolerance)
+                     : abs(entries[c] - reference) <= tolerance
+                 #expect(close, "row of column \(basicColumn), column \(c): \(entries[c]) and \(reference)")
+             }
+@@ -1576,6 +1578,31 @@
+             #expect(row.structural.map(\.column) == [0] && row.logical.map(\.row) == [0])
+             #expect(abs(row.logical[0].entry + 100) <= 1e-9)
+             #expect(abs(-row.logical[0].entry * lp.rl[0] - 0.5) <= 1e-12)
++        }
++
++        // The point is the caller's, and a tableau is built at one that is not finite: there
++        // is no error of the row for it to enter. `value` is the coordinate, whatever it is.
++        // x₀ and x₁ basic with the identity, row 0 in [0.25, 1e7] and row 1 in [0, 1e7], both
++        // logicals at lower: the rows are x₀ − s₀ = 0 and x₁ − s₁ = 0.
++        let plain = denseMIP(c: [1, 1], rows: [[1, 0], [0, 1]], rl: [0.25, 0], ru: [1e7, 1e7], integer: [])
++        let both = Basis(status: [.basic, .basic, .atLower, .atLower], basic: [0, 1])
++        for x: [Double] in [[0.5, .nan], [.nan, 1], [0.5, .infinity]] {
++            let tableau = try Tableau(lp: plain, basis: both, x: x)
++            for j in 0..<2 {
++                let row = tableau.row(ofBasicColumn: j)
++                #expect(row.value == x[j] || (row.value.isNaN && x[j].isNaN), "\(x), the row of x\(j): \(row.value)")
++                #expect(row.structural.map(\.column) == [Int32(j)] && row.logical.map(\.row) == [Int32(j)], "\(x)")
++                #expect(row.structural[0].entry == 1 && row.logical[0].entry == -1, "\(x)")
++            }
++            // The shift reads the point for the side a basic column is measured from and for
++            // its distance, and for nothing else: the row of x₀ has β = 0.25 at each of them,
++            // with x₀ measured from its one bound, 0; a coordinate that is not a number gives
++            // the distance 0. The row of x₁ has β = 0 and is refused for its fraction.
++            let shifted = try GomoryCuts.shifted(tableau.row(ofBasicColumn: 0), lp: plain, basis: both, x: x).get()
++            #expect(shifted.fraction == 0.25 && shifted.valueError == 0 && shifted.terms.map(\.column) == [0, 2], "\(x)")
++            #expect(shifted.terms[0].bound == 0 && !shifted.terms[0].atUpper, "\(x)")
++            #expect(shifted.terms[0].distance == (x[0].isNaN ? 0 : x[0]), "\(x): \(shifted.terms[0].distance)")
++            #expect(refusal(GomoryCuts.shifted(tableau.row(ofBasicColumn: 1), lp: plain, basis: both, x: x)) == .fraction, "\(x)")
+         }
+     }
+ 
+@@ -1891,6 +1918,22 @@
+         let absent = try shift(row).get()
+         #expect(absent.terms.map(\.column) == [1, 3, 6, 7] && absent.fraction == 0.625)
+         #expect(absent.valueError == 6.5 * ulp)
++        // An entry whose three numbers are all 0 is not absent (no row of the tableau has
++        // one: `row(ofBasicColumn:)` leaves it out): it is eliminated like any other. The
++        // quotient is 0 and its remainder proves nothing, so the smallest double is charged,
++        // and every column of row 0 carries it, rounded upward at each step: x₀ becomes a term
++        // with the coefficient 0 and an error of 3·2⁻¹⁰⁷⁴, x₃ takes as much, the logical
++        // 2·2⁻¹⁰⁷⁴, and x₁ one step on its 4·ulp. β is that of the row without the column.
++        let tiny = Double.leastNonzeroMagnitude
++        var zero = shiftRow
++        zero.structural[1] = (column: 2, entry: 0, low: 0, error: 0)
++        let charged = try shift(zero).get()
++        #expect(parts(charged.terms) == [
++            [0, 0, 0, 1, 3 * tiny], [1, 0.5, 0, 1, (4 * ulp).nextUp], [3, -1.5, 1, 1, 3 * tiny], [6, -0.75, 0, 0, 2 * tiny],
++            [7, -0.125, 1, 0, 0],
++        ])
++        #expect(charged.fraction == 0.625)
++        #expect(charged.valueError > absent.valueError && charged.valueError <= absent.valueError * (1 + 8 * ulp))
+ 
+         // A logical without a bound cannot be eliminated: the row is refused, with its
+         // column, 6 + 2. Row 2 has no side, and with x₂ free its activity has no bound.
+@@ -1933,21 +1976,59 @@
+         }
+     }
+ 
++    /// The fraction of a shifted row's right-hand side and its error, by a measured sum of the
++    /// test's own: β = −Σ x·bound over `products`, each an entry or a low part with the bound
++    /// of its column, in the order of the row; the fraction of the pair, and
++    /// `valueError` as what the sum lost, `entryError` and what the three operations that
++    /// take the fraction round away, summed upward.
++    private func measuredRightHandSide(
++        _ products: [(Double, Double)], entryError: Double = 0
++    ) -> (fraction: Double, valueError: Double) {
++        var (high, low, lost) = (0.0, 0.0, 0.0)
++        for (x, bound) in products { Tableau.addProduct(x, -bound, high: &high, low: &low, error: &lost) }
++        let beta = Tableau.renormalized(high: high, low: low, error: lost)
++        let floor = beta.value.rounded(.down)
++        let aboveFloor = beta.value - floor
++        let withLow = aboveFloor + beta.low
++        let whole = withLow.rounded(.down)
++        let fraction = withLow - whole
++        var valueError = Tableau.sumUpward(beta.error, entryError)
++        for remainder in [
++            Tableau.sumRemainder(beta.value, -floor, sum: aboveFloor), Tableau.sumRemainder(aboveFloor, beta.low, sum: withLow),
++            Tableau.sumRemainder(withLow, -whole, sum: fraction),
++        ] {
++            valueError = Tableau.sumUpward(valueError, abs(remainder))
++        }
++        return (fraction, valueError)
++    }
++
+     /// Every row of `solved`, shifted, against references that do not use the shift.
+     /// - A row is refused for its fraction, or for a column without a bound that nothing
+-    ///   eliminates, named in the refusal: never for anything else on a solved LP.
++    ///   eliminates, named in the refusal: never for anything else on a solved LP. Where
++    ///   every column of a row refused for its fraction has a bound, the dense reference
++    ///   says the same: its fraction is outside [0.01, 0.99], to 1e-8 of the products' size.
+     /// - Every term is measured from a finite bound of its column, with a finite coefficient
+     ///   that is 0 only with an error.
+-    /// - The right-hand side comes from the bounds. Where every column of the row has a
+-    ///   bound (nothing is eliminated and no column takes no part), β is the dense
++    /// - Where every column of the row has a bound (nothing is eliminated and no column takes
++    ///   no part) the terms are the row's entries, one to one, less the fixed columns: the
++    ///   same columns, each `error` the entry's low part and error summed upward, each
++    ///   coefficient the entry, or its negative at upper.
++    /// - There, the identity off the bounds: between two points with every column of the row
++    ///   0.25 to 1 off the bound it is measured from, toward the inside (a fixed column at
++    ///   its value in both), `Σ a′·(t(p₁) − t(p₂))` is `Σ α·(p₁ − p₂)` over the row's entries,
++    ///   to 1e-9 of the products' size. No β is in it.
++    /// - There, the right-hand side comes from the bounds: β is the dense
+     ///   `B⁻¹·(−N·bounds)` less the bound of the row's own column, each column at the bound
+     ///   its term names and a fixed one at its value: the fraction is that of the reference,
+     ///   to 1e-8 of the products' size.
+     /// - At the point of the LP, `Σ a′_j·t_j` is an integer plus the fraction, to the engine's
+     ///   tolerance: the identity holds at every point, and this is one.
+-    /// Returns how many rows were shifted and how many of those were compared with the
+-    /// dense reference.
+-    private func expectShiftMatchesDense(_ solved: SolvedLP) throws -> (shifted: Int, compared: Int) {
++    /// Returns how many rows were shifted, how many of those were compared with the dense
++    /// reference, how many were refused for their fraction and how many of those the
++    /// reference was asked about, and how many were refused for a column without a bound.
++    private func expectShiftMatchesDense(
++        _ solved: SolvedLP
++    ) throws -> (shifted: Int, compared: Int, noFraction: Int, noFractionCompared: Int, unbounded: Int) {
+         let (lp, basis, n) = (solved.lp, solved.basis, solved.lp.n)
+         let tableau = try Tableau(lp: lp, basis: basis, x: solved.x)
+         let dense = denseTableau(lp: lp, basis: basis)
+@@ -1955,17 +2036,63 @@
+         let point = extendedPoint(solved)
+         /// How far `value` is from the nearest integer.
+         func fromAnInteger(_ value: Double) -> Double { abs(value - value.rounded()) }
+-        var seen = (shifted: 0, compared: 0)
++        /// Whether column `c` is fixed for the shift: the status, and one finite bound.
++        func isFixed(_ c: Int) -> Bool {
++            basis.status[c] == .fixed && bounds.lower[c] == bounds.upper[c] && bounds.lower[c].isFinite
++        }
++        /// The bound §6.5 step 2 measures column `c` from, for a column that has one: the one
++        /// its status names, or the other where that is not finite; for a basic or a free
++        /// column the finite one nearer to its value at the point, the lower on a tie.
++        func measuredFrom(_ c: Int) -> (bound: Double, atUpper: Bool) {
++            let (lower, upper) = (bounds.lower[c], bounds.upper[c])
++            if isFixed(c) { return (lower, false) }
++            let atUpper: Bool
++            switch basis.status[c] {
++            case .atLower: atUpper = !lower.isFinite
++            case .atUpper: atUpper = upper.isFinite
++            default: atUpper = !lower.isFinite || (upper.isFinite && abs(upper - point[c]) < abs(point[c] - lower))
++            }
++            return (atUpper ? upper : lower, atUpper)
++        }
++        /// The dense reference of β for row `r` of the basic column `j`: every nonbasic column
++        /// that has a bound at `boundOf` of it, and the row's own column at its own.
++        func reference(_ r: Int, _ j: Int, boundOf: (Int) -> Double) -> (value: Double, magnitude: Double) {
++            var (value, magnitude) = (-boundOf(j), abs(boundOf(j)) + 1)
++            for k in 0..<(n + lp.m) where basis.status[k] != .basic && dense[r][k] != 0 {
++                let bound = boundOf(k)
++                // A column of the reference that the row leaves out: an entry that is noise in
++                // the reference and an exact zero in the row.
++                guard bound.isFinite else { continue }
++                value -= dense[r][k] * bound
++                magnitude += abs(dense[r][k] * bound)
++            }
++            return (value, magnitude)
++        }
++        var seen = (shifted: 0, compared: 0, noFraction: 0, noFractionCompared: 0, unbounded: 0)
+         for (r, j) in tableau.basic.enumerated() {
+             let row = tableau.row(ofBasicColumn: Int(j))
+-            let columns = row.structural.map { Int($0.column) } + row.logical.map { n + Int($0.row) }
+-            let everyColumnHasABound = columns.allSatisfy { bounds.lower[$0].isFinite || bounds.upper[$0].isFinite }
++            let entries: [(column: Int, entry: Double, low: Double, error: Double)] =
++                row.structural.map { (Int($0.column), $0.entry, $0.low, $0.error) }
++                + row.logical.map { (n + Int($0.row), $0.entry, $0.low, $0.error) }
++            let everyColumnHasABound = entries.allSatisfy { bounds.lower[$0.column].isFinite || bounds.upper[$0.column].isFinite }
+             let result = GomoryCuts.shifted(row, lp: lp, basis: basis, x: solved.x, bounds: bounds)
+             guard case .success(let shifted) = result else {
+                 if case .failure(.unbounded(let column)) = result {
++                    seen.unbounded += 1
+                     #expect(!bounds.lower[Int(column)].isFinite && !bounds.upper[Int(column)].isFinite, "row \(r)")
++                    #expect(!everyColumnHasABound, "row \(r)")
+                 } else {
+                     #expect(refusal(result) == .fraction, "row \(r)")
++                    seen.noFraction += 1
++                    guard everyColumnHasABound else { continue }
++                    seen.noFractionCompared += 1
++                    // The reference has no fraction in the range either.
++                    let (value, magnitude) = reference(r, Int(j)) { measuredFrom($0).bound }
++                    let fraction = value - value.rounded(.down)
++                    #expect(
++                        fraction <= GomoryCuts.minFraction + 1e-8 * magnitude
++                            || fraction >= GomoryCuts.maxFraction - 1e-8 * magnitude,
++                        "row \(r): the reference \(value) has the fraction \(fraction)")
+                 }
+                 continue
+             }
+@@ -1984,22 +2111,44 @@
+             #expect(fromAnInteger(atThePoint - shifted.fraction) <= 1e-6 * size, "row \(r): \(atThePoint), f₀ = \(shifted.fraction)")
+             guard everyColumnHasABound else { continue }
+             seen.compared += 1
++            // The entries reach the shift, one to one: the row's columns less the fixed ones.
++            let kept = entries.filter { !isFixed($0.column) }
++            #expect(shifted.terms.map { Int($0.column) } == kept.map(\.column), "row \(r)")
++            for (term, e) in zip(shifted.terms, kept) where Int(term.column) == e.column {
++                #expect(term.error == Tableau.sumUpward(abs(e.low), e.error), "row \(r), column \(e.column)")
++                #expect(term.coefficient == (term.atUpper ? -e.entry : e.entry), "row \(r), column \(e.column)")
++                #expect(term.bound == measuredFrom(e.column).bound && term.atUpper == measuredFrom(e.column).atUpper, "row \(r), column \(e.column)")
++            }
++            // The identity off the bounds, between two points inside them.
++            var first = [Int: Double]()
++            var second = [Int: Double]()
++            var (ofTheRow, ofTheShift, moved) = (0.0, 0.0, 1.0)
++            for e in entries {
++                let (bound, atUpper) = measuredFrom(e.column)
++                let steps = isFixed(e.column) ? (0, 0) : (0.25 * Double(1 + e.column % 4), 0.25 * Double(1 + (e.column + 2) % 4))
++                first[e.column] = atUpper ? bound - steps.0 : bound + steps.0
++                second[e.column] = atUpper ? bound - steps.1 : bound + steps.1
++                let product = (e.entry + e.low) * (first[e.column]! - second[e.column]!)
++                ofTheRow += product
++                moved += abs(product)
++            }
++            for term in shifted.terms {
++                guard let p1 = first[Int(term.column)], let p2 = second[Int(term.column)] else {
++                    Issue.record("row \(r): a term on column \(term.column), which the row does not have")
++                    continue
++                }
++                let (t1, t2) = term.atUpper ? (term.bound - p1, term.bound - p2) : (p1 - term.bound, p2 - term.bound)
++                ofTheShift += term.coefficient * (t1 - t2)
++            }
++            #expect(abs(ofTheShift - ofTheRow) <= 1e-9 * moved, "row \(r): \(ofTheShift) and \(ofTheRow)")
+             // The reference: every nonbasic column of the reference row at the bound its term
+             // names, a fixed one at its value, and the row's own column at its bound.
+             var boundOf = [Int: Double]()
+             for term in shifted.terms { boundOf[Int(term.column)] = term.bound }
+-            var (reference, magnitude) = (-(boundOf[Int(j)] ?? 0), abs(boundOf[Int(j)] ?? 0) + 1)
+-            for k in 0..<(n + lp.m) where basis.status[k] != .basic && dense[r][k] != 0 {
+-                let bound = boundOf[k] ?? bounds.lower[k]
+-                // A column of the reference that the row leaves out: an entry that is noise in
+-                // the reference and an exact zero in the row.
+-                guard bound.isFinite else { continue }
+-                reference -= dense[r][k] * bound
+-                magnitude += abs(dense[r][k] * bound)
+-            }
++            let (value, magnitude) = reference(r, Int(j)) { $0 == Int(j) ? boundOf[$0] ?? 0 : boundOf[$0] ?? bounds.lower[$0] }
+             #expect(
+-                fromAnInteger(reference - shifted.fraction) <= 1e-8 * magnitude,
+-                "row \(r): the reference \(reference), f₀ = \(shifted.fraction)")
++                fromAnInteger(value - shifted.fraction) <= 1e-8 * magnitude,
++                "row \(r): the reference \(value), f₀ = \(shifted.fraction)")
+             #expect(shifted.valueError >= 0 && shifted.valueError <= 1e-12 * magnitude, "row \(r): \(shifted.valueError)")
+         }
+         return seen
+@@ -2052,32 +2201,54 @@
+         let tableau = try Tableau(lp: two, basis: twoBasis, x: point)
+         // Column, a′, at upper, integer: x₂ is an integer column at an integral bound; the
+         // logicals are not integer (x₃ is continuous).
++        // The last number of each is the term's error: the low part of its entry, 2⁻⁵⁵ where
++        // the sum of the entry is not a double (the row's own 1, and x₂'s 0.6 in the row of x₀).
+         let expected: [(fraction: Double, own: [Double], nonbasic: [[Double]])] = [
+-            (0.3, [0, -1, 1, 1], [[2, -0.6, 1, 1], [4, 0.2, 0, 0], [5, 0.4, 1, 0]]),
+-            (0.6, [1, 1, 0, 1], [[2, -0.2, 1, 1], [4, -0.6, 0, 0], [5, -0.2, 1, 0]]),
++            (0.3, [0, -1, 1, 1, 0x1p-55], [[2, -0.6, 1, 1, 0x1p-55], [4, 0.2, 0, 0, 0], [5, 0.4, 1, 0, 0]]),
++            (0.6, [1, 1, 0, 1, 0x1p-55], [[2, -0.2, 1, 1, 0], [4, -0.6, 0, 0, 0], [5, -0.2, 1, 0, 0]]),
+         ]
++        // The bound each column is measured from: x₀ and x₁ from the nearer one, x₃ at its value.
++        let measuredFrom: [Double] = [10, -10, 3, 1.5, 4, 9]
+         for j in 0..<2 {
+-            let shifted = try GomoryCuts.shifted(tableau.row(ofBasicColumn: j), lp: two, basis: twoBasis, x: point).get()
+-            #expect(abs(shifted.fraction - expected[j].fraction) <= 1e-12 && shifted.valueError <= 1e-14)
++            let row = tableau.row(ofBasicColumn: j)
++            let shifted = try GomoryCuts.shifted(row, lp: two, basis: twoBasis, x: point).get()
++            // β and its error to the last digit, by a measured sum of the test's own over the
++            // entries and their low parts (no entry has an error): what taking the fraction
++            // rounds away is 2⁻⁵⁶ in both rows.
++            var products: [(Double, Double)] = []
++            for e in row.structural { products += [(e.entry, measuredFrom[Int(e.column)]), (e.low, measuredFrom[Int(e.column)])] }
++            for e in row.logical { products += [(e.entry, measuredFrom[2 + 2 + Int(e.row)]), (e.low, measuredFrom[2 + 2 + Int(e.row)])] }
++            let byHand = measuredRightHandSide(products)
++            #expect(abs(shifted.fraction - expected[j].fraction) <= 1e-12 && shifted.fraction == byHand.fraction)
++            #expect(shifted.valueError == byHand.valueError && shifted.valueError == 0x1p-56, "\(shifted.valueError)")
+             let own = try #require(shifted.terms.first { Int($0.column) == j })
++            #expect(own.error == expected[j].own[4], "the row of x\(j): \(own.error)")
+             #expect(own.isBasic && own.bound == (j == 0 ? 10 : -10) && abs(own.coefficient - expected[j].own[1]) <= 1e-12)
+             #expect((own.atUpper ? 1 : 0) == expected[j].own[2] && own.isInteger)
+             let nonbasic = shifted.terms.filter { !$0.isBasic }
+             try #require(nonbasic.count == 3)
+             for (found, hand) in zip(parts(nonbasic), expected[j].nonbasic) {
+                 #expect(found[0] == hand[0] && found[2] == hand[2] && found[3] == hand[3], "the row of x\(j): \(found)")
+-                #expect(abs(found[1] - hand[1]) <= 1e-12 && found[4] <= 1e-15, "the row of x\(j): \(found)")
++                #expect(abs(found[1] - hand[1]) <= 1e-12 && found[4] == hand[4], "the row of x\(j): \(found)")
+             }
+         }
+         var seen = try expectShiftMatchesDense(SolvedLP(lp: two, basis: twoBasis, x: point))
+-        #expect(seen.shifted == 2 && seen.compared == 2)
++        #expect(seen.shifted == 2 && seen.compared == 2 && seen.noFraction == 0 && seen.unbounded == 0)
+         for solved in try await solvedLPs(30, seed: 0x7AB4) + solvedRelaxations(10, seed: 0x7AB5) {
+             let more = try expectShiftMatchesDense(solved)
+             seen.shifted += more.shifted
+             seen.compared += more.compared
++            seen.noFraction += more.noFraction
++            seen.noFractionCompared += more.noFractionCompared
++            seen.unbounded += more.unbounded
+         }
+-        // Not vacuous: rows that were shifted, and rows compared with the reference.
+-        #expect(seen.shifted > 10 && seen.compared > 10, "\(seen)")
++        // Not vacuous: rows that were shifted, rows compared with the reference, and rows
++        // refused for their fraction that the reference was asked about.
++        // Measured: 141 rows shifted, 131 of them compared; 44 refused for their fraction,
++        // every one with a bound on each column and so put to the reference; none refused
++        // for a column without a bound.
++        #expect(seen.shifted >= 135 && seen.compared >= 125, "\(seen)")
++        #expect(seen.noFraction >= 40 && seen.noFractionCompared >= 40 && seen.unbounded == 0, "\(seen)")
+     }
+ 
+     @Test func anEntryWithinItsRoundingBoundIsKeptWithItsBound() throws {
+@@ -2128,6 +2299,9 @@
+             let entry = row.structural[1].entry
+             let fromLower = try shift(unbounded, row).get()
+             #expect(fromLower.terms[1] == term(2, entry, error: 0x1p-51, from: -2, range: inf), "\(entry)")
++            // The error of an entry counts by the magnitude of its bound, −2 here: the sum of
++            // β loses nothing, and the entries charge 2⁻⁵⁰·1 + 2⁻⁵¹·2 + 0·3 + 2⁻⁵²·2.5 = 10.5·ulp.
++            #expect(fromLower.valueError == 10.5 * ulp, "\(entry): \(fromLower.valueError / ulp)")
+             let eliminated = try shift(free, row).get()
+             #expect(eliminated.terms.map(\.column) == [0, 1, 3, 6, 7], "\(entry)")
+             #expect(eliminated.terms[0].coefficient == -entry && eliminated.terms[0].error >= 0x1p-51, "\(entry)")
+@@ -2195,7 +2369,13 @@
+         // 1e6 times the noise is 1e-10 and more of the right-hand side: it is there.
+         #expect(abs(onX3.entry) * 1e6 > 1e-11)
+         #expect(abs(ofX1.fraction - (1 - 0.3 * 0.41 / 0.446 - onX3.entry * 1e6)) <= 1e-13)
+-        #expect(ofX1.valueError >= Tableau.productUpward(onX3.error, 1e6))
++        // To the last digit, by a measured sum of the test's own: the two products that are
++        // not 0, x₃'s at 1e6 and the logical's at 0.3, and the error of x₃'s entry at 1e6.
++        let byHand = measuredRightHandSide(
++            [(onX3.entry, 1e6), (onX3.low, 1e6), (onS0.entry, 0.3), (onS0.low, 0.3)],
++            entryError: Tableau.productUpward(onX3.error, 1e6))
++        #expect(ofX1.fraction == byHand.fraction && ofX1.valueError == byHand.valueError, "\(ofX1.valueError), \(byHand)")
++        #expect(onX3.error > 0 && ofX1.valueError >= Tableau.productUpward(onX3.error, 1e6))
+     }
+ 
+     @Test func theErrorOfTheRightHandSideCoversAnUnderflowAndIsSummedUpward() throws {
+@@ -2483,17 +2663,19 @@
+         }
+         // The same on numbers that are not dyadic, over the range of f₀: the smaller quotient,
+         // each from its own numerator (the complement from the integer above, not from f).
+-        // Not below it by more than the rounding of the reference, which is to nearest; above
+-        // it by at most 8 roundings of its size (every operation is upward: that γ is never
++        // Within 4 roundings of its size on these 1,302 inputs. That is what they give, not a
++        // bound of the function: every operation is upward and allows more in general
++        // (a = 0.4868336249948721 at f₀ = 0.3938463740786398 is 2.17 units in the last place
++        // above the exact γ where the reference to nearest is 1.83 below). That γ is never
+         // below the exact one is measured without a quotient in
+-        // `everyOperationOfGammaIsRoundedTowardTheWeakerCut`). Never 0, never above 1.
++        // `everyOperationOfGammaIsRoundedTowardTheWeakerCut`. Never 0, never above 1.
+         let u = Double.ulpOfOne / 2
+         for f0 in stride(from: 0.01, through: 0.99, by: 0.07) {
+             for a in stride(from: -2.95, through: 2.95, by: 0.0625 + 0.001) {
+                 let gamma = try #require(GomoryCuts.gammaUpward(integer: a, f0: f0))
+                 let (f, complement) = (a - a.rounded(.down), a.rounded(.up) - a)
+                 let smaller = min(f / f0, complement / (1 - f0))
+-                #expect(gamma >= smaller * (1 - 4 * u) && gamma <= smaller * (1 + 8 * u), "\(a), f₀ = \(f0)")
++                #expect(gamma >= smaller * (1 - 4 * u) && gamma <= smaller * (1 + 4 * u), "\(a), f₀ = \(f0)")
+                 #expect(gamma > 0 && gamma <= 1, "\(a), f₀ = \(f0)")
+             }
+         }
+@@ -2551,14 +2733,14 @@
+         #expect(GomoryCuts.gammaUpward(continuous: 1e-300, f0: 0.5) == (2e-300).nextUp)
+ 
+         // Over the range of f₀, on numbers that are not dyadic: γ times the divisor of its
+-        // side gives the coefficient back, within 8 roundings of its size; and γ is at least
+-        // the magnitude.
++        // side gives the coefficient back, within 4 roundings of its size on these inputs
++        // (upward operations allow more in general); and γ is at least the magnitude.
+         let u = Double.ulpOfOne / 2
+         for f0 in stride(from: 0.01, through: 0.99, by: 0.07) {
+             for a in stride(from: -2.95, through: 2.95, by: 0.0625 + 0.001) {
+                 let gamma = try #require(GomoryCuts.gammaUpward(continuous: a, f0: f0))
+                 let back = a >= 0 ? gamma * f0 : -(gamma * (1 - f0))
+-                #expect(abs(back - a) <= 8 * u * abs(a), "\(a), f₀ = \(f0)")
++                #expect(abs(back - a) <= 4 * u * abs(a), "\(a), f₀ = \(f0)")
+                 #expect(gamma >= abs(a), "\(a), f₀ = \(f0)")
+             }
+         }

@@ -1,0 +1,10 @@
+--- /Users/admin/Documents/ZTronLPOptimizer/Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 10:05:59
++++ Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 10:38:00
+@@ -1631,6 +1631,6 @@
+         let difference = base - off
+         let lower = Tableau.sumRemainder(base, -off, sum: difference) < 0 ? difference.nextDown : difference
+         guard lower.isFinite else { return .failure(.notFinite) }       // a cost or a sum that is not
+-        return .success(Cut(columns: columns, coefficients: coefficients, atLeast: lower, family: .gomory))
++        return .success(Cut(columns: columns, coefficients: coefficients, atLeast: lower + 1e-6, family: .gomory))
+     }
+ }

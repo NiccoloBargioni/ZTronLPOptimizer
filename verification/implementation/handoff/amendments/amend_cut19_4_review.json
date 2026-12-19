@@ -1,0 +1,10 @@
+{
+ "step": "CUT-19.4",
+ "cells": [
+  {
+   "old": "(`cut19.4-*`). The step took 25 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 98,168 tokens, 3.6 minutes; `handoff/review-cut19.4/report.md`): 7 findings, none critical or high; 6 settled, 1 open. Settled without a code line changed: 6 tests more in `MIRCutTests+ReviewGaps.swift` (the eight pairs of side and signs, of which three were untested and two of those untested ones would have given a wrong bound; a side below 0; entries that are not finite and a quotient that overflows; a stored zero; a scaled copy, by an exit test; the distance at a point admitted with a tolerance), 11 mutants in `cut19.4-mutants.txt` (9 killed by the new tests alone, 1 also by an older test, 1 an equivalent change: the reviewer's reading that a bound of 5e-324 is stored for an infinite entry was not reproduced, the quotient is 0 and the next guard refuses it); the doc corrected in three places (which sides and signs are not read and why; **exact points only**: at a point admitted with a tolerance τ on the row, x is above u·y by up to τ over the size of a_x, which the cut of CUT-20 has to carry). Open, with a failing test in `MIRCutReviewFindingTests`: (7) one bound per column, the lowest row, is this row's text, and §6.10 step 1 wants the bound that is tight at the point; with two such rows the tight one can be the one not kept. The owner's choice. `MIRCutTests`: 36 of 36 (`cut19.4-after-review.log`)."
+  }
+ ],
+ "note": "Review of CUT-19.4 recorded (Opus 5.5 high, 98,168 tokens, 3.6 min): 7 findings, none critical or high. 6 settled without a code line changed (6 gap tests, 11 mutants of which 1 equivalent; doc corrected in 3 places, among them 'exact points only': at a point admitted with a tolerance the distance u·y − x is below 0 by the tolerance over |a_x|, for CUT-20 to carry). 1 open with a failing test: one bound per column (the row's text) against 'tight at x*' of §6.10 step 1; the owner's choice."
+}

@@ -1,0 +1,84 @@
+test_memsize_reads_the_machine (__main__.DriverTests) ... ERROR
+test_panel_caps_its_parallel_by_memory (__main__.DriverTests) ... ERROR
+test_panel_records_a_memory_kill (__main__.DriverTests) ... ERROR
+test_panel_records_no_kill_for_a_runner_that_ends (__main__.DriverTests) ... ERROR
+test_sweep_caps_parallel_8_to_3_on_a_24_GB_machine (__main__.DriverTests) ... FAIL
+test_sweep_dry_run_lists_the_jobs_smallest_first_and_the_large_ones_last_and_alone (__main__.DriverTests) ... ok
+test_sweep_records_a_memory_kill_for_what_was_not_reported (__main__.DriverTests) ... ok
+test_sweep_records_no_kill_for_a_runner_that_ends (__main__.DriverTests) ... ok
+test_sweep_refuses_a_budget_of_which_not_one_runner_fits (__main__.DriverTests) ... FAIL
+test_the_cap (__main__.DriverTests) ... ERROR
+test_the_limit_is_the_budget_and_2_GB (__main__.DriverTests) ... ok
+test_a_process_below_the_limit_runs_to_its_end (__main__.WatchdogTests) ... ok
+test_a_process_growing_past_the_limit_is_killed_within_10_s (__main__.WatchdogTests) ... ok
+test_a_process_that_is_gone_reads_none (__main__.WatchdogTests) ... ok
+test_a_reading_is_in_bytes (__main__.WatchdogTests) ... ok
+test_stop_called_from_on_kill_is_harmless (__main__.WatchdogTests) ... ok
+test_stop_ends_the_thread_and_leaves_the_process_alone (__main__.WatchdogTests) ... ok
+test_the_thread_ends_by_itself_with_the_process (__main__.WatchdogTests) ... ok
+
+======================================================================
+ERROR: test_memsize_reads_the_machine (__main__.DriverTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 315, in test_memsize_reads_the_machine
+    memory = watchdog.memsize()
+AttributeError: module 'watchdog' has no attribute 'memsize'
+
+======================================================================
+ERROR: test_panel_caps_its_parallel_by_memory (__main__.DriverTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 364, in test_panel_caps_its_parallel_by_memory
+    panel.watchdog.memsize = lambda: 8 * GB
+AttributeError: module 'run_panel_cap' has no attribute 'watchdog'
+
+======================================================================
+ERROR: test_panel_records_a_memory_kill (__main__.DriverTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 333, in test_panel_records_a_memory_kill
+    panel, args = self.panel_with("grow-silent")
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 325, in panel_with
+    panel.watchdog.HEADROOM_BYTES = 0
+AttributeError: module 'run_panel_grow-silent' has no attribute 'watchdog'
+
+======================================================================
+ERROR: test_panel_records_no_kill_for_a_runner_that_ends (__main__.DriverTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 353, in test_panel_records_no_kill_for_a_runner_that_ends
+    panel, args = self.panel_with("end")
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 325, in panel_with
+    panel.watchdog.HEADROOM_BYTES = 0
+AttributeError: module 'run_panel_end' has no attribute 'watchdog'
+
+======================================================================
+ERROR: test_the_cap (__main__.DriverTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 308, in test_the_cap
+    self.assertEqual(watchdog.cap_parallel(8, 4096, 24 * GB), (3, 3))
+AttributeError: module 'watchdog' has no attribute 'cap_parallel'
+
+======================================================================
+FAIL: test_sweep_caps_parallel_8_to_3_on_a_24_GB_machine (__main__.DriverTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 298, in test_sweep_caps_parallel_8_to_3_on_a_24_GB_machine
+    self.assertIn("3 runner(s) at a time (asked 8; at most 3 fit", out)
+AssertionError: '3 runner(s) at a time (asked 8; at most 3 fit' not found in '3 instances, 3 with work left (0 large, run alone)\n8 at a time, 2 threads, limit 60 s, budget 4096 MB; process timeout 1620 s each (read 900 s + 8 x (limit + 30 s)); alone: above 400 MB uncompressed, estimated as 4 x the .gz\n    1  a                                              0.0 MB gz  timeout 1620 s\n    2  c                                              0.0 MB gz  timeout 1620 s\n    3  b                                              0.0 MB gz  timeout 1620 s\n'
+
+======================================================================
+FAIL: test_sweep_refuses_a_budget_of_which_not_one_runner_fits (__main__.DriverTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 303, in test_sweep_refuses_a_budget_of_which_not_one_runner_fits
+    self.assertEqual(code, 2)
+AssertionError: 0 != 2
+
+----------------------------------------------------------------------
+Ran 18 tests in 11.920s
+
+FAILED (failures=2, errors=5)
+exit 1

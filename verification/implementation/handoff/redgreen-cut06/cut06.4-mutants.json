@@ -1,0 +1,117 @@
+[
+ {
+  "name": "V1 a coefficient moved up to nearest",
+  "old": "moved = Tableau.sumUpward(c, error)",
+  "new": "moved = c + error"
+ },
+ {
+  "name": "V2 the cost of a move up charged as 2·E",
+  "old": "let step = Tableau.sumUpward(Tableau.sumUpward(moved, -c), error)",
+  "new": "let step = 2 * error"
+ },
+ {
+  "name": "V3 a lower bound above 0 pays the cut",
+  "old": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, max(0, -lower)))",
+  "new": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, -lower))"
+ },
+ {
+  "name": "V4 a coefficient moved down to nearest",
+  "old": "moved = -Tableau.sumUpward(-c, error)",
+  "new": "moved = c - error"
+ },
+ {
+  "name": "V5 an upper bound below 0 pays the cut",
+  "old": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, max(0, upper)))",
+  "new": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, upper))"
+ },
+ {
+  "name": "V6 the cost of a move down charged as 2·E",
+  "old": "let step = Tableau.sumUpward(Tableau.sumUpward(c, -moved), error)",
+  "new": "let step = 2 * error"
+ },
+ {
+  "name": "V7 a free column with an error kept as computed",
+  "old": "return .failure(.unbounded(column: column))",
+  "new": "moved = c"
+ },
+ {
+  "name": "V8 the row's relaxation not taken off",
+  "old": "off = Tableau.sumUpward(off, relaxation)",
+  "new": "off = Tableau.sumUpward(off, 0)"
+ },
+ {
+  "name": "V9 the constant's error not taken off",
+  "old": "var off = substitution.constantError\n",
+  "new": "var off = 0 * substitution.constantError\n"
+ },
+ {
+  "name": "V10 1 + C to nearest",
+  "old": "let base = Tableau.sumRemainder(1, substitution.constant, sum: sum) < 0 ? sum.nextDown : sum",
+  "new": "let base = sum"
+ },
+ {
+  "name": "V11 the right-hand side to nearest",
+  "old": "let lower = Tableau.sumRemainder(base, -off, sum: difference) < 0 ? difference.nextDown : difference",
+  "new": "let lower = difference"
+ },
+ {
+  "name": "V12 an error that is not a number let through",
+  "old": "guard c.isFinite, error >= 0, error.isFinite else { return .failure(.notFinite) }",
+  "new": "guard c.isFinite, !(error < 0), error != .infinity else { return .failure(.notFinite) }"
+ },
+ {
+  "name": "V13 a negative error let through",
+  "old": "guard c.isFinite, error >= 0, error.isFinite else { return .failure(.notFinite) }",
+  "new": "guard c.isFinite, error.isFinite else { return .failure(.notFinite) }"
+ },
+ {
+  "name": "V14 cleaned against the problem's own bounds",
+  "old": "against: lp, minEfficacy: minEfficacy, at: x, lower: Array(bounds.lower[..<lp.n]),\n                upper: Array(bounds.upper[..<lp.n]))",
+  "new": "against: lp, minEfficacy: minEfficacy, at: x, lower: nil,\n                upper: nil)"
+ },
+ {
+  "name": "V15 a cut the cleaning rejects handed out",
+  "old": "return cleaned.map { .success($0) } ?? .failure(.cleaned)",
+  "new": "return .success(cleaned ?? cut)"
+ },
+ {
+  "name": "V16 the efficacy threshold not passed on",
+  "old": "against: lp, minEfficacy: minEfficacy, at: x,",
+  "new": "against: lp, minEfficacy: 0, at: x,"
+ },
+ {
+  "name": "V17 the cost of a move up to nearest",
+  "old": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, max(0, -lower)))",
+  "new": "                    off = Tableau.sumUpward(off, step * max(0, -lower))"
+ },
+ {
+  "name": "V18 the costs summed to nearest",
+  "old": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, max(0, -lower)))",
+  "new": "                    off = (off + Tableau.productUpward(step, max(0, -lower)))"
+ },
+ {
+  "name": "V19 a relaxation that is not finite let through",
+  "old": "guard off >= 0, off.isFinite, relaxation >= 0, relaxation.isFinite, substitution.constant.isFinite else {",
+  "new": "guard off >= 0, off.isFinite, substitution.constant.isFinite else {"
+ },
+ {
+  "name": "V20 a right-hand side that is not finite handed on",
+  "old": "guard lower.isFinite else { return .failure(.notFinite) }",
+  "new": "guard lower.isFinite || true else { return .failure(.notFinite) }"
+ },
+ {
+  "name": "V21 the upper bound taken first",
+  "old": "if lower.isFinite {\n                    moved = Tableau.sumUpward(c, error)",
+  "new": "if lower.isFinite && !upper.isFinite {\n                    moved = Tableau.sumUpward(c, error)"
+ },
+ {
+  "name": "V22 a constant that is not finite let through",
+  "old": "guard off >= 0, off.isFinite, relaxation >= 0, relaxation.isFinite, substitution.constant.isFinite else {",
+  "new": "guard off >= 0, off.isFinite, relaxation >= 0, relaxation.isFinite else {"
+ },
+ {
+  "name": "V23 a coefficient that is not finite let through",
+  "old": "guard c.isFinite, error >= 0, error.isFinite else { return .failure(.notFinite) }",
+  "new": "guard error >= 0, error.isFinite else { return .failure(.notFinite) }"
+ }
+]

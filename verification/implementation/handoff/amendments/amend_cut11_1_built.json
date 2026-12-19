@@ -1,0 +1,10 @@
+{
+ "step": "CUT-11.1",
+ "cells": [
+  {
+   "old": "the number of basic entries is m + k. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 by the session (Fable 5.2) with steps 2 to 4 and 6, in a scratch copy, tests first, and applied step by step. The mathematics was proved before (`verification/lean/ExtendedBasis.lean`, E1 to E7; Opus 5.5 · high, 110,700 tokens, 5.7 minutes; compiled again by the session, exit 0: `handoff/redgreen-cut11/lean-ExtendedBasis-compile.txt`): the extended basis is nonsingular when the old one is (`E1`), the old multipliers with a 0 for each new row are its multipliers and leave every reduced cost as it was (`E2`), so it stays dual feasible, within the same δ too (`E3`), and its point is the old one (`E4`). Exact arithmetic, one scaling: what the engine's own scaling of the longer LP does to δ is outside it. The test is in the new file `CutTests+Loop.swift`: k of 0, 1 and 3 on 5 LPs, and what was there unchanged. Red against a function that returns the basis as it is: 38 issues. Filter `CutTests`: 324 of 324 at the apply (`handoff/redgreen-cut11/cut11.1-*`)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): Basis.extended(byRows:) in the new file Cuts/CutLoop.swift (E1 to E4 of ExtendedBasis.lean, Opus 5.5 high). Red against the identity: 38 issues. CutTests 324 of 324."
+}

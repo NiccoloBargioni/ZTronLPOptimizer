@@ -1,0 +1,11 @@
+--- ../work062/GomoryCuts.before.swift	2026-12-12 09:19:06
++++ Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 09:19:06
+@@ -1431,5 +1431,8 @@
+                 addToConstant(term.gamma, times: term.bound, sign: sign)
+             }
+         }
++
++        /// STUB
++        mutating func substituteLogicals(of row: GomoryRow, lp: CompiledLP) {}
+     }
+ }

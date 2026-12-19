@@ -1,0 +1,105 @@
+// Review scratch: the smallest tests that kill the surviving mutants of CutLoop.swift.
+
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+extension CutTests {
+    /// M19 and M20: the separators are handed `options.minEfficacy`, not 1e-5.
+    @Test func reviewKillEfficacyIsPassedOn() async throws {
+        var (gomoryDiffers, coverDiffers) = (0, 0)
+        for solved in try await roundsRelaxations(seed: 0x12_02) {
+            let (lp, x, basis) = (solved.lp, solved.x, solved.basis)
+            let propagated = CutLoop.propagatedBounds(of: lp, tolerances: .default)
+            for e in [0.0, 0.3] {
+                let options = Cuts(minEfficacy: e)
+                let both = CutLoop.separate(
+                    lp: lp, x: x, basis: basis, propagated: propagated, options: options, tolerances: .default)
+                let g = GomoryCuts.gomoryCuts(
+                    lp: lp, basis: basis, x: x,
+                    bounds: GomoryCuts.bounds(of: lp, lower: propagated.lower, upper: propagated.upper),
+                    limit: 100, minEfficacy: e)
+                let c = KnapsackCoverCuts.coverCuts(lp: lp, x: x, feasibility: 1e-7, minEfficacy: e)
+                #expect(roundsSame(both.cuts, g.cuts + c), "minEfficacy \(e)")
+                let g5 = GomoryCuts.gomoryCuts(
+                    lp: lp, basis: basis, x: x,
+                    bounds: GomoryCuts.bounds(of: lp, lower: propagated.lower, upper: propagated.upper),
+                    limit: 100, minEfficacy: 1e-5)
+                if g5.cuts.count != g.cuts.count { gomoryDiffers += 1 }
+                if KnapsackCoverCuts.coverCuts(lp: lp, x: x, feasibility: 1e-7, minEfficacy: 1e-5).count != c.count {
+                    coverDiffers += 1
+                }
+            }
+        }
+        #expect(gomoryDiffers > 0 && coverDiffers > 0, "\(gomoryDiffers) \(coverDiffers)")
+    }
+
+    /// M21: the covers are handed the tolerance of the search.
+    @Test func reviewKillCoverFeasibilityIsPassedOn() async throws {
+        var differs = 0
+        for solved in try await roundsRelaxations(seed: 0x12_02) {
+            for tau in [1e-3, 0.05, 0.3] {
+                var tolerances = Tolerances()
+                tolerances.primalFeasibility = tau
+                let found = CutLoop.separate(
+                    lp: solved.lp, x: solved.x, basis: solved.basis, propagated: nil, options: Cuts(gomory: false),
+                    tolerances: tolerances)
+                let reference = KnapsackCoverCuts.coverCuts(
+                    lp: solved.lp, x: solved.x, feasibility: tau, minEfficacy: 1e-5)
+                #expect(roundsSame(found.cuts, reference), "tau \(tau)")
+                if !roundsSame(reference, KnapsackCoverCuts.coverCuts(lp: solved.lp, x: solved.x, feasibility: 0, minEfficacy: 1e-5)) {
+                    differs += 1
+                }
+            }
+        }
+        _ = differs
+    }
+
+    /// M21, on one knapsack: 5a + 7b + 4c + 3d ≤ 16 − 5e-8 admits (1, 1, 1, 0) at the tolerance 1e-7
+    /// of the search; no cut of the loop may remove it.
+    @Test func reviewKillCoversKeepAnAdmittedPoint() async throws {
+        let lp = denseMIP(
+            c: [8, 11, 6, 4], rows: [[5, 7, 4, 3]], rl: [-.infinity], ru: [16 - 5e-8], xu: [1, 1, 1, 1],
+            integer: [0, 1, 2, 3], sense: .maximize)
+        let solved = try await roundsRoot(lp)
+        let found = CutLoop.separate(
+            lp: lp, x: solved.x, basis: solved.basis, propagated: nil, options: Cuts(gomory: false), tolerances: .default)
+        for cut in found.cuts { #expect(cut.violation(at: [1, 1, 1, 0]) <= 1e-7, "\(cut)") }
+        let result = try await roundsRun(solved)
+        for cut in result.cuts { #expect(cut.violation(at: [1, 1, 1, 0]) <= 1e-7, "\(cut.family) \(cut)") }
+        #expect(result.bound <= -25 + 1e-6, "\(result.bound)")
+    }
+
+    /// M24: the loop ends with the round whose LP is infeasible, even where the next round
+    /// would find a cut.
+    @Test func reviewKillAnInfeasibleRoundEndsTheLoop() async throws {
+        let lp = denseMIP(c: [1, 2], rows: [[2, 2]], rl: [3], ru: [3.5], xu: [3, 3], integer: [0, 1])
+        let solved = try await roundsRoot(lp)
+        let result = try await roundsRun(solved) { result in
+            // No integer point exists, so every cut is valid; a different one each round.
+            let k = Double(result.summary.rounds)
+            var cut = Cut(columns: [0, 1], coefficients: [1, 1 + k], atLeast: 10 + k, family: .gomory)
+            cut.setEfficacy(at: result.x)
+            return ([cut], [])
+        }
+        #expect(result.infeasible && result.summary.rounds == 1 && result.cuts.count == 1)
+    }
+
+    /// M02: the propagated bounds are those of `lp`, computed once.
+    @Test func reviewKillPropagationOnceOnTheGivenLP() async throws {
+        for solved in try await solvedRelaxations(12, seed: 0x12_04) + (try await roundsRelaxations(seed: 0x12_03)) {
+            let propagated = CutLoop.propagatedBounds(of: solved.lp, tolerances: .default)
+            let asBuilt = try await roundsRun(solved)
+            let once = try await roundsRun(solved) { result in
+                CutLoop.separate(
+                    lp: result.lp, x: result.x, basis: result.basis, propagated: propagated, options: .default,
+                    tolerances: .default)
+            }
+            #expect(roundsSame(asBuilt.cuts, once.cuts) && asBuilt.bound == once.bound)
+        }
+    }
+}

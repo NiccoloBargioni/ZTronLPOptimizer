@@ -517,16 +517,25 @@ enum RefusedBoundSearch {
         #expect(expansion.pruned == 1 && expansion.pruned < stopped.currentCutoff())
     }
 
-    /// §4.4, "the cut loop's bound events" (struck): the search runs no cut loop. With the cut
-    /// families on, it reports no cuts, and its answer and its bound events are those without.
+    /// §4.4, "the cut loop's bound events": struck while the search ran no cut loop, and built
+    /// by group CUT-14 (§6.8). Until then this test held that the search with the cut families
+    /// on reports no cuts and the bound events of the search without. Now: without the
+    /// families the search runs no loop and reports no cuts; with them it reports the loop's
+    /// rounds, and its answer and its proven bound are those without. Both report bounds that
+    /// only come down (a maximization) to the same last one. What the rounds report is in
+    /// `BranchAndBoundCutWiringTests.cutRoundsReportBoundImprovements`.
     @Test func theSearchRunsNoCutLoop() async throws {
         let lp = InstanceGenerator.randomMILP(rows: 6, columns: 12, seed: 5_300, upper: 3)
         let with = try await solveRecording(BranchAndBound(cuts: .default, deterministic: true), lp)
         let without = try await solveRecording(BranchAndBound(cuts: .none, deterministic: true), lp)
-        #expect(with.analysis.cuts == .empty)
+        #expect(without.analysis.cuts == .empty)
+        #expect(with.analysis.cuts.rounds > 0)
         #expect(with.analysis.objectiveValue == without.analysis.objectiveValue)
         #expect(with.analysis.bound == without.analysis.bound)
-        #expect(boundEvents(with.events) == boundEvents(without.events))
+        for events in [boundEvents(with.events), boundEvents(without.events)] {
+            #expect(zip(events, events.dropFirst()).allSatisfy { $0 > $1 }, "\(events)")
+        }
+        #expect(boundEvents(with.events).last == boundEvents(without.events).last)
     }
 }
 

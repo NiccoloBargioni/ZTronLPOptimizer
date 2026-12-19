@@ -1,0 +1,27 @@
+import Testing
+import ZTronLPCore
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+struct ProbeCUT09 {
+    @Test func decimalTie() async throws {
+        for (row, ru) in [([0.8, 1.1], 1.9), ([0.1, 0.2], 0.3), ([0.7, 0.1, 0.1], 0.9)] as [([Double], Double)] {
+            let n = row.count
+            let lp = denseMIP(
+                c: [Double](repeating: 1, count: n), rows: [row], rl: [-.infinity], ru: [ru],
+                xl: [Double](repeating: 0, count: n), xu: [Double](repeating: 1, count: n), integer: Array(0..<n),
+                sense: .maximize)
+            let ones = [Double](repeating: 1, count: n)
+            let solution = try await Simplex(.dual, presolve: false).solve(lp)
+            let point = try #require(solution.primal)
+            let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: point, minEfficacy: 1e-5)
+            print("PROBE row", row, "≤", ru, "LP point", point, "exact-doubles sum > ru:", row.reduce(0, +) > ru)
+            for cut in cuts {
+                print("PROBE   cut", cut.columns, cut.coefficients, "≥", cut.lower, "violation at the ones", cut.violation(at: ones))
+            }
+            print("PROBE   cuts", cuts.count, "| the search admits the ones:", IncumbentRule.admits(ones, on: lp, feasibility: 1e-9),
+                "| the oracle lists the ones:", (IntegerEnumeration.feasiblePoints(of: lp) ?? []).contains(ones))
+        }
+    }
+}

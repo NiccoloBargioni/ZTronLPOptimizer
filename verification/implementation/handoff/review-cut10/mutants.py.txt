@@ -1,0 +1,43 @@
+import subprocess, re, sys, time, shutil
+P='/private/tmp/claude-501/s/759367450788/scratchpad/pkgr10'
+F=P+'/Sources/ZTronLPBranchAndBound/Cuts/CutPool.swift'
+orig=open(F).read()
+M=[
+('M0-none', '', ''),
+('M1a-no-isFinite', 'guard cut.isFinite, cut.efficacy.isFinite', 'guard cut.efficacy.isFinite'),
+('M1b-no-efficacy-finite', 'guard cut.isFinite, cut.efficacy.isFinite', 'guard cut.isFinite'),
+('M2-le-to-lt', 'abs(p - q) <= identityTolerance', 'abs(p - q) < identityTolerance'),
+('M3-max-to-min', 'identityTolerance * max(abs(p), abs(q))', 'identityTolerance * min(abs(p), abs(q))'),
+('M4-tol-1e-8', 'abs(p - q) <= identityTolerance', 'abs(p - q) <= 1e-8'),
+('M4b-tol-1e-10', 'abs(p - q) <= identityTolerance', 'abs(p - q) <= 1e-10'),
+('M5-bucket-last-only', 'if candidates.contains(where: { CutPool.areIdentical(cuts[$0], cut) }) { return }', 'if let l = candidates.last, CutPool.areIdentical(cuts[l], cut) { return }'),
+('M6-efficacy-ascending', 'return a.efficacy > b.efficacy', 'return a.efficacy < b.efficacy'),
+('M7-family-reversed', 'return rank(a.family) < rank(b.family)', 'return rank(a.family) > rank(b.family)'),
+('M8-columns-reversed', 'return a.columns.lexicographicallyPrecedes(b.columns)', 'return b.columns.lexicographicallyPrecedes(a.columns)'),
+('M9-lower-descending', 'return a.lower < b.lower', 'return a.lower > b.lower'),
+('M10-no-coefficient-tie', 'return a.coefficients.lexicographicallyPrecedes(b.coefficients)', 'return false'),
+('M11-cap-gt', 'if chosen.count >= options.maxCutsPerRound { break }', 'if chosen.count > options.maxCutsPerRound { break }'),
+('M12-cos-ge', '$0.cosine(with: cut) > options.maxParallelism', '$0.cosine(with: cut) >= options.maxParallelism'),
+('M13-last-chosen-only', 'chosen.contains(where: { $0.cosine(with: cut) > options.maxParallelism })', '(chosen.last.map { $0.cosine(with: cut) > options.maxParallelism } ?? false)'),
+('M14-abs-cosine', '$0.cosine(with: cut) > options.maxParallelism', 'abs($0.cosine(with: cut)) > options.maxParallelism'),
+('M15-no-normalized', 'let options = options.normalized', 'let options = options'),
+('M16-filter-always', 'let filters = options.maxParallelism < 1', 'let filters = true'),
+('M17-lower-not-compared', 'a.columns == b.columns && near(a.lower, b.lower)', 'a.columns == b.columns'),
+('M18-cap-counts-looked', 'for cut in ordered() {\n            if chosen.count >= options.maxCutsPerRound { break }', 'for (i, cut) in ordered().enumerated() {\n            if i >= options.maxCutsPerRound { break }'),
+('M19-no-dedupe', 'if candidates.contains(where: { CutPool.areIdentical(cuts[$0], cut) }) { return }', ''),
+]
+only=sys.argv[1:]
+for name, old, new in M:
+    if only and name not in only: continue
+    if old:
+        assert orig.count(old)==1, name
+        open(F,'w').write(orig.replace(old,new))
+    t=time.time()
+    r=subprocess.run(['swift','test','--filter','ZTronLPBranchAndBoundTests.CutTests|ZZKillers'],cwd=P,capture_output=True,text=True)
+    open(F,'w').write(orig)
+    out=r.stdout+r.stderr
+    failed=sorted(set(re.findall(r'✘ Test (\w+)\(\) (?:recorded|failed)', out)))
+    summ=[l for l in out.splitlines() if 'Test run with' in l or 'error:' in l][:3]
+    crash='crash' if ('Fatal error' in out or 'signal' in out.lower() and 'exited with' in out) else ''
+    print(name, round(time.time()-t), 'FAILED:', failed, crash, summ, flush=True)
+open(F,'w').write(orig)

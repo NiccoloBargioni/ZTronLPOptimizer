@@ -1,0 +1,9 @@
+{
+ "step": "CUT-21.6",
+ "cells": [
+  {
+   "old": "`worstCutViolation` of every cut is at most 1e-7; two runs return equal cuts. | Fable 5.2 · high",
+   "add": " Built 2026-12-18 by the session (Fable 5.2 · high), as step 1. A test alone, with its generator: 2 to 5 integer columns (the first binary, at most 128 assignments), 2 to 4 continuous ones of every kind of bound, on two models of three a variable upper bound on the binary, 2 to 4 rows built around a mixed point. In a debug build 20 of 20 models are solved: 34 start rows, 31 cuts, 19 of them of aggregated bases on 9 models, 24 tight at a point of their model, the largest violation 2.2e-16; in a release build 100 of 100: 184 start rows, 180 cuts, 106 of aggregated bases on 36 models, 151 tight, the largest violation 2.2e-16; the test asks for a cut on half the models and an aggregated one on a fifth, and two runs return equal cuts. The oracle reads a violation to 1e-7: it sees a wrong side, sign or multiplier and not a rounding the wrong way, for which the exact model and the proofs stand. Red against step 4's aggregate without the row's right-hand side: 522 issues in 8 tests of 140; green: 140 of 140 pass (`cut21.6-*`). The step took 75 s."
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+--- orig/Sources/ZTronLPInteriorPoint/InteriorPoint.swift	2026-12-13 00:12:49
++++ pkg/Sources/ZTronLPInteriorPoint/InteriorPoint.swift	2026-12-13 00:24:38
+@@ -101,7 +101,7 @@
+     ) async throws -> InteriorPointAnalysis {
+         let presolve = presolve && !again
+         var warnings = inherited
+-        if problem.hasIntegerColumns, !again {
++        if problem.hasIntegerColumns {
+             let text = "the model has integer columns; the interior-point engine solves its LP relaxation"
+             warnings.append(text)
+             await sink.warn(text)

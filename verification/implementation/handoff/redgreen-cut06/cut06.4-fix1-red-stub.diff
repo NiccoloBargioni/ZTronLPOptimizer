@@ -1,0 +1,26 @@
+--- /Users/admin/Documents/ZTronLPOptimizer/Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 10:05:59
++++ Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 10:42:51
+@@ -1479,6 +1479,10 @@
+                 }
+                 addToConstant(term.gamma, times: term.bound, sign: sign)
+             }
++        }
++
++        mutating func payFreeColumns(of gomory: GomoryRow, lp: CompiledLP, bounds: Bounds) -> Refusal? {
++            nil
+         }
+ 
+         /// The structural columns of the substituted cut, ascending: those whose coefficient
+@@ -1546,10 +1550,11 @@
+         let flags = integer ?? integerFlags(of: lp)
+         guard flags[Int(row.basicColumn)] else { return .failure(.continuousBasicColumn) }
+         let bounds = bounds ?? GomoryCuts.bounds(of: lp)
+-        return gomoryRow(row, lp: lp, basis: basis, x: x, bounds: bounds, integer: flags).flatMap { gomory in
++        return gomoryRow(row, lp: lp, basis: basis, x: x, bounds: bounds, integer: flags).flatMap { gomory -> Result<Cut, Refusal> in
+             var substitution = Substitution(structuralColumns: lp.n)
+             substitution.substituteStructurals(of: gomory)
+             substitution.substituteLogicals(of: gomory, lp: lp)
++            if let refusal = substitution.payFreeColumns(of: gomory, lp: lp, bounds: bounds) { return .failure(refusal) }
+             return weakenedCut(of: substitution, row: gomory, bounds: bounds)
+         }.flatMap { cut in
+             let cleaned = cut.clean(

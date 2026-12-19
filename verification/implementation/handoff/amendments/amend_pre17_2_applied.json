@@ -1,0 +1,14 @@
+{
+ "step": "PRE-17.2",
+ "cells": [
+  {
+   "old": "a counter on the workspace. | `hashingRulesRunAtMostTwice`: on a model built",
+   "add": " **Built and applied 2026-12-14.** `PresolveWorkspace.hashingPasses` counts the passes of a run in which P7 and P8 ran, one count for the two rules; from `hashingPassLimit` (2) on `runPasses(stop:)` skips both. A pass counts whether or not a rule found anything, and only in a run that removes rows and columns (the session's addition to the author's kit). A duplicate that a third or later pass makes stays in the reduced problem. Doubt on file for the group's review: the count is the workspace's, and `Presolve.run` builds a second workspace where an implied-free promise fails, so such a call hashes in up to four passes."
+  },
+  {
+   "old": "the counter is 2 and the remainder is consistent (expanded point feasible). | Fable 5.2 · high | no |",
+   "add": " **Green: 254 tests of the filter.** The model: four pairs of rows, each a multiple only once a column t has left; a chain of singleton rows takes one t out per pass. With the limit: 2 hashing passes, 2 merges, pairs 3 and 4 left in as exact multiples, two points of the reduced problem expanded with no violation. Seen red by the session with the limit set to 100: 5 hashing passes, 4 merges. Not tested: the limit on P8; a verdict of P7 or P8 in passes 1 and 2."
+  }
+ ],
+ "note": "Built by Fable 5.2 at high effort, 3 min 20 s to the kit on its own clock (99,191 tokens). The session saw the test fail with the limit set to 100 (4 issues: 5 hashing passes, 4 merges) and added `removing &&` to the count's condition, a doubt the author reported after its kit; filter green after it (254 tests), 40 s in the journal. Record: handoff/redgreen-pre17/pre17.2/."
+}

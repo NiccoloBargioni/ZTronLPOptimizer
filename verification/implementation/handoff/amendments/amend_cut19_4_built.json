@@ -1,0 +1,10 @@
+{
+ "step": "CUT-19.4",
+ "cells": [
+  {
+   "old": "`x − 5y ≤ 1` and a row on two continuous columns give none. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2), as step 1. Stands on `V1_positive` and `V2_negative` (each side read gives `x ≤ u·y`, u the quotient of the absolute values) and `V6_nonzero_side` (a side that is not 0 gives no such bound). **The bound is rounded upward** (`Tableau.quotientUpward`), where the row has a plain quotient: the quotient to nearest can be below the exact one, and then `x ≤ u·y` fails at a point of the row with y = 1 (`V4_round_down_fails`; `0.7 / 0.1` to nearest is below 7), while a larger bound is still one because y is at least 0 (`V3_round_up`, `V7_needs_nonneg_y`). As built, where the row is silent: binary is an integer column whose bounds are exactly 0 and 1, as for the cover cuts; continuous is every column that is not an integer column; the entries counted are those that are not exactly 0; an equality at 0 is read on the side whose signs fit; a quotient that overflows gives none; the model must be the unscaled one (a precondition). 3 tests more: what is no variable upper bound, either side with the rounding, the lowest row. Red against a function that finds none: 10 issues in the step's 4 tests; green: 30 of 30 with the 12 tests of the reviews before (`cut19.4-*`). The step took 25 s."
+  }
+ ],
+ "note": "MIRCuts.variableUpperBounds(of:) built (V1, V2, V6): the bound is rounded upward with Tableau.quotientUpward (V3, V4), not the plain quotient."
+}

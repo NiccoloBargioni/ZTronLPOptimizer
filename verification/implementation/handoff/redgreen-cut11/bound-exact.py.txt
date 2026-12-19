@@ -1,0 +1,35 @@
+import struct
+from fractions import Fraction as F
+def f(b): return struct.unpack('<d',struct.pack('<Q',int(b)))[0]
+def e(v): return None if v in (float('inf'),float('-inf')) else F(v)
+blocks=open('/private/tmp/claude-501/s/191039533918/scratchpad/kit/exact.txt').read().split('END\n')
+for B in blocks:
+    if not B.strip(): continue
+    d={}; A={}; X=[]
+    for l in B.strip().split('\n'):
+        t=l.split()
+        if t[0]=='LP': seed,m,n,c0=t[1],int(t[2]),int(t[3]),F(f(t[4]))
+        elif t[0]=='a': A[(int(t[1]),int(t[2]))]=A.get((int(t[1]),int(t[2])),F(0))+F(f(t[3]))
+        elif t[0]=='x': X.append([F(f(v)) for v in t[1:]])
+        else: d[t[0]]=[f(v) for v in t[1:]]
+    c=[F(v) for v in d['c']]; y=[F(v) for v in d['y']]; xh=[F(v) for v in d['xhat']]
+    xl,xu,rl,ru=[[e(v) for v in d[k]] for k in('xl','xu','rl','ru')]
+    for i in range(m):
+        if (y[i]>0 and rl[i] is None) or (y[i]<0 and ru[i] is None): y[i]=F(0)
+    rc=[c[j]-sum((A.get((i,j),0)*y[i] for i in range(m)),F(0)) for j in range(n)]
+    reach=[1000*max(abs(v),1) for v in xh]
+    b=c0+sum(y[i]*(rl[i] if y[i]>0 else ru[i]) for i in range(m) if y[i]!=0)
+    for j in range(n):
+        if rc[j]>0: b+=rc[j]*(xl[j] if xl[j] is not None else -reach[j])
+        elif rc[j]<0: b+=rc[j]*(xu[j] if xu[j] is not None else reach[j])
+    print('seed',seed,'bound exact',float(b),'in doubles',d['bound'][0],'off by',float(F(d['bound'][0])-b),'engine',d['bound'][1])
+    for x in X:
+        v=c0+sum(c[j]*x[j] for j in range(n)); act=[sum((A.get((i,j),0)*x[j] for j in range(n)),F(0)) for i in range(m)]
+        worst=F(0);rel=F(0);worth=F(0)
+        for i in range(m):
+            r=max(F(0),rl[i]-act[i] if rl[i] is not None else F(0),act[i]-ru[i] if ru[i] is not None else F(0)); worst=max(worst,r); worth+=abs(y[i])*r
+        cm=F(0)
+        for j in range(n):
+            s=max(F(0),xl[j]-x[j] if xl[j] is not None else F(0),x[j]-xu[j] if xu[j] is not None else F(0)); cm=max(cm,s); worth+=abs(rc[j])*s
+        out=sum((-rc[j]*(x[j]-reach[j]) for j in range(n) if rc[j]<0 and xu[j] is None and x[j]>reach[j]),F(0))+sum((rc[j]*(-reach[j]-x[j]) for j in range(n) if rc[j]>0 and xl[j] is None and x[j]<-reach[j]),F(0))
+        print('   value',float(v),'row miss',float(worst),'column miss',float(cm),'worth',float(worth),'outside the box worth',float(out),'| bound − value',float(b-v),'left unexplained',float(b-v-worth-out))

@@ -1,0 +1,13 @@
+--- Sources/ZTronLPSimplex/Simplex.swift
++++ Sources/ZTronLPSimplex/Simplex.swift
+@@ -864,7 +864,9 @@
+         // that move with it (fix cycle of PRE-10, defect B). That vertex is the point of the
+         // answer. A failure of any other kind shows no feasible point.
+         let withdrawn = outcome.status == .numericalFailure(Self.unverifiedRay)
+-        if let ray = pre.unboundedColumnRay(), outcome.primalFeasible || outcome.isUnbounded || withdrawn {
++        if let column = pre.unboundedColumn, outcome.primalFeasible || outcome.isUnbounded || withdrawn {
++            var ray = [Double](repeating: 0, count: original.n)
++            ray[column] = pre.unboundedDirection
+             primalRay = ray
+             if withdrawn {
+                 primal = pre.expandPrimal(outcome.x)

@@ -1,0 +1,50 @@
+// Reviewer's throwaway probe (CUT-13 review, claim 1's mechanism on three of the nine).
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+extension CutTests {
+    @Test func reviewProbeMechanism() async throws {
+        let simplex = Simplex(.dual, presolve: false)
+        // Models 17, 313, 500, 575 of the author's probe 2.
+        var models: [(Int, SolvedLP)] = []
+        let first = try await solvedRelaxations(18, seed: 0x13_03)
+        models.append((17, first[17]))
+        for k in [13, 200, 275] {
+            models.append(
+                (300 + k,
+                 try await roundsRoot(
+                    InstanceGenerator.randomMILP(rows: 4 + k % 3, columns: 10 + k % 4, seed: 0x13_03 &+ 1000 &+ UInt64(k)))))
+        }
+        func h(_ v: Double) -> String { String(format: "%a", v) }
+        for (k, one) in models {
+            let result = try await roundsRun(one)
+            let reduced = CutLoop.droppingSlackCuts(result, original: one.lp)
+            let (m, n) = (one.lp.m, one.lp.n)
+            let sign: Double = one.lp.sense == .maximize ? -1 : 1
+            let f = sign * (try await simplex.solve(result.lp)).objectiveValue!
+            let r = sign * (try await simplex.solve(reduced.lp)).objectiveValue!
+            let point = zip(result.lp.c, result.x).reduce(result.lp.c0) { $0 + $1.0 * $1.1 }
+            let activity = result.lp.rowActivity(result.x)
+            var violated: [Cut] = []
+            var tight: [Cut] = []
+            for i in m..<result.lp.m where result.basis.status[n + i] == .basic {
+                let cut = result.cuts[i - m]
+                if activity[i] < result.lp.rl[i] {
+                    violated.append(cut)
+                    print("REVIEWM model \(k) dropped row \(i) violated by \(result.lp.rl[i] - activity[i])")
+                    print("REVIEWM-EXACT model \(k) row \(i) lower \(h(cut.lower)) cols \(cut.columns) coefs \(cut.coefficients.map(h)) x \(result.x.map(h))")
+                } else { tight.append(cut) }
+            }
+            let withViolated = CutLoop.augmented(reduced.lp, with: violated, firstName: 100)
+            let withOthers = CutLoop.augmented(reduced.lp, with: tight, firstName: 100)
+            let v = sign * (try await simplex.solve(withViolated)).objectiveValue!
+            let o = sign * (try await simplex.solve(withOthers)).objectiveValue!
+            print("REVIEWM model \(k): point \(point) full \(f) reduced \(r) reduced+violated \(v) reduced+other dropped \(o) bound \(result.bound); cuts \(result.cuts.count)->\(reduced.cuts.count), violated \(violated.count)")
+        }
+    }
+}

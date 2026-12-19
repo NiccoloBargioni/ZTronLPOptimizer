@@ -1,0 +1,21 @@
+## Compare `base-quick` (A) with `wd` (B)
+
+| Instance | Strategy | Status A | Status B | Seconds A | Seconds B | B/A | it/s A | it/s B | nodes/s A | nodes/s B |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `10teams` | dual | optimal | optimal | 0.46 | 0.65 | 1.40 | 9220 | 8516 |  |  |
+| `10teams` | bbdual | noSolution | noSolution | 15.00 | 15.00 | 1.00 |  |  | 9.6 | 9.4 |
+| `22433` | dual | optimal | optimal | 0.01 | 0.02 | 1.48 | 25381 | 15942 |  |  |
+| `22433` | bbdual | optimal | optimal | 0.21 | 0.35 | 1.64 |  |  | 61 | 58 |
+| `a1c1s1` | dual | optimal | optimal | 2.39 | 2.72 | 1.14 | 742 | 651 |  |  |
+| `a1c1s1` | bbdual | noSolution | noSolution | 15.00 | 15.00 | 1.00 |  |  | 3.9 | 3.1 |
+| `aflow30a` | dual | optimal | optimal | 0.05 | 0.05 | 1.04 | 9222 | 8293 |  |  |
+| `aflow30a` | bbdual | noSolution | noSolution | 15.00 | 15.00 | 1.00 |  |  | 234 | 164 |
+| `gt2` | dual | optimal | optimal | 0.00 | 0.01 | 15.57 | 104447 | 6597 |  |  |
+| `gt2` | bbdual | optimal | optimal | 0.02 | 0.07 | 3.00 |  |  | 15122 | 21425 |
+| `trento1` | dual | noSolution | noSolution | 10.00 | 10.00 | 1.00 | 721 | 584 |  |  |
+| `trento1` | bbdual | noSolution | noSolution | 15.00 | 15.00 | 1.00 |  |  | 0.0 | 0.0 |
+
+### Regressions (0)
+
+(none)
+exit 0

@@ -1,0 +1,7 @@
+Breaks in pkg/Sources/ZTronLPCore/Model/Presolve.swift (env PRE20BRK, one build), filter InteriorPointPresolve (debug, 60):
+1 slackColumn primal value +0.5      : 20.1 green, 20.2 green, 20.3 red (120 issues), 20.4 red (54 issues, violation 1.70); every answer still .optimal
+2 duplicateRow dual never to removed : all four green; gap test green too (the branch changes nothing measurable on the family)
+3 dominatedColumn basis status .basic: test process crashed (swiftpm-testing-helper error) - visible
+4 forcingRow dual set to 0           : all four green; InteriorPointPresolveDualGapTests red (22 issues)
+5 singletonRow dual not restored     : all four green; InteriorPointPresolveDualGapTests red (27 issues)
+Unbroken (file restored from copy): gap test green, 55 of 60 checked (5 second solves skipped), largest gap 1.4e-14; on 300: 288 checked, 3.4e-14.

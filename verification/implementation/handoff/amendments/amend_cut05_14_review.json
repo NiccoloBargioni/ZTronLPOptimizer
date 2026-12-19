@@ -1,0 +1,20 @@
+{
+ "step": "CUT-05.14",
+ "replace": [
+  {
+   "old": "The cost of dropping is abs(a_j) × the distance of x_j from the bound it is dropped at, the cost of raising (floor − abs(a_j)) × its distance from the other;",
+   "new": "The cost of dropping is abs(a_j) × the distance of x_j from the bound it is dropped at, the cost of raising (floor − abs(a_j)) × its distance from the other (the distances are signed, upper_j − x_j and x_j − lower_j for a_j > 0 and the mirror for a_j < 0, so that a cost is what the violation at x falls by, also for a point outside its bounds: `A4c_drop_pos`, `A4c_raise_pos` and their mirrors in `verification/lean/CutAccounting.lean`; review, finding 8);"
+  }
+ ],
+ "cells": [
+  {
+   "old": "the dynamism guard stays and nothing reaches it after the cleaning. | `aSmallCoefficientIsDroppedOrRaised`: for",
+   "add": " Review (Opus 5.5 · high, 2026-12-12; `handoff/review-cut05-14/report.md`): no invalid cleaned cut in 340,000 cases against exact fractions, the dynamism test cannot be reached after the cleaning (the ratio stays below 7.5e5), every Lean name cited exists and says what the doc says. Twelve findings, none critical or high. Four test gaps (three medium, one low: a raise moved in one rounded step, which gives invalid cuts; costs in magnitude; a raise's cost as floor × distance; a cost that is not a number) are closed by a test each in `CutTests+ReviewGaps.swift`, each failing alone on its mutant (`handoff/redgreen-cut05/cut05.14-review-mutants.tsv`). Open, low, a failing test each in `CutReviewFindingTests`: `loweredBound` gives away one double in 36.6% of the cases (5); a raise loses in proportion to a·bound (6); three doc sentences on the spread after the cleaning (7); a raised coefficient counts toward the support limit (10); both costs rounding to 0 drop the term (11). Settled or nothing to do: 8 (the row now says that the distances are signed), 9, 12. The three findings of the build are confirmed; the reviewer grades them medium, medium, low by the rubric's letter, the session keeps the first two at high by what they do; no fix cycle, every repair being a change of the rule of §6.7 (the owner's)."
+  },
+  {
+   "old": "its `nil` is `.failure(.cleaned)`. | `theCutIsViolatedByTheLPOptimum`:",
+   "add": " A cut cleaned against bounds holds where those bounds hold and no further: a cut built or cleaned against the bounds of a node is not kept for the whole tree (review of CUT-05.14, answer I; to be checked at the callers, CUT-07.2 and §6.8)."
+  }
+ ],
+ "note": "Review by a fresh Opus 5.5 agent at high effort on frozen copies (202,352 tokens, 34 tool calls, 12.5 minutes): no invalid cut (340,000 cases against exact fractions, 308,508 cuts returned); 12 findings: 3 medium and 1 low test gaps, 8 low. Closed by the session with four tests in CutTests+ReviewGaps.swift, each green on the code and failing alone on its mutant in a scratch copy (4 mutants, 126 tests each); five failing tests for the open low findings (5, 6, 7, 10, 11) in CutReviewFindingTests; finding 8 settled by the row's wording; 9 and 12 nothing to do. Values of the tests checked by the session in exact fractions. Checkout after it: CutTests 126 of 126; CutReviewFindingTests 31 failing on purpose, 41 issues (cut05.14-review-tests-checkout.log). Recorded as 15 findings (the review's 12 and the author's 3 of the build, confirmed by the review), 7 settled, 8 open. The author's three are graded medium, medium, low by the reviewer and high, high, low by the session; no fix cycle was run on them: a repair changes the rule of §6.7, which is put to the owner. The open finding of CUT-03.6 is closed by this step and its review recorded again as 7 of 7. No source line changed."
+}

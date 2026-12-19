@@ -1,0 +1,22 @@
+--- ../orig/GomorySeparation.swift	2026-12-12 12:18:32
++++ Sources/ZTronLPBranchAndBound/Cuts/GomorySeparation.swift	2026-12-12 12:19:22
+@@ -113,6 +113,7 @@
+     /// nothing is factored.
+     ///
+     /// - Precondition: those of `gomoryCandidates`.
++    nonisolated(unsafe) static var stubCounter = 0.0
+     static func gomoryCuts(
+         lp: CompiledLP, basis: Basis, x: [Double], bounds: Bounds? = nil, limit: Int, minEfficacy: Double
+     ) -> (cuts: [Cut], refused: [Refusal]) {
+@@ -126,7 +127,10 @@
+             switch gomoryCut(
+                 fromRow: row, lp: lp, basis: basis, x: x, bounds: bounds, integer: flags, minEfficacy: minEfficacy)
+             {
+-            case .success(let cut): cuts.append(cut)
++            case .success(var cut):
++                stubCounter += 1e-9
++                cut.lower += stubCounter
++                cuts.append(cut)
+             case .failure(let refusal): refused.append(refusal)
+             }
+         }

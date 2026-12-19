@@ -1,0 +1,1107 @@
+diff -ruN ../base2/Sources/ZTronLPCore/Model/Presolve.swift Sources/ZTronLPCore/Model/Presolve.swift
+--- ../base2/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 19:23:12
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 20:04:44
+@@ -218,7 +218,9 @@
+     /// which is removed, or a dominated column (rule P4), which no row keeps from an infinite
+     /// bound and which stays in `reduced`, in its rows. The model is unbounded if it has a
+     /// feasible point and infeasible otherwise, so the caller still solves `reduced` to tell
+-    /// the two apart; `direction` is the sign of the ray on that column.
++    /// the two apart; `direction` is the sign of the ray on that column. The ray of the
++    /// problem as given is `unboundedColumnRay()`: the column alone is one only where no
++    /// slack column that rule P5 removed has to move with it.
+     public let unboundedColumn: Int?
+     public let unboundedDirection: Double
+     /// What the run did. Empty for an infeasible result and for mode `.off`. A `.boundsOnly`
+@@ -390,6 +392,33 @@
+     /// The values of the slack columns that rule P5 removed, written into `full`, which
+     /// holds the reduced point and the recorded values of the other removed columns.
+     private func expandSlackColumns(_ full: inout [Double]) {
++        undoSlackColumns(&full) { activity, coefficient, lower, upper, rowLower, rowUpper in
++            Self.slackValue(
++                activity: activity, coefficient: coefficient, lower: lower, upper: upper,
++                rowLower: rowLower, rowUpper: rowUpper)
++        }
++    }
++
++    /// The directions of the slack columns that rule P5 removed, written into `full`, which
++    /// holds a direction of the reduced problem and 0 on the other removed columns (they
++    /// were removed with one value and do not move).
++    private func expandSlackRays(_ full: inout [Double]) {
++        undoSlackColumns(&full) { activity, coefficient, _, _, rowLower, rowUpper in
++            Self.slackRay(activity: activity, coefficient: coefficient, rowLower: rowLower, rowUpper: rowUpper)
++        }
++    }
++
++    /// The walk that the point and the ray share: the steps in reverse, and for each slack
++    /// step the entry `entry(r, a, lower, upper, rowLower, rowUpper)` written to the slack's
++    /// column, where r is the row of the slack summed in `full` over the columns that were
++    /// in the problem when the rule took the slack, and the other arguments are the step's.
++    private func undoSlackColumns(
++        _ full: inout [Double],
++        entry: (
++            _ activity: Double, _ coefficient: Double, _ lower: Double, _ upper: Double, _ rowLower: Double,
++            _ rowUpper: Double
++        ) -> Double
++    ) {
+         let hasSlack = steps.contains { step in
+             if case .slackColumn = step { return true }
+             return false
+@@ -416,9 +445,7 @@
+                 for p in aT.colStart[row]..<aT.colStart[row + 1] where present[Int(aT.rowIndex[p])] {
+                     activity += aT.values[p] * full[Int(aT.rowIndex[p])]
+                 }
+-                full[column] = Self.slackValue(
+-                    activity: activity, coefficient: coefficient, lower: lower, upper: upper,
+-                    rowLower: rowLower, rowUpper: rowUpper)
++                full[column] = entry(activity, coefficient, lower, upper, rowLower, rowUpper)
+                 present[column] = true
+             }
+         }
+@@ -504,15 +531,73 @@
+         return 0
+     }
+ 
+-    /// Maps a primal ray of the reduced problem to the original columns; removed columns do
+-    /// not move.
++    /// The direction a slack column that rule P5 removed takes in a ray, `slackRay` in
++    /// `SlackColumns.lean`: `rho` is the direction of the slack's row over the columns the
++    /// row had when the rule took the slack, `a` the slack's entry, `rowLower`, `rowUpper`
++    /// the row's bounds as they were then.
++    ///
++    ///     0        where rho keeps the row's own recession: rowLower finite asks 0 ≤ rho,
++    ///              rowUpper finite asks rho ≤ 0
++    ///     −rho/a   otherwise: the slack cancels the row's motion, rho + a·(−rho/a) = 0
++    ///              (`slack_ray_row_zero`)
++    ///
++    /// Where rho is a recession direction of the widened row, that value keeps the row's
++    /// recession and the slack's own: it moves only towards a side on which the slack has
++    /// no bound, which is the side whose widened bound is infinite (`slack_ray_good`, both
++    /// signs of a, every pattern of infinite bounds).
++    ///
++    /// The comparisons are with 0 exactly, as in the proof: the function has no tolerance to
++    /// read, and the specification gives it none. A rho that is a rounding on the wrong side
++    /// of 0, where the exact one is 0, is so cancelled too, and the slack then moves by that
++    /// rounding over |a|, also where it has a bound on that side: the ray check of the
++    /// caller reads that excess like any other. A rho that is not a number comes back as
++    /// one where the row has a finite bound.
++    static func slackRay(activity rho: Double, coefficient a: Double, rowLower: Double, rowUpper: Double) -> Double {
++        let keepsLower = !rowLower.isFinite || rho >= 0
++        let keepsUpper = !rowUpper.isFinite || rho <= 0
++        if keepsLower && keepsUpper { return 0 }
++        return -rho / a
++    }
++
++    /// Maps a primal ray of the reduced problem to the original columns. A removed column
++    /// does not move (it was removed with one value), except a slack column of rule P5,
++    /// which was removed with its range: it takes the direction that keeps its row's
++    /// recession, `slackRay(activity:coefficient:rowLower:rowUpper:)`, with the row's
++    /// direction summed over the columns the row had when the rule took the slack (the
++    /// steps are walked in reverse, as `expandPrimal` walks them).
++    ///
++    /// A recession direction of the reduced problem so comes back as one of the problem as
++    /// given, with the same objective slope, since a slack has no cost
++    /// (`slack_ray_recession` in `SlackColumns.lean`; it needs only that the column is in
++    /// no other row, that its entry is not 0 and that its cost is 0). Before the fix cycle
++    /// of PRE-10 (defect B) a removed slack was given 0, and `min −x`, `x − s = 0`,
++    /// x, s ≥ 0 came back with the direction (1, 0), which breaks the row by 1.
++    /// With slack steps: O(n + steps + the stored entries of the slacks' rows).
+     public func expandPrimalRay(_ ray: [Double]) -> [Double] {
+         if isIdentityMapping { return ray }
+         var full = [Double](repeating: 0, count: original.n)
+         for (k, origin) in columnOrigin.enumerated() { full[Int(origin)] = ray[k] }
++        expandSlackRays(&full)
+         return full
+     }
+ 
++    /// The ray of the problem as given along the column this presolve recorded as improving
++    /// forever (`unboundedColumn`), or `nil` when it recorded none: `unboundedDirection` on
++    /// that column, and on every slack column that rule P5 removed the direction
++    /// `slackRay(activity:coefficient:rowLower:rowUpper:)` gives it, as in
++    /// `expandPrimalRay(_:)` (`slack_ray_good`, `slack_ray_recession` in `SlackColumns.lean`);
++    /// 0 elsewhere. The column alone is a ray of what the rules left of its rows; a slack
++    /// that was taken out of a row of the column has to follow it where the row as given
++    /// has a finite bound on the side the column moves to (`x − s = 0`: s moves with x).
++    /// An engine that answers "unbounded" from `unboundedColumn` returns this ray.
++    public func unboundedColumnRay() -> [Double]? {
++        guard let column = unboundedColumn else { return nil }
++        var full = [Double](repeating: 0, count: original.n)
++        full[column] = unboundedDirection
++        expandSlackRays(&full)
++        return full
++    }
++
+     /// Restricts a primal vector of the original problem to the reduced columns (§7.6): the
+     /// value of a removed column is dropped, that of a column a forcing row fixed (rule P3)
+     /// like that of a fixed or an empty one. `expandPrimal` puts the recorded value back, so
+@@ -600,7 +685,10 @@
+                 continue
+             case .slackColumn:
+                 // Rule P5: the dual of the slack's row is unchanged and no other dual moves
+-                // (`slack_postsolve_kkt` in `SlackColumns.lean`). The row's entry is the
++                // (`slack_postsolve_kkt` in `SlackColumns.lean`). A dual ray keeps its
++                // multipliers too: one that reads a finite widened bound reads a finite bound
++                // of the row and of the slack with the same value (`slack_farkas_pos`,
++                // `slack_farkas_neg`). The row's entry is the
+                 // reduced problem's, or what the step that removed the widened row later
+                 // gave it (0 for a row left without bounds, `free_widened_dual_zero`): that
+                 // step was undone before this one. For a dual point and for a ray.
+@@ -772,8 +860,13 @@
+     /// row was an equation when the rule ran (no bound of a slack that is not fixed keeps an
+     /// equation unless the row sits on a widened bound) and where the slack has no finite
+     /// bound; otherwise (β) at the slack's lower bound if it is finite, else at its upper
+-    /// one. That is exact for an equation, for a fixed and for a free slack, and a hint
+-    /// otherwise, which the engine repairs like any hint. A logical that is nonbasic and
++    /// one. That is exact for an equation, for a fixed and for a free slack. For a slack in
++    /// a row that is not an equation it is a hint and no more: the bound it names need not
++    /// be the one the slack's value is on, and the basis is then not the basis of the point
++    /// `expandPrimal` returns. A hint is for starting an engine, which repairs it. An engine
++    /// that returns a basis beside a point passes the point, `expandBasis(_:primal:)` or
++    /// `expandBasis(_:duals:primal:)`, as the simplex does (fix cycle of PRE-10, defect C).
++    /// A logical that is nonbasic and
+     /// names no finite bound of the widened row (`.free`, or a hint) is handed through with
+     /// the slack nonbasic.
+     public func expandBasis(_ basis: Basis) -> Basis {
+@@ -820,6 +913,11 @@
+     ///
+     /// The basis therefore agrees with `expandDual(y)`, and has `original.m` basic columns.
+     /// Duals of the wrong length are ignored (the result is that of `expandBasis(_:)`).
++    ///
++    /// This form has no point. For a slack column (rule P5) in a row that is not an
++    /// equation it names a bound by the bounds alone, as `expandBasis(_:)` says: a hint,
++    /// not the basis of the point `expandPrimal` returns. An engine passes the point:
++    /// `expandBasis(_:duals:primal:)`.
+     public func expandBasis(_ basis: Basis, duals y: [Double]) -> Basis {
+         expandedBasis(basis, duals: y.count == reduced.m ? y : nil, primal: nil)
+     }
+diff -ruN ../base2/Sources/ZTronLPCore/Model/PresolveRules+Activity.swift Sources/ZTronLPCore/Model/PresolveRules+Activity.swift
+--- ../base2/Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-03 11:43:08
++++ Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-12 20:01:48
+@@ -165,8 +165,10 @@
+ 
+     /// τ of P1's *verdict* on one side of row `row` (`atMinimum`: the test `L_i > ru + τ`;
+     /// otherwise `U_i < rl − τ`): the largest of `rowMagnitudeTolerance(row:)`, the feasibility
+-    /// tolerance times `rowShift[row]` (the magnitude that substituted columns moved into the
+-    /// row's bounds: their rounding is in the bounds even where the values cancel), and the
++    /// tolerance times `shift(row:side:)` of the side the test reads (`ru` for the minimum,
++    /// `rl` for the maximum: the magnitude that substituted columns moved into the row's
++    /// bounds, whose rounding is in the bounds even where the values cancel, and what a
++    /// widening moved into that side alone), and the
+     /// feasibility tolerance times the sum of the magnitudes `|a_ij·bound_j|` of the summed
+     /// contributions of the active columns to that side (the bound that attains L_i or U_i).
+     ///
+@@ -194,7 +196,8 @@
+             let magnitude = Swift.abs(a * ((a > 0) == atMinimum ? xl[j] : xu[j]))
+             if magnitude <= RowActivity.largestSummedContribution { contributions += magnitude }
+         }
+-        return Swift.max(rowMagnitudeTolerance(row: row), feasibility * rowShift[row], feasibility * contributions)
++        let moved = shift(row: row, side: atMinimum ? .upper : .lower)
++        return Swift.max(rowMagnitudeTolerance(row: row), feasibility * moved, feasibility * contributions)
+     }
+ 
+     /// P1's test: the first active row with at least two active columns that no point within
+diff -ruN ../base2/Sources/ZTronLPCore/Model/PresolveWorkspace.swift Sources/ZTronLPCore/Model/PresolveWorkspace.swift
+--- ../base2/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-12 18:48:46
++++ Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-12 20:01:48
+@@ -65,9 +65,17 @@
+     /// column in rows that no singleton-row removal has taken away.
+     var rowCount: [Int]
+     var columnCount: [Int]
+-    /// Magnitude moved into each row's bounds by substituted columns; scales the tolerance
+-    /// of the empty-row feasibility check.
++    /// Magnitude moved into both bounds of each row by substituted columns. With the row's
++    /// two numbers below it is what the empty-row feasibility check and P1's verdict scale
++    /// their tolerance by, one side at a time (`shift(row:side:)`).
+     var rowShift: [Double]
++    /// Magnitude moved into the lower bound alone (`rlWidening`) and into the upper bound
++    /// alone (`ruWidening`) of each row by widenings (rule P5,
++    /// `widen(row:coefficient:lower:upper:)`). A widening takes a different product off each
++    /// side, `a·(the bound of the column that supplies the side)`, and a side is judged at
++    /// the size of what was moved into it, not at the size of what left the other side.
++    private(set) var rlWidening: [Double]
++    private(set) var ruWidening: [Double]
+     /// What the rules did, in the order they did it; postsolve walks it in reverse.
+     var steps: [Presolve.Step]
+     /// The counts of `record`; handed to the `Presolve` by `assemble()`.
+@@ -119,6 +127,8 @@
+         self.rowCount = rowCount
+         self.columnCount = columnCount
+         rowShift = [Double](repeating: 0, count: m)
++        rlWidening = [Double](repeating: 0, count: m)
++        ruWidening = [Double](repeating: 0, count: m)
+         steps = []
+         statistics = Presolve.Statistics()
+         usedRulesBeyondV01 = false
+@@ -164,7 +174,8 @@
+ 
+     /// Removes column `column` from the problem and from the activity: its contribution to
+     /// every row becomes that of the bounds `[0, 0]`, which is nothing. The caller has moved
+-    /// the column's value into the bounds of its rows first (`rowShift` records how much), so
++    /// the column's value into the bounds of its rows first (`rowShift` records how much; for
++    /// a column that left with its range, `rlWidening` and `ruWidening` do, side by side), so
+     /// that for an active row the activity over the active columns compares with `rl`, `ru`
+     /// as they stand. `xl`, `xu` keep the bounds the column left with. The one place where
+     /// `columnActive` turns false. O(column length).
+@@ -305,7 +316,8 @@
+     ///
+     ///     a > 0:   rl ← fl(rl − fl(a·upper)),   ru ← fl(ru − fl(a·lower))
+     ///     a < 0:   rl ← fl(rl − fl(a·lower)),   ru ← fl(ru − fl(a·upper))
+-    ///     rowShift += the larger of the two |fl(a·bound)| that are finite,   rowCount −= 1
++    ///     rlWidening += |fl(a·bound)| of the lower side,   ruWidening += that of the upper side
++    ///     (each where the side and the product are finite),   rowCount −= 1
+     ///
+     /// Each side is one product and one difference, and their rounding goes into
+     /// `rlRounding[row]`, `ruRounding[row]` exactly as `substitute(row:coefficient:value:)`
+@@ -325,9 +337,17 @@
+     /// - a product of two finite factors that overflows gives the side what the arithmetic
+     ///   gives (∓∞) and makes its number `+∞`, as in `substitute`.
+     ///
+-    /// `rowShift` takes the larger finite product magnitude: what the widening moved into
+-    /// the row's bounds, the size the empty-row check scales its tolerance by. The row's
+-    /// activity loses the column when the caller removes it (`deactivate(column:)`).
++    /// Each side keeps the magnitude of its own product, in `rlWidening[row]` and
++    /// `ruWidening[row]`: what the widening moved into that side, the size the empty-row
++    /// check and P1's verdict scale that side's tolerance by (`shift(row:side:)`). `rowShift`
++    /// is not touched: it is the number of both sides, and a widening by s in [0, 1e10]
++    /// moves 1e10 into one side and nothing into the other, which must go on being judged
++    /// at the size it had (fix cycle of PRE-10, defect A: one number for both sides let
++    /// `0 ≤ −200` pass at a tolerance of 1000). A column with equal bounds moves the same
++    /// product into both sides, and each side then reads what `substitute` would have
++    /// written to `rowShift`. A side that is or becomes infinite keeps nothing: no bound is
++    /// left on it to judge. The row's activity loses the column when the caller removes it
++    /// (`deactivate(column:)`).
+     /// Counts nothing and does not set `changed`: the rule does. O(1), no allocation.
+     ///
+     /// - Precondition: the row is active; `coefficient` is finite and not 0.
+@@ -339,7 +359,8 @@
+         let forUpper = coefficient > 0 ? lower : upper
+         let movedLower = Self.widen(&rl[row], coefficient: coefficient, columnBound: forLower, accumulated: &rlRounding[row])
+         let movedUpper = Self.widen(&ru[row], coefficient: coefficient, columnBound: forUpper, accumulated: &ruRounding[row])
+-        rowShift[row] += Swift.max(movedLower, movedUpper)
++        rlWidening[row] += movedLower
++        ruWidening[row] += movedUpper
+         rowCount[row] -= 1
+     }
+ 
+@@ -379,6 +400,15 @@
+         case upper
+     }
+ 
++    /// The magnitude that was moved into one bound of row `row`: what substituted columns
++    /// moved into both bounds (`rowShift`) and what widenings moved into that bound alone
++    /// (`rlWidening` for the lower side, `ruWidening` for the upper side). The size a
++    /// verdict on that side of the row scales its tolerance by. For a row that no widening
++    /// touched it is `rowShift[row]`, bit for bit, on both sides. O(1).
++    func shift(row: Int, side: RowSide) -> Double {
++        rowShift[row] + (side == .lower ? rlWidening[row] : ruWidening[row])
++    }
++
+     /// Relaxes one side of row `row` to its infinity: `rl ← −∞` or `ru ← +∞`. For a rule
+     /// that has found that the side cannot bind (P2). The only way to write a row bound
+     /// besides `substitute(row:coefficient:value:)`.
+@@ -623,18 +653,26 @@
+ 
+     // MARK: - Rule 3: empty rows
+ 
+-    /// The reason row `i`, which has no active column left, cannot hold: `rl ≤ 0 ≤ ru` fails
+-    /// within the feasibility tolerance scaled by what substitution moved into the row's bounds.
++    /// The tolerance of the empty-row check on one side of row `row`: the feasibility
++    /// tolerance times one more than what was moved into that side (`shift(row:side:)`).
++    /// The lower side's is what `rl ≤ 0` may miss by, the upper side's what `0 ≤ ru` may.
++    func emptyRowTolerance(row: Int, side: RowSide) -> Double {
++        feasibility * (1 + shift(row: row, side: side))
++    }
++
++    /// The reason row `i`, which has no active column left, cannot hold: `rl ≤ 0 ≤ ru` fails,
++    /// each side within the feasibility tolerance scaled by what was moved into that side's
++    /// bound (`emptyRowTolerance(row:side:)`: substituted columns count for both sides, a
++    /// widening for each side by its own product).
+     func emptyRowViolation(_ i: Int) -> String? {
+-        let tolerance = feasibility * (1 + rowShift[i])
+-        if rl[i] > tolerance || ru[i] < -tolerance {
++        if rl[i] > emptyRowTolerance(row: i, side: .lower) || ru[i] < -emptyRowTolerance(row: i, side: .upper) {
+             return "row \(lp.names.row(i)) has no variables left and requires \(rl[i]) <= 0 <= \(ru[i])"
+         }
+         return nil
+     }
+ 
+-    /// A row with no active column left says `rl ≤ 0 ≤ ru`: checked, within the feasibility
+-    /// tolerance scaled by what substitution moved into the row's bounds, and removed.
++    /// A row with no active column left says `rl ≤ 0 ≤ ru`: checked, each side within the
++    /// feasibility tolerance scaled by what was moved into that side's bound, and removed.
+     /// Nothing to do where rows are kept. Returns a reason on failure.
+     mutating func emptyRows() -> String? {
+         guard removing, rules.contains(.emptyRows) else { return nil }
+diff -ruN ../base2/Sources/ZTronLPSimplex/Simplex.swift Sources/ZTronLPSimplex/Simplex.swift
+--- ../base2/Sources/ZTronLPSimplex/Simplex.swift	2026-12-09 13:17:20
++++ Sources/ZTronLPSimplex/Simplex.swift	2026-12-12 20:04:44
+@@ -255,14 +255,17 @@
+             let text = Self.roundingFloorWarning(
+                 for: x, violation: violation, on: original, tolerances: tolerances, presolve: pre)
+             if let text { await warn(text) }
+-            if let column = pre.unboundedColumn {
+-                var ray = [Double](repeating: 0, count: original.n)
+-                ray[column] = pre.unboundedDirection
++            // The reduced problem has no column and no row: its point is the empty one, and
++            // the basis is expanded with it, so that a slack column presolve removed is named
++            // by the value `expandPrimal` gave it (fix cycle of PRE-10, defect C).
++            // The ray is presolve's own, of the problem as given: the improving column and
++            // the slack columns that move with it (defect B).
++            if let ray = pre.unboundedColumnRay() {
+                 return SimplexAnalysis(
+                     base: SolveRecord(
+                         status: .unbounded, primal: x, seconds: secondsSince(started), warnings: warnings,
+                         violation: violation),
+-                    method: method, basis: pre.expandBasis(Basis(status: [], basic: [])), iterations: 0,
++                    method: method, basis: pre.expandBasis(Basis(status: [], basic: []), primal: []), iterations: 0,
+                     phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: ray, dualRay: nil)
+             }
+             let objective = original.objective(at: x)
+@@ -273,7 +276,8 @@
+                     status: .optimal, objectiveValue: objective, bound: objective, primal: x,
+                     dual: y.map { flip * $0 }, reducedCosts: d.map { flip * $0 },
+                     seconds: secondsSince(started), warnings: warnings, violation: violation),
+-                method: method, basis: pre.expandBasis(Basis(status: [], basic: []), duals: []), iterations: 0,
++                method: method, basis: pre.expandBasis(Basis(status: [], basic: []), duals: [], primal: []),
++                iterations: 0,
+                 phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: nil, dualRay: nil)
+         case .reduced:
+             return try await solveReduced(
+@@ -795,9 +799,20 @@
+         let flip: Double = original.sense == .maximize ? -1 : 1
+         // With optimal duals the postsolve can tell which bound carries a column that a removed
+         // singleton row fixed; without them it maps the statuses alone.
+-        let basis =
+-            outcome.hasDualPoint
+-            ? pre.expandBasis(outcome.basis, duals: outcome.y) : pre.expandBasis(outcome.basis)
++        // The point goes with the basis. `outcome.x` is the engine's point of `pre.reduced`,
++        // unscaled (`SimplexEngine`: an outcome is unscaled and of the engine's problem), the
++        // problem `outcome.basis` is a basis of, and the answer's point below is
++        // `pre.expandPrimal(outcome.x)`. With it a slack column presolve removed (rule P5) is
++        // named by the value it gets back; without it the postsolve names a bound by the
++        // bounds alone, which the value need not be on (fix cycle of PRE-10, defect C). A
++        // run that failed numerically has no point, and its basis is a hint.
++        let basis: Basis
++        switch (outcome.hasDualPoint, outcome.hasPrimalPoint) {
++        case (true, true): basis = pre.expandBasis(outcome.basis, duals: outcome.y, primal: outcome.x)
++        case (true, false): basis = pre.expandBasis(outcome.basis, duals: outcome.y)
++        case (false, true): basis = pre.expandBasis(outcome.basis, primal: outcome.x)
++        case (false, false): basis = pre.expandBasis(outcome.basis)
++        }
+         var status = outcome.publicStatus
+         var primal: [Double]? = nil
+         var dual: [Double]? = nil
+@@ -845,12 +860,11 @@
+         // A run that withdrew its own "unbounded" (specification v0.2 §4.1) made that claim,
+         // both times, from a primal feasible vertex: the rest of the model has a feasible
+         // point, which is all the rule asks of it, and the column's ray is presolve's, not the
+-        // engine's. That vertex is the point of the answer. A failure of any other kind shows
+-        // no feasible point.
++        // engine's: `unboundedColumnRay()`, the column and the slack columns presolve removed
++        // that move with it (fix cycle of PRE-10, defect B). That vertex is the point of the
++        // answer. A failure of any other kind shows no feasible point.
+         let withdrawn = outcome.status == .numericalFailure(Self.unverifiedRay)
+-        if let column = pre.unboundedColumn, outcome.primalFeasible || outcome.isUnbounded || withdrawn {
+-            var ray = [Double](repeating: 0, count: original.n)
+-            ray[column] = pre.unboundedDirection
++        if let ray = pre.unboundedColumnRay(), outcome.primalFeasible || outcome.isUnbounded || withdrawn {
+             primalRay = ray
+             if withdrawn {
+                 primal = pre.expandPrimal(outcome.x)
+diff -ruN ../base2/Tests/ZTronLPCoreTests/PresolveTests.swift Tests/ZTronLPCoreTests/PresolveTests.swift
+--- ../base2/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-12 19:23:12
++++ Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-12 20:05:50
+@@ -4390,10 +4390,14 @@
+     /// a = 2:  rl ← 3 − 2·4 = −5,  ru ← 8 − 2·1 = 6.
+     /// a = −2: rl ← 3 − (−2)·1 = 5, ru ← 8 − (−2)·4 = 16.
+     /// The step has the column's and the row's bounds as they were. The row keeps two
+-    /// columns; what moved into its bounds is at most |2·4| = 8; its activity is that of x
+-    /// and y alone (0 to 20). Exact data: nothing is rounded.
++    /// columns; its activity is that of x and y alone (0 to 20). Exact data: nothing is
++    /// rounded. What moved into each side is that side's own product (fix cycle of PRE-10,
++    /// defect A; this test pinned one number for both sides, `rowShift == [8]`, before):
++    /// a = 2: |2·4| = 8 into the lower side, |2·1| = 2 into the upper side; a = −2:
++    /// |−2·1| = 2 into the lower side, |−2·4| = 8 into the upper side. Nothing was
++    /// substituted, so `rowShift` is 0.
+     @Test func aSlackIsRemovedAndItsRowWidened() {
+-        for (a, lower, upper) in [(2.0, -5.0, 6.0), (-2.0, 5.0, 16.0)] {
++        for (a, lower, upper, movedLower, movedUpper) in [(2.0, -5.0, 6.0, 8.0, 2.0), (-2.0, 5.0, 16.0, 2.0, 8.0)] {
+             let lp = denseLP(rows: [[1, 1, a]], rl: [3], ru: [8], c: [1, 1, 0], xl: [0, 0, 1], xu: [10, 10, 4])
+             guard let (pre, steps, workspace) = Self.slackRun(lp) else {
+                 Issue.record("a = \(a): infeasible")
+@@ -4406,7 +4410,11 @@
+             #expect(pre.statistics.rowsRemoved == 0 && pre.statistics.boundsTightened == 0 && pre.usedRulesBeyondV01, "a = \(a)")
+             #expect(Self.slackSteps(steps) == [[2, 0, a, 1, 4, 3, 8]] && steps.count == 1, "a = \(a)")
+             #expect(workspace.columnActive == [true, true, false] && workspace.rowCount == [2], "a = \(a)")
+-            #expect(workspace.rowShift == [8] && workspace.rlRounding == [0] && workspace.ruRounding == [0], "a = \(a)")
++            #expect(workspace.rlRounding == [0] && workspace.ruRounding == [0], "a = \(a)")
++            #expect(
++                workspace.rowShift == [0] && workspace.rlWidening == [movedLower] && workspace.ruWidening == [movedUpper],
++                "a = \(a): \(workspace.rowShift) \(workspace.rlWidening) \(workspace.ruWidening)")
++            #expect(workspace.shift(row: 0, side: .lower) == movedLower && workspace.shift(row: 0, side: .upper) == movedUpper)
+             #expect(workspace.minActivity(row: 0) == 0 && workspace.maxActivity(row: 0) == 20, "a = \(a)")
+             #expect(pre.reducePrimal([7, 8, 9]) == [7, 8], "a = \(a)")
+ 
+@@ -4461,7 +4469,11 @@
+             #expect(Self.slackSteps(steps) == [[2, 0, test.a, test.xl, test.xu, test.rl, test.ru]], "case \(index)")
+             // A side that became infinite is infinite exactly: nothing rounded is left in it.
+             #expect(workspace.rlRounding == [0] && workspace.ruRounding == [0], "case \(index)")
+-            #expect(workspace.rowShift[0].isFinite && workspace.rowCount == [2], "case \(index)")
++            // A side that is or becomes infinite keeps nothing of what was moved; nothing was substituted.
++            #expect(workspace.rowShift == [0] && workspace.rowCount == [2], "case \(index)")
++            #expect(workspace.rlWidening[0].isFinite && workspace.ruWidening[0].isFinite, "case \(index)")
++            #expect(test.lower.isFinite || workspace.rlWidening == [0], "case \(index)")
++            #expect(test.upper.isFinite || workspace.ruWidening == [0], "case \(index)")
+         }
+     }
+ 
+@@ -4558,7 +4570,9 @@
+         #expect(workspace.slackColumns() == nil)
+         #expect(workspace.rl == [0x1.6666666666666p-1] && workspace.ru == [0x1.e666666666666p+0])
+         #expect(workspace.rlRounding == [0x1p-55] && workspace.ruRounding == [0x1.8p-54])
+-        #expect(workspace.rowCount == [2] && workspace.rowShift == [0x1.3333333333334p-2])
++        // Each side keeps the magnitude of its own product: p on the lower side, q = a on the upper.
++        #expect(workspace.rowCount == [2] && workspace.rowShift == [0])
++        #expect(workspace.rlWidening == [0x1.3333333333334p-2] && workspace.ruWidening == [a])
+         var atUpper = Self.slackWorkspace(lp)
+         atUpper.substitute(row: 0, coefficient: a, value: 3)
+         var atLower = Self.slackWorkspace(lp)
+@@ -4581,6 +4595,7 @@
+         var open = Self.slackWorkspace(denseLP(rows: [[1, 1, a]], rl: [-inf], ru: [2], c: [1, 1, 0], xl: [0, 0, -inf], xu: [10, 10, 3]))
+         open.widen(row: 0, coefficient: a, lower: -inf, upper: 3)
+         #expect(open.rl == [-inf] && open.ru == [inf] && open.rlRounding == [0] && open.ruRounding == [0] && open.rowShift == [0])
++        #expect(open.rlWidening == [0] && open.ruWidening == [0])
+     }
+ 
+     /// A stored zero of the slack in another row is no entry of that row, and the row's
+@@ -4597,7 +4612,229 @@
+         #expect(workspace.rowCount == [2, 2])
+         #expect(workspace.slackColumns() == nil)
+         #expect(workspace.rowCount == [1, 1] && workspace.rl == [-1, -inf] && workspace.ru == [4, 9])
+-        #expect(workspace.rowShift == [2, 0] && workspace.ruRounding == [0, 0] && !workspace.columnActive[1])
++        // r0 lost 1·2 on its lower side and 1·0 on its upper side; r1 lost nothing.
++        #expect(workspace.rowShift == [0, 0] && workspace.rlWidening == [2, 0] && workspace.ruWidening == [0, 0])
++        #expect(workspace.ruRounding == [0, 0] && !workspace.columnActive[1])
++    }
++
++    /// Fix cycle of PRE-10, defect A. A slack with equal bounds, xl = xu = v, moves the same
++    /// product a·v into both sides of its row, so the widening leaves the row exactly as
++    /// the fixed-column rule does, which substitutes the column at v: the same bounds, the
++    /// same rounding numbers, the same count, and on each side the same size for a verdict,
++    /// |fl(a·v)| (`substitute` adds it to `rowShift`, the widening to each side's own
++    /// number), so the same tolerance of the empty-row check, 1e-7·(1 + |fl(a·v)|), and of
++    /// P1's verdict.
++    ///
++    ///     1 ≤ x + y + a·s ≤ 2,   x, y in [0, 10],   s fixed at v
++    ///
++    /// Entries and values large and small, exact and rounded, both signs, a product that
++    /// underflows. The reference workspace is a row that no widening touched: it reads
++    /// `rowShift` itself on both sides.
++    @Test func aFixedSlackLeavesItsRowAsTheFixedColumnRuleDoes() {
++        let entries: [Double] = [1, -1, 0.1, -3e7, 1e-9, 2.5e10, -0x1p-600]
++        let values: [Double] = [0, 1, -2, 0.1, 1e10, -3e-8, 0x1p-500]
++        for a in entries {
++            for v in values {
++                let lp = denseLP(rows: [[1, 1, a]], rl: [1], ru: [2], c: [1, 1, 0], xl: [0, 0, v], xu: [10, 10, v])
++                var widened = Self.slackWorkspace(lp)
++                #expect(widened.slackColumns() == nil && !widened.columnActive[2], "a \(a), v \(v)")
++                var fixed = Self.slackWorkspace(lp, options: .init(rules: [.fixedColumns]))
++                #expect(fixed.fixedColumns() == nil && !fixed.columnActive[2], "a \(a), v \(v)")
++                let moved = abs(a * v)
++                #expect(fixed.rowShift == [moved] && widened.rowShift == [0], "a \(a), v \(v): \(widened.rowShift)")
++                #expect(
++                    widened.rl[0].bitPattern == fixed.rl[0].bitPattern && widened.ru[0].bitPattern == fixed.ru[0].bitPattern,
++                    "a \(a), v \(v): [\(widened.rl[0]), \(widened.ru[0])] against [\(fixed.rl[0]), \(fixed.ru[0])]")
++                #expect(widened.rlRounding == fixed.rlRounding && widened.ruRounding == fixed.ruRounding, "a \(a), v \(v)")
++                #expect(widened.rowCount == fixed.rowCount && widened.rowCount == [2], "a \(a), v \(v)")
++                for side in [PresolveWorkspace.RowSide.lower, .upper] {
++                    #expect(
++                        fixed.shift(row: 0, side: side) == moved && widened.shift(row: 0, side: side) == moved,
++                        "a \(a), v \(v), \(side): \(widened.shift(row: 0, side: side)) against \(moved)")
++                    #expect(fixed.emptyRowTolerance(row: 0, side: side) == 1e-7 * (1 + moved), "a \(a), v \(v), \(side)")
++                    #expect(
++                        widened.emptyRowTolerance(row: 0, side: side) == fixed.emptyRowTolerance(row: 0, side: side),
++                        "a \(a), v \(v), \(side)")
++                }
++                for atMinimum in [true, false] {
++                    #expect(
++                        widened.activityVerdictTolerance(row: 0, atMinimum: atMinimum)
++                            == fixed.activityVerdictTolerance(row: 0, atMinimum: atMinimum), "a \(a), v \(v), \(atMinimum)")
++                }
++            }
++        }
++    }
++
++    /// Fix cycle of PRE-10, defect A, the other direction: the repair refuses no healthy
++    /// case. A side that a widening moved by 1e10 is judged at 1e10, with the same verdict
++    /// as when the column is fixed at the bound that supplies that side and substituted.
++    ///
++    ///     lower side:  1e10 + 100 + δ ≤ x + a·s ≤ 3e10,    a·s in [0, 1e10],    then x = 100
++    ///     upper side:  −3e10 ≤ x + a·s ≤ −1e10 − 100 − δ,   a·s in [−1e10, 0],   then x = −100
++    ///
++    /// Lower side: the widening takes 1e10 off rl (a = 1: s at its upper bound 1e10; a = −1:
++    /// s at its lower bound −1e10) and 0 off ru: rl = 100 + δ, ru = 3e10, exact (integers
++    /// below 2⁵³). x leaves at 100: rl = δ. The empty row asks δ ≤ 0 and misses by δ. What
++    /// moved into the lower side is 1e10 + 100, so its tolerance is 1e-7·(1 + 100 + 1e10) =
++    /// 1000.0000101: δ = 500 passes and δ = 2000 does not. Into the upper side moved the 100
++    /// of x alone. Upper side: the mirror image, ru = −δ. With s fixed at the supplying
++    /// bound the fixed-column rule leaves the same judged bound and `rowShift` = 1e10 + 100:
++    /// the same verdicts. 500 is 5e-8 of 1e10, inside the relative tolerance 1e-7; 2000 is
++    /// 2e-7, outside.
++    @Test func aSideMovedByAWideningIsJudgedAtWhatMovedIntoIt() {
++        let cases: [(a: Double, lower: Double, upper: Double, supplying: Double, lowerSide: Bool)] = [
++            (1, 0, 1e10, 1e10, true), (-1, -1e10, 0, -1e10, true), (1, -1e10, 0, -1e10, false), (-1, 0, 1e10, 1e10, false),
++        ]
++        for (index, test) in cases.enumerated() {
++            for (miss, refused) in [(500.0, false), (2000.0, true)] {
++                let rl = test.lowerSide ? 1e10 + 100 + miss : -3e10
++                let ru = test.lowerSide ? 3e10 : -1e10 - 100 - miss
++                let value: Double = test.lowerSide ? 100 : -100
++                // x leaves at `value`, as a fixed column would; whether the empty row is refused.
++                func emptied(_ workspace: inout PresolveWorkspace) -> Bool {
++                    workspace.setBounds(column: 0, lower: value, upper: value)
++                    workspace.substitute(row: 0, coefficient: 1, value: value)
++                    workspace.deactivate(column: 0)
++                    return workspace.emptyRowViolation(0) != nil
++                }
++                let lp = denseLP(
++                    rows: [[1, test.a]], rl: [rl], ru: [ru], c: [1, 0], xl: [-1000, test.lower], xu: [1000, test.upper])
++                var widened = Self.slackWorkspace(lp)
++                #expect(widened.slackColumns() == nil && !widened.columnActive[1], "case \(index), miss \(miss)")
++                let widenedRefused = emptied(&widened)
++                #expect((test.lowerSide ? widened.rl : widened.ru) == [test.lowerSide ? miss : -miss], "case \(index), miss \(miss)")
++                #expect(
++                    widened.shift(row: 0, side: test.lowerSide ? .lower : .upper) == 1e10 + 100,
++                    "case \(index), miss \(miss): \(widened.rowShift) \(widened.rlWidening) \(widened.ruWidening)")
++                #expect(
++                    widened.shift(row: 0, side: test.lowerSide ? .upper : .lower) == 100,
++                    "case \(index), miss \(miss): \(widened.rowShift) \(widened.rlWidening) \(widened.ruWidening)")
++                let fixedLP = denseLP(
++                    rows: [[1, test.a]], rl: [rl], ru: [ru], c: [1, 0], xl: [-1000, test.supplying], xu: [1000, test.supplying])
++                var fixed = Self.slackWorkspace(fixedLP, options: .init(rules: [.fixedColumns]))
++                #expect(fixed.fixedColumns() == nil && !fixed.columnActive[1], "case \(index), miss \(miss)")
++                let fixedRefused = emptied(&fixed)
++                #expect(fixed.rowShift == [1e10 + 100], "case \(index), miss \(miss)")
++                #expect((test.lowerSide ? fixed.rl : fixed.ru) == [test.lowerSide ? miss : -miss], "case \(index), miss \(miss)")
++                #expect(
++                    widenedRefused == refused && fixedRefused == refused,
++                    "case \(index), miss \(miss): widened \(widenedRefused), fixed \(fixedRefused)")
++            }
++        }
++    }
++
++    /// Fix cycle of PRE-10, defect A, the second reader: P1's verdict tolerance reads the
++    /// side its test is on (`L_i > ru + τ` the upper side, `U_i < rl − τ` the lower side).
++    ///
++    ///     5e9 ≤ x + y + s ≤ 5e9,   x, y in [0, 10],   s in [0, 1e10]
++    ///
++    /// The widening takes 1·1e10 off the lower side and 1·0 off the upper side: the row is
++    /// [−5e9, 5e9]. The bounds' magnitudes, as given and as stored, are all 5e9, so the
++    /// first term of the verdict's tolerance is 1e-7·5e9 on both sides. What moved: 1e10
++    /// into the lower side, 0 into the upper side. The summed contributions: 10 + 10 at the
++    /// maximum, 0 at the minimum. So τ is the largest of 1e-7·5e9, 1e-7·1e10 and 1e-7·20
++    /// for the lower side, which is 1e-7·1e10, and the largest of 1e-7·5e9, 0 and 0 for the
++    /// upper side, which is 1e-7·5e9: half of the lower side's.
++    @Test func theVerdictOfP1ReadsWhatMovedIntoTheSideItJudges() {
++        let lp = denseLP(rows: [[1, 1, 1]], rl: [5e9], ru: [5e9], c: [1, 1, 0], xl: [0, 0, 0], xu: [10, 10, 1e10])
++        var workspace = Self.slackWorkspace(lp)
++        #expect(workspace.slackColumns() == nil)
++        #expect(workspace.rl == [-5e9] && workspace.ru == [5e9])
++        #expect(workspace.activityVerdictTolerance(row: 0, atMinimum: false) == 1e-7 * 1e10)
++        #expect(workspace.activityVerdictTolerance(row: 0, atMinimum: true) == 1e-7 * 5e9)
++    }
++
++    /// Fix cycle of PRE-10, defect B. The direction a removed slack takes in a ray
++    /// (`slackRay` in `SlackColumns.lean`): 0 where the direction ρ of its row over the
++    /// other columns keeps the row's own recession (a finite rl asks 0 ≤ ρ, a finite ru
++    /// asks ρ ≤ 0), else −ρ/a, which puts the row's direction at ρ + a·(−ρ/a) = 0
++    /// (`slack_ray_row_zero`). By hand, for a = 2 and a = −2:
++    ///
++    ///     row as it was    ρ = −3     ρ = 0     ρ = 3
++    ///     [1, 5]           3/a        0         −3/a
++    ///     [1, +∞)          3/a        0         0
++    ///     (−∞, 5]          0          0         −3/a
++    ///     (−∞, +∞)         0          0         0
++    @Test func aSlackTakesTheDirectionItsRowAsksOfIt() {
++        for a in [2.0, -2.0] {
++            let table: [(rl: Double, ru: Double, expected: [Double])] = [
++                (1, 5, [3 / a, 0, -3 / a]), (1, inf, [3 / a, 0, 0]), (-inf, 5, [0, 0, -3 / a]), (-inf, inf, [0, 0, 0]),
++            ]
++            for row in table {
++                for (k, rho) in [-3.0, 0.0, 3.0].enumerated() {
++                    let t = Presolve.slackRay(activity: rho, coefficient: a, rowLower: row.rl, rowUpper: row.ru)
++                    #expect(t == row.expected[k], "a \(a), row [\(row.rl), \(row.ru)], ρ \(rho): \(t)")
++                    // What the proof says of the value: the row's direction with the slack keeps
++                    // the row's recession (`slack_ray_good`).
++                    let direction = rho + a * t
++                    #expect((!row.rl.isFinite || direction >= 0) && (!row.ru.isFinite || direction <= 0), "a \(a), ρ \(rho)")
++                }
++            }
++        }
++    }
++
++    /// Fix cycle of PRE-10, defect B: a ray of the reduced problem comes back with its
++    /// slacks moving (`slack_ray_recession`). P5 alone, by hand.
++    ///
++    /// One slack: `min −x + y`, `x − y − s = 0`, x, y, s ≥ 0 (y has a cost, so s is the
++    /// only slack). The rule leaves `x − y ≥ 0` (rl ← 0 + 1·0, ru ← 0 + 1·∞). The direction
++    /// (2, 1) of the reduced problem has ρ = 2 − 1 = 1, and the row as given has ru = 0: s
++    /// takes −1/(−1) = 1, and (2, 1, 1) keeps the equation, with the slope −2 + 1 = −1. The
++    /// direction (1, 1) has ρ = 0: s stays. With s left at 0, (2, 1, 0) moves the row by 1
++    /// against ru = 0; `rayCheck` measures on the ray scaled by its largest entry, 2: 1/2.
++    ///
++    /// Two slacks of one row: `x − s − 2t = 0`, s in [0, 4], t ≥ 0. s is taken first: the
++    /// row is `0 ≤ x − 2t ≤ 4`; then t: `x ≥ 0`. Back, for the direction (1) of x: t is
++    /// undone first, with the row as it was then, [0, 4], and ρ = 1 over x alone: 1 ≤ 0
++    /// fails, so t takes −1/(−2) = 1/2. Then s, with the row [0, 0] and ρ = 1 − 2·(1/2) = 0
++    /// over x and t: s stays, as a column with two bounds must. (1, 0, 1/2) keeps the
++    /// equation: 1 − 0 − 1 = 0.
++    @Test func aRayOfTheReducedProblemMovesTheSlacksOfItsRows() {
++        let one = denseLP(rows: [[1, -1, -1]], rl: [0], ru: [0], c: [-1, 1, 0], xl: [0, 0, 0], xu: [inf, inf, inf])
++        let pre = Presolve.run(one, options: Self.onlySlackColumns)
++        #expect(pre.columnOrigin == [0, 1] && pre.reduced.rl == [0] && pre.reduced.ru == [inf])
++        #expect(pre.expandPrimalRay([2, 1]) == [2, 1, 1])
++        #expect(pre.expandPrimalRay([1, 1]) == [1, 1, 0])
++        #expect(one.rayCheck([2, 1, 1]) == nil && one.rayCheck([2, 1, 0]) == 0.5)
++        #expect(pre.unboundedColumnRay() == nil)                                  // P5 alone records no improving column
++
++        let two = denseLP(rows: [[1, -1, -2]], rl: [0], ru: [0], c: [-1, 0, 0], xl: [0, 0, 0], xu: [inf, 4, inf])
++        let both = Presolve.run(two, options: Self.onlySlackColumns)
++        #expect(both.columnOrigin == [0] && both.reduced.rl == [0] && both.reduced.ru == [inf])
++        #expect(both.expandPrimalRay([1]) == [1, 0, 0.5])
++        #expect(both.expandPrimalRay([0]) == [0, 0, 0])
++        #expect(two.rayCheck([1, 0, 0.5]) == nil)
++    }
++
++    /// Fix cycle of PRE-10, defect B, on the model it was found on and its neighbours, by
++    /// hand. In each, `min −x` with x ≥ 0 improves forever and the one row holds x and a
++    /// slack; with every rule on, the slack is taken, the row goes, and x is recorded as
++    /// the improving column. The ray of the problem as given:
++    ///
++    ///     x − s = 0,  s ≥ 0:        (1, 1).   ρ = 1, ru = 0 is finite: s takes −1/(−1).
++    ///     x − 2s = 0, s ≥ 0:        (1, 1/2). s takes −1/(−2).
++    ///     x + s = 0,  s ≤ 0:        (1, −1).  s takes −1/1, and may fall forever.
++    ///     −3 ≤ x − s ≤ 3, s ≥ 0:    (1, 1).   ρ = 1 and ru = 3 is finite.
++    ///     x − s ≥ 0,  s ≥ 0:        (1, 0).   ρ = 1 ≥ 0 and there is no upper bound: s stays.
++    ///
++    /// In the first four the column alone, (1, 0), is no ray: the row moves by 1 against a
++    /// finite upper bound.
++    @Test func theRayOfAnImprovingColumnMovesTheSlacksOfItsRows() {
++        let models: [(a: Double, rl: Double, ru: Double, sl: Double, su: Double, ray: [Double], alone: Bool)] = [
++            (-1, 0, 0, 0, inf, [1, 1], false), (-2, 0, 0, 0, inf, [1, 0.5], false), (1, 0, 0, -inf, 0, [1, -1], false),
++            (-1, -3, 3, 0, inf, [1, 1], false), (-1, 0, inf, 0, inf, [1, 0], true),
++        ]
++        for (index, model) in models.enumerated() {
++            let lp = denseLP(rows: [[1, model.a]], rl: [model.rl], ru: [model.ru], c: [-1, 0], xl: [0, model.sl], xu: [inf, model.su])
++            #expect(lp.rayCheck(model.ray) == nil, "model \(index)")
++            #expect((lp.rayCheck([1, 0]) == nil) == model.alone, "model \(index)")
++            let pre = Presolve.run(lp, options: Self.allAndSlackColumns)
++            #expect(pre.unboundedColumn == 0 && pre.unboundedDirection == 1, "model \(index): \(pre.outcome)")
++            #expect(pre.unboundedColumnRay() == model.ray, "model \(index): \(String(describing: pre.unboundedColumnRay()))")
++        }
++        // No column recorded, no ray: a model with an optimum.
++        let bounded = denseLP(rows: [[1, -1]], rl: [0], ru: [0], c: [1, 0], xl: [0, 0], xu: [inf, inf])
++        #expect(Presolve.run(bounded, options: Self.allAndSlackColumns).unboundedColumnRay() == nil)
+     }
+ 
+     /// PRE-10.3. The known point of each of the 100 instances with planted slacks through the
+diff -ruN ../base2/Tests/ZTronLPSimplexTests/SlackColumnsBasisEngineTests.swift Tests/ZTronLPSimplexTests/SlackColumnsBasisEngineTests.swift
+--- ../base2/Tests/ZTronLPSimplexTests/SlackColumnsBasisEngineTests.swift	1970-01-01 01:00:00
++++ Tests/ZTronLPSimplexTests/SlackColumnsBasisEngineTests.swift	2026-12-12 19:51:23
+@@ -0,0 +1,162 @@
++// Rule P5 (slack column singletons, PRE-10) through the simplex as a caller runs it: the
++// basis an answer carries names the values of the answer's own point. Fix cycle of PRE-10
++// (2026-12-12), defect C: the simplex took its basis from the forms of `expandBasis` that
++// are given no point, which choose a bound for a removed slack by the bounds alone. The
++// tests here use the default presolve, so they judge the rule only once it is among the
++// default rules (PRE-10.6); before that they hold without it.
++
++import Testing
++import ZTronLPCore
++import ZTronLPNumerics
++@testable import ZTronLPSimplex
++
++@Suite struct SlackColumnsBasisEngineTests {
++    struct Generator {
++        var state: UInt64
++        init(_ seed: UInt64) { state = seed &+ 0x9E37_79B9_7F4A_7C15 }
++        mutating func next() -> UInt64 {
++            state = state &+ 0x9E37_79B9_7F4A_7C15
++            var z = state
++            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
++            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
++            return z ^ (z >> 31)
++        }
++        mutating func pick<T>(_ xs: [T]) -> T { xs[Int(next() % UInt64(xs.count))] }
++    }
++
++    /// A small problem with an optimum, by construction: 2 to 4 columns in [−5, 5] with a
++    /// cost (so the objective is bounded), 1 to 3 rows over them, and in every row one or two
++    /// slacks (cost 0, entry of either sign, in no other row) whose bounds are finite, one-sided
++    /// or absent. No row is an equation: a range, `≥` or `≤`, placed around the activity of a
++    /// point inside every column's bounds (so the problem is feasible).
++    static func instance(_ seed: UInt64) -> CompiledLP {
++        var g = Generator(seed)
++        let k = 2 + Int(g.next() % 3)
++        let m = 1 + Int(g.next() % 3)
++        var c: [Double] = [], xl: [Double] = [], xu: [Double] = [], inside: [Double] = []
++        for _ in 0..<k {
++            c.append(g.pick([-2, -1, 0.5, 1, 3]))
++            xl.append(-5); xu.append(5)
++            inside.append(Double(g.next() % 7) - 3)
++        }
++        var rows: [[Double]] = (0..<m).map { _ in (0..<k).map { _ in g.pick([0, 1, -1, 2, 0.5]) } }
++        for i in 0..<m {
++            for _ in 0..<(1 + Int(g.next() % 2)) {
++                let a: Double = g.pick([1, -1, 2.5, -0.5, 3, -7])
++                let lower: Double, upper: Double, value: Double
++                switch g.next() % 4 {
++                case 0: lower = 0; upper = g.pick([1, 4, 10]); value = upper / 2
++                case 1: lower = g.pick([0, -2, 1]); upper = .infinity; value = lower + 1
++                case 2: lower = -.infinity; upper = g.pick([0, 3]); value = upper - 1
++                default: lower = -.infinity; upper = .infinity; value = 0
++                }
++                for r in 0..<m { rows[r].append(r == i ? a : 0) }
++                c.append(0); xl.append(lower); xu.append(upper); inside.append(value)
++            }
++        }
++        var rl: [Double] = [], ru: [Double] = []
++        for i in 0..<m {
++            var activity = 0.0
++            for j in 0..<c.count { activity += rows[i][j] * inside[j] }
++            switch g.next() % 3 {
++            case 0: rl.append(activity - 1); ru.append(activity + 2)
++            case 1: rl.append(activity - 1); ru.append(.infinity)
++            default: rl.append(-.infinity); ru.append(activity + 1)
++            }
++        }
++        return denseLP(c: c, rows: rows, rl: rl, ru: ru, xl: xl, xu: xu)
++    }
++
++    /// Whether a status names the value `v` of a column or a row with the bounds `l`, `u`: a
++    /// nonbasic one sits on the bound it names, to 1e-9 relative; one called free has no
++    /// bound and sits at 0; one called fixed has equal bounds. A basic one is not judged.
++    static func names(_ status: BasisStatus, _ v: Double, _ l: Double, _ u: Double) -> Bool {
++        func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-9 * (1 + abs(b)) }
++        switch status {
++        case .basic: return true
++        case .atLower: return l.isFinite && near(v, l)
++        case .atUpper: return u.isFinite && near(v, u)
++        case .fixed: return l == u && near(v, l)
++        case .free: return !l.isFinite && !u.isFinite && near(v, 0)
++        }
++    }
++
++    /// 400 generated problems, each method, the default presolve: the answer is optimal (the
++    /// family has an optimum by construction), its basis has exactly m basic columns and
++    /// factors on the problem as given, and every nonbasic status, of a column or of a row's
++    /// logical, names the value the answer's own point gives it. With P5 among the default
++    /// rules the presolve removes slacks of the family, so at least one firing is expected
++    /// then; the count of firings is in the message.
++    @Test(arguments: [Simplex.Method.dual, .primal])
++    func theBasisOfAnAnswerNamesTheValuesOfItsOwnPoint(_ method: Simplex.Method) async throws {
++        var wrongStatuses = 0, wrongCounts = 0, notFactorable = 0, notOptimal = 0, fired = 0, withSlack = 0
++        var first = ""
++        for seed in UInt64(0)..<400 {
++            let lp = Self.instance(seed)
++            let firings = Presolve.run(lp).statistics.fired(.slackColumns)
++            fired += firings
++            if firings > 0 { withSlack += 1 }
++            let analysis = try await Simplex(method).solve(lp)
++            guard analysis.status == .optimal, let x = analysis.primal else {
++                notOptimal += 1
++                if first.isEmpty { first = "seed \(seed): \(analysis.status)" }
++                continue
++            }
++            let basis = analysis.basis
++            if basis.basic.count != lp.m || basis.status.filter({ $0 == .basic }).count != lp.m
++                || basis.status.count != lp.n + lp.m
++            {
++                wrongCounts += 1
++                if first.isEmpty { first = "seed \(seed): \(basis.basic.count) basic of \(lp.m) rows" }
++                continue
++            }
++            var factorization = DenseLUBasis()
++            do { try factorization.refactor(basic: basis.basic, lp: lp) } catch {
++                notFactorable += 1
++                if first.isEmpty { first = "seed \(seed): the basis \(basis.basic) does not factor" }
++            }
++            let activity = lp.rowActivity(x)
++            for j in 0..<lp.n where !Self.names(basis.status[j], x[j], lp.xl[j], lp.xu[j]) {
++                wrongStatuses += 1
++                if first.isEmpty {
++                    first = "seed \(seed): column \(j) is \(basis.status[j]) at \(x[j]) in [\(lp.xl[j]), \(lp.xu[j])]"
++                }
++            }
++            for i in 0..<lp.m where !Self.names(basis.status[lp.n + i], activity[i], lp.rl[i], lp.ru[i]) {
++                wrongStatuses += 1
++                if first.isEmpty {
++                    first = "seed \(seed): row \(i) is \(basis.status[lp.n + i]) at \(activity[i]) in [\(lp.rl[i]), \(lp.ru[i])]"
++                }
++            }
++        }
++        let summary =
++            "\(method): P5 fired \(fired) times on \(withSlack) of 400 problems; statuses that do not name their value \(wrongStatuses), wrong counts \(wrongCounts), bases that do not factor \(notFactorable), not optimal \(notOptimal); first: \(first)"
++        #expect(notOptimal == 0, "\(summary)")
++        #expect(wrongCounts == 0, "\(summary)")
++        #expect(notFactorable == 0, "\(summary)")
++        #expect(wrongStatuses == 0, "\(summary)")
++        if Presolve.Options.Rules.all.contains(.slackColumns) { #expect(fired > 0, "\(summary)") }
++    }
++
++    /// The smallest case, by hand: `min x`, `3 ≤ x + s ≤ 8`, x in [0, 10], s in [1, 4].
++    /// The optimum is x = 0 (its cost is 1 and x ≥ 0), which needs s ≥ 3. With the slack
++    /// removed the row is `3 − 4 ≤ x ≤ 8 − 1`, x = 0 lies strictly inside, and the value the
++    /// postsolve gives the slack is the nearest of its bounds that keeps the row: stage 2
++    /// tries s = 1 (row at 1 < 3, no), then s = 4 (row at 4, yes). So the point is (0, 4):
++    /// x nonbasic at its lower bound, s nonbasic at its upper bound, the row's logical basic
++    /// at 4, strictly inside [3, 8]. One basic column for one row.
++    @Test(arguments: [Simplex.Method.dual, .primal])
++    func aSlackOfARangeIsNamedAtTheBoundItsValueIsOn(_ method: Simplex.Method) async throws {
++        let lp = denseLP(c: [1, 0], rows: [[1, 1]], rl: [3], ru: [8], xl: [0, 1], xu: [10, 4])
++        let analysis = try await Simplex(method).solve(lp)
++        #expect(analysis.status == .optimal)
++        #expect(analysis.objectiveValue == 0)
++        let x = try #require(analysis.primal)
++        #expect(x[0] == 0)
++        #expect(x[1] >= 3 && x[1] <= 4, "s = \(x[1])")
++        let basis = analysis.basis
++        #expect(basis.status.filter { $0 == .basic }.count == 1, "\(basis.status)")
++        #expect(Self.names(basis.status[1], x[1], 1, 4), "s is \(basis.status[1]) at \(x[1])")
++        #expect(Self.names(basis.status[2], x[0] + x[1], 3, 8), "the row is \(basis.status[2]) at \(x[0] + x[1])")
++    }
++}
+diff -ruN ../base2/Tests/ZTronLPSimplexTests/SlackColumnsRayEngineTests.swift Tests/ZTronLPSimplexTests/SlackColumnsRayEngineTests.swift
+--- ../base2/Tests/ZTronLPSimplexTests/SlackColumnsRayEngineTests.swift	1970-01-01 01:00:00
++++ Tests/ZTronLPSimplexTests/SlackColumnsRayEngineTests.swift	2026-12-12 20:05:13
+@@ -0,0 +1,231 @@
++// Rule P5 (slack column singletons, PRE-10) through the simplex: the rays. Fix cycle of
++// PRE-10 (2026-12-12), defect B: a removed slack was given the direction 0 in a primal ray,
++// so `min −x`, `x − s = 0`, x, s ≥ 0 came back unbounded along (1, 0), which breaks the
++// row. The primal rays are judged by `CompiledLP.rayCheck` and the dual rays by
++// `CompiledLP.farkasCheck`, both on the problem as given. Each family is run with the rule
++// switched on by its option (the reduced problem solved by the simplex without presolve and
++// the ray expanded by the presolve), and through `Simplex.solve` with the default presolve,
++// which judges the rule once it is among the default rules (PRE-10.6).
++
++import Testing
++import ZTronLPCore
++@testable import ZTronLPSimplex
++
++@Suite struct SlackColumnsRayEngineTests {
++    typealias Generator = SlackColumnsBasisEngineTests.Generator
++
++    static let ruleSets: [(String, Presolve.Options)] = [
++        ("P5", Presolve.Options(rules: [.slackColumns])),
++        ("all+P5", Presolve.Options(rules: Presolve.Options.Rules.all.union(.slackColumns))),
++    ]
++
++    /// A problem that is feasible and unbounded, by construction: 2 to 4 columns x ≥ 0
++    /// without an upper bound; the direction d with d_0 = 1 and the others 0 or 1; the costs
++    /// −5 on x_0 and 0 or 1 on the others, so the slope cᵀd is at most −5 + 3 = −2. Every
++    /// row (1 to 3 of them: an equation, a range, `≥` or `≤`) has one slack, whose entry is
++    /// of either sign. Where the row's direction ρ = (A·d)_i leaves a finite bound of the
++    /// row, the slack has no bound on the side it must move to (t = −ρ/a), so that (d, t) is
++    /// a ray; its other bound, and both bounds where the row keeps ρ, are finite or not at
++    /// random. The row's bounds are placed around the activity of a point inside every
++    /// column's bounds, so the problem is feasible.
++    static func unbounded(_ seed: UInt64) -> CompiledLP {
++        var g = Generator(seed)
++        let k = 2 + Int(g.next() % 3)
++        let m = 1 + Int(g.next() % 3)
++        var c: [Double] = [-5], d: [Double] = [1], inside: [Double] = [Double(g.next() % 4)]
++        for _ in 1..<k {
++            c.append(Double(g.next() % 2)); d.append(Double(g.next() % 2)); inside.append(Double(g.next() % 4))
++        }
++        var xl = [Double](repeating: 0, count: k), xu = [Double](repeating: .infinity, count: k)
++        var rows: [[Double]] = (0..<m).map { _ in (0..<k).map { _ in g.pick([0, 1, -1, 2, 0.5]) } }
++        var rl: [Double] = [], ru: [Double] = []
++        for i in 0..<m {
++            var rho = 0.0, activity = 0.0
++            for j in 0..<k { rho += rows[i][j] * d[j]; activity += rows[i][j] * inside[j] }
++            let a: Double = g.pick([1, -1, 2.5, -0.5])
++            let kind = g.next() % 4                       // 0 equation, 1 range, 2 ≥, 3 ≤
++            let hasLower = kind != 3, hasUpper = kind != 2
++            // The side the slack must be free on, if any: t = −ρ/a.
++            let mustMove = (hasUpper && rho > 0) || (hasLower && rho < 0)
++            let t = mustMove ? -rho / a : 0
++            var lower: Double = g.next() % 2 == 0 ? Double(g.next() % 3) - 2 : -.infinity
++            var upper: Double = g.next() % 2 == 0 ? (lower.isFinite ? lower : 0) + 1 + Double(g.next() % 3) : .infinity
++            if t > 0 { upper = .infinity }
++            if t < 0 { lower = -.infinity }
++            let value = lower.isFinite ? (upper.isFinite ? (lower + upper) / 2 : lower + 1) : (upper.isFinite ? upper - 1 : 0)
++            for r in 0..<m { rows[r].append(r == i ? a : 0) }
++            c.append(0); xl.append(lower); xu.append(upper)
++            let whole = activity + a * value
++            switch kind {
++            case 0: rl.append(whole); ru.append(whole)
++            case 1: rl.append(whole - 1); ru.append(whole + 2)
++            case 2: rl.append(whole - 1); ru.append(.infinity)
++            default: rl.append(-.infinity); ru.append(whole + 1)
++            }
++        }
++        return denseLP(c: c, rows: rows, rl: rl, ru: ru, xl: xl, xu: xu)
++    }
++
++    /// A problem with no feasible point, by construction: 2 to 4 columns in [0, 5], one
++    /// vector a over them, and two rows that ask of a·x more than they allow of it,
++    ///
++    ///     r0:  a·x + α0·s0 ≥ L,   α0·s0 in [0, |α0|·u0]:    a·x ≥ L − |α0|·u0 = mid + gap
++    ///     r1:  a·x + α1·s1 ≤ U,   α1·s1 in [−|α1|·u1, 0]:   a·x ≤ U + |α1|·u1 = mid
++    ///
++    /// with gap 1, 2 or 5 and mid the value of a·x at a point of the box. Each row is
++    /// one-sided or a range with its other side 50 away. Without their slacks' ranges the
++    /// rows do not contradict each other; with the rows widened they do.
++    static func infeasible(_ seed: UInt64) -> CompiledLP {
++        var g = Generator(seed)
++        let k = 2 + Int(g.next() % 3)
++        var a: [Double] = [], c: [Double] = [], mid = 0.0
++        for _ in 0..<k {
++            a.append(g.pick([1, -1, 2, 0.5])); c.append(g.pick([-2, -1, 1, 3]))
++            mid += a.last! * Double(1 + g.next() % 4)
++        }
++        let alpha0: Double = g.pick([1, -1, 2.5, -0.5]), alpha1: Double = g.pick([1, -1, 2.5, -0.5])
++        let u0: Double = g.pick([1, 2, 4]), u1: Double = g.pick([1, 3])
++        let gap: Double = g.pick([1, 2, 5])
++        let lower = mid + gap + abs(alpha0) * u0
++        let upper = mid - abs(alpha1) * u1
++        let rl = [lower, g.next() % 2 == 0 ? -.infinity : upper - 50]
++        let ru = [g.next() % 2 == 0 ? .infinity : lower + 50, upper]
++        return denseLP(
++            c: c + [0, 0], rows: [a + [alpha0, 0], a + [0, alpha1]], rl: rl, ru: ru,
++            xl: [Double](repeating: 0, count: k) + [alpha0 > 0 ? 0 : -u0, alpha1 > 0 ? -u1 : 0],
++            xu: [Double](repeating: 5, count: k) + [alpha0 > 0 ? u0 : 0, alpha1 > 0 ? 0 : u1])
++    }
++
++    /// 300 unbounded problems, each rule set, each method. The reduced problem is solved
++    /// without presolve. Where the engine answers unbounded, its ray is expanded by
++    /// `expandPrimalRay`; where the presolve recorded an improving column and the engine
++    /// found the rest feasible, the ray is `unboundedColumnRay()`, as in `Simplex.solve`.
++    /// Every such ray passes `rayCheck` on the problem as given, every problem yields one
++    /// (the family is unbounded by construction), and in some of them a removed slack moves
++    /// (the family is built so that it has to).
++    @Test(arguments: [Simplex.Method.dual, .primal])
++    func aRayOfAnUnboundedProblemWithSlacksIsARayOfTheProblemAsGiven(_ method: Simplex.Method) async throws {
++        for (name, options) in Self.ruleSets {
++            var engineRays = 0, ownRays = 0, refused = 0, none = 0, withMovingSlack = 0, worst = 0.0
++            var first = ""
++            for seed in UInt64(0)..<300 {
++                let lp = Self.unbounded(seed)
++                let pre = Presolve.run(lp, options: options)
++                var rays: [[Double]] = []
++                switch pre.outcome {
++                case .solved:
++                    if let own = pre.unboundedColumnRay() { rays.append(own); ownRays += 1 }
++                case .reduced:
++                    let analysis = try await Simplex(method, presolve: false).solve(pre.reduced)
++                    if analysis.status == .unbounded, let ray = analysis.primalRay {
++                        rays.append(pre.expandPrimalRay(ray)); engineRays += 1
++                    }
++                    if analysis.status == .unbounded || analysis.status == .optimal, let own = pre.unboundedColumnRay() {
++                        rays.append(own); ownRays += 1
++                    }
++                default: break
++                }
++                if rays.isEmpty {
++                    none += 1
++                    if first.isEmpty { first = "seed \(seed): no ray, presolve \(pre.outcome)" }
++                }
++                let kept = Set(pre.columnOrigin.map { Int($0) })
++                for ray in rays {
++                    if (0..<lp.n).contains(where: { !kept.contains($0) && lp.c[$0] == 0 && ray[$0] != 0 }) { withMovingSlack += 1 }
++                    if let excess = lp.rayCheck(ray) {
++                        refused += 1
++                        if first.isEmpty { first = "seed \(seed): ray \(ray) refused, excess \(excess)" }
++                    }
++                    worst = max(worst, lp.rayCheck(ray, tolerance: 0) ?? 0)
++                }
++            }
++            let summary =
++                "\(method) \(name): rays of the engine \(engineRays), of the presolve \(ownRays), refused \(refused), problems without a ray \(none), rays in which a removed slack moves \(withMovingSlack), worst excess at tolerance 0 \(worst); first: \(first)"
++            #expect(none == 0, "\(summary)")
++            #expect(refused == 0, "\(summary)")
++            #expect(withMovingSlack > 0, "\(summary)")
++        }
++    }
++
++    /// The same 300 problems through `Simplex.solve` with the default presolve: the answer
++    /// is "unbounded" and its ray passes `rayCheck` on the problem as given.
++    @Test(arguments: [Simplex.Method.dual, .primal])
++    func theSimplexReturnsARayOfTheProblemAsGiven(_ method: Simplex.Method) async throws {
++        var refused = 0, notUnbounded = 0, first = ""
++        for seed in UInt64(0)..<300 {
++            let lp = Self.unbounded(seed)
++            let analysis = try await Simplex(method).solve(lp)
++            guard analysis.status == .unbounded, let ray = analysis.primalRay else {
++                notUnbounded += 1
++                if first.isEmpty { first = "seed \(seed): \(analysis.status)" }
++                continue
++            }
++            if let excess = lp.rayCheck(ray) {
++                refused += 1
++                if first.isEmpty { first = "seed \(seed): ray \(ray) refused, excess \(excess)" }
++            }
++        }
++        let summary = "\(method): refused \(refused), not unbounded \(notUnbounded); first: \(first)"
++        #expect(notUnbounded == 0, "\(summary)")
++        #expect(refused == 0, "\(summary)")
++    }
++
++    /// The model the defect was found on, through the engine: `min −x`, `x − s = 0`,
++    /// x, s ≥ 0. Unbounded along (1, 1) and its positive multiples; (1, 0) breaks the row.
++    @Test(arguments: [Simplex.Method.dual, .primal])
++    func theSlackOfAnEquationMovesWithTheColumnThatImprovesForever(_ method: Simplex.Method) async throws {
++        let lp = denseLP(c: [-1, 0], rows: [[1, -1]], rl: [0], ru: [0], xl: [0, 0], xu: [inf, inf])
++        #expect(lp.rayCheck([1, 1]) == nil && lp.rayCheck([1, 0]) == 1)
++        let analysis = try await Simplex(method).solve(lp)
++        #expect(analysis.status == .unbounded)
++        let ray = try #require(analysis.primalRay)
++        #expect(lp.rayCheck(ray) == nil, "ray \(ray)")
++        #expect(ray.count == 2 && ray[0] > 0 && ray[1] == ray[0], "ray \(ray)")
++    }
++
++    /// 300 infeasible problems, each rule set, each method: where the presolve leaves a
++    /// reduced problem, the engine calls it infeasible with a dual ray, and that ray,
++    /// expanded by `expandDual(_:objective:)` with the same multipliers
++    /// (`slack_farkas_pos`, `slack_farkas_neg` in `SlackColumns.lean`), certifies on the
++    /// problem as given. Through `Simplex.solve` with the default presolve the answer is
++    /// "infeasible" with a ray that certifies. Some problem of the family reaches the engine
++    /// with the rule alone (it makes no verdict of its own on these rows).
++    @Test(arguments: [Simplex.Method.dual, .primal])
++    func aDualRayOfAProblemWithSlacksCertifiesOnTheProblemAsGiven(_ method: Simplex.Method) async throws {
++        for (name, options) in Self.ruleSets {
++            var certified = 0, notCertified = 0, verdictsOfThePresolve = 0, first = ""
++            for seed in UInt64(0)..<300 {
++                let lp = Self.infeasible(seed)
++                let pre = Presolve.run(lp, options: options)
++                guard case .reduced = pre.outcome else {
++                    verdictsOfThePresolve += 1
++                    continue
++                }
++                let analysis = try await Simplex(method, presolve: false).solve(pre.reduced)
++                guard analysis.status == .infeasible, let ray = analysis.dualRay,
++                    lp.farkasCheck(pre.expandDual(ray, objective: false)).certifies
++                else {
++                    notCertified += 1
++                    if first.isEmpty { first = "seed \(seed): \(analysis.status), ray \(String(describing: analysis.dualRay))" }
++                    continue
++                }
++                certified += 1
++            }
++            let summary =
++                "\(method) \(name): certified \(certified), not certified \(notCertified), verdicts of the presolve itself \(verdictsOfThePresolve); first: \(first)"
++            #expect(notCertified == 0, "\(summary)")
++            if name == "P5" { #expect(certified > 0, "\(summary)") }
++        }
++        var wrong = 0, first = ""
++        for seed in UInt64(0)..<300 {
++            let lp = Self.infeasible(seed)
++            let analysis = try await Simplex(method).solve(lp)
++            guard analysis.status == .infeasible, let ray = analysis.dualRay, lp.farkasCheck(ray).certifies else {
++                wrong += 1
++                if first.isEmpty { first = "seed \(seed): \(analysis.status), ray \(String(describing: analysis.dualRay))" }
++                continue
++            }
++        }
++        #expect(wrong == 0, "\(method), default presolve: \(wrong) answers without a certificate; first: \(first)")
++    }
++}

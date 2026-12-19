@@ -1,0 +1,35 @@
+PPROBE swapped ratio: 1000x+1000y >= 9e-5 first, x+y <= 0
+PPROBE    presolve, default rules: solved
+PPROBE    presolve, with P7: infeasible("rows c1 and c2 are multiples of one another (factor 0.001) and their ranges do not meet: 9e-05 to inf and -inf to 0.0, a gap of 9e-05 in the units of c1")
+PPROBE    dual optimal [1.0, -1.0] | primal optimal [1.0, -1.0]
+PPROBE    dual,off optimal [1.00000009, -1.0] | primal,off optimal [1.00000009, -1.0]
+PPROBE    ipm optimal [1.0, -1.0] | ipm,off optimal [-1.0, 1.00000009]
+PPROBE    b&b optimal [1.00000009, -1.0]
+PPROBE swapped ratio, gap 2e-4 in the first row's units, 2e-7 in the second's
+PPROBE    presolve, default rules: infeasible("column x1 has lower bound 2.0000000000000002e-07 above upper bound 0.0")
+PPROBE    presolve, with P7: infeasible("rows c1 and c2 are multiples of one another (factor 0.001) and their ranges do not meet: 0.0002 to inf and -inf to 0.0, a gap of 0.0002 in the units of c1")
+PPROBE    dual infeasible [1.0, -0.9999998000000001] | primal infeasible [1.0, -1.0]
+PPROBE    dual,off infeasible [1.0, -0.9999998000000001] | primal,off infeasible [1.0, -1.0]
+PPROBE    ipm infeasible - | ipm,off infeasible [-1.0, 1.0]
+PPROBE    b&b infeasible -
+PPROBE equal scale, gap 1.5e-7
+PPROBE    presolve, default rules: infeasible("column x1 has lower bound 1.5e-07 above upper bound 0.0")
+PPROBE    presolve, with P7: infeasible("rows c1 and c2 are multiples of one another (factor 1.0) and their ranges do not meet: -inf to 0.0 and 1.5e-07 to inf, a gap of 1.5e-07 in the units of c1")
+PPROBE    dual infeasible [1.0, -0.99999985] | primal infeasible [1.0, -1.0]
+PPROBE    dual,off infeasible [1.0, -0.99999985] | primal,off infeasible [1.0, -1.0]
+PPROBE    ipm infeasible - | ipm,off infeasible [1.0, -1.0]
+PPROBE    b&b infeasible -
+PPROBE soft end read by the activity rule
+PPROBE    presolve, default rules: solved
+PPROBE    presolve, with P7: infeasible("row c1 has no variables left and requires -inf <= 0 <= -2.9999995604157448e-05")
+PPROBE    dual optimal [-0.8999994999700001, 0.9] | primal optimal [-0.8999994999700001, 0.9]
+PPROBE    dual,off optimal [-0.8999994999700001, 0.9] | primal,off optimal [-0.8999994999700001, 0.9]
+PPROBE    ipm optimal [-0.8999994999700001, 0.9] | ipm,off optimal [-0.8999994999700001, 0.9]
+PPROBE    b&b optimal [-0.8999994999700001, 0.9]
+PPROBE soft end, the two rows in the other order
+PPROBE    presolve, default rules: solved
+PPROBE    presolve, with P7: solved
+PPROBE    dual optimal [-0.8999994999700001, 0.9] | primal optimal [-0.8999994999700001, 0.9]
+PPROBE    dual,off optimal [-0.8999994999700001, 0.9] | primal,off optimal [-0.8999994999700001, 0.9]
+PPROBE    ipm optimal [-0.8999994999700001, 0.9] | ipm,off optimal [-0.8999994999700001, 0.9]
+PPROBE    b&b optimal [-0.8999994999700001, 0.9]

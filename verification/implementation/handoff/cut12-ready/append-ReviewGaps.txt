@@ -1,0 +1,81 @@
+
+    // MARK: The review of group CUT-12 (2026-12-17, Opus 5.5 · high; handoff/review-cut12/report.md)
+
+    /// Finding 1. The covers are cut with the tolerance of the search: 5a + 7b + 4c + 3d ≤ 16 − 5e-8
+    /// admits (1, 1, 1, 0) within 1e-7, with the value 25, and no cut of the loop may remove it.
+    /// Mutant: the feasibility 0 handed to `coverCuts` in `separate`.
+    @Test func theLoopKeepsAPointThatTheSearchAdmits() async throws {
+        let lp = denseMIP(
+            c: [8, 11, 6, 4], rows: [[5, 7, 4, 3]], rl: [-.infinity], ru: [16 - 5e-8], xu: [1, 1, 1, 1],
+            integer: [0, 1, 2, 3], sense: .maximize)
+        let admitted = [1.0, 1, 1, 0]
+        let solved = try await roundsRoot(lp)
+        let found = CutLoop.separate(
+            lp: lp, x: solved.x, basis: solved.basis, propagated: nil, options: Cuts(gomory: false),
+            tolerances: .default)
+        // Without the tolerance a cover does remove it: the test says something.
+        let strict = KnapsackCoverCuts.coverCuts(lp: lp, x: solved.x, feasibility: 0, minEfficacy: 1e-5)
+        #expect(strict.contains { $0.violation(at: admitted) > 0.1 })
+        for cut in found.cuts { #expect(cut.violation(at: admitted) <= 1e-7, "\(cut)") }
+        let result = try await roundsRun(solved)
+        for cut in result.cuts { #expect(cut.violation(at: admitted) <= 1e-7, "\(cut)") }
+        #expect(result.bound <= -25 + 1e-6, "\(result.bound)")
+    }
+
+    /// Finding 2. The loop ends with the round whose LP is infeasible, also where the next would
+    /// find a cut. Mutant: `!result.infeasible` left out of what `nextRound` returns.
+    @Test func anInfeasibleRoundIsTheLast() async throws {
+        // 1.5 ≤ x + y ≤ 1.75 over integers: no integer point, so every cut holds.
+        let lp = denseMIP(c: [1, 2], rows: [[2, 2]], rl: [3], ru: [3.5], xu: [3, 3], integer: [0, 1])
+        let result = try await roundsRun(try await roundsRoot(lp)) { result in
+            let k = Double(result.summary.rounds)
+            var cut = Cut(columns: [0, 1], coefficients: [1, 1 + k], atLeast: 10 + k, family: .gomory)
+            cut.setEfficacy(at: result.x)
+            return ([cut], [])
+        }
+        #expect(result.infeasible && result.summary.rounds == 1 && result.cuts.count == 1)
+    }
+
+    /// Finding 4. Both separators are handed `minEfficacy` of the options. Mutants: 1e-5, the
+    /// default, in its place, in the call of the one and of the other.
+    @Test func theSeparatorsAreHandedTheEfficacyOfTheOptions() async throws {
+        var (gomoryDiffers, coverDiffers) = (0, 0)
+        for solved in try await roundsRelaxations(seed: 0x12_02) {
+            let (lp, x, basis) = (solved.lp, solved.x, solved.basis)
+            let bounds = GomoryCuts.bounds(of: lp, lower: nil, upper: nil)
+            func gomory(_ efficacy: Double) -> [Cut] {
+                GomoryCuts.gomoryCuts(lp: lp, basis: basis, x: x, bounds: bounds, limit: 100, minEfficacy: efficacy).cuts
+            }
+            func covers(_ efficacy: Double) -> [Cut] {
+                KnapsackCoverCuts.coverCuts(lp: lp, x: x, feasibility: 1e-7, minEfficacy: efficacy)
+            }
+            for efficacy in [0.0, 0.3] {
+                let found = CutLoop.separate(
+                    lp: lp, x: x, basis: basis, propagated: nil, options: Cuts(minEfficacy: efficacy),
+                    tolerances: .default)
+                #expect(roundsSame(found.cuts, gomory(efficacy) + covers(efficacy)), "\(efficacy)")
+                if gomory(efficacy).count != gomory(1e-5).count { gomoryDiffers += 1 }
+                if covers(efficacy).count != covers(1e-5).count { coverDiffers += 1 }
+            }
+        }
+        #expect(gomoryDiffers > 0 && coverDiffers > 0, "\(gomoryDiffers), \(coverDiffers)")
+    }
+
+    /// Finding 7, its second case, as it is meant: a bound handed in that is above those of the
+    /// rounds is kept, and the loop ends after three rounds that do not move it, however far the
+    /// LP's optimum goes up below it (here from −10 to −7).
+    @Test func aStartAboveTheRoundsEndsTheLoopAfterThree() async throws {
+        let lp = denseMIP(c: [-1], rows: [[1]], rl: [-.infinity], ru: [10], xu: [20], integer: [0])
+        let solved = try await roundsRoot(lp)
+        var gate = WorkGate(deadline: .none)
+        let result = try await CutLoop.runCutLoop(
+            lp: lp, x: solved.x, basis: solved.basis, objective: -1, options: .default, tolerances: .default,
+            context: SolveContext(),
+            separator: { result in
+                var cut = Cut(columns: [0], coefficients: [1], atMost: result.x[0] - 1, family: .gomory)
+                cut.setEfficacy(at: result.x)
+                return ([cut], [])
+            }, gate: &gate)
+        #expect(result.summary.rounds == 3 && result.bound == -1 && abs(result.x[0] - 7) <= 1e-9)
+    }
+}

@@ -1,0 +1,47 @@
+# Search: a result of minimalCover (as built) from which an item can go for the downward sums
+# taken in another order: "minimal for the downward sums" depends on the grouping.
+import itertools, math, random
+from fractions import Fraction as F
+def down(x, y):
+    e = F(x) + F(y); s = x + y
+    return math.nextafter(s, -math.inf) if F(s) > e else s
+def chain(ws):
+    s = 0.0
+    for w in ws: s = down(s, w)
+    return s
+def minimal(weights, cap, cover, x):
+    slack = [1 - x[p] for p in cover]
+    visit = sorted(range(len(cover)), key=lambda s: (-slack[s], cover[s], s))
+    after = [0.0] * (len(cover) + 1)
+    for v in reversed(range(len(visit))): after[v] = down(after[v + 1], weights[cover[visit[v]]])
+    kept, keep = 0.0, [True] * len(cover)
+    for v in range(len(visit)):
+        if down(kept, after[v + 1]) > cap: keep[visit[v]] = False
+        else: kept = down(kept, weights[cover[visit[v]]])
+    return [cover[i] for i in range(len(cover)) if keep[i]]
+u = 2.0 ** -52
+pool = [1.0, 1 + u, u / 2, u, 1.5 * u, 0.5, 0.5 + u / 2, 0.25]
+random.seed(92)
+found = 0
+for trial in range(400000):
+    n = random.choice([4, 5])
+    w = [random.choice(pool) for _ in range(n)]
+    sub = [w[i] for i in range(n) if random.random() < 0.6]
+    cap = float(sum(F(v) for v in sub)) if sub else 1.0
+    cap = random.choice([cap, math.nextafter(cap, -math.inf), math.nextafter(cap, math.inf)])
+    if cap < 0: continue
+    x = [random.choice([0, 0.25, 0.5, 0.75, 1]) for _ in range(n)]
+    res = minimal(w, cap, list(range(n)), x)
+    if len(res) < 3: continue
+    for j in res:
+        rest = [w[p] for p in res if p != j]
+        for perm in itertools.permutations(rest):
+            if chain(perm) > cap:
+                found += 1
+                if found <= 3:
+                    print("weights/u", [v / u if v < 1e-10 else v.hex() for v in w], "cap", cap.hex(), "x", x, "result", res,
+                          "drop", j, "order", [v.hex() for v in perm], "exact rest - cap", float(sum(F(v) for v in rest) - F(cap)) / u, "u")
+                break
+        else: continue
+        break
+print("found", found)

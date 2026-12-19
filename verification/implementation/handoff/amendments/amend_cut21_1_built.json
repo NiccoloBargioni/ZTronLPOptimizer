@@ -1,0 +1,15 @@
+{
+ "step": "CUT-21.1",
+ "cells": [
+  {
+   "old": "fractions 0.4, 0.5, 0.9 order as 0.5, 0.4, 0.9. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2) with steps 2 to 6, after group CUT-20 had ended: in a scratch copy, tests first, each step's own cut of the files rehearsed there (stub, then final) and then applied step by step. A proof first, by the owner's rule: an exact model in fractions (`handoff/redgreen-cut21/model/aggregate.py`), then `verification/lean/MIRAggregation.lean` (33 claims in sections A, S, E, written by an Opus 5.5 · high sub-agent, compiled clean with the 4.36.0 binary, the statements read by the session, committed as 51802551). Nothing of validity rests on this step: every base it returns is a side of a row (`B1_bases_hold`). As built: `MIRCuts.slack(of:at:)`, `isTight(_:at:)`, `fractionality(_:)` and `startRows(lp:x:integer:)`. **Readings beyond the row's letter** (§13.17, item 51): fractional is more than 1e-6 from an integer (the default integrality tolerance; the row gives no number); a base counts by its most fractional integer column; \"ties\" are read on the distance counted in whole multiples of 1e-9, as the Gomory round does, so that 1.4 and 0.4 tie though their doubles differ; of one row the upper side comes before the lower; tight has one side (a side that the point violates is tight); the flags can be handed in (`integer:`). **Two constants in a file the group's line did not name:** `mirRowTightness` and `mirMinFractionality` in `Sources/ZTronLPBranchAndBound/Constants.swift`. 5 tests more: both sides of an equality and the side of a ranged row; the two limits of 1e-6 from both sides; equally fractional rows; the flags and a point that is not finite. Red against functions that return nothing: 17 issues in 6 tests of 115; green: 115 of 115 pass (`handoff/redgreen-cut21/cut21.1-*`). The step took 312 s."
+  }
+ ],
+ "replace": [
+  {
+   "old": "*Files:* `Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift`, `Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift`. · *Design:* §6.10 · *Needs:* CUT-20",
+   "new": "*Files:* `Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift`, `Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift`; as built also `Sources/ZTronLPBranchAndBound/Constants.swift` (five registry entries) and `verification/lean/MIRAggregation.lean`. · *Design:* §6.10 · *Needs:* CUT-20"
+  }
+ ]
+}

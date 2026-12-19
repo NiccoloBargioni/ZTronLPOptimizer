@@ -1,0 +1,17 @@
+1511a1512
+>             var touchesFree = false
+1621a1623
+>                     var touchesFree = false
+1628a1631,1632
+>                         } else if isFree(j) {
+>                             touchesFree = true
+1635c1639
+<                             row: i, sigma: 1, bound: lower, entry: entry, ofTheCut: ofTheCut.contains(2 * i)))
+---
+>                             row: i, sigma: 1, bound: lower, entry: entry, ofTheCut: ofTheCut.contains(2 * i), touchesFree: touchesFree))
+1639c1643
+<                             row: i, sigma: -1, bound: upper, entry: entry, ofTheCut: ofTheCut.contains(2 * i + 1)))
+---
+>                             row: i, sigma: -1, bound: upper, entry: entry, ofTheCut: ofTheCut.contains(2 * i + 1), touchesFree: touchesFree))
+1646a1651
+>                 if s.touchesFree != t.touchesFree { return !s.touchesFree }

@@ -1,0 +1,14 @@
+{
+ "step": "PRE-18.3",
+ "cells": [
+  {
+   "old": "The same for a reduced problem that ends unbounded, or where neither can be told. | `anUnboundedReducedProblemIsCertifiedOnTheOriginal`",
+   "add": " **Built and applied 2026-12-14.** \"Neither can be told\" is read as the status `.infeasibleOrUnbounded`, which the simplex engine never returns (the interior point does); no numerical failure is taken, the \"unbounded\" an engine withdrew included."
+  },
+  {
+   "old": "`.unbounded` with a `primalRay` that passes `isImprovingRay`, and the warning. | Fable 5.2 · high | no |",
+   "add": " **Green.** 50 bases of the three-column plant, both methods: unbounded, a ray that passes on the problem as given, the warning once, the same ray as the solve without presolve. Seen red on the warning and the decision only. A finding test of the slack columns, `aRoundingOfTheRowsDirectionDoesNotMoveASlackAgainstItsBound` (G6), passes since this step without a repair of the map: its ray is now the second solve's."
+  }
+ ],
+ "note": "Built by the author of step 1, 53 s to green. The simplex target after it: 28 failing names, none new; the G6 finding test green. 11 s in the journal."
+}

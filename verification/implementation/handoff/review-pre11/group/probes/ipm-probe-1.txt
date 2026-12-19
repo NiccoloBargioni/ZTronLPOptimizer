@@ -1,0 +1,54 @@
+PROBEIPM overflowValue lite: status=optimal obj=Optional(inf) x=Optional([0.0, inf]) y=Optional([1.0]) iters=0 warnings=[] warnEvents=[] presolved=1 started=1
+PROBEIPM overflowValue simplex: status=optimal obj=Optional(inf) warnings=[]
+PROBEIPM overflowValue lite presolve off: status=optimal obj=Optional(1000000000.0) warnings=["the interior point did not converge (pri"]
+PROBEIPM overflowValue none: status=optimal obj=Optional(inf) x=Optional([0.0, inf]) y=Optional([1.0]) iters=0 warnings=[] warnEvents=[] presolved=1 started=1
+PROBEIPM overflowValue simplex: status=optimal obj=Optional(inf) warnings=[]
+PROBEIPM overflowValue none presolve off: status=numericalFailure("the interior point did not converge (primal residual 0.9848658420261951, dual residual 0.0001, 0 iteration(s)): the model is infeasible, unbounded, ill-conditioned or has magnitudes beyond 1000000000000.0, and the iterations cannot tell which; the simplex, or crossover: .lite, decides it") obj=nil warnings=[]
+PROBEIPM rangeRounded lite: status=optimal obj=Optional(-1023.0) x=Optional([0.0, -1023.0, 1.0]) y=Optional([1.0]) iters=0 warnings=[] warnEvents=[] presolved=1 started=1
+PROBEIPM rangeRounded simplex: status=optimal obj=Optional(-1023.0) warnings=[]
+PROBEIPM rangeRounded lite presolve off: status=optimal obj=Optional(-1023.0) warnings=[]
+PROBEIPM rangeRounded none: status=optimal obj=Optional(-1023.0) x=Optional([0.0, -1023.0, 1.0]) y=Optional([1.0]) iters=0 warnings=[] warnEvents=[] presolved=1 started=1
+PROBEIPM rangeRounded simplex: status=optimal obj=Optional(-1023.0) warnings=[]
+PROBEIPM rangeRounded none presolve off: status=optimal obj=Optional(-1022.9999999915464) warnings=[]
+PROBEIPM maximize lite: status=optimal obj=Optional(1.0) x=Optional([0.0, -2.0, 3.0]) y=Optional([-2.0, 3.0]) iters=7 warnings=[] warnEvents=[] presolved=1 started=1
+PROBEIPM maximize simplex: status=optimal obj=Optional(1.0) warnings=[]
+PROBEIPM maximize lite presolve off: status=optimal obj=Optional(1.0) warnings=[]
+PROBEIPM maximize none: status=optimal obj=Optional(0.9999999997461488) x=Optional([6.031408838864442e-11, -1.9999999998508704, 2.999999999895278]) y=Optional([-2.0, 3.000000000026972]) iters=8 warnings=[] warnEvents=[] presolved=1 started=1
+PROBEIPM maximize simplex: status=optimal obj=Optional(1.0) warnings=[]
+PROBEIPM maximize none presolve off: status=optimal obj=Optional(0.999999973694151) warnings=[]
+PROBEIPM chain lite: status=optimal obj=Optional(6.5) x=Optional([0.5, 2.0, 0.0, 0.0]) y=Optional([0.5, 0.625, 0.0]) iters=7 warnings=[] warnEvents=[] presolved=1 started=1
+PROBEIPM chain simplex: status=optimal obj=Optional(6.5) warnings=[]
+PROBEIPM chain lite presolve off: status=optimal obj=Optional(6.5) warnings=[]
+PROBEIPM chain none: status=optimal obj=Optional(6.500000000576275) x=Optional([0.5000000001920916, 1.9999999996158169, 4.533992737127975e-10, 1.0833333333333292e-09]) y=Optional([0.5, 0.625, -5.412577752542078e-11]) iters=7 warnings=[] warnEvents=[] presolved=1 started=1
+PROBEIPM chain simplex: status=optimal obj=Optional(6.5) warnings=[]
+PROBEIPM chain none presolve off: status=optimal obj=Optional(6.500000009460149) warnings=[]
+PROBEIPM unboundedThroughRow lite: status=unbounded obj=nil x=Optional([2.0, 0.0]) y=nil iters=0 warnings=[] warnEvents=[] presolved=1 started=1
+PROBEIPM unboundedThroughRow simplex: status=unbounded obj=nil warnings=[]
+PROBEIPM unboundedThroughRow lite presolve off: status=unbounded obj=nil warnings=["the interior point did not converge (pri"]
+PROBEIPM unboundedThroughRow none: status=unbounded obj=nil x=Optional([2.0, 0.0]) y=nil iters=0 warnings=[] warnEvents=[] presolved=1 started=1
+PROBEIPM unboundedThroughRow simplex: status=unbounded obj=nil warnings=[]
+PROBEIPM unboundedThroughRow none presolve off: status=numericalFailure("the interior point did not converge (primal residual 7.947285970052083e-08, dual residual 0.5, 16 iteration(s)): the model is infeasible, unbounded, ill-conditioned or has magnitudes beyond 1000000000000.0, and the iterations cannot tell which; the simplex, or crossover: .lite, decides it") obj=nil warnings=[]
+PROBEIPM thinThroughRow2 lite: status=optimal obj=Optional(2.0) x=Optional([2.0, 0.0]) y=Optional([1.0]) iters=4 warnings=["presolve recorded a column that improves"] warnEvents=["presolve recorded a column that improves"] presolved=1 started=1
+PROBEIPM thinThroughRow2 simplex: status=optimal obj=Optional(2.0) warnings=["presolve recorded a column that improves"]
+PROBEIPM thinThroughRow2 lite presolve off: status=optimal obj=Optional(2.0) warnings=[]
+PROBEIPM thinThroughRow2 none: status=optimal obj=Optional(1.9999999982658538) x=Optional([0.2658533808588135, 1.734146619141187]) y=Optional([0.9999999942304937]) iters=4 warnings=["presolve recorded a column that improves"] warnEvents=["presolve recorded a column that improves"] presolved=1 started=1
+PROBEIPM thinThroughRow2 simplex: status=optimal obj=Optional(2.0) warnings=["presolve recorded a column that improves"]
+PROBEIPM thinThroughRow2 none presolve off: status=optimal obj=Optional(1.9999999982658538) warnings=[]
+PROBEIPM refusedBesideInfeasible lite: status=infeasible obj=nil x=nil y=nil iters=0 warnings=["presolve found the model infeasible: col"] warnEvents=[] presolved=1 started=1
+PROBEIPM refusedBesideInfeasible simplex: status=infeasible obj=nil warnings=["presolve found the model infeasible (col"]
+PROBEIPM refusedBesideInfeasible lite presolve off: status=infeasible obj=nil warnings=["the interior point did not converge (pri"]
+PROBEIPM refusedBesideInfeasible none: status=infeasible obj=nil x=nil y=nil iters=0 warnings=["presolve found the model infeasible: col"] warnEvents=[] presolved=1 started=1
+PROBEIPM refusedBesideInfeasible simplex: status=infeasible obj=nil warnings=["presolve found the model infeasible (col"]
+PROBEIPM refusedBesideInfeasible none presolve off: status=numericalFailure("the interior point did not converge (primal residual 0.09090911726053169, dual residual 1.147705079946801e-09, 10 iteration(s)): the model is infeasible, unbounded, ill-conditioned or has magnitudes beyond 1000000000000.0, and the iterations cannot tell which; the simplex, or crossover: .lite, decides it") obj=nil warnings=[]
+PROBEIPM refusedWithInteger lite: status=optimal obj=Optional(0.0) x=Optional([0.0, 1.0, 0.0]) y=Optional([0.0]) iters=7 warnings=["the model has integer columns; the inter", "presolve recorded a column that improves"] warnEvents=["the model has integer columns; the inter", "presolve recorded a column that improves"] presolved=1 started=1
+PROBEIPM refusedWithInteger simplex: status=optimal obj=Optional(0.0) warnings=["the model has integer columns; the simpl", "presolve recorded a column that improves"]
+PROBEIPM refusedWithInteger lite presolve off: status=optimal obj=Optional(0.0) warnings=["the model has integer columns; the inter"]
+PROBEIPM refusedWithInteger none: status=optimal obj=Optional(9.513207666383325e-10) x=Optional([1.7434012183551446e-09, 1.4183441898085596, 0.792080451716812]) y=Optional([1.9161557660544722e-09]) iters=7 warnings=["the model has integer columns; the inter", "presolve recorded a column that improves"] warnEvents=["the model has integer columns; the inter", "presolve recorded a column that improves"] presolved=1 started=1
+PROBEIPM refusedWithInteger simplex: status=optimal obj=Optional(0.0) warnings=["the model has integer columns; the simpl", "presolve recorded a column that improves"]
+PROBEIPM refusedWithInteger none presolve off: status=optimal obj=Optional(9.513207666383325e-10) warnings=["the model has integer columns; the inter"]
+✔ Test probes() passed after 0.015 seconds.
+PROBEIPM deadline lite: status=optimal seconds=0.611815667 warnings=1
+PROBEIPM deadline none: status=optimal seconds=0.611114042 warnings=1
+✔ Test deadlineOfTheSecondSolve() passed after 1.223 seconds.
+✔ Suite ZZReviewProbeIPMTests passed after 1.223 seconds.
+✔ Test run with 2 tests in 1 suite passed after 1.223 seconds.

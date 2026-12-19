@@ -1,0 +1,11 @@
+--- orig/Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 00:12:49
++++ pkg/Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 00:24:29
+@@ -267,7 +267,7 @@
+             // engine's own check uses. A record whose ray does not pass proves nothing, and
+             // the problem as given is solved again without presolve: that run's answer is
+             // the answer (the shape of presolve's "infeasible" above).
+-            if pre.unboundedColumn != nil,
++            if false, pre.unboundedColumn != nil,
+                 !Self.presolveRayHolds(pre, on: original, tolerance: tolerances.dualFeasibility) {
+                 await warn(Self.refusedPresolveRay)
+                 return try await solveReduced(

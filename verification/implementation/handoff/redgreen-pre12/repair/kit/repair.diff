@@ -1,0 +1,273 @@
+--- base-Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 11:04:26
++++ kits/REPAIR/files/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 11:09:44
+@@ -416,6 +416,22 @@
+             }
+         }
+         if stop() { return nil }
++        // The promise of every implied free removal (PRE-12.3), asked once over the final
++        // working bounds. Where one does not hold (crossed bounds of a row-mate were
++        // collapsed outside the box the test read), the passes run again taking free
++        // columns only, and that run is the result. It has no promise to keep: two runs
++        // at most.
++        if !workspace.impliedFreePromisesHold() {
++            workspace = PresolveWorkspace(lp, tolerances: tolerances, mode: mode, options: options)
++            workspace.takesImpliedFree = false
++            if let halt = workspace.runPasses(stop: stop) {
++                switch halt {
++                case .stopped: return nil
++                case .infeasible(let reason): return infeasible(lp, reason)
++                }
++            }
++            if stop() { return nil }
++        }
+         return workspace.assemble()
+     }
+ 
+--- base-Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-13 11:04:26
++++ kits/REPAIR/files/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-13 11:09:44
+@@ -24,6 +24,11 @@
+     let maxPasses: Int
+     /// When rule P6 writes a cost it computed as 0 (`Presolve.Options.zeroCost`).
+     let zeroCost: Presolve.Options.ZeroCost
++    /// Whether rule P6 takes a column with bounds that its row implies (PRE-12.3). `false` in
++    /// the second run of `Presolve.run`, after a first run whose implied free removals did
++    /// not keep their promise (`impliedFreePromisesHold()`): the rule is then the one of
++    /// PRE-11, free columns only.
++    var takesImpliedFree = true
+ 
+     /// Working column bounds, indexed by original column. Read by everyone; written by
+     /// `setBounds(column:lower:upper:)` alone, which keeps `activity` current with them.
+--- base-Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 11:04:26
++++ kits/REPAIR/files/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 11:09:44
+@@ -238,8 +238,101 @@
+ //   activity, M1, is mode `.boundsOnly`, where this rule does nothing; doubleton equations
+ //   are mode `.reduceMILP`. A rule that tightens by activity in a mode where P6 runs has
+ //   to answer this first.)
++//
++// The promise is checked at the end (repair of the closing review's critical finding,
++// 2026-12-13). The point above rests on the other columns of the row ending inside the box
++// the test read. One place breaks that box: `normalizeBounds` collapses bounds that cross
++// by noise to their midpoint, half the gap outside every box read before, whether they
++// crossed before the test read them (in the same pass) or in a later pass; the removed
++// column then comes back outside its bound by the ratio of the two entries times half the
++// gap, and nothing limits the ratio. So `impliedFreePromisesHold()` asks the test's
++// question again after the passes, for every column the rule took with a finite bound,
++// over the final working bounds of the columns its row had when it was taken: the same
++// theorem (`expanded_within_bounds_of_box_pos`, `_neg`) with the final boxes for the boxes
++// read. Where one does not hold, `Presolve.run` runs the passes again on a fresh workspace
++// with `takesImpliedFree` off, the rule as it was before PRE-12.3 (free columns only),
++// and that run's result is the result: at most two runs.
+ 
+ extension PresolveWorkspace {
++    /// One term of a row's residual added to `sum`, rounded outward: not above the exact
++    /// `sum + a·bound` when `down`, not below it otherwise. Exact where the product and the
++    /// sum are (integer data of moderate size); otherwise the two exact remainders (of the
++    /// product, by a fused operation, and of the sum, by an error-free sum) are taken off
++    /// in magnitude and the result moved one double further. An infinite or NaN sum is
++    /// returned as it is.
++    static func addingOutward(_ sum: Double, _ a: Double, _ bound: Double, down: Bool) -> Double {
++        let product = a * bound
++        let total = sum + product
++        guard total.isFinite else { return total }
++        let productError = (-product).addingProduct(a, bound)
++        let part = total - sum
++        let sumError = (sum - (total - part)) + (product - part)
++        if productError == 0 && sumError == 0 { return total }
++        let lost = productError.magnitude + sumError.magnitude
++        return down ? (total - lost).nextDown : (total + lost).nextUp
++    }
++
++    /// Whether every column that rule P6 took with a finite bound ("implied free", PRE-12.3)
++    /// still has its bounds implied, now over the **final** working bounds: the test of
++    /// `isImpliedFree` asked again after the passes (the header of this file says why).
++    ///
++    /// For each recorded step whose column has a finite working bound (a removed column
++    /// keeps the bounds it left with), the range of `(rhs − Σ a_ik·x_k) / a` over the
++    /// working bounds of the columns the row had when the rule fired: the active ones and
++    /// those removed since (the reverse walk of the postsolve; a column that left before is
++    /// in `rhs`). A removed column's working bounds hold the value it left with: equal for
++    /// a fixed column and after a collapse, the bound it was fixed at among them for a
++    /// forced, a dominated or an empty column, the slack's own range for a slack, and for a
++    /// column of P6 its bounds, which its own step answers for. The sums are rounded
++    /// outward, the difference and the quotient are as `impliedBounds` has them, and the
++    /// comparison and τ (`impliedFreeTolerance(coefficient:)`) are those of `isImpliedFree`.
++    /// A side that is infinite or a NaN where the column has a finite bound: not held.
++    ///
++    /// O(steps + stored entries of the rows P6 removed). Reads, changes nothing.
++    func impliedFreePromisesHold() -> Bool {
++        var present = columnActive
++        let aT = lp.aT
++        for step in steps.reversed() {
++            switch step {
++            case .fixedColumn(let column, _), .emptyColumn(let column, _, _), .dominatedColumn(let column, _, _):
++                present[column] = true
++            case .forcingRow(_, _, let columns):
++                for forced in columns { present[forced.column] = true }
++            case .emptyRow, .singletonRow, .redundantRow, .relaxedRowSide:
++                continue
++            case .slackColumn(let column, _, _, _, _, _, _):
++                present[column] = true
++            case .freeColumnSingleton(let column, let row, let a, _, let rhs):
++                defer { present[column] = true }
++                let lower = xl[column]
++                let upper = xu[column]
++                if lower == -.infinity && upper == .infinity { continue }
++                var least = 0.0
++                var most = 0.0
++                for p in aT.range(ofColumn: row) {
++                    let k = Int(aT.rowIndex[p])
++                    let w = aT.values[p]
++                    guard present[k], k != column, !(w == 0) else { continue }
++                    least = Self.addingOutward(least, w, w > 0 ? xl[k] : xu[k], down: true)
++                    most = Self.addingOutward(most, w, w > 0 ? xu[k] : xl[k], down: false)
++                }
++                let fromLeast = (rhs - least) / a
++                let fromMost = (rhs - most) / a
++                let impliedLower = a > 0 ? fromMost : fromLeast
++                let impliedUpper = a > 0 ? fromLeast : fromMost
++                let tolerance = impliedFreeTolerance(coefficient: a)
++                // Written so that a NaN fails.
++                if lower > -.infinity {
++                    guard impliedLower.isFinite, lower - tolerance <= impliedLower else { return false }
++                }
++                if upper < .infinity {
++                    guard impliedUpper.isFinite, impliedUpper <= upper + tolerance else { return false }
++                }
++            }
++        }
++        return true
++    }
++
+     /// The one entry of a free column singleton (rule P6; the header of this file says what
+     /// one is): its row, an equation, and its coefficient, which is finite and not 0. `nil`
+     /// for a column that is not one: a column that is not active, an integer column, one
+@@ -269,7 +362,9 @@
+         // An equation: equal bounds, and finite (the same infinity twice is no equation).
+         guard rl[row] == ru[row], rl[row].isFinite else { return nil }
+         // Free, or with bounds that this row implies (PRE-12.3).
+-        guard free || isImpliedFree(column: j, row: row, coefficient: coefficient) else { return nil }
++        guard free || (takesImpliedFree && isImpliedFree(column: j, row: row, coefficient: coefficient)) else {
++            return nil
++        }
+         return (row, coefficient)
+     }
+ 
+--- base-Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 11:04:26
++++ kits/REPAIR/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 11:09:44
+@@ -5759,6 +5759,116 @@
+         let basisRuns = tallies.values.reduce(0) { $0 + $1.basisRuns }
+         #expect(basisRuns >= 100, "the basis was checked on \(basisRuns) of 300 runs")
+         #expect((tallies["P6"]?.basisSkipped ?? 1) == 0, "P6 alone judges every instance")
++    }
++
++    // MARK: PRE-12 repair: the promise of an implied free column is checked at the end
++
++    /// The reviewer's model: `min x0 + 2r·x1`, `x0 + r·x1 = r`, `x1 ≥ 1 + eps`, x0 in [0, r],
++    /// x1 in [0, 1]. Infeasible by eps. The singleton row crosses the bounds of x1 in the
++    /// first pass, before P6 reads them.
++    private static func crossedInTheSamePass(r: Double = 1e6, eps: Double = 1e-7) -> CompiledLP {
++        denseLP(rows: [[1, r], [0, 1]], rl: [r, 1 + eps], ru: [r, inf], c: [1, 2 * r], xl: [0, 0], xu: [r, 1])
++    }
++
++    /// The session's model: the same with the bound of x1 arriving one pass later, through
++    /// `x1 + x2 ≥ 6 + eps` and `x2 = 5`, x2 in [0, 10].
++    private static func crossedInALaterPass(r: Double = 1e6, eps: Double = 1e-7) -> CompiledLP {
++        denseLP(
++            rows: [[1, r, 0], [0, 1, 1], [0, 0, 1]], rl: [r, 6 + eps, 5], ru: [r, inf, 5], c: [1, 2 * r, 0],
++            xl: [0, 0, 0], xu: [r, 1, 10])
++    }
++
++    /// `min x0 + 3·x1`, `x0 + x1 = 4`, `x1 + x2 ≥ 6`, `x2 = 5`, x0 and x1 in [0, 4], x2 in
++    /// [0, 10]. In the first pass row 0 leaves x0 the range [4 − 4, 4 − 0] = [0, 4], its
++    /// bounds, and P6 takes it. In the second pass x2 = 5 leaves row 1 and x1 gets the lower
++    /// bound 6 − 5 = 1: [1, 4], inside the [0, 4] that was read, and x0's range is [0, 3].
++    private static func shrunkAfterwards() -> CompiledLP {
++        denseLP(
++            rows: [[1, 1, 0], [0, 1, 1], [0, 0, 1]], rl: [4, 6, 5], ru: [4, inf, 5], c: [1, 3, 0],
++            xl: [0, 0, 0], xu: [4, 4, 10])
++    }
++
++    /// The later-pass model with a third column in the equation, which keeps it feasible:
++    /// `min x0 + 2r·x1 + x3/2`, `x0 + r·x1 + x3 = r + 1`, `x1 + x2 ≥ 6 + eps`, `x2 = 5`,
++    /// x0 in [0, r + 1], x1 in [0, 1], x2 in [0, 10], x3 in [0, 1]; r = 1e6, eps = 1e-7.
++    /// In the first pass the row leaves x0 [r + 1 − (r + 1), r + 1 − 0] = [0, r + 1], its
++    /// bounds, and P6 takes it. Then the bounds of x1 cross, [1 + eps, 1], and collapse to
++    /// 1 + eps/2: the row now leaves x0 [r + 1 − r·(1 + eps/2) − 1, r + 1 − r·(1 + eps/2)] =
++    /// [−0.05, 0.95], which is 0.05 below its lower bound 0 at x3 = 1. The promise does not
++    /// hold, and the problem has feasible points within the collapse (x0 + x3 = 0.95).
++    private static func withdrawnAndFeasible() -> CompiledLP {
++        let r = 1e6
++        return denseLP(
++            rows: [[1, r, 0, 1], [0, 1, 1, 0], [0, 0, 1, 0]], rl: [r + 1, 6 + 1e-7, 5], ru: [r + 1, inf, 5],
++            c: [1, 2 * r, 0, 0.5], xl: [0, 0, 0, 0], xu: [r + 1, 1, 10, 1])
++    }
++
++    /// (a) The two models of the critical finding through `Presolve.run` with the default
++    /// options: "infeasible", as with the rule before PRE-12.3 (the first run takes x0 and
++    /// is withdrawn; the second keeps x0, whose bounds the collapsed x1 then crosses by
++    /// 0.05).
++    @Test func aCollapsedRowMateDoesNotLeaveAnImpliedFreeColumnOutsideItsBounds() {
++        #expect(Self.isInfeasible(Presolve.run(Self.crossedInTheSamePass())))
++        #expect(Self.isInfeasible(Presolve.run(Self.crossedInALaterPass())))
++        #expect(Self.isInfeasible(Presolve.run(Self.crossedInALaterPass(eps: 1.9e-7))))
++    }
++
++    /// (b) The check itself, on a workspace after its passes with the default rules: false
++    /// on the two models (their passes end without a halt and with x0 taken), true where
++    /// the bounds of the row-mate shrink after the column was taken and stay inside what
++    /// was read: the column stays removed and the firing of P6 is in the result.
++    @Test func thePromiseOfAnImpliedFreeColumnIsAskedOverTheFinalBounds() throws {
++        for lp in [Self.crossedInTheSamePass(), Self.crossedInALaterPass()] {
++            let (_, steps, workspace) = try #require(Self.freeRun(lp, options: Presolve.Options()))
++            #expect(Self.freeSteps(steps).map { $0[0] } == [0])
++            #expect(!workspace.impliedFreePromisesHold())
++        }
++        let (_, steps, workspace) = try #require(Self.freeRun(Self.shrunkAfterwards(), options: Presolve.Options()))
++        #expect(Self.freeSteps(steps) == [[0, 0, 1, 1, 4]])
++        #expect(workspace.xl[1] == 1 && workspace.xu[1] == 4)
++        #expect(workspace.impliedFreePromisesHold())
++        let pre = Presolve.run(Self.shrunkAfterwards())
++        #expect(pre.statistics.fired(.freeColumnSingletons) == 1 && !pre.columnOrigin.contains(0))
++    }
++
++    /// (c) A first run that is withdrawn on a feasible problem. The result is the second
++    /// run's: P6 fired on no column (the model has no free one), x0 is kept, and a point of
++    /// the reduced problem comes back inside every bound and row up to the collapse: x1 is
++    /// at 1 + eps/2, eps/2 = 5e-8 above its bound 1 and as much short of row 1, which is
++    /// what `normalizeBounds` leaves with or without this repair.
++    @Test func aWithdrawnFirstRunLeavesTheRuleAsItWasBeforeImpliedFreeColumns() throws {
++        let lp = Self.withdrawnAndFeasible()
++        let (_, steps, first) = try #require(Self.freeRun(lp, options: Presolve.Options()))
++        #expect(Self.freeSteps(steps).map { $0[0] } == [0] && !first.impliedFreePromisesHold())
++
++        let pre = Presolve.run(lp)
++        #expect(!Self.isInfeasible(pre))
++        #expect(pre.statistics.fired(.freeColumnSingletons) == 0 && pre.columnOrigin.contains(0))
++        // A feasible point of the reduced problem: every kept column at its lower bound,
++        // then x3 (if it is kept beside x0) at what the kept equation asks.
++        var point = pre.reduced.xl
++        if let x3 = pre.columnOrigin.firstIndex(of: 3), pre.reduced.m == 1 { point[x3] = pre.reduced.rl[0] }
++        let full = pre.expandPrimal(point)
++        let violation = lp.maxViolation(at: full)
++        #expect(violation.bounds <= 5.1e-8 && violation.rows <= 5.1e-8, "\(full): \(violation)")
++        #expect(full[0] >= 0 && full[0] <= 1e6 + 1, "x0 = \(full[0])")
++    }
++
++    /// (d) The count: over the 100 instances of `impliedInstance` and the three rule sets,
++    /// how many first runs are withdrawn. 0 measured: no healthy column of the family is
++    /// given up.
++    @Test func noFirstRunOfThePlantedImpliedFamilyIsWithdrawn() {
++        var runs = 0
++        var withdrawn = 0
++        for seed in UInt64(0)..<100 {
++            let lp = Self.impliedInstance(seed).lp
++            for options in [Self.onlyFreeSingletons, Self.withFreeSingletons, Presolve.Options()] {
++                guard let (_, _, workspace) = Self.freeRun(lp, options: options) else { continue }
++                runs += 1
++                if !workspace.impliedFreePromisesHold() { withdrawn += 1 }
++            }
++        }
++        #expect(runs == 300 && withdrawn == 0, "\(withdrawn) of \(runs) first runs withdrawn")
+     }
+ 
+     /// Instance `seed` of the 100 with planted free singletons: the planting base with four

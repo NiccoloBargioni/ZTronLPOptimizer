@@ -1,0 +1,22 @@
+Part 1. The cases measured on HiGHS 1.16.1 (lower, upper; old rule, new rule; HiGHS)
+  1e8 + 1 against 1e8              gap 1.000e+00: old one value  new infeasible HiGHS infeasible agrees
+  1e6 + 0.01 against 1e6           gap 1.000e-02: old one value  new infeasible HiGHS infeasible agrees
+  1 + 5e-8 against 1               gap 5.000e-08: old one value  new one value  HiGHS optimal    agrees
+  1 + 2e-7 against 1               gap 2.000e-07: old one value  new infeasible HiGHS infeasible agrees
+  1e8 + 4.47e-8 against 1e8        gap 4.470e-08: old one value  new one value  HiGHS optimal    agrees
+  1e8 + 2.09e-7 against 1e8        gap 2.086e-07: old one value  new infeasible HiGHS infeasible agrees
+  1e12 + one ulp against 1e12      gap 1.221e-04: old one value  new infeasible HiGHS infeasible agrees
+  1 + one ulp against 1            gap 2.220e-16: old one value  new one value  HiGHS optimal    agrees
+  the new rule agrees with HiGHS on 8 of 8
+Part 2. Every crossing the new rule reads as one value, the old rule read so too (10^5 random rationals)
+  read as one value by the new rule and not by the old: 0; moved from one value to infeasible: 78355
+Part 3. The midpoint misses each bound by half the crossing: at most tau/2 under the new rule, unbounded under the old
+  worst miss of a bound: new rule 4.996e-08 (tau/2 = 5.0e-08); old rule 5.000e+02
+Part 4. Two singleton rows a*z = b1 and a'*z = b2: at the midpoint each row is missed by |coefficient| * gap / 2
+  1*z = 100000000.0, 1*z = 100000001.0: gap 1.000e+00, old one value, new infeasible; rows missed by 5.000e-01 and 5.000e-01
+  1000000*z = 1000000.0, 1000000*z = 1000000.05: gap 5.000e-08, old one value, new one value; rows missed by 2.500e-02 and 2.500e-02
+  3*z = 3.0, 7*z = 7.00000007: gap 1.000e-08, old one value, new one value; rows missed by 1.500e-08 and 3.500e-08
+Part 5. In doubles: is fl(lower - upper) the exact difference, and is the comparison with tau the exact one?
+  186472 pairs: difference not exact in 1; comparison with the double 1e-7 differs from the exact one in 0
+Part 6. Where one rounding unit is already above tau: the first power of two
+  ulp(x) > 1e-7 from |x| >= 2^29 = 5.369e+08: there two doubles that differ at all differ by more than tau

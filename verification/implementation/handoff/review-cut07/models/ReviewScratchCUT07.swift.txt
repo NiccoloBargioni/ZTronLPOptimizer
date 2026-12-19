@@ -1,0 +1,65 @@
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+@Suite struct ReviewScratchCUT07 {
+    func family(_ label: String, count: Int, integralData: Bool, integerFraction: Double, upperScale: Int) async throws {
+        var t: [String: Int] = [:]
+        var worstViolation = -Double.infinity
+        for k in 0..<count {
+            let (rows, columns) = (2 + k % 4, 4 + k % 9)
+            let upper = (columns <= 6 ? 3 : columns <= 9 ? 2 : 1) * upperScale
+            let lp = InstanceGenerator.randomMILP(rows: rows, columns: columns, seed: UInt64(7000 + k),
+                integerFraction: integerFraction, upper: upper, integralData: integralData)
+            let a = try await Simplex(.dual, presolve: false).solve(lp)
+            guard a.status == .optimal, let x = a.primal else { t["notOptimal", default: 0] += 1; continue }
+            t["instances", default: 0] += 1
+            let basis = a.basis
+            let flags = GomoryCuts.integerFlags(of: lp)
+            let cands = GomoryCuts.gomoryCandidates(lp: lp, basis: basis, x: x)
+            t["candidates", default: 0] += cands.count
+            let fractional = lp.integerColumns.contains { (x[Int($0)] - x[Int($0)].rounded()).magnitude > 1e-6 }
+            if fractional { t["fractional", default: 0] += 1 }
+            guard let tab = try? Tableau(lp: lp, basis: basis, x: x) else { t["noTableau", default: 0] += 1; continue }
+            for j in basis.status.indices where basis.status[j] == .basic && flags[j] {
+                t["basicInteger", default: 0] += 1
+                let r = GomoryCuts.gomoryCut(fromRow: tab.row(ofBasicColumn: j), lp: lp, basis: basis, x: x, minEfficacy: 0)
+                let isCand = cands.contains(Int32(j))
+                switch r {
+                case .success(let c):
+                    if !isCand { t["nonCandidateWithCut", default: 0] += 1; if c.violation(at: x) > 0 { t["nonCandidateWithViolatedCut", default: 0] += 1 } }
+                case .failure(let f):
+                    if isCand { t["candRefused.\(f)", default: 0] += 1 }
+                }
+            }
+            let round = GomoryCuts.gomoryCuts(lp: lp, basis: basis, x: x, limit: lp.n + lp.m, minEfficacy: 0)
+            t["cuts", default: 0] += round.cuts.count
+            if fractional && !round.cuts.contains(where: { $0.violation(at: x) > 0 }) { t["fractionalNotCutOff", default: 0] += 1; print("REVIEW NOTCUT \(label) k \(k) rows \(rows) cols \(columns) upper \(upper) x \(x) ints \(lp.integerColumns) cands \(cands) cuts \(round.cuts.map { ($0.columns, $0.coefficients, $0.lower, $0.violation(at: x)) }) refused \(round.refused) status \(basis.status)") }
+            if fractional && round.cuts.contains(where: { $0.violation(at: x) > 0 }) && !round.cuts.contains(where: { $0.violation(at: x) > 1e-6 }) { t["cutOffOnlyBelow1e-6", default: 0] += 1 }
+            if let pts = IntegerEnumeration.feasiblePoints(of: lp), integerFraction == 1 {
+                for c in round.cuts { for p in pts { worstViolation = max(worstViolation, c.violation(at: p)) } }
+            }
+        }
+        print("REVIEW \(label): \(t.sorted { $0.key < $1.key }) worstViolationAtFeasibleInteger \(worstViolation)")
+    }
+
+    @Test func measureFamilies() async throws {
+        try await family("test-family", count: 200, integralData: true, integerFraction: 1, upperScale: 1)
+        try await family("nonintegralData", count: 200, integralData: false, integerFraction: 1, upperScale: 1)
+        try await family("mixed0.5", count: 200, integralData: true, integerFraction: 0.5, upperScale: 1)
+        try await family("upper x5", count: 120, integralData: true, integerFraction: 1, upperScale: 5)
+    }
+
+    @Test func netlibCandidates() async throws {
+        for inst in ReferenceValues.netlib {
+            let lp = try NetlibFixtures.load(inst.name)
+            let a = try await Simplex(presolve: false).solve(lp)
+            guard let x = a.primal else { continue }
+            let flags = GomoryCuts.integerFlags(of: lp)
+            print("REVIEW netlib \(inst.name): integerColumns \(lp.integerColumns.count) integerFlags \(flags.filter { $0 }.count) candidates \(GomoryCuts.gomoryCandidates(lp: lp, basis: a.basis, x: x).count)")
+        }
+    }
+}

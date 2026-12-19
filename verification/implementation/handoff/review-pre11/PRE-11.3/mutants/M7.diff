@@ -1,0 +1,10 @@
+--- a/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 22:57:00
++++ b/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 22:58:09
+@@ -468,7 +468,6 @@
+     ) {
+         let hasOne = steps.contains { step in
+             if case .slackColumn = step { return true }
+-            if case .freeColumnSingleton = step { return true }
+             return false
+         }
+         guard hasOne else { return }

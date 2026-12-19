@@ -1,0 +1,192 @@
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/base-Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift	2026-12-13 13:51:48
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.1/files/Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift	2026-12-13 14:50:06
+@@ -2,10 +2,12 @@
+ //
+ // Rows i and k are duplicates when a_k = λ·a_i for a λ that is not 0: the same columns, and
+ // one ratio across the entries. Row k then says `rl_k/λ ≤ a_iᵀx ≤ ru_k/λ` (ends swapped for
+-// λ < 0) and can be merged into row i. This file finds such pairs and does nothing else: no
+-// row is removed, nothing is recorded, no rule of `runPasses` calls it and no member of
+-// `Presolve.Options.Rules` names it. The merge, its postsolve and the option are group
+-// PRE-14's. The exact statements are `DuplicateRows.lean` (Lean 4, over the rationals).
++// λ < 0) and can be merged into row i. This file finds such pairs (group PRE-13) and, at
++// its end, computes the range the kept row of a pair would have (PRE-14.1,
++// `mergedRange(kept:removed:ratio:)`; `DuplicateRowsMerge.lean`). So far no row is removed,
++// nothing is recorded and no rule of `runPasses` calls any of it: the merge and its
++// postsolve are the later steps of group PRE-14. The exact statements of the detection are
++// `DuplicateRows.lean` (Lean 4, over the rationals).
+ //
+ // What a row is here (PRE-13.1). Its active entries: the stored entries of the row that are
+ // not 0, in columns that are still in the problem (`columnActive`). A column that left has
+@@ -401,4 +403,73 @@
+         guard !row.columns.isEmpty, row.divisor.isFinite, row.divisor != 0 else { return false }
+         return row.values.allSatisfy { $0.isFinite && $0 != 0 }
+     }
++
++    // MARK: - The merged range (PRE-14.1)
++
++    /// The ends the kept row of a pair would have after the merge, as
++    /// `mergedRange(kept:removed:ratio:)` computes them. Numbers only: nothing is written.
++    struct MergedRange: Sendable, Equatable {
++        /// The larger of the two lower ends, in the kept row's units.
++        var lower: Double
++        /// The smaller of the two upper ends, in the kept row's units.
++        var upper: Double
++        /// Whether `lower` is the removed row's end: it is strictly above the kept row's.
++        /// A tie keeps the kept row's end, and this is false.
++        var lowerFromRemoved: Bool
++        /// Whether `upper` is the removed row's end: it is strictly below the kept row's.
++        var upperFromRemoved: Bool
++        /// By how much the ends cross, `lower − upper` as computed where `lower > upper`,
++        /// and 0 where they do not cross.
++        var gap: Double
++
++        /// The range with the removed row's end moved onto the kept row's end, where the
++        /// ends cross and came one from each row: an equality at the kept row's end, the
++        /// flags as they were, the gap 0. That is what two equalities become whose ends
++        /// differ by the rounding of the quotient (`fl(fl(3·0.1)/3)` is not 0.1). Whether
++        /// a crossing is small enough for this is the caller's to judge (PRE-14.2); a
++        /// range that does not cross, and one whose crossing ends are both of one row
++        /// (that row is crossed in itself), come back as they are.
++        func movedOntoTheKeptEnd() -> MergedRange {
++            guard gap > 0, lowerFromRemoved != upperFromRemoved else { return self }
++            var moved = self
++            if lowerFromRemoved { moved.lower = upper } else { moved.upper = lower }
++            moved.gap = 0
++            return moved
++        }
++    }
++
++    /// The intersection of the ranges of a pair (PRE-14.1): row `removed` is `ratio` times
++    /// row `kept`, so it says `rl_k/λ ≤ a_iᵀx ≤ ru_k/λ` for λ > 0 and
++    /// `ru_k/λ ≤ a_iᵀx ≤ rl_k/λ` for λ < 0 (`side_pos_lower`, `side_pos_upper`,
++    /// `side_neg_lower`, `side_neg_upper` in `DuplicateRowsMerge.lean`), and both rows hold
++    /// exactly when `a_iᵀx` lies between the larger lower end and the smaller upper end
++    /// (`merge_pos`, `merge_neg`). Those statements are over the rationals and for a pair
++    /// that is an exact multiple; what a pair within the detection's tolerance adds is
++    /// PRE-14.2's to judge.
++    ///
++    /// In doubles. `rl`, `ru` are read as stored: they are shifted by the removed columns
++    /// already. Each end of the removed row is the plain quotient, within one rounding of
++    /// the exact end (not rounded outward: that would make a range of an equality); an
++    /// infinite end stays infinite, with the sign the division gives it. The comparisons
++    /// are exact, and a tie keeps the kept row's end. Not proved and not asked here: that
++    /// the row's own ends do not cross (`rl ≤ ru`), and that a quotient of finite numbers
++    /// is finite; the caller looks at both.
++    ///
++    /// Reads, changes nothing. O(1).
++    ///
++    /// - Precondition: `ratio` is finite and not 0, as `duplicateRowPairs()` returns it.
++    func mergedRange(kept: Int, removed: Int, ratio: Double) -> MergedRange {
++        let fromLower = rl[removed] / ratio
++        let fromUpper = ru[removed] / ratio
++        // A negative ratio turns the row round: its upper bound makes the lower end.
++        let removedLower = ratio > 0 ? fromLower : fromUpper
++        let removedUpper = ratio > 0 ? fromUpper : fromLower
++        let lowerFromRemoved = removedLower > rl[kept]
++        let upperFromRemoved = removedUpper < ru[kept]
++        let lower = lowerFromRemoved ? removedLower : rl[kept]
++        let upper = upperFromRemoved ? removedUpper : ru[kept]
++        return MergedRange(
++            lower: lower, upper: upper, lowerFromRemoved: lowerFromRemoved, upperFromRemoved: upperFromRemoved,
++            gap: lower > upper ? lower - upper : 0)
++    }
+ }
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/base-Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 12:53:58
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.1/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 14:50:06
+@@ -7643,5 +7643,96 @@
+                 after.count == 1 && after[0].kept == 0 && after[0].removed == 1 && abs(after[0].ratio - ratio) <= 1e-10 * ratio,
+                 "fixed column \(fixed) out: \(after)")
+         }
++    }
++
++    // MARK: - PRE-14.1: duplicate rows, the merged range
++
++    /// The merged range of the one pair of a problem of two rows over x, y in [0, 9], with
++    /// the ratio the detection returns for it; `nil` when rows 0 and 1 are not that pair.
++    private static func mergedRangeOfTwoRows(
++        _ rows: [[Double]], rl: [Double], ru: [Double]
++    ) -> (range: PresolveWorkspace.MergedRange, ratio: Double)? {
++        let lp = denseLP(rows: rows, rl: rl, ru: ru, c: [0, 0], xl: [0, 0], xu: [9, 9])
++        let workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full)
++        let pairs = workspace.duplicateRowPairs()
++        guard pairs.count == 1, pairs[0].kept == 0, pairs[0].removed == 1 else { return nil }
++        let before = (workspace.rl, workspace.ru, workspace.rowActive)
++        let range = workspace.mergedRange(kept: 0, removed: 1, ratio: pairs[0].ratio)
++        // It computes and changes nothing.
++        guard before == (workspace.rl, workspace.ru, workspace.rowActive) else { return nil }
++        return (range, pairs[0].ratio)
+     }
++
++    /// PRE-14.1. The range of the kept row after the merge is the intersection of the two
++    /// rows' ranges, the removed row's ends divided by the ratio and swapped where it is
++    /// negative, with a flag for each end that the removed row supplied.
++    ///
++    /// 1. λ = 2: `1 ≤ x + y ≤ 10` and `4 ≤ 2x + 2y ≤ 30`, that is 2 ≤ … ≤ 15: [2, 10], the
++    ///    lower end from the removed row.
++    /// 2. λ = −1: `1 ≤ x + y ≤ 10` and `−8 ≤ −x − y ≤ −3`, that is 3 ≤ … ≤ 8: [3, 8], both
++    ///    ends from the removed row, the lower one from its upper bound.
++    /// 3. Each row supplies one end: `1 ≤ x + y ≤ 10` and `0 ≤ 2x + 2y ≤ 16`: [1, 8].
++    ///    Beside it: equal ends are a tie and stay the kept row's; an infinite end stays
++    ///    infinite with the right sign (`−x − y ≤ −3` has no lower bound: its upper end
++    ///    over −1 is +∞, and the kept row's 10 stays).
++    /// 4. Two equalities whose ends differ by the rounding of the quotient: `x + y = 0.1`
++    ///    and `3x + 3y = fl(3·0.1)`. `fl(fl(3·0.1)/3)` is 0.1 + 2⁻⁵⁶, not 0.1 (asserted), so
++    ///    the ends cross by 2⁻⁵⁶, one from each row; moved onto the kept row's end the
++    ///    range is the equality at 0.1.
++    @Test func theMergedRangeIsTheIntersection() {
++        typealias Merged = PresolveWorkspace.MergedRange
++        let rows: [[Double]] = [[1, 1], [2, 2]]
++        let negated: [[Double]] = [[1, 1], [-1, -1]]
++
++        // 1. λ = 2.
++        guard let double = Self.mergedRangeOfTwoRows(rows, rl: [1, 4], ru: [10, 30]) else {
++            Issue.record("λ = 2: rows 0 and 1 are not the one pair")
++            return
++        }
++        #expect(double.ratio == 2)
++        #expect(double.range == Merged(lower: 2, upper: 10, lowerFromRemoved: true, upperFromRemoved: false, gap: 0), "\(double.range)")
++
++        // 2. λ = −1: the ends are swapped.
++        guard let minus = Self.mergedRangeOfTwoRows(negated, rl: [1, -8], ru: [10, -3]) else {
++            Issue.record("λ = −1: rows 0 and 1 are not the one pair")
++            return
++        }
++        #expect(minus.ratio == -1)
++        #expect(minus.range == Merged(lower: 3, upper: 8, lowerFromRemoved: true, upperFromRemoved: true, gap: 0), "\(minus.range)")
++
++        // 3. One end from each row; a tie; an infinite end.
++        let each = Self.mergedRangeOfTwoRows(rows, rl: [1, 0], ru: [10, 16])?.range
++        #expect(each == Merged(lower: 1, upper: 8, lowerFromRemoved: false, upperFromRemoved: true, gap: 0), "\(String(describing: each))")
++        let tie = Self.mergedRangeOfTwoRows(rows, rl: [1, 2], ru: [10, 20])?.range
++        #expect(tie == Merged(lower: 1, upper: 10, lowerFromRemoved: false, upperFromRemoved: false, gap: 0), "\(String(describing: tie))")
++        let open = Self.mergedRangeOfTwoRows(negated, rl: [-inf, -inf], ru: [10, -3])?.range
++        #expect(open == Merged(lower: 3, upper: 10, lowerFromRemoved: true, upperFromRemoved: false, gap: 0), "\(String(describing: open))")
++        let unbounded = Self.mergedRangeOfTwoRows(negated, rl: [-inf, -inf], ru: [inf, inf])?.range
++        #expect(unbounded == Merged(lower: -inf, upper: inf, lowerFromRemoved: false, upperFromRemoved: false, gap: 0), "\(String(describing: unbounded))")
++
++        // 4. Two equalities a rounding apart.
++        let tenth = 0.1
++        let tripled = 3 * tenth
++        let back = tripled / 3
++        #expect(back != tenth && back - tenth == 0x1p-56, "fl(fl(3·0.1)/3) − 0.1 = \(back - tenth)")
++        guard let equal = Self.mergedRangeOfTwoRows([[1, 1], [3, 3]], rl: [tenth, tripled], ru: [tenth, tripled]) else {
++            Issue.record("two equalities: rows 0 and 1 are not the one pair")
++            return
++        }
++        #expect(equal.ratio == 3)
++        #expect(
++            equal.range == Merged(lower: back, upper: tenth, lowerFromRemoved: true, upperFromRemoved: false, gap: 0x1p-56),
++            "\(equal.range)")
++        let moved = equal.range.movedOntoTheKeptEnd()
++        #expect(moved == Merged(lower: tenth, upper: tenth, lowerFromRemoved: true, upperFromRemoved: false, gap: 0), "\(moved)")
++        // The mirror image: the removed row's end below the kept row's.
++        let below = Self.mergedRangeOfTwoRows([[3, 3], [1, 1]], rl: [tripled, tenth.nextDown], ru: [tripled, tenth.nextDown])?.range
++        #expect(below?.lowerFromRemoved == false && below?.upperFromRemoved == true && (below?.gap ?? 0) > 0, "\(String(describing: below))")
++        #expect(below?.movedOntoTheKeptEnd().lower == tripled && below?.movedOntoTheKeptEnd().upper == tripled)
++        // Nothing moves where nothing crosses.
++        #expect(double.range.movedOntoTheKeptEnd() == double.range && minus.range.movedOntoTheKeptEnd() == minus.range)
++        print(
++            "PRE-14.1: λ = 2 \(double.range); λ = −1 \(minus.range); two equalities: the ends cross by \(equal.range.gap) "
++                + "(fl(fl(3·0.1)/3) = \(back)), moved onto the kept end [\(moved.lower), \(moved.upper)]")
++    }
+ }

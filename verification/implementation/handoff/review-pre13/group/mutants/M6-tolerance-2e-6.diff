@@ -1,0 +1,11 @@
+--- PresolveRules+DuplicateRows.swift
++++ PresolveRules+DuplicateRows.swift
+@@ -218,7 +218,7 @@
+     /// rows may lie for the rows to count as multiples of one another: 1e-10 (§7.2, "ratio
+     /// constant to 1e-10 relative"). The header says why there is a tolerance at all;
+     /// `ratio(from:to:)` has the test.
+-    static let duplicateRatioTolerance = CoreConstants.duplicateRowRatioTolerance
++    static let duplicateRatioTolerance = 2e-6
+ 
+     /// Whether rows `i` and `k` are multiples of one another (PRE-13.3): λ with
+     /// `a_k = λ·a_i` to `duplicateRatioTolerance`, or `nil`. Over the active entries of

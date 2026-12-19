@@ -1,0 +1,39 @@
+finding 1a: the sign of a_x is not looked at on the upper side
+    exit 1; failing: eachSideIsReadWithOnePairOfSigns
+    killed by the new tests alone
+finding 1b: the sign of a_x is not looked at on the lower side
+    exit 1; failing: eachSideIsReadWithOnePairOfSigns
+    killed by the new tests alone
+finding 1c: the sign of a_y is not looked at on the lower side
+    exit 1; failing: eachSideIsReadWithOnePairOfSigns
+    killed by the new tests alone
+finding 1 (the fourth of the kind): the sign of a_y is not looked at on the upper side
+    exit 1; failing: eachSideIsReadWithOnePairOfSigns, whatIsNoVariableUpperBound
+    killed, older tests fail too: whatIsNoVariableUpperBound
+finding 3: an upper side below 0 is read
+    exit 1; failing: aSideBelowZeroIsLeftUnread
+    killed by the new tests alone
+finding 3: a lower side above 0 is read
+    exit 1; failing: aSideBelowZeroIsLeftUnread
+    killed by the new tests alone
+finding 5a: entries that are not finite are not left out
+    exit 0; failing: none
+    SURVIVES
+finding 5b: a quotient that is not finite is stored
+    exit 1; failing: entriesThatAreNotFiniteAndAQuotientThatOverflowsGiveNoBound
+    killed by the new tests alone
+finding 6a: every stored entry is counted, a zero too
+    exit 1; failing: aStoredZeroIsNoEntryOfTheRow
+    killed by the new tests alone
+finding 6b: a scaled problem is not refused
+    exit 1; failing: theVariableUpperBoundsOfAScaledProblemStopTheProcess
+    killed by the new tests alone
+
+Note on "finding 5a" (SURVIVES): the change is an equivalent one. With an infinite a_x the upward quotient is 0
+(5 / inf = 0, and its remainder is a NaN, so it is not stepped up) and the next guard, `bound > 0`, refuses it;
+with an infinite a_y the quotient is infinite and `bound.isFinite` refuses it; with both it is a NaN. The
+reviewer's reading (a bound of 5e-324 stored) was not reproduced. Run apart, with that next guard weakened too:
+
+finding 5a with the next guard: entries that are not finite are not left out and a bound of 0 is stored
+    exit 1; failing: entriesThatAreNotFiniteAndAQuotientThatOverflowsGiveNoBound
+    killed by the new tests alone

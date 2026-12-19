@@ -1,0 +1,81 @@
+// The session's own check of the repair of the cover cuts (scratch; not part of the repository).
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+struct FixCheck {
+    static func cuts(_ lp: CompiledLP, _ x: [Double]) -> [Cut] {
+        KnapsackCoverCuts.coverCuts(lp: lp, x: x, feasibility: 1e-7, minEfficacy: 1e-5)
+    }
+
+    @Test func generated() async throws {
+        var g = SeededGenerator(seed: 0x0C09_F1C5)
+        var (instances, sides, cutsSeen, oraclePoints, searchPoints, bothViolations, oracleOnly, searchOnly, cutOffTrue) = (0, 0, 0, 0, 0, 0, 0, 0, 0)
+        var examples: [String] = []
+        var byDenominator: [Int: (cuts: Int, bad: Int)] = [:]
+        for index in 0..<3000 {
+            let n = g.integer(in: 2...6)
+            let m = g.integer(in: 1...3)
+            let d = [1, 10, 10, 100, 3, 7, 1000][g.integer(in: 0...6)]
+            let general = (0..<n).map { _ in g.chance(0.15) }
+            let xu = general.map { $0 ? 3.0 : 1.0 }
+            let home = (0..<n).map { j in g.integer(in: 0...(general[j] ? 3 : 1)) }
+            var rows: [[Double]] = []
+            var (rl, ru): ([Double], [Double]) = ([], [])
+            for _ in 0..<m {
+                let k = (0..<n).map { _ in g.chance(0.2) ? 0 : g.integer(in: -3 * d ... 4 * d) }
+                let at = zip(k, home).reduce(0) { $0 + $1.0 * $1.1 }
+                let slack = g.chance(0.5) ? 0 : g.integer(in: 0...(2 * d))
+                rows.append(k.map { Double($0) / Double(d) })
+                switch g.integer(in: 0...3) {
+                case 0: rl.append(-.infinity); ru.append(Double(at + slack) / Double(d))
+                case 1: rl.append(Double(at - slack) / Double(d)); ru.append(.infinity)
+                case 2: rl.append(Double(at) / Double(d)); ru.append(Double(at) / Double(d))
+                default: rl.append(Double(at - slack) / Double(d)); ru.append(Double(at + slack) / Double(d))
+                }
+            }
+            let c = (0..<n).map { _ in Double(g.integer(in: -9...9)) }
+            let lp = denseMIP(c: c, rows: rows, rl: rl, ru: ru, xl: [Double](repeating: 0, count: n), xu: xu, integer: Array(0..<n))
+            instances += 1
+            let oracle = IntegerEnumeration.feasiblePoints(of: lp) ?? []
+            // every integer point of the box, and whether the search admits it
+            var box: [[Double]] = [[]]
+            for j in 0..<n { box = box.flatMap { p in (0...Int(xu[j])).map { p + [Double($0)] } } }
+            let admitted = box.filter { IncumbentRule.admits($0, on: lp, feasibility: 1e-7) }
+            var points: [[Double]] = [home.map { Double($0) }]
+            if let primal = try? await Simplex(.dual, presolve: false).solve(lp).primal { points.append(primal) }
+            points.append((0..<n).map { j in min(xu[j], max(0, Double(home[j]) + (g.chance(0.5) ? 0.3 : -0.3))) })
+            points.append((0..<n).map { _ in Double(g.integer(in: 0...8)) / 8 })
+            sides += rl.filter { $0.isFinite }.count + ru.filter { $0.isFinite }.count
+            for x in points {
+                for cut in FixCheck.cuts(lp, x) {
+                    cutsSeen += 1
+                    byDenominator[d, default: (0, 0)].cuts += 1
+                    var bad = false
+                    for p in box {
+                        let (o, s) = (oracle.contains(p), admitted.contains(p))
+                        if o { oraclePoints += 1 }
+                        if s { searchPoints += 1 }
+                        let v = cut.violation(at: p)
+                        if v > 1e-7 {
+                            if o && s { bothViolations += 1 } else if o { oracleOnly += 1 } else if s { searchOnly += 1 } else { cutOffTrue += 1 }
+                            if (o || s) && !bad {
+                                bad = true
+                                if examples.count < 4 { examples.append("instance \(index) d \(d) rows \(rows) rl \(rl) ru \(ru) cut \(cut.columns) \(cut.coefficients) ≥ \(cut.lower) point \(p)") }
+                            }
+                        }
+                    }
+                    if bad { byDenominator[d, default: (0, 0)].bad += 1 }
+                }
+            }
+        }
+        print("FIXCHECK instances \(instances) finite sides \(sides) cuts \(cutsSeen)")
+        print("FIXCHECK checks at oracle points \(oraclePoints), at search points \(searchPoints)")
+        print("FIXCHECK violations: admitted by both \(bothViolations), by the oracle only \(oracleOnly), by the search only \(searchOnly); points cut off that neither admits \(cutOffTrue)")
+        for (d, v) in byDenominator.sorted(by: { $0.key < $1.key }) { print("FIXCHECK denominator \(d): cuts \(v.cuts), cuts that remove an admitted point \(v.bad)") }
+        for e in examples { print("FIXCHECK example: \(e)") }
+    }
+}

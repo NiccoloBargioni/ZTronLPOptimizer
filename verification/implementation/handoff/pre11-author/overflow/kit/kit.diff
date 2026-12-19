@@ -1,0 +1,205 @@
+--- base-Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 01:20:23
++++ kits/OVERFLOW/files/Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 01:28:14
+@@ -247,6 +247,19 @@
+                 sink: sink, started: started, deadline: deadline, warnings: warnings)
+         case .solved:
+             let x = pre.expandPrimal([])
++            // Presolve gives a column it removed by rule P5 or P6 its value back by a division
++            // by the column's entry, and beside a tiny entry the quotient is no double
++            // (specification v0.2 §7.5). The reduced point here is the empty one. Where the
++            // postsolved point has a coordinate that is not finite, presolve's map says
++            // nothing about the problem as given: it is solved again without presolve, under
++            // the same deadline, and that run's answer is the answer (the shape of the ray
++            // check below).
++            if Self.presolvePointIsUnwritten([], presolve: pre) {
++                await warn(Self.unwrittenPresolvePoint)
++                return try await solveReduced(
++                    original: original, pre: .identity(original), warmStart: warmStart, context: context,
++                    sink: sink, started: started, deadline: deadline, warnings: warnings)
++            }
+             let y = pre.expandDual([])
+             // Presolve fixed every column and removed every row under its own tolerances: the
+             // point is measured, and reported where a relative rule of presolve let a row pass
+@@ -379,6 +392,19 @@
+         // (specification v0.2 §4.1 as revised on 2026-12-12): the record proves nothing. The
+         // problem as given is solved again without presolve, and that run's answer is the
+         // answer. The identity presolve records no column, so this happens at most once.
++        // The engine's point of the reduced problem is finite and presolve's point of the
++        // problem as given is not (a value of rule P5 or P6 that is no double, specification
++        // v0.2 §7.5): whatever the status, the record would carry that point. Presolve's map
++        // says nothing about the problem as given, which is solved again without presolve,
++        // under the same deadline; that run's answer is the answer. The identity presolve
++        // changes no point, so this happens at most once.
++        if Self.presolvePointIsUnwritten(for: outcome, presolve: pre) {
++            warnings.append(Self.unwrittenPresolvePoint)
++            await sink.warn(Self.unwrittenPresolvePoint)
++            return try await solveReduced(
++                original: original, pre: .identity(original), warmStart: warmStart, context: context,
++                sink: sink, started: started, deadline: deadline, warnings: warnings)
++        }
+         if Self.presolveRecordIsRefused(
+             for: outcome, presolve: pre, original: original, tolerance: tolerances.dualFeasibility) {
+             warnings.append(Self.refusedPresolveRay)
+@@ -741,7 +767,39 @@
+     package static let unverifiedPresolveRay =
+         "presolve recorded a column that improves forever, but its ray could not be verified on the problem "
+         + "as given: solve again without presolve"
++
++    /// The warning of a solve whose presolve gives back a point with a coordinate that is
++    /// not finite from a finite point of the reduced problem (specification v0.2 §7.5: a
++    /// column that rule P5 or P6 removed gets its value by a division by its entry, and
++    /// beside a tiny entry the quotient is no double). Presolve's map then says nothing
++    /// about the problem as given, and the engine solves it without presolve; the answer is
++    /// that run's. Both engines say it in these words. It is also the reason of the
++    /// numerical failure `postsolved` gives a caller that did not ask first
++    /// (`presolvePointIsUnwritten`): for that caller the words say what to do.
++    package static let unwrittenPresolvePoint =
++        "the point presolve gives back for the problem as given has a coordinate that is no number of the "
++        + "machine (an infinity or a NaN, the value of a column presolve removed): presolve's map says nothing "
++        + "about this problem, which is solved without presolve; the answer is that run's"
++
++    /// Whether `reduced`, a point of `pre.reduced`, has only finite coordinates and the point
++    /// presolve makes of it for the problem as given (`Presolve.expandPrimal`) has one that
++    /// is not finite: an infinity or a NaN. Specification v0.2 §7.5. `false` for a reduced
++    /// point that is itself not finite (that is not presolve's doing) and for one of another
++    /// length than the reduced problem has columns. Where this is `true` the engine solves
++    /// the problem as given again without presolve. A postsolved point with only finite
++    /// coordinates is never refused. O(the postsolve of one point).
++    package static func presolvePointIsUnwritten(_ reduced: [Double], presolve pre: Presolve) -> Bool {
++        guard reduced.count == pre.reduced.n, reduced.allSatisfy(\.isFinite) else { return false }
++        return !pre.expandPrimal(reduced).allSatisfy(\.isFinite)
++    }
+ 
++    /// `presolvePointIsUnwritten(_:presolve:)` for the point of `outcome`, the engine's
++    /// outcome on `pre.reduced`; `false` for an outcome without a point. Asked whatever the
++    /// status: every record that carries a point carries the postsolved one.
++    package static func presolvePointIsUnwritten(for outcome: SimplexOutcome, presolve pre: Presolve) -> Bool {
++        outcome.hasPrimalPoint && presolvePointIsUnwritten(outcome.x, presolve: pre)
++    }
++
+     /// Whether the ray of the column `pre` recorded as improving forever
+     /// (`Presolve.unboundedColumnRay()`: that column and the columns presolve removed that
+     /// move with it) passes `CompiledLP.rayCheck` on `original`, the problem as given, at
+@@ -868,6 +926,13 @@
+     /// that ray. Where the ray does not pass, the status is a numerical failure with the
+     /// reason `unverifiedPresolveRay`: a caller asks `presolveRecordIsRefused` first and
+     /// solves again without presolve, as `Simplex.solve` does.
++    ///
++    /// A record never carries a postsolved point with a coordinate that is not finite made
++    /// from a finite point of `pre.reduced` (specification v0.2 §7.5). Where the postsolve
++    /// gives one, the status is a numerical failure with the reason `unwrittenPresolvePoint`
++    /// and the record has no point, no objective, no bound, no duals and no ray: a caller
++    /// asks `presolvePointIsUnwritten` first and solves again without presolve, as
++    /// `Simplex.solve` does.
+     package static func postsolved(
+         _ outcome: SimplexOutcome, presolve pre: Presolve, original: CompiledLP, seconds: Double,
+         warnings: [String], infeasiblePointViolation: InfeasiblePointViolation = .omitted,
+@@ -994,6 +1059,23 @@
+             reducedCosts = nil
+         }
+ 
++        // A point of the reduced problem that is finite and a postsolved point that is not
++        // (specification v0.2 §7.5): presolve's map says nothing about the problem as given.
++        // `Simplex.solve` and `InteriorPoint.solve` ask before they come here
++        // (`presolvePointIsUnwritten`) and solve again without presolve. A caller that did not
++        // ask gets a failure that says so, without a point and without anything read off it.
++        if let x = primal, !x.allSatisfy(\.isFinite), outcome.x.allSatisfy(\.isFinite) {
++            status = .numericalFailure(Self.unwrittenPresolvePoint)
++            if !warnings.contains(Self.unwrittenPresolvePoint) { warnings.append(Self.unwrittenPresolvePoint) }
++            primal = nil
++            primalRay = nil
++            dualRay = nil
++            objective = nil
++            bound = nil
++            dual = nil
++            reducedCosts = nil
++        }
++
+         // Measured last: the point and the status of the answer are settled only here. An
+         // answer of "infeasible" returns the point its run ended on, which no claim is made
+         // about. By default it has no violation with it (step STB-04.2: "an infeasible LP has
+--- base-Sources/ZTronLPInteriorPoint/InteriorPoint.swift	2026-12-13 01:20:23
++++ kits/OVERFLOW/files/Sources/ZTronLPInteriorPoint/InteriorPoint.swift	2026-12-13 01:28:14
+@@ -162,6 +162,21 @@
+         }
+         let flip: Double = original.sense == .maximize ? -1 : 1
+ 
++        // No record of this solve carries a postsolved point with a coordinate that is not
++        // finite made from a finite point of the reduced problem (specification v0.2 §7.5: a
++        // value of rule P5 or P6 that is no double). Where presolve would give one, its map
++        // says nothing about the problem as given: the problem is solved again without
++        // presolve, through the path of the ray check above, and that run's answer is the
++        // answer, with one warning. The second solve has no presolve, so this happens at
++        // most once. Asked for the model presolve solved alone, for the converged interior
++        // point, and for the vertex of each crossover run.
++        func againWithoutPresolve() async throws -> InteriorPointAnalysis {
++            warnings.append(Simplex.unwrittenPresolvePoint)
++            await sink.warn(Simplex.unwrittenPresolvePoint)
++            return try await solve(
++                problem, context: context, sink: sink, started: started, withoutPresolve: true, warnings: warnings)
++        }
++
+         func plain(
+             _ status: SolveStatus, bound: Double? = nil, iterations: Int = 0, mu: Double = 0, primal: Double = 0,
+             dual: Double = 0
+@@ -193,6 +208,7 @@
+             return plain(.infeasible)
+ 
+         case .solved:
++            if Simplex.presolvePointIsUnwritten([], presolve: pre) { return try await againWithoutPresolve() }
+             let x = pre.expandPrimal([])
+             // A record that is still here has a ray that passed the ray check on the problem
+             // as given (above): the answer is "unbounded", as before.
+@@ -223,7 +239,13 @@
+         // holds on the problem as given, not only in the worker's relative test.
+         var acceptance: (@Sendable (IPMOutcome) -> String?)? = nil
+         if crossover == .none {
+-            acceptance = { [self] candidate in answerRejection(of: candidate, presolve: pre, original: original) }
++            acceptance = { [self] candidate in
++                // An iterate presolve cannot write back as a point of the problem as given
++                // (§7.5) is not refused here: more iterations do not change presolve's map,
++                // and the answer is the one of the run without presolve (below).
++                if Simplex.presolvePointIsUnwritten(candidate.x, presolve: pre) { return nil }
++                return answerRejection(of: candidate, presolve: pre, original: original)
++            }
+         }
+         let outcome = try await runInteriorPoint(
+             on: scaled, context: context, sink: sink, gate: &gate, acceptance: acceptance)
+@@ -267,6 +289,10 @@
+             let finished = try await runCrossover(
+                 on: scaled, outcome: outcome, presolve: pre, original: original, context: context, sink: sink,
+                 gate: &gate)
++            // The vertex cannot be written as a point of the problem as given (§7.5).
++            if finished.status == .numericalFailure(Simplex.unwrittenPresolvePoint) {
++                return try await againWithoutPresolve()
++            }
+             // A limit or a cancellation gives `.noSolution` (README §2.5), also when the
+             // simplex was stopped at a feasible vertex; that vertex stays in `crossover`.
+             let (answer, note) = InteriorPoint.answer(forCrossover: finished.base)
+@@ -292,6 +318,12 @@
+         // anything is claimed for it: "optimal" below, or "unbounded" for an improving empty
+         // column. The worker asked the same question before it stopped; this is the place
+         // that answers for the status, whichever way the worker came out.
++        // The converged interior point cannot be written as a point of the problem as given
++        // (§7.5): asked before the point is judged, with or without crossover. With
++        // crossover the interior point is still the record where the vertex is not optimal,
++        // and a vertex of the same reduced problem is no better witness of a map that
++        // already failed on one of its points.
++        if Simplex.presolvePointIsUnwritten(outcome.x, presolve: pre) { return try await againWithoutPresolve() }
+         if crossover == .none, let reason = answerRejection(of: outcome, presolve: pre, original: original) {
+             return plain(
+                 .numericalFailure(InteriorPoint.refusalMessage(reason)), iterations: outcome.iterations,
+@@ -334,6 +366,13 @@
+         let crossed = try await runCrossover(
+             on: scaled, outcome: outcome, presolve: pre, original: original, context: context, sink: sink,
+             gate: &gate)
++        // The interior point can be written and the vertex cannot (§7.5): presolve's map
++        // fails on a point of this reduced problem, and the answer is the one of the run
++        // without presolve, as everywhere else. The interior point is not returned in its
++        // place: the uniform rule is the second solve.
++        if crossed.status == .numericalFailure(Simplex.unwrittenPresolvePoint) {
++            return try await againWithoutPresolve()
++        }
+         var base = interior
+         if crossed.status == .optimal {
+             // The vertex replaces the interior point; the record keeps this solve's warnings.

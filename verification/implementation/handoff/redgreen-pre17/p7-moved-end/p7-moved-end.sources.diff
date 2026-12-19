@@ -1,0 +1,86 @@
+--- a/Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift
++++ b/Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift
+@@ -580,14 +580,22 @@
+     ///   over `|ratio|`. The remainder of a division is a double and a fused product gives
+     ///   it; where `|bound|` is below `exactRemainderFloor` the fused product may round it,
+     ///   and the least positive double is added, as `substitute` does for its products;
+-    /// - `record`, the removed row's own rounding number of that bound, over `|ratio|`;
+-    /// - `moved`, what the end was moved by onto the kept row's end where the ends crossed.
++    /// - `record`, the removed row's own rounding number of that bound, over `|ratio|`.
+     ///
+     /// Each part that is not 0 and each sum is rounded up, so the result is not below the
+-    /// sum of the three. 0 where all three are (λ = 2 and exact bounds add nothing); `+∞`
++    /// sum of the two. 0 where both are (λ = 2 and exact bounds add nothing); `+∞`
+     /// where the removed row's number is. Not covered: a quotient below the normal range,
+     /// whose remainder the fused product may round by more than the amount added.
+-    static func mergedEndRounding(bound: Double, ratio: Double, record: Double, moved: Double) -> Double {
++    ///
++    /// An end that was moved onto the kept row's end where the ends crossed gets this
++    /// number too, and the amount of the move is not added to it: the moved end lies
++    /// outside the removed row's own end, so the removed row implies it with the rounding
++    /// of its own end (`moved_lower_end_is_implied`, `moved_upper_end_is_implied` in
++    /// `DuplicateRowsMovedEnd.lean`). Until 2026-12-14 the move was added, and a rule that
++    /// reads an end outward by its rounding number read it a second gap further out:
++    /// `x + y = 1` with `x + y = 1 + 9e-8` came back at 1 − 9e-8, the second row missed
++    /// by 1.8e-7 (`the_move_as_a_rounding_number_doubles_the_gap`).
++    static func mergedEndRounding(bound: Double, ratio: Double, record: Double) -> Double {
+         let quotient = bound / ratio
+         var remainder = Swift.abs((-bound).addingProduct(quotient, ratio))
+         if Swift.abs(bound) < exactRemainderFloor && bound != 0 { remainder += Double.leastNonzeroMagnitude }
+@@ -597,7 +605,6 @@
+         }
+         add(remainder / Swift.abs(ratio))
+         add(record / Swift.abs(ratio))
+-        add(moved)
+         return total
+     }
+ 
+@@ -631,7 +638,9 @@
+     ///      2·E for a near multiple) within `removalTolerance(row: removed)`, the removed
+     ///      row's end is moved onto the kept row's and the merged row is an equality
+     ///      there. Both rows then hold within their own removal tolerance at its points
+-    ///      (`moved_lower_pos` and its three siblings). The wide tolerance of a verdict
++    ///      (`moved_lower_pos` and its three siblings), and the moved end carries the
++    ///      rounding number of the removed row's own end, not the gap
++    ///      (`mergedEndRounding`). The wide tolerance of a verdict
+     ///      does not move an end: `−1e6 ≤ x + y ≤ 0` with `x + y ≥ 0.09` came back as
+     ///      `x + y = 0` (`wide_move_breaks_the_removed_row`), and a gap of 9e-8 is 9e-5 in
+     ///      a removed row a thousand times the kept one;
+@@ -700,13 +709,13 @@
+                         range.lowerFromRemoved
+                             ? Self.mergedEndRounding(
+                                 bound: ratio > 0 ? rl[removed] : ru[removed], ratio: ratio,
+-                                record: ratio > 0 ? rlRounding[removed] : ruRounding[removed], moved: 0)
++                                record: ratio > 0 ? rlRounding[removed] : ruRounding[removed])
+                             : rlRounding[kept])
+                     add(
+                         range.upperFromRemoved
+                             ? Self.mergedEndRounding(
+                                 bound: ratio > 0 ? ru[removed] : rl[removed], ratio: ratio,
+-                                record: ratio > 0 ? ruRounding[removed] : rlRounding[removed], moved: 0)
++                                record: ratio > 0 ? ruRounding[removed] : rlRounding[removed])
+                             : ruRounding[kept])
+                     let allowed = Swift.max(rowMagnitudeTolerance(row: kept), rowMagnitudeTolerance(row: removed) / scale)
+                     let threshold = (allowed + carried).nextUp
+@@ -719,17 +728,18 @@
+                 }
+                 range = range.movedOntoTheKeptEnd()
+             }
+-            // 4. The merge.
++            // 4. The merge. An end that was moved keeps the rounding number of the removed
++            // row's own end, as one that was not: the move took it outward.
+             if range.lowerFromRemoved {
+                 let rounding = Self.mergedEndRounding(
+                     bound: ratio > 0 ? rl[removed] : ru[removed], ratio: ratio,
+-                    record: ratio > 0 ? rlRounding[removed] : ruRounding[removed], moved: gap)
++                    record: ratio > 0 ? rlRounding[removed] : ruRounding[removed])
+                 tighten(row: kept, side: .lower, to: range.lower, rounding: rounding)
+             }
+             if range.upperFromRemoved {
+                 let rounding = Self.mergedEndRounding(
+                     bound: ratio > 0 ? ru[removed] : rl[removed], ratio: ratio,
+-                    record: ratio > 0 ? ruRounding[removed] : rlRounding[removed], moved: gap)
++                    record: ratio > 0 ? ruRounding[removed] : rlRounding[removed])
+                 tighten(row: kept, side: .upper, to: range.upper, rounding: rounding)
+             }
+             rowActive[removed] = false

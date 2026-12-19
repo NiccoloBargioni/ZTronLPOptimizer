@@ -1,0 +1,14 @@
+# The row test of IncumbentRule.admits before and after repair 1, copied in Python (doubles,
+# rounding to nearest), on the healthy case x - y <= 1 at x = y = 1e308 (exact activity 0).
+import math
+r, f = 1e4 * 2.0**-52, 1e-7
+def row_ok(coefs, x, rl, ru, repaired):
+    act = mag = largest = 0.0
+    for a, v in zip(coefs, x):
+        t = a * v; act += t; mag += abs(t); largest = max(largest, abs(a))
+    if repaired and (math.isfinite(rl) or math.isfinite(ru)) and not math.isfinite(mag): return False
+    unit = min(1, largest) if largest > 0 else 1
+    slack = f * unit + r * mag
+    return act >= rl - slack and act <= ru + slack
+for coefs, x in [([1, -1], [1e308, 1e308]), ([1e308, -1e308], [1, 1])]:
+    print(coefs, x, "before:", row_ok(coefs, x, -math.inf, 1, False), "after:", row_ok(coefs, x, -math.inf, 1, True))

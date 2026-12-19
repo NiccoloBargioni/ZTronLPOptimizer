@@ -1,0 +1,52 @@
+# stub.diff of CUT-08.5: what turns the step's code (-) into the code its tests were shown red against (+):
+# the code of CUT-08.4
+--- /private/tmp/claude-501/s/496794050816/scratchpad/kits/CUT-08.5/files/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 12:43:01
++++ /private/tmp/claude-501/s/496794050816/scratchpad/kits/CUT-08.4/files/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 12:43:01
+@@ -13,7 +13,8 @@
+ ///   `verification/lean/KnapsackRow.lean`).
+ /// - No column is there twice, and the items are in ascending order of `column`: the order
+ ///   of the row's entries in the matrix. Among items that tie, the first is the lower column.
+-/// - `capacity` is finite and at least 0, and the weights sum to more than it.
++/// - `capacity` is finite. Until CUT-08.5 it can be below 0, the weights can fit in it and
++///   there can be no item.
+ struct KnapsackRow: Sendable {
+     /// The items: the column, its weight (above 0: the magnitude of the stored coefficient,
+     /// exactly), and whether the item is the column's complement `1 − x_j`.
+@@ -61,22 +62,10 @@
+     /// - a stored coefficient that is not 0 is infinite or a NaN, or a bound of its column
+     ///   is a NaN (either bound, read or not);
+     /// - a column to be substituted has no finite bound on the side that weakens the row;
+-    /// - the capacity is not finite;
+-    /// - no binary is left;
+-    /// - the capacity is below 0: no point within the bounds satisfies the side
+-    ///   (`K6_negative_capacity`; the stored capacity is not below the exact one, so the
+-    ///   exact one is below 0 too). That is not concluded here, only no row given;
+-    /// - the weights sum to at most the capacity: no set of items is a cover
+-    ///   (`K5_no_cover`), and the row holds at every point of the box (`K5_weights_fit`).
++    /// - the capacity is not finite.
+     ///
+-    /// **The last test and its rounding.** The sum of the weights is rounded upward, so
+-    /// `nil` is given only where the exact sum is at most the stored capacity, which is
+-    /// where K5 applies. Where the exact sum is within the rounding of the capacity a row
+-    /// can be returned that has no cover. The test decides only whether the row is worth
+-    /// returning. A wrong answer cannot make a later cut invalid, either way: `nil` is no
+-    /// cut, and a row returned holds by K1 to K3 whatever this test said; that a set of
+-    /// items is a cover is for the one that takes it to establish from the weights and the
+-    /// capacity stored.
++    /// A row without a binary, with a capacity below 0 or whose weights fit is still returned
++    /// (the state after CUT-08.4 of §6.6: those are CUT-08.5).
+     ///
+     /// **Assumes** that the bounds handed in hold at the points the row is wanted for (a
+     /// node's bounds give a row of that node, not of the tree), that `lp.aT` is the
+@@ -128,10 +117,7 @@
+             }
+         }
+         // What is not finite stays so through every later sum: one test, here.
+-        guard capacity.isFinite, capacity >= 0, !items.isEmpty else { return nil }
+-        var total = items[0].weight
+-        for item in items.dropFirst() { total = Tableau.sumUpward(total, item.weight) }
+-        guard total > capacity else { return nil }
++        guard capacity.isFinite else { return nil }
+         return KnapsackRow(items: items, capacity: capacity)
+     }
+ 

@@ -1,0 +1,11 @@
+--- Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-13 02:12:52
++++ Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-13 02:13:09
+@@ -177,7 +177,7 @@
+     /// `|a| ≥ 1` the quotient is `feasibility / |a|` and for `|a| < 1` it is at least
+     /// `feasibility`. No walk of the row.
+     func impliedFreeTolerance(coefficient: Double) -> Double {
+-        feasibility / Swift.max(1.0, Swift.abs(coefficient))
++        2 * feasibility / Swift.max(1.0, Swift.abs(coefficient))
+     }
+ 
+     // MARK: - P1's test

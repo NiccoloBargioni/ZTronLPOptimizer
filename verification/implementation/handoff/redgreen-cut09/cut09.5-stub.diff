@@ -1,0 +1,106 @@
+--- /private/tmp/claude-501/s/496794050816/scratchpad/pkg/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 13:56:06
++++ /private/tmp/claude-501/s/496794050816/scratchpad/work/stubfile5.swift	2026-12-12 13:55:45
+@@ -410,81 +410,13 @@
+             family: .knapsackCover)
+     }
+ 
+-    /// §6.6 step 3: a cover cut is kept when the point violates it by more than this,
+-    /// `violation(at: x) > minViolation` (1e-6; `BranchAndBoundConstants.coverMinViolation`).
+-    /// A test of the violation itself, beside the efficacy that `Cut.clean` tests: a cut
+-    /// that the point satisfies, or violates by the tolerance of an LP solve, is not one.
+-    static let minViolation = BranchAndBoundConstants.coverMinViolation
++    /// Stub of CUT-09.5 for the red run: no threshold.
++    static let minViolation = 0.0
+ 
+-    /// A round of cover cuts (§6.6, CUT-09.5): for every row of `lp` and each of its two
+-    /// sides, the knapsack row (`knapsackRow`), its cover grown towards `x` (`greedyCover`),
+-    /// the minimal cover (`minimalCover`), its extension (`extended`) and the cut
+-    /// (`coverCut`); a cut is **kept** when `cut.violation(at: x) > minViolation` and
+-    /// `Cut.clean(against:minEfficacy:at:lower:upper:)` does not reject it (§6.7).
+-    ///
+-    /// **What is returned.** The cuts kept, as `clean` returned them (so with the efficacy
+-    /// at `x` that selection orders by; `clean` does not relax a `.knapsackCover` cut and
+-    /// has no coefficient of a cover cut to drop or raise, every one being ±1), **in the
+-    /// order of the rows, the upper side of a row before its lower side**. At most one cut a
+-    /// side. Nothing here depends on anything but the arguments: the same call gives the
+-    /// same array. Nothing is chosen among the cuts and no two are compared (§6.7's
+-    /// selection is not here): the same cut can come from two rows.
+-    ///
+-    /// **Validity.** Each cut holds at every point that satisfies its row of `lp`, lies
+-    /// within the bounds, and has the row's binary columns at 0 or 1 (`V8_chain` of
+-    /// `verification/lean/KnapsackCover.lean`, and what `knapsackRow` guarantees). With the
+-    /// bounds of a node handed in, the cuts are that node's, not the tree's: a binary the
+-    /// node has fixed is no item, and its bound is in the capacity.
+-    ///
+-    /// **A side gives no cut**, silently (nothing is counted, unlike a Gomory round): it has
+-    /// no knapsack row; no cover is certified (`greedyCover` can answer `nil` for a row
+-    /// `knapsackRow` returned, and so for a NaN of `x` at an item); `coverCut` refuses; the
+-    /// point does not violate the cut by more than `minViolation` (a NaN violation is not
+-    /// more); or `clean` rejects it (more than `max(Cut.supportFloor, n / 2)` terms, an
+-    /// efficacy below `minEfficacy`, no term left).
+-    ///
+-    /// Cost of one call: the integer flags once, O(n) (`lp.integerMask()`, handed to every
+-    /// `knapsackRow`: built per row they would cost rows × columns), and the bounds handed
+-    /// in copied once to their first n entries, which is what `clean` takes; then per row
+-    /// and side with a bound, the row's entries read once, O(length of the row), and where a
+-    /// knapsack row comes back a sort of its items, a sort of the cover, and O(length) for
+-    /// the extension, the cut and its cleaning. O(nnz·log(longest row)) in all; no
+-    /// factorization, no basis.
+-    ///
+-    /// - Parameters:
+-    ///   - x: the point to cut off, one value per structural column.
+-    ///   - bounds: as for `gomoryCuts`: the bounds under which the cuts are wanted, of which
+-    ///     the first `lp.n` (the structural columns) are read; `nil` for the problem's own.
+-    ///   - minEfficacy: handed to `clean` as it is.
+-    /// - Precondition: `lp.scaling == nil` (that of `knapsackRow`); `x.count == lp.n`;
+-    ///   `bounds`, when given, has at least `lp.n` lower and `lp.n` upper bounds.
++    /// Stub of CUT-09.5 for the red run: no cut.
+     static func coverCuts(
+         lp: CompiledLP, x: [Double], bounds: GomoryCuts.Bounds? = nil, minEfficacy: Double
+     ) -> [Cut] {
+-        precondition(lp.scaling == nil, "KnapsackCoverCuts: the problem must be the unscaled one")
+-        precondition(
+-            x.count == lp.n, "KnapsackCoverCuts: one value per structural column, \(x.count) given for \(lp.n)")
+-        if let bounds {
+-            precondition(
+-                bounds.lower.count >= lp.n && bounds.upper.count >= lp.n,
+-                "KnapsackCoverCuts: one pair of bounds per structural column")
+-        }
+-        let flags = lp.integerMask()
+-        let lower = bounds.map { Array($0.lower.prefix(lp.n)) }
+-        let upper = bounds.map { Array($0.upper.prefix(lp.n)) }
+-        var cuts: [Cut] = []
+-        for i in 0..<lp.m {
+-            for upperSide in [true, false] {
+-                guard let k = knapsackRow(row: i, upperSide: upperSide, lp: lp, bounds: bounds, integer: flags),
+-                    let grown = greedyCover(k, x: x),
+-                    let cover = minimalCover(k, cover: grown, x: x),
+-                    let cut = coverCut(k, cover: cover, extension: extended(k, cover: cover)),
+-                    cut.violation(at: x) > minViolation,
+-                    let kept = cut.clean(against: lp, minEfficacy: minEfficacy, at: x, lower: lower, upper: upper)
+-                else { continue }
+-                cuts.append(kept)
+-            }
+-        }
+-        return cuts
++        []
+     }
+ }
+--- /private/tmp/claude-501/s/496794050816/scratchpad/pkg/Sources/ZTronLPBranchAndBound/Constants.swift	2026-12-12 13:56:06
++++ /private/tmp/claude-501/s/496794050816/scratchpad/work/Constants.base.swift	2026-12-12 13:34:31
+@@ -95,15 +95,6 @@
+     /// Protects: later factorizations and pricing passes from cuts denser than they gain.
+     static let supportFloor = 100
+ 
+-    // MARK: - Knapsack cover cuts (§6.6)
+-
+-    /// `KnapsackCoverCuts.minViolation`: what a cover cut's violation at the point it is
+-    /// separated from, `lower − a·x*`, must exceed for the cut to be kept (§6.6 step 3).
+-    /// Protects: a round from keeping a cover cut that the point violates by no more than
+-    /// the feasibility tolerance of the LP solve behind it, which the next solve would not
+-    /// have to repair (an inference: §6.6 gives the number and not its reason).
+-    static let coverMinViolation = 1e-6
+-
+     // MARK: - Tableau rows
+ 
+     /// `Tableau.smallestCertifiedProduct`: 2⁻⁹⁶⁸, the magnitude below which a product is not

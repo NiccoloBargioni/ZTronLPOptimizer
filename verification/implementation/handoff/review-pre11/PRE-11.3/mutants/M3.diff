@@ -1,0 +1,14 @@
+--- a/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 22:57:00
++++ b/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 22:58:09
+@@ -479,8 +479,10 @@
+         let aT = original.aT
+         for step in steps.reversed() {
+             switch step {
+-            case .fixedColumn(let column, _), .emptyColumn(let column, _, _), .dominatedColumn(let column, _, _):
++            case .emptyColumn(let column, _, _), .dominatedColumn(let column, _, _):
+                 present[column] = true
++            case .fixedColumn:
++                continue
+             case .forcingRow(_, _, let columns):
+                 for forced in columns { present[forced.column] = true }
+             case .emptyRow, .singletonRow, .redundantRow, .relaxedRowSide:

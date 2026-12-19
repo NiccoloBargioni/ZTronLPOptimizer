@@ -1,0 +1,5 @@
+mutant	tests run	tests that fail
+noabs1 (finding 2: first loss charged without abs)	67	aLossBelowZeroIsChargedInMagnitude
+noabs2 (finding 2: second loss charged without abs)	67	aLossBelowZeroIsChargedInMagnitude
+fastsum (finding 3: remainder of the high sum as (high - sum) + product)	67	theSmallerHighPartIsNotLostUnderALargerProduct
+remzero (finding 4: remainder of a product below 2^-968 taken as 0)	67	aProductBelowTheCertifiedRangeKeepsItsRemainder

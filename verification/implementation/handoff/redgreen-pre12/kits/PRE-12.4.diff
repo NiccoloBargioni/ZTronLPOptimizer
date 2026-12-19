@@ -1,0 +1,171 @@
+--- kits/PRE-12.3/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 01:46:44
++++ kits/PRE-12.4/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 01:56:28
+@@ -5597,6 +5597,168 @@
+         #expect(second.reduced.xl == [4] && second.reduced.xu == [4.4])
+         let back = second.expandPrimal([4.4])
+         #expect(back.count == 2 && back[0] == 4.4 && abs(back[1] - 1.2) <= 1e-12 && back[1] >= 1 && back[1] <= 2)
++    }
++
++    // MARK: PRE-12.4
++
++    /// PRE-12.4. The invariants of the postsolve on the implied-free family: the 100
++    /// instances of `impliedFreeSingletonsAreRemoved` (`impliedInstance`: four planted columns
++    /// of the kinds `.impliedFreeSingleton` and `.boundedSingleton`), each through P6 alone,
++    /// beside the rules of v0.1 and beside the default rules (`Presolve.Options()`, the rules
++    /// that run without options; P6 is among them).
++    ///
++    /// The known optimal pair of the problem as given is sent down to the reduced problem
++    /// (`reducePrimal`, `reducedKnownDuals`) and back, as in the tests of PRE-11.3 to PRE-11.5.
++    ///
++    /// 1. The point. For **every column P6 removed** on an instance, whatever it was planted
++    ///    as or whether it was planted at all, the expanded x_j lies within its bounds as given
++    ///    to 1e-9 absolute. That is the number the rows state, and the room the rule has: the
++    ///    postsolve value (b − Σ a_ik·x_k)/a lies outside a bound of the column by at most
++    ///    τ = feasibility / max(1, |a|) ≤ 1e-9 in exact arithmetic where the other columns sit
++    ///    in their boxes (`expanded_within_bounds_of_box_pos` / `_neg`, `isImpliedFree` in
++    ///    `PresolveRules+Activity.swift`: τ is the feasibility tolerance, 1e-9, in the column's
++    ///    units); the known point has the other columns in their boxes, so the bound is τ plus
++    ///    the rounding of one quotient, far below 1e-9 here. The whole point satisfies the
++    ///    problem as given with `maxViolation` ≤ 1e-9 on bounds and rows, the number of
++    ///    `freeSingletonsExpandToSatisfyTheirRow`.
++    /// 2. The duals. The expanded duals are feasible for the problem as given: a reduced cost
++    ///    above 1e-9 needs a finite lower bound and one below −1e-9 a finite upper bound
++    ///    (the same for a row dual and its row bounds), and the pair is complementary by
++    ///    `optimalityViolation` ≤ 1e-7 (its inner tolerance 1e-9, the threshold of
++    ///    `theFreeSingletonDualZeroesItsReducedCost`). The reduced cost of every removed
++    ///    column is 0 to 1e-9 (`own_reduced_cost_zero`, with the rounding that test allows).
++    /// 3. The basis. In each of the four forms of `expandBasis` the basis has exactly m basic
++    ///    columns (m the rows of the problem as given, no repeats) and every column P6 removed
++    ///    is basic with the logical of its row `.fixed`. The reduced basis is the vertex basis
++    ///    of the known point, as in `freeSingletonsComeBackBasic` (surplus columns demoted
++    ///    with P6 alone; beside other rules a run whose point is not a vertex is left out and
++    ///    counted).
++    /// 4. Not on nothing. Each of the 100 instances plants four columns: the kinds are drawn
++    ///    by the seed, so the number of implied columns is the generator's, counted from
++    ///    `plantedColumns` and not from the run. The test counts the removed columns by what
++    ///    they were planted as, asserts that P6 alone removes every planted implied column and
++    ///    at least 100 of them (one per instance on average, 4 columns × 100 instances with two
++    ///    kinds), and puts the counts into every message.
++    ///
++    /// Why every P6 column and not only the planted implied ones: under the default rules P6
++    /// also takes bounded singletons whose cut bound another rule made implied, and takes
++    /// columns that were planted as neither (`impliedFreeSingletonsAreRemoved` says why it
++    /// asserts "kept" for P6 alone only). Their bounds as given are the ones the postsolve
++    /// must respect all the same.
++    @Test func impliedFreeSingletonsPostsolveInsideTheirBounds() {
++        struct Tally {
++            var runs = 0
++            var implied = 0
++            var bounded = 0
++            var neither = 0
++            var basisRuns = 0
++            var basisSkipped = 0
++            var worstOutside = 0.0
++            var worstOwnReducedCost = 0.0
++        }
++        var tallies: [String: Tally] = [:]
++        var plantedImplied = 0
++        var instancesWithImplied = 0
++        let sets: [(String, Presolve.Options)] = [
++            ("P6", Self.onlyFreeSingletons), ("v01+P6", Self.withFreeSingletons), ("default", Presolve.Options()),
++        ]
++        for seed in UInt64(0)..<100 {
++            let planted = Self.impliedInstance(seed)
++            let lp = planted.lp
++            let kinds = Dictionary(uniqueKeysWithValues: planted.plantedColumns.map { ($0.index, $0.kind) })
++            let implied = planted.plantedColumns.filter { $0.kind == .impliedFreeSingleton }.count
++            plantedImplied += implied
++            if implied > 0 { instancesWithImplied += 1 }
++            #expect(optimalityViolation(lp, x: planted.primal, y: planted.dual) <= 1e-7, "seed \(seed): the planted pair")
++            for (name, options) in sets {
++                let label = "seed \(seed), \(name)"
++                guard let (pre, steps, _) = Self.freeRun(lp, options: options) else {
++                    Issue.record("\(label): a feasible problem was declared infeasible")
++                    continue
++                }
++                var tally = tallies[name] ?? Tally()
++                tally.runs += 1
++                let removed = Self.freeSteps(steps).map { Int($0[0]) }
++                var removedImplied = 0
++                for j in removed {
++                    switch kinds[j] {
++                    case .some(.impliedFreeSingleton): tally.implied += 1; removedImplied += 1
++                    case .some(.boundedSingleton): tally.bounded += 1
++                    default: tally.neither += 1
++                    }
++                }
++                if options == Self.onlyFreeSingletons {
++                    // Every planted implied column is a P6 firing there (PRE-12.3), counted from the generator.
++                    #expect(removedImplied == implied, "\(label): \(removedImplied) of \(implied) planted implied columns removed")
++                }
++                let context = "\(label): \(removed.count) removed columns"
++
++                // 1. The point.
++                let reducedX = pre.reducePrimal(planted.primal)
++                let x = pre.expandPrimal(reducedX)
++                for j in removed {
++                    let outside = Swift.max(lp.xl[j] - x[j], x[j] - lp.xu[j], 0)
++                    tally.worstOutside = Swift.max(tally.worstOutside, outside)
++                    #expect(
++                        lp.xl[j] - x[j] <= 1e-9 && x[j] - lp.xu[j] <= 1e-9,
++                        "\(context), column \(j) (planted \(String(describing: kinds[j]))): x = \(x[j]) outside [\(lp.xl[j]), \(lp.xu[j])] by \(outside)")
++                }
++                let violation = lp.maxViolation(at: x)
++                #expect(violation.bounds <= 1e-9 && violation.rows <= 1e-9, "\(context): \(violation)")
++
++                // 2. The duals.
++                let reducedY = Self.reducedKnownDuals(planted, pre)
++                let y = pre.expandDual(reducedY)
++                let d = lp.reducedCosts(forDuals: y)
++                for j in 0..<lp.n {
++                    #expect(!(d[j] > 1e-9 && lp.xl[j] == -inf) && !(d[j] < -1e-9 && lp.xu[j] == inf), "\(context), column \(j): d = \(d[j]) with bounds [\(lp.xl[j]), \(lp.xu[j])]")
++                }
++                for i in 0..<lp.m {
++                    #expect(!(y[i] > 1e-9 && lp.rl[i] == -inf) && !(y[i] < -1e-9 && lp.ru[i] == inf), "\(context), row \(i): y = \(y[i])")
++                }
++                #expect(optimalityViolation(lp, x: x, y: y) <= 1e-7, "\(context): the postsolved pair, violation \(optimalityViolation(lp, x: x, y: y))")
++                for j in removed {
++                    tally.worstOwnReducedCost = Swift.max(tally.worstOwnReducedCost, abs(d[j]))
++                    #expect(abs(d[j]) <= 1e-9, "\(context), column \(j): d = \(d[j])")
++                }
++
++                // 3. The basis.
++                let alone = options == Self.onlyFreeSingletons
++                if let reducedBasis = Self.vertexBasis(of: pre.reduced, at: reducedX, demote: alone) {
++                    tally.basisRuns += 1
++                    let forms = [
++                        pre.expandBasis(reducedBasis), pre.expandBasis(reducedBasis, duals: reducedY),
++                        pre.expandBasis(reducedBasis, primal: reducedX), pre.expandBasis(reducedBasis, duals: reducedY, primal: reducedX),
++                    ]
++                    for (form, basis) in forms.enumerated() {
++                        #expect(basis.status.count == lp.n + lp.m, "\(context), form \(form)")
++                        #expect(
++                            basicCount(basis) == lp.m && basis.basic.count == lp.m && Set(basis.basic).count == lp.m,
++                            "\(context), form \(form): \(basicCount(basis)) basic for \(lp.m) rows")
++                        for step in Self.freeSteps(steps) {
++                            #expect(basis.status[Int(step[0])] == .basic, "\(context), form \(form), column \(Int(step[0])) is \(basis.status[Int(step[0])])")
++                            #expect(basis.status[lp.n + Int(step[1])] == .fixed, "\(context), form \(form), row \(Int(step[1]))")
++                        }
++                    }
++                } else {
++                    tally.basisSkipped += 1
++                }
++                tallies[name] = tally
++            }
++        }
++        // 4. Not on nothing.
++        #expect(plantedImplied >= 100, "\(plantedImplied) planted implied columns on \(instancesWithImplied) instances")
++        for (name, _) in sets {
++            let t = tallies[name] ?? Tally()
++            print("PRE-12.4 \(name): \(t)")
++            #expect(t.runs == 100, "\(name): \(t.runs) runs")
++            #expect(t.implied + t.bounded + t.neither >= 100 && t.implied >= 100, "\(name): removed columns \(t); \(plantedImplied) planted implied")
++        }
++        // The basis: as in `freeSingletonsComeBackBasic` (`checked >= 100` over its 300 runs), at least 100
++        // of the 300 runs here have a vertex basis to expand; P6 alone judges all 100 (its surplus columns are demoted).
++        let basisRuns = tallies.values.reduce(0) { $0 + $1.basisRuns }
++        #expect(basisRuns >= 100, "the basis was checked on \(basisRuns) of 300 runs")
++        #expect((tallies["P6"]?.basisSkipped ?? 1) == 0, "P6 alone judges every instance")
+     }
+ 
+     /// Instance `seed` of the 100 with planted free singletons: the planting base with four

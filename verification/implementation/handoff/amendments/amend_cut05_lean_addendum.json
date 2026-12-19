@@ -1,0 +1,38 @@
+{
+ "step": "CUT-05.10",
+ "replace": [
+  {
+   "old": "q = fl(entry_k / a_ik); ε = (abs(the remainder of that division, by one FMA) + abs(low_k) + error_k) / abs(a_ik), every operation upward.",
+   "new": "q = fl(entry_k / a_ik); ε = (abs(the remainder of that division, by one FMA) + abs(low_k) + error_k) / abs(a_ik), every operation upward, with 2⁻¹⁰⁷⁴ added to the numerator when the product q·a_ik is below `smallestCertifiedProduct` in magnitude or q is subnormal (the FMA's remainder is then not exact: `F2_quotient` and `F2_u_is_needed` of `verification/lean/GomorySubstitution.lean`; the row first took the remainder for exact everywhere)."
+  },
+  {
+   "old": "x3 has the entry fl(1/3) with a low part within 1e-33 of 2⁻⁵⁴/3 and an `error` that is not 0 and at most 1e-32",
+   "new": "x3 has the entry fl(1/3) with a low part equal to the double `0x1p-54 / 3` (within 1.1e-33 of the exact 2⁻⁵⁴/3: the row first said 1e-33, and the distance is 2⁻¹⁰⁸/3 = 1.03e-33) and an `error` that is not 0 and at most 1e-32"
+  },
+  {
+   "old": "δ = what that sum lost + Σ error·abs(bound) + 2⁻⁵⁴ where taking the fraction rounds, summed upward; f₀ = (high − floor(high)) + low, brought into [0, 1);",
+   "new": "δ = what that sum lost + Σ error·abs(bound), over the logicals too (the logical of an eliminated row carries ε), + what each operation that takes the fraction rounds away, measured exactly with `sumRemainder` and added in magnitude: the subtraction of the floor, the addition of the low part, and the ±1 that brings the result into range (`F1c_bound`, `F1d_bound`, `F1_pipeline` of `verification/lean/GomorySubstitution.lean`; the row first charged one 2⁻⁵⁴, which two operations that round the same way exceed: `F1c_one_remainder_not_enough`), all summed upward; f₀ = (high − floor(high)) + low, brought into [0, 1), and a result of exactly 1 (high an integer, low a small negative) ends as `.fraction`;"
+  },
+  {
+   "old": "the fraction is 0.5 whether the point has x₀ = 0.5 or 0.49999. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |\n| CUT-05.12",
+   "new": "the fraction is 0.5 whether the point has x₀ = 0.5 or 0.49999; `theRoundingOfTheFractionIsMeasured`: a row whose right-hand side is the pair high = −(0.125 + 2⁻⁵⁴), low = −2⁻⁵⁸ has f₀ = 0.875 and a `valueError` of at least 2⁻⁵⁴ + 2⁻⁵⁸, what the two operations lose together and more than either alone; one whose pair is high = 0, low = −2⁻⁶⁰ ends as `.fraction`. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |\n| CUT-05.12"
+  },
+  {
+   "old": "a coefficient with `coefficientError` E > 0 moves to `c + E` when the lower bound of its column in `bounds` is finite, taking `2·E·max(0, −lower)` off `lower`, else to `c − E` when its upper bound is finite, taking `2·E·max(0, upper)` off,",
+   "new": "a coefficient with `coefficientError` E > 0 moves to c′ = `c + E`, rounded upward, when the lower bound of its column in `bounds` is finite, taking `(c′ − c + E)·max(0, −lower)` off `lower` (that is `2·E·max(0, −lower)` where the sum is exact; where it rounds, the stored coefficient's own step counts, about ulp(c′)·abs(lower): `F4a_lower_rounded`, `F4a_rounded_coefficient_needs_its_own_cost` of `verification/lean/GomorySubstitution.lean`; the row first charged 2·E whatever was stored), else to c′ = `c − E`, rounded downward, when its upper bound is finite, taking `(c + E − c′)·max(0, upper)` off (`F4b_upper_rounded`),"
+  },
+  {
+   "old": "the violation at x* equals `1 − Σ γ·t*` times the scaling the substitution implies, to 1e-9;",
+   "new": "the violation at x* equals `1 − Σ γ·t*` less the relaxations of this step and of §6.7, to 1e-9 beside them (the substitution is an identity, `F3a_substitution_identity`: there is no scaling to speak of);"
+  },
+  {
+   "old": "(the remainder of the division, the entry's low part and its error, over |a_ik|)",
+   "new": "(the remainder of the division, the entry's low part and its error, and 2⁻¹⁰⁷⁴ where the\n     product q·a_ik lies below 2⁻⁹⁶⁸ and its remainder is not exact, over |a_ik|)"
+  },
+  {
+   "old": "and costs 2·E·|l_j| of the right-hand side when l_j < 0, nothing otherwise (mirrored\n   about u_j when only that is finite).",
+   "new": "and costs 2·E·|l_j| of the right-hand side when l_j < 0, nothing otherwise (mirrored\n   about u_j when only that is finite). That is for a coefficient c + E stored exactly;\n   where the sum rounds, the stored c′ costs (c′ − c + E)·|l_j|, its own step included\n   (`verification/lean/GomorySubstitution.lean`, F4)."
+  }
+ ],
+ "note": "The Lean addendum for rows CUT-05.10, CUT-05.11 and CUT-06.1 to 06.5 (one Opus 5.5 · high agent; verification/lean/GomorySubstitution.lean, 55 theorems, core Lean, compiled again by the session: exit 0, only propext, Classical.choice, Quot.sound; 201,604 tokens, 10.5 minutes). F1: any fraction in (0, 1) may be used at the price of its measured distance (the floor's subtraction, the low part's addition, the ±1 into range); one remainder alone is not enough (F1c_one_remainder_not_enough: high = −(1/8 + 2⁻⁵⁴), low = −2⁻⁵⁸). F2: the elimination's quotient with a remainder known to within u; F2_u_is_needed. F2b: the quotient as a pair (true; not built: an open choice for the owner). F3: the back-substitution is an identity; the rows' test numbers of CUT-06.1 and 06.2. F4: the substitution's rounding on the weak side; the factor 2 is needed and attained; a coefficient c + E that is itself rounded costs (c′ − c + E)·max(0, −l), not 2·E (F4a_rounded_coefficient_needs_its_own_cost); no repair on a free column. F5: the textbook cut −(50/21)·x₀ − (20/21)·x₁ ≥ −110/21 and its 8 feasible integer points. Rows amended (handoff/amendments/amend_cut05_lean_addendum.json): CUT-05.10 (ε takes 2⁻¹⁰⁷⁴ where the remainder is not exact; '1e-33' corrected: both found by the author of CUT-05.7), CUT-05.11 (the fraction's rounding is measured, over every operation; δ's sum runs over the logicals; a new test), CUT-06.4 (the cost of a rounded coefficient; 'the scaling the substitution implies' removed), §6.5 steps 2 and 4."
+}

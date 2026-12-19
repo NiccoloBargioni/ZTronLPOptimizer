@@ -1,0 +1,9 @@
+{
+ "step": "CUT-21.3",
+ "cells": [
+  {
+   "old": "an equality always qualifies, by one of its two sides. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2), as step 1. Stands on `A3_positive_iff` (the multiplier is above 0 exactly where the two coefficients have opposite signs), `A4_one_side` (an equality qualifies by one side and not by both) and `S5a_residue_sign` to `S5d_residue_sign`. As built: `MIRCuts.side(ofRow:upper:lp:)`, `coefficient(of:in:)` and `partner(for:in:used:x:lp:)`; among equal counts of entries the lower row. **Not the quotient to nearest: the multiplier is rounded to a side.** With the multiplier as a double the column keeps a residue `a_base + multiplier·a_row`, which step 4 drops for a price that a bound of the column pays: the lower bound for a residue that is at least 0, the upper for one that is at most 0. So the quotient is rounded to the side on which the residue has the sign of a bound the column has, the lower one where it has both, and to nearest on a free column. The exact model found the reason before the code was written: of 30,000 random aggregations, the multiplier to nearest left 13,795 without a base that is implied, the rounded one 9,760, every one of them with a free column. A row whose multiplier is not finite or not above 0 does not qualify. 3 tests more: the sides of an equality, of an inequality and of a ranged row for both signs of the base; the rounding of the multiplier, with the residues' signs checked by one fused multiply-add; a quotient that overflows. Red against functions that return `nil`: 6 issues in 4 tests of 125; green: 125 of 125 pass (`cut21.3-*`). The step took 64 s."
+  }
+ ]
+}

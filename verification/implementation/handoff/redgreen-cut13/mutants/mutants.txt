@@ -1,0 +1,49 @@
+a: the slack cuts are kept and the binding ones go
+    Test run with 392 tests in 1 suite failed after 11.026 seconds with 635 issues.
+    aResultWithoutSlackCutsComesBackAsItIs: 1
+    anInfeasibleResultKeepsEveryCut: 2
+    droppingKeepsTheOptimum: 23
+    ofCutsThatReplaceEachOtherTheLastIsKept: 4
+    onlyBindingCutsRemain: 234
+    theLoopEndsWithTheDropping: 24
+    theReducedResultIsTheProblemWithTheBindingCuts: 341
+    theSlackCutsOfTheExampleGo: 6
+b: the kept logicals get the statuses of the first cut rows
+    Test run with 392 tests in 1 suite failed after 10.960 seconds with 186 issues.
+    ofCutsThatReplaceEachOtherTheLastIsKept: 1
+    onlyBindingCutsRemain: 91
+    theLoopEndsWithTheDropping: 23
+    theReducedResultIsTheProblemWithTheBindingCuts: 69
+    theSlackCutsOfTheExampleGo: 2
+c: no dropping after a stop
+    Test run with 392 tests in 1 suite failed after 11.088 seconds with 4 issues.
+    aStoppedLoopDropsItsSlackCutsToo: 4
+d: the slack cuts are dropped after every round
+    Test run with 392 tests in 1 suite failed after 11.018 seconds with 40 issues.
+    theLoopEndsWithTheDropping: 39
+    theRoundsSeeEveryCut: 1
+e: an infeasible result is dropped from like any other
+    Test run with 392 tests in 1 suite failed after 11.036 seconds with 1 issue.
+    anInfeasibleResultKeepsEveryCut: 1
+f: the list of basic columns keeps the logicals that went
+    Test run with 392 tests in 1 suite failed after 11.272 seconds with 73 issues.
+    onlyBindingCutsRemain: 24
+    theReducedResultIsTheProblemWithTheBindingCuts: 48
+    theSlackCutsOfTheExampleGo: 1
+g: the smaller LP is handed its all-logical basis, not the loop's
+    Test run with 392 tests in 1 suite failed after 10.896 seconds with 242 issues.
+    droppingKeepsTheOptimum: 1
+    ofCutsThatReplaceEachOtherTheLastIsKept: 1
+    onlyBindingCutsRemain: 118
+    theLoopEndsWithTheDropping: 24
+    theReducedResultIsTheProblemWithTheBindingCuts: 96
+    theSlackCutsOfTheExampleGo: 2
+h: every cut goes, binding or not
+    no summary line: ws.last == "cut1" → false
+↳   result.lp.m == 2 && result.cuts.count == 1 → false
+↳   result.lp.names.rows.last == "cut1" → <not evaluated>
+Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)
+
+    survived

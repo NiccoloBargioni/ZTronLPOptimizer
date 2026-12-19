@@ -8,9 +8,11 @@ import ZTronLPCore
     /// (lower, upper, crossed at tolerance 1e-7), finite pairs.
     static let pairs: [(Double, Double, Bool)] = [
         (0, 0, false), (1, 2, false), (2, 1, true), (3.001, 3, true),
-        (1 + 1e-9, 1, false),        // noise: 1e-9 ≤ 1e-7 · 2
-        (1 + 1e-6, 1, true),         // 1e-6 > 1e-7 · 2
-        (1e6 + 0.05, 1e6, false),    // relative to the bound: 0.05 ≤ 1e-7 · (1 + 1e6)
+        (1 + 1e-9, 1, false),        // 1e-9 ≤ 1e-7
+        (1 + 1e-6, 1, true),         // 1e-6 > 1e-7
+        // The tolerance is an absolute number since 2026-12-14 (`CrossedBoundsRuleTests`).
+        // Until then: not crossed, 0.05 ≤ 1e-7 · (1 + 1e6).
+        (1e6 + 0.05, 1e6, true),
         (1e6 + 0.5, 1e6, true),
         (-1, -2, true), (-2, -1, false),
     ]

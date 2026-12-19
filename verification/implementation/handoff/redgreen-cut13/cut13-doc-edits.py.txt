@@ -1,0 +1,108 @@
+"""The doc sentences of CutLoop.swift corrected after the review of group CUT-13 (findings 3, 4
+and 5) and after the release run of row CUT-13.3's test. Comments only.
+usage: python3 -I doc-edits.py <CutLoop.swift> check | write"""
+import sys
+EDITS = [
+("""/// What `CutLoop.runCutLoop` hands back (§6.3): the LP with the cuts of the rounds that
+/// finished, without those that are slack at the end (§6.4), and that LP's solution. `lp`,
+/// `x`, `basis` and `cuts` always belong together.
+""",
+"""/// What `CutLoop.runCutLoop` hands back (§6.3): the LP with the cuts of the rounds that
+/// finished, without those that are slack at the end (§6.4), the point of the last re-solve
+/// and what is left of its basis. `lp`, `basis` and `cuts` always belong together; `x` is the
+/// point of `basis` on `lp` as far as `CutLoop.droppingSlackCuts` says.
+"""),
+("""    /// The point of `basis` on `lp`. Optimal, or where `infeasible` the point the last run
+    /// ended on, which is no solution of anything.
+""",
+"""    /// The point of the last re-solve, which had every cut of the rounds; with no round, the
+    /// point handed in. In exact arithmetic it is the point of `basis` on `lp` and optimal
+    /// there (`D4` and `D5` of `verification/lean/DroppedCuts.lean`); `CutLoop.droppingSlackCuts`
+    /// says what that leaves out. Where `infeasible`, the point the last run ended on, which is
+    /// no solution of anything.
+"""),
+("""    /// and `basis`, whichever round it came from and however the loop ended, a stop included.
+    /// During the rounds every cut stays a row. An infeasible result keeps them all.
+""",
+"""    /// and `basis`, whichever round it came from and however the loop ended, a stop included.
+    /// During the rounds every cut stays a row. An infeasible result keeps them all. The point
+    /// and the bound stay those of the LP with every cut: nothing is solved after the rows go.
+"""),
+("""    ///   - basis: an optimal basis of `lp`.
+""",
+"""    ///   - basis: an optimal basis of `lp`, with one status for each of its columns and rows.
+    ///     Where no round finishes, a basis of another size stops the process in the dropping,
+    ///     which reads the statuses whether or not there is a cut.
+"""),
+("""    /// **"Binding" is a word about the basis**, not about the point. A row whose logical is
+    /// nonbasic is at its bound at the point of the basis. The converse does not hold: at a
+    /// degenerate optimum a cut can hold with equality and have its logical basic, and it is
+    /// then not listed (`D9a` of `verification/lean/DroppedCuts.lean`; dropping it is right all
+    /// the same, `D5`). A listed cut need not be needed either: its multiplier can be 0 (`D9b`).
+    /// The point and the tolerances are not looked at.
+""",
+"""    /// **"Binding" is a word about the basis**, not about the point. A row whose logical is
+    /// nonbasic at a bound is at that bound at the point of the basis (any status but `.basic`
+    /// lists the row, `.free` too, which an engine does not give the logical of a cut). The
+    /// converse does not hold: at a degenerate optimum a cut can hold with equality and have
+    /// its logical basic, and it is then not listed (`D9a` of
+    /// `verification/lean/DroppedCuts.lean`; in exact arithmetic dropping it is right all the
+    /// same, `D5`). A listed cut need not be needed either: its multiplier can be 0 (`D9b`).
+    /// The point and the tolerances are not looked at: a cut that the point misses within what
+    /// the engine accepts is not listed when its logical is basic (`droppingSlackCuts` has what
+    /// was measured).
+"""),
+("""    /// - Precondition: `0 ≤ m ≤ result.lp.m`, and `result.basis` has the `n + m` statuses of
+    ///   `result.lp`, or the process stops.
+""",
+"""    /// - Precondition: `0 ≤ m ≤ result.lp.m`, and `result.basis` has one status for each column
+    ///   and each row of `result.lp`, or the process stops.
+"""),
+("""    /// (`D5b`). It is a lower bound on the integer optimum in any case, the cuts being valid.
+    ///
+    /// **What that leaves out.** A basis is optimal within the engine's tolerances, and a solve
+    /// of the smaller LP scales it anew. A multiplier that is 0 only within a tolerance moves
+    /// the reduced costs when its row goes (`D3`'s counterexample), so the start that this
+    /// basis gives can miss the engine's tolerances and take some pivots.
+""",
+"""    /// (`D5b`). Of the integer optimum it is a lower bound as far as the bounds of the rounds
+    /// are (`CutLoop.bound`), whichever cuts go: they are valid.
+    ///
+    /// **What that leaves out.** A basis is optimal within the engine's tolerances, and a solve
+    /// of the smaller LP scales it anew. Measured on loop results (row CUT-13.3 and §13.17,
+    /// item 47): the multipliers of the rows that go are rounding errors (4.1e-14 at worst on
+    /// 599 results, 5.8e-5 on LPs of wide scale), so the reduced costs do not move; what is
+    /// lost is on the side of the point. A cut whose logical is basic can be one that the point
+    /// misses within what the engine accepts (283 of 5,343 cuts that went, by 2.3e-6 of the
+    /// cut's bound at worst). Such a cut binds at the true optimum, and without it the LP is a
+    /// wider one: its optimum was below that of the LP with every cut by more than 1e-9 on 9 of
+    /// 599 results, by 4.2e-7 at worst, and it is then the value of the loop's point, not that
+    /// of the LP with every cut solved afresh. The engine's own run from the basis handed back
+    /// was optimal on every result and took a pivot on 4 of 599; on one other it took two and
+    /// ended at a vertex 1.75 away, where the last basis held a column whose reduced cost had
+    /// the wrong sign within the tolerance and the cut that went had kept it in place. `x` is
+    /// the point of the LP with every cut all the same: nothing is solved here (HiGHS solves
+    /// again after it removes rows). `bound` was never above the optimum of the smaller LP by
+    /// more than 1e-9.
+"""),
+("""    /// - Precondition: `original` has the columns of `result.lp` and its rows but for one a
+    ///   cut of `result.cuts`, and `result.basis` is a basis of `result.lp`, or the process
+    ///   stops.
+""",
+"""    /// - Precondition: `original` has as many columns as `result.lp`, and its rows and
+    ///   `result.cuts` together are as many as the rows of `result.lp`, or the process stops;
+    ///   nothing else of `original` is compared. Where the result is not infeasible,
+    ///   `result.basis` has one status for each column and row of `result.lp`, or the process
+    ///   stops in `bindingCuts`.
+"""),
+]
+path, mode = sys.argv[1], sys.argv[2]
+text = open(path).read()
+bad = [old[:60] for old, _ in EDITS if text.count(old) != 1]
+if bad: sys.exit("nothing written, not found once:\n  " + "\n  ".join(bad))
+if mode == "write":
+    for old, new in EDITS: text = text.replace(old, new)
+    open(path, "w").write(text)
+    print("written:", len(EDITS), "passages")
+else:
+    print("check:", len(EDITS), "passages found once")

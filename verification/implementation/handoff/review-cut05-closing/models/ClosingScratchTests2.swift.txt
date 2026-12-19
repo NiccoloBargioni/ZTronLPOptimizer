@@ -1,0 +1,150 @@
+// Scratch of the closing review of CUT-05: netlib refusals and violations; three instances.
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+@Suite struct ClosingScratchTests2 {
+    private func describe(_ result: Result<GomoryCuts.GomoryRow, GomoryCuts.Refusal>, lp: CompiledLP, x: [Double]) -> String {
+        switch result {
+        case .failure(let r): return "REFUSED \(r)"
+        case .success(let cut):
+            let activity = lp.rowActivity(x)
+            var lhs = 0.0
+            var text = ""
+            for t in cut.terms {
+                let v = Int(t.column) < lp.n ? x[Int(t.column)] : activity[Int(t.column) - lp.n]
+                let d = t.atUpper ? t.bound - v : v - t.bound
+                lhs += t.gamma * d
+                text += " [col \(t.column) gamma \(t.gamma) \(t.atUpper ? "up" : "lo") bound \(t.bound) t* \(d)]"
+            }
+            return "CUT f0 \(cut.fraction) relax \(cut.relaxation) dropped \(cut.dropped) violation at x \((1 - cut.relaxation) - lhs) terms:\(text)"
+        }
+    }
+
+    @Test func threeInstances() throws {
+        let inf = Double.infinity
+        // A. An integer column with a bound that is not an integer: 2·x0 + x1 = 4.6.
+        for lower in [0.5, 1.0] {
+            let lp = denseMIP(c: [1, 1], rows: [[2, 1]], rl: [4.6], ru: [4.6], xl: [lower, 0], xu: [10, 10], integer: [0])
+            let basis = Basis(status: [.basic, .atLower, .fixed], basic: [0])
+            let x: [Double] = [2.3, 0]
+            let tableau = try Tableau(lp: lp, basis: basis, x: x)
+            let row = tableau.row(ofBasicColumn: 0)
+            print("SCRATCH2 A lower \(lower): row \(row.structural) \(row.logical) -> \(describe(GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x), lp: lp, x: x))")
+        }
+        // B. A free integer basic column whose own entry carries the rounding of the solve: 3·x0 + x1 = 7.5.
+        for (lo, hi) in [(-inf, inf), (0.0, 10.0)] {
+            let lp = denseMIP(c: [1, 1], rows: [[3, 1]], rl: [7.5], ru: [7.5], xl: [lo, 0], xu: [hi, 10], integer: [0])
+            let basis = Basis(status: [.basic, .atLower, .fixed], basic: [0])
+            let x: [Double] = [2.5, 0]
+            let tableau = try Tableau(lp: lp, basis: basis, x: x)
+            let row = tableau.row(ofBasicColumn: 0)
+            print("SCRATCH2 B bounds (\(lo), \(hi)): rho \(tableau.rho(position: 0)) row \(row.structural) \(row.logical) -> \(describe(GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x), lp: lp, x: x))")
+        }
+        // B2. The same with a second row, so that the free integer column is not the only one: x0 free integer,
+        // rows 3·x0 + x1 + x2 = 7.5 and x2 − x3 = 0.
+        for (lo, hi) in [(-inf, inf), (-1000.0, 1000.0)] {
+            let lp = denseMIP(
+                c: [1, 1, 1, 1], rows: [[3, 1, 1, 0], [0, 0, 1, -1]], rl: [7.5, 0], ru: [7.5, 0], xl: [lo, 0, 0, 0],
+                xu: [hi, 10, 10, 10], integer: [0])
+            let basis = Basis(status: [.basic, .atLower, .basic, .atLower, .fixed, .fixed], basic: [0, 2])
+            let x: [Double] = [2.5, 0, 0, 0]
+            let tableau = try Tableau(lp: lp, basis: basis, x: x)
+            let row = tableau.row(ofBasicColumn: 0)
+            print("SCRATCH2 B2 bounds (\(lo), \(hi)): rho \(tableau.rho(position: 0)) row \(row.structural) \(row.logical) -> \(describe(GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x), lp: lp, x: x))")
+        }
+        // C. A free basic column eliminated through the row with the largest coefficient, whose logical is
+        // basic and 5e6 from its only side. With the coefficient 2 in that row, row 1 (an equality) is taken.
+        for big in [5.0, 2.0] {
+            let lp = denseMIP(
+                c: [1, 1, 1, 1, 1], rows: [[1, 1, 0.25, 0, 0], [0, 3, 0, -1, 0], [0, big, 0, 0, 1]],
+                rl: [2.5, 0, -inf], ru: [2.5, 0, 5e6], xl: [0, -inf, 0, 0, 0], xu: [10, inf, 10, 1e9, 10], integer: [0, 2])
+            let basis = Basis(
+                status: [.basic, .basic, .atLower, .atLower, .atLower, .fixed, .fixed, .basic], basic: [0, 1, 7])
+            let x: [Double] = [2.5, 0, 0, 0, 0]
+            let tableau = try Tableau(lp: lp, basis: basis, x: x)
+            let row = tableau.row(ofBasicColumn: 0)
+            print("SCRATCH2 C coefficient \(big): rho \(tableau.rho(position: 0)) row \(row.structural) \(row.logical) -> \(describe(GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x), lp: lp, x: x))")
+        }
+    }
+
+    @Test func netlibRefusalsAndViolations() async throws {
+        var total: [String: Int] = [:]
+        for instance in ReferenceValues.netlib {
+            let lp = try NetlibFixtures.load(instance.name)
+            let analysis = try await Simplex(presolve: false).solve(lp)
+            guard analysis.status == .optimal, let x = analysis.primal else { print("SCRATCH2 netlib \(instance.name) not optimal"); continue }
+            let basis = analysis.basis
+            let (n, m) = (lp.n, lp.m)
+            let tableau = try Tableau(lp: lp, basis: basis, x: x)
+            let bounds = GomoryCuts.bounds(of: lp)
+            var flags = GomoryCuts.integerFlags(of: lp)
+            for j in 0..<n { flags[j] = true }
+            let activity = lp.rowActivity(x)
+            var counts: [String: Int] = [:]
+            func add(_ key: String) { counts[key, default: 0] += 1; total[key, default: 0] += 1 }
+            for column in tableau.basic where Int(column) < n {
+                let j = Int(column)
+                let fx = x[j] - x[j].rounded(.down)
+                let fractional = fx >= 0.01 && fx <= 0.99
+                let own: String
+                if !bounds.lower[j].isFinite && !bounds.upper[j].isFinite { own = "ownFree" } else {
+                    let up = !bounds.lower[j].isFinite || (bounds.upper[j].isFinite && abs(bounds.upper[j] - x[j]) < abs(x[j] - bounds.lower[j]))
+                    let b = up ? bounds.upper[j] : bounds.lower[j]
+                    own = b == b.rounded() ? "ownIntBound" : "ownFracBound"
+                }
+                let row = tableau.row(ofBasicColumn: j)
+                let key = (fractional ? "xFrac" : "xInt") + "," + own
+                switch GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x, bounds: bounds, integer: flags) {
+                case .failure(let refusal):
+                    var name = "\(refusal)"
+                    if case .unbounded(let c) = refusal {
+                        let cc = Int(c)
+                        name = "unbounded(" + (cc >= n ? "logical" : (cc == j ? "ownColumn" : "structural")) + (basis.status[cc] == .basic ? ",basic)" : ",nonbasic)")
+                    }
+                    add(key + " -> " + name)
+                case .success(let cut):
+                    var lhs = 0.0
+                    var elimLogical = false
+                    for t in cut.terms {
+                        let c = Int(t.column)
+                        let v = c < n ? x[c] : activity[c - n]
+                        lhs += t.gamma * (t.atUpper ? t.bound - v : v - t.bound)
+                        if c >= n && basis.status[c] == .basic { elimLogical = true }
+                    }
+                    let violation = (1 - cut.relaxation) - lhs
+                    let grade = violation >= 0.99 ? "viol>=0.99" : (violation >= 0.5 ? "viol>=0.5" : (violation > 1e-6 ? "viol>0" : "notViolated"))
+                    add(key + " -> cut " + grade)
+                    if elimLogical { add(key + " -> cut with a term on a basic logical (from an elimination) " + grade) }
+                    // Support in the space of the structural columns, as it is and without the logical terms
+                    // that were raised to the floor: the coefficients at 2e-6 of the largest or above.
+                    let floorGamma = GomoryCuts.termFloor * cut.terms.reduce(0) { max($0, $1.gamma) }
+                    func support(skipRaisedLogicals: Bool) -> Int {
+                        var c = [Double](repeating: 0, count: n)
+                        for t in cut.terms {
+                            let col = Int(t.column)
+                            let sign: Double = t.atUpper ? -1 : 1
+                            if col < n { c[col] += sign * t.gamma; continue }
+                            if skipRaisedLogicals && t.gamma == floorGamma { continue }
+                            for p in lp.aT.range(ofColumn: col - n) { c[Int(lp.aT.rowIndex[p])] += sign * t.gamma * lp.aT.values[p] }
+                        }
+                        let largest = c.reduce(0) { max($0, abs($1)) }
+                        return c.count { abs($0) >= Cut.floorRatio * largest && $0 != 0 }
+                    }
+                    let limit = max(Cut.supportFloor, n / 2)
+                    let (asIs, without) = (support(skipRaisedLogicals: false), support(skipRaisedLogicals: true))
+                    if cut.terms.contains(where: { Int($0.column) >= n && $0.gamma == floorGamma }) { add("cuts with a raised logical") }
+                    if asIs > limit { add("too dense as it is") }
+                    if without > limit { add("too dense without the raised logicals") }
+                    if asIs > without { add("cuts whose support at the floor grows by the raised logicals") }
+                }
+            }
+            print("SCRATCH2 netlib \(instance.name) n \(n) m \(m): \(counts.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "; "))")
+        }
+        print("SCRATCH2 netlib TOTAL: \(total.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "\nSCRATCH2    "))")
+    }
+}

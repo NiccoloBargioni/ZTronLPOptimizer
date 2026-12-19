@@ -1,0 +1,86 @@
+--- /private/tmp/claude-501/s/496794050816/scratchpad/pkg/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 13:49:27
++++ /private/tmp/claude-501/s/496794050816/scratchpad/work/stubfile1.swift	2026-12-12 13:48:23
+@@ -162,79 +162,13 @@
+ 
+     // MARK: CUT-09: a cover of the knapsack row, and its cut (§6.6 steps 1 to 3)
+ 
+-    /// `x + y` rounded downward: the negation of the upward sum of the negations
+-    /// (`Tableau.sumUpward`; both negations are exact), so never above the exact sum, for
+-    /// operands of either sign (`U4b_downward_sum` of `verification/lean/UpwardRounding.lean`),
+-    /// and the exact sum where that is a double. A chain of them over weights, begun at 0, is
+-    /// not above the exact sum of the weights (`U6_down_chain`): the hypothesis `s ≤ wsum C`
+-    /// of `V4_certified_cover` (`verification/lean/KnapsackCover.lean`). Every "the weights
+-    /// exceed the capacity" of the steps below is decided on such a sum, against the stored
+-    /// capacity, which is not below the exact one: a "yes" is then a cover of the exact row.
+-    /// A sum to nearest or upward can say "yes" where the exact weights equal the capacity
+-    /// (`V4_nearest_is_not_enough`, `V4_upward_is_not_enough`), and the cut of such a set is
+-    /// not valid. A wrong "no" (the exact weights exceed the capacity by less than the
+-    /// rounding took) loses a cut and nothing else. Infinite or not a number where the
+-    /// computed sum is.
++    /// Stub of CUT-09.1 for the red run: the sum to nearest.
+     static func sumDownward(_ x: Double, _ y: Double) -> Double {
+-        -Tableau.sumUpward(-x, -y)
++        x + y
+     }
+ 
+-    /// `x̂` of an item at the point `x`: `x[column]`, or `1 − x[column]` for a complemented
+-    /// item, to nearest. It orders the items (steps 1 and 2) and decides nothing else.
+-    private static func value(
+-        of item: (column: Int32, weight: Double, complemented: Bool), at x: [Double]
+-    ) -> Double {
+-        item.complemented ? 1 - x[Int(item.column)] : x[Int(item.column)]
+-    }
+-
+-    /// Step 1 of §6.6 (CUT-09.1): a cover of `k` grown towards the point `x`, as positions in
+-    /// `k.items` **in the order the items were taken**, or `nil` where none is certified.
+-    ///
+-    /// **The order.** By the key `(1 − x̂_j) / weight_j`, ascending, in doubles to nearest;
+-    /// equal keys by the lower column; equal columns (a row built by hand, or a matrix that
+-    /// holds an entry twice) by the lower position. A total order of the positions: the same
+-    /// call gives the same array. Items are taken by position, never by column. The key can
+-    /// be infinite (a subnormal weight) or below 0 (a point a little outside [0, 1], as an LP
+-    /// solver returns it): the order is still total. It decides which cover is found, never
+-    /// whether the result is one.
+-    ///
+-    /// **The test.** Items are taken until the weights taken, summed downward at every
+-    /// addition in the order taken (`sumDownward`), exceed `k.capacity`. That sum is not
+-    /// above the exact one and the stored capacity not below the exact one, so what is
+-    /// returned is a cover of the exact row (`V4_certified_cover`); growing in any order
+-    /// gives a cover where the test can be passed at all (`V6_grow_is_cover`). The last item
+-    /// taken is the one that passed the test. A capacity of 0 makes the first item a cover.
+-    ///
+-    /// **`nil`**: the items ran out first (also for a row whose exact weights exceed the
+-    /// capacity by less than the rounding took, which `knapsackRow` can return: its own test
+-    /// rounds upward); or a key is not a number, which is a NaN in the point at an item (or,
+-    /// in a row built by hand, a NaN weight, `0 / 0` or `∞ / ∞`). No cover is looked for
+-    /// from a point that is none, and no order is made of keys that have none.
+-    ///
+-    /// The example of the row is `V9a_example`: `3x + 4y + 5z ≤ 8` at (1, 1, 0.2) gives
+-    /// positions 0, 1, 2. Cost: a sort of the items and one addition per item taken.
+-    ///
+-    /// - Precondition: `x` has a value at every column of `k` (the point over the structural
+-    ///   columns of the problem the row was taken from).
++    /// Stub of CUT-09.1 for the red run: no cover.
+     static func greedyCover(_ k: KnapsackRow, x: [Double]) -> [Int]? {
+-        var order: [(key: Double, column: Int32, position: Int)] = []
+-        order.reserveCapacity(k.items.count)
+-        for (position, item) in k.items.enumerated() {
+-            let key = (1 - value(of: item, at: x)) / item.weight
+-            guard !key.isNaN else { return nil }
+-            order.append((key, item.column, position))
+-        }
+-        order.sort {
+-            if $0.key != $1.key { return $0.key < $1.key }
+-            return $0.column != $1.column ? $0.column < $1.column : $0.position < $1.position
+-        }
+-        var cover: [Int] = []
+-        var weight = 0.0
+-        for entry in order {
+-            cover.append(entry.position)
+-            weight = sumDownward(weight, k.items[entry.position].weight)
+-            if weight > k.capacity { return cover }
+-        }
+-        return nil
++        nil
+     }
+ }

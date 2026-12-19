@@ -1,0 +1,9 @@
+{
+ "step": "CUT-21.2",
+ "cells": [
+  {
+   "old": "without it, the 1.5 one; every column at a bound gives `nil`. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2), as step 1. Nothing of validity rests on this step. As built: `MIRCuts.columnToCancel(_:x:lp:integer:)`: among the base's columns that are not flagged integer, have a coefficient that is not 0 and are more than 1e-6 (absolute) from both bounds, the largest `min(x* − xl, xu − x*)`; the comparison is strict in ascending column order, which keeps the lower column of a tie and of two free columns. **A reading to decide** (§13.17, item 51): the bounds are the simple ones, so a column on its variable upper bound is cancelled all the same, though the substitution of `mirCut` measures it from that bound. **One constant in a file the group's line did not name:** `mirBoundDistance`. 5 tests more: the nearer bound and the ties; the limit of 1e-6 at both bounds; columns with one bound; what is skipped; the column on its variable bound. Red against a function that returns `nil`: 15 issues in 6 tests of 121; green: 121 of 121 pass (`cut21.2-*`). The step took 81 s."
+  }
+ ]
+}

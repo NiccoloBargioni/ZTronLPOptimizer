@@ -1,0 +1,81 @@
+// Review (scratch): the smallest tests that kill the surviving mutants, on cases of the probe.
+
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+private func reviewLoad(_ t: Int, _ k: Int) throws -> (lp: CompiledLP, cuts: [Cut]) {
+    let text = try String(contentsOfFile: "/private/tmp/claude-501/s/191039533918/scratchpad/review/work/probe.log", encoding: .utf8)
+    let line = try #require(text.split(separator: "\n").first { $0.hasPrefix("CUTS t=\(t) ") && $0.contains(" k=\(k) cs=3.0 ") })
+    func field(_ name: String) -> String {
+        let r = line.range(of: " " + name + "=")!
+        return String(line[r.upperBound...].prefix { $0 != " " })
+    }
+    let lp = reviewCase(t: t, seed: UInt64(field("seed"))!, m: Int(field("m"))!, n: Int(field("n"))!)
+    return (lp, reviewParseCuts(String(line)))
+}
+
+extension CutTests {
+    /// Kills M10 (`iterationLimit: iterationLimit`): the default limit is the budget.
+    @Test func reviewKillDefaultLimitIsTheBudget() async throws {
+        let (lp, cuts) = try reviewLoad(87, 8)
+        let base = try await Simplex(.dual, presolve: false).solve(lp)
+        let aug = CutLoop.augmented(lp, with: cuts, firstName: 1)
+        var gate = WorkGate(deadline: .none)
+        let o = try await CutLoop.resolve(lp: aug, from: base.basis, context: SolveContext(), gate: &gate)
+        #expect(o.status == .iterationLimit && o.iterations == CutLoop.resolveBudget(m: aug.m, n: aug.n), "\(o.status) \(o.iterations)")
+    }
+
+    /// Kills M13 (an `.incremental` start): the start is `.basis`, which `.automatic` may perturb.
+    @Test func reviewKillTheStartIsBasis() async throws {
+        let (lp, cuts) = try reviewLoad(43, 8)
+        let base = try await Simplex(.dual, presolve: false).solve(lp)
+        let aug = CutLoop.augmented(lp, with: cuts, firstName: 1)
+        var gate = WorkGate(deadline: .none)
+        let o = try await CutLoop.resolve(lp: aug, from: base.basis, context: SolveContext(), gate: &gate)
+        var engine = Simplex(.dual, presolve: false).makeEngine(for: aug, context: SolveContext())
+        let b = try await engine.run(
+            method: .dual, warmStart: .basis(base.basis.extended(byRows: cuts.count)), cutoff: nil,
+            iterationLimit: CutLoop.resolveBudget(m: aug.m, n: aug.n), gate: &gate)
+        #expect(engine.startPerturbations == 1)
+        #expect(o.iterations == b.iterations, "\(o.iterations) against \(b.iterations)")
+    }
+
+    /// Kills M19 (`appended > 0`): k = 0 is allowed.
+    @Test func reviewKillNoRowsAppended() async throws {
+        let solved = try #require(try await solvedLPs(1, seed: 0x11_05).first)
+        var gate = WorkGate(deadline: .none)
+        let o = try await CutLoop.resolve(lp: solved.lp, from: solved.basis, context: SolveContext(), gate: &gate)
+        #expect(o.status == .optimal)
+    }
+
+    /// `.numericalFailure` from outside, as an outcome.
+    @Test func reviewNumericalFailureIsAnOutcome() async throws {
+        let (lp, cuts) = try reviewLoad(47, 3)
+        let base = try await Simplex(.dual, presolve: false).solve(lp)
+        let aug = CutLoop.augmented(lp, with: cuts, firstName: 1)
+        var gate = WorkGate(deadline: .none)
+        let o = try await CutLoop.resolve(lp: aug, from: base.basis, context: SolveContext(), gate: &gate)
+        guard case .numericalFailure = o.status else { Issue.record("\(o.status)"); return }
+        let primal = try await Simplex(.primal, presolve: false).solve(aug)
+        let cold = try await Simplex(.dual, presolve: false).solve(aug)
+        Issue.record("INFO numericalFailure: \(o.status) it=\(o.iterations); cold dual \(cold.status); primal \(primal.status)")
+    }
+
+    /// outcome.dualBound above the optimum (t = 43).
+    @Test func reviewDualBoundAboveTheOptimum() async throws {
+        let (lp, cuts) = try reviewLoad(43, 8)
+        let base = try await Simplex(.dual, presolve: false).solve(lp)
+        let aug = CutLoop.augmented(lp, with: cuts, firstName: 1)
+        var gate = WorkGate(deadline: .none)
+        let o = try await CutLoop.resolve(lp: aug, from: base.basis, context: SolveContext(), gate: &gate)
+        let primal = try await Simplex(.primal, presolve: false).solve(aug)
+        let opt = try #require(primal.objectiveValue)
+        let bound = try #require(o.dualBound)
+        #expect(bound <= opt, "dualBound \(bound) above the optimum \(opt) of a point feasible to 1e-10")
+    }
+}

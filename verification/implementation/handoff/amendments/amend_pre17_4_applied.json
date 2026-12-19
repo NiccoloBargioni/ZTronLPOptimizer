@@ -1,0 +1,14 @@
+{
+ "step": "PRE-17.4",
+ "cells": [
+  {
+   "old": "(`fired` per rule, rows and columns removed, bounds tightened). | `statisticsCountThePlants`: on the 50 instances",
+   "add": " **Built and applied 2026-12-14.** Read against every `record(…)` call of P2 to P8: rows and columns removed were complete already (a relaxed row side removes nothing; a merged column is one column; a free column singleton a row and a column; a forcing row the row and every column it fixed). Not counted until now: the ends a kept row takes from the duplicate merged into it (P7). **A new public field, `Statistics.rowBoundsTightened`** (the author's choice, kept by the session: `boundsTightened` is the columns' and its pinned numbers do not move), one per flag of the step `.duplicateRow`. P8's merge counts no bound: the kept column takes the range of another variable. A verdict is not a firing, for every rule."
+  },
+  {
+   "old": "`fired` is positive for every planted kind's rule. | Fable 5.2 · high | Opus 5.5 · high, the whole group |",
+   "add": " **Green: 257 tests of the filter.** `statisticsCountThePlants` on the 50 instances: rows and columns removed equal what is gone from the reduced problem, per instance; they are at least the planted counts per instance (the kind planted to stay, `boundedSingleton`, not counted); over the 50 every kind's rule fired (P2 143, P3 115, P4 177, P5 111, P6 231, P7 85, P8 213). Totals: rows removed 645 (planted 300), columns removed 1093 (planted to leave 605), column bounds tightened 90, row ends tightened by P7 7 (pinned as measured). `rowEndsTightenedByAMergeAreCounted`: four small models, the count 0, 1, 2 and 1 (a negative multiple). Loose, and said so by the author: the columns' comparison would not notice one planted column staying, and two do (seed 10 column 43, seed 19 column 38; not the cap of step 2; why is not determined). Neither test was seen red."
+  }
+ ],
+ "note": "Built by Fable 5.2 at high effort in two rounds: 2 min 34 s to green on its own clock, then 1 min 13 s for the count's own test and the doc comments, asked by the session (113,346 tokens at the end of the second). 41 s in the journal. Record: handoff/redgreen-pre17/pre17.4/."
+}

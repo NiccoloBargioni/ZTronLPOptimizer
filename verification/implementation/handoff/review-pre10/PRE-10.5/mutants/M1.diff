@@ -1,0 +1,11 @@
+--- after/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 19:13:04
++++ pkg/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 19:19:19
+@@ -901,7 +901,7 @@
+                         if let value {
+                             let supplierOfLower = a > 0 ? upper : lower
+                             let supplierOfUpper = a > 0 ? lower : upper
+-                            atLowerSide = Swift.abs(value - supplierOfLower) <= Swift.abs(value - supplierOfUpper)
++                            atLowerSide = Swift.abs(value - supplierOfLower) > Swift.abs(value - supplierOfUpper)
+                         } else {
+                             atLowerSide = !(y != nil && full[row] < 0)
+                         }

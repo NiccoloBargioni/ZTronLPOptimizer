@@ -1,0 +1,39 @@
+{
+ "file": "Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift",
+ "new": [
+  "theCoefficientOfABinaryIsTheExactSumWhereThatIsADouble",
+  "aSideThatCancelsKeepsWhatIsLeft",
+  "theSideOfTheReviewersRowIsKept",
+  "aSideThatDoesNotCancelIsTheLeastDoubleNotBelowTheExactOne",
+  "theCoefficientOfABinaryIsTheGreatestDoubleNotAboveTheExactSum",
+  "sidesThatCancelArePreserved",
+  "thePointOfAnIntegerColumnIsReadByItsColumn",
+  "theNearnessOfAnIntegerColumnIsMeasuredFromTheRoundedBounds",
+  "theContinuousTermsPassThroughAsTheyAre",
+  "aZeroTermOfAnIntegerColumnIsNoTerm",
+  "aSideOfTheIntegerStepThatIsNotFiniteGivesNoRow",
+  "aBoundOfAnIntegerColumnThatIsNoNumberIsNoBound",
+  "theUpperOfAnIntegerTermAtItsEdges",
+  "thePreconditionsOfTheSubstitutionsStopTheProcess",
+  "substitutionPreservesTheSlack",
+  "aFractionalBoundOfAnIntegerColumnIsRoundedOutward",
+  "coefficientsWhoseGainsCancelAreNotAboveTheirOwn"
+ ],
+ "mutants": [
+  {
+   "name": "repair: a coefficient is stored as the nearest double",
+   "old": "        let stored = -Tableau.sumUpward(-sum.value, Tableau.sumUpward(-sum.low, sum.error))\n",
+   "new": "        let stored = sum.value\n"
+  },
+  {
+   "name": "repair: a coefficient is stored without the error of the sum",
+   "old": "        let stored = -Tableau.sumUpward(-sum.value, Tableau.sumUpward(-sum.low, sum.error))\n",
+   "new": "        let stored = -Tableau.sumUpward(-sum.value, -sum.low)\n"
+  },
+  {
+   "name": "repair: a gain is added to nearest",
+   "old": "                        Tableau.addProduct(term.coefficient, bound, high: &high, low: &low, error: &error)\n",
+   "new": "                        high += term.coefficient * bound\n"
+  }
+ ]
+}

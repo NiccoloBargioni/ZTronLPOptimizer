@@ -1,0 +1,41 @@
+
+    /// Found while verifying fix cycle 1 of the closing review, on problem 459 of the review's
+    /// generated set (seed 20261212): the one row in 2,263 (the product's own factorization at
+    /// the optimum) that had a cut violated by 0.99 or more before the row was scaled to its
+    /// own column and is refused after it. Medium, with findings 5 and 6: the scaling is not
+    /// what loses the cut.
+    ///
+    /// x₂, an integer in [−999999999999995, ∞), is basic at 480.0625. Its row has −2.8e-18 on
+    /// x₄, a basic column without a bound whose exact entry is 0. `eliminate` removes that
+    /// entry with row 3 (the one row of x₄ without another such column), which holds 20·x₂:
+    /// the entry of x₂ moves by 5.55e-17, and on a column measured from −1e15 that moves β by
+    /// 0.0555. The scaled row has exactly 1 on x₂, so the fraction goes from 0.0625 to 0.007
+    /// and the row is refused as `.fraction`. Before the scaling the own entry was
+    /// 1 + 5.55e-17 and the same elimination happened to cancel it.
+    ///
+    /// What should hold: the basis is correct and x₂ is 0.0625 from an integer, so its row
+    /// has a cut with f₀ = 0.0625, violated by nearly 1 (as the row gave before the scaling).
+    @Test func aNoiseEntryBesideAnOwnColumnWithAFarBoundDoesNotMoveTheFraction() throws {
+        let lp = denseMIP(
+            c: [0, 0, 0, 0, 0],
+            rows: [
+                [-0.00625, -4, 0, 3e-06, -4], [-0.00625, -4, 0, 3e-06, -3.999], [1, 0, 0, 0, 0],
+                [200000, 0, 20, 5, -1],
+            ],
+            rl: [-19.9874955, -15.9852455, -2, -399894.75], ru: [.infinity, -10.4852455, -2, -399894.75],
+            xl: [-4, -.infinity, -999999999999995, 1.25, -.infinity],
+            xu: [.infinity, .infinity, .infinity, .infinity, .infinity], integer: [0, 1, 2])
+        let basis = Basis(
+            status: [.basic, .basic, .basic, .atLower, .basic, .atLower, .atUpper, .fixed, .fixed], basic: [0, 1, 2, 4])
+        let x: [Double] = [-2, -9497.25000018855, 480.0625000000524, 1.25, 9502.250000001048]
+        let (row, result) = try cutOfTheRow(of: 2, lp: lp, basis: basis, at: x)
+        try #require(
+            row.structural.contains { $0.column == 4 && abs($0.entry) < 1e-15 && $0.entry != 0 },
+            "this holds today: x₄ has a noise entry, \(row.structural)")
+        guard case .success(let cut) = result else {
+            Issue.record("the row of x2 = 480.0625 is refused: \(result)")
+            return
+        }
+        #expect(abs(cut.fraction - 0.0625) <= 1e-9 && violation(of: cut, lp: lp, at: x) >= 0.99, "\(cut)")
+    }
+}

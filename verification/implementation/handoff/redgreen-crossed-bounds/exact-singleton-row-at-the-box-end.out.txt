@@ -1,0 +1,31 @@
+Part 1. The nearest end of the box is the best point of the box for the row (20,000 random cases)
+  20000 cases, 11 points of the box each: a point of the box that misses the row by less than the end does: 0
+Part 2. The models run on HiGHS 1.16.1: the second row at the first row's value, in exact arithmetic on the doubles
+  z = 1e8, z = 1e8 + 1               second row missed by 1.000e+00 (in doubles 1.000e+00): at 1e-7 infeasible HiGHS: infeasible
+  z = 1, z = 1 + 5e-8                second row missed by 5.000e-08 (in doubles 5.000e-08): at 1e-7 one value  HiGHS: optimal
+  z = 1, z = 1 + 1.5e-7              second row missed by 1.500e-07 (in doubles 1.500e-07): at 1e-7 infeasible HiGHS: infeasible
+  1e6 z = 1e6, 1e6 z = 1e6 + 0.05    second row missed by 5.000e-02 (in doubles 5.000e-02): at 1e-7 infeasible HiGHS: infeasible
+  0.001 z = 1, 0.001 z = 1 + 5e-8    second row missed by 5.000e-08 (in doubles 5.000e-08): at 1e-7 one value  HiGHS: optimal
+  0.001 z = 1, 0.001 z = 1 + 2e-7    second row missed by 2.000e-07 (in doubles 2.000e-07): at 1e-7 infeasible HiGHS: infeasible
+  3 z = 3, 7 z = 7 + 7e-8            second row missed by 7.000e-08 (in doubles 7.000e-08): at 1e-7 one value  HiGHS: optimal
+  3 z = 3, 7 z = 7 + 7e-7            second row missed by 7.000e-07 (in doubles 7.000e-07): at 1e-7 infeasible HiGHS: infeasible
+  0.1 z = 1e8, 0.7 z = 7e8           second row missed by 4.441e-08 (in doubles 0.000e+00): at 1e-7 one value  HiGHS: optimal
+  0.7 z = 7e8, 0.1 z = 1e8           second row missed by 1.747e-08 (in doubles 1.490e-08): at 1e-7 one value  HiGHS: optimal
+  z = 1e12, z = 1e12 + one unit      second row missed by 1.221e-04 (in doubles 1.221e-04): at 1e-7 infeasible HiGHS: infeasible
+  0.1 z = 1e11, 0.7 z = 7e11         second row missed by 4.441e-05 (in doubles 0.000e+00): at 1e-7 infeasible HiGHS: optimal with presolve, infeasible without   <-- differs
+  0.7 z = 7e11, 0.1 z = 1e11         second row missed by 1.776e-05 (in doubles 1.526e-05): at 1e-7 infeasible HiGHS: infeasible
+  the plain tolerance agrees with HiGHS on 12 of 13
+Part 3. The same in the column's units (the rule built first, crossed-edits.py): the two values against 1e-7
+  z = 1e8, z = 1e8 + 1               values 1.000e+00 apart: infeasible HiGHS: infeasible
+  z = 1, z = 1 + 5e-8                values 5.000e-08 apart: one value  HiGHS: optimal
+  z = 1, z = 1 + 1.5e-7              values 1.500e-07 apart: infeasible HiGHS: infeasible
+  1e6 z = 1e6, 1e6 z = 1e6 + 0.05    values 5.000e-08 apart: one value  HiGHS: infeasible   <-- differs
+  0.001 z = 1, 0.001 z = 1 + 5e-8    values 5.000e-05 apart: infeasible HiGHS: optimal   <-- differs
+  0.001 z = 1, 0.001 z = 1 + 2e-7    values 2.000e-04 apart: infeasible HiGHS: infeasible
+  3 z = 3, 7 z = 7 + 7e-8            values 1.000e-08 apart: one value  HiGHS: optimal
+  3 z = 3, 7 z = 7 + 7e-7            values 1.000e-07 apart: infeasible HiGHS: infeasible
+  0.1 z = 1e8, 0.7 z = 7e8           values 1.192e-07 apart: infeasible HiGHS: optimal   <-- differs
+  0.7 z = 7e8, 0.1 z = 1e8           values 1.192e-07 apart: infeasible HiGHS: optimal   <-- differs
+  z = 1e12, z = 1e12 + one unit      values 1.221e-04 apart: infeasible HiGHS: infeasible
+  0.1 z = 1e11, 0.7 z = 7e11         values 1.221e-04 apart: infeasible HiGHS: optimal with presolve, infeasible without   <-- differs
+  0.7 z = 7e11, 0.1 z = 1e11         values 1.221e-04 apart: infeasible HiGHS: infeasible

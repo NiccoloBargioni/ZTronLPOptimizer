@@ -1,0 +1,79 @@
+--- base-Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift	2026-12-13 13:47:39
++++ kits/REPAIR/files/Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift	2026-12-13 13:50:33
+@@ -29,6 +29,11 @@
+ // in about one entry in seven (measured: 4.2e-16 relative at worst over 1.6 million
+ // entries). What the tolerance costs the merge is `dot_tolerance`: for every point x,
+ // |a_kᵀx − λ·a_iᵀx| ≤ 1e-10·Σ|a_kj|·|x_j|.
++// Since 2026-12-13 (the critical finding of the group's closing review) a normalized value
++// below the normal range is charged its own rounding, twice the smallest double, before it
++// is compared: there a value is within half of the smallest double of its exact quotient,
++// which is not small beside 1e-10 of it, and without the charge rows out of ratio were
++// paired (`ratio(from:to:)` has the test, the proof's names and what the charge costs).
+ //
+ // Two things the tolerance brings with it, both stated where they bite:
+ //
+@@ -243,8 +248,12 @@
+     /// 2. `fl(b.divisor / a.divisor)` and `fl(a.divisor / b.divisor)` are both finite and
+     ///    not 0;
+     /// 3. every p_j and every q_j is finite and not 0;
+-    /// 4. for every entry j:   `|p_j − q_j| ≤ ε·min(|p_j|, |q_j|)`,   the difference and
+-    ///    the product each computed in doubles.
++    /// 4. for every entry j:   `|p_j − q_j| + lost ≤ fl(ε·min(|p_j|, |q_j|))`,   with
++    ///    `lost` = 0 where p_j and q_j are both normal doubles and 2·h otherwise
++    ///    (h = `Double.leastNonzeroMagnitude`, 2⁻¹⁰⁷⁴); the difference, the sum and the
++    ///    product each computed in doubles. Where both are normal nothing is added: the
++    ///    comparison is `|p_j − q_j| ≤ fl(ε·min(|p_j|, |q_j|))` as it was before the
++    ///    repair of 2026-12-13, bit for bit.
+     ///
+     /// Every condition reads the same whichever row is called a, so `(a, b)` answers
+     /// exactly when `(b, a)` does; the two answers are the two quotients of 2.
+@@ -265,9 +274,30 @@
+     /// not depend on the order of the rows where one of them is the smallest double. So a
+     /// row can fail to be a multiple of itself: (1e200, 1e-200) is not.
+     ///
+-    /// Where ε·min(|p_j|, |q_j|) underflows (values below 1e-298) the test becomes
+-    /// equality: stricter, never looser.
++    /// "Up to the rounding of the quotients" is a relative 2⁻⁵³ per quotient where the
++    /// values are normal doubles, nothing beside ε. Below the normal range it is not: a
++    /// value below 2⁻¹⁰²² is a whole number of h and lies within h/2 of the exact quotient
++    /// of its entries, whatever its size, so two quotients that are far out of ratio can
++    /// be the same double ((1e308, 1e-15) and (1e308, 1.2e-15) both have 2h as their
++    /// second value). That is why `lost` is there (the critical finding of the closing
++    /// review of group PRE-13, repaired on 2026-12-13): the h/2 of each value, doubled, is
++    /// charged to the difference before it is compared. What is proved
++    /// (`DuplicateRowsQuotientError.lean`, over the rationals): an entry that 4 accepts
++    /// has its exact quotients within ε of one another from either side
++    /// (`repaired_sound`), which gives the two inequalities above for the exact ratio
++    /// (`entries_of_q`, `entries_of_p`); the comparison without `lost` did not
++    /// (`as_built_not_sound`); and a value below the smallest normal double M beside one
++    /// of 2M or more is refused by its size (`mixed_refused`). The sum in 4 is exact
++    /// wherever it can decide: both values below 2M are whole numbers of h, and beside a
++    /// value of 2M or more the difference alone is above the right side.
+     ///
++    /// What it costs (`cost_refuses`, `cost_accepts`): an exact multiple whose normalized
++    /// value is below about 7.4e-314 (1.5·10¹⁰ h) is no longer paired, since the right side
++    /// is then below 2h; above about 1.24e-313 (2.5·10¹⁰ h) it is, the two values of an
++    /// exact multiple being at most h apart. Between the two it depends on whether they
++    /// are the same double. Such rows are missed, which is safe; reading the entries
++    /// themselves there is another rule, an open question of specification §13.17 (item 32).
++    ///
+     /// The relation is not an equivalence: it is reflexive where it answers, symmetric,
+     /// and not transitive (`tolProp_not_transitive`: (1, 1) with (1, 1 + 9e-11) and that
+     /// with (1, 1 + 1.8e-10) answer, the first with the third does not).
+@@ -282,7 +312,15 @@
+             let q = b.values[j]
+             guard p.isFinite, p != 0, q.isFinite, q != 0 else { return nil }
+             let allowed = duplicateRatioTolerance * Swift.min(Swift.abs(p), Swift.abs(q))
+-            guard Swift.abs(p - q) <= allowed else { return nil }
++            if p.isNormal && q.isNormal {
++                // Both quotients carry a relative rounding of 2⁻⁵³: nothing is charged.
++                guard Swift.abs(p - q) <= allowed else { return nil }
++            } else {
++                // A value below the normal range is within h/2 of its exact quotient, not
++                // within 2⁻⁵³ of itself: the two halves, doubled, are charged to the difference.
++                let lost = 2 * Double.leastNonzeroMagnitude
++                guard Swift.abs(p - q) + lost <= allowed else { return nil }
++            }
+         }
+         return ratio
+     }

@@ -1,0 +1,49 @@
+== 1. The reviewer's three examples
+   a = (1e+308, 1e-15), b = (1e+308, 1.2e-15): as built 1.0, repaired None; exact: in ratio False, |P-Q|/(eps*min) = 2e+09, R = 1.667e+09
+   a = (1e+290, 1e-30), b = (1e+290, 1.0000000002e-30): as built 1.0, repaired None; exact: in ratio False, |P-Q|/(eps*min) = 2, R = 2
+   a = (10000000000.0, 1e-310), b = (10000000000.0, 1.0002e-310): as built 1.0, repaired None; exact: in ratio False, |P-Q|/(eps*min) = 2e+06, R = 2e+06
+
+== 2. Rows whose second normalized value is subnormal (1e-323 .. 2e-308)
+subnormal quotients: 400000 pairs
+   as built: 220313 accepted, 70437 of them out of ratio by the exact test C1 (worst |P-Q| / (eps*min) = 1.283e+10); worst R = 1.28311807e+10
+   repaired: 52561 accepted, 0 of them out of ratio by C1 (worst 0); worst R = 0.99944451; accepted by the repaired test and not by the old one: 0
+   first wrong pair as built: a = (4.1166896107128833e+204, 2.42509921767607e-118), b = (2.0583448053564417e+204, 1.2125495794129669e-118), ratio 0.5, breach 242.7
+
+== 3. Around the smallest normal double (1e-309 .. 1e-306): one quotient subnormal, one normal
+around the boundary: 400000 pairs
+   as built: 150379 accepted, 0 of them out of ratio by the exact test C1 (worst |P-Q| / (eps*min) = 0); worst R = 0.999938264
+   repaired: 150379 accepted, 0 of them out of ratio by C1 (worst 0); worst R = 0.999938264; accepted by the repaired test and not by the old one: 0
+
+== 4. Normal quotients (1e-90 .. 1e90), second entries 0.5e-10 .. 1.5e-10 apart in ratio
+normal quotients at the edge of the tolerance: 400000 pairs
+   as built: 240179 accepted, 0 of them out of ratio by the exact test C1 (worst |P-Q| / (eps*min) = 0); worst R = 0.999992078
+   repaired: 240179 accepted, 0 of them out of ratio by C1 (worst 0); worst R = 0.999992078; accepted by the repaired test and not by the old one: 0
+
+== 5. The cost: exact multiples (factor 2, 0.5, 3, -7) by the size of the normalized value
+   decade of |p|        pairs   found as built   found repaired
+   1e-323 .. 1e-322     4000     4000                0
+   1e-322 .. 1e-321     4000     4000                0
+   1e-321 .. 1e-320     4000     4000                0
+   1e-320 .. 1e-319     4000     4000                0
+   1e-319 .. 1e-318     4000     4000                0
+   1e-318 .. 1e-317     4000     4000                0
+   1e-317 .. 1e-316     4000     4000                0
+   1e-316 .. 1e-315     4000     4000                0
+   1e-315 .. 1e-314     4000     4000                0
+   1e-314 .. 1e-313     4000     4000              577
+   1e-313 .. 1e-312     4000     4000             3960
+   1e-312 .. 1e-311     4000     4000             4000
+   1e-311 .. 1e-310     4000     4000             4000
+   1e-310 .. 1e-309     4000     4000             4000
+   1e-309 .. 1e-308     4000     4000             4000
+   1e-308 .. 1e-307     4000     4000             4000
+   1e-307 .. 1e-306     4000     4000             4000
+
+== 6. The bound of the cost: with p = q (an exact multiple whose quotients round alike)
+   smallest |p| the repaired test accepts with q = p: 7.4109846876e-314 = 15000000000 h
+   3h/(2 eps) = 7.4109846876e-314;   5h/(2 eps) = 1.2351641146e-313
+
+== Verdict
+   as built, wrong pairs accepted: 70437 (subnormal), 0 (boundary), 0 (normal, by C1 without the rounding)
+   repaired, wrong pairs accepted where a quotient is below the normal range: 0
+   repaired and as built agree on every normal pair: True

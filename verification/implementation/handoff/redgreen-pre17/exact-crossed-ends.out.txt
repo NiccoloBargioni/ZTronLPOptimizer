@@ -1,0 +1,40 @@
+Part 1. The 1,056 HiGHS models with the ends at 0 (family A of run-parallel-rows.py)
+   | 156 | equal scales | rule: infeasible | HiGHS presolve: infeasible | HiGHS without presolve: infeasible
+   | 28 | equal scales | rule: left | HiGHS presolve: no verdict | HiGHS without presolve: optimal
+   | 104 | equal scales | rule: moved | HiGHS presolve: no verdict | HiGHS without presolve: optimal
+   | 240 | unequal scales | rule: infeasible | HiGHS presolve: infeasible | HiGHS without presolve: infeasible
+   | 210 | unequal scales | rule: left | HiGHS presolve: infeasible | HiGHS without presolve: infeasible
+   | 18 | unequal scales | rule: left | HiGHS presolve: infeasible | HiGHS without presolve: optimal
+   | 18 | unequal scales | rule: left | HiGHS presolve: no verdict | HiGHS without presolve: infeasible
+   | 210 | unequal scales | rule: left | HiGHS presolve: no verdict | HiGHS without presolve: optimal
+   | 72 | unequal scales | rule: moved | HiGHS presolve: no verdict | HiGHS without presolve: optimal
+   equal scales: the rule says infeasible exactly where HiGHS's presolve does on 288 of 288
+   'infeasible' by the rule where HiGHS without its presolve answers optimal: as repaired 0 | as it was 114
+   the rule as it was:
+      | 156 | equal scales | as it was: infeasible | HiGHS without presolve: infeasible
+      | 132 | equal scales | as it was: moved | HiGHS without presolve: optimal
+      | 354 | unequal scales | as it was: infeasible | HiGHS without presolve: infeasible
+      | 114 | unequal scales | as it was: infeasible | HiGHS without presolve: optimal
+      | 114 | unequal scales | as it was: moved | HiGHS without presolve: infeasible
+      | 186 | unequal scales | as it was: moved | HiGHS without presolve: optimal
+Part 2. Random pairs against exact arithmetic
+   16893 infeasible
+   26761 left
+   69343 merged
+   13675 moved
+   73328 not a multiple
+   near multiples: the largest exact distance of a merged point from the removed row, in units of its removal tolerance: 1.001885985984791 | after a move: 0.9878268584126122
+    REFUSED a pair with a point: 0 of 200000
+    VERDICT without its exact claim: 0 of 200000
+    END not implied: 0 of 200000
+    POINT beyond the removed row's tolerance (near multiple): 0 of 200000
+    MOVE beyond the kept row's tolerance: 0 of 200000
+    MOVE beyond the removed row's tolerance (rounded multiple, without E): 0 of 200000
+Part 3. The models of the findings
+   gap 0.09 under a far end of -1e6 | as it was: moved | as repaired: ('left', -1000000.0, 0.0)
+   ratio 1000, gap 9e-8 in the kept row's units | as it was: moved | as repaired: ('left', -inf, 0.0)
+   the same two rows in the other order | as it was: infeasible | as repaired: ('left', 9e-05, inf)
+   equal scales, gap 2e-7 | as it was: infeasible | as repaired: ('infeasible', 2e-07, 0.0)
+   equal scales, gap 5e-8 | as it was: moved | as repaired: ('moved', 0.0, 0.0)
+   chain, first merge (the near multiple): ('merged', -1.0, 0.5000500000041838) E = 5.000000413701855e-11 | as it was: merged with the end 0.5
+   chain, second merge against the end as it was (0.5): infeasible | against the end as repaired: ('merged', 0.500001, 0.5000500000041838)

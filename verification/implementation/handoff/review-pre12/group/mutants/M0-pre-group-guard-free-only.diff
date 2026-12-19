@@ -1,0 +1,11 @@
+--- Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 01:51:10
++++ ../mutants/_work.swift	2026-12-13 02:04:29
+@@ -269,7 +269,7 @@
+         // An equation: equal bounds, and finite (the same infinity twice is no equation).
+         guard rl[row] == ru[row], rl[row].isFinite else { return nil }
+         // Free, or with bounds that this row implies (PRE-12.3).
+-        guard free || isImpliedFree(column: j, row: row, coefficient: coefficient) else { return nil }
++        guard free else { return nil }
+         return (row, coefficient)
+     }
+ 

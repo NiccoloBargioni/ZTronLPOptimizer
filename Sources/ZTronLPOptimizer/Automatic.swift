@@ -38,7 +38,13 @@ public struct Automatic: SolverStrategy {
     /// A column is dense when more than this fraction of the rows have an entry in it.
     public static let denseColumnFraction = OptimizerConstants.denseColumnFraction
 
-    public init() {}
+    /// The cutting planes of the branch and bound it runs for a model with integer columns
+    /// (`.none` by default); the LP engines it may choose take none.
+    public let cuts: Cuts
+
+    public init(cuts: Cuts = .none) {
+        self.cuts = cuts
+    }
 
     public var engineName: String { "Automatic" }
 
@@ -63,7 +69,7 @@ public struct Automatic: SolverStrategy {
         let context = context.attachingMetal()
         switch Self.choice(for: problem) {
         case .branchAndBound:
-            let strategy = BranchAndBound(engine: Simplex(.primal))
+            let strategy = BranchAndBound(engine: Simplex(.primal), cuts: cuts)
             return AnySolutionAnalysis(try await strategy.solve(problem, context: context), engine: strategy.engineName)
         case .dualSimplex:
             let strategy = Simplex(.dual)

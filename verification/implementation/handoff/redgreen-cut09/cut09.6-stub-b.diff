@@ -1,0 +1,13 @@
+--- /private/tmp/claude-501/s/759367450788/scratchpad/kits/CUT-09.6/Knapsack.orig.swift	2026-12-17 12:12:18
++++ Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-17 12:12:18
+@@ -740,8 +740,8 @@
+         for i in 0..<lp.m {
+             for upperSide in [true, false] {
+                 guard
+-                    let k = admittedKnapsackRow(
+-                        row: i, upperSide: upperSide, lp: lp, feasibility: feasibility, bounds: bounds, integer: flags),
++                    let k = knapsackRow(
++                        row: i, upperSide: upperSide, lp: lp, bounds: bounds, integer: flags),
+                     let grown = greedyCover(k, x: x),
+                     let cover = minimalCover(k, cover: grown, x: x)
+                 else { continue }

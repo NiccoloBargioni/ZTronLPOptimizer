@@ -1,0 +1,10 @@
+{
+ "step": "CUT-12.6",
+ "cells": [
+  {
+   "old": "the optimum by enumeration is feasible for the final LP to 1e-7. | Sonnet 5.5 · high",
+   "add": " Built 2026-12-17 by Sonnet 5.5 · high (93,606 tokens, 5.2 minutes), in the new file `CutTests+RoundsValidity.swift`. Five kinds of model: binaries, integers up to 3, mixed boxes in both senses with range rows, and equations with even coefficients and an odd right-hand side, which have no integer point. Measured on the 15 of a debug build: 14 with a round, 6 with at least 3, 14 with Gomory cuts, 3 with covers, 1 infeasible loop; 3,976 points and 24,259 cut-point pairs, the worst violation 0. Red against a cut's side moved by 0.5 (10,316 issues), the last bound in the place of the larger (4) and a propagated bound lowered by 1 (244). Filter `CutTests`: 370 of 370 at the apply (`handoff/redgreen-cut12/cut12.6-*`). On 157 problems of MIPLIB 3 and 2017 whose root was solved within 20 s no bound of the loop was above the known optimum (`handoff/redgreen-cut12/probe-results.txt`)."
+  }
+ ],
+ "note": "Built by Sonnet 5.5 high (93,606 tokens, 5.2 minutes): theLoopIsValidOnSmallModels, 15 models debug, 50 release. Red on three mutants (10,316, 4 and 244 issues)."
+}

@@ -1,0 +1,198 @@
+--- kits/PRE-16.5/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-14 08:00:20
++++ step6-unfinished/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-14 09:56:41
+@@ -53,10 +53,16 @@
+ //       end the merged row is nonbasic at is the nonbasic one and the other row's is
+ //       basic (PRE-14.4).
+ //
+-// Duplicate columns, bound
+-// tightening by activity, integer rows, coefficient tightening and doubleton equations have
+-// their members in `Options.Rules` and no rule behind them yet.
++//   P8. Duplicate columns (`PresolveRules+DuplicateColumns.swift`): of two continuous
++//       columns that are multiples of one another, with costs in the same ratio the
++//       multiple is merged into the earlier column, which becomes `z = x_j + λ·x_k` with the
++//       range of z (the value split again in postsolve, the statuses by the split; nothing
++//       for the duals); with other costs the one that is not the cheaper is fixed at a
++//       bound where the cheaper has no bound in its way (P4's step and postsolve).
+ //
++// Bound tightening by activity, integer rows, coefficient tightening and doubleton equations
++// have their members in `Options.Rules` and no rule behind them yet.
++//
+ // The rules, their pass loop and the assembly of the reduced problem are methods of
+ // `PresolveWorkspace`; `Presolve.run` drives them, and the postsolve is in this file.
+ 
+@@ -166,8 +172,7 @@
+             /// takes the range of `x_j + λ·x_k`, and is removed; with other costs the one
+             /// that is not the cheaper is fixed at a bound and removed where the cheaper
+             /// has no bound in its way. `nearDuplicateColumns` says which pairs are taken.
+-            /// Mode `.full` only. Not in `all`: it fires only where `rules` names it
+-            /// (group PRE-16, steps 1 to 5).
++            /// Mode `.full` only.
+             public static let duplicateColumns = Rules(rawValue: 1 << 11)
+             /// Bounds implied by row activities (reserved).
+             public static let boundTightening = Rules(rawValue: 1 << 12)
+@@ -181,12 +186,14 @@
+             /// The five rules of v0.1.
+             public static let v01: Rules = [.fixedColumns, .singletonRows, .emptyRows, .emptyColumns, .integerRounding]
+             /// The rules of the default presolve: those of v0.1, redundant rows (P2),
+-            /// forcing rows (P3), dominated columns (P4), slack columns (P5) and free
+-            /// column singletons (P6). A rule joins this set in the last step of its
+-            /// group, once its postsolve is complete. Since the set holds a member outside
+-            /// `v01`, the activity test of P1 runs by default.
++            /// forcing rows (P3), dominated columns (P4), slack columns (P5), free
++            /// column singletons (P6) and duplicate columns (P8, since PRE-16.6). A rule
++            /// joins this set in the last step of its group, once its postsolve is
++            /// complete. Since the set holds a member outside `v01`, the activity test of
++            /// P1 runs by default.
+             public static let all: Rules = v01.union([
+                 .redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons,
++                .duplicateColumns,
+             ])
+         }
+ 
+--- kits/PRE-16.5/Sources/ZTronLPCore/Model/PresolveRules+DuplicateColumns.swift	2026-12-14 08:00:20
++++ step6-unfinished/Sources/ZTronLPCore/Model/PresolveRules+DuplicateColumns.swift	2026-12-14 09:56:41
+@@ -78,7 +78,8 @@
+ // What the rule reads: the working costs `c`, the working column bounds `xl`, `xu` (judged
+ // by `normalizeBounds` first, as P4 does and for P4's reason), the matrix over the active
+ // rows, and `removalTolerance(row:)`. Mode `.full` only, and only where `rules` names
+-// `.duplicateColumns`, which is not among the default rules.
++// `.duplicateColumns`, which is among the default rules (`Options.Rules.all`) since
++// PRE-16.6.
+ 
+ extension PresolveWorkspace {
+     // MARK: - A column as the detection reads it (PRE-15.1)
+--- kits/PRE-16.5/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-14 08:00:20
++++ step6-unfinished/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-14 09:56:41
+@@ -288,9 +288,23 @@
+     /// comparison and τ (`impliedFreeTolerance(coefficient:)`) are those of `isImpliedFree`.
+     /// A side that is infinite or a NaN where the column has a finite bound: not held.
+     ///
+-    /// O(steps + stored entries of the rows P6 removed). Reads, changes nothing.
++    /// A column that rule P8 merged (PRE-16). When the merge step is undone in the walk,
++    /// the removed column is in the problem again, with the bounds it left with, and the
++    /// kept column is read with the bounds the step carries, those it had before the
++    /// merge: a row that P6 removed before the merge was not among the rows the two
++    /// columns were compared over, so they need not be multiples of one another there,
++    /// and the postsolve gives each of them a value inside those bounds
++    /// (`Presolve.splitMergedColumn`). A row that P6 removed after the merge is undone
++    /// before it: it holds the merged column alone, with its final working bounds.
++    ///
++    /// O(steps + stored entries of the rows P6 removed). Reads, changes nothing; where a
++    /// merge step is met, the two arrays of bounds are copied once.
+     func impliedFreePromisesHold() -> Bool {
+         var present = columnActive
++        // The bounds the sums read: the working ones, and for the kept column of a merge
++        // that has been undone, its own. Copied only when one is written.
++        var boxLower = xl
++        var boxUpper = xu
+         let aT = lp.aT
+         for step in steps.reversed() {
+             switch step {
+@@ -300,19 +314,18 @@
+                 for forced in columns { present[forced.column] = true }
+             case .emptyRow, .singletonRow, .redundantRow, .relaxedRowSide, .duplicateRow:
+                 continue
+-            case .mergedColumn:
+-                // Rule P8, the merge: the removed column stays out of the sums. The kept
+-                // column's working bounds are the merged range, and its entry times that
+-                // range is the whole share of the pair in a row (`row_through_z` in
+-                // `DuplicateColumnsMerge.lean`); with both columns in the sum the pair
+-                // would be counted twice.
+-                continue
++            case .mergedColumn(let kept, let removed, _, let keptLower, let keptUpper, _, _):
++                // Rule P8, the merge: for the steps recorded before it the two columns
++                // are two again, each with its own bounds.
++                present[removed] = true
++                boxLower[kept] = keptLower
++                boxUpper[kept] = keptUpper
+             case .slackColumn(let column, _, _, _, _, _, _):
+                 present[column] = true
+             case .freeColumnSingleton(let column, let row, let a, _, let rhs):
+                 defer { present[column] = true }
+-                let lower = xl[column]
+-                let upper = xu[column]
++                let lower = boxLower[column]
++                let upper = boxUpper[column]
+                 if lower == -.infinity && upper == .infinity { continue }
+                 var least = 0.0
+                 var most = 0.0
+@@ -320,8 +333,8 @@
+                     let k = Int(aT.rowIndex[p])
+                     let w = aT.values[p]
+                     guard present[k], k != column, !(w == 0) else { continue }
+-                    least = Self.addingOutward(least, w, w > 0 ? xl[k] : xu[k], down: true)
+-                    most = Self.addingOutward(most, w, w > 0 ? xu[k] : xl[k], down: false)
++                    least = Self.addingOutward(least, w, w > 0 ? boxLower[k] : boxUpper[k], down: true)
++                    most = Self.addingOutward(most, w, w > 0 ? boxUpper[k] : boxLower[k], down: false)
+                 }
+                 let fromLeast = (rhs - least) / a
+                 let fromMost = (rhs - most) / a
+--- kits/PRE-16.5/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-14 08:00:20
++++ step6-unfinished/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-14 09:56:41
+@@ -884,7 +884,7 @@
+     /// when `rules` holds a member outside `.v01`), duplicate rows (P7, only when `rules`
+     /// names it), redundant rows (P2), forcing rows (P3), singleton rows,
+     /// dominated columns (P4), slack columns (P5), free column singletons (P6), empty rows,
+-    /// empty columns, duplicate columns (P8, only when `rules` names it).
++    /// empty columns, duplicate columns (P8: the domination and the merge).
+     /// `nil` when the workspace is ready for `assemble()`.
+     mutating func runPasses(stop: () -> Bool) -> Halt? {
+         let n = lp.n
+@@ -927,7 +927,8 @@
+             // Rule 4: empty columns.
+             if let reason = emptyColumns() { return .infeasible(reason) }
+ 
+-            // P8: duplicate columns, the domination (PRE-15). §7.4 puts P8 last in a pass;
++            // P8: duplicate columns, the domination (PRE-15) and the merge (PRE-16), among the
++            // default rules since PRE-16.6. §7.4 puts P8 last in a pass;
+             // PRE-17.1 sets the final order.
+             if rules.contains(.duplicateColumns), let reason = duplicateColumns() { return .infeasible(reason) }
+         }
+--- kits/PRE-16.5/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-14 08:00:20
++++ step6-unfinished/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-14 09:56:41
+@@ -10094,4 +10094,45 @@
+                 + "dual infeasibility \(worstDualInfeasibility), worst complementarity \(worstComplementarity)")
+         #expect(mergesSeen > 0 && bases == 1600, "\(mergesSeen) merges, \(bases) bases")
+     }
++
++    // MARK: - PRE-16.6: duplicate columns among the default rules
++
++    /// PRE-16 and rule P6's promise (`impliedFreePromisesHold()`), where an implied free
++    /// column was taken before a merge and its row holds a column of the pair. Columns
++    /// f, A, B; `f + A = 10` with f in [9, 10] (the range the row leaves it over A in
++    /// [0, 1]: an implied free singleton), `A + 2B ≥ −50`, `3A + 6B ≤ 200`, B in [0, 1],
++    /// costs (1, 3, 4). Rule P6 takes f with its row and moves its cost onto A (3 − 1 = 2);
++    /// only then are A and B multiples of one another (the row of f held A alone), with
++    /// costs in the ratio (2, 4), and P8 merges them into z in [0, 3].
++    ///
++    /// The promise is asked over the columns the row had when P6 fired: A with the bounds
++    /// it had then, [0, 1], which the merge step carries, and not with the merged range
++    /// [0, 3], over which the row would leave f the range [7, 10] and the promise would
++    /// be called broken. So: the promise holds, the run is not made again without
++    /// implied free columns (f and B are removed, A stays), and every reduced point comes
++    /// back inside all bounds and rows of the problem as given.
++    @Test func anImpliedFreeColumnTakenBeforeAMergeKeepsItsPromise() {
++        let lp = denseLP(
++            rows: [[1, 1, 0], [0, 1, 2], [0, 3, 6]], rl: [10, -50, -inf], ru: [10, inf, 200], c: [1, 3, 4],
++            xl: [9, 0, 0], xu: [10, 1, 1])
++        let options = Presolve.Options(rules: [.freeColumnSingletons, .duplicateColumns])
++        var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: options)
++        #expect(workspace.runPasses(stop: { false }) == nil, "declared infeasible or stopped")
++        let kinds = workspace.steps.map { step -> String in
++            if case .freeColumnSingleton = step { return "free singleton" }
++            if case .mergedColumn = step { return "merge" }
++            return "other"
++        }
++        #expect(kinds == ["free singleton", "merge"], "\(kinds)")
++        #expect(workspace.xl[1] == 0 && workspace.xu[1] == 3, "the merged range: [\(workspace.xl[1]), \(workspace.xu[1])]")
++        #expect(workspace.impliedFreePromisesHold(), "the promise of f over A in [0, 1]")
++        let pre = Presolve.run(lp, options: options)
++        #expect(pre.columnOrigin == [1] && pre.rowOrigin == [1, 2], "columns \(pre.columnOrigin), rows \(pre.rowOrigin)")
++        guard pre.columnOrigin == [1] else { return }
++        for (z, expected) in [(0, [10, 0, 0]), (1.5, [9, 1, 0.25]), (3, [9, 1, 1])] as [(Double, [Double])] {
++            let x = pre.expandPrimal([z])
++            let violation = lp.maxViolation(at: x)
++            #expect(x == expected && violation.bounds == 0 && violation.rows == 0, "z = \(z): \(x), violation \(violation)")
++        }
++    }
+ }

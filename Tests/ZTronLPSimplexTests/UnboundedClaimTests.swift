@@ -1173,7 +1173,9 @@ import ZTronLPTestSupport
         let lp = Self.twoRowsAndAnEmptyImprovingColumn()
         let pre = Presolve.run(lp, mode: .full)
         #expect(pre.unboundedColumn == 2)
-        #expect(pre.reduced.n == 2 && pre.reduced.m == 2)
+        // (Since PRE-14.6 the two rows, x − y ≤ 1 and −x + y ≤ 2, are one range row: rule P7.
+        // Before it the reduced problem had both.)
+        #expect(pre.reduced.n == 2 && pre.reduced.m == 1)
         #expect(lp.rayCheck([0, 0, 1]) == nil)
         var engine = Simplex(method).makeEngine(for: pre.reduced, context: SolveContext())
         engine.faults.rejectedRays = 2

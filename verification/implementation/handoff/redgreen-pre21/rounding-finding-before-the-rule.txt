@@ -1,0 +1,12 @@
+2026-12-14 23:35, on the checkout before any step of PRE-21 (the two test files put in,
+run with their filter, and taken out again):
+
+PRE-21 rounding finding: x's upper bound after the presolve 1000000000.0, K 60242702.0, row violation at (K, yl) 0.0
+  Test run with 1 test in 1 suite passed (ZTronLPCoreTests/BoundTighteningRoundingFindingTests)
+PRE-21 rounding finding, branch and bound (primal): status optimal, objective Optional(60242702.0)
+PRE-21 rounding finding, branch and bound (dual): status optimal, objective Optional(60242702.0)
+  Test run with 1 test in 1 suite passed (ZTronLPBranchAndBoundTests/BoundTighteningRoundingAnswerFindingTests)
+
+HiGHS 1.16.1 on the same model (cutoff.lp), 23:34:
+  --presolve on : "Presolve: Optimal", Status Optimal, Primal bound 60242702
+  --presolve off: Status Optimal, Primal bound 60242702

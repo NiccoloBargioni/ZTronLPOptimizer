@@ -36,36 +36,8 @@ import ZTronLPSimplex
 /// factors of `B_s` (m² doubles with the dense LU: 18 MB at m = 1,500; the sparse QR's fill
 /// above that) and three vectors of m doubles: the two scale vectors and the values of the
 /// basic columns at the point. The scaled copy of the problem is gone when `init` returns:
-/// the error check of `row(ofBasicColumn:)` reads the unscaled matrix.
+/// the entries of `row(ofBasicColumn:)` are computed from the unscaled matrix.
 struct Tableau: Sendable {
-    /// §6.5 step 1: a tableau row is not handed out when `rowError(ofBasicColumn:)` reaches
-    /// this, or is not finite. **A short-cut, not a judgment of the row.**
-    ///
-    /// For any ρ the identity `ρᵀ·[A −I]·(x, s) = 0` holds exactly, so the one error a Gomory
-    /// derivation takes over from a row is the term it drops on the basic columns,
-    /// `Σ_k d_k·x_k` with `d = ρᵀ·B − e_r`: a true tableau row has 1 at its own column and 0 at
-    /// the other basic ones, a computed one only nearly. The derivation drops that term at
-    /// every feasible point, not only at the point of the basis, and `rowError` bounds it
-    /// wherever the basic columns are within finite bounds, in the units of the basic column
-    /// the row belongs to (an integer column, for a cut). It is measured unscaled on purpose:
-    /// in the scaled system a miss of 9e-10 on one basic column can be 4096 times that in
-    /// the row.
-    ///
-    /// **The error relaxes the cut; it does not cost the row.** A cut derived from a row with
-    /// the error δ is valid once its right-hand side is taken back by `δ / min(f₀, 1 − f₀)`
-    /// (§6.5 step 2; CUT-06.4 does that, with the other parts of the value's error), for
-    /// any size of δ, and whether what is left is worth a row of the LP is for the efficacy
-    /// test to say. So a row is handed out with its error, and nothing here judges it.
-    /// (Refused above 1e-9, a correctly factored basis lost its rows as soon as a basic
-    /// column had a large bound: a miss of 2⁻⁴⁰ times a bound of 1e4 is 9e-9.)
-    ///
-    /// **Why 0.5.** `min(f₀, 1 − f₀)` is at most 0.5 whatever f₀ is, so from an error of 0.5
-    /// on the relaxed cut has a right-hand side of 0 or less: it says nothing, and the
-    /// derivation gives none (CUT-05.6, for a `valueError`, of which this error is a part,
-    /// that reaches `min(f₀, 1 − f₀)`). Stopping here changes no outcome. It saves the
-    /// entries of a row that cannot give a cut, and it keeps what is not a number out.
-    static let hopelessRowError = BranchAndBoundConstants.hopelessRowError
-
     /// The magnitude below which a product is not taken for exact on the word of its
     /// remainder: 2⁻⁹⁶⁸. The remainder `x·y − fl(x·y)` is a multiple of `ulp(x)·ulp(y)`, which
     /// is at least 2⁻¹⁰⁷⁴, the smallest double, whenever the product is at least 2⁻⁹⁶⁸ in
@@ -134,7 +106,7 @@ struct Tableau: Sendable {
 
     /// The tableau around a factorization made elsewhere. **A seam for tests**: the other
     /// initializer ends here, and a test hands in the factorization of another matrix to see
-    /// the error check of `row(ofBasicColumn:)` fire. Only the `Scaling` of `scaled` is read.
+    /// what a solve that is off does to a row. Only the `Scaling` of `scaled` is read.
     ///
     /// - Throws: `NumericalError.factorizationFailed` for a malformed `basis.status`, as above.
     /// - Precondition, checked: `lp.scaling == nil`; `x.count == lp.n`; `scaled` carries its
@@ -142,10 +114,9 @@ struct Tableau: Sendable {
     /// - Precondition, **not checked** (the protocol offers no way to):
     ///   - `scaled` is a scaled copy of `lp` itself and not of another problem of that shape;
     ///   - `factorization` has been `refactor`ed, with the columns `basic` of `scaled` in
-    ///     ascending order. One that never was makes `btran` and `ftran` do nothing: a row of
-    ///     `row(ofBasicColumn:)` then carries the error of a system that was not solved (and
-    ///     is not handed out where that reaches `hopelessRowError`), but `ftran(_:)` and
-    ///     `rho(position:)` return their input scaled, unsolved;
+    ///     ascending order. One that never was makes `btran` and `ftran` do nothing:
+    ///     `ftran(_:)` and `rho(position:)` return their input scaled, unsolved, and a row of
+    ///     `row(ofBasicColumn:)` is the identity of that multiplier, which is no row of B⁻¹;
     ///   - `factorization` is of `lp.m` rows. Another size traps inside the dense LU's solve
     ///     and goes unnoticed in the sparse QR.
     init(
@@ -217,9 +188,10 @@ struct Tableau: Sendable {
         return (x - xPart) + (y - yPart)
     }
 
-    /// `x + y` rounded upward, for `x, y ≥ 0`: the computed sum where the addition was exact
-    /// or rounded up, the next double above it where it rounded down. Never below the exact
-    /// sum; infinite or not a number where the computed sum is.
+    /// `x + y` rounded upward: the computed sum where the addition was exact or rounded up,
+    /// the next double above it where it rounded down. Never below the exact sum, for
+    /// operands of either sign (`sumUpward(u, -l)` is a difference rounded upward); infinite
+    /// or not a number where the computed sum is.
     static func sumUpward(_ x: Double, _ y: Double) -> Double {
         let s = x + y
         return sumRemainder(x, y, sum: s) > 0 ? s.nextUp : s
@@ -235,143 +207,139 @@ struct Tableau: Sendable {
         return ((-p).addingProduct(x, y) > 0 || p < smallestCertifiedProduct) ? p.nextUp : p
     }
 
-    /// The dot product `ρ·a_k` of ρ with column k of `a`, as it is computed, with what is
-    /// known of its rounding: `value` is the terms added one after the other in the order of
-    /// the column, a term being a product whose two factors are not zero; `error` bounds its
-    /// distance from the exact `Σ ρ_i·a_ik`; `exact` says that the distance is shown to be 0.
+    /// `x / y` rounded upward, for `x ≥ 0` and `y > 0`: never below the exact quotient. The
+    /// computed quotient where the division was exact or rounded up, the next double above it
+    /// where it rounded down, which the remainder `x − q·y` says (one fused multiply-add). A
+    /// quotient whose product with `y` is below `smallestCertifiedProduct`, or that is
+    /// subnormal or underflowed to 0, is stepped up without asking: that remainder is not to
+    /// be trusted. Infinite or not a number where the computed quotient is.
+    static func quotientUpward(_ x: Double, _ y: Double) -> Double {
+        let q = x / y
+        if x == 0 { return q }
+        let uncertain = q * y < smallestCertifiedProduct || q.isSubnormal
+        return (x.addingProduct(-q, y) > 0 || uncertain) ? q.nextUp : q
+    }
+
+    // MARK: Sums to second order
+
+    /// Adds the exact product `x·y` to a sum held as `(high, low, error)`: a sum S that is
+    /// `high + low + θ` with `|θ| ≤ error` going in is `S + x·y` in the same sense coming out.
+    /// One step of the accounting of §6.5 steps 1 and 2 (the entries of a row; from CUT-05.10
+    /// on, the elimination of a column and the right-hand side of the shifted row).
     ///
-    /// **`exact`** is a proof and not a threshold. Each product is checked by its remainder,
-    /// one fused multiply-add (`fl(ρ_i·a_ik − p)`, which is the remainder itself for a product
-    /// of at least `smallestCertifiedProduct` in magnitude; a smaller one counts as rounded,
-    /// and one that underflowed to 0 is such a one), and each addition by `sumRemainder`. All
-    /// of them 0: `value` is the exact sum. Anything that is not finite fails one of the
-    /// checks. In a 0/±1 problem nearly every sum is exact.
+    /// The step, with the names of `Step` in `verification/lean/CutAccounting.lean`:
     ///
-    /// **`error`** is 0 when `exact`, and otherwise `T·ulpOfOne·M + T·2⁻¹⁰⁷⁴`, with T the
-    /// number of terms and M the sum of their magnitudes as computed: never 0 for a sum that
-    /// is not shown exact. The argument for the first part: T rounded products added one
-    /// after the other are off by at most `γ·Σ |ρ_i·a_ik|` with `γ = T·u / (1 − T·u)` and
-    /// `u = ulpOfOne / 2`; M, summed the same way, is at least `(1 − γ)` times that sum; so
-    /// `2·T·u·M` is at least `2·(1 − γ)·(1 − T·u)` times the true bound, and that factor is
-    /// above 1 (and covers the rounding of `error` itself) for every T below 2⁵⁰. That
-    /// holds for products in the normal range. The second part is for those below it: a
-    /// product that comes out subnormal, or as 0, is off by up to half a step of that
-    /// range, 2⁻¹⁰⁷⁵, whatever its size, and T·2⁻¹⁰⁷⁴ is twice the most that T of them lose
-    /// (an addition loses nothing there, and the other half covers the first part's own
-    /// rounding to that grid). A product with a zero factor is exactly zero, adding it is
-    /// exact, and it is no term; a zero times what is not finite is not a number, and is
-    /// one. Not finite where a product or a sum of magnitudes overflowed.
+    /// - `p = fl(x·y)` and `r = fl(x·y − p)`, one fused multiply-add. For a product of at
+    ///   least `smallestCertifiedProduct` in magnitude `r` is the exact remainder. Below that
+    ///   it is not to be trusted (it can have rounded, and the product can have underflowed
+    ///   to 0 itself): `p + r` is within half a step of the subnormal range of `x·y`, and a
+    ///   whole step, 2⁻¹⁰⁷⁴, is added to `error`, whether anything rounded or not (`u`);
+    /// - `s = fl(high + p)`, with `e`, what that addition rounds away, exactly
+    ///   (`sumRemainder`): the high parts are summed without loss;
+    /// - `g = fl(e + r)` and `t = fl(low + g)`, the two additions into the low part. Each can
+    ///   round. What each loses is measured exactly, by `sumRemainder` again, and added in
+    ///   magnitude to `error`;
+    /// - each addition into `error` is rounded upward (`sumUpward`): the new `error` is not
+    ///   below `error + |lost₁| + |lost₂| + u` in exact numbers;
+    /// - `high` becomes `s` and `low` becomes `t`. The pair is not put in order here (where
+    ///   the high parts cancel, `low` is the larger): `renormalized` does that, once, at
+    ///   the end.
     ///
-    /// Cost: one pass over the column; until a check fails, a fused multiply-add and five
-    /// additions more per entry.
-    static func dot(_ rho: [Double], column k: Int, of a: SparseCSC) -> (value: Double, error: Double, exact: Bool) {
-        var value = 0.0
-        var magnitude = 0.0     // Σ |ρ_i·a_ik|
-        var terms = 0           // the products of two factors that are not zero
-        var exact = true
+    /// This is `stepOf` of the Lean file. `stepOf_ok` and `step_invariant` there show that the
+    /// step keeps `|S − (high + low)| ≤ error`, from any state in which it holds and whatever
+    /// the roundings were; what they take from doubles is that a two-sum is exact, that `r`
+    /// is within `u` of the true remainder, and that the additions into `error` round
+    /// upward (`upward_chain`).
+    ///
+    /// **A zero factor.** A product that is 0 because a factor is 0 is exactly 0 and is no
+    /// term: nothing moves and nothing is charged. A ρ_i of 0, or a bound of 0, does not cost
+    /// a sum its exactness. A zero times what is not finite is not a number, and is a term.
+    ///
+    /// **Not finite.** A product, a sum or a remainder that is not finite makes `error`
+    /// `+∞`, never a NaN, and it stays `+∞` through every later step: nothing is known of
+    /// the sum, and `high` and `low` are not to be read. The code asks one question for all
+    /// of them, whether `error` is finite: a product that is not finite makes the sum so, a
+    /// sum that is not finite has a remainder that is not a number (`sumRemainder`), and
+    /// `sumUpward` hands that on.
+    ///
+    /// The accounting is that of `RowActivity.add` (`ZTronLPCore`, `Model/RowActivity.swift`),
+    /// which is private to its file and is written again here. Two things differ. That one
+    /// puts the pair in order after every product, this one once at the end, as the Lean
+    /// model does. And that one rounds its allowance upward by a step of `nextUp` on every
+    /// loss, where `sumUpward` steps only when the addition rounded down: a sum that lost
+    /// 2⁻¹²⁰ once has the error 2⁻¹²⁰.
+    ///
+    /// Cost: one multiplication, one fused multiply-add and about thirty additions.
+    static func addProduct(_ x: Double, _ y: Double, high: inout Double, low: inout Double, error: inout Double) {
+        let product = x * y
+        // Zero by a zero factor: exactly zero, and no term. Zero with neither factor zero:
+        // the product underflowed, and is a term whose remainder proves nothing.
+        if product == 0 && (x == 0 || y == 0) { return }
+        let remainder = (-product).addingProduct(x, y)      // r: x·y − p, exact from 2⁻⁹⁶⁸ on
+        let sum = high + product
+        let rest = sumRemainder(high, product, sum: sum)    // e: high + p − sum, exactly
+        let gathered = rest + remainder                     // g
+        let tail = low + gathered                           // t
+        // What the two additions into the low part rounded away, each exactly, into the
+        // error; then the charge of a product whose remainder is not to be trusted.
+        error = sumUpward(error, abs(sumRemainder(rest, remainder, sum: gathered)))
+        error = sumUpward(error, abs(sumRemainder(low, gathered, sum: tail)))
+        if abs(product) < smallestCertifiedProduct { error = sumUpward(error, Double.leastNonzeroMagnitude) }
+        // Anything above that was not finite has reached `error` as an infinity or a NaN.
+        if !error.isFinite { error = .infinity }
+        (high, low) = (sum, tail)
+    }
+
+    /// A sum held as `(high, low, error)` (`addProduct`) with its pair in order:
+    /// `value = fl(high + low)`, the double nearest to the pair's exact sum, and `low` what
+    /// that addition rounds away, exactly (`sumRemainder`), so that `|low| ≤ ulp(value) / 2`
+    /// and `value + low` is `high + low` to the last digit. The sum S that the pair stood
+    /// for is `value + low + θ` with `|θ| ≤ error`: `A1_entry` of
+    /// `verification/lean/CutAccounting.lean`. `error` is handed on as it is; it is `+∞`
+    /// where the addition overflowed, where a part is not finite, and where `error` came in
+    /// as a NaN, and `value` and `low` are then not to be read.
+    static func renormalized(high: Double, low: Double, error: Double) -> (value: Double, low: Double, error: Double) {
+        let value = high + low
+        let rest = sumRemainder(high, low, sum: value)
+        // `rest` is not a number where `value` or a part is not finite.
+        return (value, rest, rest.isFinite && error.isFinite ? error : .infinity)
+    }
+
+    /// The dot product `ρ·a_k` of ρ with column k of `a` to second order (§6.5 step 1): the
+    /// exact `Σ ρ_i·a_ik` is `value + low + θ` with `|θ| ≤ error`. `value` is the double
+    /// nearest to `value + low`, so `|low| ≤ ulp(value) / 2`; `error ≥ 0`.
+    ///
+    /// The sum is `addProduct` over the entries of the column, in their order, from
+    /// (0, 0, 0), and `renormalized` at the end. In words: each product of two factors that
+    /// are not zero is taken with its remainder, one fused multiply-add; the high parts are
+    /// summed with the remainders of their additions, so that nothing of them is lost; the
+    /// remainders of the products and of those additions are summed into the low part; and
+    /// what each addition into the low part loses is measured and added in magnitude to
+    /// `error`, upward. A product below `smallestCertifiedProduct` in magnitude, one that
+    /// underflowed to 0 included, adds 2⁻¹⁰⁷⁴ to `error`. Nothing here is a tolerance or an
+    /// a-priori bound: `error` is what the low part was seen to lose, and 0 when it lost
+    /// nothing. (ρ = (1, −fl(1/3)) on the column (1, 3): the doubles add up to 0, and the
+    /// result is (2⁻⁵⁴, 0, 0), the exact sum; summed to nearest it is 0, of which no more is
+    /// known than a bound of 8.9e-16.) In a 0/±1 problem nearly every sum has `low` and
+    /// `error` 0: a sum whose products and additions are all exact always has.
+    ///
+    /// That the result bounds the exact sum is `A1_entry` of
+    /// `verification/lean/CutAccounting.lean`, proved over the rationals for any rounding of
+    /// each operation; `A1b_every_prefix` is the same after every product.
+    ///
+    /// **Not finite.** Where a product, a sum or a remainder is not finite, ρ and the column
+    /// included, `error` is `+∞` (never a NaN), and `value` and `low` say nothing.
+    ///
+    /// Cost: one pass over the column; per entry that is not skipped, one multiplication,
+    /// one fused multiply-add and about thirty additions.
+    static func measuredDot(
+        _ rho: [Double], column k: Int, of a: SparseCSC
+    ) -> (value: Double, low: Double, error: Double) {
+        var (high, low, error) = (0.0, 0.0, 0.0)
         for p in a.range(ofColumn: k) {
-            let (x, y) = (rho[Int(a.rowIndex[p])], a.values[p])
-            let product = x * y
-            // Zero by a zero factor: exactly zero, and no term. Zero with neither factor
-            // zero: the product underflowed, and is a term that rounded.
-            if product == 0 && (x == 0 || y == 0) { continue }
-            let sum = value + product
-            if exact {
-                // A NaN fails the first comparison, as a product that underflowed to 0 does;
-                // an infinite product has a remainder that is infinite or not a number, and
-                // an infinite sum one that is not a number.
-                exact =
-                    abs(product) >= smallestCertifiedProduct && (-product).addingProduct(x, y) == 0
-                    && sumRemainder(value, product, sum: sum) == 0
-            }
-            value = sum
-            magnitude += abs(product)
-            terms += 1
+            addProduct(rho[Int(a.rowIndex[p])], a.values[p], high: &high, low: &low, error: &error)
         }
-        if exact { return (value, 0, true) }
-        let count = Double(terms)
-        return (value, count * Double.ulpOfOne * magnitude + count * Double.leastNonzeroMagnitude, false)
-    }
-
-    /// w_k of §6.5 step 1: how large basic column k can be, as far as that is known. The
-    /// largest of 1, `|value|` (its value at the point) and those of its two bounds that are
-    /// finite, in magnitude. Not a number when the value or a bound is not: nothing is known
-    /// of such a column. Infinite when the value is.
-    static func weight(value: Double, lower: Double, upper: Double) -> Double {
-        if value.isNaN || lower.isNaN || upper.isNaN { return .nan }
-        var weight = max(1, abs(value))
-        if lower.isFinite { weight = max(weight, abs(lower)) }
-        if upper.isFinite { weight = max(weight, abs(upper)) }
-        return weight
-    }
-
-    /// The error of a computed row r of B⁻¹ as the multiplier of a tableau row:
-    /// `Σ_k (|d_k| + e_k)·w_k` over all basic columns k (`rowError(ofBasicColumn:)` says what
-    /// each part is), with the unscaled ρ and the unscaled B read from `lp.a`. Every
-    /// operation of the sum is rounded upward, so the result is not below the sum of the
-    /// numbers it is made of. NaN when ρ, a basic value or a bound of a basic column is NaN.
-    private func rowError(ofRho rho: [Double], position r: Int) -> Double {
-        let (n, a) = (lp.n, lp.a)
-        var total = 0.0
-        for (k, column) in basic.enumerated() {
-            let j = Int(column)
-            // (ρᵀ·B)_k, its rounding bound, and the bounds of the column.
-            let hit: Double, bound: Double, lower: Double, upper: Double
-            if j < n {
-                (hit, bound, _) = Tableau.dot(rho, column: j, of: a)
-                (lower, upper) = (lp.xl[j], lp.xu[j])
-            } else {
-                (hit, bound) = (-rho[j - n], 0)
-                (lower, upper) = (lp.rl[j - n], lp.ru[j - n])
-            }
-            // d_k = hit − 1 on the row's own column: exact for a hit in [0.5, 2], and stepped
-            // up where the subtraction rounded.
-            let target: Double = k == r ? -1 : 0
-            let difference = hit + target
-            let miss = Tableau.sumRemainder(hit, target, sum: difference) == 0 ? abs(difference) : abs(difference).nextUp
-            let weight = Tableau.weight(value: basicValue[k], lower: lower, upper: upper)
-            if miss.isNaN || bound.isNaN || weight.isNaN { return .nan }
-            total = Tableau.sumUpward(total, Tableau.productUpward(Tableau.sumUpward(miss, bound), weight))
-        }
-        return total
-    }
-
-    /// The error of the tableau row of the basic column `j`, which `row(ofBasicColumn: j)`
-    /// hands out with the row: `Σ_k (|d_k| + e_k)·w_k` over all basic columns k, in the
-    /// space of `lp`, rounded upward. With ρ the computed row `r = position[j]` of B⁻¹:
-    ///
-    /// - `d_k = (ρᵀ·B − e_r)_k` as computed: `ρ·a_k` for a basic structural column, `−ρ_i` for
-    ///   the basic logical of row i, less 1 on the row's own column;
-    /// - `e_k` is the rounding bound of that dot product (`dot`: 0 where it is shown exact,
-    ///   and 0 for a logical, which is one number). Without it a miss can show as 0: with
-    ///   ρ = (1, −0.7 / 3) on the column (0.7, 3) the second product rounds to −0.7 and the
-    ///   computed miss is 0, the exact one 2.8e-17; where the products are large and cancel,
-    ///   as on an ill-conditioned basis, what hides is larger by as much;
-    /// - `w_k` is `weight`: the largest of 1, the value of basic column k at the point
-    ///   (`x[k]`, or a row's activity for a logical) and its finite bounds in magnitude
-    ///   (`xl`, `xu`; for the logical of row i, `rl_i`, `ru_i`).
-    ///
-    /// **What it bounds.** A derivation that takes the row for `x_j + Σ ᾱ·(nonbasic) = 0`
-    /// drops `Σ_k d*_k·x_k`, with d* the exact miss for this ρ, and drops it at every point
-    /// the cut must hold at. `|d*_k| ≤ |d_k| + e_k`, and `|x_k| ≤ w_k` at every point within
-    /// the bounds when both bounds of column k are finite: then the sum bounds the term
-    /// over the whole feasible region and not only at the point of the basis. (A basic
-    /// column at 0 with the bounds [0, 1e6] and `d_k = 1e-12` moves the row by 1e-6 at its
-    /// upper bound: weighed by its value alone it would add 1e-12.)
-    ///
-    /// **The gap that is left.** A basic column with an infinite bound is weighed by what is
-    /// finite, its value and its other bound: beyond those the term is not bounded, and no
-    /// finite number would do. CUT-18 counts the rows this concerns.
-    ///
-    /// Not a number when ρ, the point on a basic column, or a bound of one, is not.
-    ///
-    /// Cost: one `btran` and one pass over the basic columns of A.
-    ///
-    /// - Precondition: `j` is a basic column, as for `row(ofBasicColumn:)`.
-    func rowError(ofBasicColumn j: Int) -> Double {
-        precondition(j >= 0 && j < position.count && position[j] >= 0, "Tableau: column \(j) is not basic")
-        let r = Int(position[j])
-        return rowError(ofRho: rho(position: r), position: r)
+        return renormalized(high: high, low: low, error: error)
     }
 
     /// Row `r` of B⁻¹ in the space of `lp`: ρ = B⁻ᵀ·e_r, as `d_r·(B_s⁻ᵀ·e_r)_i·r_i`; `m`
@@ -380,7 +348,9 @@ struct Tableau: Sendable {
     /// It is the multiplier of the tableau row of the column `basic[r]`: that row of
     /// `B⁻¹·[A −I]` has the entry `ρ·a_k` at a structural column `k` and `ρ·(−e_i) = −ρ_i` at
     /// the logical of row `i`, and so 1 at `basic[r]` and 0 at every other basic column.
-    /// No error is checked here: `row(ofBasicColumn:)` does that.
+    /// That is the exact ρ. How far the computed one is from it is not measured, here or
+    /// elsewhere: the row of any ρ is an identity (`Row`), and `row(ofBasicColumn:)` hands
+    /// out what this one gives on the basic columns as entries of the row.
     ///
     /// - Precondition: `r` is a position, in `0..<lp.m`.
     func rho(position r: Int) -> [Double] {
@@ -398,126 +368,143 @@ struct Tableau: Sendable {
         for k in rhs.indices { rhs[k] *= positionScale[k] }
     }
 
-    // MARK: Rows
+    // MARK: Rows (§6.5 step 1)
 
-    /// The tableau row of the basic column `j`: the row of `B⁻¹·[A −I]` that has 1 at `j`,
-    /// given by its entries on the nonbasic columns, with the error of its equation; or `nil`
-    /// when no cut could come of it: `rowError(ofBasicColumn: j)` is not finite, or reaches
-    /// `hopelessRowError`. Any smaller error is handed out with the row, not judged: the
-    /// solve behind a row can be as far off as that, and what derives a cut from the row
-    /// relaxes the cut by it. With `r = position[j]` and ρ = `rho(position: r)`:
+    /// A row of the tableau as the combination of the problem's rows with one multiplier ρ,
+    /// on every column of `[A −I]`: `Σ_k α_k·x_k + Σ_i α_{n+i}·s_i = 0` with `α_k = ρᵀ·a_k`
+    /// for a structural column and `α_{n+i} = −ρ_i` for the logical of row i.
     ///
-    /// - `structural` holds `(k, ᾱ_k, e_k)` with `ᾱ_k = ρ·a_k` for each nonbasic structural
-    ///   column `k`, in ascending `k`, and `e_k`, the rounding bound of that dot product, 0
-    ///   where the sum is shown exact (**Rounding bounds** below);
-    /// - `logical` holds `(i, ᾱ_{n+i})` with `ᾱ_{n+i} = −ρ_i` for each nonbasic logical. The
-    ///   index stored is the **row** `i` in `0..<m`, not the column `n + i`; ascending `i`.
-    ///   The entry is the computed ρ_i itself, negated: one number, with no rounding of its
-    ///   own and so no bound of its own.
+    /// **An identity, not an approximation of a tableau row.** The equation holds at every
+    /// point with `s = A·x`, feasible or not, and for any ρ: it is `ρᵀ·(A·x − s) = 0`
+    /// (`W1_row_identity` of `verification/lean/GomoryWholeRow.lean`). Nothing in the row
+    /// says how close ρ is to a row of B⁻¹, and nothing needs to: the columns of the basis
+    /// are columns of the row like the others. For an exact ρ the row's own column would
+    /// have the entry 1 and the other basic columns 0; for the computed one the basic
+    /// structural columns have what the sums give (1 − 5.6e-17, 5.6e-17, or −1e-12 after a
+    /// solve that is off), and those numbers are terms of the row. The basic logical of
+    /// another row has no entry in a row of `row(ofBasicColumn:)`, which sets its multiplier
+    /// to 0, the value it has in the exact row. So there is no error of the row, and no row is
+    /// refused.
     ///
-    /// The row reads `x_j + Σ ᾱ_k·x_k + Σ ᾱ_{n+i}·s_i = 0`, with `s_i = a_i·x` the activity of
-    /// row `i`: it holds for every point, as `[A −I]·(x, s) = 0` does.
+    /// **What an entry is.** The exact coefficient of its column is `entry + low + θ` with
+    /// `|θ| ≤ error`:
+    /// - a structural entry is `Tableau.measuredDot` of ρ with the column: `entry` the
+    ///   double nearest to the sum, `low` what that double lacks, `error` what the low part
+    ///   was seen to lose (0 in most sums of a 0/±1 problem);
+    /// - a logical entry is the number `−ρ_i` itself: `low` and `error` are 0;
+    /// - an entry that `GomoryCuts.eliminate` has moved, structural or logical, is the
+    ///   coefficient of the row after the elimination: what it was, less the quotient times
+    ///   the column's coefficient in the eliminating row, with what the move lost and what
+    ///   the quotient may be off by in its `error`. That is why a logical has the three
+    ///   fields.
     ///
-    /// **`value` is the coordinate of the point**: `x[j]` for a structural column, and for
-    /// the logical of row `i` the activity `a_i·x`, computed from `lp` and `x`. It is for
-    /// choosing rows (the most fractional first). It is **not** the right-hand side of the row
-    /// with the nonbasic columns at their bounds, `−Σ ᾱ_k·bound_k`, and the f₀ of a cut must
-    /// not be taken from it: an engine accepts a point whose nonbasic columns and rows miss
-    /// their bounds by its tolerance, and a tableau entry multiplies the miss. (x₀ integer in
-    /// [0, 10] basic, the row `0.01·x₀ ≥ 0.005` nonbasic at lower: the entry is −100 and the
-    /// right-hand side 0.5; a point with x₀ = 0.49999 is within 1e-7 of the row, and the cut
-    /// built from the fraction 0.49999 is violated at the feasible integer point x₀ = 1.) The
-    /// right-hand side is computed from the bounds the statuses name, where the shifted row
-    /// is built (§6.5 step 2).
+    /// With the entries as they are stored, the row therefore reads
+    /// `Σ (entry + low)·x_k + Σ (entry + low)·s_i = 0` to within `Σ error·|x_k| + Σ error·|s_i|`,
+    /// at every point with `s = A·x` (`W1b_computed_entries`).
     ///
-    /// **`rowError` is the error of the row's equation**, `rowError(ofBasicColumn: j)`:
-    /// finite, at least 0 and below `hopelessRowError`, and of any size in between. The row
-    /// as handed out has no term on a basic column but `x_j`; for the ρ that was computed,
-    /// the coefficient of basic column k is off by `(ρᵀ·B − e_r)_k`, and `rowError` bounds
-    /// what those terms amount to at any point where every basic column is within its
-    /// bounds, each column weighed by the largest of 1, its value at the tableau's point and
-    /// its finite bounds. **The consumer must not drop it**: it adds it to the error of the
-    /// right-hand side, and the cut is relaxed by that (`hopelessRowError`). A basic column
-    /// with an infinite bound is weighed by what is finite: for such a row it is a bound
-    /// near the point and a defense beyond it (`rowError(ofBasicColumn:)`, **The gap that
-    /// is left**).
+    /// **An entry that is not finite is in the row.** The row has no refusal, so what is not
+    /// a number is handed out, and the row bounds nothing then. Which of the three numbers
+    /// can fail while the others are finite depends on where the entry comes from:
+    /// - a structural entry of `row(ofBasicColumn:)`: where a product or a sum of its dot product was
+    ///   not finite the `error` is `+∞`, never a NaN, and `entry` and `low` say nothing. The
+    ///   `error` is finite only when `entry` and `low` are;
+    /// - a logical entry of `row(ofBasicColumn:)`: a ρ_i that is not finite comes as the `entry` `−ρ_i`
+    ///   with `low` and `error` 0. There the `entry` is the only number that tells;
+    /// - an entry that `GomoryCuts.eliminate` has moved, structural or logical: all three
+    ///   numbers are finite, or the elimination has answered `false` and left the row as it
+    ///   was. Its `low` is no longer 0 on a logical, and it is the remainder of a finite sum;
+    /// - a row built by hand promises nothing: its `low` can be what the others are not.
     ///
-    /// **Nonbasic** is every status but `.basic`: `.atLower`, `.atUpper`, `.fixed` and `.free`
-    /// alike (the caller reads `basis.status` for which). No basic column appears: their
-    /// entries are 1 at `j` and 0 elsewhere by definition.
+    /// So it is the consumer that refuses: **before reading a row, test that the `entry`,
+    /// the `low` and the `error` of every entry are finite**, and derive nothing from a row
+    /// that fails. (On a row that `row(ofBasicColumn:)` and `eliminate` produced the test of
+    /// `low` adds nothing to the other two; it costs a comparison and holds for any row.) The
+    /// shift of §6.5 step 2 is that consumer: `GomoryCuts.shifted` tests the three numbers of
+    /// every entry first, and refuses the row as `.notFinite`.
+    struct Row: Sendable {
+        /// `(k, entry, low, error)` for the structural columns, the basic ones included, in
+        /// ascending k. A column is absent only when its three numbers are 0: its exact
+        /// coefficient is then 0 for this ρ (every product of the sum has a zero factor, or
+        /// the sum cancelled with nothing lost).
+        var structural: [(column: Int32, entry: Double, low: Double, error: Double)]
+        /// `(i, entry, low, error)` for the logicals, in ascending i. The index is the **row**
+        /// i in `0..<m`, not the column `n + i`. A logical is absent only when its three
+        /// numbers are 0: from `row(ofBasicColumn:)`, when its ρ_i is exactly 0, as it is for
+        /// every basic logical but the row's own column (set to 0 there). Such a logical can
+        /// get an entry from an elimination through its row (`GomoryCuts.eliminate`).
+        var logical: [(row: Int32, entry: Double, low: Double, error: Double)]
+        /// The basic column of `[A −I]` the row belongs to: a structural column `j < n`, or
+        /// `n + i` for the logical of row i. Its own entry is in `structural` or `logical`,
+        /// and is 1 only to the rounding of the solve (3·fl(1/3) is 1 − 2⁻⁵⁴);
+        /// `GomoryCuts.scaledToOwnColumn` makes it exactly 1.
+        var basicColumn: Int32
+        /// The coordinate of the tableau's point on `basicColumn`: `x[j]`, or the activity
+        /// `a_i·x` for a logical. For choosing rows (the most fractional first). **Not** the
+        /// right-hand side of the row, and the fraction of a cut must not be taken from it:
+        /// an engine accepts a point whose nonbasic columns and rows miss their bounds by
+        /// its tolerance, and an entry of the row multiplies the miss. The right-hand side
+        /// is computed from the bounds (§6.5 step 2).
+        var value: Double
+    }
+
+    /// The row of the basic column `j` on every column of `[A −I]` (`Row`): with
+    /// `r = position[j]`, ρ is `rho(position: r)` with the component of every row whose
+    /// logical is basic and is not `j` set to 0; from that ρ, an entry by `measuredDot` for
+    /// every structural column, the basic ones included, and `(−ρ_i, 0, 0)` for every logical
+    /// whose ρ_i is not 0: the nonbasic ones, and the row's own column where it is a logical.
+    /// Not optional: there is no error of the row and nothing is refused.
     ///
-    /// **Rounding bounds.** For the ρ that was computed, the exact number `ρ·a_k` is the
-    /// coefficient of `x_k` in an identity that holds exactly; what is stored is that dot
-    /// product in doubles, and `error` bounds the difference (`dot` has the argument). It is
-    /// 0 where every product and every addition of the sum is shown to be exact, by its
-    /// remainder: the entry is then the exact number, and in a 0/±1 problem most are.
-    /// Otherwise, with T the number of products `ρ_i·a_ik` of two factors that are not zero
-    /// and M the sum of their magnitudes as computed, `error = T·ulpOfOne·M + T·2⁻¹⁰⁷⁴`, the
-    /// second part for what a product below the normal range loses: above 0 for every sum
-    /// that is not shown exact, one whose product underflowed to 0 included. And `error`
-    /// says nothing about ρ: how far the computed ρ is from a row of B⁻¹ is what `rowError`
-    /// measures, on the basic columns.
+    /// **The multipliers of the basic logicals.** In the exact tableau row the component of
+    /// a row whose logical is basic at another position is 0 (`B4_basic_logical_multiplier`
+    /// of `verification/lean/GomoryBasicLogicals.lean`): what the solve leaves there is
+    /// rounding, which the logical would carry as a term of its own. Set to 0, it gives the
+    /// logical no entry (`B2_logical_in`) and every structural column the entry of the new
+    /// ρ, `α_k − Σ ρ_i·a_ik` over those rows (`B2_entries`): a column with no entry in them
+    /// keeps its entry (`B5_untouched_column`), and the others move by at most
+    /// `Σ |ρ_i|·|a_ik|` (`B5_entries_move`). The row of that ρ is an identity as the row of
+    /// any ρ is (`B3_row_identity`). Where the row is of a logical, that logical keeps its
+    /// component, which is −1 in the exact row (`B4_own_logical_is_not_zero`): its entry is
+    /// the row's 1.
     ///
-    /// **Zeros.** Only an exact zero is left out: a structural column whose sum is shown to
-    /// be exact and is 0 (one where every product has a zero factor is the plainest case;
-    /// ρ = (1, −1) on a column (1, 1) is the common one), and a logical whose ρ_i is
-    /// exactly zero. That is a proof about the sum, not a judgment of its size. Nothing else
-    /// is filtered: **an entry that is not larger than its `error` cannot be told from zero,
-    /// and is handed out with it**, a sum that cancelled to 0 through a product or an
-    /// addition that rounded included. A nonbasic column that is a multiple of a basic one
-    /// is the case: its true entry is 0 in every other row; computed, it is rounding noise
-    /// of about 1e-16 times the products, or a 0 where they happen to cancel, and that 0
-    /// comes with its bound like any other entry. Within its bound is not the same as small:
-    /// the bound grows with the cancellation, not with the entry. (On the basis of the
-    /// columns (1, 1) and (1, 1 + 1e-4), the column (1e6, 1000100.0000000006) has the computed
-    /// entry −5.7e-6 with the bound 8.9e-6, and the exact entry for that ρ is −5.9e-6.) So the
-    /// consumer leaves no entry out for being within its bound: `GomoryCuts.shifted` keeps
-    /// each with its bound, by which the coefficient of the cut is to be raised (CUT-05.6),
-    /// and refuses the row where the column has no bound to shift from. What the consumer
-    /// may rely on: a nonbasic column that is absent has the entry 0 exactly, for the ρ that
-    /// was computed; no logical entry is zero; a structural entry that is zero has a bound
-    /// that is not (a product that underflowed to 0 is a term that rounded, and the bound
-    /// of a sum that is not exact is at least 2⁻¹⁰⁷⁴). Where a product or a sum overflowed,
-    /// the entry or its bound is not finite (the entry can then even be 0: two products that rounded
-    /// and cancel while their magnitudes add up to infinity). Such an entry is not known; it
-    /// is handed out as it is, and the consumer rejects the row. The small entries of a row
-    /// seen in practice are of neither kind: they are errors of ρ, far above their own
-    /// `error` (one product with a ρ_i of 1e-17 has a bound of 1e-33), and reach the
-    /// consumer as coefficients.
+    /// **Zeros.** A structural column is left out only when entry, low and error are all 0,
+    /// which is a statement about the sum and not about its size: the exact coefficient is 0
+    /// for this ρ. Everything else is handed out, a sum that cancelled to 0 with an `error`
+    /// above 0 included, and the noise on the basic structural columns too: a column left
+    /// out for being small would be a term that the identity lacks, and the row has no error
+    /// to cover one. A logical is left out only when its ρ_i is exactly 0, as that of every
+    /// basic logical but the row's own column is.
     ///
-    /// Cost: one `btran` (O(m²) with the dense LU), one pass over the basic columns of A for
-    /// the row error and one over the nonbasic ones for the entries and their bounds, each
-    /// with the remainders of `dot`, and O(m). Nothing is cached between calls.
+    /// **Not finite.** An entry whose sum was not finite is handed out with the `error`
+    /// `+∞`, and a ρ_i that is not finite as it is, but on a row whose logical is basic and
+    /// is not `j`, where it is set to 0 like any other: the consumer tests the three numbers
+    /// of every entry before it reads the row (`Row`).
+    ///
+    /// Cost: one `btran` (O(m²) with the dense LU) and one pass over all the columns of A,
+    /// with the arithmetic of `measuredDot` on each stored entry (a multiplication, a fused
+    /// multiply-add and about thirty additions), and O(m). Nothing is cached between calls.
     ///
     /// - Precondition: `j` is a basic column of `[A −I]`: in `0..<n + m` with `position[j] >= 0`.
-    func row(
-        ofBasicColumn j: Int
-    ) -> (
-        structural: [(column: Int32, entry: Double, error: Double)], logical: [(row: Int32, entry: Double)],
-        value: Double, rowError: Double
-    )? {
+    func row(ofBasicColumn j: Int) -> Row {
         precondition(j >= 0 && j < position.count && position[j] >= 0, "Tableau: column \(j) is not basic")
         let r = Int(position[j])
-        let rho = rho(position: r)
-        let rowError = rowError(ofRho: rho, position: r)
-        // False for a NaN and for an infinite error, as for one of 0.5 or more.
-        guard rowError < Tableau.hopelessRowError else { return nil }
-
+        var rho = rho(position: r)
         let (n, a) = (lp.n, lp.a)
-        var structural: [(column: Int32, entry: Double, error: Double)] = []
-        for k in 0..<n where position[k] < 0 {
-            let (entry, error, exact) = Tableau.dot(rho, column: k, of: a)
-            // Only an exact zero is left out: a sum shown to be exact that is 0 (one without a
-            // product that is not zero is such a sum). A sum that cancelled to 0 through
-            // rounding has a bound and is handed out with it, as every entry within its
-            // bound is: nothing is judged here.
-            if exact && entry == 0 { continue }
-            structural.append((Int32(k), entry, error))
+        // The multiplier of a row whose logical is basic and is not the row's own column: 0, as
+        // in the exact row, before any entry is computed.
+        for i in 0..<lp.m where position[n + i] >= 0 && n + i != j { rho[i] = 0 }
+        var structural: [(column: Int32, entry: Double, low: Double, error: Double)] = []
+        structural.reserveCapacity(n)
+        for k in 0..<n {
+            let (entry, low, error) = Tableau.measuredDot(rho, column: k, of: a)
+            // Only a coefficient that is exactly 0 is left out. A NaN is not equal to 0, and
+            // an entry that is not finite stays in the row with its infinite error.
+            if entry == 0 && low == 0 && error == 0 { continue }
+            structural.append((Int32(k), entry, low, error))
         }
-        var logical: [(row: Int32, entry: Double)] = []
-        for i in 0..<lp.m where position[n + i] < 0 && rho[i] != 0 {
-            logical.append((Int32(i), -rho[i]))
+        var logical: [(row: Int32, entry: Double, low: Double, error: Double)] = []
+        for i in 0..<lp.m where rho[i] != 0 {
+            logical.append((Int32(i), -rho[i], 0, 0))
         }
-        return (structural, logical, basicValue[r], rowError)
+        return Row(structural: structural, logical: logical, basicColumn: Int32(j), value: basicValue[r])
     }
 }

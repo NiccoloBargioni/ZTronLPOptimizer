@@ -1,0 +1,10 @@
+{
+ "step": "PRE-14.6",
+ "replace": [
+  {
+   "old": "`.duplicateRows` joins `.all`. | The two invariant suites pass with the rule on; filter `PresolveTests`. | Fable 5.2 · xhigh | Fable 5.2 · xhigh, the whole group |",
+   "new": "`.duplicateRows` joins `.all`. **Built and applied 2026-12-14 (owner: \"Repair duplicate row findings then PRE-17\").** Held back since 2026-12-13 for two findings of the step reviews; both repaired that day, and a third defect of the same move, found by this step's whole-suite rehearsal, too (row PRE-14.2). The author's kit: the line in `Rules.all`, the comments, `duplicateRowsAreInTheDefaultRules`, four pins of the default rules in `PresolveTests`. Added by the session after the rehearsal: three tests of the simplex target whose premise was that the default presolve leaves duplicate rows alone, the note `thePointOutsideItsBoundsByRuleSet` with both measurements, a comment on the finding test of G5, which passes again without a repair. Record: `handoff/redgreen-pre17/README.md`. | The two invariant suites pass with the rule on; filter `PresolveTests`. **Green: 252 tests of the filter.** The invariant tests print what the rule did: P7 fired once on the 60 random problems and 28 times on the 120 constructed ones. Whole suite with this step and PRE-17.1: 179 failing names, none of them a test that was green before. | Fable 5.2 · xhigh | Fable 5.2 · xhigh, the whole group |"
+  }
+ ],
+ "note": "Applied with PRE-17.1 after a whole-suite rehearsal in a scratch copy (179 failing names there, 180 before; the corpus tests run separately with the corpus linked in)."
+}

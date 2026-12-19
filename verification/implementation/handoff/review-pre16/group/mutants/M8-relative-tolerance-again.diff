@@ -1,0 +1,11 @@
+--- sources.orig/ZTronLPCore/Model/CrossedBounds.swift	2026-12-14 14:29:01
++++ pkg/Sources/ZTronLPCore/Model/CrossedBounds.swift	2026-12-14 14:42:10
+@@ -38,7 +38,7 @@
+     /// bound is not judged here (the result is false).
+     public static func boundsCross(lower: Double, upper: Double, tolerance: Double) -> Bool {
+         if lower == .infinity || upper == -.infinity { return true }
+-        return lower - upper > tolerance
++        return lower - upper > tolerance * (1 + Swift.abs(lower))
+     }
+ 
+     /// The first column, or else the first row, whose bounds cross (`boundsCross`); `nil` when

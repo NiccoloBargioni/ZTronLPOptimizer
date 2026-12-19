@@ -1,0 +1,17 @@
+--- Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-13 01:49:54
++++ Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-13 02:11:00
+@@ -83,12 +83,12 @@
+         var fromUpperSide: Double?
+         var fromLowerSide: Double?
+         if ru[row] < .infinity {
+-            let rest = activity.minActivityBelow(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
++            let rest = activity.minActivity(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
+             let bound = (ru[row] - rest) / coefficient
+             if rest.isFinite && bound.isFinite { fromUpperSide = bound }
+         }
+         if rl[row] > -.infinity {
+-            let rest = activity.maxActivityAbove(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
++            let rest = activity.maxActivity(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
+             let bound = (rl[row] - rest) / coefficient
+             if rest.isFinite && bound.isFinite { fromLowerSide = bound }
+         }

@@ -1,0 +1,41 @@
+{
+ "gomory.json": [
+  {
+   "name": "H3 an entry's error times the signed bound",
+   "old": "Tableau.productUpward(e.error, abs(bound))",
+   "new": "Tableau.productUpward(e.error, bound)"
+  },
+  {
+   "name": "H2 a (0, 0, 0) entry on a column without a bound is passed over",
+   "old": "for e in entries(of: row) where !hasBound(e.column) && !takesNoPart(e) {\n            guard e.column < n,",
+   "new": "for e in entries(of: row) where !hasBound(e.column) && !takesNoPart(e) && !(e.entry == 0 && e.low == 0 && e.error == 0) {\n            guard e.column < n,"
+  },
+  {
+   "name": "S1 a term's error without the low part of its entry",
+   "old": "error: Tableau.sumUpward(abs(e.low), e.error), bound: bound, atUpper: atUpper,",
+   "new": "error: e.error, bound: bound, atUpper: atUpper,"
+  },
+  {
+   "name": "S3 a fixed column is kept as a term",
+   "old": "            if isFixed { continue }\n",
+   "new": ""
+  },
+  {
+   "name": "S4 the entries' errors charged twice",
+   "old": "entryError = Tableau.sumUpward(entryError, Tableau.productUpward(e.error, abs(bound)))",
+   "new": "entryError = Tableau.sumUpward(entryError, Tableau.productUpward(2 * e.error, abs(bound)))"
+  },
+  {
+   "name": "S5 the error of the measured right-hand side charged twice",
+   "old": "var valueError = Tableau.sumUpward(beta.error, entryError)",
+   "new": "var valueError = Tableau.sumUpward(2 * beta.error, entryError)"
+  }
+ ],
+ "tableau.json": [
+  {
+   "name": "H1 a tableau asks for a finite point",
+   "old": "        precondition(x.count == lp.n, \"Tableau: one value per structural column\")",
+   "new": "        precondition(x.count == lp.n && x.allSatisfy { $0.isFinite }, \"Tableau: one value per structural column\")"
+  }
+ ]
+}

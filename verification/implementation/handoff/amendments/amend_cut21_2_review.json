@@ -1,0 +1,10 @@
+{
+ "step": "CUT-21.2",
+ "cells": [
+  {
+   "old": "The step took 81 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 87,173 tokens, 4.1 minutes; `handoff/review-cut21.2/report.md`): 4 findings, none critical or high; 3 settled, 1 open. The reviewer read the step's own cut of the files (the same bytes as `refs/steps/CUT-21.2`, compared before the review was recorded); the findings were settled after step 6 was in, with no code line changed (`handoff/review-cut21/SETTLED-steps.md`, mutants in `handoff/redgreen-cut21/cut21-review-mutants.tsv`). Settled: `aDistanceOfExactlyTheToleranceIsNotBetweenTheBounds` (two mutants, one a bound; the reviewer's single input does not tell them apart, two inputs do); the registry entry's `mirMaxAggregation` exists from step 5; item 51 is written. **Open:** (M1, medium) the reading named above: HiGHS measures a continuous column from the variable bound it chose and passes over a column that is on it (`handoff/redgreen-cut21/highs-source.md`), so the column that is named first here is none there: `aColumnOnItsVariableBoundIsNotTheOneToCancel` fails on purpose; item 51 (c)."
+  }
+ ],
+ "note": "columnToCancel built (simple bounds only; constant mirBoundDistance in Constants.swift). Review of CUT-21.2 (Opus 5.5 high, 87,173 tokens, 4.1 min): 4 findings, none critical or high. 3 settled (aDistanceOfExactlyTheToleranceIsNotBetweenTheBounds with two mutants; two that later steps close). Open: M1 a column on its variable upper bound is named first, where HiGHS measures from that bound (aColumnOnItsVariableBoundIsNotTheOneToCancel); item 51 (c)."
+}

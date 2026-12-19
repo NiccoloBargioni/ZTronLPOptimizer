@@ -1,0 +1,10 @@
+{
+ "step": "PRE-10.5",
+ "cells": [
+  {
+   "old": "`aSlackOfARowThatP2RemovedComesBackWithThePoint`. | `slackColumnsPostsolveTheBasis`",
+   "add": " Repaired at the callers (2026-12-12, on the owner's word; by the author of the group): finding F1. The simplex passes the reduced point with the basis, `expandBasis(_:primal:)` and `expandBasis(_:duals:primal:)`, in its three call sites (an outcome without a point keeps the forms without it; the two calls on the solved path pass the empty point). There is no other caller in `Sources/`. The point is the reduced problem's own, unscaled, in the space of the basis. Test through the engine: `SlackColumnsBasisEngineTests` (`theBasisOfAnAnswerNamesTheValuesOfItsOwnPoint`, `aSlackOfARangeIsNamedAtTheBoundItsValueIsOn`): with P5 among the default rules and the simplex file as it was they fail (the author counted 193 statuses per method that do not name their value, on 400 problems), with the repair they pass (the session's runs in the checkout: `engine-red-step6-simplex-before-repair.log`, `engine-green-step6.log`). The two forms without the point are unchanged; their doc comments now say that for a slack in a row that is not an equation they are a hint that can name a bound the value is not on, and that an engine passes the point. Their two tests stay red in `PresolveReviewFindingTests`: what becomes of those forms is the owner's to decide. Findings F2 and F3 (with the point) were not in the cycle and are on the simplex's path since it."
+  }
+ ],
+ "note": "PRE-10.5 repaired at the callers in the fix cycle of 2026-12-12 (the owner's word): the simplex passes the point with the basis. The forms of expandBasis without the point are unchanged and their two finding tests stay red, for the owner to decide; F2 and F3 are on the simplex's path since the repair and stay open. The count of the review in the journal is left at 1 of 5 settled for that reason."
+}

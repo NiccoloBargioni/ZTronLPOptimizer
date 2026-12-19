@@ -1,0 +1,14 @@
+{
+ "step": "PRE-19.1",
+ "cells": [
+  {
+   "old": "60 in debug, 300 in release. | `theFamilyIsPlanted`",
+   "add": " **Built and applied 2026-12-14 (owner: \"Go PRE-19\").** The instances are those of PRE-17.3 (a base of 8 to 16 rows and 20 to 32 columns, six planted rows, fourteen planted columns of `everyKind`); the builder is copied into the test file, since that recipe is private to its suite. **A base cannot always carry every kind:** of the seeds 0 to 299, 14 lack one (1 `dominated`, 8 `duplicateDominated`, 5 `duplicateProportional`; measured by the session before the brief). So the family takes the seeds from 0 upward and keeps the first `count` whose instance lists every kind."
+  },
+  {
+   "old": "every instance lists at least one plant of each kind. | Sonnet 5.5 · medium | no |",
+   "add": " **Green.** 60 instances, seeds 0 to 60, seed 12 passed over. Seen red with a family that takes every seed. The count of 300 belongs to a release build; the steps were run in a debug build only."
+  }
+ ],
+ "note": "Built by Sonnet 5.5 at medium effort (one author for the six steps: 78,289 tokens, about 3.5 minutes on its own clock, every step under a minute). The session probed the rows' claims in a scratch copy before the brief (seeds 0 to 299, the netlib set, the Hilbert models: all hold). 10 s in the journal."
+}

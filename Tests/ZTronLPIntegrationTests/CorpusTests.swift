@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import ZTronLPOptimizer
 import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
 
 /// Whether the long-running corpus cases run. An optimized build runs everything; a debug
 /// build runs them only when ZTRONLP_SLOW_TESTS=1, because unoptimized code is an order of
@@ -180,6 +181,98 @@ enum Slow {
             #expect(violation.bounds <= 1e-6 && violation.rows <= 1e-5, "\(instance.name), \(name): \(violation)")
             #expect(analysis.root.status == .optimal && analysis.root.objectiveValue! <= objective + 1e-6 * max(1, abs(objective)))
         }
+    }
+
+    // MARK: With the default cuts (specification v0.2 §6.8; rows CUT-17.1 and CUT-17.2)
+
+    /// The search with `cuts: .default` reaches the published optimum with the given node engine.
+    /// The root analysis stays that of the relaxation without cuts, so the same bound checks
+    /// as above hold.
+    func checkWithCuts<Engine: NodeLPStrategy>(
+        _ instance: ReferenceInstance, engine: Engine, name: String
+    ) async throws where Engine.Analysis: SolutionAnalysis {
+        guard let lp = try Self.load(instance) else { return }
+        var context = SolveContext()
+        context.timeLimit = Self.generousLimit
+        let analysis = try await BranchAndBound(engine: engine, cuts: .default).solve(lp, context: context)
+        #expect(analysis.status == .optimal, "\(instance.name), \(name): \(analysis.status)")
+        guard let objective = analysis.objectiveValue, let x = analysis.primal else { return }
+        let error = ReferenceValues.relativeError(objective, reference: instance.optimalObjective)
+        #expect(error <= 1e-4, "\(instance.name), \(name): \(objective) vs \(instance.optimalObjective)")
+        for column in lp.integerColumns { #expect(abs(x[Int(column)] - x[Int(column)].rounded()) <= 1e-6) }
+        let violation = lp.maxViolation(at: x)
+        #expect(violation.bounds <= 1e-6 && violation.rows <= 1e-5, "\(instance.name), \(name): \(violation)")
+        #expect(analysis.root.status == .optimal && analysis.root.objectiveValue! <= objective + 1e-6 * max(1, abs(objective)))
+    }
+
+    /// Row CUT-17.1: the primal node engine, the instances of the debug subset in every build.
+    @Test(arguments: MIPLIBCorpusTests.branchAndBoundCases.everyBuild)
+    func miplib3WithCutsPrimalNodes(_ instance: ReferenceInstance) async throws {
+        try await checkWithCuts(instance, engine: Simplex(.primal), name: "Simplex(.primal), cuts")
+    }
+
+    @Test(.enabled(if: Slow.enabled, Slow.reason), arguments: MIPLIBCorpusTests.branchAndBoundCases.slowOnly)
+    func miplib3WithCutsPrimalNodesOnTheSlowInstances(_ instance: ReferenceInstance) async throws {
+        try await checkWithCuts(instance, engine: Simplex(.primal), name: "Simplex(.primal), cuts")
+    }
+
+    /// Row CUT-17.2: the dual node engine. `egout` is not among its cases, in either build: with
+    /// the default cuts and more than one worker the dual engine ends it in a numerical failure
+    /// (six of six runs on 2026-12-18, debug and release; a deterministic search reaches
+    /// 568.1007 every time). `MIPLIBCutFindingTests` holds it as an open finding, a failing test
+    /// of its own, so that this test says what the others do. (Until the review of group CUT-17
+    /// it was left out in debug only, on one release run that happened to pass.)
+    static let dualWithCutsCases = MIPLIBCorpusTests.branchAndBoundCases.everyBuild.filter { $0.name != "egout" }
+
+    @Test(arguments: MIPLIBCorpusTests.dualWithCutsCases)
+    func miplib3WithCutsDualNodes(_ instance: ReferenceInstance) async throws {
+        try await checkWithCuts(instance, engine: Simplex(.dual), name: "Simplex(.dual), cuts")
+    }
+
+    @Test(.enabled(if: Slow.enabled, Slow.reason), arguments: MIPLIBCorpusTests.branchAndBoundCases.slowOnly)
+    func miplib3WithCutsDualNodesOnTheSlowInstances(_ instance: ReferenceInstance) async throws {
+        try await checkWithCuts(instance, engine: Simplex(.dual), name: "Simplex(.dual), cuts")
+    }
+
+    // MARK: The cuts at the root (rows CUT-17.3 and CUT-17.4)
+
+    /// Row CUT-17.3: `rootCuts` is what a full solve keeps.
+    @Test func rootCutsAreExposedToTests() async throws {
+        guard let lp = try Self.load(ReferenceValues.miplib3(named: "p0033")!) else { return }
+        let solved = try await BranchAndBound(cuts: .default, deterministic: true).solve(lp)
+        let cuts = try await BranchAndBound<Simplex>.rootCuts(lp, context: SolveContext())
+        #expect(!cuts.isEmpty)
+        #expect(cuts.count == solved.cuts.kept, "\(cuts.count) cuts against \(solved.cuts.kept) kept")
+    }
+
+    /// The optimal point of `instance` found without cuts, nil where the instance is not
+    /// fetched or its search does not finish.
+    static func optimum(of lp: CompiledLP) async throws -> [Double]? {
+        var context = SolveContext()
+        context.timeLimit = generousLimit
+        let plain = try await BranchAndBound(cuts: .none, deterministic: true).solve(lp, context: context)
+        return plain.status == .optimal ? plain.primal : nil
+    }
+
+    func checkKeptCutsHold(_ instance: ReferenceInstance) async throws {
+        guard let lp = try Self.load(instance) else { return }
+        let optimal = try #require(try await Self.optimum(of: lp), "\(instance.name): no optimum without cuts")
+        let cuts = try await BranchAndBound<Simplex>.rootCuts(lp, context: SolveContext())
+        for (index, cut) in cuts.enumerated() {
+            // Σ a_j·x_j ≥ lower: the violation at an integer-feasible point is ≤ 1e-6.
+            #expect(cut.violation(at: optimal) <= 1e-6, "\(instance.name): cut \(index) is violated by \(cut.violation(at: optimal))")
+        }
+    }
+
+    /// Row CUT-17.4: every kept cut holds at the optimal point found without cuts.
+    @Test(arguments: MIPLIBCorpusTests.branchAndBoundCases.everyBuild)
+    func keptCutsHoldAtTheKnownOptimum(_ instance: ReferenceInstance) async throws {
+        try await checkKeptCutsHold(instance)
+    }
+
+    @Test(.enabled(if: Slow.enabled, Slow.reason), arguments: MIPLIBCorpusTests.branchAndBoundCases.slowOnly)
+    func keptCutsHoldAtTheKnownOptimumOnTheSlowInstances(_ instance: ReferenceInstance) async throws {
+        try await checkKeptCutsHold(instance)
     }
 
     /// CP-SAT as it runs by default — the LP propagator of §10.4 on — proves every
@@ -410,5 +503,95 @@ enum Slow {
             }
         }
         #expect(checked >= 100)
+    }
+}
+
+
+/// Open findings of the cuts on the MIPLIB 3 set (rows CUT-17.1 and CUT-17.2). Each fails on
+/// purpose until it is repaired; the sweep at the end of the specification decides which are.
+@Suite struct MIPLIBCutFindingTests {
+    /// `egout` with `cuts: .default` and the dual node engine ends `.numericalFailure("a node LP
+    /// solution is integral within the integrality tolerance, but its integral point violates
+    /// the problem as given …")`: a node LP of the problem with cuts says it has a point whose
+    /// integer columns are integral, and that point misses a row of the problem as given by more
+    /// than the tolerance (the failure of §13.17 item 48). Measured on 2026-12-18: six of six
+    /// runs with several workers fail, in debug and in release, after 297 to 401 nodes; with
+    /// `deterministic: true` (one worker) six of six reach 568.1007 in 743 nodes
+    /// (`egoutWithCutsDeterministicIsOptimal`, green). The primal node engine and either engine
+    /// without cuts end optimal in every run seen.
+    @Test func egoutWithTheDefaultCutsAndDualNodes() async throws {
+        guard let lp = try MIPLIBCorpusTests.load(ReferenceValues.miplib3(named: "egout")!) else { return }
+        var context = SolveContext()
+        context.timeLimit = MIPLIBCorpusTests.generousLimit
+        let analysis = try await BranchAndBound(engine: Simplex(.dual), cuts: .default).solve(lp, context: context)
+        #expect(analysis.status == .optimal, "\(analysis.status)")
+        if let objective = analysis.objectiveValue {
+            #expect(ReferenceValues.relativeError(objective, reference: 568.1007) <= 1e-4, "\(objective)")
+        }
+    }
+}
+
+extension MIPLIBCorpusTests {
+    /// The guard beside `MIPLIBCutFindingTests.egoutWithTheDefaultCutsAndDualNodes` (review of
+    /// group CUT-17, finding 1): with one worker the same search reaches the optimum, so the
+    /// finding is one of the parallel search.
+    @Test func egoutWithCutsDeterministicIsOptimal() async throws {
+        guard let lp = try Self.load(ReferenceValues.miplib3(named: "egout")!) else { return }
+        var context = SolveContext()
+        context.timeLimit = Self.generousLimit
+        let analysis = try await BranchAndBound(engine: Simplex(.dual), cuts: .default, deterministic: true)
+            .solve(lp, context: context)
+        #expect(analysis.status == .optimal, "\(analysis.status)")
+        if let objective = analysis.objectiveValue {
+            #expect(ReferenceValues.relativeError(objective, reference: 568.1007) <= 1e-4, "\(objective)")
+        }
+    }
+
+    /// Review of group CUT-17, finding 2: the test of row CUT-17.4 checks every cut `rootCuts`
+    /// returns, and passes on an instance that returns none. Over the instances of every build
+    /// the root has to give cuts at all, and most of them some.
+    @Test func theRootGivesCutsOnTheCorpus() async throws {
+        var withCuts: [String] = []
+        var fetched = 0
+        for instance in Self.branchAndBoundCases.everyBuild {
+            guard let lp = try Self.load(instance) else { continue }
+            fetched += 1
+            let cuts = try await BranchAndBound<Simplex>.rootCuts(lp, context: SolveContext())
+            if !cuts.isEmpty { withCuts.append(instance.name) }
+        }
+        try #require(fetched > 0)
+        #expect(2 * withCuts.count >= fetched, "cuts on \(withCuts) of \(fetched) instances")
+    }
+
+    /// Review of group CUT-17, finding 3: the cuts of the dual engine's root, the root of the
+    /// search with `Simplex(.dual)`, hold at the optimum found without cuts, as row CUT-17.4 asks
+    /// of the primal engine's.
+    func checkDualRootCutsHold(_ instance: ReferenceInstance) async throws {
+        guard let lp = try Self.load(instance) else { return }
+        let optimal = try #require(try await Self.optimum(of: lp), "\(instance.name): no optimum without cuts")
+        let cuts = try await BranchAndBound<Simplex>.rootCuts(lp, context: SolveContext(), engine: Simplex(.dual))
+        for (index, cut) in cuts.enumerated() {
+            #expect(cut.violation(at: optimal) <= 1e-6, "\(instance.name): cut \(index) is violated by \(cut.violation(at: optimal))")
+        }
+    }
+
+    @Test(arguments: MIPLIBCorpusTests.branchAndBoundCases.everyBuild)
+    func keptDualRootCutsHoldAtTheKnownOptimum(_ instance: ReferenceInstance) async throws {
+        try await checkDualRootCutsHold(instance)
+    }
+
+    @Test(.enabled(if: Slow.enabled, Slow.reason), arguments: MIPLIBCorpusTests.branchAndBoundCases.slowOnly)
+    func keptDualRootCutsHoldAtTheKnownOptimumOnTheSlowInstances(_ instance: ReferenceInstance) async throws {
+        try await checkDualRootCutsHold(instance)
+    }
+}
+
+/// Row CUT-18.6: the verdict of the benchmark section `mip-cuts` is `.none`, and `Automatic` runs
+/// its branch and bound the same way.
+@Suite struct CutsDefaultTests {
+    @Test func automaticFollowsTheDefaultOfBranchAndBound() {
+        #expect(Automatic().cuts == .none)
+        #expect(BranchAndBound().cuts == .none)
+        #expect(Automatic(cuts: .default).cuts == .default)
     }
 }

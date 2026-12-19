@@ -56,21 +56,27 @@
 //
 // What the redundancy rests on. A removed row stays redundant, and a relaxed side relaxed,
 // while the working column bounds only tighten, and that is what the rules up to this one do,
-// with one exception: `normalizeBounds` collapses bounds that a singleton row made cross by
-// rounding noise (a gap g ≤ feasibility·(1 + |bound|)) to their midpoint. The midpoint lies
-// g/2 outside the box this rule judged: `x − z ≥ 0` with x in [1e6, 2e6], z in [0, 1e6] is
-// removed (L = 0); a singleton row `x ≤ 1e6 − 0.05` then collapses x to 999999.975, and
-// z = 1e6 misses the removed row by 0.025. So after a collapse of column j a removed row i
-// can be missed by at most |a_ij|·g/2, at a point that already misses x_j's own bound, as
-// the model gives it, by g/2. That is v0.1's tolerance for crossed bounds (the midpoint is
-// pinned by `theReducedValuesOfTheNetlibSetArePinned`), relative to the bound's magnitude, and
-// it is not within `removalTolerance`.
+// with two exceptions, both for a gap g ≤ feasibility, an absolute number since 2026-12-14.
+// `normalizeBounds` collapses bounds that cross by no more than that
+// (`CompiledLP.boundsCross`) to their midpoint, which lies g/2 outside the box this rule
+// judged. And a singleton row that asks a column that is not fixed for a value g outside
+// its bounds gives the column that value (`singletonRows()`, the pick of HiGHS), which lies
+// g outside the box. So after either, a removed row i can be missed by at most
+// |a_ij|·g ≤ |a_ij|·feasibility (`other_row_loses_at_most` in
+// `verification/lean/SingletonRowAgainstABound.lean`), at a point that already misses
+// x_j's own bound, as the model gives it, by as much as g. That is within
+// `removalTolerance` only where |a_ij| is small. A singleton row that asks for more than
+// that ends the run. (Until 2026-12-14 a singleton row could cross the bounds by
+// g ≤ feasibility·(1 + |bound|): `x − z ≥ 0` with x in [1e6, 2e6], z in [0, 1e6] was
+// removed (L = 0), a singleton row `x ≤ 1e6 − 0.05` then collapsed x to 999999.975, and
+// z = 1e6 missed the removed row by 0.025. Now that singleton row makes the problem
+// infeasible.)
 //
 // What a later rule may build on: L_i and U_i as read now are those of the working bounds as
 // they are now (`setBounds` keeps the activity current through a collapse too), and between
 // collapses bounds only tighten. What it may not build on: that every point of the final box
 // satisfies an earlier removed row, relaxed side or forced fixing within `removalTolerance`;
-// after a collapse that holds only up to |a_ij|·g/2. A rule that loosens a working bound in
+// after a collapse that holds only up to |a_ij|·g. A rule that loosens a working bound in
 // any other way has to say why removed rows stay redundant and relaxed sides stay relaxed.
 
 extension PresolveWorkspace {

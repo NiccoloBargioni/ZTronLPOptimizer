@@ -1,0 +1,9 @@
+// The linear propagator (specification v0.2 §8.2): bound propagation over the rows of a
+// compiled problem.
+//
+// The propagator owns working column bounds, the activities of every row over those bounds
+// (`RowActivity`) and a first-in-first-out queue of the rows that are still to be examined.
+// What puts a row on the queue: at the start every row is on it; later a row is queued when
+// a bound of one of its columns is changed from outside the row, by the tightening of
+// another row or by a caller that sets or fixes the column's bounds, and when its own
+// tightening has left it more to find (`tighten(row:)` says when).

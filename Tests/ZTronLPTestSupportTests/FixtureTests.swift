@@ -454,6 +454,152 @@ import ZTronLPTestSupport
         #expect(halfBounded > 100 && ranged > 0 && atABound > 100, "\(halfBounded) half-bounded, \(ranged) ranged, \(atABound) at a bound")
     }
 
+    /// The range row `row` leaves column `t`, its one column with a single entry, over the
+    /// bounds of the row's other columns: with a the entry of t, b the row's bound and
+    /// [L, U] the range of the other columns' part (each at the bound its sign asks for),
+    /// a > 0 gives [(b − U)/a, (b − L)/a] and a < 0 gives [(b − L)/a, (b − U)/a]. An end is
+    /// infinite where a bound that enters it is. Plain double sums, recomputed here from the
+    /// instance.
+    private static func impliedRange(_ lp: CompiledLP, row: Int, column t: Int) -> (lower: Double, upper: Double) {
+        var least = 0.0
+        var most = 0.0
+        var a = 1.0
+        for entry in rowEntries(lp, row) {
+            if entry.col == t { a = entry.value; continue }
+            least += entry.value * (entry.value > 0 ? lp.xl[entry.col] : lp.xu[entry.col])
+            most += entry.value * (entry.value > 0 ? lp.xu[entry.col] : lp.xl[entry.col])
+        }
+        let fromLeast = (lp.rl[row] - least) / a
+        let fromMost = (lp.rl[row] - most) / a
+        return a > 0 ? (fromMost, fromLeast) : (fromLeast, fromMost)
+    }
+
+    /// What PRE-12.2 promises of one planted column of its two kinds; the tallies count ends.
+    private static func checkImpliedColumn(
+        _ planted: PlantedInstance, _ column: PlantedColumn, _ label: String,
+        finiteEnds: inout Int, openEnds: inout Int, zeroMargins: inout Int, smallestCut: inout Double
+    ) {
+        let lp = planted.lp
+        let tolerance = plantedPointTolerance
+        guard let row = column.row else { Issue.record("\(label): no row"); return }
+        let t = column.index
+        // One entry, in an equality row; a cost; the row's dual leaves t the reduced cost 0.
+        let entries = columnEntries(lp, t)
+        #expect(entries.count == 1 && entries.first?.row == row && entries.first?.value != 0, "\(label)")
+        #expect(lp.rl[row] == lp.ru[row] && lp.rl[row].isFinite && lp.c[t] != 0, "\(label)")
+        if let a = entries.first?.value { #expect(abs(lp.c[t] - a * planted.dual[row]) <= tolerance, "\(label)") }
+        let range = impliedRange(lp, row: row, column: t)
+        let value = planted.primal[t]
+        #expect(lp.xl[t] <= value + tolerance && value <= lp.xu[t] + tolerance, "\(label): \(value) outside [\(lp.xl[t]), \(lp.xu[t])]")
+        switch column.kind {
+        case .impliedFreeSingleton:
+            // Each end: no bound where the row gives none; else a bound at or beyond the
+            // implied end (to the rounding of the two computations).
+            for (bound, implied, outward) in [(lp.xl[t], range.lower, -1.0), (lp.xu[t], range.upper, 1.0)] {
+                if implied.isInfinite {
+                    #expect(bound == implied, "\(label): a bound \(bound) at an end the row does not bound")
+                    openEnds += 1
+                } else {
+                    let margin = (bound - implied) * outward
+                    #expect(bound.isFinite && margin >= -tolerance, "\(label): bound \(bound) inside the implied end \(implied)")
+                    finiteEnds += 1
+                    if abs(margin) <= 1e-12 { zeroMargins += 1 }
+                }
+            }
+        case .boundedSingleton:
+            // One bound cuts into the implied range, by 3e-3 at least: the generator's
+            // smallest cut is 0.25 × 0.5 × 0.1 / 4 = 0.003125 (a quarter of the room; an entry
+            // of 0.5 at least on a column 0.1 at least from its bound; over an entry of 4 at
+            // most). The known value keeps as much on its side.
+            // An end the row does not bound cannot be cut: it counts as −∞ here, and the
+            // column has no bound there.
+            let cutBelow = range.lower.isFinite ? lp.xl[t] - range.lower : -Double.infinity
+            let cutAbove = range.upper.isFinite ? range.upper - lp.xu[t] : -Double.infinity
+            if !range.lower.isFinite { #expect(lp.xl[t] == range.lower, "\(label)") }
+            if !range.upper.isFinite { #expect(lp.xu[t] == range.upper, "\(label)") }
+            let cut = max(cutBelow, cutAbove)
+            #expect(cut >= 3e-3 && cut.isFinite, "\(label): cuts \(cutBelow) and \(cutAbove)")
+            #expect(min(cutBelow, cutAbove) <= tolerance, "\(label): both ends cut")
+            let inside = cutAbove >= cutBelow ? lp.xu[t] - value : value - lp.xl[t]
+            #expect(inside >= 3e-3, "\(label): the known value is \(inside) from the bound that cuts")
+            smallestCut = min(smallestCut, cut)
+        default:
+            Issue.record("\(label): kind \(column.kind)")
+        }
+    }
+
+    /// PRE-12.2: planted implied free singletons and bounded singletons keep the known point,
+    /// which stays an optimal pair with the same objective; 100 seeds, violation ≤ 1e-9.
+    @Test func plantedImpliedFreeSingletonsKeepTheKnownPoint() {
+        var counts: [PlantedColumnKind: Int] = [:]
+        var finiteEnds = 0
+        var openEnds = 0
+        var zeroMargins = 0
+        var smallestCut = Double.infinity
+        for seed in UInt64(0)..<100 {
+            let base = Self.plantingBase(seed)
+            let planted = InstanceGenerator.planted(
+                base, columns: 4, seed: seed, kinds: [.impliedFreeSingleton, .boundedSingleton])
+            let lp = planted.lp
+            Self.expectAnOptimalPair(planted, "seed \(seed)")
+            #expect(planted.objective == base.objective && Array(planted.primal[..<base.lp.n]) == base.primal)
+            #expect(
+                abs(lp.objective(at: planted.primal) - planted.objective) <= Self.plantedPointTolerance,
+                "seed \(seed): \(lp.objective(at: planted.primal)) against the known \(planted.objective)")
+            #expect(lp.m == base.lp.m + 4 && Array(planted.dual[..<base.lp.m]) == base.dual)
+            #expect(planted.plantedColumns.map(\.index) == Array(base.lp.n..<(base.lp.n + 4)))
+            #expect(planted.plantedColumns.compactMap(\.row) == Array(base.lp.m..<(base.lp.m + 4)))
+            // The bounds of the base's columns are the base's.
+            #expect(Array(lp.xl[..<base.lp.n]) == base.lp.xl && Array(lp.xu[..<base.lp.n]) == base.lp.xu)
+            for column in planted.plantedColumns {
+                counts[column.kind, default: 0] += 1
+                #expect(column.source == nil && column.factor == nil)
+                Self.checkImpliedColumn(
+                    planted, column, "seed \(seed), column \(column.index)", finiteEnds: &finiteEnds,
+                    openEnds: &openEnds, zeroMargins: &zeroMargins, smallestCut: &smallestCut)
+            }
+        }
+        // Both kinds occur, ends with a bound and without, and margins of 0.
+        #expect(counts[.impliedFreeSingleton, default: 0] >= 100 && counts[.boundedSingleton, default: 0] >= 100, "\(counts)")
+        #expect(counts.count == 2 && finiteEnds >= 100 && openEnds >= 20 && zeroMargins >= 20, "\(counts), \(finiteEnds) finite ends, \(openEnds) open, \(zeroMargins) margins of 0")
+        #expect(smallestCut >= 3e-3)
+    }
+
+    /// PRE-12.2: the two kinds beside the five of PRE-04 in one mix: the known point stays an
+    /// optimal pair, and the bounds of the new kinds are what they were planted as.
+    @Test func plantedImpliedFreeSingletonsHoldInAMixOfAllKinds() {
+        var counts: [PlantedColumnKind: Int] = [:]
+        var finiteEnds = 0
+        var openEnds = 0
+        var zeroMargins = 0
+        var smallestCut = Double.infinity
+        for seed in UInt64(0)..<100 {
+            let planted = InstanceGenerator.planted(
+                Self.plantingBase(seed), columns: 9, seed: seed, kinds: PlantedColumnKind.everyKind)
+            Self.expectAnOptimalPair(planted, "seed \(seed)")
+            for column in planted.plantedColumns {
+                counts[column.kind, default: 0] += 1
+                guard column.kind == .impliedFreeSingleton || column.kind == .boundedSingleton else { continue }
+                Self.checkImpliedColumn(
+                    planted, column, "seed \(seed), column \(column.index)", finiteEnds: &finiteEnds,
+                    openEnds: &openEnds, zeroMargins: &zeroMargins, smallestCut: &smallestCut)
+            }
+        }
+        #expect(counts[.impliedFreeSingleton, default: 0] >= 100 && counts[.boundedSingleton, default: 0] >= 50, "\(counts)")
+    }
+
+    /// PRE-12.2: the kinds of PRE-04 are drawn as before. `allCases` is the default mix and
+    /// is still the five kinds in their order, and a mix asked for by name without the new
+    /// kinds draws none of them.
+    @Test func theDefaultMixOfPlantedColumnsIsTheFiveKindsOfBefore() {
+        #expect(PlantedColumnKind.allCases == [.slack, .freeSingleton, .dominated, .duplicateProportional, .duplicateDominated])
+        #expect(PlantedColumnKind.everyKind == PlantedColumnKind.allCases + [.impliedFreeSingleton, .boundedSingleton])
+        for seed in UInt64(0)..<20 {
+            let planted = InstanceGenerator.planted(Self.plantingBase(seed), columns: 9, seed: seed)
+            #expect(!planted.plantedColumns.contains { $0.kind == .impliedFreeSingleton || $0.kind == .boundedSingleton })
+        }
+    }
+
     /// PRE-04.2: a planted free singleton comes with its row and compensated costs; the objective does not change.
     @Test func plantedFreeSingletonsKeepTheKnownPoint() {
         var maximizations = 0
@@ -788,6 +934,9 @@ import ZTronLPTestSupport
                     } else {
                         #expect(lp.xl[k] == -.infinity && lp.xu[k] == .infinity && lp.c[k] != 0, label)
                     }
+                case .impliedFreeSingleton, .boundedSingleton:
+                    // PRE-12.2: not in the default mix, which this test draws.
+                    Issue.record(label)
                 case .dominated:
                     #expect(column.row == nil && column.source == nil && column.factor == nil, label)
                     #expect(lp.c[k] >= 0 && lp.xl[k] == 0 && !entries.isEmpty && (entries.count > 1 || lp.c[k] > 0), label)
@@ -916,5 +1065,86 @@ import ZTronLPTestSupport
         for (k, kind) in PlantedColumnKind.allCases.enumerated() {
             #expect(total.occurrences[k] > 1_000, "\(kind): \(total.occurrences[k]) columns")
         }
+    }
+
+    /// The first `count` seeds whose certificate base the presolve reduces without recording a
+    /// column of the base itself as improving forever, and the seeds left out before them. A
+    /// base with such a record (the open finding `noColumnOfAPlantedProblemIsRecordedAsImprovingForever`)
+    /// is answered from the record whatever is planted on it, so it cannot show a plant.
+    private static func certificateBases(_ count: Int) -> (kept: [(seed: UInt64, base: PlantedInstance)], leftOut: [UInt64]) {
+        var kept: [(seed: UInt64, base: PlantedInstance)] = []
+        var leftOut: [UInt64] = []
+        var seed: UInt64 = 0
+        while kept.count < count && seed < UInt64(4 * count) {
+            let base = InstanceGenerator.certificateBase(seed)
+            if Presolve.run(base.lp).unboundedColumn == nil { kept.append((seed, base)) } else { leftOut.append(seed) }
+            seed += 1
+        }
+        return (kept, leftOut)
+    }
+
+    /// PRE-18.1: the two plants reach the engine. On planted bases (rules beyond v0.1 fire)
+    /// the presolve reduces, records no column that improves forever, and leaves every row
+    /// and column of the plant in the reduced problem.
+    @Test func plantedCertificateInstancesSurvivePresolve() {
+        var maximizations = 0
+        var roles: Set<[Int]> = []
+        let bases = Self.certificateBases(50)
+        print("PRE-18.1 bases: seeds left out, the presolve records a column of the base itself as improving forever: \(bases.leftOut)")
+        #expect(bases.kept.count == 50)
+        for (seed, base) in bases.kept {
+            if base.lp.sense == .maximize { maximizations += 1 }
+            let plants = [
+                ("infeasible", InstanceGenerator.plantedInfeasible(base, seed: seed), 2, 2),
+                ("unbounded", InstanceGenerator.plantedUnbounded(base, seed: seed), 3, 3),
+            ]
+            for (name, plant, columns, rows) in plants {
+                let lp = plant.lp
+                #expect(lp.n == base.lp.n + columns && lp.m == base.lp.m + rows, "\(name), seed \(seed)")
+                #expect(plant.columns.sorted() == Array(base.lp.n..<lp.n) && plant.rows.sorted() == Array(base.lp.m..<lp.m))
+                // The seed places and scales nothing: the same seed gives the same problem.
+                let again = name == "infeasible"
+                    ? InstanceGenerator.plantedInfeasible(base, seed: seed) : InstanceGenerator.plantedUnbounded(base, seed: seed)
+                #expect(again.lp == lp)
+                if name == "unbounded" {
+                    roles.insert(plant.columns.map { $0 - base.lp.n })
+                    // The cost −1 on u in the minimization form, and the direction (1, 1, 1) keeps the rows.
+                    #expect(lp.c[plant.columns[0]] == -1 && lp.c[plant.columns[1]] == 0 && lp.c[plant.columns[2]] == 0)
+                    for i in plant.rows {
+                        let entries = Self.rowEntries(lp, i)
+                        #expect(entries.count == 2 && entries.reduce(0) { $0 + $1.value } == 0 && lp.ru[i] == 5)
+                    }
+                }
+                let pre = Presolve.run(lp)
+                #expect(pre.outcome == .reduced, "\(name), seed \(seed): \(pre.outcome)")
+                #expect(pre.usedRulesBeyondV01, "\(name), seed \(seed)")
+                #expect(pre.unboundedColumn == nil, "\(name), seed \(seed)")
+                let keptColumns = Set(pre.columnOrigin.map { Int($0) })
+                let keptRows = Set(pre.rowOrigin.map { Int($0) })
+                #expect(plant.columns.allSatisfy { keptColumns.contains($0) }, "\(name), seed \(seed): a column of the plant is gone")
+                #expect(plant.rows.allSatisfy { keptRows.contains($0) }, "\(name), seed \(seed): a row of the plant is gone")
+            }
+        }
+        // The loop is not empty of what it names: bases that maximize, and the seed moves the letters.
+        #expect(maximizations > 0 && roles.count > 1, "\(maximizations) maximizations, \(roles.count) placings")
+    }
+
+    /// PRE-18.1, the row's own unbounded plant (`u − v ≤ 5`, cost −1 on u): the presolve
+    /// decides it by its own record. Row PRE-18.1 says "neither is decided by presolve";
+    /// for this plant that is false, and this test holds what was measured.
+    @Test func theUnboundedPlantOfTheRowIsDecidedByThePresolveItself() {
+        var recorded = 0
+        var outcomes: [String: Int] = [:]
+        for (seed, base) in Self.certificateBases(50).kept {
+            let plant = InstanceGenerator.plantedUnboundedBySlack(base, seed: seed)
+            #expect(plant.lp.n == base.lp.n + 2 && plant.lp.m == base.lp.m + 1)
+            let pre = Presolve.run(plant.lp)
+            outcomes["\(pre.outcome)", default: 0] += 1
+            if pre.unboundedColumn != nil { recorded += 1 }
+            #expect(pre.unboundedColumn == plant.columns[0], "seed \(seed): \(String(describing: pre.unboundedColumn))")
+            #expect(!pre.rowOrigin.contains(Int32(plant.rows[0])), "seed \(seed): the row of the plant is still there")
+        }
+        print("PRE-18.1 plantedUnboundedBySlack: unboundedColumn set on \(recorded) of 50 seeds; outcomes \(outcomes.sorted { $0.key < $1.key })")
+        #expect(recorded == 50)
     }
 }

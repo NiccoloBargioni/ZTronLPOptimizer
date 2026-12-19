@@ -1,0 +1,10 @@
+--- sources.orig/ZTronLPCore/Model/Presolve.swift	2026-12-14 14:29:01
++++ pkg/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-14 14:38:40
+@@ -194,7 +194,6 @@
+             /// P1 runs by default.
+             public static let all: Rules = v01.union([
+                 .redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons,
+-                .duplicateColumns,
+             ])
+         }
+ 

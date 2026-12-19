@@ -1,0 +1,52 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 5]
+[2 / 6] ZTronLPCore
+[3 / 7] ZTronLPCore
+[7 / 10] ZTronLPCore
+[10 / 11] ZTronLPBranchAndBoundTests-product
+[13 / 14] ZTronLPCPSATTests-product
+[16 / 17] ZTronLPCompileBudgetTests-product
+[19 / 20] ZTronLPConditioningTests-product
+[22 / 23] ZTronLPCoreTests-product
+[25 / 26] ZTronLPIntegrationTests-product
+[28 / 29] ZTronLPInteriorPointTests-product
+[31 / 32] ZTronLPLivenessTests-product
+[34 / 35] ZTronLPMetalTests-product
+[37 / 38] ZTronLPNumericsTests-product
+[40 / 41] ZTronLPOptimizerTests-product
+[43 / 44] ZTronLPSimplexTests-product
+[46 / 47] ZTronLPTestSupportTests-product
+[59 / 60] ZTronLPBenchmarks-product
+Build complete! (5,12 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ReviewPRE17GapTests started.
+◇ Test duplicateRowsRunAfterTheForcingDominatedAndSlackRules() started.
+✘ Test duplicateRowsRunAfterTheForcingDominatedAndSlackRules() recorded an issue at ReviewPRE17GapTests.swift:158:13: Expectation failed: pre.statistics.fired(rule) >= 1 && pre.statistics.fired(.duplicateRows) == 1
+↳ P4: the rule fired 1, P7 0, .reduced, rows [0, 1]
+↳ pre.statistics.fired(rule) >= 1 && pre.statistics.fired(.duplicateRows) == 1 → false
+↳   pre.statistics.fired(rule) >= 1 → true
+↳   pre.statistics.fired(.duplicateRows) == 1 → false
+✘ Test duplicateRowsRunAfterTheForcingDominatedAndSlackRules() recorded an issue at ReviewPRE17GapTests.swift:158:13: Expectation failed: pre.statistics.fired(rule) >= 1 && pre.statistics.fired(.duplicateRows) == 1
+↳ P5: the rule fired 1, P7 0, .reduced, rows [0, 1]
+↳ pre.statistics.fired(rule) >= 1 && pre.statistics.fired(.duplicateRows) == 1 → false
+↳   pre.statistics.fired(rule) >= 1 → true
+↳   pre.statistics.fired(.duplicateRows) == 1 → false
+✘ Test duplicateRowsRunAfterTheForcingDominatedAndSlackRules() recorded an issue at ReviewPRE17GapTests.swift:158:13: Expectation failed: pre.statistics.fired(rule) >= 1 && pre.statistics.fired(.duplicateRows) == 1
+↳ P3: the rule fired 1, P7 0, .reduced, rows [0, 1]
+↳ pre.statistics.fired(rule) >= 1 && pre.statistics.fired(.duplicateRows) == 1 → false
+↳   pre.statistics.fired(rule) >= 1 → true
+↳   pre.statistics.fired(.duplicateRows) == 1 → false
+✘ Test duplicateRowsRunAfterTheForcingDominatedAndSlackRules() failed after 0.001 seconds with 3 issues.
+↳ /// Gap G5 (PRE-17.1): the group's order test pins P7 after the singleton rows only.
+↳ /// Here P7 is pinned after P3, P4 and P5 as well: in each model two rows are multiples
+↳ /// only once a column has left by that rule, and with one pass P7 merges them, which it
+↳ /// can only do if it runs after the rule in the pass (on the order before PRE-17.1, P7
+↳ /// right after P1's test, each count is 0). Columns: x, y, then the column that leaves.
+✘ Suite ReviewPRE17GapTests failed after 0.001 seconds with 3 issues.
+✘ Test run with 1 test in 1 suite failed after 0.001 seconds with 3 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)

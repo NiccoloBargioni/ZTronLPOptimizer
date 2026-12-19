@@ -1,0 +1,148 @@
+# check.py after-fix1.jsonl (3,000 generated problems, seed 20261212, the code after fix cycle 1)
+problems 3000 with a feasible point 2021 points 125552
+cuts 22461 cuts with at least one point 14734 cut-point evaluations 683602 tight (<1e-9) 22654
+violations 0
+bounds-object violations 0
+   ('random', 0) {'crossedBounds': 165, 'cut': 2881, 'fraction': 1185, 'noTerm': 5, 'trivial': 7, 'unbounded': 138}
+   ('random', 1e-13) {'crossedBounds': 169, 'cut': 2848, 'fraction': 1149, 'noTerm': 2, 'trivial': 22, 'unbounded': 138}
+   ('random', 1e-08) {'crossedBounds': 168, 'cut': 2832, 'fraction': 1124, 'noTerm': 2, 'trivial': 63, 'unbounded': 139}
+   ('random', 0.001) {'crossedBounds': 171, 'cut': 2947, 'fraction': 1060, 'noTerm': 2, 'trivial': 8, 'unbounded': 140}
+   ('random', 0.3) {'crossedBounds': 170, 'cut': 3036, 'fraction': 970, 'noTerm': 2, 'trivial': 5, 'unbounded': 144}
+   ('simplex', 0) {'cut': 1554, 'fraction': 670, 'noTerm': 13, 'trivial': 6, 'unbounded': 20}
+   ('simplex', 1e-13) {'cut': 1542, 'fraction': 642, 'noTerm': 5, 'trivial': 22, 'unbounded': 31}
+   ('simplex', 1e-08) {'cut': 1503, 'fraction': 641, 'noTerm': 5, 'trivial': 62, 'unbounded': 31}
+   ('simplex', 0.001) {'cut': 1600, 'fraction': 596, 'noTerm': 5, 'trivial': 10, 'unbounded': 31}
+   ('simplex', 0.3) {'cut': 1718, 'fraction': 480, 'noTerm': 5, 'trivial': 7, 'unbounded': 32}
+   LP-point violation ('random', 0) n 2881 min -3.6e+17 median 1 >=0.99: 0.874  >=0.9: 0.877  >=0.5: 0.884  <=0: 0.110
+   LP-point violation ('random', 1e-13) n 2848 min -3.6e+17 median 1 >=0.99: 0.861  >=0.9: 0.870  >=0.5: 0.877  <=0: 0.116
+   LP-point violation ('random', 1e-08) n 2832 min -3.6e+17 median 1 >=0.99: 0.855  >=0.9: 0.857  >=0.5: 0.861  <=0: 0.132
+   LP-point violation ('random', 0.001) n 2947 min -3.6e+17 median 1 >=0.99: 0.777  >=0.9: 0.813  >=0.5: 0.826  <=0: 0.163
+   LP-point violation ('random', 0.3) n 3036 min -4.83e+17 median 1 >=0.99: 0.646  >=0.9: 0.669  >=0.5: 0.711  <=0: 0.252
+   LP-point violation ('simplex', 0) n 1554 min -1.8e+16 median 1 >=0.99: 0.846  >=0.9: 0.852  >=0.5: 0.859  <=0: 0.135
+   LP-point violation ('simplex', 1e-13) n 1542 min -1.8e+16 median 1 >=0.99: 0.811  >=0.9: 0.826  >=0.5: 0.838  <=0: 0.154
+   LP-point violation ('simplex', 1e-08) n 1503 min -1.8e+16 median 1 >=0.99: 0.788  >=0.9: 0.795  >=0.5: 0.800  <=0: 0.194
+   LP-point violation ('simplex', 0.001) n 1600 min -1.66e+16 median 0.998 >=0.99: 0.636  >=0.9: 0.716  >=0.5: 0.739  <=0: 0.252
+   LP-point violation ('simplex', 0.3) n 1718 min -1.71e+16 median 0.304 >=0.99: 0.329  >=0.9: 0.385  >=0.5: 0.476  <=0: 0.453
+
+# transitions.py dump.jsonl after-fix1.jsonl simplex 0 (before the fix -> after fix cycle 1)
+2263 rows before, 2263 after; unchanged 2057
+moved to a better outcome 178 ; to a worse one 28
+  cut >=0.99             -> refused fraction           1   e.g. [(459, 2)]
+  cut >=0.99             -> refused noTerm             3   e.g. [(718, 1), (1365, 2), (1814, 0)]
+  cut >=0.5              -> cut >=0.99                23   e.g. [(83, 0), (148, 2), (218, 4), (358, 2)]
+  cut >0                 -> cut >=0.99                10   e.g. [(145, 3), (195, 1), (567, 1), (1255, 0)]
+  cut >0                 -> refused fraction           1   e.g. [(268, 1)]
+  cut not violated       -> cut >=0.99                90   e.g. [(3, 3), (64, 2), (134, 1), (210, 4)]
+  cut not violated       -> cut >=0.5                  3   e.g. [(495, 3), (1093, 3), (1951, 1)]
+  cut not violated       -> cut >0                     1   e.g. [(2052, 1)]
+  cut not violated       -> refused fraction          21   e.g. [(188, 1), (286, 2), (458, 1), (867, 0)]
+  cut not violated       -> refused noTerm             1   e.g. [(2802, 1)]
+  refused fraction       -> cut >=0.99                40   e.g. [(31, 2), (37, 0), (115, 0), (266, 5)]
+  refused fraction       -> refused noTerm             1   e.g. [(1790, 3)]
+  refused trivial        -> cut >=0.99                 1   e.g. [(1476, 3)]
+  refused unbounded      -> cut >=0.99                10   e.g. [(23, 0), (208, 1), (788, 4), (827, 1)]
+
+# transitions.py dump.jsonl after-fix1.jsonl simplex 1e-13 (before the fix -> after fix cycle 1)
+2242 rows before, 2242 after; unchanged 1892
+moved to a better outcome 299 ; to a worse one 51
+  cut >=0.99             -> refused noTerm             2   e.g. [(718, 1), (1814, 0)]
+  cut >=0.5              -> cut >=0.99                50   e.g. [(152, 0), (167, 1), (171, 1), (270, 5)]
+  cut >0                 -> cut >=0.99                 7   e.g. [(145, 3), (195, 1), (547, 1), (920, 1)]
+  cut >0                 -> refused fraction           2   e.g. [(1099, 0), (2496, 0)]
+  cut not violated       -> cut >=0.99               123   e.g. [(3, 3), (8, 1), (64, 2), (134, 1)]
+  cut not violated       -> cut >=0.5                 12   e.g. [(270, 4), (962, 0), (1729, 3), (1735, 4)]
+  cut not violated       -> cut >0                     4   e.g. [(1116, 1), (1735, 2), (2052, 1), (2511, 2)]
+  cut not violated       -> refused fraction          42   e.g. [(95, 1), (154, 1), (188, 1), (197, 1)]
+  cut not violated       -> refused trivial            2   e.g. [(1093, 3), (1335, 0)]
+  refused fraction       -> cut >=0.99                61   e.g. [(31, 2), (37, 0), (115, 0), (121, 3)]
+  refused fraction       -> cut >=0.5                  2   e.g. [(168, 1), (2087, 0)]
+  refused fraction       -> refused noTerm             3   e.g. [(47, 1), (1461, 0), (1790, 3)]
+  refused trivial        -> cut >=0.99                16   e.g. [(83, 0), (148, 2), (358, 2), (1263, 2)]
+  refused trivial        -> cut >=0.5                  3   e.g. [(675, 0), (2149, 1), (2792, 2)]
+  refused trivial        -> cut not violated           1   e.g. [(2792, 0)]
+  refused trivial        -> refused fraction           4   e.g. [(554, 0), (1488, 1), (2420, 2), (2876, 3)]
+  refused unbounded      -> cut >=0.99                13   e.g. [(23, 0), (88, 3), (208, 1), (827, 1)]
+  refused unbounded      -> cut >=0.5                  2   e.g. [(788, 4), (1142, 3)]
+  refused unbounded      -> cut not violated           1   e.g. [(459, 1)]
+
+# transitions.py dump.jsonl after-fix1.jsonl simplex 1e-08 (before the fix -> after fix cycle 1)
+2242 rows before, 2242 after; unchanged 1835
+moved to a better outcome 330 ; to a worse one 77
+  cut >=0.99             -> refused noTerm             2   e.g. [(718, 1), (1814, 0)]
+  cut >=0.5              -> cut >=0.99                 8   e.g. [(1003, 4), (1266, 1), (1566, 0), (1666, 2)]
+  cut >0                 -> cut >=0.99                 4   e.g. [(145, 3), (195, 1), (1255, 0), (1486, 3)]
+  cut >0                 -> cut >=0.5                  2   e.g. [(771, 3), (2943, 1)]
+  cut not violated       -> cut >=0.99               164   e.g. [(3, 3), (8, 1), (64, 2), (134, 1)]
+  cut not violated       -> cut >=0.5                  7   e.g. [(567, 1), (1104, 3), (1927, 3), (2512, 1)]
+  cut not violated       -> cut >0                     3   e.g. [(1116, 1), (2052, 1), (2639, 0)]
+  cut not violated       -> refused fraction          68   e.g. [(95, 1), (140, 2), (154, 1), (188, 1)]
+  cut not violated       -> refused trivial            4   e.g. [(962, 0), (1093, 3), (1335, 0), (1490, 1)]
+  refused fraction       -> cut >=0.99                62   e.g. [(31, 2), (37, 0), (115, 0), (208, 0)]
+  refused fraction       -> cut not violated           2   e.g. [(655, 2), (2375, 0)]
+  refused fraction       -> refused noTerm             3   e.g. [(47, 1), (1461, 0), (1790, 3)]
+  refused trivial        -> cut >=0.99                37   e.g. [(83, 0), (121, 3), (148, 2), (167, 1)]
+  refused trivial        -> cut >=0.5                  3   e.g. [(242, 0), (1541, 0), (2298, 3)]
+  refused trivial        -> cut >0                     2   e.g. [(2131, 0), (2792, 2)]
+  refused trivial        -> cut not violated          13   e.g. [(182, 2), (455, 0), (547, 1), (790, 1)]
+  refused trivial        -> refused fraction           8   e.g. [(554, 0), (652, 1), (1145, 3), (1476, 3)]
+  refused unbounded      -> cut >=0.99                12   e.g. [(23, 0), (208, 1), (827, 1), (860, 1)]
+  refused unbounded      -> cut not violated           2   e.g. [(459, 1), (1142, 3)]
+  refused unbounded      -> refused trivial            1   e.g. [(788, 4)]
+
+# transitions.py dump.jsonl after-fix1.jsonl simplex 0.001 (before the fix -> after fix cycle 1)
+2242 rows before, 2242 after; unchanged 1683
+moved to a better outcome 473 ; to a worse one 86
+  cut >=0.99             -> cut >=0.5                  1   e.g. [(1779, 1)]
+  cut >=0.99             -> refused noTerm             2   e.g. [(718, 1), (1814, 0)]
+  cut >=0.5              -> cut >=0.99               160   e.g. [(38, 0), (78, 0), (126, 0), (174, 4)]
+  cut >=0.5              -> refused fraction           1   e.g. [(1932, 5)]
+  cut >0                 -> cut >=0.99                 3   e.g. [(145, 3), (195, 1), (1486, 3)]
+  cut >0                 -> cut >=0.5                  6   e.g. [(534, 0), (1255, 0), (1715, 1), (2357, 0)]
+  cut >0                 -> cut not violated           1   e.g. [(1950, 4)]
+  cut not violated       -> cut >=0.99               178   e.g. [(3, 3), (64, 2), (83, 0), (121, 3)]
+  cut not violated       -> cut >=0.5                 32   e.g. [(134, 1), (372, 3), (510, 4), (523, 0)]
+  cut not violated       -> cut >0                     3   e.g. [(1116, 1), (1429, 0), (2052, 1)]
+  cut not violated       -> refused fraction          76   e.g. [(8, 1), (140, 2), (154, 1), (170, 0)]
+  cut not violated       -> refused trivial            2   e.g. [(1553, 2), (2298, 3)]
+  refused fraction       -> cut >=0.99                65   e.g. [(31, 2), (37, 0), (115, 0), (208, 0)]
+  refused fraction       -> cut >=0.5                  2   e.g. [(2357, 5), (2880, 4)]
+  refused fraction       -> cut not violated           4   e.g. [(1039, 2), (1697, 5), (2095, 3), (2131, 0)]
+  refused fraction       -> refused noTerm             3   e.g. [(47, 1), (1461, 0), (1790, 3)]
+  refused trivial        -> cut >=0.99                 1   e.g. [(2943, 0)]
+  refused trivial        -> cut >=0.5                  1   e.g. [(2792, 2)]
+  refused trivial        -> cut not violated           2   e.g. [(2375, 0), (2495, 0)]
+  refused trivial        -> refused fraction           1   e.g. [(554, 0)]
+  refused unbounded      -> cut >=0.99                10   e.g. [(23, 0), (208, 1), (827, 1), (860, 1)]
+  refused unbounded      -> cut >=0.5                  2   e.g. [(1295, 3), (2707, 0)]
+  refused unbounded      -> cut not violated           2   e.g. [(788, 4), (1142, 3)]
+  refused unbounded      -> refused trivial            1   e.g. [(459, 1)]
+
+# transitions.py dump.jsonl after-fix1.jsonl simplex 0.3 (before the fix -> after fix cycle 1)
+2242 rows before, 2242 after; unchanged 1116
+moved to a better outcome 825 ; to a worse one 301
+  cut >=0.5              -> cut >=0.99               131   e.g. [(19, 2), (33, 0), (37, 3), (164, 1)]
+  cut >=0.5              -> cut >0                     1   e.g. [(2678, 2)]
+  cut >=0.5              -> cut not violated           1   e.g. [(2527, 1)]
+  cut >=0.5              -> refused noTerm             2   e.g. [(718, 1), (1814, 0)]
+  cut >0                 -> cut >=0.99                74   e.g. [(63, 1), (78, 0), (116, 0), (201, 1)]
+  cut >0                 -> cut >=0.5                 49   e.g. [(151, 4), (169, 1), (213, 2), (226, 4)]
+  cut >0                 -> cut not violated           4   e.g. [(280, 1), (1481, 3), (1678, 3), (2443, 5)]
+  cut >0                 -> refused fraction          32   e.g. [(106, 1), (338, 0), (385, 2), (502, 0)]
+  cut not violated       -> cut >=0.99               268   e.g. [(18, 2), (38, 0), (40, 1), (59, 1)]
+  cut not violated       -> cut >=0.5                119   e.g. [(15, 0), (64, 0), (78, 4), (162, 5)]
+  cut not violated       -> cut >0                    75   e.g. [(3, 3), (121, 3), (211, 3), (232, 1)]
+  cut not violated       -> refused fraction         256   e.g. [(2, 0), (8, 0), (32, 1), (39, 1)]
+  cut not violated       -> refused trivial            2   e.g. [(1553, 2), (2298, 3)]
+  refused fraction       -> cut >=0.99                68   e.g. [(31, 2), (37, 0), (115, 0), (171, 1)]
+  refused fraction       -> cut >=0.5                  2   e.g. [(559, 5), (1701, 0)]
+  refused fraction       -> cut >0                     4   e.g. [(1211, 1), (1879, 0), (2283, 0), (2452, 0)]
+  refused fraction       -> cut not violated          15   e.g. [(140, 0), (162, 0), (307, 3), (338, 3)]
+  refused fraction       -> refused noTerm             3   e.g. [(47, 1), (1461, 0), (1790, 3)]
+  refused trivial        -> cut >=0.99                 1   e.g. [(2713, 1)]
+  refused trivial        -> cut not violated           3   e.g. [(455, 0), (1839, 0), (2375, 0)]
+  refused trivial        -> refused fraction           1   e.g. [(554, 0)]
+  refused unbounded      -> cut >=0.99                 6   e.g. [(208, 1), (827, 1), (860, 1), (1947, 0)]
+  refused unbounded      -> cut >=0.5                  1   e.g. [(23, 0)]
+  refused unbounded      -> cut >0                     1   e.g. [(2008, 4)]
+  refused unbounded      -> cut not violated           6   e.g. [(788, 4), (1142, 3), (1295, 3), (1646, 1)]
+  refused unbounded      -> refused trivial            1   e.g. [(459, 1)]

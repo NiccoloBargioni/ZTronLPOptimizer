@@ -1,0 +1,10 @@
+{
+ "step": "PRE-13.3",
+ "cells": [
+  {
+   "old": "`nil` for rows that differ in one coefficient by 1e-6. | Fable 5.2 · high",
+   "add": " **Built and applied 2026-12-13; green.** The test as built, with p and q the normalized values of the two rows: the same non-empty columns, both quotients of the divisors finite and not 0, every p_j and q_j finite and not 0, and the distance of p_j and q_j at most 1e-10 times the smaller of their magnitudes (`CoreConstants.duplicateRowRatioTolerance`). It is symmetric: `(i, k)` answers exactly when `(k, i)` does, with the reciprocal (measured on 49 ordered pairs, product within 1.11e-16 of 1). λ is the quotient of the first entries (`DuplicateRows.lean`, `ratio_eq_first_quotient`); returned within 1.27e-16 of 1, 2, 3 and −7. The relation is not transitive (`tolFix_counterexample`: (1, 1), (1, 1 + 9e-11), (1, 1 + 1.8e-10)). Found and not repaired: a row whose normalized value underflows, (1e200, 1e-200), is proportional to nothing, not even to itself; failing test `PRE13FindingTests.aRowWhoseNormalizedValueUnderflowsIsFoundWithItsMultiple`."
+  }
+ ],
+ "note": "PRE-13.3: built and applied, green; the row gains the test as built (symmetric, the smaller magnitude), the measured numbers and the underflow finding with its failing test."
+}

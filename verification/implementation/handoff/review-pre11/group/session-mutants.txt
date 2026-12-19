@@ -1,0 +1,107 @@
+The session's own run of the closing reviewer's six mutants (2026-12-13), in the reviewer's copy of the
+package, whose three mutated files were compared with the checkout's before and after. Tool:
+mutants_pre11_group.sh beside this file. Each block: the gap tests on the code, on one mutant, on the
+restored code. Every mutant is noticed by its test and by no other gap test.
+
+CODE: ✔ Test aCallerOfPostsolvedThatDidNotAskGetsNoUnboundedFromARefusedRecord(_:) with 2 test cases passed.
+✔ Test aSingletonWithoutCostWritesNoCostAsZeroThroughTheRule() passed.
+✔ Test everyExactZeroOfTheSweepIsWrittenAsZero() passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test run with 3 tests in 1 suite passed.
+✔ Test theSecondSolveSaysEachWarningOnce(_:) with 2 test cases passed.
+✔ Test theSecondSolveStartsFromTheCallersWarmStart(_:) with 2 test cases passed.
+
+A-postsolve-does-not-refuse: ✔ Test aSingletonWithoutCostWritesNoCostAsZeroThroughTheRule() passed.
+✔ Test everyExactZeroOfTheSweepIsWrittenAsZero() passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test theSecondSolveSaysEachWarningOnce(_:) with 2 test cases passed.
+✔ Test theSecondSolveStartsFromTheCallersWarmStart(_:) with 2 test cases passed.
+✘ Test aCallerOfPostsolvedThatDidNotAskGetsNoUnboundedFromARefusedRecord(_:) with 2 test cases failed with 6 issues.
+✘ Test run with 3 tests in 1 suite failed with 6 issues.
+
+B-second-solve-drops-the-warm-start: ✔ Test aCallerOfPostsolvedThatDidNotAskGetsNoUnboundedFromARefusedRecord(_:) with 2 test cases passed.
+✔ Test aSingletonWithoutCostWritesNoCostAsZeroThroughTheRule() passed.
+✔ Test everyExactZeroOfTheSweepIsWrittenAsZero() passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test theSecondSolveSaysEachWarningOnce(_:) with 2 test cases passed.
+✘ Test run with 3 tests in 1 suite failed with 2 issues.
+✘ Test theSecondSolveStartsFromTheCallersWarmStart(_:) with 2 test cases failed with 2 issues.
+
+C-simplex-checks-at-the-default-tolerance: ✔ Test aCallerOfPostsolvedThatDidNotAskGetsNoUnboundedFromARefusedRecord(_:) with 2 test cases passed.
+✔ Test aSingletonWithoutCostWritesNoCostAsZeroThroughTheRule() passed.
+✔ Test everyExactZeroOfTheSweepIsWrittenAsZero() passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test theSecondSolveSaysEachWarningOnce(_:) with 2 test cases passed.
+✔ Test theSecondSolveStartsFromTheCallersWarmStart(_:) with 2 test cases passed.
+✘ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases failed with 8 issues.
+✘ Test run with 3 tests in 1 suite failed with 8 issues.
+
+D-interior-point-warns-of-integer-columns-twice: ✔ Test aCallerOfPostsolvedThatDidNotAskGetsNoUnboundedFromARefusedRecord(_:) with 2 test cases passed.
+✔ Test aSingletonWithoutCostWritesNoCostAsZeroThroughTheRule() passed.
+✔ Test everyExactZeroOfTheSweepIsWrittenAsZero() passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test run with 3 tests in 1 suite passed.
+✔ Test theSecondSolveStartsFromTheCallersWarmStart(_:) with 2 test cases passed.
+✘ Test run with 2 tests in 1 suite failed with 4 issues.
+✘ Test theSecondSolveSaysEachWarningOnce(_:) with 2 test cases failed with 4 issues.
+
+E-interior-point-checks-at-the-default-tolerance: ✔ Test aCallerOfPostsolvedThatDidNotAskGetsNoUnboundedFromARefusedRecord(_:) with 2 test cases passed.
+✔ Test aSingletonWithoutCostWritesNoCostAsZeroThroughTheRule() passed.
+✔ Test everyExactZeroOfTheSweepIsWrittenAsZero() passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test run with 3 tests in 1 suite passed.
+✔ Test theSecondSolveSaysEachWarningOnce(_:) with 2 test cases passed.
+✔ Test theSecondSolveStartsFromTheCallersWarmStart(_:) with 2 test cases passed.
+✘ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases failed with 7 issues.
+✘ Test run with 2 tests in 1 suite failed with 7 issues.
+
+F-a-singleton-without-cost-is-not-exact: ✔ Test aCallerOfPostsolvedThatDidNotAskGetsNoUnboundedFromARefusedRecord(_:) with 2 test cases passed.
+✔ Test everyExactZeroOfTheSweepIsWrittenAsZero() passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test run with 3 tests in 1 suite passed.
+✔ Test theSecondSolveSaysEachWarningOnce(_:) with 2 test cases passed.
+✔ Test theSecondSolveStartsFromTheCallersWarmStart(_:) with 2 test cases passed.
+✘ Test aSingletonWithoutCostWritesNoCostAsZeroThroughTheRule() failed with 2 issues.
+✘ Test run with 2 tests in 1 suite failed with 2 issues.
+
+CODE AFTER: ✔ Test aCallerOfPostsolvedThatDidNotAskGetsNoUnboundedFromARefusedRecord(_:) with 2 test cases passed.
+✔ Test aSingletonWithoutCostWritesNoCostAsZeroThroughTheRule() passed.
+✔ Test everyExactZeroOfTheSweepIsWrittenAsZero() passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test run with 2 tests in 1 suite passed.
+✔ Test run with 3 tests in 1 suite passed.
+✔ Test theSecondSolveSaysEachWarningOnce(_:) with 2 test cases passed.
+✔ Test theSecondSolveStartsFromTheCallersWarmStart(_:) with 2 test cases passed.
+
+restored Sources/ZTronLPSimplex/Simplex.swift
+restored Sources/ZTronLPInteriorPoint/InteriorPoint.swift
+restored Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift
+
+Mutant D again (2026-12-13), after the session changed how theSecondSolveSaysEachWarningOnce records
+its events (the test support's EventRecorder in place of a box with a lock, for the lint):
+code: ✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✔ Test theSecondSolveSaysEachWarningOnce(_:) with 2 test cases passed.
+✔ Test run with 2 tests in 1 suite passed.
+
+mutant D: ✔ Test presolvesRayIsCheckedAtTheCallersTolerance(_:) with 2 test cases passed.
+✘ Test theSecondSolveSaysEachWarningOnce(_:) with 2 test cases failed with 4 issues.
+✘ Test run with 2 tests in 1 suite failed with 4 issues.
+

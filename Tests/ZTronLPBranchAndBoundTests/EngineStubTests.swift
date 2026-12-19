@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import ZTronLPCore
 import ZTronLPNumerics
@@ -140,5 +141,165 @@ struct CountingEngine: NodeLPStrategy {
         var loose: [BoundChange] = []
         search.applyReducedCostFixing(state, into: &loose, cutoff: 1_000, skipping: nil)
         #expect(loose.isEmpty)
+    }
+}
+
+// MARK: - Engines with another state type (specification v0.2 §6.4; group CUT-15)
+
+/// Holds the bases that a `BoxedBasisEngine` hands out as `Int`s.
+final class BasisBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var bases: [Basis] = []
+
+    func put(_ basis: Basis) -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        bases.append(basis)
+        return bases.count - 1
+    }
+
+    func get(_ id: Int) -> Basis {
+        lock.lock()
+        defer { lock.unlock() }
+        return bases[id]
+    }
+}
+
+/// A node engine whose `State` is an `Int`, not a `Basis`: the dual simplex underneath, its
+/// bases kept in a box. It counts the roots it solved, by the length of its LPs' row lists.
+struct BoxedBasisEngine: NodeLPStrategy {
+    typealias State = Int
+    typealias Worker = SimplexEngine
+
+    let inner = Simplex(.dual)
+    let box = BasisBox()
+    let rootRows = RowLog()
+
+    final class RowLog: @unchecked Sendable {
+        private let lock = NSLock()
+        private var rows: [Int] = []
+        func add(_ m: Int) { lock.lock(); rows.append(m); lock.unlock() }
+        var all: [Int] { lock.lock(); defer { lock.unlock() }; return rows }
+    }
+
+    func solve(_ problem: CompiledLP, context: SolveContext) async throws -> SimplexAnalysis {
+        try await inner.solve(problem, context: context)
+    }
+
+    func makeWorker(lp: CompiledLP, context: SolveContext) -> SimplexEngine {
+        rootRows.add(lp.m)
+        return inner.makeWorker(lp: lp, context: context)
+    }
+
+    private func boxed(_ r: NodeLPResult<Basis>) -> NodeLPResult<Int> {
+        NodeLPResult(
+            outcome: {
+                switch r.outcome {
+                case .optimal(let o, let x, let d): return .optimal(objective: o, x: x, reducedCosts: d)
+                case .infeasible: return .infeasible
+                case .cutoff: return .cutoff
+                case .unbounded: return .unbounded
+                case .limit: return .limit
+                }
+            }(), state: box.put(r.state), iterations: r.iterations, dualBound: r.dualBound)
+    }
+
+    func solveRoot(_ w: inout SimplexEngine, gate: inout WorkGate) async throws -> NodeLPResult<Int> {
+        boxed(try await inner.solveRoot(&w, gate: &gate))
+    }
+
+    func solveNode(
+        _ w: inout SimplexEngine, changes: [BoundChange], parent: Int, cutoff: Double?, iterationLimit: Int,
+        gate: inout WorkGate
+    ) async throws -> NodeLPResult<Int> {
+        boxed(
+            try await inner.solveNode(
+                &w, changes: changes, parent: box.get(parent), cutoff: cutoff, iterationLimit: iterationLimit,
+                gate: &gate))
+    }
+
+    func rootAnalysis(_ result: NodeLPResult<Int>, worker: borrowing SimplexEngine) -> SimplexAnalysis {
+        inner.rootAnalysis(
+            NodeLPResult(outcome: .infeasible, state: box.get(result.state), iterations: result.iterations, dualBound: nil),
+            worker: worker)
+    }
+}
+
+@Suite struct EngineStateTypeCutTests {
+    /// Row CUT-15.1. With an engine whose state is not a `Basis` the loop solves the LP itself
+    /// and runs: rounds, and cuts applied, as with a shipped engine.
+    @Test func theLoopFindsItsOwnBasis() async throws {
+        for minimize in [false, true] {
+            let lp = BranchAndBoundCutWiringTests.knapsack(minimize: minimize)
+            let analysis = try await BranchAndBound(engine: BoxedBasisEngine(), cuts: .default, deterministic: true).solve(lp)
+            #expect(analysis.cuts.rounds > 0, "rounds \(analysis.cuts.rounds), minimize \(minimize)")
+        }
+    }
+
+    /// Row CUT-15.2. The engine solves the LP with the cuts once more: its second worker has
+    /// more rows than its first, and the search proves the optimum known by enumeration.
+    @Test func aStubEngineSolvesWithCuts() async throws {
+        for seed in 0..<8 {
+            let lp = InstanceGenerator.randomMILP(rows: 4, columns: 10, seed: UInt64(900 + seed), upper: 1)
+            let expected = try #require(bruteForce(lp))
+            let engine = BoxedBasisEngine()
+            let analysis = try await BranchAndBound(engine: engine, cuts: .default, deterministic: true).solve(lp)
+            #expect(analysis.status == .optimal, "seed \(seed): \(analysis.status)")
+            #expect(abs(analysis.objectiveValue! - expected) <= 1e-6, "seed \(seed): \(analysis.objectiveValue!) vs \(expected)")
+        }
+        let lp = BranchAndBoundCutWiringTests.knapsack()
+        let engine = BoxedBasisEngine()
+        let analysis = try await BranchAndBound(engine: engine, cuts: .default, deterministic: true).solve(lp)
+        #expect(analysis.status == .optimal && abs(analysis.objectiveValue! - 21) <= 1e-9)
+        let rows = engine.rootRows.all
+        #expect(rows.count >= 2 && rows.contains { $0 > lp.m }, "workers were built on LPs of \(rows) rows; the problem has \(lp.m)")
+    }
+
+    /// Row CUT-15.3. With `cuts: .none` the stub engine's search is the one of the engine it
+    /// wraps: the same nodes, the same optimum, and no LP with cuts is built.
+    @Test func aStubEngineWithoutCutsIsUnchanged() async throws {
+        for minimize in [false, true] {
+            let lp = BranchAndBoundCutWiringTests.knapsack(minimize: minimize)
+            let stub = BoxedBasisEngine()
+            let boxed = try await BranchAndBound(engine: stub, cuts: .none, deterministic: true).solve(lp)
+            let plain = try await BranchAndBound(engine: Simplex(.dual), cuts: .none, deterministic: true).solve(lp)
+            #expect(boxed.status == plain.status)
+            #expect(boxed.nodesProcessed == plain.nodesProcessed, "\(boxed.nodesProcessed) vs \(plain.nodesProcessed)")
+            #expect(boxed.objectiveValue == plain.objectiveValue)
+            #expect(boxed.cuts.rounds == 0)
+            #expect(stub.rootRows.all.allSatisfy { $0 == lp.m })
+        }
+    }
+}
+
+extension EngineStateTypeCutTests {
+    /// CUT-15 review, finding 2: the success path is the one that ran. With a stub engine the
+    /// tree keeps cuts and its root is the engine's solve of the LP with them, so the root's
+    /// bound is the loop's and the search proves the optimum.
+    @Test func theStubEnginesSearchKeepsTheCuts() async throws {
+        let lp = BranchAndBoundCutWiringTests.knapsack()
+        let engine = BoxedBasisEngine()
+        let analysis = try await BranchAndBound(engine: engine, cuts: .default, deterministic: true).solve(lp)
+        #expect(analysis.status == .optimal)
+        #expect(analysis.cuts.kept > 0, "kept \(analysis.cuts.kept)")
+        // The workers after the root's are built on the LP with the kept cuts.
+        let rows = engine.rootRows.all
+        #expect(rows.dropFirst().allSatisfy { $0 == lp.m + analysis.cuts.kept }, "rows \(rows), kept \(analysis.cuts.kept)")
+    }
+
+    /// CUT-15 review, finding 7: row CUT-15.3 in its own words, "node count and optimum". With
+    /// `cuts: .none` the stub engine gives the numbers recorded for `Simplex(.dual)` on the
+    /// knapsack before CUT-14 (`aSearchWithoutCutsIsWhatItWasBeforeTheLoop`: 7 nodes, optimum
+    /// 21), under the same `deterministic: true`, `seed: 7` and one thread. Its LP iterations are
+    /// 9, not the 19 recorded: the stub does not implement `countedProbe`, so its probes are not
+    /// counted (`BranchAndBoundAnalysis.lpIterations`), and the row does not ask for them.
+    @Test func aStubEngineWithoutCutsGivesTheNumbersRecordedBeforeCUT14() async throws {
+        var context = SolveContext()
+        context.threads = 1
+        let analysis = try await BranchAndBound(engine: BoxedBasisEngine(), cuts: .none, deterministic: true, seed: 7)
+            .solve(BranchAndBoundCutWiringTests.knapsack(), context: context)
+        #expect(analysis.status == .optimal)
+        #expect(analysis.objectiveValue == 21)
+        #expect(analysis.nodesProcessed == 7, "nodes \(analysis.nodesProcessed)")
     }
 }

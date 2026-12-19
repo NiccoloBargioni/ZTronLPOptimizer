@@ -1,0 +1,10 @@
+{
+ "step": "PRE-09.4",
+ "cells": [
+  {
+   "old": "nothing is added to the duals. | `dominatedColumnsNeedNoDualRepair`",
+   "add": " Built (2026-12-12): `.fixed` where the original bounds are equal (the status `Basis.nonbasicStatus` gives equal bounds; met only with rule 1 off). The upper case cites `postsolve_nothing_to_repair_up` and `postsolve_optimal_up`. Further tests: `aDominatedColumnOnASingletonRowsBoundIsBasic` (the bound a singleton row made: the column comes back basic, the row's logical nonbasic, duals [1, 0], dual objective −1 and −4; no code was needed, the walk treats the column like a forced one) and `aDominatedColumnIsNonbasicAtTheBoundItTook`. Seen red on the statuses only: the dual assertions were green at red, since nothing is added to the duals from PRE-09.2 on."
+  }
+ ],
+ "note": "PRE-09.4 built and applied: expandedBasis gives the bound taken, .fixed where the original bounds are equal; nothing for the duals. Seen red on the statuses only; 111 of 111 PresolveTests in the checkout."
+}

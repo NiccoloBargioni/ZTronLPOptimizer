@@ -1,0 +1,11 @@
+--- PresolveRules+DuplicateRows.swift
++++ PresolveRules+DuplicateRows.swift
+@@ -281,7 +281,7 @@
+             let p = a.values[j]
+             let q = b.values[j]
+             guard p.isFinite, p != 0, q.isFinite, q != 0 else { return nil }
+-            let allowed = duplicateRatioTolerance * Swift.min(Swift.abs(p), Swift.abs(q))
++            let allowed = duplicateRatioTolerance * Swift.max(Swift.abs(p), Swift.abs(q))
+             guard Swift.abs(p - q) <= allowed else { return nil }
+         }
+         return ratio

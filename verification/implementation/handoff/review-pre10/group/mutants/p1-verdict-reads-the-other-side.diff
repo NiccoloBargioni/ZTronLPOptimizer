@@ -1,0 +1,11 @@
+--- Sources/ZTronLPCore/Model/PresolveRules+Activity.swift
++++ Sources/ZTronLPCore/Model/PresolveRules+Activity.swift
+@@ -196,7 +196,7 @@
+             let magnitude = Swift.abs(a * ((a > 0) == atMinimum ? xl[j] : xu[j]))
+             if magnitude <= RowActivity.largestSummedContribution { contributions += magnitude }
+         }
+-        let moved = shift(row: row, side: atMinimum ? .upper : .lower)
++        let moved = shift(row: row, side: atMinimum ? .lower : .upper)
+         return Swift.max(rowMagnitudeTolerance(row: row), feasibility * moved, feasibility * contributions)
+     }
+ 

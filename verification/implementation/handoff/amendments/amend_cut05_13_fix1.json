@@ -1,0 +1,40 @@
+{
+ "step": "CUT-05.13",
+ "replace": [
+  {
+   "old": "for every logical, and s = A·x. It holds at every point and for any ρ: nothing below\n   asks how close the computed ρ is to a row of B⁻¹.",
+   "new": "for every logical, and s = A·x. It holds at every point and for any ρ: nothing below\n   asks how close the computed ρ is to a row of B⁻¹. The ρ used is the solve's with one\n   change: the multiplier of a row whose logical is basic and is not the row's own column\n   is set to 0, its value in the exact row (`B4_basic_logical_multiplier` of\n   `verification/lean/GomoryBasicLogicals.lean`). What the solve leaves there is rounding,\n   and it put a term on a logical that can sit 1e5 from its side with no bound to drop the\n   term against (CUT-05.13, finding 1 of its review)."
+  },
+  {
+   "old": "the cheaper is taken, the raise on a\n   tie and wherever R_j is infinite. A nonbasic column has t* = 0 and is raised for\n   nothing.",
+   "new": "the cheaper is taken, the raise on a\n   tie. Where R_j is infinite the term cannot be dropped, and a raise costs floor·t*_j with\n   nothing to hold it: on the 13 netlib LPs it took the whole violation of 63 cuts in 620\n   (CUT-05.13). A logical there is raised all the same (the basic logical of another row\n   has no term: step 1). The term of a structural column is left as it is, however small:\n   §6.7 settles its column after the substitution of step 4, on the coefficient the cut\n   will carry. A nonbasic column with a range has t* = 0 and is raised for\n   nothing."
+  },
+  {
+   "old": "(−ρ_i, 0, 0) for every logical with ρ_i ≠ 0, the basic ones included;",
+   "new": "(−ρ_i, 0, 0) for every logical with ρ_i ≠ 0, the basic ones included (since the repair of finding 1 of CUT-05.13: after the multiplier of every row whose logical is basic and is not the row's own column has been set to 0, so that such a logical has no entry and the structural entries are those of that ρ; `aBasicLogicalHasNoEntryInTheRowOfAnotherBasicColumn`, `noRowOfTheNetlibProblemsHasAnEntryOnTheBasicLogicalOfAnotherRow`);"
+  },
+  {
+   "old": "and otherwise its γ becomes the floor; a term whose range is 0",
+   "new": "and otherwise its γ becomes the floor (since fix cycle 1, below: but a term on a structural column whose range is infinite keeps its own γ and is left to §6.7); a term whose range is 0"
+  },
+  {
+   "old": "x1 in [0, +∞) basic at 0, x1's term is raised to the floor 4e-6 and `dropped` is 0; with x1 basic at 30 it is raised and the left side at the LP point is 1.2e-4 to 1e-3 relative; a nonbasic column in [0, +∞) with γ = 1.1e-16 is raised;",
+   "new": "x1 in [0, +∞) basic at 0, x1's term keeps its γ of 2⁻⁵³ and `dropped` is 0 (the row first had it raised to the floor 4e-6); with x1 basic at 30 it keeps it and the left side at the LP point is 30·γ, 3.33e-15 (first: raised, 1.2e-4); a nonbasic column in [0, +∞) with γ = 1.1e-16 keeps it (first: raised); a logical without a range is raised to the floor;"
+  }
+ ],
+ "cells": [
+  {
+   "old": "Finding 6 is an equivalent mutant. | `aSmallTermIsDroppedOrRaisedByItsCost`: on the model of CUT-05.8 x1's term is dropp",
+   "add": " Fix cycle 1 of finding 1 (2026-12-12; Opus 5.5 at max effort, tests first; `handoff/review-cut05-13/fix-cycle-1.md`). Measured first by the author on the 13 netlib LPs: 63 of 620 cuts no longer violated, 385 with more than 1% lost, 87% of the loss on basic logicals (NOTES.md, \"The small terms on real problems\"). Lean first: `verification/lean/GomoryBasicLogicals.lean`. Two changes: `Tableau.wholeRow` sets the multiplier of every row whose logical is basic and is not the row's own column to 0 (CUT-05.8), and `settleSmallTerms(_:structuralColumns:)` keeps the γ of a term below the floor on a structural column whose range is infinite. Both red tests pass unchanged and are in `CutTests+ReviewGaps.swift` (netlib: 620 cuts, 0 lost, 0 weakened, largest loss 3.4e-9). Finding 4 is settled with it: the docs say what holds (over the terms at the floor or above the largest is a little more than 5e5 times the smallest) and its test asserts that. Eight mutants of the two changes each fail a test of the cycle (`handoff/redgreen-cut05/cut05.13-fix1-mutants.tsv`). Found on the way, low, open with a failing test: `aMultiplierSetToZeroDoesNotGiveAColumnWithoutABoundAnEntry` (two roundings of a solve that cancel exactly; built by hand, not seen on netlib or on the 70 problems). Not reached, and the owner's: end to end, by a probe, 46 of the 620 are still lost to the raise of §6.7 (CUT-05.14). The author's two measurement tests are re-recorded for the rule as repaired."
+  },
+  {
+   "old": "The dynamism test stays as a guard. | `aSmallCoefficientIsDroppedOrRaised`: for",
+   "add": " Known before the build (CUT-05.13; NOTES.md, \"The small terms on real problems\"): the raise of a coefficient that cannot be dropped costs floor × the distance of its column from its bound. The cuts of `gomoryRow` on the netlib LPs carry 54,269 terms left for this step, and by a probe 46 of 620 cuts lose their whole violation to it. The row's reading is built; the finding gets its failing test with the build; keeping such a coefficient, which gives up the span of 5e5, is the owner's choice."
+  },
+  {
+   "old": "and is violated at the LP point (2.5, 0, 0, 0) by more than 0.99. | Fable 5.2 · xhigh | Opus 5.5 · high, ",
+   "add": " `theCutsOfTheNetlibProblemsEndToEnd` (a record, beside the preview of CUT-05.13's measurement): of the rows of the 13 netlib LPs that `gomoryRow` accepts, how many cuts `gomoryCut` returns, how many of them the LP point violates, and what the cleaning of §6.7 took."
+  }
+ ],
+ "note": "Fix cycle 1 of finding 1 of the review (high), on an Opus 5.5 agent at max effort in a scratch copy, tests first (568,540 tokens, 150 tool calls, 39.0 minutes; report saved by the session in handoff/review-cut05-13/fix-cycle-1.md, its brief beside it). Two changes: Tableau.wholeRow sets the multiplier of every row whose logical is basic and is not the row's own column to 0 before the entries are computed (Tableau.swift +39 -16; Lean GomoryBasicLogicals.lean); GomoryCuts.settleSmallTerms(_:structuralColumns:) keeps the γ of a term below the floor on a structural column whose range is infinite (GomoryCuts.swift +66 -35, Constants.swift +8 -4). Both red tests seen failing first (63 lost and 385 weakened of 620 netlib cuts; left side 4.0 against 1.0), four new tests seen red first (25 issues), all green after; the two red tests pass unchanged and moved to CutTests+ReviewGaps.swift (netlib: 620 cuts, 0 lost, 0 weakened, largest loss 3.4e-9). Tests rewritten for the rule: three claims of aSmallTermIsDroppedOrRaisedByItsCost, theSmallTermsAreSettledAgainstTheLargestCoefficient, aRowMadeTrivialByWhatItDroppedIsRefused, theWholeRowIsAnIdentity; finding 4 (wording) settled by the docs and its test, renamed. One finding by the cycle, low by the session, open with a failing test: aMultiplierSetToZeroDoesNotGiveAColumnWithoutABoundAnEntry. Checked by the session: the code lines read; eight mutants in a scratch copy, each failing a test besides the two records (cut05.13-fix1-mutants.tsv); with either change out alone the netlib test fails. The author then re-recorded its two measurement tests for the rule as repaired, with a preview of §6.7 (CutTests.swift +462 -510 against the fix's; numbers in cut05.13-measure-after-fix1.tsv): on netlib 54,269 terms kept in 592 of 620 cuts; by the rule of row CUT-05.14, 25,674 of their columns end at the floor or above, 4,846 are dropped, 22,869 raised, 880 cancel to 0, and 322 cuts keep more than 99%, 562 more than half, 46 are lost; with a coefficient that can only be raised left as it is, 540, 616 and 1. Applied to the checkout by the session: CutTests 119 of 119; CutReviewFindingTests 23 tests failing on purpose, 30 issues (cut05.13-fix1-both-suites-checkout.log). Review re-recorded as 8 findings, 5 settled (1 by the cycle, 2 and 3 by tests, 4 by the cycle, 6 equivalent), 3 open (5, 7, and the cycle's)."
+}

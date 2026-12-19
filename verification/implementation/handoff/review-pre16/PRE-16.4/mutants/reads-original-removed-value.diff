@@ -1,0 +1,11 @@
+--- ../logs/Presolve.swift.orig	2026-12-14 11:26:22
++++ m3.swift	2026-12-14 11:28:35
+@@ -1053,7 +1053,7 @@
+         var full = x
+         for step in steps {
+             if case .mergedColumn(let kept, let removed, let ratio, _, _, _, _) = step {
+-                full[kept] += ratio * full[removed]
++                full[kept] += ratio * x[removed]
+             }
+         }
+         return columnOrigin.map { full[Int($0)] }

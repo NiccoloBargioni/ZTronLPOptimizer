@@ -1,0 +1,139 @@
+// Notes of group PRE-16 (duplicate columns: the merge and its postsolve, rule P8) that the
+// steps' tests do not judge, each with its test: green (2026-12-14). Written by the session
+// after the build and the step reviews; the numbers are what the tests measured then.
+
+import Testing
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+
+/// What was measured beside the findings of group PRE-16 and found right, or found to be
+/// another open question's, kept green: the numbers are what the tests measured when they
+/// were written (2026-12-14, by the session).
+@Suite struct PRE16NoteTests {
+    /// The finding `anImpliedFreeColumnTakenBeforeAMergeKeepsItsPromise` cost a reduction,
+    /// not the answer, on its own problem. As first measured (before the repair of step
+    /// 16.6): the promise was called broken, the run was made again without implied free
+    /// columns, and it returned a reduced problem whose points come back inside every bound
+    /// and row of the problem as given, with the objective they had, the least of them the
+    /// problem's optimum, 10 (f = 10 − A, so the cost is 10 + 2A + 4B). Since the repair
+    /// (`impliedFreePromisesHold()` reads a merge step, PRE-16.6) the promise is called
+    /// kept and the first run stands, with one column left: the same holds of its points,
+    /// which is what this test asks, of whichever run answers.
+    @Test func thePromiseCalledBrokenCostsAReductionNotTheAnswerOnItsProblem() {
+        let inf = Double.infinity
+        let lp = denseLP(
+            rows: [[1, 1, 0], [0, 1, 2], [0, 3, 6]], rl: [10, -50, -inf], ru: [10, inf, 200], c: [1, 3, 4],
+            xl: [9, 0, 0], xu: [10, 1, 1])
+        let pre = Presolve.run(lp, options: Presolve.Options(rules: [.freeColumnSingletons, .duplicateColumns]))
+        #expect(pre.outcome == .reduced, "\(pre.outcome)")
+        var best = Double.infinity
+        var grid: [[Double]] = [[]]
+        for column in 0..<pre.reduced.n {
+            let lower = pre.reduced.xl[column]
+            let upper = pre.reduced.xu[column]
+            #expect(lower.isFinite && upper.isFinite, "column \(column) of the reduced problem: [\(lower), \(upper)]")
+            guard lower.isFinite, upper.isFinite else { return }
+            grid = grid.flatMap { head in [lower, (lower + upper) / 2, upper].map { head + [$0] } }
+        }
+        var feasible = 0
+        for point in grid {
+            let reducedViolation = pre.reduced.maxViolation(at: point)
+            guard reducedViolation.bounds == 0, reducedViolation.rows <= 1e-9 else { continue }
+            feasible += 1
+            let x = pre.expandPrimal(point)
+            let violation = lp.maxViolation(at: x)
+            #expect(violation.bounds <= 1e-9 && violation.rows <= 1e-9, "reduced point \(point) comes back as \(x), violation \(violation)")
+            let objective = lp.objective(at: x)
+            #expect(Swift.abs(objective - pre.reduced.objective(at: point)) <= 1e-9, "objective \(objective) at \(point)")
+            best = Swift.min(best, objective)
+        }
+        print("PRE-16 note: the reduced problem is \(pre.reduced.m) x \(pre.reduced.n); \(feasible) of \(grid.count) grid points feasible; least objective \(best)")
+        #expect(feasible > 0 && Swift.abs(best - 10) <= 1e-9, "\(feasible) feasible points, least objective \(best)")
+    }
+
+    /// The finding `aSolvedProblemsPointIsInsideItsBoundsWhereAPromiseWasReadOverTheRemovedColumn`
+    /// by rule set. As first measured (before the repair of step 16.6): with the rules of
+    /// the review (v0.1, P4, P6, P8) the point came back with x_f = −4.999999969612645e-05
+    /// (a bound missed by 5e-5, a row by 5e-9); with the same rules without P8 the presolve
+    /// answered "infeasible" (the promise is called broken, the run is made again, and the
+    /// crossing of f's bounds by 5e-5 is above the tolerance); with the default rules, with
+    /// and without P8, the point missed a bound by 5e-9 and no more.
+    ///
+    /// Since the repair (`impliedFreePromisesHold()` reads a merge step, PRE-16.6) the
+    /// rules of the review answer what the same rules without P8 answer, "infeasible"
+    /// with the same sentence, and no point comes back outside a bound; the default rules,
+    /// with and without P8, answer as before. (The problem as given has no point: its rows
+    /// cross by 1e-8.)
+    @Test func thePointOutsideItsBoundsByRuleSet() {
+        let inf = Double.infinity
+        let lp = denseLP(
+            rows: [[1, 1, 0, 0], [3, 3, 0, 0], [0, 1, 1e-4, 0], [0, 1, 0, -1]],
+            rl: [1, -inf, 1, 1 + 1e-8], ru: [inf, 20, 1, inf],
+            c: [1, 1, 0, 1], xl: [0, 0, 0, 0], xu: [1, 1, 1e4, inf])
+        let reviewed = Presolve.Options.Rules.v01.union([.dominatedColumns, .freeColumnSingletons, .duplicateColumns])
+        for rules in [reviewed, reviewed.subtracting([.duplicateColumns])] {
+            let pre = Presolve.run(lp, options: Presolve.Options(rules: rules))
+            if case .infeasible(let reason) = pre.outcome {
+                #expect(reason.contains("lower bound 0.0 above upper bound -4.99999"), "\(reason)")
+            } else {
+                Issue.record("rules \(rules.rawValue): the outcome is \(pre.outcome)")
+            }
+        }
+        for rules in [Presolve.Options.Rules.all.subtracting([.duplicateColumns]), Presolve.Options.Rules.all.union([.duplicateColumns])] {
+            let pre = Presolve.run(lp, options: Presolve.Options(rules: rules))
+            #expect(pre.outcome == .solved, "\(pre.outcome)")
+            guard pre.outcome == .solved else { continue }
+            let violation = lp.maxViolation(at: pre.expandPrimal([]))
+            #expect(violation.bounds <= 1e-8 && violation.rows <= 1e-8, "\(violation)")
+        }
+    }
+
+    /// The finding of the review of step 16.3 (`ReviewPRE163FindingTests`: on planted seed 29
+    /// the default rules with P8 record column 0 as improving forever on a problem with an
+    /// optimum) is open question 28 of §13.17, reached through a merge. Columns 9 and 11 of
+    /// the instance are singletons of one row, with costs in the ratio of their entries and
+    /// both in [0, ∞): the merge makes of them a column without bounds, rule P6 takes it as a
+    /// free column singleton and moves its cost onto the other columns of the row, and the
+    /// cost left on column 0 is −2.4e-16 where the exact one may be 0: a rounding of the
+    /// data, which the default reading of `Presolve.Options.zeroCost` keeps
+    /// (`.withinAccountedRounding`) and the other reading writes as 0
+    /// (`.withinRoundingFloor`). As measured: under the default reading the record is made,
+    /// its ray is refused by the ray check, and the working cost is not 0 and below 1e-15 in
+    /// size; under the other reading there is no record and the working cost is 0; without
+    /// P8 there is no record under either. (Since step 16.6 the default rules hold P8: the
+    /// record is made on every solve of this instance, and the engines refuse it and solve
+    /// again without presolve.)
+    @Test func theRecordOnSeed29IsARoundingOfTheDataThatTheOtherZeroCostReadingWritesAsZero() {
+        let lp = PRE15NoteTests.instance(29).lp
+        let withP8 = Presolve.Options.Rules.all.union([.duplicateColumns])
+        func run(_ rules: Presolve.Options.Rules, _ zeroCost: Presolve.Options.ZeroCost) -> PresolveWorkspace {
+            var workspace = PresolveWorkspace(
+                lp, tolerances: .default, mode: .full, options: Presolve.Options(rules: rules, zeroCost: zeroCost))
+            #expect(workspace.runPasses(stop: { false }) == nil)
+            return workspace
+        }
+        let kept = run(withP8, .withinAccountedRounding)
+        #expect(kept.unboundedColumn == 0 && kept.c[0] != 0 && Swift.abs(kept.c[0]) < 1e-15, "\(String(describing: kept.unboundedColumn)), cost \(kept.c[0])")
+        let pre = Presolve.run(lp, options: Presolve.Options(rules: withP8))
+        #expect(pre.unboundedColumnRay().map { lp.rayCheck($0) != nil } == true, "the ray of the record is refused")
+        let written = run(withP8, .withinRoundingFloor)
+        #expect(written.unboundedColumn == nil && written.c[0] == 0, "\(String(describing: written.unboundedColumn)), cost \(written.c[0])")
+        for zeroCost in Presolve.Options.ZeroCost.allCases {
+            #expect(run(Presolve.Options.Rules.all.subtracting([.duplicateColumns]), zeroCost).unboundedColumn == nil, "without P8, \(zeroCost)")
+        }
+        print("PRE-16 note, seed 29: working cost of column 0 \(kept.c[0]) under .withinAccountedRounding (given \(lp.c[0])), \(written.c[0]) under .withinRoundingFloor")
+    }
+
+    /// Two columns that are exact multiples (λ = −2) with costs 1 and −2 + 5e-8: the costs are
+    /// outside the band in which a pair counts as proportional (1e-10 relative), so the pair
+    /// is not merged, and no column is fixed either: the rule records no step. The merge's
+    /// test of costs against the dual tolerance is asked only of pairs inside that band (the
+    /// review of step 16.5 met this and did not look into it).
+    @Test func costsFiveEMinus8ApartAreNeitherMergedNorFixed() {
+        let inf = Double.infinity
+        let lp = denseLP(rows: [[1, -2], [2, -4]], rl: [-10, -inf], ru: [inf, 30], c: [1, -2 + 5e-8], xl: [0, 0], xu: [5, 4])
+        var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Presolve.Options(rules: [.duplicateColumns]))
+        #expect(workspace.runPasses(stop: { false }) == nil)
+        #expect(workspace.steps.isEmpty, "\(workspace.steps)")
+    }
+}

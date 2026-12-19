@@ -1,0 +1,4 @@
+mutant	tests run	tests that fail
+zeroentry (finding 1: a column left out when its entry is 0, whatever its error)	71	anEntryOfZeroWithAnErrorStaysInTheWholeRow
+ownone (finding 5a: the row's own structural column forced to (1, 0, 0))	71	anEntryThatIsNotFiniteStaysInTheWholeRow, theWholeRowIsAnIdentity
+nobasiclogical (finding 5b: the logicals of other basic columns left out)	71	theWholeRowIsAnIdentity

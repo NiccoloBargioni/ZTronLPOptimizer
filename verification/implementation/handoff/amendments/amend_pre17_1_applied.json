@@ -1,0 +1,14 @@
+{
+ "step": "PRE-17.1",
+ "cells": [
+  {
+   "old": "repeat while something changed, at most `maxPasses` times. | `theRulesRunToAFixedPoint` and",
+   "add": " **Built and applied 2026-12-14.** One line moved: P7 ran after P1's test and now runs after the empty rows and columns, before P8; nothing else was out of the order. The doubleton equations of `.reduceMILP` (§7.4) are not in `runPasses` and were left."
+  },
+  {
+   "old": "`theRulesRunToAFixedPoint` and `aChainLongerThanThePassLimitLeavesAConsistentRemainder` pass with all rules on. | Fable 5.2 · high | no |",
+   "add": " **Green: 253 tests of the filter; both named tests pass unchanged (they passed before the move too).** New test `theRulesRunInTheOrderOfTheSpecification`: two rows of one column go to the singleton-row rule and not to P7 (2 firings and 1; red on the old order with 1 and 2). It shows P7 after the singleton rows only. Two counts brought up to date: the default rules merge 587 rows on the 100 planted instances, were 601 (13 planted rows leave by another rule first)."
+  }
+ ],
+ "note": "Built by Fable 5.2 at high effort in 4 minutes (112,146 tokens); with it RowAgainstABoundTests.theVerdictIsReadInTheColumnsUnits is green again under the default rules."
+}

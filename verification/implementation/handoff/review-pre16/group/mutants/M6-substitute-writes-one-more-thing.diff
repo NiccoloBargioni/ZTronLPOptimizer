@@ -1,0 +1,10 @@
+--- sources.orig/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-14 14:29:01
++++ pkg/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-14 14:41:53
+@@ -283,6 +283,7 @@
+         let product = coefficient * value
+         rowShift[row] += Swift.abs(product)
+         rowCount[row] -= 1
++        rlWidening[row] += Swift.abs(product)
+         guard product.isFinite else {
+             rl[row] -= product
+             ru[row] -= product

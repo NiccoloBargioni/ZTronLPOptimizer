@@ -1,0 +1,30 @@
+{
+ "step": "PRE-15.6",
+ "cells": [
+  {
+   "old": "an integer column has no key. | Fable 5.2 · high",
+   "add": " **Built and applied 2026-12-14; green.** `normalizedColumn(column:)`, `columnKey(column:)`, `columnsAreProportional(_:_:)` in the new file; the ratios 2, −7, −3.5 and 1 come back at distance 0.0 from the factor; an integer column has no key and is proportional to nothing, itself included. The key's gap for columns: `PRE15FindingTests.aColumnAndItsMultipleAtAMidpointOfTheKeyAreFound`, red."
+  },
+  {
+   "old": "both duplicate kinds are paired with their source. | Fable 5.2 · high",
+   "add": " **Built and applied 2026-12-14; green.** `duplicateColumnPairs()`, as `duplicateRowPairs()` word for word, no cap. 600 of 600 planted duplicates paired with their source (323 proportional, 277 dominated), ratio within 1.48e-16 of the planted factor; 247 pairs among columns that were not planted."
+  },
+  {
+   "old": "and a negative λ. | Fable 5.2 · high",
+   "add": " **Built and applied 2026-12-14; green.** `DuplicateColumnClass`, `classify(pair:)`, `CoreConstants.duplicateColumnCostTolerance`. Eleven hand-built pairs; three tests beyond the row's (the band held from both sides at 5e-11 and 2e-10; the working costs and costs that are not finite; for a negative ratio the cheaper column depends on which is kept)."
+  },
+  {
+   "old": "every `.duplicateDominated` column is removed at 0. | Fable 5.2 · high",
+   "add": " **Built and applied 2026-12-14; green.** `duplicateColumns()`, `dominationResiduals(kept:removed:ratio:)`, the call after `emptyColumns()` in `runPasses()`. All 277 planted dominated copies are fixed at 0 under P8 alone and under v0.1 with P8: 209 exact multiples, 68 rounded multiples (worst residual 2.14 rounding units), none through the range test. Tests beyond the row's: the four cases by hand, a pair that improves forever is left alone, the near multiple of the exact arithmetic is fixed only inside its range and its problem is not answered infeasible. Measured by the session (`PRE15NoteTests`, green): on the 100 instances 847 pairs, 123 with a negative ratio; 332 fixings in a first pass, 55 of columns that are not planted copies, 27 of a kept column, 6 at an upper bound; every fixed column is, at the known optimum, on the bound it is fixed at. What the residual test leaves open far out: `PRE15FindingTests.aRoundedMultipleColumnFarOutDoesNotLoseTheProblemsOnlyPoint`, red (§13.17 item 35)."
+  },
+  {
+   "old": "and the basis has m basic columns. | Sonnet 5.5 · high",
+   "add": " **Built and applied 2026-12-14; green; a test only.** 668 fixed columns over the 100 instances and two rule sets: a reduced cost of the wrong sign by 0.0 at worst, dual infeasibility 0.0, complementarity 7.1e-15, m basic columns."
+  },
+  {
+   "old": "and `integerDuplicatesAreLeftAlone`. | Sonnet 5.5 · high",
+   "add": " **Built and applied 2026-12-14; green; tests only.** The four cases of the table with the cheaper column bounded on its growing side: both columns stay; without that bound the table's column is fixed. Integer columns in either place or in both: no pair, no step."
+  }
+ ],
+ "note": "PRE-15.1 to PRE-15.6 built and applied through the journal (steps 1 to 4 by a Fable 5.2 high author, 5 and 6 by a Sonnet 5.5 high author, each kit read and applied by the session); PresolveTests 239 green; the rule runs only where rules names .duplicateColumns. The group's review is owed."
+}

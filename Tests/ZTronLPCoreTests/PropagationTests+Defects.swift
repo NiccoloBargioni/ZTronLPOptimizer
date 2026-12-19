@@ -25,9 +25,13 @@ fileprivate let tau = 1e-7
 /// r: the incumbent rule's allowance for rounding, 1e4 units in the last place.
 fileprivate let roundoff = 1e4 * Double.ulpOfOne
 
-/// A verbatim copy of `IncumbentRule` from `Sources/ZTronLPBranchAndBound/IncumbentRule.swift`
-/// (specification §4.1). The rule lives in the module ZTronLPBranchAndBound, which this test
-/// target does not import; the propagator answers to it.
+/// A copy of `IncumbentRule` from `Sources/ZTronLPBranchAndBound/IncumbentRule.swift`
+/// (specification §4.1), verbatim but for two lines: r is written out as its value, and since
+/// 2026-12-17 the rule refuses a row with a bound whose magnitude overflows, which this copy
+/// admits, as the rule did before.
+/// So it admits every point the rule admits, and a propagator that excludes none of its
+/// points excludes none of the rule's. The rule lives in the module ZTronLPBranchAndBound,
+/// which this test target does not import; the propagator answers to it.
 fileprivate enum IncumbentRule {
     /// Allowance for rounding, relative to the magnitudes a value is computed from (the sum of
     /// |aᵢⱼ·xⱼ| for a row activity, |bound| for a column): 1e4 units in the last place. It keeps

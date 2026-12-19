@@ -1,0 +1,10 @@
+{
+ "step": "PRE-12.4",
+ "cells": [
+  {
+   "old": "m basic columns, on the 100 instances. | Sonnet 5.5 · high",
+   "add": " **Built and applied 2026-12-13; green.** The test runs the 100 instances under P6 alone, beside the v0.1 rules and under the default rules, for every column P6 removed (planted implied 216, 216, 215; planted bounded 0, 1, 3; neither 11, 11, 14): worst distance outside a bound 0.0, own reduced cost at most 4.4e-16. Two departures from the row: the basis is judged on 100, 42 and 43 of the 100 runs (the known point is no vertex of the other reduced problems), and 1e-9 is the test's number on this family, not what the rule promises (its tolerance is the feasibility tolerance 1e-7 over max(1, the entry's magnitude); the test's comment gives 1e-9 for it, which is wrong). **Closing review of the group (Opus 5.5 at high effort): 1 critical, 0 high, 1 medium, 2 low; nothing repaired, each filed as a failing test.** Critical: the implied-free test reads the crossed working bounds of another column of the row; on `min x0 + 2r·x1`, `x0 + r·x1 = r`, `x1 ≥ 1 + 1e-7`, bounds [0, r] and [0, 1], r = 1e6, both simplex methods answer optimal with x0 = −0.05 where the run without presolve says infeasible (rerun by the session; with the rule as it was before PRE-12.3 the test passes). Medium: where one unit in the last place of a bound is above the tolerance the test accepts a bound the row misses by 0.05 in exact arithmetic (1e15; no engine answer worse than without presolve was seen). Low: `allCases` lists five of seven cases; the comment's 1e-9. Confirmed by the reviewer's runs: the bounded singletons P6 takes beside other rules are implied by the problem as given (192 adversarial runs, presolve on and off agree); the two families through both engines with presolve on and off agree; 8 mutants of the test and the guard are all caught."
+  }
+ ],
+ "note": "PRE-12.4: built and applied, green; closing review of group PRE-12 recorded (4 findings: 1 critical, 1 medium, 2 low; 0 fixed), each filed as a failing test (ReviewPRE12GroupSimplexFindingTests, ReviewPRE12GroupCoreFindingTests); nothing repaired; put to the owner."
+}

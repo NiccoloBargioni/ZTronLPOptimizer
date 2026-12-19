@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+# Reviewer's mutant runner for CutLoop.swift (CUT-13 review). Restores the file after each run.
+import re, subprocess, sys, shutil, json
+
+V = "/private/tmp/claude-501/s/883988362370/scratchpad/review"
+SRC = V + "/pkgr/Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift"
+ORIG = V + "/pkgr-CutLoop.orig.swift"
+
+P_BIND1 = 'precondition(0 <= m && m <= rows, "CutLoop: \\(m) rows of the problem, and the LP has \\(rows)")'
+P_BIND2 = 'result.basis.status.count == n + rows,'
+P_DROP = 'n == result.lp.n && m + result.cuts.count == result.lp.m,'
+RET = 'return (m..<rows).filter { result.basis.status[n + $0] != .basic }'
+END = 'if !keepingSlackCuts { result = droppingSlackCuts(result, original: lp) }\n        result.summary.kept = result.cuts.count'
+STATUS = 'status: Array(result.basis.status[..<(n + m)]) + binding.map { result.basis.status[n + $0] },'
+
+MUTANTS = {
+    "M1 bindingCuts: both preconditions removed": [
+        (P_BIND1, ''), ('precondition(\n            ' + P_BIND2, 'assert(\n            ' + P_BIND2.replace(',', ' || true,'))],
+    "M2 bindingCuts: status count precondition `>=`": [(P_BIND2, 'result.basis.status.count >= n + rows,')],
+    "M3 bindingCuts: `0 <= m` dropped from the precondition": [(P_BIND1, P_BIND1.replace('0 <= m && ', ''))],
+    "M4 droppingSlackCuts: `n == lp.n` weakened to `n <= lp.n`": [(P_DROP, P_DROP.replace('n == result.lp.n', 'n <= result.lp.n'))],
+    "M5 droppingSlackCuts: `m + cuts == lp.m` weakened to `<=`": [(P_DROP, P_DROP.replace('m + result.cuts.count == result.lp.m', 'm + result.cuts.count <= result.lp.m'))],
+    "M6 kept logicals given `.atLower` instead of their status": [(STATUS, 'status: Array(result.basis.status[..<(n + m)]) + binding.map { _ in BasisStatus.atLower },')],
+    "M7 runCutLoop drops only after more than one round": [(END, END.replace('if !keepingSlackCuts {', 'if !keepingSlackCuts && result.summary.rounds > 1 {'))],
+    "M8 runCutLoop does not drop after a re-solve that failed": [
+        ('var stalled = 0\n', 'var stalled = 0\n        var failedResolve = false\n'),
+        ('case .iterationLimit, .numericalFailure, .unbounded, .cutoff, .stopped: return false',
+         'case .iterationLimit, .numericalFailure, .unbounded, .cutoff, .stopped: failedResolve = true; return false'),
+        (END, END.replace('if !keepingSlackCuts {', 'if !keepingSlackCuts && !failedResolve {'))],
+    "M9 one slack cut tolerated (no dropping when only one is slack)": [
+        ('if binding.count == result.cuts.count { return result }', 'if binding.count >= result.cuts.count - 1 { return result }')],
+    "M10 kept counted before the dropping": [(END, 'result.summary.kept = result.cuts.count\n        if !keepingSlackCuts { result = droppingSlackCuts(result, original: lp) }')],
+    "M11 dropping also when keepingSlackCuts": [(END, END.replace('if !keepingSlackCuts {', 'if true {'))],
+    "M12 firstName 0": [('reduced.lp = augmented(original, with: reduced.cuts, firstName: 1)', 'reduced.lp = augmented(original, with: reduced.cuts, firstName: 0)')],
+    "M13 firstName result.cuts.count + 1": [('reduced.lp = augmented(original, with: reduced.cuts, firstName: 1)', 'reduced.lp = augmented(original, with: reduced.cuts, firstName: result.cuts.count + 1)')],
+    "M14 the problem's own statuses taken one entry late": [(STATUS, 'status: Array(result.basis.status[..<n]) + Array(result.basis.status[(n + 1)..<(n + m + 1)]) + binding.map { result.basis.status[n + $0] },')],
+    "M15 bindingCuts counts from row 0": [(RET, 'return (0..<rows).filter { result.basis.status[n + $0] != .basic }')],
+    "M16 bindingCuts counts from row m + 1": [(RET, 'return ((m + 1)..<Swift.max(m + 1, rows)).filter { result.basis.status[n + $0] != .basic }')],
+    "M17 an infeasible result reports kept 0": [(END, END.replace('result.summary.kept = result.cuts.count', 'result.summary.kept = result.infeasible ? 0 : result.cuts.count'))],
+    "M18 the bound moved down one ulp by the dropping": [('reduced.lp = augmented(original, with: reduced.cuts, firstName: 1)', 'reduced.lp = augmented(original, with: reduced.cuts, firstName: 1)\n        reduced.bound = result.bound.nextDown')],
+    "M19 the basic list rebuilt ascending": [('basic: result.basis.basic.filter { Int($0) < n + m })', 'basic: result.basis.basic.filter { Int($0) < n + m }.sorted())')],
+    "M20 the infeasible guard moved from droppingSlackCuts to runCutLoop": [
+        ('if result.infeasible { return result }\n', ''),
+        (END, END.replace('if !keepingSlackCuts {', 'if !keepingSlackCuts && !result.infeasible {'))],
+    "M21 the basic list emptied (loadBasis refills it)": [('basic: result.basis.basic.filter { Int($0) < n + m })', 'basic: [])')],
+    "M22 the slack cut test made by the point: a cut is also kept when tight at x within 1e-9": [
+        (RET, 'return (m..<rows).filter { i in result.basis.status[n + i] != .basic || { let r = result.lp.aT.range(ofColumn: i); var s = 0.0; for p in r { s += result.lp.aT.values[p] * result.x[Int(result.lp.aT.rowIndex[p])] }; return abs(s - result.lp.rl[i]) <= 1e-9 * Swift.max(1, abs(result.lp.rl[i])) }() }')],
+}
+
+def run(name, edits):
+    shutil.copy(ORIG, SRC)
+    text = open(SRC).read()
+    for old, new in edits:
+        if text.count(old) != 1:
+            return {"name": name, "error": f"pattern found {text.count(old)} times: {old[:60]!r}"}
+        text = text.replace(old, new)
+    open(SRC, "w").write(text)
+    try:
+        p = subprocess.run(["swift", "test", "--filter", "ZTronLPBranchAndBoundTests.CutTests"], cwd=V + "/pkgr",
+                           capture_output=True, text=True, timeout=1200)
+        out = p.stdout + p.stderr
+    finally:
+        shutil.copy(ORIG, SRC)
+    if "error:" in out and "Build complete" not in out and "Compiling" in out and "passed" not in out and "failed" not in out:
+        errs = [l for l in out.splitlines() if "error:" in l][:3]
+        return {"name": name, "error": "build: " + " | ".join(errs)}
+    failed = sorted(set(re.findall(r"✘ Test (\w+)\(\) (?:failed|recorded)", out)))
+    summary = [l for l in out.splitlines() if l.startswith("✔ Test run") or l.startswith("✘ Test run")]
+    crash = [l for l in out.splitlines() if "Fatal error" in l or "Precondition failed" in l][:2]
+    return {"name": name, "failed": failed, "summary": summary[-1] if summary else "no summary line", "crash": crash}
+
+if __name__ == "__main__":
+    names = sys.argv[1:] or list(MUTANTS)
+    for key in MUTANTS:
+        if not any(key.startswith(n) for n in names):
+            continue
+        r = run(key, MUTANTS[key])
+        print(json.dumps(r), flush=True)

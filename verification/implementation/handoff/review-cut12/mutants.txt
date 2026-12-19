@@ -1,0 +1,35 @@
+M00_base | compile errors: 0 | ✔ Test run with 370 tests in 1 suite passed after 10.127 seconds. | 
+M01_no_propagation | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 11.123 seconds with 39 issues. | aRoundIsMadeOfItsParts() aStopInAReSolveKeepsTheRoundsThatFinished() propagatedBoundsCanCostTheCutOfARow() 
+M02_propagate_cut_lp_each_round | compile errors: 0 | ✔ Test run with 370 tests in 1 suite passed after 10.305 seconds. | 
+M03_no_crossed_rule | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 10.394 seconds with 1 issue. | aColumnWhosePropagatedBoundsCrossKeepsItsOwn() 
+M04_maxRounds_le | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 10.812 seconds with 521 issues. | aResolveAtItsBudgetKeepsThePreviousRound() aRoundIsMadeOfItsParts() aRoundThatMovesTheBoundStartsTheCountAgain() aStopInAReSolveKeepsTheRoundsThatFinished() oneRoundRaisesTheBound() theLoopIsValidOnSmallModels() theLoopStopsAtMaxRounds() theStallIsRelativeToTheBound() 
+M05_budget_round_kept | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 10.156 seconds with 114 issues. | aResolveAtItsBudgetKeepsThePreviousRound() aResolveThatFailsKeepsThePreviousRound() 
+M06_infeasible_not_kept | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 10.610 seconds with 5 issues. | anInfeasibleCutLPIsReported() theLoopIsValidOnSmallModels() 
+M07_no_max_of_bounds | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 10.376 seconds with 3 issues. | theLargerBoundIsKept() theLoopIsValidOnSmallModels() 
+M08_stall_no_reset | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 10.401 seconds with 1 issue. | aRoundThatMovesTheBoundStartsTheCountAgain() 
+M09_stall_count_le | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 10.548 seconds with 6 issues. | aRoundThatMovesTheBoundStartsTheCountAgain() theLoopStopsWhenTheBoundStalls() theStallIsRelativeToTheBound() 
+M10_stall_threshold_before | compile errors: 0 | ✔ Test run with 370 tests in 1 suite passed after 10.689 seconds. | 
+M11_no_gate_check | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 10.207 seconds with 1 issue. | aStopInsideTheLoopIsNotAnError() 
+M12_catch_rethrows | compile errors: 2 | ✘ Test run with 370 tests in 1 suite failed after 14.043 seconds with 2 issues. | aStopInAReSolveKeepsTheRoundsThatFinished() aStopInsideTheLoopIsNotAnError() 
+M13_cut_numbering | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 31.543 seconds with 12 issues. | theResultBelongsTogetherAfterManyRounds() 
+M14_separated_counts_chosen | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 15.091 seconds with 42 issues. | aRoundIsMadeOfItsParts() 
+M15_refusals_dropped | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 14.208 seconds with 2 issues. | aRoundIsMadeOfItsParts() propagatedBoundsCanCostTheCutOfARow() 
+M16_root_bounds_internal | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 11.934 seconds with 2 issues. | oneRoundRaisesTheBound() theLargerBoundIsKept() 
+M17_lpIterations_assign | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 12.634 seconds with 5 issues. | aResolveAtItsBudgetKeepsThePreviousRound() 
+M18_limit_not_passed | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 11.736 seconds with 55 issues. | theSeparatorsAreTheOnesSwitchedOn() 
+M19_gomory_efficacy_not_passed | compile errors: 0 | ✔ Test run with 370 tests in 1 suite passed after 11.342 seconds. | 
+M20_cover_efficacy_not_passed | compile errors: 0 | ✔ Test run with 370 tests in 1 suite passed after 11.507 seconds. | 
+M21_cover_feasibility_zero | compile errors: 0 | ✔ Test run with 370 tests in 1 suite passed after 11.229 seconds. | 
+M22_infeasible_propagation_used | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 11.025 seconds with 2 issues. | contradictoryRowsLeaveTheOwnBounds() theLoopIsValidOnSmallModels() 
+M23_iterationLimit_dropped | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 10.948 seconds with 1 issue. | aResolveAtItsBudgetKeepsThePreviousRound() 
+M24_infeasible_continues | compile errors: 0 | ✔ Test run with 370 tests in 1 suite passed after 10.741 seconds. | 
+M25_applied_counts_found | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 11.087 seconds with 27 issues. | oneRoundRaisesTheBound() theLoopIsValidOnSmallModels() theResultBelongsTogetherAfterManyRounds() 
+M26_root_before_internal | compile errors: 0 | ✘ Test run with 370 tests in 1 suite failed after 10.703 seconds with 3 issues. | oneRoundRaisesTheBound() theLargerBoundIsKept() 
+ALLDONE
+M02_propagate_cut_lp_each_round | compile errors: 0 | ✔ Test run with 5 tests in 1 suite passed after 3.810 seconds. | 
+M19_gomory_efficacy_not_passed | compile errors: 0 | ✘ Test run with 5 tests in 1 suite failed after 1.685 seconds with 38 issues. | reviewKillEfficacyIsPassedOn() 
+M20_cover_efficacy_not_passed | compile errors: 0 | ✘ Test run with 5 tests in 1 suite failed after 1.350 seconds with 17 issues. | reviewKillEfficacyIsPassedOn() 
+M21_cover_feasibility_zero | compile errors: 0 | ✘ Test run with 5 tests in 1 suite failed after 1.237 seconds with 3 issues. | reviewKillCoversKeepAnAdmittedPoint() 
+M24_infeasible_continues | compile errors: 0 | ✘ Test run with 5 tests in 1 suite failed after 1.229 seconds with 1 issue. | reviewKillAnInfeasibleRoundEndsTheLoop() 
+M10_stall_threshold_before | compile errors: 0 | ✔ Test run with 5 tests in 1 suite passed after 1.236 seconds. | 
+ALLDONE

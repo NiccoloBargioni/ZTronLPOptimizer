@@ -1,0 +1,17 @@
+mutant (one change in MIRCuts.swift, scratch copy)	tests of MIRCutTests that fail on it	the tests before the review	the new test
+20.1 finding 4: a subnormal coefficient below 0 dropped	theSmallestNegativeCoefficientStays	the step's own tests pass	killed by theSmallestNegativeCoefficientStays
+20.2 finding 1: f to nearest	eachRoundingOfTheRowIsOnItsOwnSide	the step's own tests pass	killed by eachRoundingOfTheRowIsOnItsOwnSide
+20.2 finding 1: f downward	eachRoundingOfTheRowIsOnItsOwnSide	the step's own tests pass	killed by eachRoundingOfTheRowIsOnItsOwnSide
+20.2 finding 1: the ratio to nearest	eachRoundingOfTheRowIsOnItsOwnSide	the step's own tests pass	killed by eachRoundingOfTheRowIsOnItsOwnSide
+20.2 finding 1: the excess upward	eachRoundingOfTheRowIsOnItsOwnSide	the step's own tests pass	killed by eachRoundingOfTheRowIsOnItsOwnSide
+20.2 finding 1: the share to nearest	eachRoundingOfTheRowIsOnItsOwnSide	the step's own tests pass	killed by eachRoundingOfTheRowIsOnItsOwnSide
+20.2 finding 1: n + share to nearest	eachRoundingOfTheRowIsOnItsOwnSide	the step's own tests pass	killed by eachRoundingOfTheRowIsOnItsOwnSide
+20.2 finding 1: 1 - f downward in the share	eachRoundingOfTheRowIsOnItsOwnSide	the step's own tests pass	killed by eachRoundingOfTheRowIsOnItsOwnSide
+20.2 finding 1: 1 - f upward in the weight	eachRoundingOfTheRowIsOnItsOwnSide	the step's own tests pass	killed by eachRoundingOfTheRowIsOnItsOwnSide
+20.2 finding 2: the uncertain quotient not stepped down	aQuotientWhoseRemainderUnderflowsIsSteppedDown	the step's own tests pass	killed by aQuotientWhoseRemainderUnderflowsIsSteppedDown
+20.4 finding 3: each part taken of the last holder	theBestOfTheListIsDividedByTwoFourAndEight	the step's own tests pass	killed by theBestOfTheListIsDividedByTwoFourAndEight
+20.4 finding 3: the last divisor of the list divided	aSlackGoesBackOntoItsColumnAndItsBinary, theBestOfTheListIsDividedByTwoFourAndEight	the step's own tests fail: aSlackGoesBackOntoItsColumnAndItsBinary	killed by theBestOfTheListIsDividedByTwoFourAndEight
+20.4 finding 3: the largest divisor of the list divided	aSlackGoesBackOntoItsColumnAndItsBinary, theBestOfTheListIsDividedByTwoFourAndEight	the step's own tests fail: aSlackGoesBackOntoItsColumnAndItsBinary	killed by theBestOfTheListIsDividedByTwoFourAndEight
+20.5 finding 3: the side by one fused rounding to nearest	aRiseWithinTheGainIsNotKept, theSideOfATurnedRowIsAboveOneFusedRounding	the step's own tests pass	killed by theSideOfATurnedRowIsAboveOneFusedRounding
+20.5 finding 4: a change kept on any rise	aRiseWithinTheGainIsNotKept, complementingNeverLowersTheEfficacy	the step's own tests fail: complementingNeverLowersTheEfficacy	killed by aRiseWithinTheGainIsNotKept
+20.3 finding 4: the tolerance relative to the smaller	theDivisorToleranceIsRelativeToTheLarger	the step's own tests pass	killed by theDivisorToleranceIsRelativeToTheLarger

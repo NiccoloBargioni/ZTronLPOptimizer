@@ -1,0 +1,10 @@
+{
+ "step": "CUT-12.5",
+ "cells": [
+  {
+   "old": "the loop returns 0 rounds without throwing. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 (see row CUT-12.1). The result does not say that a stop ended the loop; the caller's gate does at its next check. The one error still thrown is the engine's `SolverError.internalInconsistency`. The propagation and the separators have no check of their own inside (for CUT-16). 2 tests: the row's, and a stop inside a re-solve, which keeps the rounds that finished. Red against a loop that checks nothing and throws the stop on: 2 issues in 2. Filter `CutTests`: 369 of 369 at the apply (`handoff/redgreen-cut12/cut12.5-*`)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): the gate check of each round, StopSignal caught. 2 tests, red 2 issues in 2."
+}

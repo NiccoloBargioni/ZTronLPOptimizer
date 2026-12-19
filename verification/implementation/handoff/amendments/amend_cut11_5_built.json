@@ -1,0 +1,10 @@
+{
+ "step": "CUT-11.5",
+ "replace": [
+  {
+   "old": "`theResolveEqualsAColdSolve`: the objective equals a cold `Simplex(.dual, presolve: false)` solve of the augmented LP to 1e-9, in fewer pivots. | Sonnet",
+   "new": "`theResolveEqualsAColdSolve`: the objective equals a cold `Simplex(.dual, presolve: false)` solve of the augmented LP to 1e-9, in under half the pivots over the LPs together, and on at most one LP in ten not in fewer. **Amended 2026-12-17 when the step was built.** The row said \"in fewer pivots\", of each LP. That is false: on the eleventh LP of the suite (4 rows, 5 columns) the re-solve takes 4 pivots and the cold solve 3, at one objective, and 4 also from a start that is not perturbed. Nothing in §6.3 claims it: a dual feasible start does not bound the length of the path. Measured (`handoff/redgreen-cut11/probe-pivots.swift.txt`): more pivots on 2 of 300 rows like the test's (705 pivots against 1,781 in all), on 0 of 300 single Gomory cuts (421 against 1,593), on 2 of 300 whole rounds of them (981 against 2,038). The test was written by Sonnet 5.5 · high (79,254 tokens, 3.3 minutes), who found the case and left the assertion as it was (`5-as-delivered-by-sonnet.swift.txt`); the session put the amended claim in its place and the counterexample in a test of its own, `aResolveCanTakeMorePivotsThanAColdSolve`. Measured: 21 pivots against 53 on the 10 LPs of a debug build, 68 against 166 on the 30 of a release build. Red against a cold start in `resolve` (4 issues) and against a row's bound moved by 0.5 in `augmented` (7 issues): `cut11.5-mutants.txt`. Filter `CutTests`: 333 of 333 at the apply. | Sonnet"
+  }
+ ],
+ "note": "Test by Sonnet 5.5 high, finished by the session. The row's 'in fewer pivots' is false on single LPs (LP 10: 4 against 3; 2 of 300): the row amended to the total, the counterexample kept as aResolveCanTakeMorePivotsThanAColdSolve. Red under two mutants (4 and 7 issues). CutTests 333 of 333."
+}

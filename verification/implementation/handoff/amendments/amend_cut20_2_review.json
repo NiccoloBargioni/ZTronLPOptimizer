@@ -1,0 +1,9 @@
+{
+ "step": "CUT-20.2",
+ "cells": [
+  {
+   "old": "(`cut20.2-*`). The step took 69 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 121,158 tokens, 7.5 minutes; `handoff/review-cut20.2/report.md`): 5 findings, none in the code critical or high (the reviewer's model of the function in exact fractions found no stored row stronger than the formula on 96,000 accepted inputs); 4 settled, 1 open. The reviewer read the step's own cut of the files before it was applied (the same bytes as `refs/steps/CUT-20.2`); the findings were settled after step 6 was in, with no code line changed (`handoff/review-cut20/SETTLED-steps.md`, mutants in `handoff/redgreen-cut20/cut20-review-mutants.tsv`). Settled: `eachRoundingOfTheRowIsOnItsOwnSide`, eight rows on each of which one rounding decides, with eight mutants that pass the step's tests and fail it; `aQuotientWhoseRemainderUnderflowsIsSteppedDown` for the branch that no test ran; three passages of the docs corrected (what is given away is a unit in the last place of the coefficient stored, 0.143 on `(2⁵⁰ + 0.75)x̄ ≤ 0.3`; `quotientDownward` is `+∞` where the quotient overflows; the reason 3.95 is refused). **Open (3, medium or low):** decimal sides at the window's ends are refused by how they are stored: 74 of the 100 rows `x̄ ≤ k + 0.95` and 74 of the 100 rows `x̄ ≤ k + 0.05` with k below 100. `decimalSidesAtTheWindowsEndsAreMostlyRefused` pins what is built; `aDecimalSideAtTheWindowsEndIsRounded` fails on purpose; §13.17, item 50."
+  }
+ ]
+}

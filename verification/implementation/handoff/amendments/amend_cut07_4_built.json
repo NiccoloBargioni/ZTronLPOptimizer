@@ -1,0 +1,10 @@
+{
+ "step": "CUT-07.4",
+ "cells": [
+  {
+   "old": "at least one returned cut has `violation(at:) > 0` there. | Sonnet 5.5 · high",
+   "add": " Built 2026-12-12 (see row CUT-07.3); shown red with every cut turned into a refusal (40 issues). Measured at 200 instances: 199 fractional optima, all cut off. The test's fractional is the author's: more than 1e-6 from an integer. The review's finding 2 (row CUT-07.5): the claim of this row is false of an optimum within a hundredth of an integer, which §6.5 does not try (`randomMILP(rows: 3, columns: 7, seed: 7165, integerFraction: 1, upper: 2, integralData: false)`, x₆ = 0.9981: no candidate, no cut); kept as the failing test `aFractionalOptimumIsCutOffWhereverRowCUT074SaysSo`. Whether this row or §6.5 changes is open. Filter `CutTests`: 196 of 196 at the apply."
+  }
+ ],
+ "note": "aFractionalOptimumIsCutOff, red with every cut turned into a refusal (40 issues); 199 fractional optima of 200, all cut off. The group's review found the row's claim false within its own wording (an optimum within a hundredth of an integer): a failing test, open. CutTests 196 of 196."
+}

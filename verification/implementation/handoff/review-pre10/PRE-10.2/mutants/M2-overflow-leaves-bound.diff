@@ -1,0 +1,10 @@
+--- a/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
++++ b/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
+@@ -359,7 +359,6 @@
+         }
+         let product = coefficient * columnBound
+         guard product.isFinite else {
+-            bound -= product
+             accumulated = .infinity
+             return 0
+         }

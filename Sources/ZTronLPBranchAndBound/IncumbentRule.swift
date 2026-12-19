@@ -14,7 +14,12 @@ enum IncumbentRule {
     /// Whether `point` may become an incumbent of `lp`: every value finite, every integer
     /// column exactly integral, every column bound met within `feasibility` (absolute, plus
     /// rounding), every row bound met within `feasibility` in the model's units and in the
-    /// row's own units (the row divided by its largest coefficient), plus rounding.
+    /// row's own units (the row divided by its largest coefficient), plus rounding. A row with
+    /// a finite bound is met only where its magnitude, Σⱼ |aᵢⱼ·xⱼ| as computed, is finite:
+    /// where it overflows, the allowance for rounding is +∞ and the bound limits nothing. Where
+    /// it is finite, the activity as computed is finite too (G3 of
+    /// `verification/lean/KnapsackGuards.lean`). A row without a finite bound is tested as
+    /// before, whatever its magnitude.
     static func admits(_ point: [Double], on lp: CompiledLP, feasibility: Double) -> Bool {
         guard point.count == lp.n else { return false }
         for column in lp.integerColumns {
@@ -42,6 +47,7 @@ enum IncumbentRule {
             }
         }
         for i in 0..<lp.m {
+            if lp.rl[i].isFinite || lp.ru[i].isFinite, !magnitude[i].isFinite { return false }
             // A row without coefficients has no units of its own.
             let unit = largest[i] > 0 ? Swift.min(1, largest[i]) : 1
             let slack = feasibility * unit + roundoff * magnitude[i]

@@ -1,0 +1,11 @@
+--- orig/Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 00:12:49
++++ pkg/Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 00:23:57
+@@ -971,7 +971,7 @@
+         // the reduced problem, which lacks the column where rule 4 removed it.
+         let withdrawn = outcome.status == .numericalFailure(Self.unverifiedRay)
+         let recordRead = pre.unboundedColumn != nil && (outcome.primalFeasible || outcome.isUnbounded || withdrawn)
+-        if recordRead, !Self.presolveRayHolds(pre, on: original, tolerance: rayTolerance) {
++        if false, recordRead, !Self.presolveRayHolds(pre, on: original, tolerance: rayTolerance) {
+             status = .numericalFailure(Self.unverifiedPresolveRay)
+             if !warnings.contains(Self.unverifiedPresolveRay) { warnings.append(Self.unverifiedPresolveRay) }
+             primalRay = nil

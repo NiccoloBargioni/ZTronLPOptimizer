@@ -1,0 +1,411 @@
+-product
+[34 / 35] ZTronLPMetalTests-product
+[37 / 38] ZTronLPNumericsTests-product
+[40 / 41] ZTronLPOptimizerTests-product
+[43 / 44] ZTronLPSimplexTests-product
+[46 / 47] ZTronLPTestSupportTests-product
+[59 / 59] ZTronLPOptimizer-product
+[59 / 60] ZTronLPBenchmarks-product
+Build complete! (4,42 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnboundedObjectiveTests started.
+◇ Test unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test unboundedResultHasNoObjective(_:) started.
+◇ Test aColumnThatImprovesForeverIsUnboundedWithAValidRay(_:) started.
+◇ Test engineLevelAnalysisHasNoObjective() started.
+◇ Test control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test case passing 1 argument method → .dual to unboundedResultHasNoObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to aColumnThatImprovesForeverIsUnboundedWithAValidRay(_:) started.
+◇ Test aColumnThatImprovesForeverInAnInfeasibleModelIsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .primal to unboundedResultHasNoObjective(_:) started.
+◇ Test case passing 1 argument method → .dual to unboundedThroughAnEmptyColumnHasNoObjective(_:) started.
+◇ Test case passing 1 argument method → .dual to aColumnThatImprovesForeverIsUnboundedWithAValidRay(_:) started.
+◇ Test case passing 1 argument method → .primal to control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test case passing 1 argument method → .dual to control_boundedVariantKeepsItsObjective(_:) started.
+◇ Test case passing 1 argument method → .primal to aColumnThatImprovesForeverInAnInfeasibleModelIsInfeasible(_:) started.
+◇ Test case passing 1 argument method → .dual to aColumnThatImprovesForeverInAnInfeasibleModelIsInfeasible(_:) started.
+✔ Test unboundedThroughAnEmptyColumnHasNoObjective(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test engineLevelAnalysisHasNoObjective() passed after 0.001 seconds.
+✔ Test unboundedResultHasNoObjective(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test aColumnThatImprovesForeverIsUnboundedWithAValidRay(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test control_boundedVariantKeepsItsObjective(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test aColumnThatImprovesForeverInAnInfeasibleModelIsInfeasible(_:) with 2 test cases passed after 0.001 seconds.
+✔ Suite UnboundedObjectiveTests passed after 0.002 seconds.
+✔ Test run with 6 tests in 1 suite passed after 0.002 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite PresolveReviewFindingTests started.
+◇ Suite "Presolve and postsolve" started.
+◇ Suite "Presolve: basis expansion with duals" started.
+◇ Suite "Presolve: row activities (P1)" started.
+◇ Test aRowOfLargeTermsWithinBothMeasuresIsForcing() started.
+◇ Test aRowLeftByAnInexactSubstitutionIsForcing() started.
+◇ Test anIntegerColumnIsNotFixedAtABoundThatIsNotWhole() started.
+◇ Test aRowThatCannotHoldIsInfeasibleByActivity() started.
+◇ Test aSlackTheDataStateIsNotGivenUpWhereAnotherRowMultipliesIt() started.
+◇ Test theActivityToleranceCountsWhatWasMovedIntoTheRow() started.
+◇ Test activitiesStayCurrentThroughThePasses() started.
+◇ Test theWorkspaceActivityMatchesARecomputation() started.
+◇ Test theReasonIsInTheModelsTerms() started.
+◇ Test whereTheRowCarriesTheColumnBothFormsAgree() started.
+◇ Test anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() started.
+◇ Test roundingCarriedByALargeCoefficientIsNotAVerdict() started.
+◇ Test aColumnFixedOnItsOwnLowerBoundStaysNonbasic() started.
+◇ Test aRowThatPinsAColumnAtZeroDoesNotCarryIt() started.
+◇ Test aColumnFixedOnItsOwnUpperBoundStaysNonbasic() started.
+◇ Test theActivityTestLeavesV01AndShortRowsAlone() started.
+◇ Test removedColumnsLeaveTheActivity() started.
+◇ Test impliedBoundsMatchHandComputation() started.
+✘ Test anIntegerColumnIsNotFixedAtABoundThatIsNotWhole() recorded an issue at PresolveReviewFindingTests.swift:120:9: Expectation failed: pre.columnOrigin.contains(0) || x[0] == x[0].rounded()
+↳ pre.columnOrigin.contains(0) || x[0] == x[0].rounded() → false
+↳   pre.columnOrigin.contains(0) → false
+↳   x[0] == x[0].rounded() → false
+✘ Test aRowOfLargeTermsWithinBothMeasuresIsForcing() recorded an issue at PresolveReviewFindingTests.swift:60:9: Expectation failed: ws.forcingSide(row: 0) == .upper
+↳ ws.forcingSide(row: 0) == .upper → false
+↳   ws.forcingSide(row: 0) → nil
+↳     some → .upper
+✘ Test aRowLeftByAnInexactSubstitutionIsForcing() recorded an issue at PresolveReviewFindingTests.swift:80:9: Expectation failed: ws.forcingSide(row: 0) == .upper
+↳ ws.forcingSide(row: 0) == .upper → false
+↳   ws.forcingSide(row: 0) → nil
+↳     some → .upper
+✘ Test aSlackTheDataStateIsNotGivenUpWhereAnotherRowMultipliesIt() recorded an issue at PresolveReviewFindingTests.swift:31:9: Expectation failed: Presolve.run(needs).outcome == .reduced
+↳ Presolve.run(needs).outcome == .reduced → false
+↳   Presolve.run(needs).outcome → .infeasible("column x3 has lower bound 0.0 above upper bound -50.0")
+↳     infeasible → "column x3 has lower bound 0.0 above upper bound -50.0"
+✘ Test anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() recorded an issue at PresolveReviewFindingTests.swift:102:9: Expectation failed: pre.outcome != .solved || lp.maxViolation(at: pre.expandPrimal([])).rows <= 1e-6
+↳ pre.outcome != .solved || lp.maxViolation(at: pre.expandPrimal([])).rows <= 1e-6 → false
+↳   pre.outcome != .solved → false
+↳   lp.maxViolation(at: pre.expandPrimal([])).rows <= 1e-6 → false
+✘ Test anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() recorded an issue at PresolveReviewFindingTests.swift:105:9: Expectation failed: v01.outcome != .solved || alone.maxViolation(at: v01.expandPrimal([])).rows <= 1e-6
+↳ v01.outcome != .solved || alone.maxViolation(at: v01.expandPrimal([])).rows <= 1e-6 → false
+↳   v01.outcome != .solved → false
+↳   alone.maxViolation(at: v01.expandPrimal([])).rows <= 1e-6 → false
+✘ Test aSlackTheDataStateIsNotGivenUpWhereAnotherRowMultipliesIt() recorded an issue at PresolveReviewFindingTests.swift:37:9: Expectation failed: pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -90
+↳ pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -90 → false
+↳   pre.outcome != .solved → false
+↳   lp.internalObjective(at: pre.expandPrimal([])) <= -90 → false
+◇ Test aForcingDualThatIsNotFiniteStaysVisible() started.
+◇ Test fixedColumnsAreSubstituted() started.
+◇ Test ofSeveralRowsOnOneColumnTheTightestClaimsTheDual() started.
+◇ Test aCostlessColumnWithoutLocksTakesItsLowerBoundFirst() started.
+◇ Test aStoredZeroForcesNothing() started.
+◇ Test aRedundantRowWithOneColumnBelongsToTheSingletonRule() started.
+◇ Test theReducedProblemOfTheNetlibSetIsPinned() started.
+◇ Test forcingRowsPostsolveToAnOptimalPair() started.
+◇ Test aSingletonRowClaimsNoRoundingOfAReducedCost() started.
+◇ Test aDominatedColumnOnASingletonRowsBoundIsBasic() started.
+◇ Test aForcingRowFixesItsColumnsAndGoes() started.
+◇ Test offIsTheIdentity() started.
+◇ Test aColumnInAnEquationIsLeftAlone() started.
+◇ Test aRedundantSideIsRelaxed() started.
+◇ Test aSecondImprovingColumnDoesNotReplaceTheFirst() started.
+◇ Test anEmptyColumnThatImprovesForeverIsRecordedNotDecided() started.
+◇ Test demonstration_aColumnInNoRowThatIsDominatedIsTakenByP4() started.
+◇ Test everyPlantedRedundantRowIsRemoved() started.
+◇ Test aDualRayIsMappedThroughAForcingRow() started.
+◇ Test forcedColumnsAreAtABoundNotFixed() started.
+◇ Test aRowEmptiedBySubstitutionIsChecked() started.
+✘ Test anIntegerColumnIsNotFixedAtABoundThatIsNotWhole() failed after 0.001 seconds with 1 issue.
+↳ /// Author of PRE-09, finding 5. §7.2 (amended 2026-12-12 from the proof): an integer
+↳ /// column is fixed at a whole value; at a stored bound that is not whole the fixing is
+↳ /// wrong for the integer problem (`fix_at_fractional_l_wrong` in
+↳ /// `verification/lean/DominatedColumns.lean`). With `.integerRounding` not among the
+↳ /// rules nothing rounds the bound and P4 takes it as stored: `min x − y`, `x + y ≤ 8`,
+↳ /// x integer in [0.5, 7.5], y in [0, 3] comes out solved at (0.5, 3); 1 is right. The
+↳ /// fixed columns and the forcing rows take a stored bound the same way.
+◇ Test theClaimCountsTheCostAmongTheTermsOfItsSum() started.
+◇ Test aRowImpliedUpToRoundingIsRemoved() started.
+◇ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() started.
+✘ Test aRowOfLargeTermsWithinBothMeasuresIsForcing() failed after 0.002 seconds with 1 issue.
+↳ /// Closing review of PRE-08, finding 2 (high by the rule that a defense must not refuse
+↳ /// a healthy case: 101 of 2,000 rows with coefficients of 1e3 to 1e6 that are forcing as
+↳ /// written in decimals, all of them within σ and ρ on the true numbers). The first test
+↳ /// of `forcingSide` compares the high part of the activity bound with the row bound
+↳ /// against the plain feasibility tolerance; §7.2 words it as P1's τ, which grows with the
+↳ /// row's magnitude. `87.3e6·x + 25.7e6·y ≥ 1071690000` with x ≤ 0 and y ≤ 41.7, written
+↳ /// as `−87.3e6·x − 25.7e6·y ≤ −1071690000`: forcing as written (25.7e6 × 41.7 =
+↳ /// 1071690000). In doubles the row has a slack of 7.3e-8 (41.7 is not a double), 6.8e-17
+↳ /// of what it sums; σ = 1.07e-3 and ρ = 8.73e-3. The high part of L is one unit in the
+↳ /// last place (1.19e-7) off the bound, and the row is refused.
+◇ Test anInexactProductEntersTheActivityWithItsRemainder() started.
+◇ Test aSlackHiddenInTheLowPartOfTheActivityForcesNothing() started.
+◇ Test aSubstitutedEntryLeavesItsRoundingInTheRowBounds() started.
+◇ Test aNonzeroForcingDualExchangesTheBasis() started.
+◇ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() started.
+✔ Test theActivityToleranceCountsWhatWasMovedIntoTheRow() passed after 0.002 seconds.
+◇ Test theRoundingOfARowWhoseTermsCancelIsMeasuredByTheTerms() started.
+◇ Test theRangeIsRelativeToTheBoundAColumnIsFixedAt() started.
+◇ Test emptyColumnsGoToTheBoundThatImprovesTheObjective() started.
+◇ Test postsolveInvariantsHoldOnRandomProblems() started.
+◇ Test theGateOfASingletonRowHoldsAtItsEdges() started.
+◇ Test locksMatchHandCounts() started.
+◇ Test aSlackSingletonRowGetsAZeroDual() started.
+◇ Test theForcingDualLeavesEveryReducedCostOnItsSide() started.
+◇ Test aRowMissedByMoreThanRoundingForcesNothing() started.
+◇ Test theForcingDualSkipsWhatCannotAttainIt() started.
+◇ Test demonstration_aBoundThatRoundingMovedLeavesARowNonbasicOffItsBound() started.
+◇ Test aRowForcingWithinRoundingMovesItsMissIntoTheBasicColumn() started.
+◇ Test postsolvedDualsAreOptimalOnConstructedProblems() started.
+◇ Test forcedColumnsExpandToTheirBounds() started.
+◇ Test aChainLongerThanThePassLimitLeavesAConsistentRemainder() started.
+◇ Test dominatedColumnsAreInTheDefaultRules() started.
+◇ Test theDistanceAndWhatIsNotSeenOfItAreAddedRoundedUp() started.
+◇ Test aRedundantRowTakesNothingFromASingletonRow() started.
+◇ Test fractionalBoundsOfIntegerColumnsAreRoundedInward() started.
+◇ Test anEmptyRuleSetIsTheIdentity() started.
+✘ Test aRowLeftByAnInexactSubstitutionIsForcing() failed after 0.002 seconds with 1 issue.
+↳ /// Closing review of PRE-08, finding 3 (medium; known in the notes, its share measured
+↳ /// by the review: 10, 38, 104 and 2 of 2,000 rows in four families with one fixed
+↳ /// column). σ is 1e-12 × the larger of the row bound and the contributions of what
+↳ /// *remains*, so after an inexact substitution a rounding of 1e-16 of what the row
+↳ /// summed fails it. `0.1·z + x + y ≤ 0.3` with z fixed at 3 and x, y in [0, 1]: forcing
+↳ /// as written. The substitution leaves ru = 0.3 − fl(0.1·3) = −2⁻⁵⁴ and L = 0:
+↳ /// d = 5.6e-17, which is 1.9e-16 of the 0.3 the row summed and far below ρ = 1e-10, but
+↳ /// σ counts only what is left (1e-12·|ru| = 5.6e-29).
+◇ Test theReducedValuesOfTheNetlibSetArePinned() started.
+◇ Test aSlackThatIsARangeOfAColumnForcesNothing() started.
+◇ Test redundantRowsGetAZeroDual() started.
+◇ Test everyPlantedForcingRowIsFound() started.
+◇ Test aDominatedIntegerColumnIsFixedAtAnInteger() started.
+◇ Test theLowerSideReadsTheRoundingOfTheLowerBound() started.
+◇ Test aForcingEquationLosesItsOtherSideToP2First() started.
+◇ Test aRowWhoseOtherSideMissesTheForcedPointIsNotForcing() started.
+◇ Test integerRoundingIsCountedAsAFiring() started.
+◇ Test aWorkspaceStartsFromTheProblem() started.
+◇ Test aSecondForcingRowIsJudgedAfterTheFirstFixedItsColumn() started.
+◇ Test redundantRowsComeBackBasic() started.
+◇ Test theLowPartOfTheActivityEntersWithItsSign() started.
+◇ Test onePassLeavesAConsistentRemainder() started.
+◇ Test aDominatedColumnIsNonbasicAtTheBoundItTook() started.
+◇ Test boundsOnlyKeepsEveryRowAndColumn() started.
+◇ Test aDominatedColumnThatImprovesForeverIsRecorded() started.
+◇ Test aPointReducesAndExpandsBackThroughAForcingRow() started.
+◇ Test theRuleSetsAreConsistent() started.
+◇ Test theDistanceAndTheRoundingOfTheBoundAreJudgedTogether() started.
+◇ Test reducedCostsForDuals() started.
+◇ Test theDualOfARemovedSingletonRowComesFromTheReducedCost() started.
+◇ Test withoutDualsTheForcingLogicalIsBasic() started.
+◇ Test theTwoPartsOfEAreAddedRoundedUp() started.
+◇ Test aColumnThatTiesAForcingDualGivesASingletonRowNothing() started.
+◇ Test aLaterForcingDualEntersTheRatiosOfAnEarlierForcingRow() started.
+◇ Test aRowCanLoseASideAndThenGo() started.
+◇ Test theRulesRunToAFixedPoint() started.
+◇ Test plantedDominatedColumnsAreFixed() started.
+◇ Test aRowOfSmallCoefficientsIsJudgedAtItsOwnScale() started.
+◇ Test aRowWithSlackForcesNothing() started.
+◇ Test aCostlessColumnWithAFiniteLowerBoundIsFixedThere() started.
+✔ Test theReasonIsInTheModelsTerms() passed after 0.002 seconds.
+◇ Test aForcedColumnOnASingletonRowsBoundIsBasic() started.
+◇ Test aDominatedColumnWithCrossedBoundsIsInfeasible() started.
+◇ Test aNegativeCoefficientFlipsTheSideOfTheBound() started.
+◇ Test aFarSideDoesNotMakeTheNearSideRedundant() started.
+◇ Test noNewRuleMeansNoFlag() started.
+◇ Test aSingletonRowWidensItsColumnBoundByTheRoundingOfTheRowBound() started.
+◇ Test emptyRowsAreCheckedAndRemoved() started.
+◇ Test aForcingDualReadsTheDualsRestoredInTheWalk() started.
+◇ Test maxPassesBelowOneRunsNoPass() started.
+◇ Test statisticsCountTheV01Rules() started.
+◇ Test anEmptiedRowIsCheckedWithoutTheEmptyRowsRule() started.
+◇ Test forcingRowsAreInTheDefaultRules() started.
+◇ Test theReducedCostBeforeTheRowHasADual() started.
+◇ Test boundsOnlyCountsFiringsAndRecordsNoStep() started.
+◇ Test aDominatedColumnGoesToItsUpperBound() started.
+◇ Test anEqualitySingletonFixesItsColumn() started.
+◇ Test aRuleBeyondV01SetsTheFlag() started.
+◇ Test boundsThatCrossByRoundingNoiseDescribeAFixedColumn() started.
+◇ Test aBasisIsMappedBothWays() started.
+◇ Test theSumsOwnRoundingCountsInTheForcingTest() started.
+◇ Test aKnapsackRowOfLargeIntegersIsForcingAfterSubstitution() started.
+◇ Test runWithDefaultOptionsEqualsRun() started.
+◇ Test aSingletonRowUndoneAfterAForcingRowReadsItsDual() started.
+◇ Test aCostlessUnboundedColumnIsLeftAlone() started.
+◇ Test dominatedColumnsNeedNoDualRepair() started.
+◇ Test theLogicalOfAnEquationThatLostASideIsFixed() started.
+◇ Test noiseOnAnIntegerColumnIsAFixedColumnWithoutRounding() started.
+◇ Test aSingletonRowClaimsNothingOnTheColumnThatAttainedAForcingDual() started.
+◇ Test aSingletonRowOnAnIntegerColumnIsRoundedOnTheNextPass() started.
+◇ Test anExactlyForcingRowIsForcingAtAnyScale() started.
+◇ Test aDualRayIsHandedBackToTheRowThatCreatedTheBound() started.
+◇ Test forcingSidesAreRecognised() started.
+◇ Test aRowBehindCancellingSubstitutionsIsNotRedundant() started.
+◇ Test aRowShortByLessThanItsMagnitudeAllowsStays() started.
+✔ Test aColumnFixedOnItsOwnLowerBoundStaysNonbasic() passed after 0.002 seconds.
+✔ Test whereTheRowCarriesTheColumnBothFormsAgree() passed after 0.002 seconds.
+✔ Test aColumnFixedOnItsOwnUpperBoundStaysNonbasic() passed after 0.002 seconds.
+✘ Test anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() failed after 0.002 seconds with 2 issues.
+↳ /// Author of PRE-09, finding 1. `1e12·x − 1e12·y ≥ 1e-3` with x in [0, 1], y in [1, 2]
+↳ /// and costs (1, 1) has no feasible point (it asks x − y ≥ 1e-15 where x ≤ 1 ≤ y). P4
+↳ /// fixes y at 1, rightly; the row is then a singleton row that gives x ≥ 1 + 4.4e-16
+↳ /// against x ≤ 1, the noise collapse of v0.1 (`normalizeBounds`) makes one value of the
+↳ /// two bounds, and the presolve answers the model alone: solved, with the row at
+↳ /// 4.8828125e-4 where it asks 1e-3, missed by 5.1e-4. Without P4 the model reaches the
+↳ /// engine, whose pass returns the row met to 1e-6 (`aLargeTermRowIsMetAfterThePass`,
+↳ /// `demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound`: both red once P4 is among
+↳ /// the default rules). The collapse is v0.1's and P4 only supplies the fixed column: the
+↳ /// second model is the singleton row alone under the rules of v0.1.
+✘ Test aSlackTheDataStateIsNotGivenUpWhereAnotherRowMultipliesIt() failed after 0.002 seconds with 2 issues.
+↳ /// Closing review of PRE-08, finding 1 (high, on constructed data; the rule as §7.2
+↳ /// designs it, in the default rules since PRE-08.6). ρ treats a slack below
+↳ /// 1e-10·min|a_ij|·max(1, |b_j|) as rounding even where the data state it, and another
+↳ /// row with a large coefficient multiplies what the column lost.
+↳ /// `x + y ≤ 1000 + 9e-11` (x in [1000, 2000], y in [0, 1]) is within σ = 1e-9 and
+↳ /// ρ = 1e-10: P3 fixes y at 0. (a) With `1e12·y − v ≥ 50`, v in [0, 100], the point
+↳ /// (1000, 9.004e-11, 40) is feasible with no violation, and the presolve says
+↳ /// infeasible. (b) With `min −v`, `v − 1e12·y ≤ 0`, the point (1000, 9.004e-11, 90) is
+↳ /// feasible with the objective −90, and the presolve solves the problem whole with the
+↳ /// objective 0. Whether this is a defect or the price §7.2 accepts for ρ is the owner's
+↳ /// to decide.
+✔ Test aRowThatCannotHoldIsInfeasibleByActivity() passed after 0.003 seconds.
+✘ Test aCostlessColumnWithoutLocksTakesItsLowerBoundFirst() recorded an issue at PresolveTests.swift:3904:9: Expectation failed: neither.unboundedColumn == nil && neither.statistics.fired(.dominatedColumns) == 1
+↳ neither.unboundedColumn == nil && neither.statistics.fired(.dominatedColumns) == 1 → false
+↳   neither.unboundedColumn == nil → false
+↳   neither.statistics.fired(.dominatedColumns) == 1 → <not evaluated>
+✔ Test theActivityTestLeavesV01AndShortRowsAlone() passed after 0.003 seconds.
+✔ Test aRowThatPinsAColumnAtZeroDoesNotCarryIt() passed after 0.003 seconds.
+✔ Test roundingCarriedByALargeCoefficientIsNotAVerdict() passed after 0.004 seconds.
+✔ Test impliedBoundsMatchHandComputation() passed after 0.004 seconds.
+✘ Test emptyColumnsGoToTheBoundThatImprovesTheObjective() recorded an issue at PresolveTests.swift:256:9: Expectation failed: pre.unboundedColumn == nil
+↳ pre.unboundedColumn == nil → false
+↳   pre.unboundedColumn → 3
+↳     some → 3
+✘ Test aCostlessUnboundedColumnIsLeftAlone() recorded an issue at PresolveTests.swift:4008:13: Expectation failed: pre.unboundedColumn == nil && pre.isIdentityMapping && pre.columnOrigin == [0, 1]
+↳ sign 1.0
+↳ pre.unboundedColumn == nil && pre.isIdentityMapping && pre.columnOrigin == [0, 1] → false
+↳   pre.unboundedColumn == nil && pre.isIdentityMapping → false
+↳   pre.columnOrigin == [0, 1] → <not evaluated>
+✘ Test aCostlessColumnWithoutLocksTakesItsLowerBoundFirst() failed after 0.202 seconds with 1 issue.
+↳ /// Cost 0 and neither lock: v is in one row, free on both sides, beside y (cost 1, lower
+↳ /// bound 0: fixed at 0, it has no lock either). Either bound of v keeps an optimum
+↳ /// (`both_bounds_keep_optimum`); the lower one is asked first. With no lower bound the
+↳ /// upper one is taken; with neither the rule does not apply and the column stays.
+✔ Test fixedColumnsAreSubstituted() passed after 0.202 seconds.
+✔ Test aStoredZeroForcesNothing() passed after 0.202 seconds.
+✔ Test ofSeveralRowsOnOneColumnTheTightestClaimsTheDual() passed after 0.202 seconds.
+✔ Test aRedundantRowWithOneColumnBelongsToTheSingletonRule() passed after 0.202 seconds.
+✔ Test aForcingDualThatIsNotFiniteStaysVisible() passed after 0.202 seconds.
+✔ Test aSingletonRowClaimsNoRoundingOfAReducedCost() passed after 0.202 seconds.
+✔ Test aDominatedColumnOnASingletonRowsBoundIsBasic() passed after 0.202 seconds.
+✔ Test offIsTheIdentity() passed after 0.202 seconds.
+✔ Test aColumnInAnEquationIsLeftAlone() passed after 0.202 seconds.
+✔ Test aSecondImprovingColumnDoesNotReplaceTheFirst() passed after 0.202 seconds.
+✔ Test aForcingRowFixesItsColumnsAndGoes() passed after 0.202 seconds.
+✔ Test anEmptyColumnThatImprovesForeverIsRecordedNotDecided() passed after 0.202 seconds.
+✔ Test aDualRayIsMappedThroughAForcingRow() passed after 0.202 seconds.
+✔ Test aRedundantSideIsRelaxed() passed after 0.202 seconds.
+✔ Test demonstration_aColumnInNoRowThatIsDominatedIsTakenByP4() passed after 0.202 seconds.
+✔ Test aRowEmptiedBySubstitutionIsChecked() passed after 0.202 seconds.
+✘ Suite PresolveReviewFindingTests failed after 0.204 seconds with 7 issues.
+✔ Test theClaimCountsTheCostAmongTheTermsOfItsSum() passed after 0.202 seconds.
+✔ Test aRowImpliedUpToRoundingIsRemoved() passed after 0.202 seconds.
+✔ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() passed after 0.202 seconds.
+✔ Test anInexactProductEntersTheActivityWithItsRemainder() passed after 0.202 seconds.
+✔ Test aSlackHiddenInTheLowPartOfTheActivityForcesNothing() passed after 0.202 seconds.
+✔ Test aSubstitutedEntryLeavesItsRoundingInTheRowBounds() passed after 0.202 seconds.
+✔ Test aNonzeroForcingDualExchangesTheBasis() passed after 0.202 seconds.
+✔ Test removedColumnsLeaveTheActivity() passed after 0.204 seconds.
+✔ Test theRoundingOfARowWhoseTermsCancelIsMeasuredByTheTerms() passed after 0.202 seconds.
+✔ Test theRangeIsRelativeToTheBoundAColumnIsFixedAt() passed after 0.202 seconds.
+✘ Test emptyColumnsGoToTheBoundThatImprovesTheObjective() failed after 0.202 seconds with 1 issue.
+✔ Test theGateOfASingletonRowHoldsAtItsEdges() passed after 0.202 seconds.
+✔ Test locksMatchHandCounts() passed after 0.202 seconds.
+✔ Test postsolveInvariantsHoldOnRandomProblems() passed after 0.202 seconds.
+✔ Test aSlackSingletonRowGetsAZeroDual() passed after 0.202 seconds.
+✔ Test theWorkspaceActivityMatchesARecomputation() passed after 0.204 seconds.
+✔ Test aRowMissedByMoreThanRoundingForcesNothing() passed after 0.202 seconds.
+✔ Test theForcingDualLeavesEveryReducedCostOnItsSide() passed after 0.202 seconds.
+✔ Test demonstration_aBoundThatRoundingMovedLeavesARowNonbasicOffItsBound() passed after 0.202 seconds.
+✔ Test aRowForcingWithinRoundingMovesItsMissIntoTheBasicColumn() passed after 0.202 seconds.
+✔ Test theForcingDualSkipsWhatCannotAttainIt() passed after 0.202 seconds.
+✔ Test activitiesStayCurrentThroughThePasses() passed after 0.204 seconds.
+✔ Test aChainLongerThanThePassLimitLeavesAConsistentRemainder() passed after 0.202 seconds.
+✔ Test dominatedColumnsAreInTheDefaultRules() passed after 0.202 seconds.
+✔ Test theDistanceAndWhatIsNotSeenOfItAreAddedRoundedUp() passed after 0.202 seconds.
+✔ Test aRedundantRowTakesNothingFromASingletonRow() passed after 0.202 seconds.
+✔ Test anEmptyRuleSetIsTheIdentity() passed after 0.202 seconds.
+✔ Test fractionalBoundsOfIntegerColumnsAreRoundedInward() passed after 0.202 seconds.
+✔ Test everyPlantedRedundantRowIsRemoved() passed after 0.203 seconds.
+✔ Test aSlackThatIsARangeOfAColumnForcesNothing() passed after 0.202 seconds.
+✔ Test postsolvedDualsAreOptimalOnConstructedProblems() passed after 0.202 seconds.
+✔ Test theReducedProblemOfTheNetlibSetIsPinned() passed after 0.203 seconds.
+✔ Test theLowerSideReadsTheRoundingOfTheLowerBound() passed after 0.202 seconds.
+✔ Test aDominatedIntegerColumnIsFixedAtAnInteger() passed after 0.202 seconds.
+✔ Test aRowWhoseOtherSideMissesTheForcedPointIsNotForcing() passed after 0.202 seconds.
+✔ Test aForcingEquationLosesItsOtherSideToP2First() passed after 0.202 seconds.
+✔ Test integerRoundingIsCountedAsAFiring() passed after 0.202 seconds.
+✔ Test aWorkspaceStartsFromTheProblem() passed after 0.202 seconds.
+✔ Test forcedColumnsExpandToTheirBounds() passed after 0.203 seconds.
+✔ Test aSecondForcingRowIsJudgedAfterTheFirstFixedItsColumn() passed after 0.203 seconds.
+✔ Test theLowPartOfTheActivityEntersWithItsSign() passed after 0.203 seconds.
+✔ Test onePassLeavesAConsistentRemainder() passed after 0.203 seconds.
+✔ Test aDominatedColumnIsNonbasicAtTheBoundItTook() passed after 0.203 seconds.
+✔ Test aDominatedColumnThatImprovesForeverIsRecorded() passed after 0.203 seconds.
+✔ Test boundsOnlyKeepsEveryRowAndColumn() passed after 0.203 seconds.
+✔ Test theReducedValuesOfTheNetlibSetArePinned() passed after 0.203 seconds.
+✔ Test theRuleSetsAreConsistent() passed after 0.203 seconds.
+✔ Test theDistanceAndTheRoundingOfTheBoundAreJudgedTogether() passed after 0.203 seconds.
+✔ Test reducedCostsForDuals() passed after 0.203 seconds.
+✔ Test theDualOfARemovedSingletonRowComesFromTheReducedCost() passed after 0.203 seconds.
+✔ Test forcedColumnsAreAtABoundNotFixed() passed after 0.203 seconds.
+✔ Test aColumnThatTiesAForcingDualGivesASingletonRowNothing() passed after 0.203 seconds.
+✔ Test theTwoPartsOfEAreAddedRoundedUp() passed after 0.203 seconds.
+✔ Test aLaterForcingDualEntersTheRatiosOfAnEarlierForcingRow() passed after 0.203 seconds.
+✔ Test theRulesRunToAFixedPoint() passed after 0.203 seconds.
+✔ Test aRowCanLoseASideAndThenGo() passed after 0.203 seconds.
+✔ Test forcingRowsPostsolveToAnOptimalPair() passed after 0.204 seconds.
+✔ Test aRowWithSlackForcesNothing() passed after 0.203 seconds.
+✔ Test aRowOfSmallCoefficientsIsJudgedAtItsOwnScale() passed after 0.203 seconds.
+✔ Test aCostlessColumnWithAFiniteLowerBoundIsFixedThere() passed after 0.203 seconds.
+✔ Test aDominatedColumnWithCrossedBoundsIsInfeasible() passed after 0.203 seconds.
+✔ Test aForcedColumnOnASingletonRowsBoundIsBasic() passed after 0.203 seconds.
+✔ Test aNegativeCoefficientFlipsTheSideOfTheBound() passed after 0.203 seconds.
+✔ Test aFarSideDoesNotMakeTheNearSideRedundant() passed after 0.203 seconds.
+✔ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() passed after 0.204 seconds.
+✔ Test aSingletonRowWidensItsColumnBoundByTheRoundingOfTheRowBound() passed after 0.203 seconds.
+✔ Test emptyRowsAreCheckedAndRemoved() passed after 0.203 seconds.
+✔ Test maxPassesBelowOneRunsNoPass() passed after 0.203 seconds.
+✔ Test aForcingDualReadsTheDualsRestoredInTheWalk() passed after 0.203 seconds.
+✔ Test statisticsCountTheV01Rules() passed after 0.203 seconds.
+✔ Test anEmptiedRowIsCheckedWithoutTheEmptyRowsRule() passed after 0.203 seconds.
+✔ Test forcingRowsAreInTheDefaultRules() passed after 0.203 seconds.
+✔ Test boundsOnlyCountsFiringsAndRecordsNoStep() passed after 0.203 seconds.
+✔ Test theReducedCostBeforeTheRowHasADual() passed after 0.203 seconds.
+✔ Test aDominatedColumnGoesToItsUpperBound() passed after 0.203 seconds.
+✔ Test aRuleBeyondV01SetsTheFlag() passed after 0.203 seconds.
+✔ Test anEqualitySingletonFixesItsColumn() passed after 0.203 seconds.
+✔ Test aBasisIsMappedBothWays() passed after 0.203 seconds.
+✔ Test boundsThatCrossByRoundingNoiseDescribeAFixedColumn() passed after 0.203 seconds.
+✔ Test theSumsOwnRoundingCountsInTheForcingTest() passed after 0.203 seconds.
+✔ Test aKnapsackRowOfLargeIntegersIsForcingAfterSubstitution() passed after 0.203 seconds.
+✔ Test aSingletonRowUndoneAfterAForcingRowReadsItsDual() passed after 0.203 seconds.
+✔ Test runWithDefaultOptionsEqualsRun() passed after 0.203 seconds.
+✘ Test aCostlessUnboundedColumnIsLeftAlone() failed after 0.203 seconds with 1 issue.
+↳ /// With no cost the rule does not apply to an infinite bound (§7.2): w in (−∞, +∞) with
+↳ /// cost 0 in `w + y ≤ 10` has no down-lock and no lower bound. It is left alone and not
+↳ /// recorded; so is the mirror (no up-lock, no upper bound, in `−w + y ≤ 10`).
+✔ Test everyPlantedForcingRowIsFound() passed after 0.204 seconds.
+✔ Test theLogicalOfAnEquationThatLostASideIsFixed() passed after 0.203 seconds.
+✔ Test noiseOnAnIntegerColumnIsAFixedColumnWithoutRounding() passed after 0.203 seconds.
+✔ Test aSingletonRowClaimsNothingOnTheColumnThatAttainedAForcingDual() passed after 0.203 seconds.
+✔ Test aSingletonRowOnAnIntegerColumnIsRoundedOnTheNextPass() passed after 0.203 seconds.
+✔ Test anExactlyForcingRowIsForcingAtAnyScale() passed after 0.203 seconds.
+✔ Test forcingSidesAreRecognised() passed after 0.203 seconds.
+✔ Test aRowBehindCancellingSubstitutionsIsNotRedundant() passed after 0.203 seconds.
+✔ Test aRowShortByLessThanItsMagnitudeAllowsStays() passed after 0.203 seconds.
+✔ Test aDualRayIsHandedBackToTheRowThatCreatedTheBound() passed after 0.203 seconds.
+✔ Suite "Presolve: basis expansion with duals" passed after 0.206 seconds.
+✔ Test aPointReducesAndExpandsBackThroughAForcingRow() passed after 0.204 seconds.
+✔ Suite "Presolve: row activities (P1)" passed after 0.206 seconds.
+✔ Test redundantRowsComeBackBasic() passed after 0.227 seconds.
+✔ Test redundantRowsGetAZeroDual() passed after 0.232 seconds.
+✔ Test withoutDualsTheForcingLogicalIsBasic() passed after 0.237 seconds.
+✔ Test noNewRuleMeansNoFlag() passed after 0.271 seconds.
+✔ Test plantedDominatedColumnsAreFixed() passed after 0.302 seconds.
+✔ Test dominatedColumnsNeedNoDualRepair() passed after 0.366 seconds.
+✘ Suite "Presolve and postsolve" failed after 0.369 seconds with 3 issues.
+✘ Test run with 133 tests in 4 suites failed after 0.369 seconds with 10 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)

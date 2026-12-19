@@ -1,0 +1,10 @@
+{
+ "step": "CUT-21.5",
+ "cells": [
+  {
+   "old": "The step took 141 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 117,867 tokens, 4.3 minutes; `handoff/review-cut21.5/report.md`): 4 findings, none critical or high; 3 settled, 1 open. The reviewer read the step's own cut of the files (the same bytes as `refs/steps/CUT-21.5`, compared before the review was recorded); the findings were settled after step 6 was in, with no code line changed (`handoff/review-cut21/SETTLED-steps.md`, mutants in `handoff/redgreen-cut21/cut21-review-mutants.tsv`). Settled: `aCutViolatedByExactlyTheThresholdIsNotReturned` and `theStartRowIsNotAddedToItself` (a mutant each that every earlier test lets pass); the citation of `E6_two_periods`. **Open:** (M1, medium) a column that cancels on paper keeps a coefficient of 2⁻⁵³ where the multiplier is no double, is named as the next column to cancel for being far from its bounds, and the aggregation ends: `aRoundingResidueIsNotTheNextColumnToCancel` fails on purpose; item 51 (g)."
+  }
+ ],
+ "note": "aggregatedMIRCuts built (constants mirMaxAggregation, mirMinViolation in Constants.swift); release run in a scratch copy of the same bytes before done: a cut that needs an aggregation on 100 of 100 lot-sizing models. Review of CUT-21.5 (Opus 5.5 high, 117,867 tokens, 4.3 min): 4 findings, none critical or high. 3 settled (aCutViolatedByExactlyTheThresholdIsNotReturned, theStartRowIsNotAddedToItself, a citation). Open: M1 a rounding residue of 2^-53 is named as the next column (aRoundingResidueIsNotTheNextColumnToCancel); item 51 (g)."
+}

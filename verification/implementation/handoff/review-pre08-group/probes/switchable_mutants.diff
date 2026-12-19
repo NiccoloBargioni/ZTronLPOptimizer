@@ -1,0 +1,127 @@
+--- ../now/Presolve.swift	2026-12-12 17:24:12
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 17:37:17
+@@ -522,7 +522,7 @@
+         }
+         let entries = a.colStart[column + 1] - a.colStart[column]
+         let rounding = Double(entries + 1) * Double.ulpOfOne * magnitude
+-        let claimable = Swift.abs(reducedCost) > rounding
++        let claimable = Pre08Mutant.name == "M6" || Swift.abs(reducedCost) > (Pre08Mutant.name == "M21" ? rounding * Double(entries) / Double(entries + 1) : rounding)
+         return (
+             reducedCost,
+             claimable && tightenedLower && reducedCost > 0,
+@@ -626,28 +626,28 @@
+                 // Each forced column is nonbasic at the bound it took: the original problem
+                 // does not fix it, so never `.fixed`. The row's logical is basic unless the
+                 // exchange below takes it out.
+-                for forced in columns { status[forced.column] = forced.atLower ? .atLower : .atUpper }
++                for forced in columns { status[forced.column] = Pre08Mutant.name == "M25" && original.xl[forced.column] == original.xu[forced.column] ? .fixed : (forced.atLower ? .atLower : .atUpper) }
+                 status[n + row] = .basic
+                 // Only with duals: from a vector of zeros `forcingDual` would make a dual
+                 // out of the costs alone. Without them the statuses above are the answer
+                 // (PRE-08.4): the logical basic, a hint where the row binds.
+-                if y != nil {
++                if y != nil || Pre08Mutant.name == "M24" {
+                     // The row's dual, from the vector `expandDual` builds: the same bits.
+                     let (dual, attaining) = forcingDual(row: row, atUpper: atUpper, columns: columns, y: full)
+-                    full[row] = dual
++                    if Pre08Mutant.name != "M13" { full[row] = dual }
+                     // The exchange. The logical has the reduced cost y_i and is nonbasic
+                     // where that is not 0; the column that attains y_i has the reduced cost
+                     // 0 and takes its place. `forcingDual` names a column only for a dual
+                     // strictly beyond 0, so a dual of 0 and a NaN have none; what is left
+                     // to ask is whether the dual is finite. An infinite one is not
+                     // representable: no exchange on it.
+-                    if let attaining, dual.isFinite {
++                    if let attaining, dual.isFinite || Pre08Mutant.name == "M7" {
+                         status[attaining] = .basic
+                         // At the forced bound; on an equation of the original problem that
+                         // is `.fixed`. (A `.relaxedRowSide` step of this row, undone later,
+                         // leaves `.fixed` as it is; without `.redundantRows` there is none.)
+-                        let forcedSide: BasisStatus = atUpper ? .atUpper : .atLower
+-                        status[n + row] = original.rl[row] == original.ru[row] ? .fixed : forcedSide
++                        let forcedSide: BasisStatus = (atUpper != (Pre08Mutant.name == "M15")) ? .atUpper : .atLower
++                        status[n + row] = original.rl[row] == original.ru[row] && Pre08Mutant.name != "M3" ? .fixed : forcedSide
+                     }
+                 }
+             case .relaxedRowSide(let row, let upper):
+--- ../now/PresolveRules+ForcingRows.swift	2026-12-12 17:24:12
++++ Sources/ZTronLPCore/Model/PresolveRules+ForcingRows.swift	2026-12-12 17:48:31
+@@ -346,11 +346,11 @@
+             // bound in the maximum, a < 0 the other way round.
+             let bound = (a > 0) == atMinimum ? xl[j] : xu[j]
+             contributions += Swift.abs(a * bound)
+-            smallest = Swift.min(smallest, Swift.abs(a) * Swift.max(1.0, Swift.abs(bound)))
++            smallest = Swift.min(smallest, Swift.abs(a) * (Pre08Mutant.name == "M30a" ? 1.0 : (Pre08Mutant.name == "M30b" ? Swift.abs(bound) : Swift.max(1.0, Swift.abs(bound)))))
+         }
+         let rowBound = atMinimum ? ru[row] : rl[row]
+         return (
+-            Self.forcingSlackRatio * Swift.max(Swift.abs(rowBound), contributions),
++            Self.forcingSlackRatio * (Pre08Mutant.name == "M29a" ? contributions : (Pre08Mutant.name == "M29b" ? Swift.abs(rowBound) : Swift.max(Swift.abs(rowBound), contributions))),
+             Self.forcingRangeRatio * smallest
+         )
+     }
+@@ -395,9 +395,9 @@
+     ///
+     /// O(1).
+     func forcingBoundRounding(row: Int, atMinimum: Bool) -> Double {
+-        let ofTheBound = atMinimum ? ruRounding[row] : rlRounding[row]
+-        let ofTheSum = atMinimum ? activity.minFiniteError[row] : activity.maxFiniteError[row]
+-        return ofTheBound == 0 || ofTheSum == 0 ? ofTheBound + ofTheSum : (ofTheBound + ofTheSum).nextUp
++        let ofTheBound = Pre08Mutant.name == "M16z" ? 0 : (atMinimum || Pre08Mutant.name == "M16" ? ruRounding[row] : rlRounding[row])
++        let ofTheSum = Pre08Mutant.name == "M5" ? 0 : ((atMinimum != (Pre08Mutant.name == "M5b")) ? activity.minFiniteError[row] : activity.maxFiniteError[row])
++        return ofTheBound == 0 || ofTheSum == 0 || Pre08Mutant.name == "M4a" ? ofTheBound + ofTheSum : (ofTheBound + ofTheSum).nextUp
+     }
+ 
+     /// The side on which the active row `row` is forcing (rule P3, §7.2), or `nil`. With d the
+@@ -455,19 +455,20 @@
+         // distance (a walk of the row each) on every row that is not near its bound. It can
+         // refuse a row of very large terms that would pass both measures, and it admits
+         // none: a side that passes here is still measured by σ and by ρ below.
+-        let upperCandidate = Swift.abs(upperMiss) <= feasibility
+-        let lowerCandidate = Swift.abs(lowerMiss) <= feasibility
++        let upperCandidate = Swift.abs(upperMiss) <= feasibility || (Pre08Mutant.name == "M17" && upperMiss.isFinite) || (Pre08Mutant.name == "F1" && Swift.abs(upperMiss) <= rowMagnitudeTolerance(row: row))
++        let lowerCandidate = Swift.abs(lowerMiss) <= feasibility || (Pre08Mutant.name == "M17" && lowerMiss.isFinite) || (Pre08Mutant.name == "F1" && Swift.abs(lowerMiss) <= rowMagnitudeTolerance(row: row))
+         guard upperCandidate || lowerCandidate else { return nil }
+-        guard activityViolation(row: row) == nil else { return nil }
++        guard Pre08Mutant.name == "M9" || activityViolation(row: row) == nil else { return nil }
+         let tolerance = removalTolerance(row: row)
+         // The low parts enter with the sign of the activity bound in d: L_i is added, U_i
+         // subtracted.
+-        if upperCandidate && rl[row] <= least + tolerance
+-            && isRounding(upperMiss + activity.minFiniteLow[row], row: row, atMinimum: true) {
++        if Pre08Mutant.name == "M26", lowerCandidate, ru[row] >= most - tolerance, isRounding(lowerMiss - activity.maxFiniteLow[row], row: row, atMinimum: false) { return .lower }
++        if upperCandidate && (Pre08Mutant.name == "M10" || rl[row] <= least + tolerance)
++            && isRounding(Pre08Mutant.name == "M11b" ? upperMiss : upperMiss + activity.minFiniteLow[row], row: row, atMinimum: true) {
+             return .upper
+         }
+-        if lowerCandidate && ru[row] >= most - tolerance
+-            && isRounding(lowerMiss - activity.maxFiniteLow[row], row: row, atMinimum: false) {
++        if lowerCandidate && (Pre08Mutant.name == "M10" || ru[row] >= most - tolerance)
++            && isRounding(Pre08Mutant.name == "M11" ? lowerMiss + activity.maxFiniteLow[row] : lowerMiss - activity.maxFiniteLow[row], row: row, atMinimum: false) {
+             return .lower
+         }
+         return nil
+@@ -484,8 +485,8 @@
+         let seen = Swift.abs(distance)
+         let unseen = forcingBoundRounding(row: row, atMinimum: atMinimum)
+         // What the true distance can be. A sum with 0 is exact; any other is rounded up.
+-        let reach = seen == 0 || unseen == 0 ? seen + unseen : (seen + unseen).nextUp
+-        return seen <= allowed.rounding && reach <= allowed.range
++        let reach = seen == 0 || unseen == 0 || Pre08Mutant.name == "M4b" ? seen + unseen : (seen + unseen).nextUp
++        return (Pre08Mutant.name == "M8" || seen <= allowed.rounding) && (Pre08Mutant.name == "M8b" || reach <= allowed.range)
+     }
+ }
+ 
+@@ -791,10 +792,10 @@
+             // Strictly beyond the best so far: a ratio of 0 never replaces the 0 the scan
+             // starts from. Of equal ratios the lowest column attains, whatever the order of
+             // the list (nothing attains a dual of 0: `attaining` is nil there and stays so).
+-            if atUpper ? ratio < dual : ratio > dual {
++            if (Pre08Mutant.name == "M1" ? !atUpper : atUpper) ? ratio < dual : ratio > dual {
+                 dual = ratio
+                 attaining = forced.column
+-            } else if ratio == dual, let lowest = attaining, forced.column < lowest {
++            } else if Pre08Mutant.name != "M2b", ratio == dual, let lowest = attaining, (Pre08Mutant.name == "M2a" ? forced.column > lowest : forced.column < lowest) {
+                 attaining = forced.column
+             }
+         }

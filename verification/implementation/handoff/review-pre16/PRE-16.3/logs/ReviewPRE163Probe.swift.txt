@@ -1,0 +1,194 @@
+import Foundation
+import Testing
+@testable import ZTronLPCore
+import ZTronLPSimplex
+import ZTronLPTestSupport
+
+
+@Suite struct ReviewPRE163Probe {
+    static let allWithP8 = Presolve.Options(rules: Presolve.Options.Rules.all.union([.duplicateColumns]))
+    static let onlyP8 = Presolve.Options(rules: [.duplicateColumns])
+
+    static func merges(_ pre: Presolve) -> Int {
+        pre.statistics.fired(.duplicateColumns)
+    }
+
+    static func solveThrough(_ lp: CompiledLP, _ options: Presolve.Options) async throws
+        -> (status: String, x: [Double]?, ray: [Double]?, merges: Int)
+    {
+        let pre = Presolve.run(lp, options: options)
+        switch pre.outcome {
+        case .reduced:
+            if pre.unboundedColumn != nil, let ray = pre.unboundedColumnRay() { return ("unbounded", nil, ray, merges(pre)) }
+            let a = try await Simplex(.dual, presolve: false).solve(pre.reduced)
+            if a.status == .unbounded, let r = a.primalRay {
+                return ("unbounded", nil, pre.expandPrimalRay(r), merges(pre))
+            }
+            guard a.status == .optimal, let p = a.primal else { return ("\(a.status)", nil, nil, merges(pre)) }
+            return ("optimal", pre.expandPrimal(p), nil, merges(pre))
+        case .solved:
+            if pre.unboundedColumn != nil { return ("unbounded", nil, pre.unboundedColumnRay(), merges(pre)) }
+            return ("optimal", pre.expandPrimal([]), nil, merges(pre))
+        default:
+            return ("\(pre.outcome)", nil, pre.unboundedColumnRay(), merges(pre))
+        }
+    }
+
+    @Test func plantedThroughTheEngine() async throws {
+        var worstGap = 0.0, worstViol = 0.0, runs = 0, merged = 0, bad = 0
+        for seed in UInt64(0)..<100 {
+            let planted = InstanceGenerator.planted(
+                SlackColumnsEngineTests.plantedBase(seed), columns: 6, seed: seed,
+                kinds: [.duplicateProportional, .duplicateDominated])
+            let lp = planted.lp
+            for options in [Self.allWithP8, Self.onlyP8] {
+                let r = try await Self.solveThrough(lp, options)
+                merged += r.merges
+                guard let x = r.x else { bad += 1; print("seed \(seed): \(r.status)"); continue }
+                runs += 1
+                let gap = abs(lp.objective(at: x) - planted.objective) / max(1, abs(planted.objective))
+                let v = lp.maxViolation(at: x)
+                worstGap = max(worstGap, gap)
+                worstViol = max(worstViol, v.bounds, v.rows)
+                if gap > 1e-7 || v.bounds > 1e-7 || v.rows > 1e-6 { bad += 1; print("seed \(seed): gap \(gap) viol \(v)") }
+            }
+        }
+        print("PROBE planted: runs \(runs), merges \(merged), bad \(bad), worst rel gap \(worstGap), worst violation \(worstViol)")
+        #expect(bad == 0)
+    }
+
+    /// Random small problems with a column k = λ·column j (λ of both signs), costs in ratio.
+    @Test func randomPairsNegativeRatio() async throws {
+        var rng = SystemRandomNumberGeneratorSeeded(seed: 17)
+        var runs = 0, merged = 0, bad = 0, worstGap = 0.0, worstViol = 0.0, unb = 0, rayBad = 0
+        let ratios: [Double] = [-2, -0.5, -1, -3, 2, 0.25, -7]
+        let boundChoices: [(Double, Double)] = [(0, 4), (-inf, 3), (-2, inf), (-inf, inf), (1, 1), (-5, -1)]
+        for trial in 0..<3000 {
+            let m = 2 + Int(rng.next() % 3)
+            let n0 = 3 + Int(rng.next() % 3)
+            var rows = (0..<m).map { _ in (0..<n0).map { _ in Double(Int(rng.next() % 9)) - 4 } }
+            let lambda = ratios[Int(rng.next() % UInt64(ratios.count))]
+            let j = Int(rng.next() % UInt64(n0))
+            for i in 0..<m { rows[i].append(lambda * rows[i][j]) }
+            var c = (0..<n0).map { _ in Double(Int(rng.next() % 7)) - 3 }
+            c.append(lambda * c[j])
+            var xl: [Double] = [], xu: [Double] = []
+            for _ in 0...n0 {
+                let b = boundChoices[Int(rng.next() % UInt64(boundChoices.count))]
+                xl.append(b.0); xu.append(b.1)
+            }
+            let rl = (0..<m).map { _ in rng.next() % 3 == 0 ? -inf : -Double(Int(rng.next() % 10)) }
+            let ru = (0..<m).map { i in rl[i] == -inf ? Double(Int(rng.next() % 10)) : (rng.next() % 2 == 0 ? inf : 10) }
+            let lp = denseLP(c: c, rows: rows, rl: rl, ru: ru, xl: xl, xu: xu)
+            let whole = try await Simplex(.dual, presolve: false).solve(lp)
+            for options in [Self.allWithP8, Self.onlyP8] {
+                let r = try await Self.solveThrough(lp, options)
+                merged += r.merges
+                if whole.status == .optimal, let opt = whole.objectiveValue {
+                    guard let x = r.x else { bad += 1; print("trial \(trial) \(lambda): whole optimal, merged \(r.status)"); continue }
+                    runs += 1
+                    let gap = abs(lp.objective(at: x) - opt)
+                    let v = lp.maxViolation(at: x)
+                    worstGap = max(worstGap, gap); worstViol = max(worstViol, v.bounds, v.rows)
+                    if gap > 1e-7 || v.bounds > 1e-9 || v.rows > 1e-7 { bad += 1; print("trial \(trial) λ \(lambda): gap \(gap) \(v)") }
+                } else if whole.status == .unbounded {
+                    if trial == 2 || trial == 43 {
+                        let pre = Presolve.run(lp, options: options)
+                        let noP8 = try await Self.solveThrough(lp, Presolve.Options(rules: Presolve.Options.Rules.all))
+                        let wholeRay = whole.primalRay ?? []
+                        print("DUMP trial \(trial) λ \(lambda) j \(j) rows \(rows) c \(c) rl \(rl) ru \(ru) xl \(xl) xu \(xu); outcome \(pre.outcome) origin \(pre.columnOrigin) red.xl \(pre.reduced.xl) red.xu \(pre.reduced.xu) red.c \(pre.reduced.c) unbCol \(String(describing: pre.unboundedColumn)); merged run \(r.status) x \(String(describing: r.x)) obj \(r.x.map { lp.objective(at: $0) } ?? .nan); all-without-P8 \(noP8.status); whole ray \(wholeRay) check \(String(describing: lp.rayCheck(wholeRay)))")
+                    }
+                    unb += 1
+                    if r.status == "unbounded" || r.ray != nil {
+                        if let ray = r.ray, let excess = lp.rayCheck(ray) {
+                            rayBad += 1; print("trial \(trial) λ \(lambda): ray \(ray) refused, excess \(excess), merges \(r.merges)")
+                        }
+                    } else if r.status == "optimal" {
+                        bad += 1; print("trial \(trial) λ \(lambda): whole unbounded, merged optimal")
+                    }
+                }
+            }
+        }
+        print("PROBE random: runs \(runs), merges \(merged), bad \(bad), unbounded \(unb), rays refused \(rayBad), worst gap \(worstGap), worst violation \(worstViol)")
+        #expect(bad == 0 && rayBad == 0)
+    }
+
+    @Test func tinyRatioAndRays() async throws {
+        // x_j in [0, 1], x_k >= 0, a_k = λ a_j; row a_j z >= 1e9; min cost.
+        for lambda in [1e-20, 1e-300, -1e-300] {
+            let lp = denseLP(
+                c: [1, lambda], rows: [[1, lambda]], rl: [1e9], ru: [inf],
+                xl: [0, lambda > 0 ? 0 : -inf], xu: [1, lambda > 0 ? inf : 0])
+            let pre = Presolve.run(lp, options: Self.onlyP8)
+            print("PROBE tiny λ \(lambda): entries \(lp.a.values), columnOrigin \(pre.columnOrigin), merges \(Self.merges(pre))")
+            if pre.columnOrigin == [0] {
+                let x = pre.expandPrimal([1e9])
+                print("PROBE tiny λ \(lambda): expand(1e9) = \(x), unwritten \(Simplex.presolvePointIsUnwritten([1e9], presolve: pre)), viol \(lp.maxViolation(at: x))")
+            }
+        }
+        // Rays with λ of both signs, x_j bounded on the improving side, through v01+P8 and P8.
+        for (lambda, xl, xu) in [(-2.0, [0.0, -inf], [10.0, 5]), (0.5, [0.0, -3], [10.0, inf]), (-0.5, [-inf, -inf], [10.0, 0]), (3, [-5, -inf], [inf, 1])] {
+            // cost of z negative: improving upward in z (for the last, positive cost: downward)
+            let cj: Double = lambda == 3 ? 1 : -1
+            let lp = denseLP(c: [cj, lambda * cj], rows: [[1, lambda], [2, 2 * lambda]], rl: [-50, -inf], ru: [inf, inf], xl: xl, xu: xu)
+            for options in [Presolve.Options(rules: Presolve.Options.Rules.v01.union([.duplicateColumns])), Self.onlyP8, Self.allWithP8] {
+                let pre = Presolve.run(lp, options: options)
+                let col = pre.unboundedColumnRay()
+                var engineRay: [Double]? = nil
+                if pre.outcome == .reduced {
+                    let a = try await Simplex(.dual, presolve: false).solve(pre.reduced)
+                    if let r = a.primalRay { engineRay = pre.expandPrimalRay(r) }
+                }
+                print("PROBE ray λ \(lambda): merges \(Self.merges(pre)) unboundedColumnRay \(String(describing: col)) check \(String(describing: col.map { lp.rayCheck($0) })); engine \(String(describing: engineRay)) check \(String(describing: engineRay.map { lp.rayCheck($0) }))")
+                if let col { #expect(lp.rayCheck(col) == nil) }
+                if let engineRay { #expect(lp.rayCheck(engineRay) == nil) }
+            }
+        }
+        // Costs merged within the dual tolerance: c_k = λ c_j + 5e-8, c_j = -1e-8.
+        do {
+            let lambda = 1.0
+            let lp = denseLP(c: [-1e-8, -1e-8 + 5e-8], rows: [[1, 1]], rl: [-50], ru: [inf], xl: [0, 0], xu: [10, inf])
+            let pre = Presolve.run(lp, options: Presolve.Options(rules: Presolve.Options.Rules.v01.union([.duplicateColumns])))
+            let whole = try await Simplex(.dual, presolve: false).solve(lp)
+            print("PROBE near cost λ \(lambda): merges \(Self.merges(pre)), unboundedColumn \(String(describing: pre.unboundedColumn)), ray \(String(describing: pre.unboundedColumnRay())), check \(String(describing: pre.unboundedColumnRay().map { lp.rayCheck($0) })), whole \(whole.status) \(String(describing: whole.objectiveValue))")
+        }
+    }
+}
+
+struct SystemRandomNumberGeneratorSeeded: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed &* 0x9E37_79B9_7F4A_7C15 | 1 }
+    mutating func next() -> UInt64 {
+        state ^= state << 13; state ^= state >> 7; state ^= state << 17
+        return state
+    }
+}
+
+extension ReviewPRE163Probe {
+    @Test func seed29() async throws {
+        let planted = InstanceGenerator.planted(
+            SlackColumnsEngineTests.plantedBase(29), columns: 6, seed: 29, kinds: [.duplicateProportional, .duplicateDominated])
+        let lp = planted.lp
+        for (name, options) in [("all", Presolve.Options(rules: Presolve.Options.Rules.all)), ("all+P8", Self.allWithP8), ("P8", Self.onlyP8), ("v01+P8", Presolve.Options(rules: Presolve.Options.Rules.v01.union([.duplicateColumns])))] {
+            let pre = Presolve.run(lp, options: options)
+            let ray = pre.unboundedColumnRay()
+            print("SEED29 \(name): unbCol \(String(describing: pre.unboundedColumn)) dir \(pre.unboundedDirection) fired P8 \(pre.statistics.fired(.duplicateColumns)) ray nonzero \(String(describing: ray?.enumerated().filter { $0.element != 0 }.map { "\($0.offset):\($0.element)" })) check \(String(describing: ray.map { lp.rayCheck($0) })); xl/xu of col \(pre.unboundedColumn.map { "\(lp.xl[$0]) \(lp.xu[$0]) c \(lp.c[$0])" } ?? "-")")
+        }
+        let engine = try await Simplex(.dual).solve(lp)
+        print("SEED29 engine default: \(engine.status) \(String(describing: engine.objectiveValue)) planted \(planted.objective) sense \(lp.sense)")
+    }
+}
+
+extension ReviewPRE163Probe {
+    @Test func seed29Steps() {
+        let planted = InstanceGenerator.planted(
+            SlackColumnsEngineTests.plantedBase(29), columns: 6, seed: 29, kinds: [.duplicateProportional, .duplicateDominated])
+        let lp = planted.lp
+        var w = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Self.allWithP8)
+        _ = w.runPasses(stop: { false })
+        for (i, s) in w.steps.enumerated() where "\(s)".contains("0,") || "\(s)".contains(": 0") || "\(s)".contains(": 9") {
+            print("SEED29STEP \(i): \(s)")
+        }
+        print("SEED29 c0 \(lp.c[0]) c9 \(lp.c[9]) xl9 \(lp.xl[9]) xu9 \(lp.xu[9]) planted x0 \(planted.primal[0]) x9 \(planted.primal[9])")
+    }
+}

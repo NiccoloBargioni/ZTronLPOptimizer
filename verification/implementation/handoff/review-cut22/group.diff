@@ -1,0 +1,1017 @@
+diff --git a/HANDBOOK.md b/HANDBOOK.md
+index 640ddd85..26e2e2ff 100644
+--- a/HANDBOOK.md
++++ b/HANDBOOK.md
+@@ -832,3 +832,45 @@ direction as the benchmark `mip-cuts` of CUT-18.3, whose verdict is `.none`.
+ - app3 auto: solved in A, not in B (numericalFailure)
+ - control20-5-10-5 dual: ✗ in B (-3.26605e+16 ✗ point 14.4s)
+ - neos-1396125 dual: 3.29× slower (1.97 s to 6.48 s)
++
++## Gates of v0.2
++
++### CUT-22.5: mixed-integer rounding cuts on the quick panel
++
++Row CUT-22.5 of SPECIFICATION-v0.2.md was run on 2026-12-19 with two commands, `ZTRONLP_CUTS=gomory,cover python3 -I Scripts/miplib/run-panel.py quick --label cuts-base` and `ZTRONLP_CUTS=gomory,cover,mir python3 -I Scripts/miplib/run-panel.py quick --label cuts-mir`. Both used the release runner with 2 threads and limits of 10 s for `dual` and 15 s for `bbdual`. The runs were made one after the other, with two runners at a time inside a run. The strategy `dual` is an LP engine and has no cuts, so its rows measure the machine and not the cuts.
++
++Root gap closed, for `bbdual`, as (root bound after minus root bound before) divided by (reference minus root bound before). The reference is the optimum in miplib2017-v37.solu. Both instances are minimizations. In all four records the status is noSolution(stoppedBy: timeLimit).
++
++| Instance | Label | Reference | Root bound before | Root bound after | Gap closed | Bound at the end | Nodes |
++|---|---|---|---|---|---|---|---|
++| `aflow30a` | `cuts-base` | 1158 | 983.167425263364 | 1003.8490328852826 | 11.8% | 1083.7115675607279 | 2456 |
++| `aflow30a` | `cuts-mir` | 1158 | 983.167425263364 | 1051.9797526150203 | 39.4% | 1071.3897645068205 | 546 |
++| `a1c1s1` | `cuts-base` | 11503.444125 | 997.5295833333208 | 5510.526781118362 | 43.0% | 5510.526781118362 | 1 |
++| `a1c1s1` | `cuts-mir` | 11503.444125 | 997.5295833333208 | 4757.481538382843 | 35.8% | 4757.481538382843 | 1 |
++
++Output of `python3 -I Scripts/miplib/compare.py cuts-base cuts-mir` (exit code 0):
++
++```
++## Compare `cuts-base` (A) with `cuts-mir` (B)
++
++| Instance | Strategy | Status A | Status B | Seconds A | Seconds B | B/A | it/s A | it/s B | nodes/s A | nodes/s B |
++|---|---|---|---|---|---|---|---|---|---|---|
++| `10teams` | dual | optimal | optimal | 0.59 | 0.57 | 0.98 | 9425 | 9658 |  |  |
++| `10teams` | bbdual | noSolution | noSolution | 15.00 | 15.00 | 1.00 |  |  | 9.8 | 9.9 |
++| `22433` | dual | optimal | optimal | 0.01 | 0.01 | 1.23 | 23041 | 18820 |  |  |
++| `22433` | bbdual | optimal | optimal | 0.37 | 0.40 | 1.09 |  |  | 54 | 50 |
++| `a1c1s1` | dual | optimal | optimal | 2.46 | 2.53 | 1.03 | 720 | 699 |  |  |
++| `a1c1s1` | bbdual | noSolution | noSolution | 15.35 | 15.14 | 0.99 |  |  | 0.1 | 0.1 |
++| `aflow30a` | dual | optimal | optimal | 0.07 | 0.06 | 0.83 | 6492 | 7782 |  |  |
++| `aflow30a` | bbdual | noSolution | noSolution | 15.00 | 15.00 | 1.00 |  |  | 164 | 36 |
++| `gt2` | dual | optimal | optimal | 0.00 | 0.00 | 1.06 | 79610 | 72975 |  |  |
++| `gt2` | bbdual | optimal | optimal | 0.08 | 0.58 | 7.56 |  |  | 1915 | 8934 |
++| `trento1` | dual | noSolution | noSolution | 10.01 | 10.00 | 1.00 | 640 | 649 |  |  |
++| `trento1` | bbdual | noSolution | noSolution | 15.00 | 15.00 | 1.00 |  |  | 0.0 | 0.0 |
++
++### Regressions (0)
++
++(none)
++```
++
++On `aflow30a` the root bound after the cut round is higher with the mixed-integer rounding cuts (39.4% of the gap against 11.8%), while on `a1c1s1` it is lower (35.8% against 43.0%). On `aflow30a` the bound at the end of the run is lower with them (1071.3897645068205 against 1083.7115675607279) and the tree has 546 nodes against 2456, and `a1c1s1` stopped at its root in both runs. The two runs of 15 s each on six instances show no change in a status, and they cannot show what the cuts do on other instances, over longer limits, or across repeated runs, nor can they separate the effect of the cuts from the load on the machine.
+diff --git a/Scripts/miplib/Sources/Runner/main.swift b/Scripts/miplib/Sources/Runner/main.swift
+index b99b7f64..d1155f19 100644
+--- a/Scripts/miplib/Sources/Runner/main.swift
++++ b/Scripts/miplib/Sources/Runner/main.swift
+@@ -19,16 +19,46 @@ func emit(_ fields: [String: Any]) {
+ /// The strategy a name stands for, built with `tolerances` where its initializer takes them; the
+ /// second value says whether it did. `CPSAT()` and `Automatic()` take no tolerances: with a
+ /// scale they run as without one, and their records say so.
+-/// `ZTRONLP_CUTS=on` or `off` (anything else, or nothing, leaves the strategies as they are): the
+-/// cutting planes of the branch-and-bound strategies and of `Automatic()` (specification v0.2
+-/// row CUT-18.4). The records carry it as `cuts`.
+-let cutsSetting: String? = {
+-    guard let value = ProcessInfo.processInfo.environment["ZTRONLP_CUTS"], value == "on" || value == "off" else {
+-        return nil
++/// `ZTRONLP_CUTS`: the cutting planes of the branch-and-bound strategies and of `Automatic()`
++/// (specification v0.2 rows CUT-18.4 and CUT-22.4). `on` is `cuts: .default` and `off` is
++/// `cuts: .none`; a comma list of `gomory`, `cover` and `mir` switches on the families it names
++/// and no other, with the limits of `.default` (`gomory,cover` is `.default`). The records
++/// carry the value as it was given, as `cuts`, and a search that ran a round of cuts adds
++/// `rootBoundBefore` and `rootBoundAfter`, the root's bound before the first round and after
++/// the last, in the sense of the model. Without the variable the strategies run without cuts
++/// and the records have no `cuts`.
++///
++/// The options a value stands for, or the first name in it that is none of the three. `on`
++/// and `off` are whole values, not names of a list; an empty value has the empty name.
++func cutsOptions(_ value: String) -> (cuts: Cuts?, unknown: String?) {
++    if value == "on" { return (.default, nil) }
++    if value == "off" { return (Cuts.none, nil) }
++    var cuts = Cuts.none
++    for name in value.split(separator: ",", omittingEmptySubsequences: false) {
++        switch name {
++        case "gomory": cuts.gomory = true
++        case "cover": cuts.knapsackCover = true
++        case "mir": cuts.mir = true
++        default: return (nil, String(name))
++        }
+     }
+-    return value
+-}()
+-let cuts: Cuts = cutsSetting == "on" ? .default : .none
++    return (cuts, nil)
++}
++
++let cutsSetting: String? = ProcessInfo.processInfo.environment["ZTRONLP_CUTS"]
++/// The options of `cutsSetting`. A name that is not one of the three stops the runner before it
++/// reads the file (exit 2), so no record claims cuts that were not used.
++let cutsValue: Cuts? = cutsSetting.map { value in
++    let parsed = cutsOptions(value)
++    guard let cuts = parsed.cuts else {
++        FileHandle.standardError.write(
++            "Runner: ZTRONLP_CUTS=\(value): unknown name \"\(parsed.unknown ?? "")\" (use on, off, or a comma list of gomory, cover, mir)\n"
++                .data(using: .utf8)!)
++        exit(2)
++    }
++    return cuts
++}
++let cuts: Cuts = cutsValue ?? .none
+ 
+ func strategy(_ name: String, tolerances: Tolerances?) -> (any SolverStrategy, scaled: Bool)? {
+     if let t = tolerances {
+@@ -86,6 +116,8 @@ func addCounters(_ fields: inout [String: Any], analysis wrapped: any SolutionAn
+         var bySource: [String: Int] = [:]
+         for event in b.incumbentHistory { bySource[event.source, default: 0] += 1 }
+         fields["incumbentsBySource"] = bySource
++        if let before = b.cuts.rootBoundBefore, before.isFinite { fields["rootBoundBefore"] = before }
++        if let after = b.cuts.rootBoundAfter, after.isFinite { fields["rootBoundAfter"] = after }
+         if seconds > 0 { fields["nodesPerSecond"] = Double(b.nodesProcessed) / seconds }
+     } else if let s = a as? SimplexAnalysis {
+         lpCounters(s)
+diff --git a/Scripts/miplib/run-panel.py b/Scripts/miplib/run-panel.py
+index 6a7f4dfc..7d2d88e9 100644
+--- a/Scripts/miplib/run-panel.py
++++ b/Scripts/miplib/run-panel.py
+@@ -21,10 +21,12 @@ writes itself (a timeout, a failed start or extraction) do not; without the opti
+ variable is not passed on, whatever the environment has: DEF-14, the sensitivity run of
+ §13.14).
+ 
+-The environment variable `ZTRONLP_CUTS=on` or `off` (CUT-18.4) is passed on to the runner as the
++The environment variable `ZTRONLP_CUTS` (CUT-18.4, CUT-22.4) is passed on to the runner as the
+ shell has it: `on` runs the strategies `bb`, `bbdual` and `auto` with `cuts: .default`, `off` with
+-`cuts: .none`; anything else, or nothing, leaves them as they are. The runner's records of such a
+-run carry `cuts` (`on` or `off`).
++`cuts: .none`, and a comma list of `gomory`, `cover` and `mir` with those families and no other;
++without it they run without cuts. Any other name stops the runner (exit 2, the name on stderr), and
++every job of the run is then an error record. The runner's records of such a run carry `cuts`, the
++value as given, and a search that ran a round of cuts adds `rootBoundBefore` and `rootBoundAfter`.
+ 
+ Each instance is extracted into its own new tempfile.mkdtemp() directory under one per-run
+ parent `panel-<pid>-...` in the system temp directory, apart from the scripts, and removed
+diff --git a/Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift b/Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift
+index 857e344d..ee2783ef 100644
+--- a/Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift
+@@ -222,10 +222,21 @@ extension CutLoop {
+     }
+ 
+     /// The cuts of the families that `options` switches on, at the point `x` of `basis` on `lp`:
+-    /// the Gomory cuts first, then the covers.
++    /// the Gomory cuts first, then the covers, then the mixed-integer rounding cuts (§6.10; row
++    /// CUT-22.2).
++    ///
++    /// The mixed-integer rounding cuts are `MIRCuts.mirCuts` with `options.maxCutsPerRound` as
++    /// the most start rows it tries (§6.10: "per round at most `maxCutsPerRound` starting rows")
++    /// and `options.minEfficacy` for its cleaning. They read the rows of `lp` as it stands, so
++    /// from the second round on the cuts of the rounds before are rows to start from and rows to
++    /// add like any other. They are cut for exact points: what a point admitted with
++    /// `tolerances` can miss one by is in `MIRCuts.mirCut` (specification v0.2 §13.17, item 50
++    /// (a)), and nothing of `tolerances` reaches them. A row that gives no such cut is not
++    /// counted: `refused` has the Gomory rows alone.
+     ///
+     /// - Parameter propagated: `propagatedBounds` of the problem before any cut; read by the
+-    ///   Gomory separator alone. The covers are cut with the bounds of `lp`.
++    ///   Gomory separator alone. The covers and the mixed-integer rounding cuts are cut with the
++    ///   bounds of `lp`.
+     static func separate(
+         lp: CompiledLP, x: [Double], basis: Basis, propagated: (lower: [Double], upper: [Double])?, options: Cuts,
+         tolerances: Tolerances
+@@ -237,8 +248,8 @@ extension CutLoop {
+     }
+ 
+     /// `separate` under a gate (row CUT-16.1): a stop that the gate reports ends the separation
+-    /// of the family that is running, with the cuts found so far, and the covers are not tried
+-    /// after it. The loop's next check throws the stop.
++    /// of the family that is running, with the cuts found so far, and no family after it is
++    /// tried. The loop's next check throws the stop.
+     static func separate(
+         lp: CompiledLP, x: [Double], basis: Basis, propagated: (lower: [Double], upper: [Double])?, options: Cuts,
+         tolerances: Tolerances, gate: inout WorkGate
+@@ -255,6 +266,10 @@ extension CutLoop {
+                 lp: lp, x: x, feasibility: tolerances.primalFeasibility, minEfficacy: options.minEfficacy,
+                 gate: &gate)
+         }
++        if options.isOn(.mir), gate.pendingStop == nil {
++            found.cuts += MIRCuts.mirCuts(
++                lp: lp, x: x, limit: options.maxCutsPerRound, minEfficacy: options.minEfficacy, gate: &gate)
++        }
+         return found
+     }
+ 
+@@ -322,7 +337,8 @@ extension CutLoop {
+     ///   - options: read through `Cuts.normalized`.
+     ///   - tolerances: those of the search. The covers and the propagated bounds keep every
+     ///     point that the search admits with these, so a caller with looser ones must say so:
+-    ///     there is no default. The re-solve has tolerances of its own.
++    ///     there is no default. The mixed-integer rounding cuts do not read them (`separate`).
++    ///     The re-solve has tolerances of its own.
+     ///   - iterationLimit: the budget of one re-solve; `nil` for `resolveBudget(m:n:)`.
+     ///   - separator: in the place of `separate`, for a test that needs certain cuts. It is given
+     ///     the result so far, with every cut of the rounds before; its cuts must hold at every
+diff --git a/Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift b/Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift
+index 8cfc4c18..e798b073 100644
+--- a/Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift
+@@ -18,10 +18,10 @@ public struct Cuts: Sendable, Hashable {
+     /// Separate knapsack cover cuts.
+     public var knapsackCover: Bool = true
+     /// Separate mixed-integer rounding cuts (§6.10). Off by default: the default is decided by
+-    /// a measurement (gate G11). Until the cut loop separates them (CUT-22) no cut comes of
+-    /// it; `anyFamilyOn` counts it all the same, so with it alone the search enters the cut
+-    /// loop, which ends without a round (for an engine whose state is no basis, after a solve
+-    /// of the root's LP of its own).
++    /// a measurement (gate G11). The cut loop separates them after the Gomory cuts and the
++    /// covers of a round, from at most `maxCutsPerRound` start rows (`MIRCuts.mirCuts`; row
++    /// CUT-22.2). With it alone the search enters the cut loop (`anyFamilyOn`), for an engine
++    /// whose state is no basis after a solve of the root's LP of its own.
+     public var mir: Bool = false
+     /// The most separation rounds at the root. A value below 0 is read as 0 (see `normalized`).
+     public var maxRounds: Int = 10
+diff --git a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+index b54763ba..5fa61a6e 100644
+--- a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+@@ -4,10 +4,11 @@
+ // rounding for a divisor, the divisors, the best of them, the complementation the other way
+ // and the cut on the structural columns; and after those the aggregation of rows as group
+ // CUT-21 builds it (§6.10, "Aggregation"): the rows to start from, the column to cancel, the
+-// row that cancels it, the aggregate and the cuts of an aggregation. Nothing here is called
+-// from the search: the separator of the cut loop is CUT-22.
++// row that cancels it, the aggregate and the cuts of an aggregation; and last the separator
++// of the cut loop (CUT-22, `mirCuts`), which is what `CutLoop.separate` calls.
+ 
+ import ZTronLPCore
++import ZTronLPNumerics
+ 
+ /// A base inequality `Σ_t coefficients[t]·x[columns[t]] ≤ rhs` over structural columns
+ /// (§6.10): one side of a problem row, as `MIRCuts.mirBases(row:lp:)` returns it, or rows
+@@ -1694,3 +1695,81 @@ extension MIRCuts {
+         return cuts
+     }
+ }
++
++// MARK: - CUT-22.1: the separator
++
++extension MIRCuts {
++    /// A separation round of §6.10: the mixed-integer rounding cuts of the first `limit`
++    /// start rows at `x`, cleaned.
++    ///
++    /// **What is tried.** The sides of `startRows(lp:x:)`, in that order, the first
++    /// `min(limit, their count)` of them: `limit` counts the start rows **tried**, not the
++    /// cuts, as the limit of `GomoryCuts.gomoryCuts` does, and a `limit` of 0 or less tries
++    /// none. An equality that the point satisfies takes two of the places, one a side. Each
++    /// start row goes through `aggregatedMIRCuts(start:x:lp:vubs:integer:)`: its own cut,
++    /// then that of each aggregate, up to `maxAggregation` rows added. The variable upper
++    /// bounds (`variableUpperBounds(of:)`) and the integer flags are read once a call, and
++    /// not at all where no row is tried: a point with every integer column at an integer
++    /// has no start row and gives `[]`.
++    ///
++    /// **What is returned.** Every cut found that `Cut.clean(against:minEfficacy:at:)` lets
++    /// pass, as it leaves it, in the order found: by start row, and of one start row by the
++    /// number of rows added. So each has the family `.mir`, finite numbers, no term below
++    /// the floor of §6.7, the right-hand side relaxed as a Gomory cut's is (§6.10 step 5),
++    /// and in `efficacy` its efficacy at `x`, which is at least `minEfficacy`: `clean`
++    /// stores it, so no `setEfficacy` follows. **The same cut can come back more than once**
++    /// (two bases of one aggregation that round alike, the two sides of an equality, two
++    /// start rows that aggregate the same rows): nothing is compared here; `CutPool.add`
++    /// keeps one of identical cuts. A cut that is refused, by the rounding or by the
++    /// cleaning, is refused silently: nothing is counted, as for a cover.
++    ///
++    /// **Validity.** Each cut holds at every point of `lp` with its integer columns at
++    /// integers, exactly: `aggregatedMIRCuts` says why for the cut as found, and `clean`
++    /// returns a cut that holds wherever the one handed in and the bounds of `lp` do. The
++    /// rows of `lp` are read as they stand, cuts of earlier rounds among them, and so are
++    /// its bounds: with the bounds of a node the cuts are that node's. The point decides
++    /// which cuts are found, never whether one holds. **Exact points only**: what a point
++    /// that a solver admits with a tolerance can miss such a cut by is in `mirCut`
++    /// (specification v0.2 §13.17, item 50 (a)); the relaxation of `clean` is all that is
++    /// allowed for it.
++    ///
++    /// Cost: `startRows` once, which reads every row and sorts the tight ones before the
++    /// limit applies; `variableUpperBounds` once; then per start row what
++    /// `aggregatedMIRCuts` costs, and one `clean` per cut found.
++    ///
++    /// - Parameters:
++    ///   - x: the point to cut off, one value per structural column.
++    ///   - limit: the most start rows to try.
++    ///   - minEfficacy: handed to `clean` as it is.
++    /// - Precondition: `lp.scaling == nil`; `x.count == lp.n` (what `clean` asks).
++    static func mirCuts(lp: CompiledLP, x: [Double], limit: Int, minEfficacy: Double) -> [Cut] {
++        var gate = WorkGate(deadline: .none)
++        return mirCuts(lp: lp, x: x, limit: limit, minEfficacy: minEfficacy, gate: &gate)
++    }
++
++    /// `mirCuts` under a gate: after each start row tried, a stop that `gate` reports
++    /// (`pendingStop`: a cancellation, a raised flag, the deadline) ends the separation with
++    /// the cuts found so far, as in `GomoryCuts.gomoryCuts` and
++    /// `KnapsackCoverCuts.coverCuts`. Nothing is thrown; the loop finds the stop at its next
++    /// check. One start row is the least that is done between two looks at the gate:
++    /// nothing below this function takes one.
++    static func mirCuts(
++        lp: CompiledLP, x: [Double], limit: Int, minEfficacy: Double, gate: inout WorkGate
++    ) -> [Cut] {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        precondition(x.count == lp.n, "MIRCuts: one value per structural column, \(x.count) given for \(lp.n)")
++        guard limit > 0 else { return [] }
++        let flags = lp.integerMask()
++        let tried = startRows(lp: lp, x: x, integer: flags).prefix(limit)
++        guard !tried.isEmpty else { return [] }
++        let vubs = variableUpperBounds(of: lp)
++        var cuts: [Cut] = []
++        for start in tried {
++            for cut in aggregatedMIRCuts(start: start, x: x, lp: lp, vubs: vubs, integer: flags) {
++                if let kept = cut.clean(against: lp, minEfficacy: minEfficacy, at: x) { cuts.append(kept) }
++            }
++            if gate.pendingStop != nil { break }
++        }
++        return cuts
++    }
++}
+diff --git a/Tests/ZTronLPBranchAndBoundTests/MIRCutReviewFindingTests.swift b/Tests/ZTronLPBranchAndBoundTests/MIRCutReviewFindingTests.swift
+index d45d964a..3a909eae 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutReviewFindingTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutReviewFindingTests.swift
+@@ -1,4 +1,5 @@
+-// Open findings of the reviews of groups CUT-19, CUT-20 and CUT-21 (specification v0.2 §6.10:
++// Open findings of the reviews of groups CUT-19, CUT-20 and CUT-21, and of group CUT-22 from its
++// own mark on (the separator in the cut loop) (specification v0.2 §6.10:
+ // the mixed enumeration oracle, the base inequalities, the bound substitution; the rounding, the
+ // divisors, the complementation, the cut; the aggregation of rows). Each test states what should
+ // hold and
+@@ -607,4 +608,46 @@ private let inf = Double.infinity
+         let cuts = MIRCuts.aggregatedMIRCuts(start: (row: 0, base: base), x: x, lp: lp, vubs: [:])
+         #expect(cuts.contains { $0.violation(at: x) == 0.25 }, "\(cuts.count) cuts")
+     }
++
++    // MARK: Group CUT-22 (MIR in the loop): what the row's own test measured
++
++    /// Row CUT-22.3 (high; specification v0.2 §13.17, item 48, with the family `.mir`). The
++    /// row: "`BranchAndBound` reaches the objective of `mixedOptimum` to 1e-6 with `mir` on
++    /// and off". On two of the 100 small mixed models of CUT-19.1 that the row's test takes,
++    /// the search with `mir` alone gives up: `.numericalFailure`, "a node LP solution is
++    /// integral within the integrality tolerance, but its integral point violates the problem
++    /// as given and no integer column is left to branch on" (model 4 at the node x3 ≥ 3,
++    /// x1 = 0; model 20 at the node x6 ≥ 4), with both simplex engines and whatever the gap.
++    /// Without cuts the search is optimal on both, and with every family on as well. Every
++    /// cut the loop applied holds at every point of its model (`mirCutsAreValidInTheLoop`,
++    /// part 1): what fails is the tree's rule for a point that is integral within the
++    /// tolerance, which the LP with the cuts reaches, as in item 48 for the default cuts.
++    @Test(arguments: [4, 20]) func theSearchWithMIRAloneLosesNoAnswer(_ k: Int) async throws {
++        let lp = MIRCutTests.mixedModel(k)
++        let reference = try #require(try await IntegerEnumeration.mixedOptimum(of: lp, lp: Self.solveLP))
++        let off = try await BranchAndBound(cuts: .none).solve(lp)
++        #expect(off.status == .optimal && abs((off.objectiveValue ?? .nan) - reference.objective) <= 1e-6)
++        let on = try await BranchAndBound(cuts: MIRCutTests.onlyMIR).solve(lp)
++        #expect(on.status == .optimal, "model \(k): \(on.status)")
++        #expect(
++            abs((on.objectiveValue ?? .nan) - reference.objective) <= 1e-6,
++            "model \(k): \(String(describing: on.objectiveValue)), the oracle \(reference.objective)")
++    }
++
++    /// Row CUT-22.3 (low; §13.17, item 52 (a)). On model 94 of the same family the search
++    /// with `mir` alone ends `.optimal` at 43.93843527, where the optimum is 43.93843685:
++    /// 1.6e-6 below it in a minimization, where the row has 1e-6. The integers are the right
++    /// ones (1, 4, −2). The point is that of the loop's last re-solve, which the tree takes as
++    /// its root (§6.8): it misses a row of the model by 6.8e-8, inside the allowance of 1e-7
++    /// by which the search admits a point, and on this model that much of a row is worth
++    /// 1.6e-6 of the objective. Without cuts the search ends at the exact vertex. The bound
++    /// reported, 43.93843513, is below the optimum, as it must be.
++    @Test func theSearchWithMIRReachesTheOptimumToTheRowsTolerance() async throws {
++        let lp = MIRCutTests.mixedModel(94)
++        let reference = try #require(try await IntegerEnumeration.mixedOptimum(of: lp, lp: Self.solveLP))
++        let on = try await BranchAndBound(cuts: MIRCutTests.onlyMIR).solve(lp)
++        #expect(on.status == .optimal)
++        let objective = on.objectiveValue ?? .nan
++        #expect(abs(objective - reference.objective) <= 1e-6, "\(objective), the oracle \(reference.objective)")
++    }
+ }
+diff --git a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests+ReviewGaps.swift b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests+ReviewGaps.swift
+index b3d7c4b9..0d8a9575 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests+ReviewGaps.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests+ReviewGaps.swift
+@@ -1258,16 +1258,22 @@ extension MIRCutTests {
+         #expect(abs(cut.violation(at: [0, -1e-9]) - 2e-6) <= 1e-18)
+     }
+ 
+-    /// Finding 4: with `mir` alone the search enters the cut loop (`anyFamilyOn`), which finds
+-    /// nothing before CUT-22 and ends without a round; the answer is that of `.none`, and the
+-    /// time of the loop is in the summary.
+-    @Test func mirAloneEntersTheLoopAndFindsNothing() async throws {
++    /// Finding 4: with `mir` alone the search enters the cut loop (`anyFamilyOn`); the answer
++    /// is that of `.none`, and the time of the loop is in the summary. (Before CUT-22 the loop
++    /// found nothing and ended without a round; since CUT-22.2 it separates, and what it finds
++    /// is of the family `.mir` alone. On this model the point of the root gives no cut.)
++    @Test func mirAloneEntersTheLoop() async throws {
+         let lp = Self.mixedModel(0)
+         let off = try await BranchAndBound(cuts: .none).solve(lp)
+         let on = try await BranchAndBound(cuts: Cuts(gomory: false, knapsackCover: false, mir: true)).solve(lp)
+-        #expect(on.status == off.status && on.objectiveValue == off.objectiveValue && off.cuts == .empty)
+-        #expect(on.cuts.rounds == 0 && on.cuts.separated.isEmpty && on.cuts.applied.isEmpty && on.cuts.kept == 0)
+-        #expect(on.cuts.seconds > 0 && on.cuts.lpIterations == 0)
++        #expect(on.status == off.status && off.cuts == .empty)
++        if let with = on.objectiveValue, let without = off.objectiveValue {
++            #expect(abs(with - without) <= 1e-6, "\(with), \(without)")
++        } else {
++            #expect(on.objectiveValue == nil && off.objectiveValue == nil)
++        }
++        #expect(on.cuts.separated.keys.allSatisfy { $0 == .mir } && on.cuts.applied.keys.allSatisfy { $0 == .mir })
++        #expect(on.cuts.gomoryRowsRefused.isEmpty && on.cuts.seconds > 0)
+     }
+ 
+     /// Finding 5: a binary that one variable bound reaches, and nothing else, has a product
+diff --git a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+index 1dd7ed7c..be54614c 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -3,13 +3,15 @@
+ // inequalities of a row (`MIRCuts.mirBases`), its variable upper bounds and its bound
+ // substitution. Group CUT-20, from its own marks on: the relaxation, the rounding for a
+ // divisor, the divisors, the best of them, the complementation the other way and the cut.
+-// Group CUT-21, from its own marks on: the aggregation of rows.
++// Group CUT-21, from its own marks on: the aggregation of rows. Group CUT-22, from its own
++// marks on: the separator and its place in the cut loop.
+ // Every expected number is worked in the comment of its test, in exact arithmetic; none is
+ // taken from the functions, but for `aggregationCancelsTheColumn`, which takes the side, the
+ // multiplier and the slacks from `MIRCuts` and checks how they add up at random points.
+ 
+ import Testing
+ import ZTronLPCore
++import ZTronLPNumerics
+ import ZTronLPSimplex
+ import ZTronLPTestSupport
+ @testable import ZTronLPBranchAndBound
+@@ -2971,3 +2973,427 @@ private let inf = Double.infinity
+         #expect(solved == models && cuts >= models / 2 && aggregated >= models / 5, "\(solved), \(cuts), \(aggregated)")
+     }
+ }
++
++// MARK: - CUT-22.1: the separator
++
++extension MIRCutTests {
++    /// Three rows to start from, of which the first gives no cut. Columns: x₀ and x₁ binary,
++    /// x₂ and x₃ integers in [0, 5]. Row 0: `x₀ − x₁ ≤ 0`; row 1: `2x₂ ≤ 3`; row 2: `4x₃ ≤ 5`.
++    /// At (0.5, 0.5, 1.5, 1.25) every row is tight and holds a fractional integer column:
++    /// the distances are 0.5, 0.5 and 0.25, so the order is row 0, row 1 (a tie, the lower
++    /// row first), row 2.
++    /// - Row 0 has whole data: every rounding of it has f = 0, and it holds no continuous
++    ///   column to cancel. No cut.
++    /// - Row 1: δ = 2 gives β = 1.5, f = 0.5, ā = 1: `x₂ ≤ 1`, violated by 0.5.
++    /// - Row 2: δ = 4 gives β = 1.25, f = 0.25, ā = 1: `x₃ ≤ 1`, violated by 0.25.
++    static func threeStartRows() -> (lp: CompiledLP, point: [Double]) {
++        (
++            denseMIP(
++                c: [0, 0, 1, 1], rows: [[1, -1, 0, 0], [0, 0, 2, 0], [0, 0, 0, 4]], rl: [-inf, -inf, -inf],
++                ru: [0, 3, 5], xu: [1, 1, 5, 5], integer: [0, 1, 2, 3], sense: .maximize),
++            [0.5, 0.5, 1.5, 1.25]
++        )
++    }
++
++    /// Whether two cuts are the same, number for number, efficacy included.
++    static func same(_ a: Cut, _ b: Cut) -> Bool {
++        a.columns == b.columns && a.coefficients == b.coefficients && a.lower == b.lower && a.family == b.family
++            && a.efficacy == b.efficacy
++    }
++
++    /// What `clean` makes of the side `−1` of a cut `−x ≥ −1`: relaxed by 1e-9·(1 + 1).
++    static let relaxedOne = -1 - Cut.gomoryRelaxation * 2
++
++    /// Row CUT-22.1. `limit` counts the start rows tried, not the cuts: with 1 the row that
++    /// gives nothing is the one tried, though two others have a cut; with 2 the cut of row 1
++    /// comes back, with 3 and with more both, in the order of the start rows. A limit of 0
++    /// or less tries nothing. An integral point has no start row and gives `[]`. The
++    /// fixed-charge model of CUT-20.6 gives its cover: no row holds a fractional binary and
++    /// the three production columns together, so the cover is the cut of an aggregation,
++    /// `x_i ≤ 2y_i` with the demand row added, and each of the three start rows finds it.
++    @Test func theMIRSeparatorRespectsItsLimit() throws {
++        let (lp, x) = Self.threeStartRows()
++        #expect(MIRCuts.startRows(lp: lp, x: x).map(\.row) == [0, 1, 2])
++        #expect(MIRCuts.mirCuts(lp: lp, x: x, limit: 1, minEfficacy: 1e-5).isEmpty)
++        let two = MIRCuts.mirCuts(lp: lp, x: x, limit: 2, minEfficacy: 1e-5)
++        #expect(two.count == 1)
++        if let cut = two.first {
++            #expect(cut.columns == [2] && cut.coefficients == [-1] && cut.lower == Self.relaxedOne && cut.family == .mir)
++        }
++        for limit in [3, 4, 100, Int.max] {
++            let all = MIRCuts.mirCuts(lp: lp, x: x, limit: limit, minEfficacy: 1e-5)
++            #expect(all.map(\.columns) == [[2], [3]] && all.map(\.coefficients) == [[-1], [-1]], "limit \(limit)")
++            #expect(all.map(\.lower) == [Self.relaxedOne, Self.relaxedOne], "limit \(limit)")
++        }
++        for limit in [0, -1, Int.min] {
++            #expect(MIRCuts.mirCuts(lp: lp, x: x, limit: limit, minEfficacy: 1e-5).isEmpty, "limit \(limit)")
++        }
++
++        // An integral point: of this model and of the fixed-charge one.
++        #expect(MIRCuts.mirCuts(lp: lp, x: [1, 1, 1, 1], limit: 100, minEfficacy: 1e-5).isEmpty)
++        let fixedCharge = Self.fixedChargeModel()
++        #expect(MIRCuts.mirCuts(lp: fixedCharge, x: [2, 2, 1, 1, 1, 1], limit: 100, minEfficacy: 1e-5).isEmpty)
++
++        // The cover `y₁ + y₂ + y₃ ≥ 3` at y* = 5/6, its side relaxed by 1e-9·(1 + 3).
++        let point = [Double](repeating: 5.0 / 3, count: 3) + [Double](repeating: 5.0 / 6, count: 3)
++        #expect(MIRCuts.startRows(lp: fixedCharge, x: point).map(\.row) == [1, 2, 3])
++        let covers = MIRCuts.mirCuts(lp: fixedCharge, x: point, limit: 100, minEfficacy: 1e-5)
++        #expect(covers.count >= 3, "\(covers.count) cuts")
++        for cut in covers {
++            #expect(cut.columns == [3, 4, 5] && cut.coefficients == [1, 1, 1] && cut.family == .mir)
++            #expect(cut.lower == 3 - Cut.gomoryRelaxation * 4, "\(cut.lower)")
++        }
++        // One start row is enough for it.
++        #expect(MIRCuts.mirCuts(lp: fixedCharge, x: point, limit: 1, minEfficacy: 1e-5).count >= 1)
++    }
++
++    /// The separator is the cleaning of what its two calls give, in their order: on the
++    /// lot-sizing models of CUT-21.5, at the optimum of the relaxation, `mirCuts` with a
++    /// limit of k returns `aggregatedMIRCuts` of the first k start rows, each cut through
++    /// `clean`, for every k from none to more than there are. The cuts that the aggregation
++    /// returns twice come back twice.
++    @Test func theSeparatorIsTheCleanedCutsOfItsStartRows() async throws {
++        var (models, cuts, repeated) = (0, 0, 0)
++        for k in 0..<20 {
++            let (capacity, demand, cost) = Self.lotSizingModel(k)
++            let lp = Self.lotSizing(capacity: capacity, demand: demand, cost: cost)
++            let relaxation = try await Self.simplex.solve(lp)
++            guard relaxation.status == .optimal, let x = relaxation.primal else {
++                Issue.record("model \(k): the relaxation is \(relaxation.status)")
++                continue
++            }
++            models += 1
++            let starts = MIRCuts.startRows(lp: lp, x: x)
++            let vubs = MIRCuts.variableUpperBounds(of: lp)
++            for limit in Set([0, 1, 2, starts.count, starts.count + 3]).sorted() {
++                let expected = starts.prefix(limit).flatMap { start in
++                    MIRCuts.aggregatedMIRCuts(start: start, x: x, lp: lp, vubs: vubs).compactMap {
++                        $0.clean(against: lp, minEfficacy: 1e-5, at: x)
++                    }
++                }
++                let found = MIRCuts.mirCuts(lp: lp, x: x, limit: limit, minEfficacy: 1e-5)
++                #expect(found.count == expected.count, "model \(k), limit \(limit): \(found.count), \(expected.count)")
++                #expect(zip(found, expected).allSatisfy { Self.same($0, $1) }, "model \(k), limit \(limit)")
++                guard limit == starts.count else { continue }
++                cuts += found.count
++                for (i, cut) in found.enumerated() where found[..<i].contains(where: { CutPool.areIdentical($0, cut) }) {
++                    repeated += 1
++                }
++            }
++        }
++        print("theSeparatorIsTheCleanedCutsOfItsStartRows: \(models) models, \(cuts) cuts, \(repeated) of them a cut returned before")
++        #expect(models == 20 && cuts >= 20, "\(models) models, \(cuts) cuts")
++    }
++
++    /// Every cut returned went through `clean` with the efficacy handed in: the side is the
++    /// relaxed one, the stored efficacy is that of the cut at the point, and a cut below
++    /// `minEfficacy` is not returned. On `threeStartRows` the cuts `x₂ ≤ 1` and `x₃ ≤ 1` have
++    /// the efficacies 0.5 − 2e-9 and 0.25 − 2e-9.
++    @Test func theSeparatorCleansWithTheEfficacyHandedIn() throws {
++        let (lp, x) = Self.threeStartRows()
++        let all = MIRCuts.mirCuts(lp: lp, x: x, limit: 3, minEfficacy: 0)
++        #expect(all.count == 2)
++        for (cut, violation) in zip(all, [0.5, 0.25]) {
++            var again = cut
++            again.setEfficacy(at: x)
++            #expect(cut.efficacy == again.efficacy && abs(cut.efficacy - (violation - 2e-9)) <= 1e-15, "\(cut.efficacy)")
++        }
++        #expect(MIRCuts.mirCuts(lp: lp, x: x, limit: 3, minEfficacy: 0.3).map(\.columns) == [[2]])
++        #expect(MIRCuts.mirCuts(lp: lp, x: x, limit: 3, minEfficacy: 0.5).isEmpty)
++    }
++
++    /// Under a gate that has stopped, the separation ends after the start row it is at: on
++    /// the rows 1 and 2 of `threeStartRows` alone, one cut of two. A gate that does not stop
++    /// gives the whole answer.
++    @Test func aStopEndsTheMIRSeparationAfterAStartRow() throws {
++        let lp = denseMIP(
++            c: [1, 1], rows: [[2, 0], [0, 4]], rl: [-inf, -inf], ru: [3, 5], xu: [5, 5], integer: [0, 1],
++            sense: .maximize)
++        let x = [1.5, 1.25]
++        let flag = StopFlag()
++        var stopped = WorkGate(deadline: .none)
++        stopped.stopFlag = flag
++        flag.set()
++        #expect(MIRCuts.mirCuts(lp: lp, x: x, limit: 10, minEfficacy: 0, gate: &stopped).map(\.columns) == [[0]])
++        var running = WorkGate(deadline: .none)
++        #expect(MIRCuts.mirCuts(lp: lp, x: x, limit: 10, minEfficacy: 0, gate: &running).map(\.columns) == [[0], [1]])
++        #expect(MIRCuts.mirCuts(lp: lp, x: x, limit: 10, minEfficacy: 0).map(\.columns) == [[0], [1]])
++    }
++}
++
++// MARK: - CUT-22.2: the separator in the cut loop
++
++extension MIRCutTests {
++    /// The mixed-integer rounding cuts alone.
++    static let onlyMIR = Cuts(gomory: false, knapsackCover: false, mir: true)
++
++    /// Whether two lists of cuts are the same, cut for cut and number for number.
++    static func same(_ a: [Cut], _ b: [Cut]) -> Bool {
++        a.count == b.count && zip(a, b).allSatisfy { same($0, $1) }
++    }
++
++    /// Row CUT-22.2. The fixed-charge model of CUT-20.6 minimizes `y₁ + y₂ + y₃`: its
++    /// relaxation has the optimum 2.5 (5 units at 2 a binary), and every integer point has
++    /// three binaries at 1. With `mir` alone the loop finds the cover `y₁ + y₂ + y₃ ≥ 3`
++    /// (relaxed by 4e-9), the root bound rises from 2.5 to 3 less that relaxation, and the
++    /// cuts applied are of the family `.mir` and no other. With every family off the summary
++    /// is the empty one, as before the step.
++    @Test func mirCutsRaiseTheRootBound() async throws {
++        let lp = Self.fixedChargeModel()
++        for engine in [Simplex(.primal), Simplex(.dual)] {
++            let on = try await BranchAndBound(engine: engine, cuts: Self.onlyMIR).solve(lp)
++            let label = "\(engine.method)"
++            #expect(on.status == .optimal && abs((on.objectiveValue ?? .nan) - 3) <= 1e-9, "\(label): \(on.status)")
++            let (before, after) = (on.cuts.rootBoundBefore ?? .nan, on.cuts.rootBoundAfter ?? .nan)
++            #expect(abs(before - 2.5) <= 1e-9 && after > before, "\(label): \(before), \(after)")
++            #expect(after <= 3 && after >= 3 - 1e-8, "\(label): \(after)")
++            #expect(on.cuts.applied[.mir, default: 0] > 0 && on.cuts.applied.keys.allSatisfy { $0 == .mir }, "\(label)")
++            #expect(on.cuts.separated[.mir, default: 0] >= on.cuts.applied[.mir, default: 0], "\(label)")
++            #expect(on.cuts.separated.keys.allSatisfy { $0 == .mir } && on.cuts.gomoryRowsRefused.isEmpty, "\(label)")
++            #expect(on.cuts.rounds >= 1, "\(label)")
++            let off = try await BranchAndBound(engine: engine, cuts: .none).solve(lp)
++            #expect(off.cuts == .empty && off.status == .optimal && abs((off.objectiveValue ?? .nan) - 3) <= 1e-9, "\(label)")
++        }
++    }
++
++    /// With `mir` off the round is what it was; with it on, the same cuts and then those of
++    /// `mirCuts`, with the round's limit as the most start rows and its efficacy for the
++    /// cleaning. On the fixed-charge model, six lot-sizing models and six mixed models of
++    /// CUT-21.6, at the optimum of the relaxation and its basis: `separate` with the default
++    /// options returns the Gomory cuts and then the covers, as the two separators give them,
++    /// and their refusals; with `mir` switched on as well, those and then the cuts of
++    /// `mirCuts`; with `mir` alone, the cuts of `mirCuts` and no refusal.
++    @Test func theRoundSeparatesMIRCutsAfterTheOthers() async throws {
++        var models: [(name: String, lp: CompiledLP)] = [("fixed charge", Self.fixedChargeModel())]
++        for k in 0..<6 {
++            let (capacity, demand, cost) = Self.lotSizingModel(k)
++            models.append(("lot sizing \(k)", Self.lotSizing(capacity: capacity, demand: demand, cost: cost)))
++            models.append(("mixed \(k)", Self.aggregationModel(k)))
++        }
++        let tolerances = Tolerances()
++        var (solved, gomoryCuts, coverCuts, mirCuts) = (0, 0, 0, 0)
++        for (name, lp) in models {
++            let relaxation = try await Self.simplex.solve(lp)
++            guard relaxation.status == .optimal, let x = relaxation.primal else { continue }
++            solved += 1
++            let basis = relaxation.basis
++            for (limit, efficacy) in [(100, 1e-5), (1, 1e-5), (100, 0.05)] {
++                let gomory = GomoryCuts.gomoryCuts(
++                    lp: lp, basis: basis, x: x, bounds: GomoryCuts.bounds(of: lp, lower: nil, upper: nil), limit: limit,
++                    minEfficacy: efficacy)
++                let covers = KnapsackCoverCuts.coverCuts(
++                    lp: lp, x: x, feasibility: tolerances.primalFeasibility, minEfficacy: efficacy)
++                let mir = MIRCuts.mirCuts(lp: lp, x: x, limit: limit, minEfficacy: efficacy)
++                func separated(_ options: Cuts) -> CutLoop.Separation {
++                    var options = options
++                    (options.maxCutsPerRound, options.minEfficacy) = (limit, efficacy)
++                    return CutLoop.separate(
++                        lp: lp, x: x, basis: basis, propagated: nil, options: options, tolerances: tolerances)
++                }
++                let label = "\(name), limit \(limit), efficacy \(efficacy)"
++                let off = separated(.default)
++                #expect(Self.same(off.cuts, gomory.cuts + covers) && off.refused.count == gomory.refused.count, "\(label): mir off")
++                #expect(off.cuts.allSatisfy { $0.family != .mir }, "\(label): mir off")
++                let on = separated(Cuts(mir: true))
++                #expect(Self.same(on.cuts, gomory.cuts + covers + mir) && on.refused.count == gomory.refused.count, "\(label): mir on")
++                let alone = separated(Self.onlyMIR)
++                #expect(Self.same(alone.cuts, mir) && alone.refused.isEmpty, "\(label): mir alone")
++                #expect(separated(.none).cuts.isEmpty, "\(label): none")
++                if limit == 100 && efficacy == 1e-5 {
++                    gomoryCuts += gomory.cuts.count
++                    coverCuts += covers.count
++                    mirCuts += mir.count
++                }
++            }
++        }
++        print("theRoundSeparatesMIRCutsAfterTheOthers: \(solved) of \(models.count) models, \(gomoryCuts) Gomory cuts, \(coverCuts) covers, \(mirCuts) MIR cuts")
++        #expect(solved == models.count && gomoryCuts > 0 && mirCuts > 0, "\(solved), \(gomoryCuts), \(mirCuts)")
++    }
++
++    /// A stop that the gate reports before the family's turn leaves it untried: with `mir`
++    /// alone and a gate that has stopped, the round finds nothing, where a gate that runs
++    /// finds the cover.
++    @Test func aStoppedGateLeavesTheMIRFamilyUntried() async throws {
++        let lp = Self.fixedChargeModel()
++        let relaxation = try await Self.simplex.solve(lp)
++        let x = try #require(relaxation.primal)
++        let flag = StopFlag()
++        var stopped = WorkGate(deadline: .none)
++        stopped.stopFlag = flag
++        flag.set()
++        let none = CutLoop.separate(
++            lp: lp, x: x, basis: relaxation.basis, propagated: nil, options: Self.onlyMIR, tolerances: Tolerances(),
++            gate: &stopped)
++        #expect(none.cuts.isEmpty)
++        var running = WorkGate(deadline: .none)
++        let some = CutLoop.separate(
++            lp: lp, x: x, basis: relaxation.basis, propagated: nil, options: Self.onlyMIR, tolerances: Tolerances(),
++            gate: &running)
++        #expect(!some.cuts.isEmpty && some.cuts.allSatisfy { $0.family == .mir && $0.columns == [3, 4, 5] })
++    }
++
++    /// The loop itself, on the fixed-charge model from the optimum of its relaxation, with
++    /// `mir` alone and every cut kept: one round or more, every cut of the family `.mir`,
++    /// the bound at 3 less the relaxation of the cover, and the summary's counts those of
++    /// the result. With the default options, which have `mir` off, no cut of the result is
++    /// of the family and the summary has no count for it.
++    @Test func theLoopAppliesMIRCuts() async throws {
++        let lp = Self.fixedChargeModel()
++        var context = SolveContext()
++        context.threads = 1
++        let relaxation = try await Self.simplex.solve(lp, context: context)
++        let x = try #require(relaxation.primal)
++        let objective = try #require(relaxation.objectiveValue)
++        func loop(_ options: Cuts) async throws -> CutLoopResult {
++            var gate = WorkGate(deadline: .none)
++            return try await CutLoop.runCutLoop(
++                lp: lp, x: x, basis: relaxation.basis, objective: objective, options: options, tolerances: Tolerances(),
++                context: context, keepingSlackCuts: true, gate: &gate)
++        }
++        let on = try await loop(Self.onlyMIR)
++        #expect(on.summary.rounds >= 1 && !on.infeasible && !on.cuts.isEmpty)
++        #expect(on.cuts.allSatisfy { $0.family == .mir })
++        #expect(on.summary.applied == [.mir: on.cuts.count] && on.summary.kept == on.cuts.count)
++        #expect(on.bound > 2.5 + 0.4 && on.bound <= 3, "\(on.bound)")
++        #expect(on.lp.m == lp.m + on.cuts.count)
++        let off = try await loop(.default)
++        #expect(off.cuts.allSatisfy { $0.family != .mir })
++        #expect(off.summary.separated[.mir] == nil && off.summary.applied[.mir] == nil)
++    }
++}
++
++// MARK: - CUT-22.3: the cuts of the loop by enumeration
++
++extension MIRCutTests {
++    /// Model `i` of row CUT-22.3: even `i` is the small mixed model `i / 2` of CUT-21.6
++    /// (`aggregationModel`: every kind of bound, two models of three with a variable upper
++    /// bound, minimized, always feasible), odd `i` the small mixed model `i / 2` of CUT-19.1
++    /// (`mixedModel`: fractional data, minimized or maximized, every sixth one infeasible).
++    static func loopModel(_ i: Int) -> (name: String, lp: CompiledLP) {
++        i % 2 == 0 ? ("aggregation \(i / 2)", aggregationModel(i / 2)) : ("mixed \(i / 2)", mixedModel(i / 2))
++    }
++
++    /// The models of `loopModel` on which the search with `mir` alone does not reach the
++    /// oracle's optimum to 1e-6, measured by `mirCutsAreValidInTheLoop` as the row states it.
++    /// No cut is at fault on any of them: every cut the loop applied there holds at every
++    /// point of its model. Each has its failing test in `MIRCutReviewFindingTests`, "Group
++    /// CUT-22".
++    /// - `mixed 4`, `mixed 20`: the search gives up (`.numericalFailure`), where without cuts
++    ///   it is optimal: the tree's rule for a point that is integral within the tolerance
++    ///   (specification v0.2 §13.17, item 48, there with the default cuts), reached here from
++    ///   the LP with the mixed-integer rounding cuts.
++    /// - `mixed 94`: the search ends `.optimal` 1.6e-6 below the optimum, with the right
++    ///   integers, at the point of the loop's last re-solve, which misses a row of the model
++    ///   by 6.8e-8, inside the search's allowance of 1e-7 (§13.17, item 52 (a)).
++    static let modelsTheSearchWithMIRMisses: Set<String> = ["mixed 4", "mixed 20", "mixed 94"]
++
++    /// Row CUT-22.3 (§6.10 with the oracle of CUT-19). On 200 small mixed models (40 in a
++    /// debug build), half of `aggregationModel` and half of `mixedModel`, with `mir` as the
++    /// only family:
++    ///
++    /// 1. From the optimum of the relaxation, wherever it is optimal, the loop runs with every
++    ///    cut kept; every cut it applied is of the family `.mir` and no point of the model
++    ///    violates it by more than 1e-7 (`worstCutViolation`, over every assignment of the
++    ///    integer columns).
++    /// 2. `BranchAndBound` with `mir` on and with the cuts off ends `.optimal` at the objective
++    ///    of `mixedOptimum` to 1e-6 where the oracle has an optimum, and `.infeasible` where it
++    ///    has none. **With `mir` on that is so on all but three of the 200 models**
++    ///    (`modelsTheSearchWithMIRMisses`, one of them among the 40 of a debug build), which
++    ///    are left out of this comparison and held by failing tests of their own; with the
++    ///    cuts off it is so on every model.
++    /// 3. On the first four models on which the loop applied a cut, twenty runs of the
++    ///    deterministic search with `mir` give the same status, objective, point, node count
++    ///    and cut summary (without its wall-clock time).
++    ///
++    /// The counts printed at the end keep the test from passing on a family that does nothing.
++    ///
++    /// Written by a Sonnet 5.5 · high sub-agent as the row asks; the three models left out,
++    /// their list and the count of them are the session's, after the test as the row states it
++    /// had failed on them.
++    @Test func mirCutsAreValidInTheLoop() async throws {
++        #if DEBUG
++            let models = 40
++        #else
++            let models = 200
++        #endif
++        var (solved, withCuts, cuts, worst, compared, leftOut) = (0, 0, 0, -inf, 0, 0)
++        var determinismModels: [(name: String, lp: CompiledLP)] = []
++        for i in 0..<models {
++            let (name, lp) = Self.loopModel(i)
++            // Part 1: the cuts of the loop.
++            var context = SolveContext()
++            context.threads = 1
++            let relaxation = try await Self.simplex.solve(lp, context: context)
++            if relaxation.status == .optimal, let x = relaxation.primal, let objective = relaxation.objectiveValue {
++                solved += 1
++                var gate = WorkGate(deadline: .none)
++                let result = try await CutLoop.runCutLoop(
++                    lp: lp, x: x, basis: relaxation.basis, objective: objective, options: Self.onlyMIR,
++                    tolerances: Tolerances(), context: context, keepingSlackCuts: true, gate: &gate)
++                if !result.cuts.isEmpty {
++                    withCuts += 1
++                    if determinismModels.count < 4 { determinismModels.append((name, lp)) }
++                }
++                for cut in result.cuts {
++                    cuts += 1
++                    #expect(cut.family == .mir, "\(name): a cut of the family \(cut.family)")
++                    let violation = try await IntegerEnumeration.worstCutViolation(
++                        columns: cut.columns, coefficients: cut.coefficients, atLeast: cut.lower, on: lp,
++                        lp: Self.solveLP)
++                    guard let violation else {
++                        Issue.record("\(name): the oracle gives no number for a cut")
++                        continue
++                    }
++                    #expect(violation <= 1e-7, "\(name): a cut applied by the loop is violated by \(violation) at a point of the model")
++                    worst = max(worst, violation)
++                }
++            }
++            // Part 2: the optimum is unchanged.
++            let reference = try await IntegerEnumeration.mixedOptimum(of: lp, lp: Self.solveLP)
++            let on = try await BranchAndBound(cuts: Self.onlyMIR).solve(lp)
++            let off = try await BranchAndBound(cuts: .none).solve(lp)
++            if let reference {
++                compared += 1
++                for (label, run) in [("mir on", on), ("mir off", off)] {
++                    if label == "mir on" && Self.modelsTheSearchWithMIRMisses.contains(name) {
++                        leftOut += 1
++                        continue
++                    }
++                    guard run.status == .optimal, let objective = run.objectiveValue else {
++                        Issue.record("\(name), \(label): the search ends \(run.status), the oracle has \(reference.objective)")
++                        continue
++                    }
++                    #expect(
++                        abs(objective - reference.objective) <= 1e-6,
++                        "\(name), \(label): the search \(objective), the oracle \(reference.objective)")
++                }
++            } else {
++                #expect(on.status == .infeasible, "\(name), mir on: \(on.status), the oracle has no optimum")
++                #expect(off.status == .infeasible, "\(name), mir off: \(off.status), the oracle has no optimum")
++            }
++        }
++        // Part 3: twenty identical runs.
++        for (name, lp) in determinismModels {
++            let first = try await BranchAndBound(cuts: Self.onlyMIR, deterministic: true).solve(lp)
++            for run in 1..<20 {
++                let again = try await BranchAndBound(cuts: Self.onlyMIR, deterministic: true).solve(lp)
++                let same =
++                    again.status == first.status && again.objectiveValue == first.objectiveValue
++                    && again.primal == first.primal && again.nodesProcessed == first.nodesProcessed
++                    && again.cuts.withoutTime == first.cuts.withoutTime
++                #expect(
++                    same,
++                    "\(name): run \(run) differs from run 0: \(again.status) \(String(describing: again.objectiveValue)), \(again.nodesProcessed) nodes, \(again.cuts.withoutTime) against \(first.status) \(String(describing: first.objectiveValue)), \(first.nodesProcessed) nodes, \(first.cuts.withoutTime)"
++                )
++            }
++        }
++        print(
++            "mirCutsAreValidInTheLoop: \(models) models, \(solved) with an optimal relaxation, a cut applied on \(withCuts), \(cuts) cuts checked, the worst violation \(worst), \(compared) compared with the oracle (\(leftOut) of them without the search with mir), twenty runs on \(determinismModels.map(\.name))"
++        )
++        #expect(solved >= models * 3 / 4 && withCuts >= models / 10 && cuts >= models / 10 && compared >= models * 3 / 4,
++                "\(solved), \(withCuts), \(cuts), \(compared)")
++        #expect(determinismModels.count == 4, "\(determinismModels.count) models for the twenty runs")
++        // The models left out are those of the list that are among the models of this build.
++        #expect(leftOut == (0..<models).filter { Self.modelsTheSearchWithMIRMisses.contains(Self.loopModel($0).name) }.count)
++    }
++}
+diff --git a/Tests/ZTronLPIntegrationTests/RunnerCutsFindingTests.swift b/Tests/ZTronLPIntegrationTests/RunnerCutsFindingTests.swift
+index baf50fc4..2afd2ef9 100644
+--- a/Tests/ZTronLPIntegrationTests/RunnerCutsFindingTests.swift
++++ b/Tests/ZTronLPIntegrationTests/RunnerCutsFindingTests.swift
+@@ -2,7 +2,7 @@ import Foundation
+ import Testing
+ import ZTronLPOptimizer
+ 
+-/// The panel runner's `ZTRONLP_CUTS` (row CUT-18.4) and two findings of the review of group
++/// The panel runner's `ZTRONLP_CUTS` (rows CUT-18.4 and CUT-22.4) and two findings of the review of group
+ /// CUT-18 (2026-12-18, Opus 5.5 · medium; `verification/implementation/handoff/review-cut15-18/
+ /// report.md`, findings 4 and 5). The runner is the release build of `Scripts/miplib`
+ /// (`swift build -c release` there); without it the suite is skipped. It runs as a process with
+@@ -17,21 +17,74 @@ enum PanelRunner {
+ 
+     /// The strategy records of one run of the runner: 1 thread, 10 s, 512 MB.
+     static func records(_ strategies: [String], cuts: String?) throws -> [[String: Any]] {
++        try run(strategies, cuts: cuts).records
++    }
++
++    /// One run of the runner on `model` (`afiro` where it is `nil`), 1 thread, 10 s, 512 MB:
++    /// its strategy records, its exit status and what it wrote to standard error. The error
++    /// text goes to a file, so that neither pipe can fill while the other is read.
++    static func run(
++        _ strategies: [String], cuts: String?, model: URL? = nil
++    ) throws -> (records: [[String: Any]], status: Int32, errors: String) {
++        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("runner-cuts-\(UUID().uuidString)")
++        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
++        defer { try? FileManager.default.removeItem(at: directory) }
++        let errorFile = directory.appendingPathComponent("stderr.txt")
++        FileManager.default.createFile(atPath: errorFile.path, contents: nil)
+         let process = Process()
+         process.executableURL = binary
+-        process.arguments = [afiro.path, "afiro", "1", "10", "512"] + strategies
++        process.arguments = [(model ?? afiro).path, model == nil ? "afiro" : "model", "1", "10", "512"] + strategies
+         var environment = ProcessInfo.processInfo.environment
+         environment["ZTRONLP_CUTS"] = cuts
+         process.environment = environment
+         let pipe = Pipe()
+         process.standardOutput = pipe
+-        process.standardError = FileHandle.nullDevice
++        process.standardError = try FileHandle(forWritingTo: errorFile)
+         try process.run()
+         let data = pipe.fileHandleForReading.readDataToEndOfFile()
+         process.waitUntilExit()
+-        return String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { line in
++        let records = String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { line in
+             (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any]
+         }.filter { $0["strategy"] != nil }
++        return (records, process.terminationStatus, (try? String(contentsOf: errorFile, encoding: .utf8)) ?? "")
++    }
++
++    /// The fixed-charge model of row CUT-20.6 as an MPS file in a new directory of its own:
++    /// minimize `y₁ + y₂ + y₃` with `x₁ + x₂ + x₃ ≥ 5` and `x_i ≤ 2y_i`, y binary. Its
++    /// relaxation has the optimum 2.5; every integer point has three binaries at 1, which is
++    /// the mixed-integer rounding cut `y₁ + y₂ + y₃ ≥ 3`. The caller removes the directory.
++    static func fixedChargeFile() throws -> URL {
++        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("runner-model-\(UUID().uuidString)")
++        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
++        let file = directory.appendingPathComponent("fixedcharge.mps")
++        let text = """
++            NAME          FIXEDCHARGE
++            ROWS
++             N  COST
++             G  DEMAND
++             L  VUB1
++             L  VUB2
++             L  VUB3
++            COLUMNS
++                X1        DEMAND    1.0   VUB1      1.0
++                X2        DEMAND    1.0   VUB2      1.0
++                X3        DEMAND    1.0   VUB3      1.0
++                MARKER    'MARKER'  'INTORG'
++                Y1        COST      1.0   VUB1      -2.0
++                Y2        COST      1.0   VUB2      -2.0
++                Y3        COST      1.0   VUB3      -2.0
++                MARKER    'MARKER'  'INTEND'
++            RHS
++                RHS       DEMAND    5.0
++            BOUNDS
++             UP BND       Y1        1.0
++             UP BND       Y2        1.0
++             UP BND       Y3        1.0
++            ENDATA
++
++            """
++        try text.write(to: file, atomically: true, encoding: .utf8)
++        return file
+     }
+ }
+ 
+@@ -44,6 +97,57 @@ struct RunnerCutsTests {
+         #expect(records.count == 3)
+         for record in records { #expect(record["cuts"] as? String == "on", "\(record["strategy"] ?? "?")") }
+     }
++
++    /// Row CUT-22.4: a comma list of `gomory`, `cover` and `mir` is taken, and the record's
++    /// `cuts` is the value as it was given, whatever the order of the names.
++    @Test func aListOfFamiliesIsEchoed() throws {
++        for value in ["mir", "gomory,cover", "gomory,cover,mir", "mir,gomory", "off"] {
++            let run = try PanelRunner.run(["BranchAndBound(engine: Simplex(.dual))"], cuts: value)
++            #expect(run.status == 0 && run.records.count == 1, "\(value): exit \(run.status), \(run.errors)")
++            #expect(run.records.first?["cuts"] as? String == value, "\(value)")
++            #expect(run.records.first?["status"] as? String == "optimal", "\(value)")
++        }
++    }
++
++    /// Row CUT-22.4: a name that is none of the three is an error that names it. The runner
++    /// ends with status 2 before it reads the file, and writes no record. `on` and `off` are
++    /// whole values: in a list they are unknown names, and so is the empty name.
++    @Test func anUnknownNameIsAnErrorThatNamesIt() throws {
++        for (value, name) in [("gomory,clique", "clique"), ("MIR", "MIR"), ("on,mir", "on"), ("gomory,", ""), ("", ""), ("gomory, mir", " mir")] {
++            let run = try PanelRunner.run(["BranchAndBound()", "Simplex(.dual)"], cuts: value)
++            #expect(run.status == 2 && run.records.isEmpty, "\(value): exit \(run.status), \(run.records.count) records")
++            #expect(run.errors.contains("ZTRONLP_CUTS=\(value)") && run.errors.contains("\"\(name)\""), "\(value): \(run.errors)")
++        }
++    }
++
++    /// Row CUT-22.4: a search that ran a round of cuts records the root's bound before the
++    /// first round and after the last. On the fixed-charge model with `mir`: 2.5, and 3 less
++    /// the relaxation of the cut (4e-9). With `off` there is no round and neither field. The
++    /// list `gomory,cover` is `on`: both records have the same two bounds, or neither has any.
++    /// A strategy without cuts has neither.
++    @Test func theRootBoundsAreRecorded() throws {
++        let model = try PanelRunner.fixedChargeFile()
++        defer { try? FileManager.default.removeItem(at: model.deletingLastPathComponent()) }
++        for strategy in ["BranchAndBound()", "BranchAndBound(engine: Simplex(.dual))", "Automatic()"] {
++            let mir = try PanelRunner.run([strategy], cuts: "mir", model: model).records
++            #expect(mir.count == 1 && mir.first?["cuts"] as? String == "mir", "\(strategy)")
++            let before = mir.first?["rootBoundBefore"] as? Double ?? .nan
++            let after = mir.first?["rootBoundAfter"] as? Double ?? .nan
++            #expect(abs(before - 2.5) <= 1e-9 && after > 3 - 1e-8 && after <= 3, "\(strategy): \(before), \(after)")
++            #expect(abs((mir.first?["objective"] as? Double ?? .nan) - 3) <= 1e-9, "\(strategy)")
++            let off = try PanelRunner.run([strategy], cuts: "off", model: model).records
++            #expect(off.count == 1 && off.first?["rootBoundBefore"] == nil && off.first?["rootBoundAfter"] == nil, "\(strategy)")
++            #expect(off.first?["cuts"] as? String == "off", "\(strategy)")
++            let on = try PanelRunner.run([strategy], cuts: "on", model: model).records
++            let list = try PanelRunner.run([strategy], cuts: "gomory,cover", model: model).records
++            #expect(on.count == 1 && list.count == 1, "\(strategy)")
++            for key in ["rootBoundBefore", "rootBoundAfter", "nodes"] {
++                #expect(on.first?[key] as? Double == list.first?[key] as? Double, "\(strategy), \(key)")
++            }
++        }
++        let lp = try PanelRunner.run(["Simplex(.dual)"], cuts: "mir", model: model).records
++        #expect(lp.count == 1 && lp.first?["rootBoundBefore"] == nil && lp.first?["rootBoundAfter"] == nil)
++    }
+ }
+ 
+ /// Findings 4 and 5 of the review of group CUT-18: each test states what should hold and fails
+@@ -64,6 +168,7 @@ struct RunnerCutsFindingTests {
+     /// so the test reads the runner's source for the line that writes `.none` out.
+     @Test func anUnsetVariableLeavesTheInitializersDefault() throws {
+         let text = try String(contentsOf: PanelRunner.source, encoding: .utf8)
+-        #expect(!text.contains(#"let cuts: Cuts = cutsSetting == "on" ? .default : .none"#))
++        // The line as row CUT-22.4 left it (before: `cutsSetting == "on" ? .default : .none`).
++        #expect(!text.contains("let cuts: Cuts = cutsValue ?? .none"))
+     }
+ }

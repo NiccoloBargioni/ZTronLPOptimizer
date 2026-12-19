@@ -1,0 +1,63 @@
+"""HANDOFF.md after group CUT-13. usage: python3 -I handoff-edit.py <HANDOFF.md> "<release result>" "<strict result>" """
+import sys
+path, release, strict = sys.argv[1], sys.argv[2], sys.argv[3]
+EDITS = [
+("""**The cuts lane was resumed on 2026-12-17 and has closed groups CUT-09 to CUT-12, and group PRP-01
+(the propagator), which CUT-12 needs. Next in the lane: CUT-13. Start at "Restart here".**""",
+"""**The cuts lane was resumed on 2026-12-17 and has closed groups CUT-09 to CUT-13 (CUT-13 on
+2026-12-18), and group PRP-01 (the propagator), which CUT-12 needs. Next in the lane: CUT-14. Start
+at "Restart here".**"""),
+("""Specification-v0.2.md"). **Groups CUT-09 to CUT-12 and PRP-01 are built, applied and reviewed.** No""",
+"""Specification-v0.2.md"; "From specification-v0.2.md implement CUT-13"). **Groups CUT-09 to CUT-13 and
+PRP-01 are built, applied and reviewed.** No"""),
+("""- **Next: CUT-13** (needs CUT-12 alone; then CUT-14, which needs CUT-13). Read first `NOTES.md`, "The
+  cut loop (CUT-12.1 to CUT-12.6) and its review": CUT-14 needs a bound per round and the
+  multipliers, which the loop's result does not carry. **PRP-02** can start too: settle the two
+  points in the note under its header first. Check a group's "Needs" with
+  `python3 -I Scripts/step.py start <id>` before building it: CUT-12 was built before anyone saw
+  that PRP-01 was open.
+""",
+"""- **Next: CUT-14** (needs CUT-13). Read first `NOTES.md`, "Dropping slack cuts (CUT-13.1 to CUT-13.4)
+  and its review", and before it "The cut loop (CUT-12.1 to CUT-12.6) and its review": the loop's
+  result has no multipliers, no reduced costs and no bound per round, its point is that of the LP
+  with every cut, and an engine run from its basis can take a pivot or two. **PRP-02** can start
+  too: settle the two points in the note under its header first. Check a group's "Needs" with
+  `python3 -I Scripts/step.py start <id>` before building it: CUT-12 was built before anyone saw
+  that PRP-01 was open.
+- **CUT-13.1 to 13.4 applied and reviewed on 2026-12-18** (`CutLoop.bindingCuts`, `droppingSlackCuts`,
+  the end of `runCutLoop`; tests in `CutTests+Dropping.swift` and `CutTests+DroppingOptimum.swift`;
+  proof `verification/lean/DroppedCuts.lean`; logs, probes and mutants in `handoff/redgreen-cut13/`;
+  review `handoff/review-cut13/`: 6 findings, none critical or high, all settled without a change
+  to the code). **Row CUT-13.3 is amended**: its "same optimum to 1e-9" and "0 pivots" do not hold on
+  every result, and three failing tests hold the row's own words. One open choice, §13.17 item 47:
+  whether a cut that the point holds with equality or misses within the tolerance stays, and
+  whether the smaller LP is solved again after the dropping, as HiGHS does (the session recommends
+  the second). Told to the owner once, on 2026-12-18.
+- **Checks on the checkout, 2026-12-18, after CUT-13:**
+
+  | Command | Result |
+  |---|---|
+  | whole `swift test` (`handoff/redgreen-cut13/whole-suite-checkout.log`) | 221 failing names: the 217 from before CUT-13, the 3 of CUT-13, and the latency test `cancellationReachesBothKindsOfCPSATWorker`, which passes alone (`latency-test-alone.log`). Count the names by "recorded an issue" and by "failed after" together: either line can be lost where the output of parallel tests runs together |
+  | filter `ZTronLPBranchAndBoundTests.CutTests` | 403 tests, all pass |
+  | filter `ZTronLPBranchAndBoundTests.CutReviewFindingTests`, `--no-parallel` | 101 tests, all fail on purpose, 141 issues |
+  | filter `CutTests` in a release build (scratch copy with the same files; `handoff/redgreen-cut13/cut13-release-final.log`) | RELEASE |
+  | the package with warnings as errors (the same copy; `cut13-strict.log`) | STRICT |
+  | `Scripts/lint.sh` | exit 1, its two older lines only |
+  | `Scripts/spec-lint.py` | "references: 3941 resolved", exit 0 |
+  | `Scripts/step.py status` | 289 of 952, no review owed |
+
+- **What CUT-13 cost** (tokens · minutes): Lean proof 160,453 · 11.3; test of 13.3 82,232 · 2.4; the
+  read of HiGHS's source 37,037 · 0.6; review 235,495 · 21.8. The four steps took 99, 79, 51 and 72 s.
+  **A release run of a test that reads more cases there comes before its step is closed**: row
+  CUT-13.3's test passed in a debug build (10 results) and failed in a release build (30) on the
+  nineteenth.
+""".replace("RELEASE", release).replace("STRICT", strict)),
+("""(e) CUT-13 to CUT-23 as the rows say (CUT-12 is closed).""",
+"""(e) CUT-14 to CUT-23 as the rows say (CUT-13 is closed)."""),
+]
+text = open(path).read()
+bad = [old[:60] for old, _ in EDITS if text.count(old) != 1]
+if bad: sys.exit("nothing written, not found once:\n  " + "\n  ".join(bad))
+for old, new in EDITS: text = text.replace(old, new)
+open(path, "w").write(text)
+print("written:", len(EDITS), "passages")

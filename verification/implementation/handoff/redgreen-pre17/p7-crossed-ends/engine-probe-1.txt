@@ -1,0 +1,35 @@
+PPROBE gap 0.09: -1e6 <= x+y <= 0, x+y >= 0.09
+PPROBE    presolve, default rules: infeasible("column x1 has lower bound 0.09 above upper bound 0.0")
+PPROBE    presolve, with P7: solved
+PPROBE    dual infeasible [1.0, -0.91] | primal infeasible [1.0, -1.0]
+PPROBE    dual,off infeasible [1.0, -0.91] | primal,off infeasible [1.0, -1.0]
+PPROBE    ipm infeasible - | ipm,off infeasible [1.0, -1.0]
+PPROBE    b&b infeasible -
+PPROBE gap 2e-7, small bounds: -1 <= x+y <= 0, x+y >= 2e-7
+PPROBE    presolve, default rules: infeasible("column x1 has lower bound 2e-07 above upper bound 0.0")
+PPROBE    presolve, with P7: infeasible("rows c1 and c2 are multiples of one another (factor 1.0) and their ranges do not meet: -1.0 to 0.0 and 2e-07 to inf, a gap of 2e-07 in the units of c1")
+PPROBE    dual infeasible [1.0, -0.9999998] | primal infeasible [1.0, -1.0]
+PPROBE    dual,off infeasible [1.0, -0.9999998] | primal,off infeasible [1.0, -1.0]
+PPROBE    ipm infeasible - | ipm,off infeasible [1.0, -1.0]
+PPROBE    b&b infeasible -
+PPROBE gap 1e-3 at 1e6: x+y <= 1e6, x+y >= 1e6+1e-3
+PPROBE    presolve, default rules: infeasible("column x1 has lower bound 1000000.001 above upper bound 1000000.0")
+PPROBE    presolve, with P7: solved
+PPROBE    dual infeasible [1000000.001, 0.0] | primal infeasible [1000000.0, 0.0]
+PPROBE    dual,off infeasible [1000000.001, 0.0] | primal,off infeasible [1000000.0, 0.0]
+PPROBE    ipm infeasible - | ipm,off infeasible [1000000.0, 0.0]
+PPROBE    b&b infeasible -
+PPROBE ratio 1000: x+y <= 0, 1000x+1000y >= 9e-5
+PPROBE    presolve, default rules: solved
+PPROBE    presolve, with P7: solved
+PPROBE    dual optimal [1.0, -0.99999991] | primal optimal [1.0, -0.99999991]
+PPROBE    dual,off optimal [1.00000009, -1.0] | primal,off optimal [1.00000009, -1.0]
+PPROBE    ipm optimal [1.0, -0.99999991] | ipm,off optimal [1.00000009, -1.0]
+PPROBE    b&b optimal [1.0000000900000001, -1.0]
+PPROBE chain
+PPROBE    presolve, default rules: solved
+PPROBE    presolve, with P7: infeasible("rows c1 and c3 are multiples of one another (factor 2.0) and their ranges do not meet: -1.0 to 0.5 and 1.000002 to inf, a gap of 1.0000000000287557e-06 in the units of c1")
+PPROBE    dual optimal [5.00001e-07, 0.0] | primal optimal [5.00001e-07, 0.0]
+PPROBE    dual,off optimal [-0.999999499999, 1.0] | primal,off optimal [5.00001e-07, 0.0]
+PPROBE    ipm optimal [5.00001e-07, 0.0] | ipm,off optimal [-0.01999949834522035, 0.01999999834622035]
+PPROBE    b&b numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x3 in [0.0, 1.0]") -

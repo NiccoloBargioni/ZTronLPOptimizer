@@ -1,0 +1,9 @@
+{
+ "step": "CUT-20.4",
+ "cells": [
+  {
+   "old": "(`cut20.4-*`). The step took 211 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 116,800 tokens, 6.9 minutes; `handoff/review-cut20.4/report.md`): 6 findings, none critical or high; 3 settled, 3 open. The reviewer read the step's own cut of the files before it was applied (the same bytes as `refs/steps/CUT-20.4`); the findings were settled after step 6 was in, with no code line changed (`handoff/review-cut20/SETTLED-steps.md`, mutants in `handoff/redgreen-cut20/cut20-review-mutants.tsv`). Settled: `theBestOfTheListIsDividedByTwoFourAndEight` (`3x̄₁ + 0.75x̄₂ + 1.25x̄₃ ≤ 1`: three mutants of the halving fail it); two sentences. **Open:** (1, medium) reading (1) lets the tie rule choose the divisor that is divided, and in doubles a tie of decimals is decided by the last bit: `divisorsThatGiveOneRowAreATie`; (2, medium) reading (3) makes step 5's pass blind to a change that raises a rounding which is not yet violated, so a row that needs two terms turned gets no cut (28 of 60,000 random rows): `aRowThatNeedsTwoTermsTurnedGetsItsCut`; (5, low) the norm overflows for a coefficient above 1.34e154 and the row is passed over: `aRowWithAHugeCoefficientHasAnEfficacy`. The three fail on purpose; §13.17, item 50."
+  }
+ ]
+}

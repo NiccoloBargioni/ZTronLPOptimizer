@@ -1,0 +1,10 @@
+{
+ "step": "CUT-11.6",
+ "cells": [
+  {
+   "old": "a budget of 1 iteration gives `.iterationLimit`, not an error. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 (see row CUT-11.1). `.numericalFailure` comes back as an outcome too. The one other thing that can be thrown is the engine's `SolverError.internalInconsistency`. 2 tests: the row's, which was green from step 4 on, and that a raised stop flag and a deadline that has passed leave `resolve` as `StopSignal.cancelled` and `.deadline`: red against step 4 (2 issues). Filter `CutTests`: 335 of 335 at the apply (`handoff/redgreen-cut11/cut11.6-*`). Release build, the group's 12 tests pass, the 30 LPs of row CUT-11.5 among them (`handoff/redgreen-cut11/cut11-release.log`)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): a stop leaves resolve as its StopSignal, every other ending as the outcome. 2 tests, the new one red against step 4 (2 issues). CutTests 335 of 335."
+}

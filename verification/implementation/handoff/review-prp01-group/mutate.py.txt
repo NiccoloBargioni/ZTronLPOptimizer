@@ -1,0 +1,19 @@
+import sys
+f=sys.argv[1]; s=open(f).read()
+def rep(a,b):
+    global s
+    assert s.count(a)==1,(s.count(a),a); s=s.replace(a,b)
+s="import Darwin\nlet reviewMutant: Int = getenv(\"MUT\").map { Int(String(cString: $0)) ?? 0 } ?? 0\n"+s
+rep("        let below = tolerance + roundoff * Swift.abs(lower)\n","        if reviewMutant == 1 { return lower > upper }\n        let below = tolerance + roundoff * Swift.abs(lower)\n")
+rep("            if counted > 0 { return .infinity }\n            let tauPart","            if counted > 0 { return .infinity }\n            if reviewMutant == 2 { return 0 }\n            let tauPart")
+rep("        return rl - ru\n            > 2","        if reviewMutant == 3 { return rl > ru }\n        return rl - ru\n            > 2")
+rep("continuousRoom: !(tau < 0),","continuousRoom: !(tau < 0) && reviewMutant != 4,")
+rep("    private func rowFails(_ row: Int) -> Bool {\n","    private func rowFails(_ row: Int) -> Bool {\n        if reviewMutant == 5 { return false }\n")
+rep("        let rounded: Double\n        if lowerSide {\n            let byTheRule","        if reviewMutant == 6 { return bound.rounded(lowerSide ? .up : .down) }\n        let rounded: Double\n        if lowerSide {\n            let byTheRule")
+rep("        return (taken, integer &&","        if reviewMutant == 7 && !integer { return (lowerSide ? taken + 5e-8 : taken - 5e-8, false) }\n        return (taken, integer &&")
+rep("        if integer { return lower > upper }\n","        if integer { return reviewMutant == 8 ? lower >= upper : lower > upper }\n")
+rep("            if crossedColumns > 0 {\n                crossingRow = row","            if crossedColumns > 0 && reviewMutant != 9 {\n                crossingRow = row")
+rep("        guard let tolerance = usableIntegrality(tolerance) else { return nil }","        guard let tolerance = usableIntegrality(reviewMutant == 10 ? 0 : tolerance) else { return nil }")
+rep("            units[row] = largest > 0 ? Swift.min(1, largest) : 1","            units[row] = reviewMutant == 11 ? 0 : largest > 0 ? Swift.min(1, largest) : 1")
+rep("        if again { queue.enqueue(row) }","        if again && reviewMutant != 12 { queue.enqueue(row) }")
+open(f,"w").write(s)

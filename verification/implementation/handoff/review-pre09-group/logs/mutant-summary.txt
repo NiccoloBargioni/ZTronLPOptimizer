@@ -1,0 +1,10 @@
+Baseline failures (present before any mutant; logs/baseline-core.txt): the 5 tests of PresolveReviewFindingTests,
+aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven, and tests of other groups (MPS, dual-bound findings).
+Filter for M1, M6, M7, M33, M36, M22: 'ZTronLPCoreTests.Presolve|UnboundedObjectiveTests'. M51: all of ZTronLPCoreTests + Unbounded*.
+M22 no `changed` after a fixing         killed by aDominatedIntegerColumnIsFixedAtAnInteger        logs/M22-run.txt
+M1  no `changed` after normalizeBounds  SURVIVES; equivalent in mode .full (see report)          logs/M1-no-changed-after-normalize.txt
+M7  ray direction swapped               killed (aDominatedColumnThatImprovesForeverIsRecorded, aColumnThatImprovesForeverIsUnboundedWithAValidRay, ...)
+M6  cost 0 falls forever                killed (aCostlessUnboundedColumnIsLeftAlone, ...)
+M36 cost 0 rises forever                killed (aCostlessUnboundedColumnIsLeftAlone, ...)
+M33 never `.fixed`                      killed (aDominatedColumnIsNonbasicAtTheBoundItTook)
+M51 P4 before the singleton rows        killed (aDominatedColumnOnASingletonRowsBoundIsBasic, aDominatedIntegerColumnIsFixedAtAnInteger)

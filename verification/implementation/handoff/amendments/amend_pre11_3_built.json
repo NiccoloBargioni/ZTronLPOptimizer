@@ -1,0 +1,10 @@
+{
+ "step": "PRE-11.3",
+ "cells": [
+  {
+   "old": "`expandPrimal`: `x_j = (b − Σ_{k≠j} a_ik·x_k) / a_ij`. | `freeSingletonsExpandToSatisfyTheirRow`:",
+   "add": " Built and applied 2026-12-12. As built: P5 and P6 are undone in one reverse walk (`undoSlackColumns` renamed `undoRowDefinedColumns`), the sum over the columns present in stored order, the value `(b − r) / a` rounded once, no clamp; a ray gives the column `−rho / a`. Review (Opus 5.5 at high effort): 0 critical, 0 high, 1 medium, 0 low, two gaps; recorded as 3 findings, 1 settled, 2 open. Settled: the value written as two quotients passed every test (one test added, its mutant run by the session). Open: a value that overflows comes back as +∞ in the point (`x + 1e-300·t = 1e9`; a failing test); the test's bound on the objective is relative, looser than this row's 1e-9 (measured: 5.7e-14 at worst; no test states it yet)."
+  }
+ ],
+ "note": "PRE-11.3 built and applied; review Opus 5.5 high: 0 critical, 0 high, 1 medium, two gaps; 3 findings, 1 settled, 2 open."
+}

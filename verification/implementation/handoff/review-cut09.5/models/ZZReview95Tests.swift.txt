@@ -1,0 +1,264 @@
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+// Reviewer's scratch generator for CUT-09.5 (not delivered).
+private struct R95RNG {
+    var s: UInt64
+    mutating func next() -> UInt64 {
+        s &+= 0x9E37_79B9_7F4A_7C15
+        var z = s
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+    mutating func int(_ r: ClosedRange<Int>) -> Int { r.lowerBound + Int(next() % UInt64(r.count)) }
+    mutating func unit() -> Double { Double(next() >> 11) * 0x1p-53 }
+    mutating func chance(_ p: Double) -> Bool { unit() < p }
+    mutating func pick<T>(_ a: [T]) -> T { a[int(0...(a.count - 1))] }
+}
+
+private enum Kind { case binary, integer, continuous }
+
+private func r95Coef(_ g: inout R95RNG) -> Double {
+    switch g.int(0...5) {
+    case 0, 1: var v = Double(g.int(1...9)); if g.chance(0.4) { v = -v }; return v
+    case 2: let decs: [Double] = [0.1, 0.2, 0.3, 0.7, 1.1, 2.3, -0.3, -1.7, 0.6, -0.1]; return g.pick(decs)
+    case 3: let thirds: [Double] = [1.0 / 3, 2.0 / 3, 10.0 / 3, -1.0 / 3, 7.0 / 3]; return g.pick(thirds)
+    case 4: return (g.unit() * 10 - 4)
+    default: return Double(g.int(1...20)) * (g.chance(0.3) ? -1 : 1)
+    }
+}
+
+struct Review95Tests {
+    struct Stats {
+        var instances = 0, optimal = 0, fractional = 0, fractionalWithCut = 0
+        var sides = 0, sideInfinite = 0, noRow = 0, row = 0, noCover = 0, cover = 0, minimalNil = 0
+        var cutNil = 0, cut = 0, notViolated = 0, cleanRejected = 0, cleanSupport = 0, cleanEff = 0, kept = 0
+        var cleanChanged = 0, returned = 0, pipelineMismatch = 0, secondCallDiffers = 0
+        var swiftPointChecks = 0, swiftViolations = 0, swiftEnumerated = 0, maxViol = -Double.infinity
+    }
+
+    func pipeline(_ lp: CompiledLP, x: [Double], bounds: GomoryCuts.Bounds?, _ st: inout Stats) -> [Cut] {
+        let flags = lp.integerMask()
+        let lower = bounds.map { Array($0.lower.prefix(lp.n)) }
+        let upper = bounds.map { Array($0.upper.prefix(lp.n)) }
+        var out: [Cut] = []
+        for i in 0..<lp.m {
+            for up in [true, false] {
+                st.sides += 1
+                if !(up ? lp.ru[i] : lp.rl[i]).isFinite { st.sideInfinite += 1; continue }
+                guard let k = KnapsackCoverCuts.knapsackRow(row: i, upperSide: up, lp: lp, bounds: bounds, integer: flags)
+                else { st.noRow += 1; continue }
+                st.row += 1
+                guard let g = KnapsackCoverCuts.greedyCover(k, x: x) else { st.noCover += 1; continue }
+                st.cover += 1
+                guard let c = KnapsackCoverCuts.minimalCover(k, cover: g, x: x) else { st.minimalNil += 1; continue }
+                guard let cut = KnapsackCoverCuts.coverCut(k, cover: c, extension: KnapsackCoverCuts.extended(k, cover: c))
+                else { st.cutNil += 1; continue }
+                st.cut += 1
+                guard cut.violation(at: x) > 1e-6 else { st.notViolated += 1; continue }
+                guard let kept = cut.clean(against: lp, minEfficacy: 1e-5, at: x, lower: lower, upper: upper) else {
+                    st.cleanRejected += 1
+                    if cut.columns.count > max(100, lp.n / 2) { st.cleanSupport += 1 } else { st.cleanEff += 1 }
+                    continue
+                }
+                if kept.columns != cut.columns || kept.coefficients != cut.coefficients || kept.lower != cut.lower {
+                    st.cleanChanged += 1
+                }
+                st.kept += 1
+                out.append(kept)
+            }
+        }
+        return out
+    }
+
+    @Test func review95Generated() async throws {
+        var st = Stats()
+        var dump = ""
+        var g = R95RNG(s: 0x95_95)
+        for inst in 0..<600 {
+            let n = g.int(3...8)
+            let m = g.int(1...4)
+            var kinds: [Kind] = []
+            var xl: [Double] = [], xu: [Double] = []
+            for _ in 0..<n {
+                let r = g.unit()
+                if r < 0.6 || kinds.filter({ $0 == .binary }).isEmpty && kinds.count == n - 1 {
+                    kinds.append(.binary); xl.append(0); xu.append(1)
+                } else if r < 0.75 {
+                    kinds.append(.integer); let lo = Double(g.int(-2...1)); xl.append(lo); xu.append(lo + Double(g.int(1...3)))
+                } else {
+                    kinds.append(.continuous)
+                    let ls: [Double] = [0.0, -1.5, 0.3, -.infinity, 1.0]; let l = g.pick(ls)
+                    let us: [Double] = [1.0, 2.7, 4.0, .infinity, 10.0 / 3]; let u = g.pick(us)
+                    xl.append(l); xu.append(max(u, l.isFinite ? l + 0.5 : u))
+                }
+            }
+            let pureInteger = !kinds.contains(.continuous)
+            // A reference point within the bounds.
+            var p: [Double] = []
+            for j in 0..<n {
+                switch kinds[j] {
+                case .binary: p.append(Double(g.int(0...1)))
+                case .integer: p.append(Double(g.int(Int(xl[j])...Int(xu[j]))))
+                case .continuous:
+                    let l = xl[j].isFinite ? xl[j] : (xu[j].isFinite ? xu[j] - 2 : 0)
+                    let u = xu[j].isFinite ? xu[j] : l + 2
+                    p.append(l + (u - l) * g.unit())
+                }
+            }
+            var rows: [[Double]] = []
+            var rl: [Double] = [], ru: [Double] = []
+            for _ in 0..<m {
+                var row = [Double](repeating: 0, count: n)
+                for j in 0..<n where g.chance(0.75) { row[j] = r95Coef(&g) }
+                let act = zip(row, p).reduce(0.0) { $0 + $1.0 * $1.1 }
+                let slacks: [Double] = [0.0, 0.5, 1.3, 0.1, 2.0, 3.0]; let slack = g.pick(slacks)
+                switch g.int(0...3) {
+                case 0: rl.append(-.infinity); ru.append(act + slack)
+                case 1: rl.append(act - slack); ru.append(.infinity)
+                case 2: rl.append(act - slack); let ex: [Double] = [0.0, 0.7, 1.0]; ru.append(act + g.pick(ex))
+                default: rl.append(act); ru.append(act)
+                }
+                rows.append(row)
+            }
+            let c = (0..<n).map { _ in Double(g.int(-9...9)) }
+            let sense: ObjectiveSense = g.chance(0.5) ? .maximize : .minimize
+            let integer = (0..<n).filter { kinds[$0] != .continuous }
+            let lp = denseMIP(c: c, rows: rows, rl: rl, ru: ru, xl: xl, xu: xu, integer: integer, sense: sense)
+            st.instances += 1
+            guard let an = try? await Simplex(.dual, presolve: false).solve(lp), an.status == .optimal,
+                let x = an.primal
+            else { continue }
+            st.optimal += 1
+            // Node: fix about half of the binaries at 0 or 1.
+            var nxl = xl, nxu = xu
+            for j in 0..<n where kinds[j] == .binary && g.chance(0.4) {
+                let v = Double(g.int(0...1)); nxl[j] = v; nxu[j] = v
+            }
+            let nodeLP = denseMIP(c: c, rows: rows, rl: rl, ru: ru, xl: nxl, xu: nxu, integer: integer, sense: sense)
+            var nodeX: [Double]? = nil
+            if let a2 = try? await Simplex(.dual, presolve: false).solve(nodeLP), a2.status == .optimal { nodeX = a2.primal }
+
+            for (tag, theLP, point, bounds) in [
+                ("root", lp, Optional(x), GomoryCuts.Bounds?.none),
+                ("node", nodeLP, nodeX,
+                 GomoryCuts.Bounds(lower: nxl + [Double](repeating: -.infinity, count: m),
+                                   upper: nxu + [Double](repeating: .infinity, count: m)) as GomoryCuts.Bounds?),
+            ] {
+                guard let point else { continue }
+                let frac = (0..<n).contains { kinds[$0] == .binary && abs(point[$0] - point[$0].rounded()) > 1e-6 }
+                let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: point, bounds: bounds, minEfficacy: 1e-5)
+                let again = KnapsackCoverCuts.coverCuts(lp: lp, x: point, bounds: bounds, minEfficacy: 1e-5)
+                let mine = pipeline(lp, x: point, bounds: bounds, &st)
+                st.returned += cuts.count
+                func f(_ cs: [Cut]) -> [[Double]] { cs.map { $0.columns.map { Double($0) } + $0.coefficients + [$0.lower, $0.efficacy] } }
+                if f(cuts) != f(mine) { st.pipelineMismatch += 1 }
+                if f(cuts) != f(again) { st.secondCallDiffers += 1 }
+                if tag == "root" && frac { st.fractional += 1; if !cuts.isEmpty { st.fractionalWithCut += 1 } }
+                _ = theLP
+                if pureInteger, let pts = IntegerEnumeration.feasiblePoints(of: theLP) {
+                    st.swiftEnumerated += 1
+                    for cut in cuts {
+                        for q in pts {
+                            st.swiftPointChecks += 1
+                            let v = cut.violation(at: q)
+                            st.maxViol = max(st.maxViol, v)
+                            if v > 0 { st.swiftViolations += 1 }
+                        }
+                    }
+                }
+                // Dump for the exact check.
+                func s(_ a: [Double]) -> String { "[" + a.map { $0.isFinite ? "\"\($0)\"" : ($0 > 0 ? "\"inf\"" : "\"-inf\"") }.joined(separator: ",") + "]" }
+                let cutsJSON = cuts.map { "{\"cols\":[\($0.columns.map { String($0) }.joined(separator: ","))],\"coef\":\(s($0.coefficients)),\"lower\":\"\($0.lower)\"}" }
+                dump += "{\"inst\":\(inst),\"tag\":\"\(tag)\",\"rows\":[\(rows.map { s($0) }.joined(separator: ","))],\"rl\":\(s(rl)),\"ru\":\(s(ru)),\"xl\":\(s(tag == "root" ? xl : nxl)),\"xu\":\(s(tag == "root" ? xu : nxu)),\"int\":[\(integer.map { String($0) }.joined(separator: ","))],\"cuts\":[\(cutsJSON.joined(separator: ","))]}\n"
+            }
+        }
+        try dump.write(toFile: "/private/tmp/claude-501/s/496794050816/scratchpad/review/CUT-09.5/work/instances.jsonl", atomically: true, encoding: .utf8)
+        print("R95STATS \(st)")
+        #expect(st.swiftViolations == 0)
+        #expect(st.pipelineMismatch == 0)
+    }
+
+    // G: wide knapsack rows; how often is the cover cut rejected for its terms.
+    @Test func review95Wide() async throws {
+        var g = R95RNG(s: 0x77)
+        var lines: [String] = []
+        for n in [150, 300, 600] {
+            for frac in [0.2, 0.5, 0.8] {
+                var tried = 0, kept = 0, rejectedSupport = 0, coverTooLong = 0, extOnly = 0, noCut = 0
+                for _ in 0..<10 {
+                    let w = (0..<n).map { _ in Double(g.int(10...100)) }
+                    let cap = (w.reduce(0, +) * frac).rounded(.down) + 0.5
+                    let c = (0..<n).map { _ in Double(g.int(1...100)) }
+                    let lp = denseMIP(c: c, rows: [w], rl: [-.infinity], ru: [cap], xl: [Double](repeating: 0, count: n),
+                                      xu: [Double](repeating: 1, count: n), integer: Array(0..<n), sense: .maximize)
+                    guard let an = try? await Simplex(.dual, presolve: false).solve(lp), an.status == .optimal, let x = an.primal else { continue }
+                    tried += 1
+                    let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: x, minEfficacy: 1e-5)
+                    if !cuts.isEmpty { kept += 1; continue }
+                    guard let k = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true, lp: lp),
+                          let gc = KnapsackCoverCuts.greedyCover(k, x: x), let mc = KnapsackCoverCuts.minimalCover(k, cover: gc, x: x),
+                          let cut = KnapsackCoverCuts.coverCut(k, cover: mc, extension: KnapsackCoverCuts.extended(k, cover: mc))
+                    else { noCut += 1; continue }
+                    let limit = max(100, n / 2)
+                    if cut.violation(at: x) > 1e-6 && cut.columns.count > limit {
+                        rejectedSupport += 1
+                        if mc.count > limit { coverTooLong += 1 } else {
+                            // would the cover alone (no extension) be kept?
+                            if let c2 = KnapsackCoverCuts.coverCut(k, cover: mc, extension: []),
+                               c2.violation(at: x) > 1e-6, c2.clean(against: lp, minEfficacy: 1e-5, at: x) != nil { extOnly += 1 }
+                        }
+                    }
+                }
+                lines.append("n=\(n) cap=\(frac): optima \(tried), kept \(kept), rejected for terms \(rejectedSupport) (cover itself too long \(coverTooLong), cover alone would be kept \(extOnly)), no cut/not violated \(noCut)")
+            }
+        }
+        print("R95WIDE\n" + lines.joined(separator: "\n"))
+    }
+}
+
+struct Review95MinimalTests {
+    @Test func review95ToleranceFeasiblePointCutOff() async throws {
+        // (2/3)x + 2y ≥ 2 + 2⁻⁵¹ over binaries; min x + 10y.
+        let rl = 2.0.nextUp
+        let lp = denseMIP(c: [10, 1], rows: [[2.0 / 3, 2]], rl: [rl], ru: [.infinity], xl: [0, 0], xu: [1, 1], integer: [0, 1])
+        let an = try await Simplex(.dual, presolve: false).solve(lp)
+        let x = try #require(an.primal)
+        let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: x, minEfficacy: 1e-5)
+        let pts = IntegerEnumeration.feasiblePoints(of: lp) ?? []
+        print("R95MIN x=\(x) cuts=\(cuts.map { ($0.columns, $0.coefficients, $0.lower, $0.violation(at: x)) }) points=\(pts) viol=\(pts.map { p in cuts.map { $0.violation(at: p) } }) maxViolation(0,1)=\(lp.maxViolation(at: [0, 1]))")
+        // The instance 352 of the generator, at its LP optimum.
+        let rows: [[Double]] = [[2.3333333333333335, -5.0, 3.0, 0.6666666666666666, 3.3333333333333335], [-7.0, 8.0, 3.3333333333333335, 13.0, 6.0]]
+        let lp2 = denseMIP(c: [0, 0, 0, 0, 0], rows: rows, rl: [8.666666666666668, 2.3333333333333335], ru: [8.666666666666668, 2.3333333333333335], xl: [0, 0, 0, 0, 0], xu: [1, 1, 1, 1, 1], integer: [0, 1, 2, 3, 4])
+        print("R95MIN 352 maxViolation at (1,0,1,0,1) = \(lp2.maxViolation(at: [1, 0, 1, 0, 1])), feasiblePoints \(IntegerEnumeration.feasiblePoints(of: lp2) ?? [])")
+    }
+}
+
+struct Review95ExtraTests {
+    @Test func review95ViolationExactlyAtTheConstantIsNotKept() {
+        // 3x + 4y ≤ 3.5 at (0, 1e-6): cover {y}, cut y ≤ 0 (stored −y ≥ 0), violation exactly 1e-6.
+        let lp = denseMIP(c: [0, 0], rows: [[3, 4]], rl: [-.infinity], ru: [3.5], xl: [0, 0], xu: [1, 1], integer: [0, 1])
+        let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: [0, 1e-6], minEfficacy: 0)
+        print("R95M1 \(cuts.map { ($0.columns, $0.coefficients, $0.lower, $0.violation(at: [0, 1e-6])) })")
+        #expect(cuts.isEmpty)
+        let above = KnapsackCoverCuts.coverCuts(lp: lp, x: [0, 1e-6.nextUp], minEfficacy: 0)
+        #expect(above.count == 1)
+    }
+
+    @Test func review95ExtensionPushesTheCutOverTheTermLimit() {
+        let n = 200
+        let lp = denseMIP(c: [Double](repeating: 0, count: n), rows: [[Double](repeating: 1, count: n)], rl: [-.infinity], ru: [2.5],
+                          xl: [Double](repeating: 0, count: n), xu: [Double](repeating: 1, count: n), integer: Array(0..<n))
+        let x = [1.0, 1, 0.5] + [Double](repeating: 0, count: n - 3)
+        let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: x, minEfficacy: 1e-5)
+        let k = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true, lp: lp)!
+        let cover = KnapsackCoverCuts.minimalCover(k, cover: KnapsackCoverCuts.greedyCover(k, x: x)!, x: x)!
+        let alone = KnapsackCoverCuts.coverCut(k, cover: cover, extension: [])!.clean(against: lp, minEfficacy: 1e-5, at: x)
+        print("R95G returned \(cuts.count), cover \(cover), ext \(KnapsackCoverCuts.extended(k, cover: cover).count), alone \(alone.map { ($0.columns, $0.lower, $0.efficacy) } as Any)")
+    }
+}

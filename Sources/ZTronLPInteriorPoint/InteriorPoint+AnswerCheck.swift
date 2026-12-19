@@ -114,6 +114,12 @@ extension InteriorPoint {
     /// The point must satisfy every row and bound (`unexplainedViolation(at:of:)`), and its
     /// duals must prove its objective (`InteriorPointCheck`). When presolve parked an improving
     /// empty column the answer will be "unbounded", which needs a feasible point and no duals.
+    /// That holds for a record whose ray passes the ray check on the problem as given
+    /// (specification v0.2 §4.1 as revised on 2026-12-12), and `InteriorPoint.solve` asks
+    /// that before it iterates: with a record whose ray does not pass it solves again
+    /// without presolve and never calls this with that record. A caller that hands in such
+    /// a record gets `nil` for a feasible point all the same; this function does not check
+    /// the ray.
     package func answerRejection(of outcome: IPMOutcome, presolve pre: Presolve, original: CompiledLP) -> String? {
         let x = pre.expandPrimal(outcome.x)
         let violation = unexplainedViolation(at: x, of: original)

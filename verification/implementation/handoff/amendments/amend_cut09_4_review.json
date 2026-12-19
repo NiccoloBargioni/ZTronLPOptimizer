@@ -1,0 +1,10 @@
+{
+ "step": "CUT-09.4",
+ "cells": [
+  {
+   "old": " (`handoff/redgreen-cut09/cut09.4-*`). | Fable 5.2 · xhigh",
+   "add": " **The review of the step (Opus 5.5 · high, 2026-12-12; 160,992 tokens, 48 tool calls, 22.5 minutes; `handoff/review-cut09.4/report.md`).** 76,275 cuts checked at 4,327,625 points of their knapsack rows in exact arithmetic: no violation. 7 findings, none critical or high. (3, low) A mutant survived (a weight of 0 refused): closed by a test, the mutant killed. (7, low) No test had a cover that is not minimal: closed by a test that enumerates the points of the row. (1, medium; the author's B, measured) 23 of 18,456 minimal covers of `minimalCover` are refused here, all with weights above the capacity by less than 1e-15 of it: the two steps certify with sums in different orders; a test of the author pins the refusal. (2, low) The same sentence on whole weights as in the review of CUT-09.2. (4, low) Every weight of the row is tested for its sign, where `V8_chain` needs the cover's and the extension's only. (5, low) An empty cover on a row with a capacity below 0 gives the cut `0 ≥ 1` (`knapsackRow` returns no such row). (6, low) Every weight of the row is read for a cover of any size. Open, a failing test each: 1, 2, 4, 5, 6. Recorded as 7 findings, 2 fixed."
+  }
+ ],
+ "note": "The review of CUT-09.4 (Opus 5.5 at high effort; 160,992 tokens, 48 tool calls, 22.5 minutes): no violation at 4,327,625 points; 7 findings, none critical or high. Two test gaps closed. Five findings open with failing tests, one medium (covers of minimalCover that coverCut refuses: 23 of 18,456). Recorded as 7 findings, 2 fixed."
+}

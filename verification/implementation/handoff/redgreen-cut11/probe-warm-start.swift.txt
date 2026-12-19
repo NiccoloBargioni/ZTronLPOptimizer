@@ -1,0 +1,107 @@
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPTestSupport
+@testable import ZTronLPSimplex
+@testable import ZTronLPBranchAndBound
+
+@Suite struct ZZProbe {
+    func ext(_ b: Basis, _ k: Int) -> Basis {
+        Basis(status: b.status + [BasisStatus](repeating: .basic, count: k), basic: b.basic + (0..<k).map { Int32(b.status.count + $0) })
+    }
+    func row(_ s: SolvedLP, _ rng: inout SeededGenerator) -> (Cut, CompiledLP)? { nil }
+
+    @Test func probe() async throws {
+        // Family A: relaxations of random MILPs with one Gomory cut. Family B: the same with the whole round.
+        // Family C: constructed LPs with a random violated row that keeps the LP feasible.
+        for family in ["gomory1", "gomoryRound", "constructed"] {
+            var sum = [0, 0, 0], pert = 0, count = 0, notFewer = 0, notFewerInc = 0, maxObj = 0.0, maxObjInc = 0.0, maxViol = 0.0
+            var zeroShare = 0
+            var statuses: [String: Int] = [:]
+            let solved = family == "constructed" ? try await solvedLPs(60, seed: 0xC011_05) : try await solvedRelaxations(60, seed: 0xC011_05)
+            var rng = SeededGenerator(seed: 0xC011_0500)
+            for s in solved {
+                var cuts: [Cut] = []
+                if family == "constructed" {
+                    for _ in 0..<50 {
+                        let size = rng.integer(in: 1...min(4, s.lp.n))
+                        let cols = Array((0..<s.lp.n).shuffled(using: &rng).prefix(size)).map { Int32($0) }
+                        let co = cols.map { _ in (rng.chance(0.5) ? 1.0 : -1.0) * rng.uniform(in: 0.5...4) }
+                        let act = zip(cols, co).reduce(0.0) { $0 + $1.1 * s.x[Int($1.0)] }
+                        let c = Cut(columns: cols, coefficients: co, atLeast: act + rng.uniform(in: 0.1...1), family: .gomory)
+                        let lp2 = s.lp.appendingRows([(c.columns, c.coefficients, c.lower, .infinity)], names: ["cut1"])
+                        let a = try await Simplex(.primal, presolve: false).solve(lp2)
+                        if a.status == .optimal { cuts = [c]; break }
+                    }
+                } else {
+                    let all = GomoryCuts.gomoryCuts(lp: s.lp, basis: s.basis, x: s.x, limit: 100, minEfficacy: 1e-5).cuts
+                    cuts = family == "gomory1" ? Array(all.prefix(1)) : all
+                }
+                guard !cuts.isEmpty else { continue }
+                count += 1
+                let lp2 = s.lp.appendingRows(cuts.map { ($0.columns, $0.coefficients, $0.lower, Double.infinity) }, names: cuts.indices.map { "cut\($0 + 1)" })
+                let cold = try await Simplex(.dual, presolve: false).solve(lp2)
+                let coldObj = try #require(cold.objectiveValue)
+                let b = ext(s.basis, cuts.count)
+                var gate = WorkGate(deadline: .none)
+                var e = Simplex(.dual, presolve: false).makeEngine(for: lp2, context: SolveContext())
+                let warm = try await e.run(method: .dual, warmStart: .basis(b), cutoff: nil, iterationLimit: 4000, gate: &gate)
+                if e.startPerturbations > 0 { pert += 1 }
+                var e2 = Simplex(.dual, presolve: false).makeEngine(for: lp2, context: SolveContext())
+                let inc = try await e2.run(method: .dual, warmStart: .incremental(parent: b, changes: []), cutoff: nil, iterationLimit: 4000, gate: &gate)
+                var e3 = Simplex(.dual, presolve: false).makeEngine(for: lp2, context: SolveContext())
+                let coldEngine = try await e3.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: 4000, gate: &gate)
+                statuses["\(warm.status)|\(inc.status)|\(cold.status)", default: 0] += 1
+                sum[0] += warm.iterations; sum[1] += inc.iterations; sum[2] += cold.iterations
+                if warm.iterations >= cold.iterations { notFewer += 1; print("  notFewer", family, warm.iterations, inc.iterations, coldEngine.iterations, cold.iterations, "m", s.lp.m, "n", s.lp.n, "cuts", cuts.count, "pert", e.startPerturbations) }
+                if inc.iterations >= cold.iterations { notFewerInc += 1 }
+                let flip = s.lp.sense == .maximize ? -1.0 : 1.0
+                let rel = abs(flip * coldObj - warm.objective) / max(1, abs(coldObj))
+                let relInc = abs(flip * coldObj - inc.objective) / max(1, abs(coldObj))
+                maxObj = max(maxObj, rel); maxObjInc = max(maxObjInc, relInc)
+                for c in cuts { maxViol = max(maxViol, c.violation(at: warm.x)) }
+                zeroShare += 0
+            }
+            print("PROBE", family, "count", count, "pivots warm/inc/cold", sum, "perturbed", pert, "notFewer", notFewer, notFewerInc, "obj", maxObj, maxObjInc, "viol", maxViol, statuses)
+        }
+    }
+
+    @Test func netlib() async throws {
+        for file in ["adlittle", "afiro", "beaconfd", "blend", "degen2", "israel", "kb2", "sc105", "sc50a", "sc50b", "scagr7", "share2b", "stocfor1"] {
+            let lp = try NetlibFixtures.load(file)
+            let a = try await Simplex(.dual, presolve: false).solve(lp)
+            guard a.status == .optimal, let x = a.primal else { print("NETLIB", file, a.status); continue }
+            var rng = SeededGenerator(seed: 0xC011_0600)
+            // The point half way to the optimum of another objective: a violated row that keeps the LP feasible.
+            var lines: [String] = []
+            for trial in 0..<3 {
+                let c2 = lp.c.map { _ in rng.uniform(in: 0.1...1) }
+                let other = CompiledLP(a: lp.a, c: c2, c0: 0, sense: .minimize, xl: lp.xl, xu: lp.xu, rl: lp.rl, ru: lp.ru)
+                let z = try await Simplex(.dual, presolve: false).solve(other)
+                guard z.status == .optimal, let zx = z.primal else { lines.append("no z"); continue }
+                // The row: g·x ≥ half way, g = z − x* on 10 columns where they differ most, normalised.
+                let diff: [Double] = (0..<lp.n).map { abs(zx[$0] - x[$0]) }
+                let order: [Int] = (0..<lp.n).sorted { diff[$0] > diff[$1] }
+                let cols: [Int32] = order.prefix(10).filter { diff[$0] != 0 }.sorted().map { Int32($0) }
+                guard !cols.isEmpty else { lines.append("same"); continue }
+                let big: Double = diff.max()!
+                let g: [Double] = cols.map { (zx[Int($0)] - x[Int($0)]) / big }
+                var atX = 0.0, atZ = 0.0
+                for (t, j) in cols.enumerated() { atX += g[t] * x[Int(j)]; atZ += g[t] * zx[Int(j)] }
+                let lp2 = lp.appendingRows([(cols, g, (atX + atZ) / 2, Double.infinity)], names: ["cut1"])
+                let b = ext(a.basis, 1)
+                var out: [String] = []
+                for (name, start) in [("basis", WarmStart.basis(b)), ("incr", .incremental(parent: b, changes: [])), ("cold", .none)] {
+                    var gate = WorkGate(deadline: .none)
+                    var e = Simplex(.dual, presolve: false).makeEngine(for: lp2, context: SolveContext())
+                    let o = try await e.run(method: .dual, warmStart: start, cutoff: nil, iterationLimit: CutBudget.of(lp2), gate: &gate)
+                    out.append("\(name) \(o.iterations) \(o.status) p\(e.startPerturbations) \(o.objective)")
+                }
+                lines.append("t\(trial) " + out.joined(separator: " | "))
+            }
+            print("NETLIB", file, lp.m, lp.n, lines.joined(separator: "\nNETLIB    "))
+        }
+    }
+}
+enum CutBudget { static func of(_ lp: CompiledLP) -> Int { 4 * max(1000, 10 * (lp.m + lp.n)) } }

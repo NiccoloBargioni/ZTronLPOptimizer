@@ -1,0 +1,10 @@
+{
+ "step": "PRE-21.5",
+ "replace": [
+  {
+   "old": "the presolve answers \"infeasible\". Branch and bound then answers \"infeasible\" on five\n    cases of `RowAgainstABoundEngineTests/everyEngineAnswersOptimalWhereTheGapIsWithinTheTolerance`\n    (and returns the midpoint, not the row's value, on a sixth), on",
+   "new": "the presolve answers \"infeasible\". Branch and bound then answers \"infeasible\" on four\n    of the five cases of `RowAgainstABoundEngineTests/everyEngineAnswersOptimalWhereTheGapIsWithinTheTolerance`\n    (and returns the midpoint, not the row's value, on the fifth), on"
+  }
+ ],
+ "note": "Correction of a count in §13.17 item 42, made by the session before the report: the tolerance test has five cases; in the rehearsal branch and bound answered infeasible on four and returned the midpoint on the fifth (counted in the rehearsal's log). The first wording said five and a sixth."
+}

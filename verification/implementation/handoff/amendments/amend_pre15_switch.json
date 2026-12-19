@@ -1,0 +1,18 @@
+{
+ "step": "PRE-15.6",
+ "replace": [
+  {
+   "old": "residuals: row PRE-15.6, §13.17 item 35); a rounded multiple far out (§13.17 item 35);\na column and its multiple that do not share a key (§13.17 item 31, a pair missed).\n\n**Rules already in v0.1**",
+   "new": "residuals: row PRE-15.6, §13.17 item 35); a rounded multiple far out (§13.17 item 35);\na column and its multiple that do not share a key (§13.17 item 31, a pair missed).\n\n*The switch (built Dec 14, 2026, on the owner's word: \"as built stays the default\").*\n`Presolve.Options.nearDuplicateColumns` chooses among the three readings of §13.17\nitem 35: `.accepted` (every pair of the detection, no residual computed: the rule as this\nsection first had it), `.acceptedInsideRange` (points 1 and 2 above; the default) and\n`.left` (point 1 alone: a rounded multiple is fixed, any other pair is left). Read by\nrule P8 only, in `duplicateColumns()`; options that do not name it behave as before. The\nmerge of group PRE-16 reads the same switch. Tests: `PRE15SwitchTests`.\n\n**Rules already in v0.1**"
+  },
+  {
+   "old": "(c) is a third value of the switch; offered,\n    not built. Nothing is repaired: the findings wait with the others.",
+   "new": "(c) is a third value of the switch; offered,\n    not built. Nothing is repaired: the findings wait with the others. **The switch is\n    built (Dec 14, 2026; the owner: \"Yes\", to a switch of three values with the reading\n    as built as the default).** `Presolve.Options.nearDuplicateColumns`: `.accepted` is\n    (a), `.acceptedInsideRange` is (b) and the default, `.left` is (c). Tests\n    (`PRE15SwitchTests`, green): options that do not name the switch get (b); what each\n    reading fixes on five hand-built pairs (an exact and a rounded multiple under all\n    three, the near pair with a range of 100 under (a) and (b), with a range of 1e6 or\n    without one under (a) alone); under (a) with the rules of v0.1 the feasible problem\n    of the exact arithmetic is answered infeasible, under (b) and (c) it is handed on;\n    under (c) no column of the two models of the closing review's findings is fixed,\n    under (a) and (b) the same three and one are; on the 100 planted instances the three\n    readings take the same steps (334 fixings with P8 alone under each, no run of 200\n    where they differ), so that family does not tell them apart and the choice needs\n    real models: the sweep. The far-out rounded multiple is fixed under every reading.\n    Still open: which reading stays."
+  },
+  {
+   "old": "and the `zeroCost:` initializer parameter (PRE-11, the repair of Dec 13, 2026; §13.17 item 28), `Presolve.Options.Rules`",
+   "new": "and the `zeroCost:` initializer parameter (PRE-11, the repair of Dec 13, 2026; §13.17 item 28), `enum Presolve.Options.NearDuplicateColumns { accepted, acceptedInsideRange, left }`, `Presolve.Options.nearDuplicateColumns` and the `nearDuplicateColumns:` initializer parameter (the switch of Dec 14, 2026 for rule P8; §13.17 item 35), `Presolve.Options.Rules`"
+  }
+ ],
+ "note": "The switch of §13.17 item 35 built on the owner's word (2026-12-14: 'Yes', as built stays the default): Presolve.Options.nearDuplicateColumns with .accepted (a), .acceptedInsideRange (b, default), .left (c); read in duplicateColumns() only. PRE15SwitchTests green (5 tests); PresolveTests 239 green; the four red PRE-15 finding tests unchanged. On the 100 planted instances the three readings take the same steps (334 fixings each)."
+}

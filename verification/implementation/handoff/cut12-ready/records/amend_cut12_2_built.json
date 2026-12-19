@@ -1,0 +1,10 @@
+{
+ "step": "CUT-12.2",
+ "cells": [
+  {
+   "old": "`applied` equals the number of rows added. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 (see row CUT-12.1). The key of the refusals is a new public `enum GomoryRefusal`, the cases of `GomoryCuts.Refusal` without the column, and the counts are `CutSummary.gomoryRowsRefused` (Appendix A). `rounds` and `applied` count the rounds that finished, so `applied` is the number of rows added; `separated` and the refusals count every round that was separated. `rootBoundBefore` and `rootBoundAfter` are in the sense of the model, as `objectiveValue` is: on a maximization the second is the smaller, and the test's `rootBoundAfter > rootBoundBefore` is of a minimization. 3 tests. Red against a round that adds nothing: 263 issues in 2 of them. Filter `CutTests`: 357 of 357 at the apply (`handoff/redgreen-cut12/cut12.2-*`)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): augment, re-solve, counts; public GomoryRefusal and CutSummary.gomoryRowsRefused. 3 tests, red 263 issues in 2."
+}

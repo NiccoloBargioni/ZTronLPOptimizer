@@ -1,0 +1,171 @@
+// ---- ZZT
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZZT {
+    func q(_ v: [Double]?) -> String { guard let v, !v.isEmpty else { return "-" }; let s = v.sorted(); return String(format: "n %d med %.1e p99 %.1e max %.1e >1e-9 %d >1e-6 %d >1e-4 %d", s.count, s[s.count / 2], s[s.count * 99 / 100], s.last!, s.filter { $0 > 1e-9 }.count, s.filter { $0 > 1e-6 }.count, s.filter { $0 > 1e-4 }.count) }
+    @Test func trees() async throws {
+        let env = ProcessInfo.processInfo.environment, dir = env["ZZDIR"]!, limit = Int(env["ZZNODES"] ?? "20000")!, seconds = Double(env["ZZSECONDS"] ?? "20")!
+        for path in try FileManager.default.contentsOfDirectory(atPath: dir).filter({ $0.hasSuffix(".mps") }).sorted() {
+            guard let lp = try? MPSFormat.read(contentsOf: URL(fileURLWithPath: dir + "/" + path)) else { print("T unreadable", path); continue }
+            for method in [Simplex.Method.primal, .dual] {
+                for rule in [0, 1, 2] {
+                    zzRule = rule; zzMeasure = rule == 0; zzStats = ZZStats()
+                    var context = SolveContext(); context.threads = 1; context.timeLimit = seconds
+                    let a = try await BranchAndBound(engine: Simplex(method), nodeLimit: limit, deterministic: true).solve(lp, context: context)
+                    print("T", path, method, "rule", rule, a.status, "objective", a.objectiveValue ?? .nan, "bound", a.bound ?? .nan, "gap", a.gap ?? .nan, "nodes", a.nodesProcessed, "iterations", a.lpIterations, String(format: "%.2fs", a.seconds))
+                    if rule == 0 { for k in zzStats.runs.keys.sorted() { print("U", path, method, k, zzStats.runs[k]!, "no engine bound", zzStats.none0[k] ?? 0, "no box bound", zzStats.none1[k] ?? 0, "dropped", zzStats.dropped[k] ?? 0, "| engine − box", q(zzStats.loss[k]), "| objective − box where none", q(zzStats.gain[k]), "| engine − implied", q(zzStats.lossI[k])) }
+                        print("W", path, method, String(format: "engine rule %.3fs box %.3fs of %.2fs", zzStats.time0, zzStats.time1, a.seconds)) }
+                }
+            }
+        }
+    }
+}
+// ---- ZZM
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZZM {
+    /// Wide-scale MILPs: an LP of known optimum, some columns made integer (bounded ones).
+    func make(_ seed: UInt64) -> CompiledLP {
+        var rng = SeededGenerator(seed: seed)
+        let m = rng.integer(in: 3...10), n = rng.integer(in: 4...14)
+        var o = ConstructedOptions(); o.density = max(0.1, min(0.6, 5 / Double(m))); o.scaleSpread = [0, 2, 4, 6][rng.integer(in: 0...3)]
+        switch rng.integer(in: 0...3) { case 1: o.degenerate = true; case 2: o.freeColumns = true; case 3: o.rangeRows = true; default: break }
+        let lp = InstanceGenerator.constructedOptimum(rows: m, columns: n, seed: rng.next(), options: o).lp
+        var integers: [Int32] = []
+        for j in 0..<lp.n where rng.chance(0.4) { integers.append(Int32(j)) }
+        if integers.isEmpty { integers = [0] }
+        return CompiledLP(a: lp.a, c: lp.c, c0: lp.c0, sense: lp.sense, xl: lp.xl, xu: lp.xu, rl: lp.rl, ru: lp.ru, integerColumns: integers)
+    }
+    @Test func wide() async throws {
+        let env = ProcessInfo.processInfo.environment, a = UInt64(env["ZZFROM"] ?? "0")!, b = UInt64(env["ZZTO"] ?? "3000")!
+        var counts: [String: Int] = [:], wrong = [[String]](repeating: [], count: 4), statuses = [[String: Int]](repeating: [:], count: 4), nodes = [0, 0, 0, 0], weaker = [0, 0, 0, 0]
+        for seed in a..<b {
+            let lp = make(seed)
+            for method in [Simplex.Method.primal, .dual] {
+                var points: [(Double, [Double])] = [], answers: [(String, Double?, Double?, Int, Double?)] = []
+                for rule in 0..<4 {
+                    zzRule = rule; zzMeasure = false
+                    var context = SolveContext(); context.threads = 1; context.timeLimit = 2
+                    let r = try await BranchAndBound(engine: Simplex(method), gap: Gap(relative: Double(env["ZZGAP"]!)!, absolute: Double(env["ZZGAP"]!)!), nodeLimit: 3000, deterministic: true).solve(lp, context: context)
+                    let f = lp.sense == .maximize ? -1.0 : 1.0
+                    let s = "\(r.status)".split(separator: ":").last.map(String.init) ?? ""
+                    statuses[rule][s, default: 0] += 1; nodes[rule] += r.nodesProcessed
+                    answers.append((s, r.objectiveValue.map { $0 * f }, r.bound.map { $0 * f }, r.nodesProcessed, r.gap))
+                    if let x = r.primal, IncumbentRule.admits(x, on: lp, feasibility: 1e-7) { points.append((lp.internalObjective(at: x), x)) }
+                }
+                // A verified point, whatever engine found it: a bound above it is wrong.
+                if let best = points.map(\.0).min() {
+                    counts["with a point", default: 0] += 1
+                    for rule in 0..<4 { if let bound = answers[rule].2, bound > best + 1e-7 * max(1, abs(best)) { wrong[rule].append("\(seed)\(method == .dual ? "d" : "p"):" + String(format: "%.1e", (bound - best) / max(1, abs(best))) + ":" + answers[rule].0) }
+                        if rule > 0, let x = answers[0].2, let y = answers[rule].2, x - y > 1e-7 * max(1, abs(best)) { weaker[rule] += 1 } }
+                }
+                if false, answers[1].0 != answers[0].0 || answers[2].0 != answers[0].0 || (answers[0].1 ?? 0) != (answers[1].1 ?? 0) { print("M differs", seed, method, answers.map { "\($0.0) obj \($0.1 ?? .nan) bound \($0.2 ?? .nan) nodes \($0.3)" }) }
+            }
+        }
+        print("M", a, b, counts); for r in 0..<4 { print("M rule", r, statuses[r].sorted { $0.value > $1.value }, "nodes", nodes[r], "bounds above a verified point", wrong[r].count, wrong[r].prefix(40), "weaker than the engine's", weaker[r]) }
+    }
+}
+// ---- ZZW
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZZW {
+    @Test func cost() throws {
+        let dir = "/private/tmp/claude-501/s/191039533918/scratchpad/mip17"
+        func ms(_ n: Int, _ f: () -> Void) -> Double { let t = Deadline.now; for _ in 0..<n { f() }; return Double(Deadline.now - t) * 1e-6 / Double(n) }
+        for path in try FileManager.default.contentsOfDirectory(atPath: dir).sorted() where path.hasSuffix(".mps") {
+            let raw = try MPSFormat.read(contentsOf: URL(fileURLWithPath: dir + "/" + path)); let pre = Presolve.run(raw, tolerances: .default, mode: .boundsOnly); if case .infeasible = pre.outcome { continue }; let lp = pre.reduced
+            let missing = (0..<lp.n).filter { !(lp.xl[$0].isFinite && lp.xu[$0].isFinite) }
+            let relaxed = lp.relaxed()
+            var p = LinearPropagator(relaxed); let r = p.propagate(workLimit: 10 * (lp.nnz + lp.m))
+            let left = missing.filter { !(p.lower[$0].isFinite && p.upper[$0].isFinite) }.count
+            let worker = ms(20) { let e = Simplex(.dual).makeEngine(for: lp, context: SolveContext()); withExtendedLifetime(e) {} }
+            let prop = ms(20) { var p = LinearPropagator(relaxed); _ = p.propagate(workLimit: 10 * (lp.nnz + lp.m)); withExtendedLifetime(p) {} }
+            print("C", path, "m", lp.m, "n", lp.n, "nnz", lp.nnz, "columns with a missing bound", missing.count, "left after the rows", left, "\(r)".prefix(14), "work/nnz", Double(p.work) / Double(max(1, lp.nnz)), String(format: "engine %.3f ms, rows %.3f ms", worker, prop))
+        }
+    }
+}
+// ---- ZZF
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZZF {
+    @Test func trees() async throws {
+        for dir in ["/Users/admin/Documents/ZTronLPOptimizer/.corpora/miplib3", "/private/tmp/claude-501/s/191039533918/scratchpad/mip17"] {
+            for path in try FileManager.default.contentsOfDirectory(atPath: dir).filter({ $0.hasSuffix(".mps") }).sorted() {
+                let lp = try MPSFormat.read(contentsOf: URL(fileURLWithPath: dir + "/" + path))
+                for method in [Simplex.Method.primal, .dual] {
+                    var context = SolveContext(); context.threads = 1; context.timeLimit = 100
+                    let a = try await BranchAndBound(engine: Simplex(method), nodeLimit: path == "cap6000.mps" ? 60 : 2500, deterministic: true).solve(lp, context: context)
+                    print("F", dir.suffix(5), path, method, a.status, a.objectiveValue ?? .nan, a.bound ?? .nan, a.nodesProcessed, a.lpIterations, "@", String(format: "%.3f", a.seconds))
+                }
+            }
+        }
+    }
+    @Test func wide() async throws {
+        for gap in [1e-4, 1e-9] {
+            var counts: [String: Int] = [:], nodes = 0, above: [String] = []
+            for seed: UInt64 in 0..<12000 {
+                let lp = ZZF.make(seed)
+                var best = Double.infinity, bounds: [(String, Double)] = []
+                for method in [Simplex.Method.primal, .dual] {
+                    var context = SolveContext(); context.threads = 1; context.timeLimit = 5
+                    let r = try await BranchAndBound(engine: Simplex(method), gap: Gap(relative: gap, absolute: gap), nodeLimit: 1500, deterministic: true).solve(lp, context: context)
+                    let f = lp.sense == .maximize ? -1.0 : 1.0
+                    var s = "\(r.status)"; if let i = s.range(of: "StopReason.") { s = String(s[i.upperBound...]) } else if let i = s.firstIndex(of: "(") { s = String(s[..<i]) }
+                    counts[s, default: 0] += 1; nodes += r.nodesProcessed
+                    if let x = r.primal, IncumbentRule.admits(x, on: lp, feasibility: 1e-7) { best = min(best, lp.internalObjective(at: x)) }
+                    if let b = r.bound { bounds.append(("\(seed)\(method)", b * f)) }
+                }
+                for (t, b) in bounds where b > best + 1e-7 * max(1, abs(best)) { above.append(t + String(format: ":%.1e", (b - best) / max(1, abs(best)))) }
+            }
+            print("G gap", gap, counts.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "), "nodes", nodes, "bounds above a verified point", above.count, above.prefix(20))
+        }
+    }
+    @Test func nodes() async throws {
+        let h = CutTests(); var n = 0, none = 0, above: [String] = [], pn = 0, pnone = 0, pabove: [String] = []
+        for seed: UInt64 in 0..<6000 {
+            guard let (s, c) = try await h.loopWideCase(seed: seed) else { continue }
+            let lp = CutLoop.augmented(s.lp, with: c, firstName: 1), parent = s.basis.extended(byRows: c.count)
+            var gate = WorkGate(deadline: .none)
+            var w = Simplex(.dual).makeWorker(lp: lp, context: SolveContext())
+            let r = try await Simplex(.dual).solveNode(&w, changes: [], parent: parent, cutoff: nil, iterationLimit: 10_000, gate: &gate)
+            guard case .optimal(let objective, _, _) = r.outcome, let y = w.lastOutcome?.y, let v = try await h.loopCeiling(lp, y: y) else { continue }
+            n += 1; let z = max(1, abs(v)), b = r.nodeBound(objective: objective, parent: -.infinity)
+            if b == -.infinity { none += 1 } else if b > v + 1e-9 * z { above.append(String(format: "%d:%.1e", seed, (b - v) / z)) }
+            var p = Simplex(.dual).makeWorker(lp: lp, context: SolveContext())
+            let q = try await Simplex(.dual).countedProbe(&p, changes: [], parent: parent, iterationLimit: 10_000, gate: &gate)
+            pn += 1; if let b = q.bound { if b > v + 1e-9 * z { pabove.append(String(format: "%d:%.1e", seed, (b - v) / z)) } } else { pnone += 1 }
+        }
+        print("H nodes", n, "none", none, "above", above.count, above, "| probes", pn, "none", pnone, "above", pabove.count, pabove.prefix(40))
+    }
+    static func make(_ seed: UInt64) -> CompiledLP {
+        var rng = SeededGenerator(seed: seed)
+        let m = rng.integer(in: 3...10), n = rng.integer(in: 4...14)
+        var o = ConstructedOptions(); o.density = max(0.1, min(0.6, 5 / Double(m))); o.scaleSpread = [0, 2, 4, 6][rng.integer(in: 0...3)]
+        switch rng.integer(in: 0...3) { case 1: o.degenerate = true; case 2: o.freeColumns = true; case 3: o.rangeRows = true; default: break }
+        let lp = InstanceGenerator.constructedOptimum(rows: m, columns: n, seed: rng.next(), options: o).lp
+        var integers: [Int32] = []
+        for j in 0..<lp.n where rng.chance(0.4) { integers.append(Int32(j)) }
+        if integers.isEmpty { integers = [0] }
+        return CompiledLP(a: lp.a, c: lp.c, c0: lp.c0, sense: lp.sense, xl: lp.xl, xu: lp.xu, rl: lp.rl, ru: lp.ru, integerColumns: integers)
+    }
+}

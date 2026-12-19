@@ -1,0 +1,138 @@
+{
+ "file": "Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift",
+ "new": [
+  "theCoefficientOfABinaryIsTheExactSumWhereThatIsADouble",
+  "aSideThatCancelsKeepsWhatIsLeft",
+  "theSideOfTheReviewersRowIsKept",
+  "aSideThatDoesNotCancelIsTheLeastDoubleNotBelowTheExactOne",
+  "theCoefficientOfABinaryIsTheGreatestDoubleNotAboveTheExactSum",
+  "sidesThatCancelArePreserved",
+  "thePointOfAnIntegerColumnIsReadByItsColumn",
+  "theNearnessOfAnIntegerColumnIsMeasuredFromTheRoundedBounds",
+  "theContinuousTermsPassThroughAsTheyAre",
+  "aZeroTermOfAnIntegerColumnIsNoTerm",
+  "aSideOfTheIntegerStepThatIsNotFiniteGivesNoRow",
+  "aBoundOfAnIntegerColumnThatIsNoNumberIsNoBound",
+  "theUpperOfAnIntegerTermAtItsEdges",
+  "thePreconditionsOfTheSubstitutionsStopTheProcess",
+  "substitutionPreservesTheSlack",
+  "aFractionalBoundOfAnIntegerColumnIsRoundedOutward"
+ ],
+ "mutants": [
+  {
+   "name": "repair: a side is stored as the nearest double (the low part and the error dropped)",
+   "old": "        let stored = Tableau.sumUpward(sum.value, Tableau.sumUpward(sum.low, sum.error))\n",
+   "new": "        let stored = sum.value\n"
+  },
+  {
+   "name": "repair: a side is stored without the error of the sum",
+   "old": "        let stored = Tableau.sumUpward(sum.value, Tableau.sumUpward(sum.low, sum.error))\n",
+   "new": "        let stored = Tableau.sumUpward(sum.value, sum.low)\n"
+  },
+  {
+   "name": "repair: a coefficient is stored as the nearest double",
+   "old": "        let stored = -Tableau.sumUpward(-sum.value, Tableau.sumUpward(-sum.low, sum.error))\n",
+   "new": "        let stored = sum.value\n"
+  },
+  {
+   "name": "repair: a coefficient is stored without the error of the sum",
+   "old": "        let stored = -Tableau.sumUpward(-sum.value, Tableau.sumUpward(-sum.low, sum.error))\n",
+   "new": "        let stored = -Tableau.sumUpward(-sum.value, -sum.low)\n"
+  },
+  {
+   "name": "repair: a gain is added to nearest",
+   "old": "                        Tableau.addProduct(term.coefficient, bound, high: &high, low: &low, error: &error)\n",
+   "new": "                        high += term.coefficient * bound\n"
+  },
+  {
+   "name": "repair: the continuous step takes a lower bound's product off to nearest",
+   "old": "                continuousTerms.append(.init(column: column, coefficient: a, kind: .lowerBound))\n                Tableau.addProduct(-a, lower, high: &high, low: &low, error: &error)\n",
+   "new": "                continuousTerms.append(.init(column: column, coefficient: a, kind: .lowerBound))\n                high -= a * lower\n"
+  },
+  {
+   "name": "repair: the continuous step takes an upper bound's product off to nearest",
+   "old": "                continuousTerms.append(.init(column: column, coefficient: -a, kind: .upperBound))\n                Tableau.addProduct(-a, upper, high: &high, low: &low, error: &error)\n",
+   "new": "                continuousTerms.append(.init(column: column, coefficient: -a, kind: .upperBound))\n                high -= a * upper\n"
+  },
+  {
+   "name": "repair: the integer step takes a shift's product off to nearest",
+   "old": "complemented: false, upper: range))\n                Tableau.addProduct(-a, lower, high: &high, low: &low, error: &error)\n",
+   "new": "complemented: false, upper: range))\n                high -= a * lower\n"
+  },
+  {
+   "name": "repair: the integer step takes a complement's product off to nearest",
+   "old": "complemented: true, upper: range))\n                Tableau.addProduct(-a, upper, high: &high, low: &low, error: &error)\n",
+   "new": "complemented: true, upper: range))\n                high -= a * upper\n"
+  },
+  {
+   "name": "finding 5a: the point of an integer column is read by its place in the row",
+   "old": "            if upper.isFinite && (!lower.isFinite || upper - x[j] < x[j] - lower) {\n",
+   "new": "            if upper.isFinite && (!lower.isFinite || upper - x[p] < x[p] - lower) {\n"
+  },
+  {
+   "name": "finding 5b: the nearness is measured from the bounds as they stand",
+   "old": "            if upper.isFinite && (!lower.isFinite || upper - x[j] < x[j] - lower) {\n",
+   "new": "            if upper.isFinite && (!lower.isFinite || lp.xu[j] - x[j] < x[j] - lp.xl[j]) {\n"
+  },
+  {
+   "name": "finding 5c: the continuous terms come out reversed",
+   "old": "        return SubstitutedRow(integerTerms: terms, continuousTerms: row.continuousTerms, rhs: rhs)\n",
+   "new": "        return SubstitutedRow(integerTerms: terms, continuousTerms: row.continuousTerms.reversed(), rhs: rhs)\n"
+  },
+  {
+   "name": "findings 5c and 6: the coefficient of a variable-bound term is negated on the way through",
+   "old": "        return SubstitutedRow(integerTerms: terms, continuousTerms: row.continuousTerms, rhs: rhs)\n",
+   "new": "        let passed = row.continuousTerms.map { term -> ContinuousSubstitution.Term in\n            var term = term\n            if case .variableUpperBound = term.kind { term.coefficient = -term.coefficient }\n            return term\n        }\n        return SubstitutedRow(integerTerms: terms, continuousTerms: passed, rhs: rhs)\n"
+  },
+  {
+   "name": "finding 5d: a zero term of an integer column is not skipped",
+   "old": "            if a == 0 { continue }\n            // Rounding leaves an infinity and a NaN as they are.\n",
+   "new": "            // Rounding leaves an infinity and a NaN as they are.\n"
+  },
+  {
+   "name": "finding 5e: a side of the integer step that is not finite is returned",
+   "old": "        guard let rhs = storedUpward(high: high, low: low, error: error) else { return nil }\n        return SubstitutedRow(",
+   "new": "        let rhs = storedUpward(high: high, low: low, error: error) ?? .infinity\n        return SubstitutedRow("
+  },
+  {
+   "name": "finding 5f: upper is the difference whatever the bounds are",
+   "old": "            let range = lower.isFinite && upper.isFinite ? upper - lower : Double.infinity\n",
+   "new": "            let range = upper - lower\n"
+  },
+  {
+   "name": "finding 5f: the complement does not ask whether there is a lower bound",
+   "old": "            if upper.isFinite && (!lower.isFinite || upper - x[j] < x[j] - lower) {\n",
+   "new": "            if upper.isFinite && (upper - x[j] < x[j] - lower) {\n"
+  },
+  {
+   "name": "finding 5g: substituteContinuous takes a scaled copy",
+   "old": "        precondition(lp.scaling == nil, \"MIRCuts: the problem must be the unscaled one\")\n        precondition(base.isWellFormed, \"MIRCuts: a base with its columns out of order\")\n",
+   "new": "        precondition(base.isWellFormed, \"MIRCuts: a base with its columns out of order\")\n"
+  },
+  {
+   "name": "finding 5g: substituteContinuous takes a base out of order",
+   "old": "        precondition(base.isWellFormed, \"MIRCuts: a base with its columns out of order\")\n",
+   "new": ""
+  },
+  {
+   "name": "finding 5g: substituteContinuous takes a point that is too short",
+   "old": "        precondition(base.isWellFormed, \"MIRCuts: a base with its columns out of order\")\n        precondition(x.count >= lp.n, \"MIRCuts: a point of \\(x.count) values for \\(lp.n) columns\")\n",
+   "new": "        precondition(base.isWellFormed, \"MIRCuts: a base with its columns out of order\")\n"
+  },
+  {
+   "name": "finding 5g: substituteContinuous takes flags that are too short",
+   "old": "        precondition(isInteger.count >= lp.n, \"MIRCuts: \\(isInteger.count) flags for \\(lp.n) columns\")\n",
+   "new": ""
+  },
+  {
+   "name": "finding 5g: substituteIntegers takes a scaled copy",
+   "old": "        precondition(lp.scaling == nil, \"MIRCuts: the problem must be the unscaled one\")\n        precondition(x.count >= lp.n, \"MIRCuts: a point of \\(x.count) values for \\(lp.n) columns\")\n        var terms: [SubstitutedRow.IntegerTerm] = []\n",
+   "new": "        precondition(x.count >= lp.n, \"MIRCuts: a point of \\(x.count) values for \\(lp.n) columns\")\n        var terms: [SubstitutedRow.IntegerTerm] = []\n"
+  },
+  {
+   "name": "finding 5g: substituteIntegers takes a point that is too short",
+   "old": "        precondition(x.count >= lp.n, \"MIRCuts: a point of \\(x.count) values for \\(lp.n) columns\")\n        var terms: [SubstitutedRow.IntegerTerm] = []\n",
+   "new": "        var terms: [SubstitutedRow.IntegerTerm] = []\n"
+  }
+ ]
+}

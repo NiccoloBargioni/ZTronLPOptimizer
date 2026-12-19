@@ -34,9 +34,10 @@ public struct NodeLPResult<State: Sendable>: Sendable {
     public let state: State
     public let iterations: Int
     /// The checked bound of the multipliers the engine holds (specification v0.2 §4.4), `nil`
-    /// when the engine has none: `CompiledLP.dualBound`, a lower bound on the node LP's
-    /// minimum up to what §13.17 item 13 leaves open (the nearest double to the formula, and
-    /// what the drop rule of STB-03.2 passes over). An optimal node's
+    /// when the engine has none. The engines of the package give
+    /// `CompiledLP.dualBound(y:near:missing:)`, which leaves no term out: a lower bound on the
+    /// node LP's minimum up to what §13.17 items 13 (a) and 44 (a) leave open (the nearest
+    /// double to the formula; a column without a bound that no row bounds). An optimal node's
     /// bound is `min(objective, dualBound)`, never below the bound the node came with; without
     /// a checked bound the node keeps the bound it came with. A search proves what these bounds
     /// give and no more: with an engine that gives none it can seldom prove its incumbent, and
@@ -55,6 +56,9 @@ public struct NodeLPResult<State: Sendable>: Sendable {
     /// larger or there is no checked bound. The node's box lies inside its parent's, so the
     /// bound it came with stays a bound of it, and the larger of two bounds is one (closing
     /// review of group STB-03, finding 3; `verification/lean/NodeBound.lean`, `node_bound_rule`).
+    /// Where the parent's bound stands on the reach of `dualBound(y:near:missing:)`, so does this
+    /// one: a point it shut out there is not let in again here
+    /// (`NodeReach.N7_child_needs_node_box`; `NodeBoundReachFindingTests`).
     public func nodeBound(objective: Double, parent: Double) -> Double {
         guard let dualBound else { return parent }
         return Swift.max(parent, Swift.min(objective, dualBound))
@@ -68,11 +72,23 @@ public struct ProbeResult: Sendable {
     public let bound: Double?
     /// The LP iterations the probe took.
     public let iterations: Int
+    /// The objective of a child whose LP the probe solved, `nil` without one. It is what the
+    /// branching rule measures the child's gain with, and no bound: it can be above the
+    /// minimum, and `bound` then is not.
+    let objective: Double?
 
     public init(bound: Double?, iterations: Int) {
+        self.init(bound: bound, iterations: iterations, objective: nil)
+    }
+
+    init(bound: Double?, iterations: Int, objective: Double?) {
         self.bound = bound
         self.iterations = iterations
+        self.objective = objective
     }
+
+    /// What the gain of the child is measured from: the objective, or else the bound.
+    var value: Double? { objective ?? bound }
 }
 
 /// The Strategy interface: a SolverStrategy that can also solve one node at a time from a
@@ -95,7 +111,9 @@ public protocol NodeLPStrategy: SolverStrategy {
     /// solveNode.
     ///
     /// Returns a lower bound on the child's LP optimum: `.infinity` when the child is proven
-    /// infeasible, `nil` when the probe ran out of budget without a valid bound.
+    /// infeasible, `nil` when the probe ran out of budget without a valid bound. The default
+    /// returns the objective `solveNode` claims, unchecked; the engines of the package return the
+    /// smaller of it and the checked bound.
     func probe(
         _ w: inout Worker, changes: [BoundChange], parent: State, iterationLimit: Int,
         gate: inout WorkGate
@@ -161,6 +179,19 @@ extension Basis: NodeStateSizing {
 
 // MARK: - Simplex
 
+extension Simplex {
+    /// An engine for the LPs of a search on `lp`: `makeEngine`, with outcomes whose bound
+    /// leaves nothing out (§4.4, "The bound of a node").
+    func makeNodeEngine(for lp: CompiledLP, context: SolveContext) -> SimplexEngine {
+        var engine = makeEngine(for: lp, context: context)
+        // What the rows of the whole problem imply holds at every node (`N5` of
+        // `verification/lean/NodeReach.lean`).
+        engine.missingBounds = MissingColumnBounds(
+            reach: BranchAndBoundConstants.boundBox, implied: lp.impliedColumnBounds)
+        return engine
+    }
+}
+
 /// Maps an engine outcome to a node result; a stop signal is rethrown, and a numerical failure
 /// counts as `.limit` so the tree retries the node and, failing that, reports the path (rule L5).
 func nodeResult(_ outcome: SimplexOutcome) throws -> NodeLPResult<Basis> {
@@ -188,14 +219,18 @@ func simplexProbe(
         method: .dual, warmStart: .incremental(parent: parent, changes: changes), cutoff: nil,
         iterationLimit: iterationLimit, gate: &gate)
     let bound: Double?
+    var objective: Double? = nil
     switch outcome.status {
-    case .optimal: bound = outcome.objective
+    case .optimal:
+        // The rule of every node (`nodeBound`): the objective alone can pass the minimum.
+        objective = outcome.objective
+        bound = outcome.dualBound.map { Swift.min(outcome.objective, $0) }
     case .infeasible: bound = .infinity
     case .iterationLimit, .cutoff: bound = outcome.dualBound
     case .unbounded, .numericalFailure: bound = nil
     case .stopped(let signal): throw signal
     }
-    return ProbeResult(bound: bound, iterations: outcome.iterations)
+    return ProbeResult(bound: bound, iterations: outcome.iterations, objective: objective)
 }
 
 extension Simplex: NodeLPStrategy {
@@ -203,7 +238,7 @@ extension Simplex: NodeLPStrategy {
     public typealias Worker = SimplexEngine
 
     public func makeWorker(lp: CompiledLP, context: SolveContext) -> SimplexEngine {
-        makeEngine(for: lp, context: context)
+        makeNodeEngine(for: lp, context: context)
     }
 
     public func solveRoot(_ w: inout SimplexEngine, gate: inout WorkGate) async throws -> NodeLPResult<Basis> {
@@ -272,7 +307,7 @@ extension InteriorPoint: NodeLPStrategy {
     }
 
     public func makeWorker(lp: CompiledLP, context: SolveContext) -> InteriorPointNodeWorker {
-        InteriorPointNodeWorker(engine: nodeSimplex.makeEngine(for: lp, context: context), lp: lp, context: context)
+        InteriorPointNodeWorker(engine: nodeSimplex.makeNodeEngine(for: lp, context: context), lp: lp, context: context)
     }
 
     public func solveRoot(_ w: inout InteriorPointNodeWorker, gate: inout WorkGate) async throws -> NodeLPResult<Basis> {

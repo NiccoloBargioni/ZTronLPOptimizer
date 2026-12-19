@@ -1,0 +1,10 @@
+{
+ "step": "CUT-09.5",
+ "cells": [
+  {
+   "old": "at least one returned cover cut is violated by it. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-12 (see row CUT-09.1 for the author and the cost). `coverCuts(lp:x:bounds:minEfficacy:)` (`bounds` as for `gomoryCuts`, `nil` for the problem's own; the integer flags made once), `KnapsackCoverCuts.minViolation` and its entry `BranchAndBoundConstants.coverMinViolation` (1e-6) in the registry. The cuts come in the order of the rows, the upper side of a row before its lower side, at most one a side; a side that gives no cut is silent. 6 tests (red against a round that returns nothing: 7 issues). In the author's copy after the five steps: the strict build clean, the lint with its two known lines, the suite of open findings unchanged. Filter `CutTests`: 269 of 269 at the apply (`handoff/redgreen-cut09/cut09.5-*`). What the author reported as wrong or not met (A to G of its report) went to the reviewers of the steps."
+  }
+ ],
+ "note": "Built by the author of CUT-09.1 to 09.5 (Fable 5.2 at xhigh effort): coverCuts, minViolation and the registry entry coverMinViolation, 6 tests, red against a round returning nothing (7 issues). CutTests 269 of 269."
+}

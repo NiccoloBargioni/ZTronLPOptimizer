@@ -1,0 +1,14 @@
+{
+ "step": "PRE-18.4",
+ "cells": [
+  {
+   "old": "§7.5 in `InteriorPoint.solve`, both cases. | `theInteriorPointCertifiesOnTheOriginal`",
+   "add": " **Built and applied 2026-12-14.** The interior point asks the simplex's decision function at three places: the iterations' \"infeasible or unbounded\" without crossover, and after the crossover of the path that stalled and of the path that converged. An \"infeasible\" of the crossover whose mapped ray did not pass is read as the \"infeasible\" it was (no run exercises this). **The second solve of the interior point starts a fresh time limit**, as its older second solves do (the open finding `theSecondSolveKeepsTheTimeLimitOfTheFirst`): \"under the same deadline\" holds for the simplex and not here."
+  },
+  {
+   "old": "the certificate passes its check, and the warning is present; filter `ZTronLPInteriorPointTests`. | Fable 5.2 · high | no |",
+   "add": " **Green: the new test; the target has the 4 failing names it had (110 tests).** 20 bases of each plant: the status, a ray of the crossover that passes, one warning. Seen red on the warning only. With this step `theInteriorPointWithItsDefaultPresolveFindsThePoint` of `ReviewPRE14GroupMergedScaleFindingTests` passes, not edited."
+  }
+ ],
+ "note": "Built by the author of step 1, 1 min 49 s to green. The interior-point target after it: 110 tests, 14 issues of which 8 known, 4 failing names, all red before. 29 s in the journal."
+}

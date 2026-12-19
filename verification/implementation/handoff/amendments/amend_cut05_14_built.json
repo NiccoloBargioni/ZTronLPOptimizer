@@ -1,0 +1,24 @@
+{
+ "step": "CUT-05.14",
+ "replace": [
+  {
+   "old": "at x1 = 10 the term is dropped and `lower` falls by exactly fl(1e-9 × 10);",
+   "new": "at x1 = 10 the term is dropped and `lower` is `loweredBound(1, dropping: 1e-9, at: 10)`, the rounded difference or the double below it (the row first said that it falls by exactly fl(1e-9 × 10); built: 0.9999999899999998, one double below fl(1 − 1e-8), which is a true bound: fl(1e-9)·10 is not a double);"
+  },
+  {
+   "old": "in [−5, +∞) raised and `lower` falls by 5 × (2e-6 − 1e-9) to 1e-12 relative;",
+   "new": "in [−5, +∞) raised and `lower` falls by 5 × (2e-6 − 1e-9) to 1e-12 relative to the right-hand side;"
+  }
+ ],
+ "cells": [
+  {
+   "old": "is the owner's choice. | `aSmallCoefficientIsDroppedOrRaised`: for",
+   "add": " Built 2026-12-12 by the author (Fable 5.2 · xhigh) in its scratch copy, tests first, and applied by the session from a snapshot of its delivery: `Cut.clean(against:minEfficacy:at:lower:upper:)` with the bounds given or the lp's (precondition: bounds given have `lp.n` entries); `Cut.floorRatio` read from `BranchAndBoundConstants.floorRatio` (2 / `maxDynamism`) in place of `dropRatio`, which leaves both files; a raise moves `lower` by two calls of `loweredBound` at the raise's bound (the old term out, the raised term in), so that it is never above the exact value. `Cut.swift` +95 −32, `Constants.swift` +9 −4, `CutTests.swift` +272 −50. The docs cite eleven names of `verification/lean/CutAccounting.lean` (A4a, A4b and A4c for each sign, `A4d_cleaned`, `A3e_spread_2e6`, `A3e_largest_unchanged`). Choices the row does not make: the costs are signed (`u − x`, `x − l`), as in A4c; a cost that is NaN drops the term where both bounds exist; a bound that is NaN is no bound; a stored zero is dropped without asking for a bound; the dynamism guard stays and nothing reaches it after the cleaning."
+  },
+  {
+   "old": "and `dynamismRejects` on a free column. | Fable 5.2 · xhigh",
+   "add": " Built: red against the new signature and constant over the body of the first rule (122 tests, 6 failed with 10 issues), green 122 of 122 in the author's copy and in the checkout (`handoff/redgreen-cut05/cut05.14-*`). Besides the row's: `aRaisedCoefficientNeverRoundsTheRightHandSideUp` (an exact case and 400 raises checked for direction), `theCleaningWorksAgainstTheBoundsGiven`; adapted because they leaned on the first rule: the last block of `lowEfficacyRejects`, one point of `aGomoryCutIsRelaxed`. Three findings by the author with the build, each a failing test in `CutReviewFindingTests` (26 tests failing on purpose there, 33 issues): `aNoiseCoefficientThatCanOnlyBeRaisedDoesNotCostTheCut` (the one known before the build), `aSmallCoefficientThatCanOnlyBeDroppedDoesNotCostTheCut` (the forced drop: on netlib, by the preview of CUT-05.13's measurement, 80 of 620 cuts lose more than 1% to it and one all), `theCheaperWayOfASmallCoefficientDoesNotCostTheCut` (both bounds finite and far: not seen on the 83 measured problems)."
+  }
+ ],
+ "note": "Built by the author (Fable 5.2 · xhigh) in its scratch copy, tests first, delivered with the re-record of CUT-05.13's measurements in one turn (295,860 tokens, 44 tool calls, 24.9 minutes for both), applied by the session from the kit's snapshot: journal start and done (CutTests 122 of 122 in the checkout). Red: 122 tests, 6 failed with 10 issues, against the new signature over the first rule's body. One hand value of the row does not hold to the bit and the row is amended (lower after the drop at x1 = 10 is 0.9999999899999998, one double below fl(1 - 1e-8); checked by the session in exact fractions: the exact value is at or above fl(1 - 1e-8), so the built value is a true bound and one double below the best). Three findings by the author as failing tests, pasted by the session into CutReviewFindingTests (26 failing on purpose, 33 issues; cut05.14-both-suites-checkout.log): the raise that cannot be avoided (known before the build), the drop that cannot be avoided, the cheaper way without a ceiling. Review started (Opus 5.5 · high, on frozen copies of refs/steps/CUT-05.14 against its start snapshot)."
+}

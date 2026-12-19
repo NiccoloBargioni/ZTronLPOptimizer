@@ -1,0 +1,16 @@
+
+extension PresolveTests {
+    @Test func reviewProbe_plantedObjectiveErrors() {
+        var worstAbs = 0.0, worstKnown = 0.0, over = 0
+        for seed in UInt64(0)..<100 {
+            let planted = Self.freeInstance(seed)
+            let known = planted.lp.internalObjective(at: planted.primal)
+            for options in [Self.onlyFreeSingletons, Self.withFreeSingletons, Self.allAndFreeSingletons] {
+                guard let (pre, _, _) = Self.freeRun(planted.lp, options: options) else { continue }
+                let e = abs(pre.reduced.internalObjective(at: pre.reducePrimal(planted.primal)) - known)
+                worstAbs = max(worstAbs, e); worstKnown = max(worstKnown, abs(known)); if e > 1e-9 { over += 1 }
+            }
+        }
+        print("REVIEWPROBE worstAbs \(worstAbs) worstKnown \(worstKnown) over1e-9 \(over)")
+    }
+}

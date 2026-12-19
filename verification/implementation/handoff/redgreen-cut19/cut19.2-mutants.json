@@ -1,0 +1,47 @@
+{
+ "file": "Sources/ZTronLPTestSupport/Enumeration.swift",
+ "new": [
+  "aSolveWithoutAnAnswerGivesNoWorstViolation",
+  "anOptimalAnswerWithoutAUsablePointGivesNoWorstViolation",
+  "coefficientsThatSumToInfinityGiveNoWorstViolation",
+  "theWorstViolationRethrows",
+  "theFirstAssignmentThatEndsTheListDecides"
+ ],
+ "mutants": [
+  {
+   "name": "finding 3: a stopped or failed solve counts as an infeasible assignment (default: break)",
+   "old": "                    worst = violation\n                }\n            default:\n                return nil\n",
+   "new": "                    worst = violation\n                }\n            default:\n                break\n"
+  },
+  {
+   "name": "finding 4 (a): the length of the point is not looked at",
+   "old": "                guard let point = analysis.primal, point.count == lp.n else { return nil }\n                var activity = 0.0\n",
+   "new": "                guard let point = analysis.primal else { return nil }\n                var activity = 0.0\n"
+  },
+  {
+   "name": "finding 4 (a): an optimal answer without a full point is passed over",
+   "old": "                guard let point = analysis.primal, point.count == lp.n else { return nil }\n                var activity = 0.0\n",
+   "new": "                guard let point = analysis.primal, point.count == lp.n else {\n                    advance(&digit, over: box.count)\n                    continue\n                }\n                var activity = 0.0\n"
+  },
+  {
+   "name": "finding 4 (b): the guard on a NaN violation removed",
+   "old": "                guard !violation.isNaN else { return nil }\n",
+   "new": ""
+  },
+  {
+   "name": "finding 4 (c): the guard on the summed coefficients removed",
+   "old": "        guard a.allSatisfy(\\.isFinite) else { return nil }\n",
+   "new": ""
+  },
+  {
+   "name": "finding 4 (d): a throw of the closure becomes nil (try?)",
+   "old": "            let analysis = try await solve(minimizing.withColumnBounds(xl: xl, xu: xu))\n",
+   "new": "            guard let analysis = try? await solve(minimizing.withColumnBounds(xl: xl, xu: xu)) else { return nil }\n"
+  },
+  {
+   "name": "finding 4 (e): an unbounded assignment is kept as the worst and the list goes on",
+   "old": "            case .unbounded:\n                return .infinity\n",
+   "new": "            case .unbounded:\n                worst = .infinity\n"
+  }
+ ]
+}

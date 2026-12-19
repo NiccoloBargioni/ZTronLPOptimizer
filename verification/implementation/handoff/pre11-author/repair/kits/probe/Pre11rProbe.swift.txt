@@ -1,0 +1,86 @@
+import Testing
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+
+/// A probe of repair A, not a test of the suite: it prints the measurements of the report.
+struct Pre11rProbe {
+    static func base(_ seed: UInt64) -> ConstructedInstance {
+        var options = ConstructedOptions()
+        options.degenerate = seed % 5 == 1
+        options.freeColumns = seed % 5 == 2
+        options.rangeRows = seed % 5 == 3
+        options.maximize = seed % 5 == 4
+        return InstanceGenerator.constructedOptimum(
+            rows: 8 + Int(seed % 9), columns: 20 + Int(seed % 13), seed: 7_000 + seed, options: options)
+    }
+
+    struct Count { var firings = 0, written = 0, zero = 0, computedZero = 0, largest = 0.0, recorded: [String] = [], mismatch = 0 }
+
+    /// Replays the P6 steps of a run on the costs of the problem: which costs each firing
+    /// wrote, what the update computed and what was written.
+    static func replay(_ lp: CompiledLP, rules: Presolve.Options.Rules, zeroCost: Presolve.Options.ZeroCost, label: String, into count: inout Count) {
+        let options = Presolve.Options(rules: rules, zeroCost: zeroCost)
+        var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: options)
+        var c = workspace.c
+        guard workspace.runPasses(stop: { false }) == nil else { return }
+        var active = [Bool](repeating: true, count: lp.n)
+        for step in workspace.steps {
+            switch step {
+            case .fixedColumn(let column, _): active[column] = false
+            case .emptyColumn(let column, _, _): active[column] = false
+            case .dominatedColumn(let column, _, _): active[column] = false
+            case .forcingRow(_, _, let columns): for forced in columns { active[forced.column] = false }
+            case .freeColumnSingleton(let j, let row, let a, let cost, _):
+                count.firings += 1
+                if c[j] != cost { count.mismatch += 1 }
+                let q = cost / a
+                for p in lp.aT.range(ofColumn: row) {
+                    let k = Int(lp.aT.rowIndex[p])
+                    guard active[k], k != j else { continue }
+                    let w = lp.aT.values[p]
+                    let computed = PresolveWorkspace.costAfterFreeSingleton(c[k], quotient: q, entry: w)
+                    let written = PresolveWorkspace.freeSingletonCost(c[k], quotient: q, entry: w, exactQuotient: cost == 0, zeroCost: zeroCost)
+                    count.written += 1
+                    if computed == 0 { count.computedZero += 1 }
+                    if written == 0 && computed != 0 {
+                        count.zero += 1
+                        count.largest = max(count.largest, computed.magnitude)
+                    }
+                    c[k] = written
+                }
+                active[j] = false
+            case .slackColumn(let column, _, _, _, _, _, _): active[column] = false
+            default: break
+            }
+        }
+        for k in 0..<lp.n where workspace.columnActive[k] && c[k] != workspace.c[k] { count.mismatch += 1 }
+        if let column = workspace.assemble().unboundedColumn { count.recorded.append("\(label):\(column)") }
+    }
+
+    @Test func measure() {
+        let sets: [(String, Presolve.Options.Rules)] = [
+            ("P6", [.freeColumnSingletons]), ("v01+P6", Presolve.Options.Rules.v01.union(.freeColumnSingletons)),
+            ("all+P6", Presolve.Options.Rules.all.union(.freeColumnSingletons)),
+        ]
+        for zeroCost in Presolve.Options.ZeroCost.allCases {
+            for (name, rules) in sets {
+                var count = Count()
+                for seed in UInt64(0)..<100 {
+                    let lp = InstanceGenerator.planted(Self.base(seed), columns: 4, seed: seed, kinds: [.freeSingleton]).lp
+                    Self.replay(lp, rules: rules, zeroCost: zeroCost, label: "\(seed)", into: &count)
+                }
+                print("PROBE planted \(zeroCost) \(name): firings \(count.firings), costs written \(count.written), computed exactly 0 \(count.computedZero), written as 0 though computed not 0 \(count.zero), largest such \(count.largest), recorded \(count.recorded.count) \(count.recorded), replay mismatches \(count.mismatch)")
+            }
+            // Families without planted free singletons, the default rules and P6.
+            var plain = Count(), rows = Count()
+            for seed in UInt64(0)..<100 {
+                Self.replay(Self.base(seed).lp, rules: sets[2].1, zeroCost: zeroCost, label: "\(seed)", into: &plain)
+                let planted = InstanceGenerator.planted(Self.base(seed), rows: 6, seed: seed, kinds: seed % 2 == 0 ? [.redundant] : PlantedRowKind.allCases)
+                Self.replay(planted.lp, rules: sets[2].1, zeroCost: zeroCost, label: "\(seed)", into: &rows)
+            }
+            for (name, count) in [("plain bases", plain), ("planted rows", rows)] {
+                print("PROBE \(name) \(zeroCost) all+P6: firings \(count.firings), costs written \(count.written), computed exactly 0 \(count.computedZero), written as 0 though computed not 0 \(count.zero), largest such \(count.largest), recorded \(count.recorded.count) \(count.recorded), replay mismatches \(count.mismatch)")
+            }
+        }
+    }
+}

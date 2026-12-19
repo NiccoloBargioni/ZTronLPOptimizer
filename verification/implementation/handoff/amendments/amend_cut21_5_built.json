@@ -1,0 +1,9 @@
+{
+ "step": "CUT-21.5",
+ "cells": [
+  {
+   "old": "is found on at least 10 (debug 2); the test prints the count. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2), as step 1. Stands on step 4's claim by induction over the rows added, on `mirCut` (CUT-20), and for the example on `E1_aggregate` to `E6_two_periods`. As built: `MIRCuts.aggregatedMIRCuts(start:x:lp:vubs:integer:)`, `start` being one element of `startRows`; the cuts are returned as `mirCut` gives them (not cleaned, efficacy 0), in the order found. **Readings to decide** (§13.17, item 51): where the farthest column has no row the aggregation ends, and the next farthest is not tried; two bases of one aggregation can give the same cut, which is then returned twice. **Two constants in a file the group's line did not name:** `mirMaxAggregation` and `mirMinViolation`. The row's test counts a cut as one that needs an aggregation when it comes from an aggregated base, holds at every point of the model by the mixed enumeration, and is violated at some point of each of the six models that keep one row alone: such a cut is found on 20 of 20 models in a debug build (58 cuts of aggregated bases, each given by no row alone) and on 100 of 100 in a release build (291 cuts), against the 2 and the 10 the row asks for. 5 tests more: the cut of one aggregation and of two through the stock, by hand; a chain of rows that pins the limit of 4 from both sides and the rows used; the threshold of 1e-6; the next farthest column. Red against a function that returns the start row's own cut: 23 issues in 5 tests of 139; green: 139 of 139 pass (`cut21.5-*`). The step took 141 s."
+  }
+ ]
+}

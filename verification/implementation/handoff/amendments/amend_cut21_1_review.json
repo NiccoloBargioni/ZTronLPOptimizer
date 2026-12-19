@@ -1,0 +1,10 @@
+{
+ "step": "CUT-21.1",
+ "cells": [
+  {
+   "old": "The step took 312 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 99,282 tokens, 4.0 minutes; `handoff/review-cut21.1/report.md`): 8 findings, none critical or high; 6 settled, 2 open. The reviewer read the step's own cut of the files (the same bytes as `refs/steps/CUT-21.1`, compared before the review was recorded); the findings were settled after step 6 was in, with no code line changed (`handoff/review-cut21/SETTLED-steps.md`, mutants in `handoff/redgreen-cut21/cut21-review-mutants.tsv`). Settled: four test gaps, each with a mutant that every earlier test lets pass (`theToleranceOfASideBelowZeroReadsItsSize`, `aSlackOfExactlyTheToleranceIsTight`, `aDistanceOfExactlyTheToleranceIsNotFractional`, `theColumnARowCountsByNeedNotBeItsFirst`); two sentences (what an infinite value does, shown by `anInfiniteValueIsReadAsTheSlackItGives`; the cost of the sort). **Open:** (M1, medium) tightness reads the side alone, so a tight row with terms of 1e10 and a side of 0 is not started from, for the rounding of the point: `aTightRowWithLargeTermsIsAStartRow`; (L7, low) fractional is a fixed 1e-6, whatever integrality tolerance the search was given: `aColumnTheSearchBranchesOnIsFractional`. Both fail on purpose; §13.17, item 51 (a) and (b)."
+  }
+ ],
+ "note": "startRows, slack, isTight, fractionality built; proof first: verification/lean/MIRAggregation.lean (51802551). Review of CUT-21.1 (Opus 5.5 high, 99,282 tokens, 4.0 min; read the step's own cut of the files, the same bytes): 8 findings, none critical or high; first recorded with 0 fixed so that the next step could start, settled after CUT-21.6 was in, no code line changed. 6 settled (four test gaps with a mutant each, two sentences). Open: M1 tightness reads the side alone (aTightRowWithLargeTermsIsAStartRow), L7 fractional is a fixed 1e-6 (aColumnTheSearchBranchesOnIsFractional); 13.17 item 51 (a), (b)."
+}

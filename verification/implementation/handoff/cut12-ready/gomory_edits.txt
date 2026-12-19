@@ -1,0 +1,21 @@
+[("""        /// `Cut.clean` rejected the cut (CUT-06.4).
+        case cleaned
+    }
+""","""        /// `Cut.clean` rejected the cut (CUT-06.4).
+        case cleaned
+
+        /// The reason alone, as `CutSummary` counts it: the column is left out.
+        var reason: GomoryRefusal {
+            switch self {
+            case .fraction: return .fraction
+            case .unbounded: return .unbounded
+            case .crossedBounds: return .crossedBounds
+            case .notFinite: return .notFinite
+            case .trivial: return .trivial
+            case .noTerm: return .noTerm
+            case .continuousBasicColumn: return .continuousBasicColumn
+            case .cleaned: return .cleaned
+            }
+        }
+    }
+""")]

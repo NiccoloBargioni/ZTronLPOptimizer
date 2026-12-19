@@ -1,0 +1,969 @@
+--- base-Sources/ZTronLPTestSupport/Generators.swift	2026-12-13 01:24:44
++++ kits/PRE-12.3/files/Sources/ZTronLPTestSupport/Generators.swift	2026-12-13 01:46:44
+@@ -87,6 +87,28 @@
+     case duplicateProportional
+     /// A multiple of a column that costs more than that multiple (rule P8, second case).
+     case duplicateDominated
++    /// A column with one entry in a new equality row, like `.freeSingleton`, whose bounds
++    /// are the range the row leaves it over the bounds of the row's other columns, widened
++    /// by a margin ≥ 0: an implied free column (rule P6 as PRE-12 extends it). An end the
++    /// row does not bound has no bound.
++    case impliedFreeSingleton
++    /// The same with one bound that cuts into that range: the row does not imply it, and
++    /// rule P6 leaves the column.
++    case boundedSingleton
++
++    /// The kinds of the default mix: the five of PRE-04, in their order, and not the two of
++    /// PRE-12, which are planted only when `kinds` names them (`everyKind` has all seven).
++    /// The generator draws kinds by the seed from the kinds it is given, so a default with
++    /// more kinds would change every instance planted with the default, and tests of earlier
++    /// groups pin those by seed.
++    public static let allCases: [PlantedColumnKind] = [
++        .slack, .freeSingleton, .dominated, .duplicateProportional, .duplicateDominated,
++    ]
++
++    /// Every kind: `allCases`, then `.impliedFreeSingleton` and `.boundedSingleton`. The
++    /// order in which the generator filters the kinds it is given; the first five come
++    /// first, so a list without the last two is drawn from as before.
++    public static let everyKind: [PlantedColumnKind] = allCases + [.impliedFreeSingleton, .boundedSingleton]
+ }
+ 
+ /// One column appended by `InstanceGenerator.planted(_:columns:seed:kinds:)`.
+@@ -95,8 +117,8 @@
+     public let index: Int
+     /// The structure the column was planted with.
+     public let kind: PlantedColumnKind
+-    /// For a slack, the row it is the slack of; for a free singleton, the equality row that
+-    /// defines it; `nil` otherwise.
++    /// For a slack, the row it is the slack of; for a free singleton, an implied free
++    /// singleton and a bounded singleton, the equality row that defines it; `nil` otherwise.
+     public let row: Int?
+     /// For a duplicate, the column it is a multiple of; `nil` otherwise.
+     public let source: Int?
+@@ -806,6 +828,8 @@
+             case .dominated: return !dominatedRows.isEmpty
+             case .duplicateProportional: return !duplicateSources(unbounded: false).isEmpty
+             case .duplicateDominated: return !duplicateSources(unbounded: true).isEmpty
++            case .impliedFreeSingleton: return original.contains(true)
++            case .boundedSingleton: return !anchors.isEmpty
+             }
+         }
+ 
+@@ -820,6 +844,8 @@
+             case .dominated: column = plantDominated(using: &rng)
+             case .duplicateProportional: column = plantProportionalDuplicate(using: &rng)
+             case .duplicateDominated: column = plantDominatedDuplicate(using: &rng)
++            case .impliedFreeSingleton: column = plantImpliedSingleton(cut: false, using: &rng)
++            case .boundedSingleton: column = plantImpliedSingleton(cut: true, using: &rng)
+             }
+             owed.removeAll { $0 == kind }
+             return column
+@@ -892,6 +918,142 @@
+             x.append(value)
+             appendPlantedColumn()
+             return PlantedColumn(index: column, kind: .freeSingleton, row: rows.count - 1, source: nil, factor: nil)
++        }
++
++        /// How far a column must be from one of its finite bounds to give a bounded
++        /// singleton's row room for a cut.
++        private static let anchorReach = 0.1
++
++        /// The distance of column k's known value from the further of its finite bounds; 0
++        /// for a free column.
++        private func reach(_ k: Int) -> Double {
++            var reach = 0.0
++            if xl[k] > -.infinity { reach = Swift.max(reach, x[k] - xl[k]) }
++            if xu[k] < .infinity { reach = Swift.max(reach, xu[k] - x[k]) }
++            return reach
++        }
++
++        /// The columns that give a bounded singleton's row room: not planted, and
++        /// `anchorReach` or more from a finite bound.
++        private var anchors: [Int] {
++            original.indices.filter { original[$0] && reach($0) >= Self.anchorReach }
++        }
++
++        /// PRE-12.2. A free singleton's row, costs and dual (`plantFreeSingleton`: the new
++        /// equality row `wᵀx + a·t = b`, the compensated costs, the dual γ/a, t at a random
++        /// value), with bounds on t.
++        ///
++        /// The row leaves t the range `(b − wᵀx) / a` over the bounds of its other columns:
++        /// with [L, U] the range of `wᵀx` there (each column at the bound its entry's sign
++        /// asks for), `[(b − U)/a, (b − L)/a]` for a > 0 and `[(b − L)/a, (b − U)/a]` for
++        /// a < 0. An end is finite only where every bound that enters it is.
++        ///
++        /// - The columns of the row are drawn among the columns that are not planted and have
++        ///   a finite bound (all that are not planted when none has one), and the seed picks
++        ///   one end of `wᵀx`, L or U, that the row is to bound: a column with one finite
++        ///   bound gets the sign that brings that bound into the end, a column with two a
++        ///   sign by the seed. So one end of t's range is finite, and the other where the
++        ///   other bounds are finite too.
++        /// - `.impliedFreeSingleton` (`cut` false): each finite end of the range, moved
++        ///   outward by a margin, is the bound of t; the margin is 0 with probability 0.3 and
++        ///   uniform in [0, 2] otherwise, drawn for each end. At an end the row does not
++        ///   bound t has no bound.
++        /// - `.boundedSingleton` (`cut` true): the same, and then one bound is moved into the
++        ///   range. The row holds an anchor, a column `anchorReach` (0.1) or more from a
++        ///   finite bound, with the sign that brings that bound into the end the row bounds
++        ///   (a column with two finite bounds brings the further one), so the known value of
++        ///   t is at least `0.5 · 0.1 / 4 = 0.0125` from that end of its range (entries are
++        ///   0.5 to 4 in magnitude): the room. The end of t's range with the larger room is
++        ///   cut by a share of the room uniform in [0.25, 0.75]: the bound is 0.003125 or
++        ///   more inside the range and the known value 0.003125 or more inside the bound.
++        ///
++        /// The known point: t's value lies in its range because the other columns lie in
++        /// their bounds, so it satisfies bounds at or beyond the range, and the cut leaves it
++        /// strictly inside. Its reduced cost is 0 as a free singleton's is, which asks
++        /// nothing of where t lies between its bounds, and a point that was optimal without
++        /// the bounds and satisfies them is optimal with them.
++        private mutating func plantImpliedSingleton(cut: Bool, using rng: inout SeededGenerator) -> PlantedColumn {
++            let unplanted = original.indices.filter { original[$0] }
++            let bounded = unplanted.filter { xl[$0] > -.infinity || xu[$0] < .infinity }
++            let candidates = bounded.isEmpty ? unplanted : bounded
++            let count = rng.integer(in: Swift.min(2, candidates.count)...Swift.min(4, candidates.count))
++            let a = Self.signed(using: &rng)
++            let gamma = Self.signed(using: &rng)
++            let value = rng.uniform(in: -5...5)
++            // The end of wᵀx the row is to bound: its minimum L, or its maximum U.
++            let boundsMinimum = rng.chance(0.5)
++            var chosen = Array(candidates.shuffled(using: &rng).prefix(count))
++            if cut {
++                let anchors = self.anchors
++                let anchor = anchors[rng.integer(in: 0...(anchors.count - 1))]
++                if !chosen.contains(anchor) { chosen[0] = anchor }
++            }
++            var row: [(col: Int, value: Double)] = []
++            for k in chosen.sorted() {
++                let magnitude = rng.uniform(in: 0.5...4)
++                // A positive entry brings the lower bound into L and the upper one into U.
++                let lowerFinite = xl[k] > -.infinity
++                let upperFinite = xu[k] < .infinity
++                let positive: Bool
++                if lowerFinite && upperFinite {
++                    let lowerIsFurther = x[k] - xl[k] >= xu[k] - x[k]
++                    positive = cut ? lowerIsFurther == boundsMinimum : rng.chance(0.5)
++                } else if lowerFinite || upperFinite {
++                    positive = lowerFinite == boundsMinimum
++                } else {
++                    positive = rng.chance(0.5)
++                }
++                let w = positive ? magnitude : -magnitude
++                row.append((k, w))
++                c[k] += gamma * w / a
++                guard let twin = copy[k] else { continue }
++                row.append((twin.column, twin.factor * w))
++                c[twin.column] = twin.factor * c[k] + twin.surcharge
++            }
++            row.sort { $0.col < $1.col }
++            var activity = 0.0
++            var least = 0.0
++            var most = 0.0
++            for entry in row {
++                activity += entry.value * x[entry.col]
++                least += entry.value * (entry.value > 0 ? xl[entry.col] : xu[entry.col])
++                most += entry.value * (entry.value > 0 ? xu[entry.col] : xl[entry.col])
++            }
++            let column = c.count
++            row.append((column, a))
++            let b = activity + a * value
++            c0 -= gamma * b / a
++            // The range the row leaves t; an infinite end where a bound that enters it is.
++            let impliedLower = a > 0 ? (b - most) / a : (b - least) / a
++            let impliedUpper = a > 0 ? (b - least) / a : (b - most) / a
++            var lower = impliedLower
++            var upper = impliedUpper
++            if lower > -.infinity && !rng.chance(0.3) { lower -= rng.uniform(in: 0...2) }
++            if upper < .infinity && !rng.chance(0.3) { upper += rng.uniform(in: 0...2) }
++            if cut {
++                let roomBelow = value - impliedLower
++                let roomAbove = impliedUpper - value
++                let share = rng.uniform(in: 0.25...0.75)
++                if impliedUpper < .infinity && (impliedLower == -.infinity || roomAbove >= roomBelow) {
++                    upper = impliedUpper - share * roomAbove
++                } else {
++                    lower = impliedLower + share * roomBelow
++                }
++            }
++            rows.append(row)
++            rl.append(b)
++            ru.append(b)
++            y.append(gamma / a)
++            closed.append(false)
++            touched.append(false)
++            c.append(gamma)
++            xl.append(lower)
++            xu.append(upper)
++            x.append(value)
++            appendPlantedColumn()
++            return PlantedColumn(
++                index: column, kind: cut ? .boundedSingleton : .impliedFreeSingleton, row: rows.count - 1,
++                source: nil, factor: nil)
+         }
+ 
+         /// A new column at its lower bound 0 with a cost ≥ 0 and entries in up to three rows:
+@@ -1022,6 +1184,14 @@
+     ///   objective as a function of the old columns keeps its values on the row. The new row
+     ///   has the dual γ/a. When one of its columns has a duplicate, the duplicate is in the
+     ///   row too, with λ times the entry and the cost that keeps the pair what it was.
++    /// - `.impliedFreeSingleton` and `.boundedSingleton` (PRE-12.2; only when `kinds` names
++    ///   them, see `PlantedColumnKind.allCases`): a free singleton's row over columns of
++    ///   `base` that have a finite bound, with bounds on the new column t. For the first
++    ///   they are the range the row leaves t over the bounds of its other columns, each
++    ///   finite end moved outward by a margin ≥ 0 (0 for three ends in ten), and no bound
++    ///   at an end the row does not bound; for the second one bound lies 0.003125 or more
++    ///   inside that range, and the known value as much inside the bound. A base without a
++    ///   column 0.1 or more from a finite bound cannot carry the second.
+     /// - `.dominated`: a new column in `[0, u]`, u finite or not, at 0, with a cost ≥ 0
+     ///   (positive when it has one entry) and entries in up to three rows: positive in rows
+     ///   without a lower bound, negative in rows without an upper bound. No slack is planted
+@@ -1081,7 +1251,7 @@
+             if let source = row.source { work.closed[source] = true }
+         }
+         var planted = base.plantedColumns
+-        let sample = PlantedColumnKind.allCases.filter { kinds.contains($0) && work.canPlant($0) }.shuffled(using: &rng)
++        let sample = PlantedColumnKind.everyKind.filter { kinds.contains($0) && work.canPlant($0) }.shuffled(using: &rng)
+         guard !sample.isEmpty else { return base }
+         var order = (0..<columns).map { k in
+             k < sample.count ? sample[k] : sample[rng.integer(in: 0...(sample.count - 1))]
+@@ -1091,7 +1261,7 @@
+         for planned in order {
+             var kind = planned
+             if !work.canPlant(kind) {
+-                let possible = PlantedColumnKind.allCases.filter { kinds.contains($0) && work.canPlant($0) }
++                let possible = PlantedColumnKind.everyKind.filter { kinds.contains($0) && work.canPlant($0) }
+                 guard !possible.isEmpty else { break }
+                 kind = possible[rng.integer(in: 0...(possible.count - 1))]
+             }
+--- base-Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 01:24:44
++++ kits/PRE-12.3/files/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 01:46:44
+@@ -1,6 +1,7 @@
+ // Rule P6 (specification v0.2 §7.2): free column singletons in equality rows.
+ //
+-// A continuous column without bounds that is in one row only, an equation, does nothing but
++// A continuous column without bounds (or, since PRE-12.3, with bounds that the row implies:
++// "implied free") that is in one row only, an equation, does nothing but
+ // close that equation: whatever the other columns of the row do, one value of the column
+ // makes the row hold, and no other does. The rule (the later steps of PRE-11) removes the
+ // column and the row together. The proof is `FreeColumnSingletons.lean` (Lean 4, over the
+@@ -12,13 +13,19 @@
+ //   value that closes the row need not be whole. Other columns of the row may be integer
+ //   (the proof's statements hold for any set of points of the other columns).
+ // - Active. A column that has left the problem is in no row.
+-// - Free: both working bounds are infinite, `xl = −∞` and `xu = +∞`. The working bounds are
+-//   the ones read: a column that a singleton row gave a bound is not free any more. Bounds
+-//   only tighten, so a free column was free in the problem as given. A column with one
+-//   finite bound is not the rule's, and neither is one whose bounds a row implies (PRE-12).
+-//   A free column has no bounds to cross, so there is nothing for `normalizeBounds` to
+-//   judge before the column leaves (P4 and P5 need that call; PRE-12, which takes columns
+-//   with finite bounds, will need it too).
++// - Free, or implied free (PRE-12.3). Free: both working bounds are infinite, `xl = −∞` and
++//   `xu = +∞`. The working bounds are the ones read: a column that a singleton row gave a
++//   bound is not free any more. Implied free: the column has a finite bound and its one
++//   row implies its bounds, `isImpliedFree(column:row:coefficient:)` in
++//   `PresolveRules+Activity.swift`: each finite bound lies at or beyond the bound the row
++//   gives for that end over the working bounds of the row's other columns (the residuals
++//   rounded outward), within τ = feasibility / max(1, |a|), a tolerance in the column's
++//   units; an end the row does not bound must have no bound. What that test declines is
++//   said there (crossed bounds, a NaN). "Implied free columns (PRE-12)" below says why the
++//   rule, unchanged, is right for such a column.
++//   A free column has no bounds to cross. A column with finite bounds can have crossed
++//   ones, and `isImpliedFree` answers false for it, so the rule takes no column that
++//   `normalizeBounds` would have to judge first: the column stays for the bound check.
+ // - One entry: exactly one stored entry of the column that is not 0 lies in an active row.
+ //   An entry in a row that was removed is no entry of the working problem. A stored entry
+ //   equal to 0 says nothing about its row and is not counted, in whatever row it is; a
+@@ -186,19 +193,67 @@
+ // row and changes no kept status, so an expanded basis reduces to the basis it came from.
+ // With duals, the basis expansion writes the duals of the removed equations before its
+ // walk, as `expandDual` does, so that the basis and the duals agree.
++
++// Implied free columns (PRE-12.3). The rule takes a column with bounds that its row implies
++// exactly as it takes a free one: the same reduction, cost update, step and postsolve. The
++// bounds are dropped with the column and nothing records them. Why each part still holds
++// (`ImpliedFreeColumns.lean`, Lean 4 over the rationals, with the test's τ ≥ 0):
++//
++// - The point. The value the postsolve gives the column, (b − Σ a_ik·x_k) / a, lies in
++//   [xl − τ, xu + τ] whenever the other columns of the row lie in the working bounds the
++//   test read (`expanded_within_bounds_of_box_pos`, `expanded_within_bounds_of_box_neg`;
++//   the residual range rounded outward only widens what the test asks,
++//   `outward_upper_pos` and its siblings). Those bounds only tighten afterwards, except
++//   where `normalizeBounds` collapses crossed bounds of another column to their midpoint,
++//   half the gap outside (the workspace's known exception); and an engine's point lies
++//   in them to its own tolerance, which the entries of the row carry into the column.
++// - The optimum. Every point that is feasible with the bounds is feasible without them, so
++//   an optimum of the problem without them that satisfies them is an optimum with them
++//   (`relaxed_optimum_is_optimal`), and with τ = 0 dropping them changes no feasible set
++//   (`implied_bounds_change_no_feasible_set`). Where the postsolved value lies outside a
++//   bound within τ, the point is feasible to the tolerance and its objective is a bound on
++//   every point that satisfies the bounds exactly (`relaxed_optimum_is_a_bound`). The
++//   transfer of the optimum through the removed equation is PRE-11's (`optimum_transfers`),
++//   which reads no bound of the column.
++// - The duals. The row's dual c_j / a leaves the column the reduced cost 0
++//   (`own_reduced_cost_zero`), and a reduced cost of 0 is complementary wherever the
++//   column lies between its bounds, on one of them or inside
++//   (`zero_reduced_cost_is_complementary`): the bounds need no multiplier.
++// - The basis. The column is basic and the row's logical nonbasic, as for a free column;
++//   the entry is not 0, so the expanded basis is nonsingular as before. A basic column
++//   may lie on a bound (the row's other columns at the bounds that attain the end of the
++//   range): a degenerate basic column, which a basis allows.
++// - The ray. In a direction of the other columns the column moves by −(Σ a_ik·d_k) / a. An
++//   end at which the column has a finite bound is an end the row bounds (the test), so
++//   every bound of the other columns that enters that end is finite and no direction that
++//   keeps those bounds moves the residual, and with it the column, towards that end
++//   without limit.
++// - Circularity. The implied range is read from the working bounds of the row's other
++//   columns. In mode `.full`, where the rule runs, no rule of `runPasses` derives a column
++//   bound from a row with two or more active columns: bounds are written by the
++//   singleton-row rule (a row with one active column, from the row's bounds), by integer
++//   rounding and by the collapse of crossed bounds (the column's own bounds); P3 and P4
++//   fix a column at a bound it has and remove it. So no bound of another column was
++//   derived through this row from the bounds of the column. (Bound tightening by
++//   activity, M1, is mode `.boundsOnly`, where this rule does nothing; doubleton equations
++//   are mode `.reduceMILP`. A rule that tightens by activity in a mode where P6 runs has
++//   to answer this first.)
+ 
+ extension PresolveWorkspace {
+     /// The one entry of a free column singleton (rule P6; the header of this file says what
+     /// one is): its row, an equation, and its coefficient, which is finite and not 0. `nil`
+     /// for a column that is not one: a column that is not active, an integer column, one
+-    /// with a finite working bound, one with no entry or with two or more entries that are
+-    /// not 0 in active rows, one whose single entry is not finite, one whose row does not
+-    /// have equal finite working bounds.
++    /// with no entry or with two or more entries that are not 0 in active rows, one whose
++    /// single entry is not finite, one whose row does not have equal finite working
++    /// bounds, and one with a finite working bound that its row does not imply
++    /// (`isImpliedFree(column:row:coefficient:)`, PRE-12.3; a column with both bounds
++    /// infinite is free and passes without the row being asked).
+     ///
+     /// Stored zeros are not counted, in whatever row they are. O(stored entries of the
+     /// column), and it stops at the second entry; no allocation.
+     func freeSingletonEntry(column j: Int) -> (row: Int, coefficient: Double)? {
+-        guard columnActive[j], !isInteger[j], xl[j] == -.infinity, xu[j] == .infinity else { return nil }
++        guard columnActive[j], !isInteger[j] else { return nil }
++        let free = xl[j] == -.infinity && xu[j] == .infinity
+         let a = lp.a
+         var row = -1
+         var coefficient = 0.0
+@@ -213,13 +268,16 @@
+         guard row >= 0, coefficient.isFinite else { return nil }
+         // An equation: equal bounds, and finite (the same infinity twice is no equation).
+         guard rl[row] == ru[row], rl[row].isFinite else { return nil }
++        // Free, or with bounds that this row implies (PRE-12.3).
++        guard free || isImpliedFree(column: j, row: row, coefficient: coefficient) else { return nil }
+         return (row, coefficient)
+     }
+ 
+     /// Whether column `column` is a free column singleton in an equality row (rule P6,
+-    /// PRE-11.1): continuous, active, both working bounds infinite, exactly one entry that
+-    /// is not 0 in an active row, that entry finite, and the working bounds of that row
+-    /// equal and finite. `freeSingletonEntry(column:)` is the same test and gives the entry.
++    /// PRE-11.1): continuous, active, both working bounds infinite or implied by its row
++    /// (`isImpliedFree`, PRE-12.3), exactly one entry that is not 0 in an active row, that
++    /// entry finite, and the working bounds of that row equal and finite.
++    /// `freeSingletonEntry(column:)` is the same test and gives the entry.
+     func isFreeSingleton(column j: Int) -> Bool {
+         freeSingletonEntry(column: j) != nil
+     }
+--- base-Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-13 01:24:44
++++ kits/PRE-12.3/files/Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-13 01:46:44
+@@ -47,6 +47,16 @@
+     /// plain quotients: rounding inward for an integer column and the rule that a bound is
+     /// replaced only when it improves enough are the caller's (M1).
+     ///
++    /// `L'` and `U'` are read rounded outward (`RowActivity.minActivityBelow`,
++    /// `maxActivityAbove`; PRE-12.1), so that the residual never claims more than the data:
++    /// a bound from an outward residual is never inside the bound from the exact one
++    /// (`ImpliedFreeColumns.lean`: `outward_upper_pos`, `outward_lower_pos`,
++    /// `outward_lower_neg`, `outward_upper_neg`). Where the sums are exact and the residual
++    /// is a double (integer data of moderate size) it is the same double as before. The
++    /// difference and the quotient are rounded to nearest, each by up to half a unit in the
++    /// last place, in either direction: the bound as a double can lie up to one unit in the
++    /// last place inside the exact implied bound.
++    ///
+     /// Looks the coefficient up in the column: O(column length). A rule that walks a row has
+     /// the coefficient at hand and calls `impliedBounds(column:row:coefficient:)`.
+     ///
+@@ -73,19 +83,103 @@
+         var fromUpperSide: Double?
+         var fromLowerSide: Double?
+         if ru[row] < .infinity {
+-            let rest = activity.minActivity(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
++            let rest = activity.minActivityBelow(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
+             let bound = (ru[row] - rest) / coefficient
+             if rest.isFinite && bound.isFinite { fromUpperSide = bound }
+         }
+         if rl[row] > -.infinity {
+-            let rest = activity.maxActivity(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
++            let rest = activity.maxActivityAbove(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
+             let bound = (rl[row] - rest) / coefficient
+             if rest.isFinite && bound.isFinite { fromLowerSide = bound }
+         }
+         // Dividing by a negative coefficient turns the inequality round.
+         return coefficient > 0 ? (fromLowerSide, fromUpperSide) : (fromUpperSide, fromLowerSide)
++    }
++
++    // MARK: - Implied free columns (PRE-12.1)
++
++    /// Whether the bounds of column `column` are implied by row `row` ("implied free", rule
++    /// P6 of §7.2 as PRE-12 extends it): each finite working bound of the column lies at or
++    /// beyond the bound `impliedBounds(column:row:)` gives for that end, within τ,
++    ///
++    ///     xl > −∞:   xl − τ ≤ implied lower          xu < +∞:   implied upper ≤ xu + τ,
++    ///
++    /// and an end the row does not bound (`nil` there) makes it false when the column has a
++    /// finite bound at that end. Every value the row leaves the column, over the working
++    /// bounds of the row's other columns, is then within τ of the column's own bounds: for
++    /// an equation the value the postsolve of P6 gives the column, `(b − Σ a_ik·x_k) / a`,
++    /// lies in `[xl − τ, xu + τ]` at every point of the box of the other columns
++    /// (`ImpliedFreeColumns.lean`: `expanded_within_bounds_of_box_pos`,
++    /// `expanded_within_bounds_of_box_neg`, with the residual range read outward,
++    /// `minAct_le_residual`, `residual_le_maxAct`; a row bounds its column by
++    /// `implied_upper_pos` and its three siblings).
++    ///
++    /// - **τ compares two values of the column and is in the column's units:**
++    ///   `impliedFreeTolerance(coefficient:)`, the feasibility tolerance over the larger of 1
++    ///   and `|a|`. It is the smaller of the two tolerances §7.2 gives that apply here: P2's
++    ///   τ of the row (`removalTolerance(row:)`, an activity of the row) carried into the
++    ///   column's units by the entry, τ_row / |a|, and the feasibility tolerance itself, what
++    ///   an engine allows a column outside its bound. So the value the postsolve gives the
++    ///   column lies outside a bound by at most `feasibility / max(1, |a|)` in exact
++    ///   arithmetic, which is at most the feasibility tolerance as a value of the column
++    ///   and, times `|a|`, at most P2's τ as an activity of the row.
++    /// - A column with both bounds infinite is implied free whatever the row says (also by a
++    ///   row it has no entry in).
++    /// - A NaN anywhere answers false: a bound of the column, the entry, a bound of the row.
++    ///   A NaN bound of another column is counted by the activity, which leaves that side
++    ///   of the row unknown.
++    /// - Bounds that cross (`xl > xu`) are implied by nothing, however close: such a column
++    ///   is the bound check's (`normalizeBounds`), and stays for it.
++    /// - The implied bounds are those of `impliedBounds`, with the residuals rounded
++    ///   outward. Where the sums are not exact that refuses a column whose bound is the
++    ///   implied bound to the last place; τ is many orders above that rounding unless the
++    ///   bound is of the order of 1e8 or more.
++    ///
++    /// Looks the coefficient up in the column: O(column length).
++    ///
++    /// - Precondition: the row and the column are active (as for `impliedBounds`), unless
++    ///   the column has both bounds infinite.
++    func isImpliedFree(column: Int, row: Int) -> Bool {
++        let a = lp.a
++        for p in a.range(ofColumn: column) where Int(a.rowIndex[p]) == row {
++            return isImpliedFree(column: column, row: row, coefficient: a.values[p])
++        }
++        // No entry: the row says nothing about the column.
++        return xl[column] == -.infinity && xu[column] == .infinity
+     }
+ 
++    /// `isImpliedFree(column:row:)` for a caller that has the coefficient. O(1).
++    ///
++    /// - Precondition: as for `impliedBounds(column:row:coefficient:)`, unless the column has
++    ///   both bounds infinite.
++    func isImpliedFree(column: Int, row: Int, coefficient: Double) -> Bool {
++        let lower = xl[column]
++        let upper = xu[column]
++        if lower.isNaN || upper.isNaN || coefficient.isNaN || rl[row].isNaN || ru[row].isNaN { return false }
++        if lower == -.infinity && upper == .infinity { return true }
++        // Crossed bounds are the bound check's.
++        guard lower <= upper else { return false }
++        let implied = impliedBounds(column: column, row: row, coefficient: coefficient)
++        let tolerance = impliedFreeTolerance(coefficient: coefficient)
++        if lower > -.infinity {
++            guard let impliedLower = implied.lower, lower - tolerance <= impliedLower else { return false }
++        }
++        if upper < .infinity {
++            guard let impliedUpper = implied.upper, impliedUpper <= upper + tolerance else { return false }
++        }
++        return true
++    }
++
++    /// τ of `isImpliedFree`, in the units of the column: the feasibility tolerance over the
++    /// larger of 1 and `|coefficient|`. That is `min(feasibility, removalTolerance(row) / |a|)`
++    /// for every row the column has the entry `a` in: `removalTolerance` is the feasibility
++    /// tolerance times `min(1, largest |a_ik|)`, and the largest is at least `|a|`, so for
++    /// `|a| ≥ 1` the quotient is `feasibility / |a|` and for `|a| < 1` it is at least
++    /// `feasibility`. No walk of the row.
++    func impliedFreeTolerance(coefficient: Double) -> Double {
++        feasibility / Swift.max(1.0, Swift.abs(coefficient))
++    }
++
+     // MARK: - P1's test
+ 
+     /// Whether P1's infeasibility test runs: only when `rules` holds a member outside
+--- base-Tests/ZTronLPCoreTests/PresolveActivityTests.swift	2026-12-13 01:24:44
++++ kits/PRE-12.3/files/Tests/ZTronLPCoreTests/PresolveActivityTests.swift	2026-12-13 01:46:44
+@@ -242,6 +242,148 @@
+         #expect(workspace.rl[0] == 5 && workspace.ru[0] == 14)
+         bounds = workspace.impliedBounds(column: 0, row: 0)
+         #expect(Self.same(bounds.lower, 0.25) && Self.same(bounds.upper, 5.5))
++    }
++
++    // MARK: PRE-12.1
++
++    /// PRE-12.1: a bound `impliedBounds` gives never claims more than the data. The residual
++    /// of the row's other columns is read rounded outward (`RowActivity.minActivityBelow`,
++    /// `maxActivityAbove`).
++    ///
++    ///     0.05x + y + z ≤ 1e15 + 0.125,   y fixed at 1e15, z in [0.0749999, 1], x in [0, 1].
++    ///
++    /// The doubles at 1e15 are 0.125 apart, so 1e15 + 0.125 is a double. Without x the row is
++    /// at least 1e15 + 0.0749999, which lies between the doubles 1e15 and 1e15 + 0.125: the
++    /// nearest is 1e15 + 0.125 (0.0749999 > 0.0625) and gives x ≤ 0 / 0.05 = 0, which cuts off
++    /// x = 1 (at z = 0.0749999 the row reads 0.05 + 0.0749999 = 0.1249999 ≤ 0.125 above 1e15).
++    /// Rounded down the residual is 1e15, and the bound is fl(0.125 / 0.05): 0.05 as a double
++    /// is 0.05 + 2.8e-18, the quotient 2.5 − 1.4e-16, and the doubles at 2.5 are 4.4e-16
++    /// apart, so the nearest is 2.5.
++    /// The mirror image (x in [−1, 0], y fixed at −1e15, z in [−1, −0.0749999],
++    /// `0.05x + y + z ≥ −1e15 − 0.125`): without x the row is at most −1e15 − 0.0749999,
++    /// rounded up −1e15, and x ≥ −0.125 / 0.05 = −2.5.
++    @Test func impliedBoundsNeverClaimMoreThanTheData() {
++        let high = 1e15
++        let above = denseLP(
++            rows: [[0.05, 1, 1]], rl: [-inf], ru: [high + 0.125], c: [0, 0, 0],
++            xl: [0, high, 0.0749999], xu: [1, high, 1])
++        #expect(above.ru[0] - high == 0.125)
++        let upper = PresolveWorkspace(above, tolerances: .default, mode: .full).impliedBounds(column: 0, row: 0)
++        #expect(upper.upper == 2.5 && upper.lower == nil, "x ≤ \(String(describing: upper.upper))")
++
++        let below = denseLP(
++            rows: [[0.05, 1, 1]], rl: [-high - 0.125], ru: [inf], c: [0, 0, 0],
++            xl: [-1, -high, -1], xu: [0, -high, -0.0749999])
++        let lower = PresolveWorkspace(below, tolerances: .default, mode: .full).impliedBounds(column: 0, row: 0)
++        #expect(lower.lower == -2.5 && lower.upper == nil, "x ≥ \(String(describing: lower.lower))")
++
++        // Every sign turned on the coefficients instead: −0.05x − y − z ≥ −1e15 − 0.125 over
++        // the first problem's bounds is the first row, and gives x ≤ 2.5 through a negative
++        // coefficient (−0.05x ≥ −0.125, the maximum of −y − z rounded up to −1e15).
++        let turned = denseLP(
++            rows: [[-0.05, -1, -1]], rl: [-high - 0.125], ru: [inf], c: [0, 0, 0],
++            xl: [0, high, 0.0749999], xu: [1, high, 1])
++        let negative = PresolveWorkspace(turned, tolerances: .default, mode: .full).impliedBounds(column: 0, row: 0)
++        #expect(negative.upper == 2.5 && negative.lower == nil, "x ≤ \(String(describing: negative.upper))")
++    }
++
++    /// The workspace of `2x + y + z + 0·w = 10` (row 0), `−4x + y = 3` (row 1) and
++    /// `2x + y + w = 10` (row 2) with y in [1, 2], z in [0, 4], w in [0, ∞) and x in `x`.
++    ///
++    /// - Row 0: without x the row lies in [1 + 0, 2 + 4] = [1, 6], so 2x is in [4, 9] and
++    ///   x in [2, 4.5].
++    /// - Row 1: −4x = 3 − y is in [1, 2], so x is in [−0.5, −0.25].
++    /// - Row 2: without x the row lies in [1, ∞): x ≤ (10 − 1) / 2 = 4.5, and no lower bound.
++    private static func impliedFreeWorkspace(x: (Double, Double)) -> PresolveWorkspace {
++        let lp = denseLP(
++            rows: [[2, 1, 1, 0], [-4, 1, 0, 0], [2, 1, 0, 1]], rl: [10, 3, 10], ru: [10, 3, 10],
++            c: [0, 0, 0, 0], xl: [0, 1, 0, 0], xu: [0, 2, 4, inf])
++        var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full)
++        workspace.setBounds(column: 0, lower: x.0, upper: x.1)
++        return workspace
++    }
++
++    /// PRE-12.1: `isImpliedFree(column:row:)` is true when the row's activity keeps the column
++    /// inside its bounds and false when a bound cuts into the implied range by 1e-3. The
++    /// implied ranges are derived at `impliedFreeWorkspace`.
++    @Test func impliedFreeIsDecidedByTheRow() {
++        func free(_ lower: Double, _ upper: Double, row: Int) -> Bool {
++            Self.impliedFreeWorkspace(x: (lower, upper)).isImpliedFree(column: 0, row: row)
++        }
++        // Row 0 implies [2, 4.5]: bounds equal to it, wider, and with one end infinite.
++        #expect(free(2, 4.5, row: 0) && free(1, 5, row: 0) && free(-inf, 4.5, row: 0) && free(2, inf, row: 0))
++        // A bound that cuts into the implied range by 1e-3, at either end.
++        #expect(!free(2.001, 5, row: 0) && !free(1, 4.499, row: 0))
++        #expect(!free(3, 4, row: 0) && !free(2.001, inf, row: 0) && !free(-inf, 4.499, row: 0))
++        // A negative coefficient: row 1 implies [−0.5, −0.25].
++        #expect(free(-0.5, -0.25, row: 1) && free(-1, 0, row: 1))
++        #expect(!free(-0.499, 0, row: 1) && !free(-1, -0.251, row: 1))
++        // An end the row does not bound: row 2 says x ≤ 4.5 and nothing from below.
++        #expect(free(-inf, 4.5, row: 2) && free(-inf, 5, row: 2))
++        #expect(!free(0, 5, row: 2) && !free(-1e300, 5, row: 2) && !free(-inf, 4.499, row: 2))
++    }
++
++    /// PRE-12.1: what `isImpliedFree` says at its edges.
++    @Test func impliedFreeAtItsEdges() {
++        func workspace(_ lower: Double, _ upper: Double) -> PresolveWorkspace {
++            Self.impliedFreeWorkspace(x: (lower, upper))
++        }
++        // A column with both bounds infinite is implied free whatever the row says: a row
++        // that bounds it, one that bounds one end, and a row it has no entry in.
++        #expect(workspace(-inf, inf).isImpliedFree(column: 0, row: 0))
++        #expect(workspace(-inf, inf).isImpliedFree(column: 0, row: 2))
++        #expect(workspace(-inf, inf).isImpliedFree(column: 2, row: 1) == false)   // z in [0, 4], no entry
++        var noEntry = workspace(-inf, inf)
++        noEntry.setBounds(column: 2, lower: -inf, upper: inf)
++        #expect(noEntry.isImpliedFree(column: 2, row: 1))
++        // A stored coefficient of 0 says nothing: w in [0, ∞) has no entry in row 0 that counts.
++        #expect(!workspace(-inf, inf).isImpliedFree(column: 3, row: 0, coefficient: 0))
++
++        // τ is in the column's units: the feasibility tolerance (1e-7 by default) over the
++        // larger of 1 and |a|. Row 0 has a = 2: τ = 5e-8. A lower bound 2⁻²⁵ = 2.98e-8 inside
++        // the implied range is within it, one 2⁻²³ = 1.19e-7 inside is not; the same at the
++        // upper end, 4.5.
++        let small = 0x1p-25
++        let large = 0x1p-23
++        #expect(2 + small > 2 && 4.5 - small < 4.5)
++        #expect(workspace(2 + small, 5).isImpliedFree(column: 0, row: 0))
++        #expect(workspace(1, 4.5 - small).isImpliedFree(column: 0, row: 0))
++        #expect(!workspace(2 + large, 5).isImpliedFree(column: 0, row: 0))
++        #expect(!workspace(1, 4.5 - large).isImpliedFree(column: 0, row: 0))
++        // Row 1 has a = −4: τ = 2.5e-8. 2⁻²⁶ = 1.49e-8 is within it, 2⁻²⁵ is not.
++        #expect(workspace(-0.5 + 0x1p-26, 0).isImpliedFree(column: 0, row: 1))
++        #expect(!workspace(-0.5 + small, 0).isImpliedFree(column: 0, row: 1))
++        // An entry below 1 does not widen τ: in `0.5x + y = 10` with y in [1, 2] the row
++        // implies x in [16, 18], τ = 1e-7: 2⁻²⁴ = 5.96e-8 is within it, 2⁻²² = 2.38e-7 is not.
++        func half(_ lower: Double) -> Bool {
++            let lp = denseLP(rows: [[0.5, 1]], rl: [10], ru: [10], c: [0, 0], xl: [lower, 1], xu: [20, 2])
++            return PresolveWorkspace(lp, tolerances: .default, mode: .full).isImpliedFree(column: 0, row: 0)
++        }
++        #expect(half(16) && half(16 + 0x1p-24) && !half(16 + 0x1p-22))
++
++        // A NaN anywhere answers false: a bound of the column, the entry, a bound of the row.
++        #expect(!workspace(.nan, 5).isImpliedFree(column: 0, row: 0))
++        #expect(!workspace(1, .nan).isImpliedFree(column: 0, row: 0))
++        #expect(!workspace(.nan, inf).isImpliedFree(column: 0, row: 0))
++        #expect(!workspace(1, 5).isImpliedFree(column: 0, row: 0, coefficient: .nan))
++        #expect(!workspace(-inf, inf).isImpliedFree(column: 0, row: 0, coefficient: .nan))
++        // A NaN bound of another column of the row is counted by the activity: that side is
++        // unknown, and x has a finite bound there.
++        var other = workspace(1, 5)
++        other.setBounds(column: 1, lower: .nan, upper: 2)
++        #expect(!other.isImpliedFree(column: 0, row: 0))
++
++        // Bounds that cross are not implied by anything, however close: with y fixed at 1 and
++        // z at 0 row 0 implies x = 4.5, and [4.5 + 2⁻²⁶, 4.5 − 2⁻²⁶] is within τ of it at both
++        // ends. The column stays for the bound check.
++        var crossed = workspace(4.5 + 0x1p-26, 4.5 - 0x1p-26)
++        crossed.setBounds(column: 1, lower: 1, upper: 1)
++        crossed.setBounds(column: 2, lower: 0, upper: 0)
++        #expect(!crossed.isImpliedFree(column: 0, row: 0))
++        var met = workspace(4.5, 4.5)
++        met.setBounds(column: 1, lower: 1, upper: 1)
++        met.setBounds(column: 2, lower: 0, upper: 0)
++        #expect(met.isImpliedFree(column: 0, row: 0))
+     }
+ 
+     // MARK: PRE-05.4
+--- base-Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 01:24:44
++++ kits/PRE-12.3/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 01:46:44
+@@ -5448,8 +5448,157 @@
+         _ lp: CompiledLP, options: Presolve.Options = onlyFreeSingletons, mode: Presolve.Mode = .full
+     ) -> PresolveWorkspace {
+         PresolveWorkspace(lp, tolerances: .default, mode: mode, options: options)
++    }
++
++    // MARK: PRE-12.3
++
++    /// Instance `seed` of the 100 of PRE-12: the planting base with four columns of the kinds
++    /// `.impliedFreeSingleton` (a free singleton's row and costs, and bounds at or beyond the
++    /// range the row leaves the column) and `.boundedSingleton` (one bound 0.003125 or more
++    /// inside that range).
++    private static func impliedInstance(_ seed: UInt64) -> PlantedInstance {
++        InstanceGenerator.planted(
++            plantingBase(seed), columns: 4, seed: seed, kinds: [.impliedFreeSingleton, .boundedSingleton])
++    }
++
++    /// PRE-12.3. On the 100 planted instances every `.impliedFreeSingleton` is removed with
++    /// its row and every `.boundedSingleton` is kept.
++    ///
++    /// The rule sets. P6 alone is the test of the rule: there the working bounds are the
++    /// bounds as given, "kept" is the column and its row in the reduced problem, no firing
++    /// takes a bounded singleton and every implied free singleton is one firing. Beside the
++    /// rules of v0.1 and beside the default rules the implied free singletons are removed
++    /// all the same. A bounded singleton is not judged there: another rule can tighten or
++    /// fix another column of its row first, and the bound that cut the range of the problem
++    /// as given is then implied by the working bounds and P6 takes the column, rightly; or
++    /// the row loses its other columns and becomes a singleton row, which fixes the column.
++    /// The reduced objective at the known point is the known objective (`objective_preserved`
++    /// of `FreeColumnSingletons.lean`, which reads no bound of the column).
++    @Test func impliedFreeSingletonsAreRemoved() {
++        var implied = 0
++        var bounded = 0
++        for seed in UInt64(0)..<100 {
++            let planted = Self.impliedInstance(seed)
++            let lp = planted.lp
++            let known = lp.internalObjective(at: planted.primal)
++            for (name, options) in [("P6", Self.onlyFreeSingletons), ("v01+P6", Self.withFreeSingletons), ("all", Presolve.Options())] {
++                let label = "seed \(seed), \(name)"
++                guard let (pre, steps, _) = Self.freeRun(lp, options: options) else {
++                    Issue.record("\(label): a feasible problem was declared infeasible")
++                    continue
++                }
++                let keptColumns = Set(pre.columnOrigin)
++                let keptRows = Set(pre.rowOrigin)
++                let taken = Set(Self.freeSteps(steps).map { Int($0[0]) })
++                for column in planted.plantedColumns {
++                    let j = column.index
++                    let i = column.row ?? -1
++                    switch column.kind {
++                    case .impliedFreeSingleton:
++                        if options == Self.onlyFreeSingletons { implied += 1 }
++                        #expect(!keptColumns.contains(Int32(j)) && !keptRows.contains(Int32(i)), "\(label), column \(j)")
++                        if options == Self.onlyFreeSingletons { #expect(taken.contains(j), "\(label), column \(j)") }
++                    case .boundedSingleton:
++                        if options == Self.onlyFreeSingletons { bounded += 1 }
++                        if options == Self.onlyFreeSingletons {
++                            #expect(!taken.contains(j), "\(label), column \(j): a bounded singleton taken by P6")
++                            #expect(keptColumns.contains(Int32(j)) && keptRows.contains(Int32(i)), "\(label), column \(j)")
++                        }
++                    default:
++                        Issue.record("\(label): kind \(column.kind)")
++                    }
++                }
++                let reducedObjective = pre.reduced.internalObjective(at: pre.reducePrimal(planted.primal))
++                #expect(abs(reducedObjective - known) <= 1e-9 * (1 + abs(known)), "\(label): \(reducedObjective) for \(known)")
++            }
++        }
++        // Both kinds are there to be judged: four columns an instance, each kind once at least
++        // where the base can carry it.
++        #expect(implied >= 100 && bounded >= 100 && implied + bounded == 400, "\(implied) implied, \(bounded) bounded")
+     }
+ 
++    /// PRE-12.3 by hand: `min t + y`, `2t + y = 10` (row 0), `0 ≤ y ≤ 3` (row 1, which keeps
++    /// y from being a singleton itself), y in [1, 2].
++    ///
++    /// Row 0 leaves t the range [(10 − 2)/2, (10 − 1)/2] = [4, 4.5].
++    /// - t in [4, 4.5]: implied free. P6 takes t with row 0: q = c_t / a = 1/2, the cost of
++    ///   y becomes 1 − (1/2)·1 = 1/2 and the constant 0 + (1/2)·10 = 5. The reduced problem
++    ///   `min y/2 + 5` over [1, 2] has y = 1 and the objective 5.5. Back: t = (10 − 1)/2 = 4.5,
++    ///   at its upper bound and inside it (y = 2 gives t = 4, the lower one); the dual of row
++    ///   0 is 1/2, and the objective t + y is 5.5. The reduced costs are 1 − 2·(1/2) = 0 for
++    ///   t and 1 − 1/2 = 1/2 ≥ 0 for y at its lower bound.
++    /// - t in [4, 4.4]: the upper bound cuts 0.1 into the range. Not taken (with the bound
++    ///   dropped the optimum would put t at 4.5, outside it); the same for [4.1, 4.5].
++    /// - t in [4, ∞): the row bounds the open end too, so the column is implied free.
++    /// - t an integer column in [4, 4.5]: not taken (continuous columns only).
++    /// - `10 ≤ 2t + y ≤ 11`, t in [4, 5]: a range row, not taken.
++    @Test func anImpliedFreeSingletonIsTakenAndABoundedOneIsNot() throws {
++        func problem(_ lower: Double, _ upper: Double, ru: Double = 10, integer: [Int32] = []) -> CompiledLP {
++            denseLP(
++                rows: [[2, 1], [0, 1]], rl: [10, 0], ru: [ru, 3], c: [1, 1], xl: [lower, 1], xu: [upper, 2],
++                integer: integer)
++        }
++        let impliedFree = Self.freeWorkspace(problem(4, 4.5))
++        #expect(impliedFree.isFreeSingleton(column: 0))
++        #expect(impliedFree.freeSingletonEntry(column: 0).map { [Double($0.row), $0.coefficient] } == [0, 2])
++        #expect(!impliedFree.isFreeSingleton(column: 1))
++        #expect(Self.freeWorkspace(problem(4, inf)).isFreeSingleton(column: 0))
++        #expect(Self.freeWorkspace(problem(-inf, inf)).isFreeSingleton(column: 0))
++        #expect(!Self.freeWorkspace(problem(4, 4.4)).isFreeSingleton(column: 0))
++        #expect(!Self.freeWorkspace(problem(4.1, 4.5)).isFreeSingleton(column: 0))
++        #expect(!Self.freeWorkspace(problem(4, 4.5, integer: [0])).isFreeSingleton(column: 0))
++        #expect(!Self.freeWorkspace(problem(4, 5, ru: 11)).isFreeSingleton(column: 0))
++
++        let (pre, steps, _) = try #require(Self.freeRun(problem(4, 4.5)))
++        #expect(Self.freeSteps(steps) == [[0, 0, 2, 1, 10]])
++        #expect(pre.columnOrigin == [1] && pre.rowOrigin == [1])
++        #expect(pre.reduced.c == [0.5] && pre.reduced.c0 == 5)
++        #expect(pre.reduced.xl == [1] && pre.reduced.xu == [2])
++        #expect(pre.expandPrimal([1]) == [4.5, 1])
++        #expect(pre.expandPrimal([2]) == [4, 2])
++        #expect(pre.expandDual([0]) == [0.5, 0])
++
++        let (kept, keptSteps, _) = try #require(Self.freeRun(problem(4, 4.4)))
++        #expect(keptSteps.isEmpty && kept.columnOrigin == [0, 1] && kept.rowOrigin == [0, 1])
++        #expect(kept.reduced.xl == [4, 1] && kept.reduced.xu == [4.4, 2])
++    }
++
++    /// PRE-12.3: two singletons of one row, each with bounds. `min t + y`, `2t + y = 10`,
++    /// y in [1, 2], and nothing else.
++    ///
++    /// - t in [4, 4.5]: the row leaves t [4, 4.5] over y's bounds and leaves y
++    ///   [10 − 9, 10 − 8] = [1, 2] over t's: each is implied by the other. The rule takes the
++    ///   first, t, with the row; y stays with its bounds, in no row, and they are what
++    ///   keeps t in its range: `min y/2 + 5` over [1, 2].
++    /// - t in [4, 4.4]: t's upper bound cuts its range, so t is not taken. Over t's bounds
++    ///   the row leaves y [10 − 8.8, 10 − 8] = [1.2, 2], inside [1, 2]: y is implied free and
++    ///   is taken, with q = c_y / 1 = 1: the cost of t becomes 1 − 1·2 = −1 and the constant
++    ///   10. `min 10 − t` over [4, 4.4] has t = 4.4, and y comes back as 10 − 2·4.4 = 1.2,
++    ///   inside its bounds; the objective is 5.6, which is the optimum of the problem as
++    ///   given (y = 10 − 2t, so the objective is 10 − t and t ≤ 4.4).
++    @Test func twoSingletonsOfOneRowImpliedByEachOther() throws {
++        func problem(_ upper: Double) -> CompiledLP {
++            denseLP(rows: [[2, 1]], rl: [10], ru: [10], c: [1, 1], xl: [4, 1], xu: [upper, 2])
++        }
++        let both = Self.freeWorkspace(problem(4.5))
++        #expect(both.isFreeSingleton(column: 0) && both.isFreeSingleton(column: 1))
++        let (pre, steps, _) = try #require(Self.freeRun(problem(4.5)))
++        #expect(Self.freeSteps(steps) == [[0, 0, 2, 1, 10]])
++        #expect(pre.columnOrigin == [1] && pre.rowOrigin.isEmpty)
++        #expect(pre.reduced.c == [0.5] && pre.reduced.c0 == 5 && pre.reduced.xl == [1] && pre.reduced.xu == [2])
++        #expect(pre.expandPrimal([1]) == [4.5, 1])
++
++        let one = Self.freeWorkspace(problem(4.4))
++        #expect(!one.isFreeSingleton(column: 0) && one.isFreeSingleton(column: 1))
++        let (second, secondSteps, _) = try #require(Self.freeRun(problem(4.4)))
++        #expect(Self.freeSteps(secondSteps) == [[1, 0, 1, 1, 10]])
++        #expect(second.columnOrigin == [0] && second.rowOrigin.isEmpty)
++        #expect(second.reduced.c == [-1] && second.reduced.c0 == 10)
++        #expect(second.reduced.xl == [4] && second.reduced.xu == [4.4])
++        let back = second.expandPrimal([4.4])
++        #expect(back.count == 2 && back[0] == 4.4 && abs(back[1] - 1.2) <= 1e-12 && back[1] >= 1 && back[1] <= 2)
++    }
++
+     /// Instance `seed` of the 100 with planted free singletons: the planting base with four
+     /// columns of kind `.freeSingleton` appended, each a free column of cost γ ≠ 0 with one
+     /// entry a in a new equality row over two to four columns of the base, whose costs the
+--- base-Tests/ZTronLPTestSupportTests/FixtureTests.swift	2026-12-13 01:24:44
++++ kits/PRE-12.3/files/Tests/ZTronLPTestSupportTests/FixtureTests.swift	2026-12-13 01:46:44
+@@ -452,8 +452,154 @@
+         }
+         // Rows with an infinite bound, rows with two finite ones, slacks on a bound: all occur.
+         #expect(halfBounded > 100 && ranged > 0 && atABound > 100, "\(halfBounded) half-bounded, \(ranged) ranged, \(atABound) at a bound")
++    }
++
++    /// The range row `row` leaves column `t`, its one column with a single entry, over the
++    /// bounds of the row's other columns: with a the entry of t, b the row's bound and
++    /// [L, U] the range of the other columns' part (each at the bound its sign asks for),
++    /// a > 0 gives [(b − U)/a, (b − L)/a] and a < 0 gives [(b − L)/a, (b − U)/a]. An end is
++    /// infinite where a bound that enters it is. Plain double sums, recomputed here from the
++    /// instance.
++    private static func impliedRange(_ lp: CompiledLP, row: Int, column t: Int) -> (lower: Double, upper: Double) {
++        var least = 0.0
++        var most = 0.0
++        var a = 1.0
++        for entry in rowEntries(lp, row) {
++            if entry.col == t { a = entry.value; continue }
++            least += entry.value * (entry.value > 0 ? lp.xl[entry.col] : lp.xu[entry.col])
++            most += entry.value * (entry.value > 0 ? lp.xu[entry.col] : lp.xl[entry.col])
++        }
++        let fromLeast = (lp.rl[row] - least) / a
++        let fromMost = (lp.rl[row] - most) / a
++        return a > 0 ? (fromMost, fromLeast) : (fromLeast, fromMost)
++    }
++
++    /// What PRE-12.2 promises of one planted column of its two kinds; the tallies count ends.
++    private static func checkImpliedColumn(
++        _ planted: PlantedInstance, _ column: PlantedColumn, _ label: String,
++        finiteEnds: inout Int, openEnds: inout Int, zeroMargins: inout Int, smallestCut: inout Double
++    ) {
++        let lp = planted.lp
++        let tolerance = plantedPointTolerance
++        guard let row = column.row else { Issue.record("\(label): no row"); return }
++        let t = column.index
++        // One entry, in an equality row; a cost; the row's dual leaves t the reduced cost 0.
++        let entries = columnEntries(lp, t)
++        #expect(entries.count == 1 && entries.first?.row == row && entries.first?.value != 0, "\(label)")
++        #expect(lp.rl[row] == lp.ru[row] && lp.rl[row].isFinite && lp.c[t] != 0, "\(label)")
++        if let a = entries.first?.value { #expect(abs(lp.c[t] - a * planted.dual[row]) <= tolerance, "\(label)") }
++        let range = impliedRange(lp, row: row, column: t)
++        let value = planted.primal[t]
++        #expect(lp.xl[t] <= value + tolerance && value <= lp.xu[t] + tolerance, "\(label): \(value) outside [\(lp.xl[t]), \(lp.xu[t])]")
++        switch column.kind {
++        case .impliedFreeSingleton:
++            // Each end: no bound where the row gives none; else a bound at or beyond the
++            // implied end (to the rounding of the two computations).
++            for (bound, implied, outward) in [(lp.xl[t], range.lower, -1.0), (lp.xu[t], range.upper, 1.0)] {
++                if implied.isInfinite {
++                    #expect(bound == implied, "\(label): a bound \(bound) at an end the row does not bound")
++                    openEnds += 1
++                } else {
++                    let margin = (bound - implied) * outward
++                    #expect(bound.isFinite && margin >= -tolerance, "\(label): bound \(bound) inside the implied end \(implied)")
++                    finiteEnds += 1
++                    if abs(margin) <= 1e-12 { zeroMargins += 1 }
++                }
++            }
++        case .boundedSingleton:
++            // One bound cuts into the implied range, by 3e-3 at least: the generator's
++            // smallest cut is 0.25 × 0.5 × 0.1 / 4 = 0.003125 (a quarter of the room; an entry
++            // of 0.5 at least on a column 0.1 at least from its bound; over an entry of 4 at
++            // most). The known value keeps as much on its side.
++            // An end the row does not bound cannot be cut: it counts as −∞ here, and the
++            // column has no bound there.
++            let cutBelow = range.lower.isFinite ? lp.xl[t] - range.lower : -Double.infinity
++            let cutAbove = range.upper.isFinite ? range.upper - lp.xu[t] : -Double.infinity
++            if !range.lower.isFinite { #expect(lp.xl[t] == range.lower, "\(label)") }
++            if !range.upper.isFinite { #expect(lp.xu[t] == range.upper, "\(label)") }
++            let cut = max(cutBelow, cutAbove)
++            #expect(cut >= 3e-3 && cut.isFinite, "\(label): cuts \(cutBelow) and \(cutAbove)")
++            #expect(min(cutBelow, cutAbove) <= tolerance, "\(label): both ends cut")
++            let inside = cutAbove >= cutBelow ? lp.xu[t] - value : value - lp.xl[t]
++            #expect(inside >= 3e-3, "\(label): the known value is \(inside) from the bound that cuts")
++            smallestCut = min(smallestCut, cut)
++        default:
++            Issue.record("\(label): kind \(column.kind)")
++        }
+     }
+ 
++    /// PRE-12.2: planted implied free singletons and bounded singletons keep the known point,
++    /// which stays an optimal pair with the same objective; 100 seeds, violation ≤ 1e-9.
++    @Test func plantedImpliedFreeSingletonsKeepTheKnownPoint() {
++        var counts: [PlantedColumnKind: Int] = [:]
++        var finiteEnds = 0
++        var openEnds = 0
++        var zeroMargins = 0
++        var smallestCut = Double.infinity
++        for seed in UInt64(0)..<100 {
++            let base = Self.plantingBase(seed)
++            let planted = InstanceGenerator.planted(
++                base, columns: 4, seed: seed, kinds: [.impliedFreeSingleton, .boundedSingleton])
++            let lp = planted.lp
++            Self.expectAnOptimalPair(planted, "seed \(seed)")
++            #expect(planted.objective == base.objective && Array(planted.primal[..<base.lp.n]) == base.primal)
++            #expect(
++                abs(lp.objective(at: planted.primal) - planted.objective) <= Self.plantedPointTolerance,
++                "seed \(seed): \(lp.objective(at: planted.primal)) against the known \(planted.objective)")
++            #expect(lp.m == base.lp.m + 4 && Array(planted.dual[..<base.lp.m]) == base.dual)
++            #expect(planted.plantedColumns.map(\.index) == Array(base.lp.n..<(base.lp.n + 4)))
++            #expect(planted.plantedColumns.compactMap(\.row) == Array(base.lp.m..<(base.lp.m + 4)))
++            // The bounds of the base's columns are the base's.
++            #expect(Array(lp.xl[..<base.lp.n]) == base.lp.xl && Array(lp.xu[..<base.lp.n]) == base.lp.xu)
++            for column in planted.plantedColumns {
++                counts[column.kind, default: 0] += 1
++                #expect(column.source == nil && column.factor == nil)
++                Self.checkImpliedColumn(
++                    planted, column, "seed \(seed), column \(column.index)", finiteEnds: &finiteEnds,
++                    openEnds: &openEnds, zeroMargins: &zeroMargins, smallestCut: &smallestCut)
++            }
++        }
++        // Both kinds occur, ends with a bound and without, and margins of 0.
++        #expect(counts[.impliedFreeSingleton, default: 0] >= 100 && counts[.boundedSingleton, default: 0] >= 100, "\(counts)")
++        #expect(counts.count == 2 && finiteEnds >= 100 && openEnds >= 20 && zeroMargins >= 20, "\(counts), \(finiteEnds) finite ends, \(openEnds) open, \(zeroMargins) margins of 0")
++        #expect(smallestCut >= 3e-3)
++    }
++
++    /// PRE-12.2: the two kinds beside the five of PRE-04 in one mix: the known point stays an
++    /// optimal pair, and the bounds of the new kinds are what they were planted as.
++    @Test func plantedImpliedFreeSingletonsHoldInAMixOfAllKinds() {
++        var counts: [PlantedColumnKind: Int] = [:]
++        var finiteEnds = 0
++        var openEnds = 0
++        var zeroMargins = 0
++        var smallestCut = Double.infinity
++        for seed in UInt64(0)..<100 {
++            let planted = InstanceGenerator.planted(
++                Self.plantingBase(seed), columns: 9, seed: seed, kinds: PlantedColumnKind.everyKind)
++            Self.expectAnOptimalPair(planted, "seed \(seed)")
++            for column in planted.plantedColumns {
++                counts[column.kind, default: 0] += 1
++                guard column.kind == .impliedFreeSingleton || column.kind == .boundedSingleton else { continue }
++                Self.checkImpliedColumn(
++                    planted, column, "seed \(seed), column \(column.index)", finiteEnds: &finiteEnds,
++                    openEnds: &openEnds, zeroMargins: &zeroMargins, smallestCut: &smallestCut)
++            }
++        }
++        #expect(counts[.impliedFreeSingleton, default: 0] >= 100 && counts[.boundedSingleton, default: 0] >= 50, "\(counts)")
++    }
++
++    /// PRE-12.2: the kinds of PRE-04 are drawn as before. `allCases` is the default mix and
++    /// is still the five kinds in their order, and a mix asked for by name without the new
++    /// kinds draws none of them.
++    @Test func theDefaultMixOfPlantedColumnsIsTheFiveKindsOfBefore() {
++        #expect(PlantedColumnKind.allCases == [.slack, .freeSingleton, .dominated, .duplicateProportional, .duplicateDominated])
++        #expect(PlantedColumnKind.everyKind == PlantedColumnKind.allCases + [.impliedFreeSingleton, .boundedSingleton])
++        for seed in UInt64(0)..<20 {
++            let planted = InstanceGenerator.planted(Self.plantingBase(seed), columns: 9, seed: seed)
++            #expect(!planted.plantedColumns.contains { $0.kind == .impliedFreeSingleton || $0.kind == .boundedSingleton })
++        }
++    }
++
+     /// PRE-04.2: a planted free singleton comes with its row and compensated costs; the objective does not change.
+     @Test func plantedFreeSingletonsKeepTheKnownPoint() {
+         var maximizations = 0
+@@ -788,6 +934,9 @@
+                     } else {
+                         #expect(lp.xl[k] == -.infinity && lp.xu[k] == .infinity && lp.c[k] != 0, label)
+                     }
++                case .impliedFreeSingleton, .boundedSingleton:
++                    // PRE-12.2: not in the default mix, which this test draws.
++                    Issue.record(label)
+                 case .dominated:
+                     #expect(column.row == nil && column.source == nil && column.factor == nil, label)
+                     #expect(lp.c[k] >= 0 && lp.xl[k] == 0 && !entries.isEmpty && (entries.count > 1 || lp.c[k] > 0), label)

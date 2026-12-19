@@ -1,0 +1,10 @@
+{
+ "step": "PRE-13.1",
+ "cells": [
+  {
+   "old": "normalize to the same columns and to values equal to 1e-12. | Fable 5.2 · high",
+   "add": " **Built and applied 2026-12-13; green.** An entry is active when its column is active and its stored value is not 0 (the workspace's `rowCount` counts stored zeros too; the two differ on purpose, a stored zero must not become the divisor). The first entry is the one with the lowest column; the function sorts when the stored order is not ascending, which the storage type does not promise. A row without an active entry gives no columns and the divisor 0. Measured: multiples by 2, 3 and −7 within 2.13e-16, rows stored in descending order and shuffled entries 0. Before the build, in exact arithmetic over 1.6 million entries: 4.2e-16 at worst. Proof: `verification/lean/DuplicateRows.lean`, `normalize_scale_invariant`."
+  }
+ ],
+ "note": "PRE-13.1: built and applied, green; the row gains what was built (active entry, the sort, the empty row) and the measured numbers."
+}

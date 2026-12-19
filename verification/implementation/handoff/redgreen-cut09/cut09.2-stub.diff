@@ -1,0 +1,75 @@
+--- /private/tmp/claude-501/s/496794050816/scratchpad/pkg/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 13:50:07
++++ /private/tmp/claude-501/s/496794050816/scratchpad/work/stubfile2.swift	2026-12-12 13:49:47
+@@ -238,70 +238,8 @@
+         return nil
+     }
+ 
+-    /// Step 1 of §6.6, the drop (CUT-09.2): the items of `cover` that one pass keeps, as
+-    /// positions in `k.items` **in the order `cover` has them**, or `nil` for a NaN in the
+-    /// point at an item of the cover.
+-    ///
+-    /// **The pass** (`V5_one_pass_minimal` of `verification/lean/KnapsackCover.lean`). The
+-    /// items of the cover are visited once, the largest `1 − x̂_j` first (in doubles to
+-    /// nearest; equal ones by the lower column, then the lower position, then the earlier
+-    /// place in `cover`: a total order). An item is dropped when the weights of what is kept
+-    /// and of what is still to be visited, without it, exceed the capacity; the pass goes on
+-    /// past an item it cannot drop. A pass that stopped there would not be minimal (weights
+-    /// 5, 1, 1 and capacity 5: `V5_stopping_is_not_minimal`).
+-    ///
+-    /// **Each test** is on a lower bound of those weights: the weights kept so far, summed
+-    /// downward as they were kept, and the weights still to be visited, summed downward from
+-    /// the last visited to the next, added downward (`sumDownward`; `U6_down_chain` for each
+-    /// of the two, `U4b_downward_sum` for their sum). One addition per item before the pass
+-    /// and at most two per item in it, after the sort.
+-    ///
+-    /// **What comes out.** A set inside `cover`. It is certified a cover by the last test
+-    /// that dropped an item (`V4_certified_cover`: the set that test weighed is the result,
+-    /// every later item being kept). If no item was dropped it is `cover` itself, in the
+-    /// same order, and is a cover on the word of whoever gave it: `greedyCover`'s test for
+-    /// what it returns. Nothing is tested again here: a `cover` that is none comes back as
+-    /// it is, and `coverCut` refuses it. It is **minimal** for the exact weights wherever the
+-    /// sums are exact (whole weights below 2⁵³: removing any one item brings the weights to
+-    /// at most the capacity). Where they round, an item is kept when the lower bound without
+-    /// it does not exceed the capacity, though the exact weights may by less than the
+-    /// rounding: minimal for the downward sums, a cover all the same. Minimality is for
+-    /// strength: the cut of any cover is valid (`V1_cover`).
+-    ///
+-    /// The example of the row is `V9a_example`: on `3x + 4y + 5z ≤ 8` at (1, 1, 0.2) the
+-    /// order is z, x, y; z is kept (3 + 4 ≤ 8), x dropped (5 + 4 > 8), y kept: {y, z}.
+-    ///
+-    /// - Precondition: every entry of `cover` is a position of `k.items`, none twice (a
+-    ///   position given twice is weighed twice); `x` has a value at every column of the cover.
++    /// Stub of CUT-09.2 for the red run: the cover as it was given (the state of step 1).
+     static func minimalCover(_ k: KnapsackRow, cover: [Int], x: [Double]) -> [Int]? {
+-        var slack: [Double] = []
+-        slack.reserveCapacity(cover.count)
+-        for position in cover {
+-            let s = 1 - value(of: k.items[position], at: x)
+-            guard !s.isNaN else { return nil }
+-            slack.append(s)
+-        }
+-        // The places of `cover` in the order of the visit.
+-        let visit = cover.indices.sorted { s, t in
+-            if slack[s] != slack[t] { return slack[s] > slack[t] }
+-            let (a, b) = (k.items[cover[s]].column, k.items[cover[t]].column)
+-            if a != b { return a < b }
+-            return cover[s] != cover[t] ? cover[s] < cover[t] : s < t
+-        }
+-        // after[v]: a lower bound of the weights of the items visited from the v-th on.
+-        var after = [Double](repeating: 0, count: cover.count + 1)
+-        for v in visit.indices.reversed() {
+-            after[v] = sumDownward(after[v + 1], k.items[cover[visit[v]]].weight)
+-        }
+-        var kept = 0.0
+-        var keep = [Bool](repeating: true, count: cover.count)
+-        for v in visit.indices {
+-            if sumDownward(kept, after[v + 1]) > k.capacity {
+-                keep[visit[v]] = false
+-            } else {
+-                kept = sumDownward(kept, k.items[cover[visit[v]]].weight)
+-            }
+-        }
+-        return cover.indices.filter { keep[$0] }.map { cover[$0] }
++        cover
+     }
+ }

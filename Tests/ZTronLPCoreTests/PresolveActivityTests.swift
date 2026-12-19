@@ -244,6 +244,148 @@ struct PresolveActivityTests {
         #expect(Self.same(bounds.lower, 0.25) && Self.same(bounds.upper, 5.5))
     }
 
+    // MARK: PRE-12.1
+
+    /// PRE-12.1: a bound `impliedBounds` gives never claims more than the data. The residual
+    /// of the row's other columns is read rounded outward (`RowActivity.minActivityBelow`,
+    /// `maxActivityAbove`).
+    ///
+    ///     0.05x + y + z ≤ 1e15 + 0.125,   y fixed at 1e15, z in [0.0749999, 1], x in [0, 1].
+    ///
+    /// The doubles at 1e15 are 0.125 apart, so 1e15 + 0.125 is a double. Without x the row is
+    /// at least 1e15 + 0.0749999, which lies between the doubles 1e15 and 1e15 + 0.125: the
+    /// nearest is 1e15 + 0.125 (0.0749999 > 0.0625) and gives x ≤ 0 / 0.05 = 0, which cuts off
+    /// x = 1 (at z = 0.0749999 the row reads 0.05 + 0.0749999 = 0.1249999 ≤ 0.125 above 1e15).
+    /// Rounded down the residual is 1e15, and the bound is fl(0.125 / 0.05): 0.05 as a double
+    /// is 0.05 + 2.8e-18, the quotient 2.5 − 1.4e-16, and the doubles at 2.5 are 4.4e-16
+    /// apart, so the nearest is 2.5.
+    /// The mirror image (x in [−1, 0], y fixed at −1e15, z in [−1, −0.0749999],
+    /// `0.05x + y + z ≥ −1e15 − 0.125`): without x the row is at most −1e15 − 0.0749999,
+    /// rounded up −1e15, and x ≥ −0.125 / 0.05 = −2.5.
+    @Test func impliedBoundsNeverClaimMoreThanTheData() {
+        let high = 1e15
+        let above = denseLP(
+            rows: [[0.05, 1, 1]], rl: [-inf], ru: [high + 0.125], c: [0, 0, 0],
+            xl: [0, high, 0.0749999], xu: [1, high, 1])
+        #expect(above.ru[0] - high == 0.125)
+        let upper = PresolveWorkspace(above, tolerances: .default, mode: .full).impliedBounds(column: 0, row: 0)
+        #expect(upper.upper == 2.5 && upper.lower == nil, "x ≤ \(String(describing: upper.upper))")
+
+        let below = denseLP(
+            rows: [[0.05, 1, 1]], rl: [-high - 0.125], ru: [inf], c: [0, 0, 0],
+            xl: [-1, -high, -1], xu: [0, -high, -0.0749999])
+        let lower = PresolveWorkspace(below, tolerances: .default, mode: .full).impliedBounds(column: 0, row: 0)
+        #expect(lower.lower == -2.5 && lower.upper == nil, "x ≥ \(String(describing: lower.lower))")
+
+        // Every sign turned on the coefficients instead: −0.05x − y − z ≥ −1e15 − 0.125 over
+        // the first problem's bounds is the first row, and gives x ≤ 2.5 through a negative
+        // coefficient (−0.05x ≥ −0.125, the maximum of −y − z rounded up to −1e15).
+        let turned = denseLP(
+            rows: [[-0.05, -1, -1]], rl: [-high - 0.125], ru: [inf], c: [0, 0, 0],
+            xl: [0, high, 0.0749999], xu: [1, high, 1])
+        let negative = PresolveWorkspace(turned, tolerances: .default, mode: .full).impliedBounds(column: 0, row: 0)
+        #expect(negative.upper == 2.5 && negative.lower == nil, "x ≤ \(String(describing: negative.upper))")
+    }
+
+    /// The workspace of `2x + y + z + 0·w = 10` (row 0), `−4x + y = 3` (row 1) and
+    /// `2x + y + w = 10` (row 2) with y in [1, 2], z in [0, 4], w in [0, ∞) and x in `x`.
+    ///
+    /// - Row 0: without x the row lies in [1 + 0, 2 + 4] = [1, 6], so 2x is in [4, 9] and
+    ///   x in [2, 4.5].
+    /// - Row 1: −4x = 3 − y is in [1, 2], so x is in [−0.5, −0.25].
+    /// - Row 2: without x the row lies in [1, ∞): x ≤ (10 − 1) / 2 = 4.5, and no lower bound.
+    private static func impliedFreeWorkspace(x: (Double, Double)) -> PresolveWorkspace {
+        let lp = denseLP(
+            rows: [[2, 1, 1, 0], [-4, 1, 0, 0], [2, 1, 0, 1]], rl: [10, 3, 10], ru: [10, 3, 10],
+            c: [0, 0, 0, 0], xl: [0, 1, 0, 0], xu: [0, 2, 4, inf])
+        var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full)
+        workspace.setBounds(column: 0, lower: x.0, upper: x.1)
+        return workspace
+    }
+
+    /// PRE-12.1: `isImpliedFree(column:row:)` is true when the row's activity keeps the column
+    /// inside its bounds and false when a bound cuts into the implied range by 1e-3. The
+    /// implied ranges are derived at `impliedFreeWorkspace`.
+    @Test func impliedFreeIsDecidedByTheRow() {
+        func free(_ lower: Double, _ upper: Double, row: Int) -> Bool {
+            Self.impliedFreeWorkspace(x: (lower, upper)).isImpliedFree(column: 0, row: row)
+        }
+        // Row 0 implies [2, 4.5]: bounds equal to it, wider, and with one end infinite.
+        #expect(free(2, 4.5, row: 0) && free(1, 5, row: 0) && free(-inf, 4.5, row: 0) && free(2, inf, row: 0))
+        // A bound that cuts into the implied range by 1e-3, at either end.
+        #expect(!free(2.001, 5, row: 0) && !free(1, 4.499, row: 0))
+        #expect(!free(3, 4, row: 0) && !free(2.001, inf, row: 0) && !free(-inf, 4.499, row: 0))
+        // A negative coefficient: row 1 implies [−0.5, −0.25].
+        #expect(free(-0.5, -0.25, row: 1) && free(-1, 0, row: 1))
+        #expect(!free(-0.499, 0, row: 1) && !free(-1, -0.251, row: 1))
+        // An end the row does not bound: row 2 says x ≤ 4.5 and nothing from below.
+        #expect(free(-inf, 4.5, row: 2) && free(-inf, 5, row: 2))
+        #expect(!free(0, 5, row: 2) && !free(-1e300, 5, row: 2) && !free(-inf, 4.499, row: 2))
+    }
+
+    /// PRE-12.1: what `isImpliedFree` says at its edges.
+    @Test func impliedFreeAtItsEdges() {
+        func workspace(_ lower: Double, _ upper: Double) -> PresolveWorkspace {
+            Self.impliedFreeWorkspace(x: (lower, upper))
+        }
+        // A column with both bounds infinite is implied free whatever the row says: a row
+        // that bounds it, one that bounds one end, and a row it has no entry in.
+        #expect(workspace(-inf, inf).isImpliedFree(column: 0, row: 0))
+        #expect(workspace(-inf, inf).isImpliedFree(column: 0, row: 2))
+        #expect(workspace(-inf, inf).isImpliedFree(column: 2, row: 1) == false)   // z in [0, 4], no entry
+        var noEntry = workspace(-inf, inf)
+        noEntry.setBounds(column: 2, lower: -inf, upper: inf)
+        #expect(noEntry.isImpliedFree(column: 2, row: 1))
+        // A stored coefficient of 0 says nothing: w in [0, ∞) has no entry in row 0 that counts.
+        #expect(!workspace(-inf, inf).isImpliedFree(column: 3, row: 0, coefficient: 0))
+
+        // τ is in the column's units: the feasibility tolerance (1e-7 by default) over the
+        // larger of 1 and |a|. Row 0 has a = 2: τ = 5e-8. A lower bound 2⁻²⁵ = 2.98e-8 inside
+        // the implied range is within it, one 2⁻²³ = 1.19e-7 inside is not; the same at the
+        // upper end, 4.5.
+        let small = 0x1p-25
+        let large = 0x1p-23
+        #expect(2 + small > 2 && 4.5 - small < 4.5)
+        #expect(workspace(2 + small, 5).isImpliedFree(column: 0, row: 0))
+        #expect(workspace(1, 4.5 - small).isImpliedFree(column: 0, row: 0))
+        #expect(!workspace(2 + large, 5).isImpliedFree(column: 0, row: 0))
+        #expect(!workspace(1, 4.5 - large).isImpliedFree(column: 0, row: 0))
+        // Row 1 has a = −4: τ = 2.5e-8. 2⁻²⁶ = 1.49e-8 is within it, 2⁻²⁵ is not.
+        #expect(workspace(-0.5 + 0x1p-26, 0).isImpliedFree(column: 0, row: 1))
+        #expect(!workspace(-0.5 + small, 0).isImpliedFree(column: 0, row: 1))
+        // An entry below 1 does not widen τ: in `0.5x + y = 10` with y in [1, 2] the row
+        // implies x in [16, 18], τ = 1e-7: 2⁻²⁴ = 5.96e-8 is within it, 2⁻²² = 2.38e-7 is not.
+        func half(_ lower: Double) -> Bool {
+            let lp = denseLP(rows: [[0.5, 1]], rl: [10], ru: [10], c: [0, 0], xl: [lower, 1], xu: [20, 2])
+            return PresolveWorkspace(lp, tolerances: .default, mode: .full).isImpliedFree(column: 0, row: 0)
+        }
+        #expect(half(16) && half(16 + 0x1p-24) && !half(16 + 0x1p-22))
+
+        // A NaN anywhere answers false: a bound of the column, the entry, a bound of the row.
+        #expect(!workspace(.nan, 5).isImpliedFree(column: 0, row: 0))
+        #expect(!workspace(1, .nan).isImpliedFree(column: 0, row: 0))
+        #expect(!workspace(.nan, inf).isImpliedFree(column: 0, row: 0))
+        #expect(!workspace(1, 5).isImpliedFree(column: 0, row: 0, coefficient: .nan))
+        #expect(!workspace(-inf, inf).isImpliedFree(column: 0, row: 0, coefficient: .nan))
+        // A NaN bound of another column of the row is counted by the activity: that side is
+        // unknown, and x has a finite bound there.
+        var other = workspace(1, 5)
+        other.setBounds(column: 1, lower: .nan, upper: 2)
+        #expect(!other.isImpliedFree(column: 0, row: 0))
+
+        // Bounds that cross are not implied by anything, however close: with y fixed at 1 and
+        // z at 0 row 0 implies x = 4.5, and [4.5 + 2⁻²⁶, 4.5 − 2⁻²⁶] is within τ of it at both
+        // ends. The column stays for the bound check.
+        var crossed = workspace(4.5 + 0x1p-26, 4.5 - 0x1p-26)
+        crossed.setBounds(column: 1, lower: 1, upper: 1)
+        crossed.setBounds(column: 2, lower: 0, upper: 0)
+        #expect(!crossed.isImpliedFree(column: 0, row: 0))
+        var met = workspace(4.5, 4.5)
+        met.setBounds(column: 1, lower: 1, upper: 1)
+        met.setBounds(column: 2, lower: 0, upper: 0)
+        #expect(met.isImpliedFree(column: 0, row: 0))
+    }
+
     // MARK: PRE-05.4
 
     /// The rules of v0.1 and one member outside them, which opens the gate of P1's test and

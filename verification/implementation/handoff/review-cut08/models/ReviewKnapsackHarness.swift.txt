@@ -1,0 +1,62 @@
+// Reviewer's scratch harness (CUT-08 review): reads instances, writes knapsackRow results.
+import Foundation
+import Testing
+import ZTronLPCore
+@testable import ZTronLPBranchAndBound
+
+private func hd(_ s: Substring) -> Double { Double(bitPattern: UInt64(s, radix: 16)!) }
+private func hx(_ x: Double) -> String {
+    let s = String(x.bitPattern, radix: 16)
+    return String(repeating: "0", count: 16 - s.count) + s
+}
+
+struct ReviewKnapsackHarness {
+    @Test func reviewHarness() throws {
+        guard let input = ProcessInfo.processInfo.environment["KNAP_IN"],
+              let output = ProcessInfo.processInfo.environment["KNAP_OUT"] else { return }
+        let text = try String(contentsOfFile: input, encoding: .utf8)
+        var out = ""
+        for line in text.split(separator: "\n") {
+            let t = line.split(separator: " ")
+            var k = 0
+            func next() -> Substring { defer { k += 1 }; return t[k] }
+            let n = Int(next())!
+            let rl = hd(next()), ru = hd(next())
+            let count = Int(next())!
+            var perCol = [[Double]](repeating: [], count: n)
+            for _ in 0..<count { let j = Int(next())!; perCol[j].append(hd(next())) }
+            let xl = (0..<n).map { _ in hd(next()) }
+            let xu = (0..<n).map { _ in hd(next()) }
+            let ints = (0..<n).map { _ in next() == "1" }
+            let handed = next() == "1"
+            var bounds: GomoryCuts.Bounds? = nil
+            if handed {
+                let lo = (0..<n).map { _ in hd(next()) }
+                let up = (0..<n).map { _ in hd(next()) }
+                bounds = GomoryCuts.Bounds(lower: lo, upper: up)
+            }
+            var colStart = [0]
+            var rowIndex: [Int32] = []
+            var values: [Double] = []
+            for j in 0..<n {
+                for v in perCol[j] { rowIndex.append(0); values.append(v) }
+                colStart.append(values.count)
+            }
+            let a = SparseCSC(rows: 1, cols: Int32(n), colStart: colStart, rowIndex: rowIndex, values: values)
+            let lp = CompiledLP(
+                a: a, c: [Double](repeating: 0, count: n), xl: xl, xu: xu, rl: [rl], ru: [ru],
+                integerColumns: (0..<n).filter { ints[$0] }.map { Int32($0) })
+            var parts: [String] = []
+            for upper in [true, false] {
+                if let r = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: upper, lp: lp, bounds: bounds) {
+                    parts.append("R " + hx(r.capacity) + " " + String(r.items.count) + " "
+                        + r.items.map { "\($0.column) \(hx($0.weight)) \($0.complemented ? 1 : 0)" }.joined(separator: " "))
+                } else {
+                    parts.append("N")
+                }
+            }
+            out += parts.joined(separator: " | ") + "\n"
+        }
+        try out.write(toFile: output, atomically: true, encoding: .utf8)
+    }
+}

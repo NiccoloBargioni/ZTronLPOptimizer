@@ -1,0 +1,25 @@
+◇ Test run started.
+PROBE family of 300, last seed 311
+PROBE 20.1 not optimal with presolve: []; without: []; did-not-converge warnings 0; second solves 12
+PROBE 20.2 objective against the dual simplex: worst 2.842170943040401e-14; beyond 1e-7: []
+PROBE 20.3 primal values agree to 1e-6 [ip~simplex, ip~known, simplex~known, total] by seed % 5: [(key: 0, value: [24, 1, 1, 62]), (key: 1, value: [24, 7, 7, 61]), (key: 2, value: [10, 1, 1, 59]), (key: 3, value: [26, 3, 3, 58]), (key: 4, value: [22, 2, 2, 60])]
+PROBE 20.3 the same on the bases without plants: [(key: 0, value: [24, 9, 9, 62]), (key: 1, value: [21, 13, 10, 61]), (key: 2, value: [14, 4, 4, 59]), (key: 3, value: [30, 8, 8, 58]), (key: 4, value: [24, 9, 9, 60])]
+PROBE 20.3 seeds of the first 60 where ip and simplex differ: [1, 2, 3, 4, 5, 7, 10, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 26, 29, 30, 31, 32, 34, 35, 36, 37, 38, 45, 46, 48, 49, 50, 51, 54, 58, 59]
+PROBE 20.4 on and off: worst 1.7471841263644803e-14; beyond 1e-7: []; violation worst 2.3092638912203256e-13; beyond 1e-6: []
+✔ Test run with 1 test in 1 suite passed after 6.103 seconds.
+◇ Test run started.
+PROBE2 density 0.2 [ip~simplex, ip~known, simplex~known, presolve removed, beyond v0.1, total]
+PROBE2   base [100, 98, 98, 99, 84, 100]; with 6 planted rows [100, 98, 98, 100, 100, 100]; with rows and 14 columns of every kind [100, 14, 14, 100, 100, 100]
+PROBE2   one column kind (4 columns) on the rows instance: [(key: "boundedSingleton", value: [100, 98, 98, 100, 100, 100]), (key: "dominated", value: [100, 98, 98, 100, 100, 100]), (key: "duplicateDominated", value: [98, 96, 96, 98, 98, 98]), (key: "duplicateProportional", value: [100, 1, 1, 100, 100, 100]), (key: "freeSingleton", value: [100, 98, 98, 100, 100, 100]), (key: "impliedFreeSingleton", value: [100, 98, 98, 100, 100, 100]), (key: "slack", value: [100, 98, 98, 100, 100, 100])]
+PROBE2   disagreements on base or rows: []
+PROBE2 density 0.5 [ip~simplex, ip~known, simplex~known, presolve removed, beyond v0.1, total]
+PROBE2   base [100, 100, 100, 5, 5, 100]; with 6 planted rows [100, 100, 100, 100, 100, 100]; with rows and 14 columns of every kind [100, 44, 44, 100, 100, 100]
+PROBE2   one column kind (4 columns) on the rows instance: [(key: "boundedSingleton", value: [100, 100, 100, 100, 100, 100]), (key: "dominated", value: [100, 100, 100, 100, 100, 100]), (key: "duplicateDominated", value: [80, 80, 80, 80, 80, 80]), (key: "duplicateProportional", value: [84, 9, 9, 84, 84, 84]), (key: "freeSingleton", value: [100, 100, 100, 100, 100, 100]), (key: "impliedFreeSingleton", value: [100, 100, 100, 100, 100, 100]), (key: "slack", value: [100, 100, 100, 100, 100, 100])]
+PROBE2   disagreements on base or rows: []
+✔ Test run with 1 test in 1 suite passed after 23.352 seconds.
+◇ Test run started.
+PROBE3 tall, density 0.5, 6 rows of every kind, 12 columns of every kind but duplicateProportional, seeds 0..<300
+PROBE3   [ip~simplex, ip~known, simplex~known, presolve removed, beyond v0.1, total] [300, 300, 300, 300, 300, 300]; worst ip-simplex 6.339373470609644e-14; worst against the known point 5.417888360170764e-14
+PROBE3   instances with each kind: [(key: "boundedSingleton", value: 300), (key: "dominated", value: 300), (key: "duplicateDominated", value: 238), (key: "freeSingleton", value: 300), (key: "impliedFreeSingleton", value: 300), (key: "row duplicate", value: 300), (key: "row forcing", value: 300), (key: "row redundant", value: 300), (key: "slack", value: 300)]
+PROBE3   disagreements: []
+✔ Test run with 1 test in 1 suite passed after 11.305 seconds.

@@ -1,0 +1,34 @@
+"""HANDOFF.md: the bullet of the switch, after the CUT-13 bullet. usage: handoff_edit.py <repo root> <release sentence>"""
+import sys, pathlib
+p = pathlib.Path(sys.argv[1]) / "verification/implementation/HANDOFF.md"
+release = sys.argv[2]
+t = p.read_text()
+old = """  the second). Told to the owner once, on 2026-12-18.
+"""
+new = """  the second). Told to the owner once, on 2026-12-18.
+- **The second is built behind a switch, on the owner's word of 2026-12-18 ("Yes, build C"), and
+  reviewed.** `Cuts.afterDropping` (`enum Cuts.AfterDropping`): `.lastResolveStands`, the default, is
+  the rows; `.solvedAgain` solves the LP without the slack cuts once more (`CutLoop.solvedAgain`) and
+  hands the tree that solve's point, basis, objective and reduced costs; the LP, the cuts and the
+  bound are the same under both. Tests: `CutTests+SolvedAgain.swift` (8) and three of the review in
+  `CutTests+ReviewGaps.swift`. On 599 loop results the solve took no pivot on 573 of the 577 that lost
+  a cut and one on 4, and the engine then had nothing to pivot from the basis handed back.
+  Review (Opus 5.5 · high, 141,078 tokens, 13.8 minutes; `handoff/review-cut13-switch/report.md`): 5
+  findings, none critical or high, 2 settled, 3 open, no code changed for it. **Open, told to the
+  owner once on 2026-12-18:** under the switch a cut handed to the tree can be slack at the root's
+  basis, since the cuts are not dropped a second time (failing test
+  `underTheSwitchEveryCutHandedBackIsBinding`); no test holds that the loop passes its budget to that
+  solve; no script or other target builds a `Cuts` value, so the measurement that decides between the
+  settings has no runner yet. The comment in `BranchAndBound.swift` at the hand-over of the root
+  ("the last re-solve of the loop") is true of the default only and was left: the file was open in
+  another session. Checks on the checkout after it: `CutTests` 419 of 419; with
+  `BranchAndBoundCutWiringTests` and `CutOptionsTests` 443 of 443; `CutReviewFindingTests` 102 tests,
+  all fail on purpose, 142 issues; `Scripts/spec-lint.py` exit 0; `Scripts/lint.sh` adds no line for
+  these files. RELEASE The whole suite was not run again: the default is the code there
+  was, and another session was building in the checkout. The journal: the pass took 85 s
+  (`step.py start CUT-13.4 --again`), and the review is recorded, 3 open of 5. Records:
+  `handoff/redgreen-cut13/switch/`, `NOTES.md` ("The solve after the dropping").
+""".replace("RELEASE", release)
+assert t.count(old) == 1, t.count(old)
+p.write_text(t.replace(old, new))
+print("handoff edited")

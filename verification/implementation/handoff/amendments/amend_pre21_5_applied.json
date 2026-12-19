@@ -1,0 +1,14 @@
+{
+ "step": "PRE-21.5",
+ "cells": [
+  {
+   "old": "Test only: validity by enumeration. | `tighteningKeepsEveryIntegerPoint`",
+   "add": " **Built and applied 2026-12-14.** The instances: `randomMILP` with its defaults (pure integer, integral data), rows 2 to 4, columns 5 to 8, upper 1 to 3, all from the seed (`tighteningInstance(_:)`, `tighteningCount`). A missing list of the enumeration is an issue, not a pass."
+  },
+  {
+   "old": "`IntegerEnumeration.feasiblePoints` is unchanged. | Sonnet 5.5 · high | no |",
+   "add": " **Green.** 40 instances: 51,076 feasible points in all, the lists equal on every instance; M1 fired on 33 instances, 71 bounds tightened. With the count set to 200 in a debug build (the author's run): 216,066 points, equal on all 200; M1 fired on 174. Seen red with the integer rounding made one unit too tight: 39 of 40 instances fail. The magnitudes of these instances are small: this test cannot see the rounding defect of step 2."
+  }
+ ],
+ "note": "Built by Sonnet 5.5 at high effort (70,679 tokens, 2 minutes; 23:47:31 to 23:49:14 on its clock). 17 s in the journal."
+}

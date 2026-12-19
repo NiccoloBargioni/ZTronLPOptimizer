@@ -1,0 +1,11 @@
+--- ../mutants/orig-DominatedColumns.swift	2026-12-12 18:26:25
++++ Sources/ZTronLPCore/Model/PresolveRules+DominatedColumns.swift	2026-12-12 18:26:25
+@@ -187,7 +187,7 @@
+             // The primal postsolve: `expandPrimal` gives the column the bound it took.
+             removedValue[j] = value
+             record(.dominatedColumn(column: j, value: value, atUpper: atUpper), rule: .dominatedColumns)
+-            changed = true
++            // MUTANT M22: the fixing does not ask for another pass
+         }
+         return nil
+     }

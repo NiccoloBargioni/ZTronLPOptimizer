@@ -1,0 +1,12 @@
+mutant (one change in MIRCuts.swift, scratch copy)	tests of MIRCutTests that fail on it	the tests before the closing review	the new test
+finding 3: the smaller of the two bounds pays for a residue of unknown sign	aResidueOfUnknownSignIsPaidAtTheLargerBound	the tests before the closing review pass	killed by aResidueOfUnknownSignIsPaidAtTheLargerBound
+finding 3: the upper bound alone pays for a residue of unknown sign	aResidueOfUnknownSignIsPaidAtTheLargerBound	the tests before the closing review pass	killed by aResidueOfUnknownSignIsPaidAtTheLargerBound
+finding 3: the lower bound alone pays for a residue of unknown sign	aResidueOfUnknownSignIsPaidAtTheLargerBound	the tests before the closing review pass	killed by aResidueOfUnknownSignIsPaidAtTheLargerBound
+finding 3: the upper end alone for the size of a residue of unknown sign	none	the tests before the closing review pass	not killed: cannot be told from the code (where the sign is unknown the two ends are equal); the attempt is in aResidueOfUnknownSignIsPaidAtTheLargerBound
+finding 4: the near end of a residue above 0	aResidueThatIsNoDoubleIsPaidAtItsFarEnd	the tests before the closing review pass	killed by aResidueThatIsNoDoubleIsPaidAtItsFarEnd
+finding 4: the near end of a residue below 0	aResidueThatIsNoDoubleIsPaidAtItsFarEnd	the tests before the closing review pass	killed by aResidueThatIsNoDoubleIsPaidAtItsFarEnd
+finding 5: the flags handed in ignored for the problem's own	theFlagsHandedInAreTheOnesRead	the tests before the closing review pass	killed by theFlagsHandedInAreTheOnesRead
+finding 5: the problem's flags handed to mirCut	theFlagsHandedInAreTheOnesRead	the tests before the closing review pass	killed by theFlagsHandedInAreTheOnesRead
+finding 5: the problem's flags handed to columnToCancel	theFlagsHandedInAreTheOnesRead	the tests before the closing review pass	killed by theFlagsHandedInAreTheOnesRead
+finding 6: every stored entry of a row counted	aStoredZeroIsNoEntryOfThePartner	the tests before the closing review pass	killed by aStoredZeroIsNoEntryOfThePartner
+finding 6: among equal counts the row met first	amongEqualRowsTheLowerOneAlsoOutOfOrder	the tests before the closing review pass	killed by amongEqualRowsTheLowerOneAlsoOutOfOrder

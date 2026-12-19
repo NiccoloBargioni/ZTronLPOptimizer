@@ -21,11 +21,21 @@ writes itself (a timeout, a failed start or extraction) do not; without the opti
 variable is not passed on, whatever the environment has: DEF-14, the sensitivity run of
 §13.14).
 
+The environment variable `ZTRONLP_CUTS` (CUT-18.4, CUT-22.4) is passed on to the runner as the
+shell has it: `on` runs the strategies `bb`, `bbdual` and `auto` with `cuts: .default`, `off` with
+`cuts: .none`, and a comma list of `gomory`, `cover` and `mir` with those families and no other;
+without it they run without cuts. Any other name stops the runner (exit 2, the name on stderr), and
+every job of the run is then an error record. The runner's records of such a run carry `cuts`, the
+value as given, and a search that ran a round of cuts adds `rootBoundBefore` and `rootBoundAfter`.
+
 Each instance is extracted into its own new tempfile.mkdtemp() directory under one per-run
 parent `panel-<pid>-...` in the system temp directory, apart from the scripts, and removed
 afterwards. Nothing extracted is ever executed: paths are passed to the runner as arguments.
 One runner process per (instance, strategy), with 2 threads and 4096 MB, killed at its time
-limit + 60 s. An instance that cannot be extracted, or a runner that cannot start, is a record
+limit + 60 s, and watched (watchdog.py): a resident size above 4096 MB + 2 GB kills it, and its
+error records say `killed by the memory watchdog at …` with `"killed": "memory"` and the size
+read (`killedRSSBytes`). `--parallel` is also capped so that the runners' watchdog limits
+together stay within 75% of `sysctl -n hw.memsize`; the capped value is printed on stderr. An instance that cannot be extracted, or a runner that cannot start, is a record
 with `error` per strategy and the run goes on. SIGINT, SIGTERM and SIGHUP (each
 only where it was not ignored at start) are only noted by their handler; the main thread polls,
 and on a stop kills the live runners, starts no further one, removes the temp directories, prints
@@ -35,8 +45,9 @@ build is alive (left by a run killed with SIGKILL, or started by hand), and remo
 parents of runs that no longer exist. Records go to `<label>.jsonl.partial`, renamed to
 `<label>.jsonl` when the run ends by itself, so an interrupted rerun keeps the earlier file.
 """
-import argparse, concurrent.futures, fcntl, gzip, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, zipfile
+import argparse, concurrent.futures, fcntl, gzip, importlib.util, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, zipfile
 
+sys.dont_write_bytecode = True  # loading watchdog.py leaves no __pycache__ in the tree
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CORPUS = os.path.join(ROOT, ".corpora", "miplib2017")
@@ -48,6 +59,17 @@ THREADS = 2
 BUDGET_MB = 4096
 KILL_GRACE = 60
 MAX_PARALLEL = 2
+MB = 1024 * 1024
+
+
+def load(name, file):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, file))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+watchdog = load("watchdog", "watchdog.py")
 
 # Short names of the command line and the names the runner understands.
 SHORT = {
@@ -229,7 +251,18 @@ def main(argv=None):
     if args.summary_only:
         print(summary(os.path.join(PANEL_DIR, args.label + ".jsonl"), args.label))
         return 0
-    args.parallel = max(1, min(args.parallel, MAX_PARALLEL))
+    asked = max(1, min(args.parallel, MAX_PARALLEL))
+    try:
+        memory = watchdog.memsize()
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        print(f"refusing to start: cannot read the machine's memory (sysctl -n hw.memsize: {e})", file=sys.stderr)
+        return 2
+    args.parallel, fits = watchdog.cap_parallel(asked, BUDGET_MB, memory)
+    safe_print(watchdog.cap_line(args.parallel, asked, fits, BUDGET_MB, memory), file=sys.stderr)
+    if args.parallel < 1:
+        safe_print(f"refusing to start: one runner at {BUDGET_MB} MB + 2 GB needs more than "
+                   f"{watchdog.MEMORY_SHARE:.0%} of this machine's memory", file=sys.stderr)
+        return 2
     jobs = plan(args)
     if args.dry_run:
         print(f"{args.panel} panel, label {args.label}: {len(jobs)} instances, "
@@ -267,9 +300,11 @@ def kill_all_live():
 
 
 def run_one(cmd, timeout, presolve=False, scale=None):
-    """Start one runner in a session of its own; kill the group at `timeout` seconds. With
-    `scale`, the runner gets ZTRONLP_TOLERANCE_SCALE=<scale>; without it, not at all. Returns
-    (records printed, return code, seconds, whether the timeout killed it, stderr tail).
+    """Start one runner in a session of its own; kill the group at `timeout` seconds, and the
+    runner when the watchdog reads it above BUDGET_MB + 2 GB. With `scale`, the runner gets
+    ZTRONLP_TOLERANCE_SCALE=<scale>; without it, not at all. Returns (records printed, return
+    code, seconds, whether the timeout killed it, stderr tail, the watchdog's reading in bytes
+    when it killed the runner, else None).
     Raises Aborted if the run was stopped, OSError if the runner cannot start."""
     if stopping():
         raise Aborted("stopped before starting a runner")
@@ -287,6 +322,8 @@ def run_one(cmd, timeout, presolve=False, scale=None):
         LIVE.add(proc)
     if stopping():  # a signal arrived between the check and the registration
         kill_group(proc)
+    kills = []  # the watchdog's reading, when it killed the runner
+    stop_watch = watchdog.watch(proc, watchdog.limit_for(BUDGET_MB), kills.append)
     timed_out = []
 
     def expire():
@@ -310,13 +347,14 @@ def run_one(cmd, timeout, presolve=False, scale=None):
         timer.cancel()
         kill_group(proc)
         proc.wait()
+        stop_watch()  # after this, `kills` is final
         drain.join(5)  # a worker can wait up to 5 s here if a grandchild holds stderr open
         with LOCK:
             LIVE.discard(proc)
     if stopping():
         raise Aborted("stopped while a runner was live")
     err = "".join(err_chunks)[-20000:]  # cut to 500 characters by `append`, after the scrub
-    return records, proc.returncode, time.time() - start, bool(timed_out), err
+    return records, proc.returncode, time.time() - start, bool(timed_out), err, (kills[0] if kills else None)
 
 
 def append(path, record):
@@ -356,8 +394,8 @@ def run_instance(name, cls, strategies, args, out_path, parent):
         for index, (short, long_name, limit) in enumerate(strategies):
             cmd = [RUNNER, mps, name, str(THREADS), f"{limit:g}", str(BUDGET_MB), long_name]
             try:
-                records, code, wall, timed_out, err = run_one(cmd, limit + KILL_GRACE, presolve=index == 0,
-                                                              scale=args.tolerance_scale)
+                records, code, wall, timed_out, err, killed_rss = run_one(
+                    cmd, limit + KILL_GRACE, presolve=index == 0, scale=args.tolerance_scale)
             except OSError as e:
                 append(out_path, {"instance": name, "strategy": long_name,
                                   "error": f"could not start the runner: {e}", **common(short, limit)})
@@ -374,17 +412,24 @@ def run_instance(name, cls, strategies, args, out_path, parent):
                     got = True
                     append(out_path, {**r, **common(short, limit)})
             read_failed = any(r.get("phase") == "read" and "error" in r for r in records)
+            memory = {}
+            if killed_rss is not None:
+                ended = (f"killed by the memory watchdog at {killed_rss / MB:.0f} MB "
+                         f"(limit {watchdog.limit_for(BUDGET_MB) / MB:.0f} MB: {BUDGET_MB} MB + 2 GB)")
+                memory = {"killed": "memory", "killedRSSBytes": killed_rss}
+            elif timed_out:
+                ended = "killed at the process timeout"
+            else:
+                ended = f"runner ended with code {code}"
             if index == 0 and "presolve" not in wrote and not read_failed:
                 # a trap or a kill inside the presolve must not pass unnoticed
-                why = ("killed at the process timeout" if timed_out else f"runner ended with code {code}") \
-                    if not got or timed_out or code != 0 else "the runner wrote no presolve record"
+                why = ended if not got or timed_out or code != 0 or memory else "the runner wrote no presolve record"
                 append(out_path, {"instance": name, "phase": "presolve",
                                   "error": why + (" before the presolve record" if why != "the runner wrote no presolve record" else ""),
-                                  **common(short, limit)})
+                                  **memory, **common(short, limit)})
             if not got and not read_failed:
-                why = "killed at the process timeout" if timed_out else f"runner ended with code {code}"
-                append(out_path, {"instance": name, "strategy": long_name, "error": why, "wall": wall,
-                                  "stderr": err, **common(short, limit)})
+                append(out_path, {"instance": name, "strategy": long_name, "error": ended, "wall": wall,
+                                  "stderr": err, **memory, **common(short, limit)})
             elif not got:  # the file could not be read: every strategy of the instance fails alike
                 append(out_path, {"instance": name, "strategy": long_name, "error": "read failed",
                                   **common(short, limit)})

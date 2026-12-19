@@ -1,0 +1,1975 @@
+--- a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+@@ -2,8 +2,10 @@
+ // row and its bound substitution (CUT-19, §6.10 step 1), and after them, each under its own
+ // mark, the pieces of §6.10 steps 2 to 5 as group CUT-20 builds them: the relaxation, the
+ // rounding for a divisor, the divisors, the best of them, the complementation the other way
+-// and the cut on the structural columns. Nothing here is called from the search: the
+-// aggregation of rows is CUT-21 and the separator of the cut loop CUT-22.
++// and the cut on the structural columns; and after those the aggregation of rows as group
++// CUT-21 builds it (§6.10, "Aggregation"): the rows to start from, the column to cancel, the
++// row that cancels it, the aggregate and the cuts of an aggregation. Nothing here is called
++// from the search: the separator of the cut loop is CUT-22.
+ 
+ import ZTronLPCore
+ 
+@@ -1189,5 +1191,495 @@
+         let r = relaxed(row)
+         guard let best = complementationPass(r, at: point(of: r, x: x, lp: lp)).best else { return nil }
+         return cut(of: best.row, lp: lp)
++    }
++}
++
++// MARK: - CUT-21.1: the rows to start from
++
++extension MIRCuts {
++    /// How much slack a side of a row may have at the point and count as tight: at most
++    /// `rowTightness · max(1, |rhs|)` (§6.10, "Aggregation"; 1e-6,
++    /// `BranchAndBoundConstants.mirRowTightness`).
++    static let rowTightness = BranchAndBoundConstants.mirRowTightness
++    /// How far from an integer the value of an integer column must be to count as
++    /// fractional: by more than this (1e-6, `BranchAndBoundConstants.mirMinFractionality`,
++    /// the default integrality tolerance of the search; a search that was given another
++    /// tolerance is not asked for it: §13.17, item 51 (b)).
++    static let minFractionality = BranchAndBoundConstants.mirMinFractionality
++
++    /// `rhs − Σ a_j·x_j`: the slack of `base` at `x`, at least 0 where `x` satisfies it.
++    /// Summed to nearest in the order of the base: a figure to choose rows by, on which
++    /// nothing of a cut's validity rests.
++    ///
++    /// - Precondition: the columns of `base` index `x`.
++    static func slack(of base: MIRBase, at x: [Double]) -> Double {
++        var activity = 0.0
++        for (t, column) in base.columns.enumerated() { activity += base.coefficients[t] * x[Int(column)] }
++        return base.rhs - activity
++    }
++
++    /// Whether `base` is tight at `x` (§6.10, "Aggregation"): its slack there is at most
++    /// `rowTightness · max(1, |rhs|)`. The test has one side: a base that `x` violates is
++    /// tight too, by however much, and so one that an infinite value violates without end.
++    /// A slack that is a NaN is not tight. The tolerance reads the side alone, not the size
++    /// of the terms: on a row with terms of 1e10 and a side of 0 the rounding of the point
++    /// is larger than it, and the row is not tight at the best point there is (§13.17,
++    /// item 51 (a)).
++    ///
++    /// - Precondition: as `slack(of:at:)`.
++    static func isTight(_ base: MIRBase, at x: [Double]) -> Bool {
++        slack(of: base, at: x) <= rowTightness * max(1, abs(base.rhs))
++    }
++
++    /// How far `value` is from the nearest integer, or `nil` where it is not finite.
++    static func fractionality(_ value: Double) -> Double? {
++        value.isFinite ? abs(value - value.rounded()) : nil
++    }
++
++    /// The base inequalities the aggregation starts from at `x` (§6.10, "Aggregation"), in
++    /// the order they are tried: each side of a problem row that is tight at `x` and holds an
++    /// integer column whose value there is fractional, the side with the most fractional
++    /// such column first.
++    ///
++    /// **Which sides.** For every row, each base of `mirBases(row:lp:)` (the upper side,
++    /// then the negated lower side) that `isTight` at `x`: so both sides of an equality that
++    /// `x` satisfies, and of a ranged row the side `x` is on. Of those, the ones with a term
++    /// on a column that is flagged integer and whose `x*` is more than `minFractionality`
++    /// from the nearest integer. A row without such a column is left out, whatever its
++    /// slack, and so is a row with an entry that is not finite (it has no base).
++    ///
++    /// **The order.** By the largest distance from an integer among those columns of the
++    /// side, the largest first; among equal ones the lower row first, and of one row the
++    /// upper side before the lower. "Equal" is read as in the Gomory round
++    /// (`GomoryCuts.gomoryCandidates`): the distance is counted in whole multiples of
++    /// `GomoryCuts.fractionSlack` (1e-9), rounded to the nearest, so that the key is a pair
++    /// of integers and the order a total one. Values that are equally fractional on paper
++    /// differ in their last digits as doubles (1.4 − 1 and 3 − 2.6), and without the count
++    /// the order of such rows would be an accident of their integer parts.
++    ///
++    /// **Validity.** None is at stake: every base returned is a side of a row of the problem
++    /// as it is stored (`B1_bases_hold` of `verification/lean/MIRSubstitution.lean`), whether
++    /// it is tight or not. The list decides which rows are tried, and in what order.
++    ///
++    /// Cost: O(n + m + nnz) for one pass over the rows, their bases and their slacks, and
++    /// O(k·log k) for the sort of the k sides that are kept (k ≤ 2m).
++    ///
++    /// - Parameters:
++    ///   - x: the point to cut off, of which the structural values are read.
++    ///   - integer: one flag per structural column; `nil` for `lp.integerMask()`.
++    /// - Precondition: `lp.scaling == nil` (a scaled column is not an integer where the
++    ///   problem's is); `x` has at least `lp.n` values; `integer`, when given, has at least
++    ///   `lp.n`.
++    static func startRows(lp: CompiledLP, x: [Double], integer: [Bool]? = nil) -> [(row: Int, base: MIRBase)] {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        precondition(x.count >= lp.n, "MIRCuts: a point of \(x.count) values for \(lp.n) columns")
++        let isInteger = integer ?? lp.integerMask()
++        precondition(isInteger.count >= lp.n, "MIRCuts: \(isInteger.count) flags for \(lp.n) columns")
++        var keyed: [(units: Int, row: Int, side: Int, base: MIRBase)] = []
++        for i in 0..<lp.m {
++            for (side, base) in mirBases(row: i, lp: lp).enumerated() where isTight(base, at: x) {
++                var most = 0.0
++                for column in base.columns where isInteger[Int(column)] {
++                    if let distance = fractionality(x[Int(column)]), distance > most { most = distance }
++                }
++                guard most > minFractionality else { continue }
++                // At most 0.5 / fractionSlack: far inside Int.
++                keyed.append((Int((most / GomoryCuts.fractionSlack).rounded()), i, side, base))
++            }
++        }
++        keyed.sort {
++            if $0.units != $1.units { return $0.units > $1.units }
++            return $0.row != $1.row ? $0.row < $1.row : $0.side < $1.side
++        }
++        return keyed.map { (row: $0.row, base: $0.base) }
++    }
++}
++
++// MARK: - CUT-21.2: the column to cancel
++
++extension MIRCuts {
++    /// How far from both of its bounds the value of a continuous column must be at the point
++    /// for the aggregation to cancel it: by more than this (§6.10, "strictly between its
++    /// bounds"; 1e-6, `BranchAndBoundConstants.mirBoundDistance`).
++    static let boundDistance = BranchAndBoundConstants.mirBoundDistance
++
++    /// The continuous column of `base` that the aggregation cancels next (§6.10,
++    /// "Aggregation"), or `nil` where it holds none to cancel.
++    ///
++    /// **Which columns.** Those of the base that are not flagged integer and whose `x*` is
++    /// more than `boundDistance` from both bounds of `lp`: `x* − xl > boundDistance` and
++    /// `xu − x* > boundDistance`, absolute and in the column's own unit. An infinite bound
++    /// is infinitely far. A value or a bound that is a NaN passes neither test.
++    ///
++    /// **Which of them.** The one farthest from its nearer bound, `min(x* − xl, xu − x*)`:
++    /// a free column first (its distance is infinite), and among equal distances the lower
++    /// column.
++    ///
++    /// **The bounds are the simple ones.** A column on its variable upper bound `u·y` with
++    /// y fractional is strictly between its simple bounds and is cancelled, though the
++    /// substitution of `mirCut` would have measured it from that bound (§13.17, item 51 (c):
++    /// HiGHS measures the distance from the variable bound it chose and passes over a
++    /// column that is on it).
++    ///
++    /// **Validity.** None is at stake: the answer decides which row is added next.
++    ///
++    /// Cost: O(terms), and O(n) for the flags when they are not handed in.
++    ///
++    /// - Parameters:
++    ///   - x: the point to cut off, of which the structural values are read.
++    ///   - integer: one flag per structural column; `nil` for `lp.integerMask()`.
++    /// - Precondition: the columns of `base` are columns of `lp`; `x` has at least `lp.n`
++    ///   values; `integer`, when given, has at least `lp.n`.
++    static func columnToCancel(_ base: MIRBase, x: [Double], lp: CompiledLP, integer: [Bool]? = nil) -> Int32? {
++        precondition(x.count >= lp.n, "MIRCuts: a point of \(x.count) values for \(lp.n) columns")
++        let isInteger = integer ?? lp.integerMask()
++        precondition(isInteger.count >= lp.n, "MIRCuts: \(isInteger.count) flags for \(lp.n) columns")
++        var best: (column: Int32, distance: Double)?
++        for (t, column) in base.columns.enumerated() where base.coefficients[t] != 0 {
++            let j = Int(column)
++            if isInteger[j] { continue }
++            let (below, above) = (x[j] - lp.xl[j], lp.xu[j] - x[j])
++            guard below > boundDistance, above > boundDistance else { continue }
++            let distance = min(below, above)
++            // The columns ascend: a strict comparison keeps the lower column of a tie.
++            if best == nil || distance > best!.distance { best = (column, distance) }
++        }
++        return best?.column
++    }
++}
++
++// MARK: - CUT-21.3: the row that cancels it
++
++extension MIRCuts {
++    /// One side of row i of `lp` as a base inequality, or `nil` where the row has no such
++    /// side: `Σ a_j·x_j ≤ ru_i` for `upper`, else `Σ (−a_j)·x_j ≤ −rl_i`. They are the bases
++    /// of `mirBases(row:lp:)`, told apart.
++    ///
++    /// - Precondition: `0 ≤ i < lp.m`.
++    static func side(ofRow i: Int, upper: Bool, lp: CompiledLP) -> MIRBase? {
++        let bases = mirBases(row: i, lp: lp)
++        if upper { return lp.ru[i].isFinite ? bases.first : nil }
++        return lp.rl[i].isFinite ? bases.last : nil
++    }
++
++    /// The coefficient of `column` in `base`, or `nil` where the base does not hold it.
++    static func coefficient(of column: Int32, in base: MIRBase) -> Double? {
++        var (low, high) = (0, base.columns.count)
++        while low < high {
++            let middle = (low + high) / 2
++            if base.columns[middle] < column { low = middle + 1 } else { high = middle }
++        }
++        return low < base.columns.count && base.columns[low] == column ? base.coefficients[low] : nil
++    }
++
++    /// The row that is added to `base` to cancel `column`, and its multiplier (§6.10,
++    /// "Aggregation"); or `nil` where no row qualifies.
++    ///
++    /// **Which rows.** A row of `lp` that is not in `used`, holds the column with an entry
++    /// that is finite and not 0, and has a side that
++    /// - cancels: in its `≤` form (`side(ofRow:upper:lp:)`) the column's coefficient `a_row`
++    ///   has the sign opposite to the base's `a_base`, so that the multiplier
++    ///   `−a_base / a_row` is above 0 (`A3_positive_iff` of
++    ///   `verification/lean/MIRAggregation.lean`). That is the upper side where the row's
++    ///   entry has the other sign than `a_base`, the lower side where it has the same; and
++    /// - is tight at `x` (`isTight`).
++    /// A row has one side that cancels, so an equality that `x` satisfies qualifies, by
++    /// that side (`A4_one_side`), and an inequality only where its one side is the
++    /// cancelling one. An equality that `x` misses by more than the tolerance, on the side
++    /// that does not cancel, has slack on the one that does and is passed over, though
++    /// §6.10 reads "an equality or tight at x*" (§13.17, item 51 (d)).
++    ///
++    /// **Which of them.** The one with the fewest entries that are not 0; among equal
++    /// counts the lower row. Nothing else is weighed: not the size of the multiplier (a row
++    /// that holds the column with a tiny entry is taken for its count: §13.17, item 51 (f)),
++    /// and not, on a column without a bound, whether the quotient is a double (item 51 (e)).
++    ///
++    /// **The multiplier** is `|a_base| / |a_row|`, above 0, and rounded to a side where the
++    /// quotient is no double; it is stepped to that side without asking where the remainder
++    /// of the division is not to be trusted (a quotient that is subnormal, or whose product
++    /// with `a_row` is below `Tableau.smallestCertifiedProduct`), though the quotient may
++    /// then be exact. With the multiplier as it is stored the column keeps a residue
++    /// `δ = a_base + multiplier·a_row`, and `aggregate` drops it for a price it takes from a
++    /// bound of the column: the lower bound for `δ ≥ 0`, the upper bound for `δ ≤ 0`. The
++    /// quotient is rounded so that δ has the sign of a bound the column has, the lower one
++    /// where it has both (`S5a_residue_sign` to `S5d_residue_sign`): downward
++    /// where the sign wanted is that of `a_base`, upward where it is the other. For a column
++    /// without a bound the quotient is taken to nearest, and `aggregate` gives a base only
++    /// where it cancels exactly. A row whose multiplier is not finite or not above 0 (a
++    /// quotient that overflows or underflows) does not qualify.
++    ///
++    /// **Validity.** Any row and any multiplier that is at least 0 give a valid aggregate
++    /// (`A1_combine`); tightness and the count of entries choose among them. What the
++    /// rounding of the multiplier leaves on the column is `aggregate`'s to account for.
++    ///
++    /// Cost: O(the entries of the rows that hold the column).
++    ///
++    /// - Parameters:
++    ///   - used: the rows already in the aggregate, the start row among them.
++    ///   - x: the point to cut off, of which the structural values are read.
++    /// - Precondition: `lp.scaling == nil`; `column` is a column of `lp`; `x` has at least
++    ///   `lp.n` values.
++    static func partner(
++        for column: Int32, in base: MIRBase, used: Set<Int>, x: [Double], lp: CompiledLP
++    ) -> (row: Int, multiplier: Double)? {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        precondition(0 <= column && Int(column) < lp.n, "MIRCuts: column \(column) of \(lp.n)")
++        precondition(x.count >= lp.n, "MIRCuts: a point of \(x.count) values for \(lp.n) columns")
++        guard let own = coefficient(of: column, in: base), own != 0, own.isFinite else { return nil }
++        let j = Int(column)
++        // The sign the residue is wanted with: that of the bound the column has.
++        let (hasLower, hasUpper) = (lp.xl[j].isFinite, lp.xu[j].isFinite)
++        var best: (row: Int, multiplier: Double, entries: Int)?
++        for k in lp.a.colStart[j]..<lp.a.colStart[j + 1] {
++            let (i, entry) = (Int(lp.a.rowIndex[k]), lp.a.values[k])
++            guard entry != 0, entry.isFinite, !used.contains(i) else { continue }
++            guard let side = side(ofRow: i, upper: (entry > 0) != (own > 0), lp: lp), isTight(side, at: x) else { continue }
++            let multiplier: Double
++            if hasLower || hasUpper {
++                // δ = sign(a_base)·(|a_base| − multiplier·|a_row|): rounded downward it has
++                // the sign of a_base, upward the other.
++                let downward = (own > 0) == hasLower
++                multiplier = downward ? quotientDownward(abs(own), abs(entry)) : Tableau.quotientUpward(abs(own), abs(entry))
++            } else {
++                multiplier = abs(own) / abs(entry)
++            }
++            guard multiplier > 0, multiplier.isFinite else { continue }
++            let entries = side.columns.count
++            if let held = best, (held.entries, held.row) <= (entries, i) { continue }
++            best = (i, multiplier, entries)
++        }
++        return best.map { (row: $0.row, multiplier: $0.multiplier) }
+     }
+ }
++
++// MARK: - CUT-21.4: the aggregate
++
++extension MIRCuts {
++    /// `base` plus `multiplier` times a side of row i, without `column` (§6.10,
++    /// "Aggregation"); or `nil` where that cannot be stored as a base that is implied.
++    ///
++    /// **The side** is the `≤` form of the row in which the column's coefficient has the
++    /// sign opposite to the base's (`side(ofRow:upper:lp:)`: the upper side where the row's
++    /// entry has the other sign, else the lower), the one `partner` took the multiplier
++    /// from. With `a` the base's coefficients and b its side, r and ρ the row's:
++    ///
++    ///     Σ_j (a_j + multiplier·r_j)·x_j  ≤  b + multiplier·ρ
++    ///
++    /// which holds wherever the base and the row do, for any multiplier that is at least 0
++    /// (`A1_combine`, `A7_aggregate_holds` of `verification/lean/MIRAggregation.lean`), with
++    /// the slack `slack(base) + multiplier·slack(row)` (`A5_slack`). The supports are merged
++    /// in ascending order of column.
++    ///
++    /// **The cancelled column is left out.** For the exact quotient `−a_c / r_c` its
++    /// coefficient is 0 (`A2_cancels`). The multiplier handed in is a double, and with it the
++    /// column keeps a residue `δ = a_c + multiplier·r_c`, which is computed here to second
++    /// order (`Tableau.addProduct`) and is 0 exactly or of the size of a rounding. A residue
++    /// that is not 0 is dropped for a price that a bound of the column pays
++    /// (`S4a_residue_lower`, `S4b_residue_upper`, `S4c_residue_interval`): for `δ ≥ 0`,
++    /// `δ·max(0, −xl_c)`, which is nothing on a column that is at least 0; for `δ ≤ 0`,
++    /// `|δ|·max(0, xu_c)`. `partner` rounds its multiplier so that δ has the sign the
++    /// column's bound pays for. Where the sign of δ is not known (a product too small for
++    /// its remainder to be trusted, below `Tableau.smallestCertifiedProduct`), both bounds
++    /// pay: the largest `|δ|` times `max(|xl_c|, |xu_c|)` (`S4d_residue_both`). **`nil`**
++    /// where the bound that is needed is none (`S8a_free_residue`): on a free column, unless
++    /// the residue is exactly 0.
++    ///
++    /// **Every other coefficient** `c_j = a_j + multiplier·r_j` is computed to second order.
++    /// A column of the base alone keeps its coefficient, exactly. Where `c_j` is a double it
++    /// is stored as it is, also where it is what a rounded multiplier left of a column that
++    /// cancels on paper (2⁻⁵³ where −1 met 3 times the double above 1/3): nothing is dropped
++    /// for being small, and `columnToCancel` can name such a column next (§13.17,
++    /// item 51 (g)). Where it is not, it is stored on a side and the right-hand side
++    /// pays (`S1_round_down`, `S2_round_up`, `S3a_price_lower`, `S3b_price_upper`):
++    /// - on a column with a lower bound, the greatest double not above `c_j` where nothing
++    ///   rounded on the way, and never above it; the price is `g·max(0, −xl_j)`, with g not
++    ///   below the distance between the doubles on the two sides of `c_j`: nothing where the
++    ///   column is at least 0;
++    /// - else, on a column with an upper bound, a double not below `c_j`, for
++    ///   `g·max(0, xu_j)`;
++    /// - on a column without a bound: **`nil`** (`S8b_no_upper_bound`,
++    ///   `S8c_no_lower_bound`).
++    /// A coefficient stored as exactly 0 is left out.
++    ///
++    /// **The right-hand side** is `b + multiplier·ρ` plus the prices, held to second order
++    /// and stored not below the exact sum.
++    ///
++    /// **Validity.** The base returned is implied by `base`, the row's side and the bounds
++    /// of the columns in `lp`, in doubles: `S6_stored_base_implied`, `S7_whole_step`. It
++    /// holds at the points that keep those bounds exactly; the bounds read are `lp.xl` and
++    /// `lp.xu` as they stand, for the integer columns too. Where every coefficient and the
++    /// side are doubles and the column cancels exactly (data of 0 and ±1, as in a flow
++    /// balance), the base returned is the aggregate itself and nothing is paid.
++    ///
++    /// **`nil`** also where the base or the row does not hold the column, the row has no
++    /// such side or an entry that is not finite, the multiplier is not above 0 or not
++    /// finite, or a number of the result is not finite. Whether the side is tight at a point
++    /// is not asked here.
++    ///
++    /// Cost: O(terms of the base + entries of the row); per column of the row one
++    /// `Tableau.addProduct`.
++    ///
++    /// - Precondition: `lp.scaling == nil`; `0 ≤ i < lp.m`; `base.isWellFormed` and its
++    ///   columns are columns of `lp`.
++    static func aggregate(
++        _ base: MIRBase, row i: Int, multiplier: Double, cancelling column: Int32, lp: CompiledLP
++    ) -> MIRBase? {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        precondition(base.isWellFormed, "MIRCuts: a base with its columns out of order")
++        precondition(0 <= i && i < lp.m, "MIRCuts: row \(i) of \(lp.m)")
++        guard multiplier > 0, multiplier.isFinite else { return nil }
++        guard let own = coefficient(of: column, in: base), own != 0, own.isFinite else { return nil }
++        // The row's entry on the column, as it is stored.
++        var entry: Double?
++        for k in lp.aT.colStart[i]..<lp.aT.colStart[i + 1] where lp.aT.rowIndex[k] == column { entry = lp.aT.values[k] }
++        guard let entry, entry != 0, entry.isFinite else { return nil }
++        guard let side = side(ofRow: i, upper: (entry > 0) != (own > 0), lp: lp) else { return nil }
++        var columns: [Int32] = []
++        var coefficients: [Double] = []
++        // What the bounds are asked to pay, summed upward.
++        var price = 0.0
++        var (p, q) = (0, 0)
++        while p < base.columns.count || q < side.columns.count {
++            let fromBase = q == side.columns.count || (p < base.columns.count && base.columns[p] <= side.columns[q])
++            let fromSide = p == base.columns.count || (q < side.columns.count && side.columns[q] <= base.columns[p])
++            let j = fromBase ? base.columns[p] : side.columns[q]
++            let a = fromBase ? base.coefficients[p] : 0
++            if fromBase { p += 1 }
++            guard fromSide else {
++                // A column of the base alone: its coefficient, exactly.
++                if a != 0 {
++                    columns.append(j)
++                    coefficients.append(a)
++                }
++                continue
++            }
++            let r = side.coefficients[q]
++            q += 1
++            // c = a + multiplier·r to second order.
++            var (high, low, error) = (a, 0.0, 0.0)
++            Tableau.addProduct(multiplier, r, high: &high, low: &low, error: &error)
++            let sum = Tableau.renormalized(high: high, low: low, error: error)
++            guard sum.error.isFinite else { return nil }
++            let isExact = sum.low == 0 && sum.error == 0
++            let (lower, upper) = (lp.xl[Int(j)], lp.xu[Int(j)])
++            if j == column {
++                if isExact && sum.value == 0 { continue }
++                // δ is within [below, above].
++                guard let below = storedDownward(high: high, low: low, error: error),
++                    let above = storedUpward(high: high, low: low, error: error)
++                else { return nil }
++                if below >= 0, lower.isFinite {
++                    price = Tableau.sumUpward(price, Tableau.productUpward(above, max(0, -lower)))
++                } else if above <= 0, upper.isFinite {
++                    price = Tableau.sumUpward(price, Tableau.productUpward(-below, max(0, upper)))
++                } else if lower.isFinite, upper.isFinite {
++                    // The sign is not known (the sum carries an error): both bounds pay.
++                    price = Tableau.sumUpward(price, Tableau.productUpward(max(-below, above), max(abs(lower), abs(upper))))
++                } else {
++                    return nil
++                }
++                continue
++            }
++            var coefficient = sum.value
++            if !isExact {
++                guard let below = storedDownward(high: high, low: low, error: error),
++                    let above = storedUpward(high: high, low: low, error: error)
++                else { return nil }
++                let gap = Tableau.sumUpward(above, -below)
++                if lower.isFinite {
++                    coefficient = below
++                    price = Tableau.sumUpward(price, Tableau.productUpward(gap, max(0, -lower)))
++                } else if upper.isFinite {
++                    coefficient = above
++                    price = Tableau.sumUpward(price, Tableau.productUpward(gap, max(0, upper)))
++                } else {
++                    return nil
++                }
++            }
++            guard coefficient.isFinite else { return nil }
++            if coefficient != 0 {
++                columns.append(j)
++                coefficients.append(coefficient)
++            }
++        }
++        var (high, low, error) = (base.rhs, 0.0, 0.0)
++        Tableau.addProduct(multiplier, side.rhs, high: &high, low: &low, error: &error)
++        Tableau.addProduct(price, 1, high: &high, low: &low, error: &error)
++        guard let rhs = storedUpward(high: high, low: low, error: error) else { return nil }
++        return MIRBase(columns: columns, coefficients: coefficients, rhs: rhs)
++    }
++}
++
++// MARK: - CUT-21.5: the cuts of an aggregation
++
++extension MIRCuts {
++    /// The most rows an aggregation adds to the row it starts from (§6.10, "Aggregation";
++    /// 4, `BranchAndBoundConstants.mirMaxAggregation`).
++    static let maxAggregation = BranchAndBoundConstants.mirMaxAggregation
++    /// By how much the point must violate a cut for the cut to be returned: by more than
++    /// this (1e-6, `BranchAndBoundConstants.mirMinViolation`).
++    static let minViolation = BranchAndBoundConstants.mirMinViolation
++
++    /// The mixed-integer rounding cuts of the aggregation that starts from `start` (§6.10,
++    /// "Aggregation"): those that `x` violates by more than `minViolation`, in the order
++    /// they are found.
++    ///
++    /// **The steps.** `mirCut` on the start base. Then, at most `maxAggregation` times:
++    /// `columnToCancel` names a continuous column of the base strictly between its bounds,
++    /// `partner` a row not yet used that cancels it and is tight at `x`, `aggregate` adds
++    /// that row, and `mirCut` is tried on the base that results. The aggregation ends where
++    /// one of the three gives nothing: no column to cancel, no row for the column that was
++    /// named (the next farthest column is not tried: §13.17, item 51 (h)), or an aggregate
++    /// that cannot be stored (item 51 (e)). The rows used are the start row and each row
++    /// added; none is added twice.
++    ///
++    /// **What is returned.** Every cut of those `mirCut` calls whose violation at `x`
++    /// (`Cut.violation(at:)`, on the structural columns) is above `minViolation`, as
++    /// `mirCut` returned it: not cleaned, with `efficacy` 0 (`Cut.clean` is the caller's,
++    /// CUT-22). Two bases of one aggregation can give the same cut, and it is then returned
++    /// twice.
++    ///
++    /// **Validity.** Each base of the aggregation is implied by the rows used and the
++    /// bounds of the columns (`S6_stored_base_implied` of
++    /// `verification/lean/MIRAggregation.lean`, by induction over the rows added), and each
++    /// cut by its base, its bounds and the rows the variable upper bounds were read from
++    /// (`mirCut`). The point, the tightness of the rows and the order decide which cuts
++    /// are found, never whether one holds. As `mirCut`'s, the cuts are for exact points.
++    ///
++    /// Cost: at most `maxAggregation` + 1 calls of `mirCut`, each on a base that can be as
++    /// long as the rows used together; and O(n) for the flags when they are not handed in.
++    ///
++    /// - Parameters:
++    ///   - start: a row of `lp` and one of its sides, as `startRows(lp:x:)` returns them.
++    ///   - x: the point to cut off, of which the structural values are read.
++    ///   - vubs: the variable upper bounds of `lp`, as `variableUpperBounds(of:)` gives them.
++    ///   - integer: one flag per structural column; `nil` for `lp.integerMask()`. As in
++    ///     `substituteContinuous`.
++    /// - Precondition: as `substituteContinuous`, with `start.base` as the base; `start.row`
++    ///   is a row of `lp`.
++    static func aggregatedMIRCuts(
++        start: (row: Int, base: MIRBase), x: [Double], lp: CompiledLP,
++        vubs: [Int32: (binary: Int32, bound: Double)], integer: [Bool]? = nil
++    ) -> [Cut] {
++        precondition(0 <= start.row && start.row < lp.m, "MIRCuts: row \(start.row) of \(lp.m)")
++        let flags = integer ?? lp.integerMask()
++        var cuts: [Cut] = []
++        var base = start.base
++        var used: Set<Int> = [start.row]
++        var added = 0
++        while true {
++            if let cut = mirCut(base: base, x: x, lp: lp, vubs: vubs, integer: flags), cut.violation(at: x) > minViolation {
++                cuts.append(cut)
++            }
++            guard added < maxAggregation,
++                let column = columnToCancel(base, x: x, lp: lp, integer: flags),
++                let found = partner(for: column, in: base, used: used, x: x, lp: lp),
++                let next = aggregate(base, row: found.row, multiplier: found.multiplier, cancelling: column, lp: lp)
++            else { break }
++            used.insert(found.row)
++            base = next
++            added += 1
++        }
++        return cuts
++    }
++}
+--- a/Sources/ZTronLPBranchAndBound/Constants.swift
++++ b/Sources/ZTronLPBranchAndBound/Constants.swift
+@@ -168,6 +168,53 @@
+     /// specification's row gives the number and not its reason).
+     static let mirComplementationGain = 1e-9
+ 
++    /// `MIRCuts.rowTightness`: how much slack a side of a row may have at the point, relative
++    /// to `max(1, |rhs|)`, and count as tight: for the rows an aggregation starts from and
++    /// for the rows it adds (§6.10, "Aggregation").
++    /// Protects: nothing of a cut's validity (a sum of rows of the problem holds whether they
++    /// are tight or not); the search for a violated cut from rows that the point has slack
++    /// on, whose aggregate has that slack too and is the harder to violate for it (an
++    /// inference: §6.10 has "tight at x*" and the specification's rows give the number and
++    /// not its reason). It is relative to the right-hand side alone: a row whose terms are
++    /// large beside its side is read more strictly than the solver that produced the point
++    /// reads it.
++    static let mirRowTightness = 1e-6
++
++    /// `MIRCuts.minFractionality`: how far from an integer the value of an integer column
++    /// must be at the point for a row that holds it to be one an aggregation starts from
++    /// (§6.10, "holds an integer column with a fractional value").
++    /// Protects: nothing of a cut's validity; the rounds from starting at rows whose integer
++    /// columns the search takes as integral (the number is the default of
++    /// `Tolerances.integrality`; the specification's row gives none).
++    static let mirMinFractionality = 1e-6
++
++    /// `MIRCuts.boundDistance`: how far from both of its bounds, in absolute value, a
++    /// continuous column must be at the point for the aggregation to cancel it with another
++    /// row (§6.10, "strictly between its bounds").
++    /// Protects: nothing of a cut's validity; the aggregation from spending one of its
++    /// `mirMaxAggregation` rows on a column that the bound substitution takes care of: a
++    /// column at a bound is the distance 0 from it and leaves the cut's violation as it is,
++    /// and one that a solver left within its tolerance of a bound is such a column (an
++    /// inference: the specification's row gives the number and not its reason). Absolute, in
++    /// the column's own unit, as `mirVubTightness` is.
++    static let mirBoundDistance = 1e-6
++
++    /// `MIRCuts.maxAggregation`: the most rows an aggregation adds to the row it starts from
++    /// (§6.10, "Aggregation").
++    /// Protects: the time of a start row, which is one `mirCut` per row added and one for
++    /// the start, each on a base as long as the rows used together; and the cuts from the
++    /// length of such a base (an inference: §6.10 gives the number and not its reason).
++    static let mirMaxAggregation = 4
++
++    /// `MIRCuts.minViolation`: by how much, in absolute value on the structural columns, the
++    /// point must violate a cut of an aggregation for the cut to be returned.
++    /// Protects: the cut loop from cuts that the point violates by a rounding of the way
++    /// back alone (in the substituted space the violation was above 0; the cut's own is that
++    /// up to rounding); the least efficacy of `Cut.clean` is asked later and is relative to
++    /// the cut's norm (an inference: the specification's row gives the number and not its
++    /// reason).
++    static let mirMinViolation = 1e-6
++
+     // MARK: - Selection (§6.7)
+ 
+     /// `CutPool.identityTolerance`: how far two coefficients or two right-hand sides may be
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -3,6 +3,7 @@
+ // inequalities of a row (`MIRCuts.mirBases`), its variable upper bounds and its bound
+ // substitution. Group CUT-20, from its own marks on: the relaxation, the rounding for a
+ // divisor, the divisors, the best of them, the complementation the other way and the cut.
++// Group CUT-21, from its own marks on: the aggregation of rows.
+ // Every expected number is worked in the comment of its test, in exact arithmetic; none is
+ // taken from the functions.
+ 
+@@ -1898,5 +1899,1070 @@
+         let near = Cut(columns: [0, 1], coefficients: [1, 1], atLeast: 2 + 2e-9, family: .mir)
+         #expect(near.clean(against: lp, minEfficacy: 0, at: [1, 1]) == nil)
+         #expect(Cut(columns: [0, 1], coefficients: [1, 1], atLeast: 2 + 2e-9, family: .knapsackCover).clean(against: lp, minEfficacy: 0, at: [1, 1]) != nil)
++    }
++
++    // MARK: CUT-21.1: the rows to start from
++
++    /// z₀, z₁, z₂ and w integers in [0, 3] and t in [0, 4] (columns 0 to 4), with one row per
++    /// case of row CUT-21.1. At (0.4, 0.5, 0.9, 2, 0.5):
++    /// - row 0, `z₂ + t ≤ 1.4`: tight, z₂ is 0.1 from an integer;
++    /// - row 1, `z₀ + t ≤ 0.9`: tight, z₀ is 0.4 from one;
++    /// - row 2, `z₁ + t ≤ 1`: tight, z₁ is 0.5 from one;
++    /// - row 3, `z₀ + z₁ ≤ 2`: the slack is 1.1;
++    /// - row 4, `w + t ≤ 2.5`: tight, and its one integer column is at 2;
++    /// - row 5, `t ≤ 0.5`: tight, without an integer column.
++    static func startRowModel() -> (lp: CompiledLP, point: [Double]) {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0, 0],
++            rows: [[0, 0, 1, 0, 1], [1, 0, 0, 0, 1], [0, 1, 0, 0, 1], [1, 1, 0, 0, 0], [0, 0, 0, 1, 1], [0, 0, 0, 0, 1]],
++            rl: [Double](repeating: -inf, count: 6), ru: [1.4, 0.9, 1, 2, 2.5, 0.5], xu: [3, 3, 3, 3, 4],
++            integer: [0, 1, 2, 3])
++        return (lp, [0.4, 0.5, 0.9, 2, 0.5])
++    }
++
++    /// Row CUT-21.1: the slack row and the row whose integer columns are all integral are left
++    /// out, and so is the row without an integer column; the fractions 0.4, 0.5, 0.9 order as
++    /// 0.5, 0.4, 0.9 (the distances from an integer are 0.5, 0.4 and 0.1), which is the rows
++    /// 2, 1, 0.
++    @Test func startRowsAreTightAndFractional() {
++        let (lp, x) = Self.startRowModel()
++        let starts = MIRCuts.startRows(lp: lp, x: x)
++        #expect(starts.map(\.row) == [2, 1, 0])
++        #expect(
++            starts.map(\.base) == [
++                MIRBase(columns: [1, 4], coefficients: [1, 1], rhs: 1),
++                MIRBase(columns: [0, 4], coefficients: [1, 1], rhs: 0.9),
++                MIRBase(columns: [2, 4], coefficients: [1, 1], rhs: 1.4),
++            ])
++        // Each base is a side of its row, as `mirBases` gives it.
++        for start in starts { #expect(MIRCuts.mirBases(row: start.row, lp: lp).contains(start.base)) }
++        // With t moved to 0.25 every row has slack and nothing starts.
++        #expect(MIRCuts.startRows(lp: lp, x: [0.4, 0.5, 0.9, 2, 0.25]).isEmpty)
++    }
++
++    /// Both sides of an equality start, the upper before the lower; of a ranged row the side
++    /// the point is on; a `≥` row by its lower side, negated. z₀, z₁, z₂ and t as above, at
++    /// (0.4, 0.5, 0.9, 0.5):
++    /// - row 0, `z₀ + t = 0.9`: `z₀ + t ≤ 0.9` and `−z₀ − t ≤ −0.9`, both tight (0.4);
++    /// - row 1, `0.5 ≤ z₁ + t ≤ 1`: the activity is 1, so the upper side is tight and the
++    ///   lower has the slack 0.5 (0.5);
++    /// - row 2, `z₂ + t ≥ 1.4`: `−z₂ − t ≤ −1.4`, tight (0.1).
++    @Test func bothSidesOfATightEqualityStart() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, 0, 0, 1], [0, 1, 0, 1], [0, 0, 1, 1]], rl: [0.9, 0.5, 1.4], ru: [0.9, 1, inf],
++            xu: [3, 3, 3, 4], integer: [0, 1, 2])
++        let starts = MIRCuts.startRows(lp: lp, x: [0.4, 0.5, 0.9, 0.5])
++        #expect(starts.map(\.row) == [1, 0, 0, 2])
++        #expect(
++            starts.map(\.base) == [
++                MIRBase(columns: [1, 3], coefficients: [1, 1], rhs: 1),
++                MIRBase(columns: [0, 3], coefficients: [1, 1], rhs: 0.9),
++                MIRBase(columns: [0, 3], coefficients: [-1, -1], rhs: -0.9),
++                MIRBase(columns: [2, 3], coefficients: [-1, -1], rhs: -1.4),
++            ])
++    }
++
++    /// Tight is a slack of at most 1e-6·max(1, |rhs|), on one side. z an integer in
++    /// [0, 2000] with `z ≤ 0.5` (row 0) or `z ≤ 1000.5` (row 0 of the second model):
++    /// - `z ≤ 0.5` at 0.5 − 8e-7: the slack 8e-7 is within 1e-6·max(1, 0.5) = 1e-6 (and above
++    ///   1e-6·0.5, so the 1 of the maximum is what admits it); at 0.5 − 2e-6 it is not;
++    /// - at 0.75 the row is violated by 0.25, and a violated side is tight;
++    /// - `z ≤ 1000.5` at 1000.5 − 5e-4: within 1e-6·1000.5 = 1.0005e-3; at 1000.5 − 2e-3 not.
++    @Test func tightIsRelativeToTheSideAndOneSided() {
++        let small = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [0.5], xu: [2000], integer: [0])
++        #expect(MIRCuts.startRows(lp: small, x: [0.5 - 8e-7]).map(\.row) == [0])
++        #expect(MIRCuts.startRows(lp: small, x: [0.5 - 2e-6]).isEmpty)
++        #expect(MIRCuts.startRows(lp: small, x: [0.75]).map(\.row) == [0])
++        let large = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [1000.5], xu: [2000], integer: [0])
++        #expect(MIRCuts.startRows(lp: large, x: [1000.5 - 5e-4]).map(\.row) == [0])
++        #expect(MIRCuts.startRows(lp: large, x: [1000.5 - 2e-3]).isEmpty)
++        // The figures themselves.
++        let base = MIRBase(columns: [0], coefficients: [1], rhs: 0.5)
++        #expect(MIRCuts.slack(of: base, at: [0.25]) == 0.25 && MIRCuts.slack(of: base, at: [0.75]) == -0.25)
++        #expect(MIRCuts.isTight(base, at: [0.5]) && MIRCuts.isTight(base, at: [0.75]) && !MIRCuts.isTight(base, at: [0.25]))
++        #expect(!MIRCuts.isTight(base, at: [.nan]))
++        #expect(MIRCuts.rowTightness == 1e-6 && MIRCuts.minFractionality == 1e-6)
++    }
++
++    /// Fractional is more than 1e-6 from an integer. z an integer in [0, 3] with `z ≤ 2`, a
++    /// row that every point from 2 on is tight on: at 2 + 5e-7 the row does not start, at
++    /// 2 + 2e-6 it does, and at 3 − 2e-6, which is as far from 3, it does too.
++    @Test func fractionalIsMoreThanTheIntegralityTolerance() {
++        let lp = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [2], xu: [3], integer: [0])
++        #expect(MIRCuts.startRows(lp: lp, x: [2 + 5e-7]).isEmpty)
++        #expect(MIRCuts.startRows(lp: lp, x: [2 + 2e-6]).map(\.row) == [0])
++        #expect(MIRCuts.startRows(lp: lp, x: [3 - 2e-6]).map(\.row) == [0])
++        #expect(MIRCuts.startRows(lp: lp, x: [2]).isEmpty)
++        #expect(MIRCuts.fractionality(2.25) == 0.25 && MIRCuts.fractionality(-0.75) == 0.25 && MIRCuts.fractionality(3) == 0)
++        #expect(MIRCuts.fractionality(.infinity) == nil && MIRCuts.fractionality(.nan) == nil)
++    }
++
++    /// Equally fractional rows keep the order of the rows. `z₀ ≤ 1.4` (row 0) and `z₁ ≤ 0.4`
++    /// (row 1) at (1.4, 0.4): on paper both are 0.4 from an integer; as doubles 1.4 − 1 is
++    /// 0.39999999999999991 and 0.4 is 0.40000000000000002, so a comparison of the doubles
++    /// would put row 1 first. Counted in units of 1e-9 both are 400,000,000, and row 0 comes
++    /// first. A column that is 3 units more fractional comes first whatever its row:
++    /// 0.400000003 is 400,000,003 units.
++    @Test func equallyFractionalRowsKeepTheirOrder() {
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rl: [-inf, -inf, -inf], ru: [1.4, 0.4, 0.400000003],
++            xu: [3, 3, 3], integer: [0, 1, 2])
++        #expect(1.4 - 1 < 0.4)
++        #expect(MIRCuts.startRows(lp: lp, x: [1.4, 0.4, 0]).map(\.row) == [0, 1])
++        #expect(MIRCuts.startRows(lp: lp, x: [1.4, 0.4, 0.400000003]).map(\.row) == [2, 0, 1])
++    }
++
++    /// The row counts by its most fractional integer column, and the flags can be handed in.
++    /// `z₀ + z₁ + t ≤ 1.75` (row 0) and `z₂ ≤ 0.25` (row 1) at (0.5, 1, 0.25, 0.25) with
++    /// column 3 the continuous t: row 0 has z₀ at 0.5 and z₁ integral, row 1 has z₂ at 0.25.
++    /// With flags that make t the one integer column, row 0 starts alone, by t's 0.25; with
++    /// no column flagged, nothing starts.
++    @Test func theRowCountsByItsMostFractionalColumn() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, 1, 0, 1], [0, 0, 1, 0]], rl: [-inf, -inf], ru: [1.75, 0.25], xu: [3, 3, 3, 4],
++            integer: [0, 1, 2])
++        let x = [0.5, 1, 0.25, 0.25]
++        #expect(MIRCuts.startRows(lp: lp, x: x).map(\.row) == [0, 1])
++        #expect(MIRCuts.startRows(lp: lp, x: x, integer: [false, false, false, true]).map(\.row) == [0])
++        #expect(MIRCuts.startRows(lp: lp, x: x, integer: [false, false, false, false]).isEmpty)
++        // A value that is a NaN makes its rows not tight, and nothing traps. (An infinite one
++        // is read as the slack it gives: `anInfiniteValueIsReadAsTheSlackItGives`.)
++        #expect(MIRCuts.startRows(lp: lp, x: [.nan, 1, 0.25, 0.25]).map(\.row) == [1])
++    }
++
++    // MARK: CUT-21.2: the column to cancel
++
++    /// c₀ in [0, 4], c₁ in [1, 6], c₂ free, z an integer in [0, 5] and c₄ in [0, 4]
++    /// (columns 0 to 4), with one row over all of them (the row is not read).
++    static func cancelModel() -> CompiledLP {
++        denseMIP(
++            c: [0, 0, 0, 0, 0], rows: [[1, 1, 1, 1, 1]], rl: [-inf], ru: [20], xl: [0, 1, -inf, 0, 0],
++            xu: [4, 6, inf, 5, 4], integer: [3])
++    }
++
++    /// Row CUT-21.2. At (0.2, 2.5, 7, 2.5, 0): c₀ is 0.2 from its lower bound, c₁ is 1.5
++    /// from its lower bound (and 3.5 from the upper), c₂ is free, z is an integer column
++    /// (2.5 from both of its bounds, and never chosen). With the free column in the base it
++    /// is the one; without it, c₁; with every continuous column of the base at a bound, none.
++    @Test func theFarthestContinuousColumnIsChosen() {
++        let lp = Self.cancelModel()
++        let x = [0.2, 2.5, 7, 2.5, 0]
++        let all = MIRBase(columns: [0, 1, 2, 3], coefficients: [1, -2, 3, 1], rhs: 10)
++        #expect(MIRCuts.columnToCancel(all, x: x, lp: lp) == 2)
++        let bounded = MIRBase(columns: [0, 1, 3], coefficients: [1, -2, 1], rhs: 10)
++        #expect(MIRCuts.columnToCancel(bounded, x: x, lp: lp) == 1)
++        // c₀ at its lower bound and c₁ at its upper: nothing to cancel, though z is at 2.5.
++        #expect(MIRCuts.columnToCancel(bounded, x: [0, 6, 7, 2.5, 0], lp: lp) == nil)
++        #expect(MIRCuts.columnToCancel(MIRBase(columns: [3], coefficients: [1], rhs: 1), x: x, lp: lp) == nil)
++        #expect(MIRCuts.columnToCancel(MIRBase(columns: [], coefficients: [], rhs: 1), x: x, lp: lp) == nil)
++    }
++
++    /// The distance is to the nearer bound, and a tie goes to the lower column.
++    /// - c₀ at 3.9 is 0.1 from its upper bound 4 (3.9 from the lower), c₁ at 1.3 is 0.3 from
++    ///   its lower bound 1: c₁, though c₀ is the farther from its lower bound.
++    /// - c₀ at 2.5 is 1.5 from 4, c₁ at 2.5 is 1.5 from 1: the lower column, c₀.
++    /// - c₀ and c₄ at 2, both 2 from either bound: the lower column again. With c₀ at 1 it
++    ///   is c₄, the farther.
++    @Test func theNearerBoundCountsAndATieGoesToTheLowerColumn() {
++        let lp = Self.cancelModel()
++        let base = MIRBase(columns: [0, 1, 4], coefficients: [1, 1, 1], rhs: 10)
++        #expect(MIRCuts.columnToCancel(base, x: [3.9, 1.3, 0, 0, 0], lp: lp) == 1)
++        #expect(MIRCuts.columnToCancel(base, x: [2.5, 2.5, 0, 0, 0], lp: lp) == 0)
++        #expect(MIRCuts.columnToCancel(base, x: [2, 1, 0, 0, 2], lp: lp) == 0)
++        #expect(MIRCuts.columnToCancel(base, x: [1, 1, 0, 0, 2], lp: lp) == 4)
++    }
++
++    /// Strictly between the bounds is more than 1e-6 from both. c₀ in [0, 4] alone in the
++    /// base: at 5e-7 and at 4 − 5e-7 it is not cancelled, at 2e-6 and at 4 − 2e-6 it is. A
++    /// value outside the bounds, or one that is a NaN, is not cancelled either.
++    @Test func strictlyBetweenIsMoreThanTheDistance() {
++        let lp = Self.cancelModel()
++        let base = MIRBase(columns: [0], coefficients: [1], rhs: 10)
++        func chosen(_ value: Double) -> Int32? { MIRCuts.columnToCancel(base, x: [value, 0, 0, 0, 0], lp: lp) }
++        #expect(chosen(5e-7) == nil && chosen(4 - 5e-7) == nil)
++        #expect(chosen(2e-6) == 0 && chosen(4 - 2e-6) == 0)
++        #expect(chosen(-1) == nil && chosen(5) == nil && chosen(.nan) == nil)
++        #expect(MIRCuts.boundDistance == 1e-6)
++    }
++
++    /// One bound that is infinite is infinitely far, and the other decides; two free columns
++    /// go to the lower one. p in [0, ∞) at 3 is 3 from its bound, q in (−∞, 5] at 4 is 1
++    /// from its own, f and g are free.
++    @Test func aColumnWithOneBoundIsMeasuredFromIt() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, 1, 1, 1]], rl: [-inf], ru: [20], xl: [0, -inf, -inf, -inf],
++            xu: [inf, 5, inf, inf], integer: [])
++        let x = [3.0, 4, -100, 100]
++        #expect(MIRCuts.columnToCancel(MIRBase(columns: [0, 1], coefficients: [1, 1], rhs: 0), x: x, lp: lp) == 0)
++        #expect(MIRCuts.columnToCancel(MIRBase(columns: [0, 1], coefficients: [1, 1], rhs: 0), x: [0.5, 4, 0, 0], lp: lp) == 1)
++        #expect(MIRCuts.columnToCancel(MIRBase(columns: [0, 1, 2, 3], coefficients: [1, 1, 1, 1], rhs: 0), x: x, lp: lp) == 2)
++        #expect(MIRCuts.columnToCancel(MIRBase(columns: [0, 1, 3], coefficients: [1, 1, 1], rhs: 0), x: x, lp: lp) == 3)
++        // At its one bound a column is not cancelled.
++        #expect(MIRCuts.columnToCancel(MIRBase(columns: [0, 1], coefficients: [1, 1], rhs: 0), x: [0, 5, 0, 0], lp: lp) == nil)
++    }
++
++    /// What is not looked at: a term whose coefficient is 0, and the flags of the problem
++    /// where others are handed in.
++    @Test func whatTheColumnToCancelSkips() {
++        let lp = Self.cancelModel()
++        let x = [0.2, 2.5, 7, 2.5, 0]
++        // The free column with the coefficient 0 is no term of the base.
++        #expect(MIRCuts.columnToCancel(MIRBase(columns: [0, 1, 2], coefficients: [1, 1, 0], rhs: 0), x: x, lp: lp) == 1)
++        // With z flagged continuous it is the farthest of the bounded ones (2.5), and with
++        // c₁ flagged integer only c₀ is left.
++        let base = MIRBase(columns: [0, 1, 3], coefficients: [1, 1, 1], rhs: 0)
++        #expect(MIRCuts.columnToCancel(base, x: x, lp: lp, integer: [false, false, false, false, false]) == 3)
++        #expect(MIRCuts.columnToCancel(base, x: x, lp: lp, integer: [false, true, false, true, false]) == 0)
++        #expect(MIRCuts.columnToCancel(base, x: x, lp: lp, integer: [true, true, true, true, true]) == nil)
++    }
++
++    /// The bounds read are the simple ones (§13.17, item 51). x ≥ 0 with `x ≤ 3y`, y binary,
++    /// at x = 1.5 and y = 0.5: x is on its variable upper bound, where the substitution of
++    /// `mirCut` measures it from, and it is 1.5 from its simple lower bound: cancelled all
++    /// the same.
++    @Test func aColumnOnItsVariableBoundIsCancelledAllTheSame() {
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, 0, 2], [1, -3, 0]], rl: [-inf, -inf], ru: [4.5, 0], xu: [inf, 1, 3], integer: [1, 2])
++        #expect(MIRCuts.variableUpperBounds(of: lp)[0]?.bound == 3)
++        let base = MIRBase(columns: [0, 2], coefficients: [1, 2], rhs: 4.5)
++        #expect(MIRCuts.columnToCancel(base, x: [1.5, 0.5, 1.5], lp: lp) == 0)
++    }
++
++    // MARK: CUT-21.3: the row that cancels it
++
++    /// c in [0, 10], z an integer in [0, 3], t and u in [0, 10] (columns 0 to 3). Row 0 is
++    /// the row the aggregation starts from, `c − 4z ≤ 0`, and three more rows hold c. At
++    /// (2, 0.5, 1, 0):
++    /// - row 1, `−2c + 2t + u ≤ −2`: tight (−4 + 2 + 0), three entries;
++    /// - row 2, `−c − t ≤ 0`: the slack is 3;
++    /// - row 3, `−c + t ≤ −1`: tight (−2 + 1), two entries.
++    static func partnerModel() -> (lp: CompiledLP, point: [Double], base: MIRBase) {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, -4, 0, 0], [-2, 0, 2, 1], [-1, 0, -1, 0], [-1, 0, 1, 0]],
++            rl: [-inf, -inf, -inf, -inf], ru: [0, -2, 0, -1], xu: [10, 3, 10, 10], integer: [1])
++        return (lp, [2, 0.5, 1, 0], MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0))
++    }
++
++    /// Row CUT-21.3: of the three rows that hold c, the used one (row 3) and the slack one
++    /// (row 2) are skipped and row 1 is found, with the multiplier −1/(−2) = 0.5. With row 3
++    /// not used it is the one, for its two entries against three, though its index is the
++    /// higher: the multiplier is −1/(−1) = 1. With both used nothing is left.
++    @Test func aTightUnusedRowIsFound() {
++        let (lp, x, base) = Self.partnerModel()
++        let found = MIRCuts.partner(for: 0, in: base, used: [0, 3], x: x, lp: lp)
++        #expect(found?.row == 1 && found?.multiplier == 0.5)
++        let fewest = MIRCuts.partner(for: 0, in: base, used: [0], x: x, lp: lp)
++        #expect(fewest?.row == 3 && fewest?.multiplier == 1)
++        #expect(MIRCuts.partner(for: 0, in: base, used: [0, 1, 3], x: x, lp: lp) == nil)
++        // At a point where rows 1 and 3 have slack too (t at 0.5: −3 and −1.5), none is found.
++        #expect(MIRCuts.partner(for: 0, in: base, used: [0], x: [2, 0.5, 0.5, 0], lp: lp) == nil)
++        // The row the aggregation started from qualifies by nothing: it holds c with the
++        // sign of the base. A column the base does not hold has no partner.
++        #expect(MIRCuts.partner(for: 0, in: base, used: [1, 2, 3], x: x, lp: lp) == nil)
++        #expect(MIRCuts.partner(for: 2, in: base, used: [0], x: x, lp: lp) == nil)
++    }
++
++    /// Row CUT-21.3: an equality always qualifies, by one of its two sides; an inequality by
++    /// its one side or not at all. c, z, t, u as above, at (2, 0.5, 1, 0):
++    /// - row 1, `c + 2t = 4`: tight on both sides;
++    /// - row 2, `c + t ≤ 3`: tight, an upper side alone;
++    /// - row 3, `c − t ≥ 1`: tight, a lower side alone (`−c + t ≤ −1`);
++    /// - row 4, `1 ≤ c + 3t + u ≤ 5`: the activity is 5, so the upper side is tight and the
++    ///   lower has the slack 4.
++    /// For the base `c − 4z ≤ 0` (c with +1) the side must hold c with a coefficient below 0:
++    /// the lower side of row 1 (multiplier 1/1), then row 3 (1/1); rows 2 and 4 have no such
++    /// side that is tight. For the base `−2c + 4z ≤ 0` (c with −2) it is the upper side: row 1
++    /// (2/1), then row 2 (2/1), then row 4 (2/1); row 3 has none.
++    @Test func anEqualityQualifiesByOneOfItsSides() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, -4, 0, 0], [1, 0, 2, 0], [1, 0, 1, 0], [1, 0, -1, 0], [1, 0, 3, 1]],
++            rl: [-inf, 4, -inf, 1, 1], ru: [0, 4, 3, inf, 5], xu: [10, 3, 10, 10], integer: [1])
++        let x = [2, 0.5, 1, 0]
++        func rows(_ base: MIRBase) -> [(row: Int, multiplier: Double)] {
++            var (used, found): (Set<Int>, [(row: Int, multiplier: Double)]) = ([0], [])
++            while let next = MIRCuts.partner(for: 0, in: base, used: used, x: x, lp: lp) {
++                found.append(next)
++                used.insert(next.row)
++            }
++            return found
++        }
++        let plus = rows(MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0))
++        #expect(plus.map(\.row) == [1, 3] && plus.map(\.multiplier) == [1, 1])
++        let minus = rows(MIRBase(columns: [0, 1], coefficients: [-2, 4], rhs: 0))
++        #expect(minus.map(\.row) == [1, 2, 4] && minus.map(\.multiplier) == [2, 2, 2])
++    }
++
++    /// `c − 4z ≤ 0` (row 0) and `entry·c + z ≤ 2·entry + 0.5` (row 1), tight at (2, 0.5), with
++    /// c in [xl, xu] and z an integer in [0, 3].
++    static func roundingModel(entry: Double, xl: Double, xu: Double) -> CompiledLP {
++        denseMIP(
++            c: [0, 0], rows: [[1, -4], [entry, 1]], rl: [-inf, -inf], ru: [0, 2 * entry + 0.5], xl: [xl, 0], xu: [xu, 3],
++            integer: [1])
++    }
++
++    /// The multiplier is rounded to the side that the column's bound pays for
++    /// (`S5a_residue_sign` to `S5d_residue_sign` of `verification/lean/MIRAggregation.lean`).
++    /// The residue of the column is `δ = a + multiplier·r`, with `a` the base's coefficient
++    /// and r the side's; a lower bound pays for `δ ≥ 0`, an upper bound for `δ ≤ 0`.
++    ///
++    /// 1/10 is no double: the double 0.1 is above it and the one before, 0.09999999999999999,
++    /// below. 1/3 is none either: the double 0.3333333333333333 is below it and the next,
++    /// 0.33333333333333337, above.
++    /// - a = 1, r = −10: δ = 1 − 10·multiplier is at least 0 for the multiplier below 1/10.
++    ///   On c in [0, 10] (and wherever c has a lower bound) the multiplier is
++    ///   0.09999999999999999; on c in (−∞, 10] it is 0.1; on a free c it is 0.1, the nearest.
++    /// - a = 1, r = −3: 0.3333333333333333 with a lower bound and on a free column,
++    ///   0.33333333333333337 with an upper bound alone.
++    /// - a = −1, r = 10 (the base `−c + 4z ≤ 0`, the row `10c + z ≤ 20.5`): δ = −1 +
++    ///   10·multiplier is at least 0 for the multiplier above 1/10: 0.1 with a lower bound,
++    ///   0.09999999999999999 with an upper bound alone.
++    /// In each case the sign of δ is checked with one fused multiply-add, which rounds a
++    /// number that is not 0 to one that is not 0, of the same sign.
++    @Test func theMultiplierIsRoundedToTheSideTheBoundPays() throws {
++        let x = [2, 0.5]
++        let plus = MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0)
++        let minus = MIRBase(columns: [0, 1], coefficients: [-1, 4], rhs: 0)
++        func multiplier(_ base: MIRBase, entry: Double, xl: Double, xu: Double) throws -> Double {
++            let lp = Self.roundingModel(entry: entry, xl: xl, xu: xu)
++            let found = try #require(MIRCuts.partner(for: 0, in: base, used: [0], x: x, lp: lp))
++            #expect(found.row == 1)
++            return found.multiplier
++        }
++        #expect(try multiplier(plus, entry: -10, xl: 0, xu: 10) == (0.1).nextDown)
++        #expect(try multiplier(plus, entry: -10, xl: 0, xu: inf) == (0.1).nextDown)
++        #expect(try multiplier(plus, entry: -10, xl: -inf, xu: 10) == 0.1)
++        #expect(try multiplier(plus, entry: -10, xl: -inf, xu: inf) == 0.1)
++        #expect(try multiplier(plus, entry: -3, xl: 0, xu: 10) == 1.0 / 3)
++        #expect(try multiplier(plus, entry: -3, xl: -inf, xu: 10) == (1.0 / 3).nextUp)
++        #expect(try multiplier(plus, entry: -3, xl: -inf, xu: inf) == 1.0 / 3)
++        #expect(try multiplier(minus, entry: 10, xl: 0, xu: 10) == 0.1)
++        #expect(try multiplier(minus, entry: 10, xl: -inf, xu: 10) == (0.1).nextDown)
++        // The residues, by their signs: a + multiplier·r in one fused operation.
++        #expect((1.0).addingProduct((0.1).nextDown, -10) > 0 && (1.0).addingProduct(0.1, -10) < 0)
++        #expect((1.0).addingProduct(1.0 / 3, -3) > 0 && (1.0).addingProduct((1.0 / 3).nextUp, -3) < 0)
++        #expect((-1.0).addingProduct(0.1, 10) > 0 && (-1.0).addingProduct((0.1).nextDown, 10) < 0)
++        // A quotient that is a double is the multiplier whatever the bounds: 1/4.
++        #expect(try multiplier(plus, entry: -4, xl: 0, xu: 10) == 0.25)
++        #expect(try multiplier(plus, entry: -4, xl: -inf, xu: 10) == 0.25)
++        #expect(try multiplier(plus, entry: -4, xl: -inf, xu: inf) == 0.25)
++    }
++
++    /// A multiplier that is not finite gives no partner: the base's coefficient 1e300 over the
++    /// row's 1e-10 overflows.
++    @Test func aMultiplierThatOverflowsGivesNoPartner() {
++        let lp = Self.roundingModel(entry: -1e-10, xl: 0, xu: 10)
++        let base = MIRBase(columns: [0, 1], coefficients: [1e300, -4], rhs: 0)
++        #expect(MIRCuts.partner(for: 0, in: base, used: [0], x: [2, 0.5], lp: lp) == nil)
++        #expect(MIRCuts.partner(for: 0, in: MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0), used: [0], x: [2, 0.5], lp: lp) != nil)
++    }
++
++    // MARK: CUT-21.4: the aggregate
++
++    /// Random pair k of row CUT-21.4: two rows over 4 to 7 columns with fractional entries,
++    /// a column that both hold, a point inside the bounds that the second row is tight at,
++    /// and the first row's side as the base. Every column has a bound: [0, ∞), [l, u] with
++    /// l below 0, (−∞, u] or [0, u]. The second row is `≤`, `≥`, an equality or ranged, and
++    /// holds the column with the sign that gives it a cancelling side.
++    static func aggregationPair(_ k: Int) -> (lp: CompiledLP, base: MIRBase, column: Int32, point: [Double]) {
++        var rng = SeededGenerator(seed: UInt64(0x21_04_00 + k))
++        let n = 4 + k % 4
++        let column = rng.integer(in: 0...(n - 1))
++        var (xl, xu, point): ([Double], [Double], [Double]) = ([], [], [])
++        for j in 0..<n {
++            switch (j + k) % 4 {
++            case 0:
++                xl.append(0)
++                xu.append(inf)
++                point.append(rng.uniform(in: 0...6))
++            case 1:
++                let (low, span) = (rng.uniform(in: -3...(-0.5)), rng.uniform(in: 1...6))
++                xl.append(low)
++                xu.append(low + span)
++                point.append(low + span * rng.uniform())
++            case 2:
++                let high = rng.uniform(in: -2...5)
++                xl.append(-inf)
++                xu.append(high)
++                point.append(high - rng.uniform(in: 0...6))
++            default:
++                let high = rng.uniform(in: 1...8)
++                xl.append(0)
++                xu.append(high)
++                point.append(high * rng.uniform())
++            }
++        }
++        func entries() -> [Double] {
++            var row = (0..<n).map { _ in rng.chance(0.7) ? rng.uniform(in: -9.5...9.5) : 0 }
++            if row[column] == 0 { row[column] = rng.uniform(in: 0.5...9.5) }
++            return row
++        }
++        let first = entries()
++        var second = entries()
++        var activity = 0.0
++        // The second row's side: `≤` needs the sign opposite to the base's, `≥` the same.
++        let kind = rng.integer(in: 0...3)
++        if kind == 0 { second[column] = -abs(second[column]) * (first[column] > 0 ? 1 : -1) }
++        if kind == 1 { second[column] = abs(second[column]) * (first[column] > 0 ? 1 : -1) }
++        for j in 0..<n { activity += second[j] * point[j] }
++        let (rl, ru): (Double, Double)
++        switch kind {
++        case 0: (rl, ru) = (-inf, activity)
++        case 1: (rl, ru) = (activity, inf)
++        case 2: (rl, ru) = (activity, activity)
++        default:
++            // Ranged: the point is on the side that cancels.
++            let upperCancels = (second[column] > 0) != (first[column] > 0)
++            (rl, ru) = upperCancels ? (activity - rng.uniform(in: 0.5...3), activity) : (activity, activity + rng.uniform(in: 0.5...3))
++        }
++        let lp = denseMIP(
++            c: [Double](repeating: 0, count: n), rows: [first, second], rl: [-inf, rl], ru: [rng.uniform(in: -5...5), ru],
++            xl: xl, xu: xu, integer: [])
++        return (lp, MIRCuts.mirBases(row: 0, lp: lp)[0], Int32(column), point)
++    }
++
++    /// Row CUT-21.4: on 100 random pairs, with the row and the multiplier that `partner`
++    /// finds, the cancelled column is absent from the aggregate, whose columns are otherwise
++    /// those of the two rows, in order; and at 5 random points each the aggregate's slack is
++    /// `slack(base) + multiplier × slack(row)` to 1e-9 (`A5_slack`), with the row's slack
++    /// that of the side that cancels. The points are anywhere within 10 of 0: the identity is
++    /// one of the coefficients, and the bounds enter it only through the prices, which are a
++    /// few roundings of the coefficients times the bounds.
++    @Test func aggregationCancelsTheColumn() throws {
++        var (aggregated, compared, worst) = (0, 0, 0.0)
++        for k in 0..<100 {
++            let (lp, base, column, x) = Self.aggregationPair(k)
++            let found = try #require(MIRCuts.partner(for: column, in: base, used: [0], x: x, lp: lp), "pair \(k)")
++            #expect(found.row == 1 && found.multiplier > 0, "pair \(k)")
++            guard let result = MIRCuts.aggregate(base, row: 1, multiplier: found.multiplier, cancelling: column, lp: lp) else {
++                Issue.record("pair \(k): no aggregate, though every column has a bound")
++                continue
++            }
++            aggregated += 1
++            #expect(result.isWellFormed && !result.columns.contains(column), "pair \(k)")
++            let own = try #require(MIRCuts.coefficient(of: column, in: base))
++            var entry = 0.0
++            for i in lp.a.colStart[Int(column)]..<lp.a.colStart[Int(column) + 1] where lp.a.rowIndex[i] == 1 { entry = lp.a.values[i] }
++            let side = try #require(MIRCuts.side(ofRow: 1, upper: (entry > 0) != (own > 0), lp: lp), "pair \(k)")
++            let union = Set(base.columns).union(side.columns).subtracting([column]).sorted()
++            #expect(result.columns == union && result.coefficients.allSatisfy { $0 != 0 && $0.isFinite }, "pair \(k)")
++            var rng = SeededGenerator(seed: UInt64(0x21_04_50 + k))
++            for _ in 0..<5 {
++                let at = (0..<lp.n).map { _ in rng.uniform(in: -10...10) }
++                let expected = MIRCuts.slack(of: base, at: at) + found.multiplier * MIRCuts.slack(of: side, at: at)
++                let difference = abs(MIRCuts.slack(of: result, at: at) - expected)
++                #expect(difference <= 1e-9, "pair \(k): the slacks differ by \(difference)")
++                worst = max(worst, difference)
++                compared += 1
++            }
++        }
++        print("aggregationCancelsTheColumn: \(aggregated) aggregates of 100 pairs, \(compared) points, the largest difference \(worst)")
++        #expect(aggregated == 100 && compared == 500)
++    }
++
++    /// The lot-sizing step, in which nothing is rounded (`E1_aggregate`): with x, y, s₀, s₁ in
++    /// columns 0 to 3, the base `x − 8y ≤ 0` and the lower side `−s₀ − x + s₁ ≤ −2` of the
++    /// balance `s₀ + x − s₁ = 2`, with the multiplier 1, give `−8y − s₀ + s₁ ≤ −2`. And the
++    /// sides of the equality of CUT-21.3's test: for the base with +c the lower side
++    /// `−c − 2t ≤ −4`, which leaves `−4z − 2t ≤ −4`; for the base with −2c twice the upper
++    /// side `c + 2t ≤ 4`, which leaves `4z + 4t ≤ 8`.
++    @Test func anExactAggregateIsTheSumItself() {
++        let lot = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, -8, 0, 0], [1, 0, 1, -1]], rl: [-inf, 2], ru: [0, 2], xu: [inf, 1, inf, inf],
++            integer: [1])
++        let vub = MIRBase(columns: [0, 1], coefficients: [1, -8], rhs: 0)
++        #expect(
++            MIRCuts.aggregate(vub, row: 1, multiplier: 1, cancelling: 0, lp: lot)
++                == MIRBase(columns: [1, 2, 3], coefficients: [-8, -1, 1], rhs: -2))
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, -4, 0], [1, 0, 2]], rl: [-inf, 4], ru: [0, 4], xu: [10, 3, 10], integer: [1])
++        #expect(
++            MIRCuts.aggregate(MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0), row: 1, multiplier: 1, cancelling: 0, lp: lp)
++                == MIRBase(columns: [1, 2], coefficients: [-4, -2], rhs: -4))
++        #expect(
++            MIRCuts.aggregate(MIRBase(columns: [0, 1], coefficients: [-2, 4], rhs: 0), row: 1, multiplier: 2, cancelling: 0, lp: lp)
++                == MIRBase(columns: [1, 2], coefficients: [4, 4], rhs: 8))
++    }
++
++    /// The supports are merged in the order of the columns; a column of the base alone keeps
++    /// its coefficient, a column of the row alone gets the multiplier times the row's, and a
++    /// column of both that sums to exactly 0 is left out. Columns 0 to 5, all in [0, 10]; the
++    /// base `3x₀ + x₂ + 2x₃ − x₅ ≤ 7` and the row `x₁ − 2x₂ − 4x₃ + 6x₄ ≤ 3` with the
++    /// multiplier 0.5, cancelling column 2:
++    /// `3x₀ + 0.5x₁ + (1 − 1)x₂ + (2 − 2)x₃ + 3x₄ − x₅ ≤ 7 + 1.5`.
++    @Test func theSupportsAreMergedInOrder() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0, 0, 0], rows: [[0, 1, -2, -4, 6, 0]], rl: [-inf], ru: [3],
++            xu: [Double](repeating: 10, count: 6), integer: [])
++        let base = MIRBase(columns: [0, 2, 3, 5], coefficients: [3, 1, 2, -1], rhs: 7)
++        #expect(
++            MIRCuts.aggregate(base, row: 0, multiplier: 0.5, cancelling: 2, lp: lp)
++                == MIRBase(columns: [0, 1, 4, 5], coefficients: [3, 0.5, 3, -1], rhs: 8.5))
++    }
++
++    /// c in [cl, cu], t in [tl, tu] and z an integer in [0, 3] (columns 0 to 2), with the one
++    /// row `−10c + 3t ≤ 0`. The base of the tests below is `c + z ≤ 0`.
++    static func pricedModel(c: ClosedRange<Double>, t: ClosedRange<Double>) -> CompiledLP {
++        denseMIP(
++            c: [0, 0, 0], rows: [[-10, 3, 0]], rl: [-inf], ru: [0], xl: [c.lowerBound, t.lowerBound, 0],
++            xu: [c.upperBound, t.upperBound, 3], integer: [2])
++    }
++
++    /// What is rounded is paid for by a bound (`S1_round_down`, `S4a_residue_lower`,
++    /// `S6_stored_base_implied`). With u = 2⁻⁵⁶: the multiplier `partner` gives for a column
++    /// with a lower bound is 0.09999999999999999 = 7205759403792793·u, the double below
++    /// 1/10 (2⁵⁶ = 72057594037927936).
++    /// - The residue of c is `1 − 10·multiplier` = (72057594037927936 − 72057594037927930)·u
++    ///   = 6u, at least 0.
++    /// - The coefficient of t is `3·multiplier` = 21617278211378379·u, between the doubles
++    ///   21617278211378376·u = 0.29999999999999993 and 21617278211378380·u = 0.3 (doubles
++    ///   near 0.3 are multiples of 4u). On a column with a lower bound it is stored as the
++    ///   lower one, 3u below it.
++    /// With c and t at least 0 both are free: dropping 6u·c and 3u·t from the left-hand side
++    /// only lowers it. The aggregate is `0.29999999999999993·t + z ≤ 0`.
++    /// With c and t in [−2, 8] the left-hand side can be higher by 6u·2 + 3u·2 = 18u at their
++    /// lower bounds, and the side must be at least that. The price charged is the residue
++    /// times 2, 12u, and the distance between the two doubles times 2, 8u: 20u = 5·2⁻⁵⁴.
++    @Test func aRoundedCoefficientIsPaidForByTheLowerBound() throws {
++        let base = MIRBase(columns: [0, 2], coefficients: [1, 1], rhs: 0)
++        let multiplier = (0.1).nextDown
++        let unit = 0x1p-56
++        #expect(multiplier == 7205759403792793 * unit && (1.0).addingProduct(multiplier, -10) == 6 * unit)
++        #expect((0.3).nextDown == 21617278211378376 * unit && (-(0.3).nextDown).addingProduct(multiplier, 3) == 3 * unit)
++        let free = try #require(MIRCuts.aggregate(base, row: 0, multiplier: multiplier, cancelling: 0, lp: Self.pricedModel(c: 0...8, t: 0...8)))
++        #expect(free == MIRBase(columns: [1, 2], coefficients: [(0.3).nextDown, 1], rhs: 0))
++        let paid = try #require(MIRCuts.aggregate(base, row: 0, multiplier: multiplier, cancelling: 0, lp: Self.pricedModel(c: -2...8, t: -2...8)))
++        #expect(paid.columns == [1, 2] && paid.coefficients == [(0.3).nextDown, 1])
++        #expect(paid.rhs >= 18 * unit && paid.rhs == 20 * unit, "\(paid.rhs / unit) units")
++        // Each bound pays for its own column alone.
++        let residue = try #require(MIRCuts.aggregate(base, row: 0, multiplier: multiplier, cancelling: 0, lp: Self.pricedModel(c: -2...8, t: 0...8)))
++        #expect(residue.rhs == 12 * unit && residue.coefficients == [(0.3).nextDown, 1])
++        let rounded = try #require(MIRCuts.aggregate(base, row: 0, multiplier: multiplier, cancelling: 0, lp: Self.pricedModel(c: 0...8, t: -2...8)))
++        #expect(rounded.rhs == 8 * unit && rounded.coefficients == [(0.3).nextDown, 1])
++    }
++
++    /// A column with an upper bound alone has its coefficient stored upward and its residue
++    /// wanted at most 0 (`S2_round_up`, `S4b_residue_upper`). With u = 2⁻⁵⁶:
++    /// - t in (−∞, 4]: `3·multiplier` is stored as 0.3, 1u above it, for the distance between
++    ///   the doubles times the bound: 4u·4 = 16u. With t in (−∞, −1] the bound is below 0 and
++    ///   nothing is paid.
++    /// - c in (−∞, 8]: `partner` gives the multiplier 0.1 = 7205759403792794·u, the double
++    ///   above 1/10, and the residue is `1 − 10·0.1` = −4u, at most 0: paid by 4u·8 = 32u.
++    ///   The coefficient of t is then `3·0.1` = 21617278211378382·u, stored on t in [0, 8] as
++    ///   the double below, 21617278211378380·u = 0.3, for nothing.
++    /// - c in (−∞, 8] with the multiplier 0.09999999999999999: the residue 6u is above 0 and
++    ///   only a lower bound pays for that: no aggregate. The same for c in [0, ∞) with the
++    ///   multiplier 0.1, whose residue −4u needs an upper bound.
++    @Test func anUpperBoundPaysForWhatIsRoundedUpward() throws {
++        let base = MIRBase(columns: [0, 2], coefficients: [1, 1], rhs: 0)
++        let unit = 0x1p-56
++        let below = (0.1).nextDown
++        let upward = try #require(MIRCuts.aggregate(base, row: 0, multiplier: below, cancelling: 0, lp: Self.pricedModel(c: 0...8, t: -inf...4)))
++        #expect(upward == MIRBase(columns: [1, 2], coefficients: [0.3, 1], rhs: 16 * unit))
++        let negative = try #require(MIRCuts.aggregate(base, row: 0, multiplier: below, cancelling: 0, lp: Self.pricedModel(c: 0...8, t: -inf...(-1))))
++        #expect(negative == MIRBase(columns: [1, 2], coefficients: [0.3, 1], rhs: 0))
++        #expect(0.1 == 7205759403792794 * unit && (1.0).addingProduct(0.1, -10) == -4 * unit)
++        #expect((-0.3).addingProduct(0.1, 3) == 2 * unit)
++        let residue = try #require(MIRCuts.aggregate(base, row: 0, multiplier: 0.1, cancelling: 0, lp: Self.pricedModel(c: -inf...8, t: 0...8)))
++        #expect(residue == MIRBase(columns: [1, 2], coefficients: [0.3, 1], rhs: 32 * unit))
++        #expect(MIRCuts.aggregate(base, row: 0, multiplier: below, cancelling: 0, lp: Self.pricedModel(c: -inf...8, t: 0...8)) == nil)
++        #expect(MIRCuts.aggregate(base, row: 0, multiplier: 0.1, cancelling: 0, lp: Self.pricedModel(c: 0...inf, t: 0...8)) == nil)
++        // With both bounds either residue is paid: 6u·max(0, 2) and 4u·max(0, 8).
++        let both = Self.pricedModel(c: -2...8, t: 0...8)
++        #expect(MIRCuts.aggregate(base, row: 0, multiplier: below, cancelling: 0, lp: both)?.rhs == 12 * unit)
++        #expect(MIRCuts.aggregate(base, row: 0, multiplier: 0.1, cancelling: 0, lp: both)?.rhs == 32 * unit)
++    }
++
++    /// A free column has no bound to pay with (`S8a_free_residue`, `S8b_no_upper_bound`,
++    /// `S8c_no_lower_bound`): the aggregate exists only where nothing on it is rounded.
++    /// - t free: `3·0.09999999999999999` is no double, and there is no aggregate. With the
++    ///   row `−2c + 3t ≤ 0` and the multiplier 0.5 the coefficient is 1.5 and c cancels
++    ///   exactly: `1.5t + z ≤ 0`.
++    /// - c free: a residue of 6u has no price; with the multiplier 0.5 on `−2c + 3t ≤ 0`
++    ///   there is none to pay.
++    @Test func aFreeColumnGivesAnAggregateOnlyWhereNothingIsRounded() {
++        let base = MIRBase(columns: [0, 2], coefficients: [1, 1], rhs: 0)
++        let below = (0.1).nextDown
++        #expect(MIRCuts.aggregate(base, row: 0, multiplier: below, cancelling: 0, lp: Self.pricedModel(c: 0...8, t: -inf...inf)) == nil)
++        #expect(MIRCuts.aggregate(base, row: 0, multiplier: below, cancelling: 0, lp: Self.pricedModel(c: -inf...inf, t: 0...8)) == nil)
++        #expect(MIRCuts.aggregate(base, row: 0, multiplier: 0.1, cancelling: 0, lp: Self.pricedModel(c: -inf...inf, t: 0...8)) == nil)
++        let exact = denseMIP(
++            c: [0, 0, 0], rows: [[-2, 3, 0]], rl: [-inf], ru: [0], xl: [-inf, -inf, 0], xu: [inf, inf, 3], integer: [2])
++        #expect(
++            MIRCuts.aggregate(base, row: 0, multiplier: 0.5, cancelling: 0, lp: exact)
++                == MIRBase(columns: [1, 2], coefficients: [1.5, 1], rhs: 0))
++    }
++
++    /// A residue whose sign is not known is paid for by both bounds (`S4d_residue_both`), and
++    /// needs both. That is the case of a product too small for its remainder to be trusted
++    /// (below 2⁻⁹⁶⁸, `Tableau.smallestCertifiedProduct`): the base `2⁻¹⁰⁰⁰·c + z ≤ 0` and the
++    /// row `−2⁻¹⁰⁰⁰·c + 3t ≤ 0` with the multiplier 1 cancel c exactly, and the accounting
++    /// holds the residue as 0 give or take the smallest double. With c in [−2, 8] that is
++    /// paid for (the smallest double times 8, rounded upward: the side is above 0 and tiny);
++    /// with c in [0, ∞) or in (−∞, 8] it is not, and there is no aggregate.
++    @Test func aResidueOfUnknownSignNeedsBothBounds() throws {
++        let tiny = 0x1p-1000
++        func model(_ c: ClosedRange<Double>) -> CompiledLP {
++            denseMIP(
++                c: [0, 0, 0], rows: [[-tiny, 3, 0]], rl: [-inf], ru: [0], xl: [c.lowerBound, 0, 0], xu: [c.upperBound, 8, 3],
++                integer: [2])
++        }
++        let base = MIRBase(columns: [0, 2], coefficients: [tiny, 1], rhs: 0)
++        let both = try #require(MIRCuts.aggregate(base, row: 0, multiplier: 1, cancelling: 0, lp: model(-2...8)))
++        #expect(both.columns == [1, 2] && both.coefficients == [3, 1])
++        #expect(both.rhs > 0 && both.rhs <= 16 * Double.leastNonzeroMagnitude, "\(both.rhs)")
++        #expect(MIRCuts.aggregate(base, row: 0, multiplier: 1, cancelling: 0, lp: model(0...inf)) == nil)
++        #expect(MIRCuts.aggregate(base, row: 0, multiplier: 1, cancelling: 0, lp: model(-inf...8)) == nil)
++    }
++
++    /// What gives no aggregate: a multiplier that is not above 0 or not finite; a base or a
++    /// row that does not hold the column; a row without the side that cancels (`c + t ≤ 3`
++    /// for a base with +c, and `c − t ≥ 1` for a base with −c).
++    @Test func whatGivesNoAggregate() {
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, 0, 1], [1, 0, -1], [0, 1, 1]], rl: [-inf, 1, -inf], ru: [3, inf, 5], xu: [10, 3, 10],
++            integer: [1])
++        let plus = MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0)
++        let minus = MIRBase(columns: [0, 1], coefficients: [-1, 4], rhs: 0)
++        #expect(MIRCuts.aggregate(plus, row: 1, multiplier: 1, cancelling: 0, lp: lp) == MIRBase(columns: [1, 2], coefficients: [-4, 1], rhs: -1))
++        #expect(MIRCuts.aggregate(minus, row: 0, multiplier: 1, cancelling: 0, lp: lp) == MIRBase(columns: [1, 2], coefficients: [4, 1], rhs: 3))
++        for multiplier in [0, -1, inf, -inf, .nan] {
++            #expect(MIRCuts.aggregate(plus, row: 1, multiplier: multiplier, cancelling: 0, lp: lp) == nil, "\(multiplier)")
++        }
++        #expect(MIRCuts.aggregate(plus, row: 0, multiplier: 1, cancelling: 0, lp: lp) == nil)
++        #expect(MIRCuts.aggregate(minus, row: 1, multiplier: 1, cancelling: 0, lp: lp) == nil)
++        // Column 2 is not in the base; column 0 is not in row 2.
++        #expect(MIRCuts.aggregate(plus, row: 1, multiplier: 1, cancelling: 2, lp: lp) == nil)
++        #expect(MIRCuts.aggregate(plus, row: 2, multiplier: 1, cancelling: 0, lp: lp) == nil)
++    }
++
++    // MARK: CUT-21.5: the cuts of an aggregation
++
++    /// The rows of a three-period lot-sizing model with the capacity M and the demands d.
++    /// Columns: x₁, x₂, x₃ produced (0 to 2), s₁, s₂ in stock at the end of periods 1 and 2
++    /// (3 and 4), y₁, y₂, y₃ binary (5 to 7); nothing is in stock before period 1 or after
++    /// period 3. Rows 0 to 2: `x_t − M·y_t ≤ 0`. Rows 3 to 5, the balances: `x₁ − s₁ = d₁`,
++    /// `s₁ + x₂ − s₂ = d₂`, `s₂ + x₃ = d₃`.
++    static func lotSizingRows(capacity m: Double, demand d: [Double]) -> (rows: [[Double]], rl: [Double], ru: [Double]) {
++        (
++            [
++                [1, 0, 0, 0, 0, -m, 0, 0], [0, 1, 0, 0, 0, 0, -m, 0], [0, 0, 1, 0, 0, 0, 0, -m],
++                [1, 0, 0, -1, 0, 0, 0, 0], [0, 1, 0, 1, -1, 0, 0, 0], [0, 0, 1, 0, 1, 0, 0, 0],
++            ],
++            [-inf, -inf, -inf, d[0], d[1], d[2]], [0, 0, 0, d[0], d[1], d[2]]
++        )
++    }
++
++    /// The lot-sizing model of `lotSizingRows`, minimized under `cost`, with the rows `only`
++    /// (all six where it is `nil`): x and s at least 0, y binary.
++    static func lotSizing(
++        capacity: Double, demand: [Double], cost: [Double] = [Double](repeating: 0, count: 8), only: [Int]? = nil
++    ) -> CompiledLP {
++        let all = lotSizingRows(capacity: capacity, demand: demand)
++        let kept = only ?? Array(0..<6)
++        return denseMIP(
++            c: cost, rows: kept.map { all.rows[$0] }, rl: kept.map { all.rl[$0] }, ru: kept.map { all.ru[$0] },
++            xu: [inf, inf, inf, inf, inf, 1, 1, 1], integer: [5, 6, 7])
++    }
++
++    /// Lot-sizing model k of row CUT-21.5: demands of 1 to 6 in halves, a capacity of 6.5 to
++    /// 20 in halves (every period can produce its own demand), and costs per unit produced
++    /// (1 to 3), per unit in stock (0.5 to 2) and per period that produces (5 to 40).
++    static func lotSizingModel(_ k: Int) -> (capacity: Double, demand: [Double], cost: [Double]) {
++        var rng = SeededGenerator(seed: UInt64(0x21_05_00 + k))
++        let demand = (0..<3).map { _ in Double(rng.integer(in: 2...12)) / 2 }
++        let capacity = Double(rng.integer(in: 13...40)) / 2
++        let cost =
++            (0..<3).map { _ in rng.uniform(in: 1...3) } + (0..<2).map { _ in rng.uniform(in: 0.5...2) }
++            + (0..<3).map { _ in rng.uniform(in: 5...40) }
++        return (capacity, demand, cost)
++    }
++
++    /// Row CUT-21.5. On 100 three-period lot-sizing models (20 in a debug build), at the
++    /// optimum of the relaxation and from every start row, a cut that needs at least one
++    /// aggregation is found on at least 10 (2). Such a cut is one of an aggregated base
++    /// (after the start row's own, where that is returned) that
++    /// - holds at every point of the model: the mixed enumeration finds no point that
++    ///   violates it by more than 1e-7; and
++    /// - no row gives alone: on each of the six models that keep one row, with the bounds
++    ///   and the integrality, some point violates it by more than 1e-6 (`E5a_first_row_alone`,
++    ///   `E5b_balance_alone` of `verification/lean/MIRAggregation.lean` for the example).
++    /// The test prints the count.
++    @Test func aggregationFindsWhatOneRowCannot() async throws {
++        #if DEBUG
++            let (models, least) = (20, 2)
++        #else
++            let (models, least) = (100, 10)
++        #endif
++        var (found, solved, cuts, needing) = (0, 0, 0, 0)
++        for k in 0..<models {
++            let (capacity, demand, cost) = Self.lotSizingModel(k)
++            let lp = Self.lotSizing(capacity: capacity, demand: demand, cost: cost)
++            let relaxation = try await Self.simplex.solve(lp)
++            guard relaxation.status == .optimal, let x = relaxation.primal else {
++                Issue.record("model \(k): the relaxation is \(relaxation.status)")
++                continue
++            }
++            solved += 1
++            let vubs = MIRCuts.variableUpperBounds(of: lp)
++            #expect(vubs.count == 3, "model \(k)")
++            var modelHasOne = false
++            for start in MIRCuts.startRows(lp: lp, x: x) {
++                let own = MIRCuts.mirCut(base: start.base, x: x, lp: lp, vubs: vubs)
++                let ownIsReturned = own.map { $0.violation(at: x) > MIRCuts.minViolation } ?? false
++                let all = MIRCuts.aggregatedMIRCuts(start: start, x: x, lp: lp, vubs: vubs)
++                for cut in all.dropFirst(ownIsReturned ? 1 : 0) {
++                    cuts += 1
++                    #expect(cut.family == .mir && cut.violation(at: x) > 1e-6, "model \(k), row \(start.row)")
++                    let worst = try await IntegerEnumeration.worstCutViolation(
++                        columns: cut.columns, coefficients: cut.coefficients, atLeast: cut.lower, on: lp, lp: Self.solveLP)
++                    guard let worst, worst <= 1e-7 else {
++                        Issue.record("model \(k), row \(start.row): violated by \(String(describing: worst)) at a point of the model")
++                        continue
++                    }
++                    var givenByOneRow = false
++                    for i in 0..<6 {
++                        let alone = Self.lotSizing(capacity: capacity, demand: demand, only: [i])
++                        let violation = try await IntegerEnumeration.worstCutViolation(
++                            columns: cut.columns, coefficients: cut.coefficients, atLeast: cut.lower, on: alone, lp: Self.solveLP)
++                        if let violation, violation > 1e-6 { continue }
++                        givenByOneRow = true
++                    }
++                    if !givenByOneRow {
++                        needing += 1
++                        modelHasOne = true
++                    }
++                }
++            }
++            if modelHasOne { found += 1 }
++        }
++        print(
++            "aggregationFindsWhatOneRowCannot: a cut that needs an aggregation on \(found) of \(models) models "
++                + "(\(solved) solved; \(cuts) cuts of aggregated bases, \(needing) of them given by no row alone)")
++        #expect(solved == models && found >= least, "\(found) of \(models)")
++    }
++
++    /// One aggregation, by hand (`E1_aggregate` to `E4_violated`). M = 8 and d = (2, 2, 1), at
++    /// the point of the relaxation that produces each demand in its period:
++    /// x = (2, 2, 1), s = (0, 0), y = (2/8, 2/8, 1/8).
++    ///
++    /// From row 1, `x₂ − 8y₂ ≤ 0`. Alone it gives nothing: x₂ is on its variable bound, and
++    /// `x₂ = 8y₂ − t` leaves `−t ≤ 0`. x₂ is 2 from its bound; the balance `s₁ + x₂ − s₂ = 2`
++    /// cancels it by its lower side `−s₁ − x₂ + s₂ ≤ −2` with the multiplier 1:
++    /// `−8y₂ − s₁ + s₂ ≤ −2`. s₂ has a coefficient above 0 and is dropped. δ = 8: β = −2/8,
++    /// f = 6/8; y₂ gets −1 and s₁ gets 1/(8·(1 − 6/8)) = 1/2: `−y₂ − s₁/2 ≤ −1`, which is
++    /// `s₁/2 + y₂ ≥ 1` (the (l, S) inequality `s₁ + 2y₂ ≥ 2`), violated by 1 − 2/8. The stocks
++    /// are at their bounds and nothing more is cancelled.
++    ///
++    /// From row 0, `x₁ − 8y₁ ≤ 0`, the balance `x₁ − s₁ = 2` leaves `−8y₁ + s₁ ≤ −2`, and with
++    /// s₁ dropped `y₁ ≥ 1`. From row 2 the balance `s₂ + x₃ = 1` leaves `−8y₃ − s₂ ≤ −1`:
++    /// β = −1/8, f = 7/8, s₂ gets 1/(8·(1/8)) = 1: `s₂ + y₃ ≥ 1`.
++    @Test func theLotSizingCutOfOneAggregation() throws {
++        let lp = Self.lotSizing(capacity: 8, demand: [2, 2, 1])
++        let x = [2, 2, 1, 0, 0, 0.25, 0.25, 0.125]
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        let starts = MIRCuts.startRows(lp: lp, x: x)
++        // The three rows of the variable bounds, equally fractional first (0.25, 0.25), then
++        // 0.125; the balances hold no integer column.
++        #expect(starts.map(\.row) == [0, 1, 2])
++        func cuts(_ row: Int) throws -> [Cut] {
++            let start = try #require(starts.first { $0.row == row })
++            #expect(MIRCuts.mirCut(base: start.base, x: x, lp: lp, vubs: vubs) == nil, "row \(row) alone")
++            return MIRCuts.aggregatedMIRCuts(start: start, x: x, lp: lp, vubs: vubs)
++        }
++        let second = try cuts(1)
++        #expect(second.count == 1)
++        #expect(second.first?.columns == [3, 6] && second.first?.coefficients == [0.5, 1] && second.first?.lower == 1)
++        #expect(second.first?.violation(at: x) == 0.75 && second.first?.family == .mir && second.first?.efficacy == 0)
++        let first = try cuts(0)
++        #expect(first.count == 1 && first.first?.columns == [5] && first.first?.coefficients == [1] && first.first?.lower == 1)
++        let third = try cuts(2)
++        #expect(third.count == 1 && third.first?.columns == [4, 7] && third.first?.coefficients == [1, 1] && third.first?.lower == 1)
++        #expect(third.first?.violation(at: x) == 0.875)
++    }
++
++    /// Two aggregations through the stock. (`E6_two_periods` is the cut of this aggregate in
++    /// the textbook's form, `2y₁ + y₂ ≥ 2` here; the rounding below gives `y₁ + y₂ ≥ 1`,
++    /// which that one implies for binaries and the theorem does not state.) The model above
++    /// at the point
++    /// that produces the first two demands in period 1: x = (4, 0, 1), s = (2, 0),
++    /// y = (4/8, 0, 1/8). From row 0, `x₁ − 8y₁ ≤ 0`:
++    /// - alone, nothing (x₁ is on its variable bound);
++    /// - x₁ is cancelled by `x₁ − s₁ = 2`: `−8y₁ + s₁ ≤ −2`, and with s₁ dropped `y₁ ≥ 1`,
++    ///   violated by 1/2;
++    /// - s₁ is 2 from its bound and is cancelled by `s₁ + x₂ − s₂ = 2`, by its lower side:
++    ///   `−8y₁ − x₂ + s₂ ≤ −4`. x₂ is on its variable bound 8y₂ (both are 0): `x₂ = 8y₂ − t`
++    ///   gives `−8y₁ − 8y₂ + t + s₂ ≤ −4`, t and s₂ are dropped, and δ = 8 gives
++    ///   `y₁ + y₂ ≥ 1`, violated by 1/2: one of the first two periods produces;
++    /// - x₂ and s₂ are at their bounds, and the aggregation ends.
++    @Test func twoAggregationsThroughTheStock() throws {
++        let lp = Self.lotSizing(capacity: 8, demand: [2, 2, 1])
++        let x = [4, 0, 1, 2, 0, 0.5, 0, 0.125]
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        let start = try #require(MIRCuts.startRows(lp: lp, x: x).first)
++        #expect(start.row == 0 && MIRCuts.mirCut(base: start.base, x: x, lp: lp, vubs: vubs) == nil)
++        let cuts = MIRCuts.aggregatedMIRCuts(start: start, x: x, lp: lp, vubs: vubs)
++        #expect(cuts.count == 2)
++        #expect(cuts.first?.columns == [5] && cuts.first?.coefficients == [1] && cuts.first?.lower == 1)
++        #expect(cuts.last?.columns == [5, 6] && cuts.last?.coefficients == [1, 1] && cuts.last?.lower == 1)
++        #expect(cuts.allSatisfy { $0.violation(at: x) == 0.5 })
+     }
++
++    /// z an integer in [0, 3] (column 0), c₁ to c_K in [0, 10] (columns 1 to K) and w in
++    /// [0, 0.5] (column K + 1), with the rows `z − c₁ ≤ 0` (row 0), `c_k − c_{k+1} = 0`
++    /// (rows 1 to K − 1) and `c_K − w = 0` (row K); and the point with every column at 0.5.
++    static func chainModel(links: Int) -> (lp: CompiledLP, point: [Double]) {
++        let n = links + 2
++        var rows: [[Double]] = []
++        for i in 0...links {
++            var row = [Double](repeating: 0, count: n)
++            row[i] = 1
++            row[i + 1] = -1
++            rows.append(row)
++        }
++        let lp = denseMIP(
++            c: [Double](repeating: 0, count: n), rows: rows, rl: [-inf] + [Double](repeating: 0, count: links),
++            ru: [Double](repeating: 0, count: links + 1), xu: [3] + [Double](repeating: 10, count: links) + [0.5],
++            integer: [0])
++        return (lp, [Double](repeating: 0.5, count: n))
++    }
++
++    /// At most 4 rows are added. On the chain of K links the base after k aggregations is
++    /// `z − c_{k+1} ≤ 0`, which gives no cut (its side is 0), and after K it is `z − w ≤ 0`:
++    /// w is at its upper bound 0.5, `z ≤ 0.5` is rounded to `z ≤ 0`, and the point is cut off
++    /// by 0.5. Each c_k is cancelled by the one row that holds it and is not used: the row
++    /// before holds it too, tight and with as few entries, and is the lower.
++    /// - K = 1 to 4: the cut is found, after K rows.
++    /// - K = 5: nothing is found; the fifth row, added by hand, gives the cut.
++    @Test func atMostFourRowsAreAdded() throws {
++        #expect(MIRCuts.maxAggregation == 4)
++        for links in 1...4 {
++            let (lp, x) = Self.chainModel(links: links)
++            let start = (row: 0, base: try #require(MIRCuts.mirBases(row: 0, lp: lp).first))
++            let cuts = MIRCuts.aggregatedMIRCuts(start: start, x: x, lp: lp, vubs: [:])
++            #expect(cuts.count == 1, "\(links) links")
++            #expect(cuts.first?.columns == [0] && cuts.first?.coefficients == [-1] && cuts.first?.lower == 0, "\(links) links")
++            #expect(cuts.first?.violation(at: x) == 0.5, "\(links) links")
++        }
++        let (lp, x) = Self.chainModel(links: 5)
++        var base = try #require(MIRCuts.mirBases(row: 0, lp: lp).first)
++        #expect(MIRCuts.aggregatedMIRCuts(start: (row: 0, base: base), x: x, lp: lp, vubs: [:]).isEmpty)
++        var used: Set<Int> = [0]
++        for step in 1...5 {
++            #expect(MIRCuts.mirCut(base: base, x: x, lp: lp, vubs: [:]) == nil, "before row \(step)")
++            let column = try #require(MIRCuts.columnToCancel(base, x: x, lp: lp))
++            let found = try #require(MIRCuts.partner(for: column, in: base, used: used, x: x, lp: lp))
++            #expect(column == Int32(step) && found.row == step && found.multiplier == 1)
++            base = try #require(MIRCuts.aggregate(base, row: found.row, multiplier: found.multiplier, cancelling: column, lp: lp))
++            used.insert(found.row)
++        }
++        #expect(base == MIRBase(columns: [0, 6], coefficients: [1, -1], rhs: 0))
++        let cut = try #require(MIRCuts.mirCut(base: base, x: x, lp: lp, vubs: [:]))
++        #expect(cut.columns == [0] && cut.coefficients == [-1] && cut.lower == 0 && cut.violation(at: x) == 0.5)
++    }
++
++    /// A cut is returned where the point violates it by more than 1e-6. z an integer in
++    /// [0, 3] with `z ≤ 2.5`, which is rounded to `z ≤ 2`: at 2 + 5e-7 the cut exists and is
++    /// not returned, at 2 + 2e-6 it is.
++    @Test func aCutViolatedByNoMoreThanTheThresholdIsNotReturned() throws {
++        let lp = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [2.5], xu: [3], integer: [0])
++        let start = (row: 0, base: try #require(MIRCuts.mirBases(row: 0, lp: lp).first))
++        let near = try #require(MIRCuts.mirCut(base: start.base, x: [2 + 5e-7], lp: lp, vubs: [:]))
++        #expect(near.columns == [0] && near.coefficients == [-1] && near.lower == -2)
++        #expect(near.violation(at: [2 + 5e-7]) > 0 && near.violation(at: [2 + 5e-7]) <= 1e-6)
++        #expect(MIRCuts.aggregatedMIRCuts(start: start, x: [2 + 5e-7], lp: lp, vubs: [:]).isEmpty)
++        let far = MIRCuts.aggregatedMIRCuts(start: start, x: [2 + 2e-6], lp: lp, vubs: [:])
++        #expect(far.count == 1 && far.first?.lower == -2 && far.first?.coefficients == [-1])
++        #expect(MIRCuts.minViolation == 1e-6)
++    }
++
++    /// Where the farthest column has no row, the aggregation ends: the next farthest is not
++    /// tried (the row's letter; §13.17, item 51). z an integer in [0, 3], c₁ and c₂ in
++    /// [0, 10], w in [0, 0.375] (columns 0 to 3), with `z + c₁ − c₂ ≤ 0.375` (row 0) and
++    /// `c₂ − w = 0` (row 1), at (0.25, 0.5, 0.375, 0.375).
++    /// - c₁ is 0.5 from its bound and c₂ 0.375: c₁ is named, no other row holds it, and
++    ///   nothing is returned (the start row alone gives `z − 1.6c₂ ≤ 0`, which the point
++    ///   satisfies).
++    /// - c₂ has a row: `z + c₁ − w ≤ 0.375`, and with w at its upper bound and c₁ dropped
++    ///   `z ≤ 0.75`, rounded to `z ≤ 0`, which the point violates by 0.25.
++    @Test func whenTheFarthestColumnHasNoRowTheAggregationEnds() throws {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, 1, -1, 0], [0, 0, 1, -1]], rl: [-inf, 0], ru: [0.375, 0], xu: [3, 10, 10, 0.375],
++            integer: [0])
++        let x = [0.25, 0.5, 0.375, 0.375]
++        let base = try #require(MIRCuts.mirBases(row: 0, lp: lp).first)
++        #expect(MIRCuts.columnToCancel(base, x: x, lp: lp) == 1)
++        #expect(MIRCuts.partner(for: 1, in: base, used: [0], x: x, lp: lp) == nil)
++        #expect(MIRCuts.aggregatedMIRCuts(start: (row: 0, base: base), x: x, lp: lp, vubs: [:]).isEmpty)
++        let found = try #require(MIRCuts.partner(for: 2, in: base, used: [0], x: x, lp: lp))
++        let next = try #require(MIRCuts.aggregate(base, row: found.row, multiplier: found.multiplier, cancelling: 2, lp: lp))
++        #expect(next == MIRBase(columns: [0, 1, 3], coefficients: [1, 1, -1], rhs: 0.375))
++        let cut = try #require(MIRCuts.mirCut(base: next, x: x, lp: lp, vubs: [:]))
++        #expect(cut.columns == [0] && cut.coefficients == [-1] && cut.lower == 0 && cut.violation(at: x) == 0.25)
++    }
++
++    // MARK: CUT-21.6: the cuts of an aggregation hold
++
++    /// Small mixed model k of row CUT-21.6: 2 to 5 integer columns of at most 4 values each
++    /// (the first is binary; at most 128 assignments in all) and 2 to 4 continuous ones, of
++    /// which the first is at least 0 and, on two models of three, has a variable upper bound
++    /// on the binary; the others are in [0, u], in [l, u] with l below 0, in [0, ∞) or in
++    /// (−∞, u]. 2 to 4 rows, each an equality, `≤`, `≥` or ranged, are built around a mixed
++    /// point of the box, so that the model has a point; on the continuous columns their
++    /// entries are mostly ±1, ±2 and ±0.5, so that rows cancel one another's columns exactly,
++    /// and otherwise fractional. Minimized, with costs that keep the relaxation bounded.
++    static func aggregationModel(_ k: Int) -> CompiledLP {
++        var rng = SeededGenerator(seed: UInt64(0x21_06_00 + k))
++        let integers = 2 + k % 4
++        let continuous = 2 + (k / 4) % 3
++        let n = integers + continuous
++        var (xl, xu, inside, cost): ([Double], [Double], [Double], [Double]) = ([], [], [], [])
++        var assignments = 1
++        for j in 0..<integers {
++            var span = j == 0 || rng.chance(0.5) ? 1 : rng.integer(in: 2...3)
++            if assignments * (span + 1) * (1 << (integers - 1 - j)) > 128 { span = 1 }
++            assignments *= span + 1
++            let low = j == 0 ? 0 : rng.integer(in: -1...1)
++            xl.append(Double(low))
++            xu.append(Double(low + span))
++            inside.append(Double(low + rng.integer(in: 0...span)))
++            cost.append(rng.uniform(in: -10...10))
++        }
++        let hasVariableBound = k % 3 != 0
++        let variableBound = Double(rng.integer(in: 2...8))
++        for q in 0..<continuous {
++            switch q == 0 ? 0 : rng.integer(in: 0...4) {
++            case 0, 1:
++                let high = q == 0 ? inf : rng.uniform(in: 1...8)
++                xl.append(0)
++                xu.append(high)
++                if q == 0 {
++                    inside.append(hasVariableBound ? variableBound * inside[0] * rng.uniform() : rng.uniform(in: 0...6))
++                } else {
++                    inside.append(high * rng.uniform())
++                }
++                cost.append(q == 0 ? rng.uniform(in: 0...10) : rng.uniform(in: -10...10))
++            case 2:
++                let (low, span) = (rng.uniform(in: -3...(-0.5)), rng.uniform(in: 1...6))
++                xl.append(low)
++                xu.append(low + span)
++                inside.append(low + span * rng.uniform())
++                cost.append(rng.uniform(in: -10...10))
++            case 3:
++                xl.append(0)
++                xu.append(inf)
++                inside.append(rng.uniform(in: 0...6))
++                cost.append(rng.uniform(in: 0...10))
++            default:
++                let high = rng.uniform(in: -2...5)
++                xl.append(-inf)
++                xu.append(high)
++                inside.append(high - rng.uniform(in: 0...6))
++                cost.append(rng.uniform(in: -10...0))
++            }
++        }
++        var (rows, rl, ru): ([[Double]], [Double], [Double]) = ([], [], [])
++        if hasVariableBound {
++            // x ≤ u·y on the first continuous column and the binary.
++            var row = [Double](repeating: 0, count: n)
++            row[integers] = 1
++            row[0] = -variableBound
++            rows.append(row)
++            rl.append(-inf)
++            ru.append(0)
++        }
++        for _ in 0..<(2 + (k / 2) % 3) {
++            var row = [Double](repeating: 0, count: n)
++            for j in 0..<integers where rng.chance(0.6) {
++                row[j] = rng.chance(0.6) ? Double(rng.integer(in: 1...4)) * (rng.chance(0.5) ? 1 : -1) : rng.uniform(in: -4.5...4.5)
++            }
++            for j in integers..<n where rng.chance(0.75) {
++                row[j] = rng.chance(0.7) ? [1, -1, 2, -2, 0.5, -0.5][rng.integer(in: 0...5)] : rng.uniform(in: -5...5)
++            }
++            if row.allSatisfy({ $0 == 0 }) { row[integers] = 1 }
++            var activity = 0.0
++            for j in 0..<n { activity += row[j] * inside[j] }
++            switch rng.integer(in: 0...9) {
++            case 0...3:
++                rl.append(activity)
++                ru.append(activity)
++            case 4...6:
++                rl.append(-inf)
++                ru.append(activity + rng.uniform(in: 0...1.5))
++            case 7...8:
++                rl.append(activity - rng.uniform(in: 0...1.5))
++                ru.append(inf)
++            default:
++                rl.append(activity - rng.uniform(in: 0...1.5))
++                ru.append(activity + rng.uniform(in: 0...1.5))
++            }
++            rows.append(row)
++        }
++        return denseMIP(c: cost, rows: rows, rl: rl, ru: ru, xl: xl, xu: xu, integer: Array(0..<integers))
++    }
++
++    /// Every cut of every start row of `lp` at `x`, in the order of the start rows.
++    static func aggregatedCuts(of lp: CompiledLP, at x: [Double]) -> (cuts: [Cut], starts: Int, aggregated: Int) {
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        var (cuts, aggregated): ([Cut], Int) = ([], 0)
++        let starts = MIRCuts.startRows(lp: lp, x: x)
++        for start in starts {
++            let own = MIRCuts.mirCut(base: start.base, x: x, lp: lp, vubs: vubs)
++            let ownIsReturned = own.map { $0.violation(at: x) > MIRCuts.minViolation } ?? false
++            let found = MIRCuts.aggregatedMIRCuts(start: start, x: x, lp: lp, vubs: vubs)
++            aggregated += found.count - (ownIsReturned ? 1 : 0)
++            cuts += found
++        }
++        return (cuts, starts.count, aggregated)
++    }
++
++    /// Row CUT-21.6 (§6.10, last paragraph, with the oracle of CUT-19.2). On 100 small mixed
++    /// models (20 in a debug build), from every start row at the optimum of the relaxation:
++    /// every cut is violated there by more than 1e-6 and by no point of the model by more
++    /// than 1e-7, whatever the assignment of the integer columns; and a second run returns
++    /// the same cuts, number for number.
++    @Test func aggregatedCutsAreValidByMixedEnumeration() async throws {
++        #if DEBUG
++            let models = 20
++        #else
++            let models = 100
++        #endif
++        var (solved, starts, cuts, aggregated, withAggregated, tight, worst) = (0, 0, 0, 0, 0, 0, -inf)
++        for k in 0..<models {
++            let lp = Self.aggregationModel(k)
++            let relaxation = try await Self.simplex.solve(lp)
++            guard relaxation.status == .optimal, let x = relaxation.primal else {
++                Issue.record("model \(k): the relaxation is \(relaxation.status)")
++                continue
++            }
++            solved += 1
++            let first = Self.aggregatedCuts(of: lp, at: x)
++            let second = Self.aggregatedCuts(of: lp, at: x)
++            #expect(first.cuts.count == second.cuts.count, "model \(k)")
++            for (one, other) in zip(first.cuts, second.cuts) {
++                #expect(
++                    one.columns == other.columns && one.coefficients == other.coefficients && one.lower == other.lower
++                        && one.family == other.family, "model \(k): the two runs differ")
++            }
++            starts += first.starts
++            cuts += first.cuts.count
++            aggregated += first.aggregated
++            if first.aggregated > 0 { withAggregated += 1 }
++            for cut in first.cuts {
++                #expect(cut.family == .mir && cut.isFinite && cut.violation(at: x) > 1e-6, "model \(k)")
++                let violation = try await IntegerEnumeration.worstCutViolation(
++                    columns: cut.columns, coefficients: cut.coefficients, atLeast: cut.lower, on: lp, lp: Self.solveLP)
++                guard let violation else {
++                    Issue.record("model \(k): the oracle gives no number")
++                    continue
++                }
++                #expect(violation <= 1e-7, "model \(k): violated by \(violation) at a point of the model")
++                worst = max(worst, violation)
++                if violation >= -1e-7 { tight += 1 }
++            }
++        }
++        print(
++            "aggregatedCutsAreValidByMixedEnumeration: \(solved) of \(models) models solved, \(starts) start rows, \(cuts) cuts, "
++                + "\(aggregated) of them of aggregated bases on \(withAggregated) models, \(tight) tight at a point, the worst \(worst)")
++        #expect(solved == models && cuts >= models / 2 && aggregated >= models / 5, "\(solved), \(cuts), \(aggregated)")
++    }
+ }
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests+ReviewGaps.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests+ReviewGaps.swift
+@@ -1335,5 +1335,188 @@
+         #expect(cleaned.family == .mir && cleaned.columns == cut.columns && cleaned.coefficients == cut.coefficients)
+         #expect(cleaned.lower == 3 - Cut.gomoryRelaxation * 4 && cleaned.violation(at: x) > 0.49)
+         #expect(abs(cleaned.efficacy - 0.5 / 3.0.squareRoot()) <= 1e-8, "\(cleaned.efficacy)")
++    }
++
++    // MARK: Review of CUT-21.1 (the rows to start from)
++
++    /// Finding L1: the tolerance of a side reads the size of the side, also where the side
++    /// is below 0. `z ≥ 1000.5` is the base `−z ≤ −1000.5`: at 1000.5 + 5e-4 its slack is
++    /// within 1e-6·1000.5, at 1000.5 + 2e-3 it is not. Mutant: `max(1, base.rhs)`, without
++    /// the absolute value, which reads 1 for every side below 0.
++    @Test func theToleranceOfASideBelowZeroReadsItsSize() {
++        let lp = denseMIP(c: [0], rows: [[1]], rl: [1000.5], ru: [inf], xu: [2000], integer: [0])
++        #expect(
++            MIRCuts.startRows(lp: lp, x: [1000.5 + 5e-4]).map(\.base) == [MIRBase(columns: [0], coefficients: [-1], rhs: -1000.5)])
++        #expect(MIRCuts.startRows(lp: lp, x: [1000.5 + 2e-3]).isEmpty)
+     }
++
++    /// Finding L2: a slack of exactly the tolerance is tight. `z ≤ 0` at −1e-6 has the slack
++    /// 1e-6, and the tolerance 1e-6·max(1, 0) is the same double; one unit in the last place
++    /// more slack is not tight. Mutant: `<` for `<=` in `isTight`.
++    @Test func aSlackOfExactlyTheToleranceIsTight() {
++        let base = MIRBase(columns: [0], coefficients: [1], rhs: 0)
++        #expect(MIRCuts.slack(of: base, at: [-1e-6]) == MIRCuts.rowTightness)
++        #expect(MIRCuts.isTight(base, at: [-1e-6]) && !MIRCuts.isTight(base, at: [(-1e-6).nextDown]))
++    }
++
++    /// Finding L3: a distance of exactly 1e-6 from an integer is not fractional. `z ≤ 0` at
++    /// 1e-6 is violated, which is tight, and z is 1e-6 from 0: no start row; one unit in the
++    /// last place farther, there is one. Mutant: `>=` for `>` in `most > minFractionality`.
++    @Test func aDistanceOfExactlyTheToleranceIsNotFractional() {
++        let lp = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [0], xu: [3], integer: [0])
++        #expect(MIRCuts.fractionality(1e-6) == MIRCuts.minFractionality)
++        #expect(MIRCuts.startRows(lp: lp, x: [1e-6]).isEmpty)
++        #expect(MIRCuts.startRows(lp: lp, x: [(1e-6).nextUp]).map(\.row) == [0])
++    }
++
++    /// Finding L4: the column a row counts by need not be its first. z₀ to z₄ integers in
++    /// [0, 3] at (0.25, 0.5, 0.4, 0.45, 0.35):
++    /// - row 0, `z₀ + z₁ ≤ 0.75`: its most fractional column is the second, 0.5;
++    /// - row 1, `z₂ ≤ 0.4`: 0.4;
++    /// - row 2, `z₃ + z₄ ≤ 0.8`: its most fractional column is the first, 0.45.
++    /// The order is rows 0, 2, 1. Mutants: a row counted by its first fractional integer
++    /// column (rows 2, 1, 0), and by its last (rows 0, 1, 2).
++    @Test func theColumnARowCountsByNeedNotBeItsFirst() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0, 0], rows: [[1, 1, 0, 0, 0], [0, 0, 1, 0, 0], [0, 0, 0, 1, 1]], rl: [-inf, -inf, -inf],
++            ru: [0.75, 0.4, 0.8], xu: [3, 3, 3, 3, 3], integer: [0, 1, 2, 3, 4])
++        #expect(MIRCuts.startRows(lp: lp, x: [0.25, 0.5, 0.4, 0.45, 0.35]).map(\.row) == [0, 2, 1])
++    }
++
++    /// Finding L5, the sentence corrected: a value that is a NaN makes its rows not tight; an
++    /// infinite one is read as the slack it gives. `z₀ + z₁ + t ≤ 1.75` (row 0) and
++    /// `z₂ ≤ 0.25` (row 1) with z₁ at 0.5, z₂ and t at 0.25: with z₀ at +∞ row 0 is violated
++    /// without end, which is tight, and it starts by z₁ (an infinite value has no distance
++    /// from an integer); with z₀ at −∞ its slack is infinite; with a NaN the slack is one.
++    /// Nothing traps. No mutant: this shows what the corrected sentence says.
++    @Test func anInfiniteValueIsReadAsTheSlackItGives() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, 1, 0, 1], [0, 0, 1, 0]], rl: [-inf, -inf], ru: [1.75, 0.25], xu: [3, 3, 3, 4],
++            integer: [0, 1, 2])
++        #expect(MIRCuts.startRows(lp: lp, x: [inf, 0.5, 0.25, 0.25]).map(\.row) == [0, 1])
++        #expect(MIRCuts.startRows(lp: lp, x: [-inf, 0.5, 0.25, 0.25]).map(\.row) == [1])
++        #expect(MIRCuts.startRows(lp: lp, x: [.nan, 0.5, 0.25, 0.25]).map(\.row) == [1])
++    }
++
++    // MARK: Review of CUT-21.2 (the column to cancel)
++
++    /// Finding L1: a distance of exactly 1e-6 from a bound is not "strictly between". c in
++    /// [0, 4] at 1e-6 is 1e-6 above its lower bound; c in [−1, 2e-6] at 1e-6 is 1e-6 below
++    /// its upper bound (2e-6 − 1e-6 is 1e-6 as doubles). Neither is cancelled; one unit in
++    /// the last place farther inside, each is. Mutants: `>=` for `>` on `below`, and on
++    /// `above`.
++    @Test func aDistanceOfExactlyTheToleranceIsNotBetweenTheBounds() {
++        let base = MIRBase(columns: [0, 1], coefficients: [1, 1], rhs: 0)
++        let lower = denseMIP(c: [0, 0], rows: [[1, 1]], rl: [-inf], ru: [0], xu: [4, 3], integer: [1])
++        #expect(1e-6 - 0 == MIRCuts.boundDistance)
++        #expect(MIRCuts.columnToCancel(base, x: [1e-6, 0.5], lp: lower) == nil)
++        #expect(MIRCuts.columnToCancel(base, x: [(1e-6).nextUp, 0.5], lp: lower) == 0)
++        let upper = denseMIP(c: [0, 0], rows: [[1, 1]], rl: [-inf], ru: [0], xl: [-1, 0], xu: [2e-6, 3], integer: [1])
++        #expect(2e-6 - 1e-6 == MIRCuts.boundDistance)
++        #expect(MIRCuts.columnToCancel(base, x: [1e-6, 0.5], lp: upper) == nil)
++        #expect(MIRCuts.columnToCancel(base, x: [(1e-6).nextDown, 0.5], lp: upper) == 0)
++    }
++
++    // MARK: Review of CUT-21.3 (the row that cancels it)
++
++    /// Finding L2: a multiplier that underflows gives no partner, and neither does a base
++    /// that holds the column with 0 or with an infinite coefficient. c in [0, 10], z an
++    /// integer in [0, 3], t in [0, 10], with `−2⁴⁰·c + t ≤ 0` (row 0), tight at (0, 0.5, 0).
++    /// - `a_base` = 1: the multiplier is 2⁻⁴⁰.
++    /// - `a_base` = 1e-320: the quotient, 9e-333, is below the smallest double, and rounded
++    ///   downward it is not above 0. Mutant: the test `multiplier > 0` left out.
++    /// - `a_base` = 0 or ∞, or a row whose entry is not finite: nothing. The three tests that
++    ///   refuse these first (`own != 0`, `own.isFinite`, `entry.isFinite`) can each be left
++    ///   out and nothing changes: the multiplier is then 0 or infinite and is refused as
++    ///   such, and a row with an entry that is not finite has no base (three mutants, none
++    ///   of which any test can tell from the code).
++    @Test func aMultiplierThatUnderflowsGivesNoPartner() {
++        let lp = denseMIP(c: [0, 0, 0], rows: [[-0x1p40, 0, 1]], rl: [-inf], ru: [0], xu: [10, 3, 10], integer: [1])
++        let x = [0, 0.5, 0]
++        func found(_ own: Double) -> (row: Int, multiplier: Double)? {
++            MIRCuts.partner(for: 0, in: MIRBase(columns: [0, 1], coefficients: [own, -4], rhs: 0), used: [], x: x, lp: lp)
++        }
++        #expect(found(1)?.row == 0 && found(1)?.multiplier == 0x1p-40)
++        #expect(found(1e-320) == nil)
++        #expect(found(0) == nil && found(inf) == nil)
++        let broken = denseMIP(c: [0, 0, 0], rows: [[-inf, 0, 1]], rl: [-inf], ru: [0], xu: [10, 3, 10], integer: [1])
++        let base = MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0)
++        #expect(MIRCuts.partner(for: 0, in: base, used: [], x: x, lp: broken) == nil)
++    }
++
++    // MARK: Review of CUT-21.4 (the aggregate)
++
++    /// Finding M1: a lower bound above 0 is owed nothing, and nothing is taken back for it.
++    /// c in [0, 8], t in [1, 8], z in [−10, 10], with `−10c + 3t ≤ 3` (row 0) and the base
++    /// `c + z ≤ −0.3`; the multiplier is the double below 1/10, as `partner` gives it. With
++    /// u = 2⁻⁵⁶: `3·multiplier` is stored 3u below itself, as 0.29999999999999993, and
++    /// dropping `3u·t` from the left-hand side only lowers it; the side is
++    /// −0.3 + 3·multiplier = −u, a double. The point (0, 1, −0.3) is on the base, on the row
++    /// and on t's bound, and the aggregate keeps it, with the slack 3u. Mutant: the price
++    /// `gap·(−xl)` without the `max(0, …)`, which takes 4u from the side and cuts that point
++    /// off.
++    @Test func aLowerBoundAboveZeroIsOwedNothing() throws {
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[-10, 3, 0]], rl: [-inf], ru: [3], xl: [0, 1, -10], xu: [8, 8, 10], integer: [2])
++        let base = MIRBase(columns: [0, 2], coefficients: [1, 1], rhs: -0.3)
++        let unit = 0x1p-56
++        let found = try #require(MIRCuts.aggregate(base, row: 0, multiplier: (0.1).nextDown, cancelling: 0, lp: lp))
++        #expect(found == MIRBase(columns: [1, 2], coefficients: [(0.3).nextDown, 1], rhs: -unit))
++        let x = [0, 1, -0.3]
++        #expect(MIRCuts.slack(of: base, at: x) == 0 && MIRCuts.slack(of: found, at: x) == 3 * unit)
++    }
++
++    /// Finding M2: the side is stored not below a sum that is no double. c and t in [0, 10],
++    /// z an integer in [0, 3], with `−c + t ≤ 0.7` (row 0) and the base `c + z ≤ 0.1`: the
++    /// multiplier 1 cancels c exactly and the side is 0.1 + 0.7, which as doubles is
++    /// 7205759403792794·2⁻⁵⁶ + 6305039478318694·2⁻⁵³ = 7205759403792793.25·2⁻⁵³: no double.
++    /// To nearest it is 0.7999999999999999, below the sum; stored upward it is 0.8. Mutant:
++    /// the side stored to nearest.
++    @Test func theSideIsStoredNotBelowASumThatIsNoDouble() throws {
++        let lp = denseMIP(c: [0, 0, 0], rows: [[-1, 1, 0]], rl: [-inf], ru: [0.7], xu: [10, 10, 3], integer: [2])
++        let base = MIRBase(columns: [0, 2], coefficients: [1, 1], rhs: 0.1)
++        let nearest = 0.1 + 0.7
++        // What the sum to nearest left out (0.7 is the larger term, so one subtraction
++        // recovers it) is above 0.
++        #expect(nearest == (0.8).nextDown && 0.1 - (nearest - 0.7) > 0)
++        let found = try #require(MIRCuts.aggregate(base, row: 0, multiplier: 1, cancelling: 0, lp: lp))
++        #expect(found == MIRBase(columns: [1, 2], coefficients: [1, 1], rhs: 0.8))
++    }
++
++    // MARK: Review of CUT-21.5 (the cuts of an aggregation)
++
++    /// Finding L2: a cut violated by exactly 1e-6 is not returned. z an integer in [0, 3]
++    /// with the base `z ≤ 0.5`, which is rounded to `z ≤ 0`: at 1e-6 the cut exists and its
++    /// violation is 1e-6, the threshold itself; one unit in the last place more, it is
++    /// returned. Mutant: `>=` for `>` on the violation.
++    @Test func aCutViolatedByExactlyTheThresholdIsNotReturned() throws {
++        let lp = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [0.5], xu: [3], integer: [0])
++        let start = (row: 0, base: try #require(MIRCuts.mirBases(row: 0, lp: lp).first))
++        let cut = try #require(MIRCuts.mirCut(base: start.base, x: [1e-6], lp: lp, vubs: [:]))
++        #expect(cut.violation(at: [1e-6]) == MIRCuts.minViolation)
++        #expect(MIRCuts.aggregatedMIRCuts(start: start, x: [1e-6], lp: lp, vubs: [:]).isEmpty)
++        #expect(MIRCuts.aggregatedMIRCuts(start: start, x: [(1e-6).nextUp], lp: lp, vubs: [:]).count == 1)
++    }
++
++    /// Finding L3: the row the aggregation starts from is not added to itself. z an integer
++    /// in [0, 3], c and w in [0, 10] (columns 0 to 2), with the equality `z − c = 0` (row 0)
++    /// and `c + w ≤ 2.5` (row 1), at (2.5, 2.5, 0). From the upper side of row 0,
++    /// `z − c ≤ 0`, which alone gives nothing: c is cancelled by row 1, `z + w ≤ 2.5`, w is
++    /// dropped and `z ≤ 2` is violated by 0.5. The lower side of row 0, `−z + c ≤ 0`, would
++    /// cancel c too, has as few entries and the lower index, and added to the upper side it
++    /// leaves `0 ≤ 0`. Mutant: the start row not among the rows used.
++    @Test func theStartRowIsNotAddedToItself() throws {
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, -1, 0], [0, 1, 1]], rl: [0, -inf], ru: [0, 2.5], xu: [3, 10, 10], integer: [0])
++        let x = [2.5, 2.5, 0]
++        let start = (row: 0, base: try #require(MIRCuts.mirBases(row: 0, lp: lp).first))
++        #expect(start.base == MIRBase(columns: [0, 1], coefficients: [1, -1], rhs: 0))
++        #expect(MIRCuts.mirCut(base: start.base, x: x, lp: lp, vubs: [:]) == nil)
++        // Without the rows used, the start row's other side is the partner.
++        #expect(MIRCuts.partner(for: 1, in: start.base, used: [], x: x, lp: lp)?.row == 0)
++        #expect(MIRCuts.partner(for: 1, in: start.base, used: [0], x: x, lp: lp)?.row == 1)
++        let cuts = MIRCuts.aggregatedMIRCuts(start: start, x: x, lp: lp, vubs: [:])
++        #expect(cuts.count == 1 && cuts.first?.columns == [0] && cuts.first?.coefficients == [-1] && cuts.first?.lower == -2)
++        #expect(cuts.first?.violation(at: x) == 0.5)
++    }
+ }
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutReviewFindingTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutReviewFindingTests.swift
+@@ -413,5 +413,133 @@
+         let large = seconds(400)
+         let small = min(seconds(100), seconds(100), seconds(100))
+         #expect(large <= 8 * small, "100 terms: \(small) s; 400 terms: \(large) s")
++    }
++
++    // MARK: Review of CUT-21.1 (the rows to start from)
++
++    /// Finding M1 (medium; §13.17, item 51 (a)). Tightness is read against the side alone,
++    /// `1e-6·max(1, |rhs|)`, so a row with large terms and a small side is not tight at the
++    /// best point there is. `a₀z₀ + a₁z₁ + a₂z₂ + a₃z₃ − t ≤ 0` with terms of 1e10 to 1e11,
++    /// z at fractional values and t the double nearest to their sum: the slack is half a
++    /// unit in the last place of t (1e-5 in exact arithmetic, 3e-5 as it is summed), ten
++    /// times the tolerance, and the row is not started from. The solver's own test of a row
++    /// is relative to the size of its terms, and HiGHS takes a slack within its feasibility
++    /// tolerance.
++    @Test func aTightRowWithLargeTermsIsAStartRow() {
++        let a = [42182615595.78746, 51133214255.66065, 81884987531.17117, 34204824444.48873]
++        let lp = denseMIP(
++            c: [0, 0, 0, 0, 0], rows: [a + [-1]], rl: [-inf], ru: [0], xu: [1, 1, 1, 1, 1e12], integer: [0, 1, 2, 3])
++        let x = [0.5263037448063002, 0.47755954205652185, 0.9546968469613308, 0.8043499769193377, 152308012099.53043]
++        let base = MIRBase(columns: [0, 1, 2, 3, 4], coefficients: a + [-1], rhs: 0)
++        // The slack is a rounding of t: two units in its last place at most.
++        #expect(abs(MIRCuts.slack(of: base, at: x)) <= 2 * x[4].ulp)
++        #expect(MIRCuts.startRows(lp: lp, x: x).map(\.row) == [0])
++    }
++
++    /// Finding L7 (low; item 51 (b)). "Fractional" is read against a fixed 1e-6, whatever
++    /// integrality tolerance the search was given: `startRows` takes none. With a tolerance
++    /// of 1e-9 the search branches on a column at 2 + 5e-7 and no row starts from it.
++    @Test func aColumnTheSearchBranchesOnIsFractional() {
++        let lp = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [2], xu: [3], integer: [0])
++        let (integrality, value) = (1e-9, 2 + 5e-7)
++        // The search's own test of a column (`TreeSearch`), at that tolerance.
++        #expect(abs(value - value.rounded()) > integrality)
++        #expect(MIRCuts.startRows(lp: lp, x: [value]).map(\.row) == [0])
++    }
++
++    // MARK: Review of CUT-21.2 (the column to cancel)
++
++    /// Finding M1 (medium; item 51 (c)). The distance of a continuous column is measured
++    /// from its simple bounds alone, so a column that sits on its variable upper bound is
++    /// "strictly between" and, being far from 0, is named before the columns that are
++    /// inside. x ≥ 0 with `x ≤ 3y`, y binary, and c in [0, 4], at x = 1.5, y = 0.5, c = 0.5:
++    /// x is on its variable bound, where the substitution of `mirCut` measures it from, and
++    /// c is 0.5 inside. HiGHS measures from the variable bound it chose
++    /// (`HighsTransformedLp`: `ubDist` after `getBestVub`) and skips a distance of 0.
++    @Test func aColumnOnItsVariableBoundIsNotTheOneToCancel() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, 0, 2, 1], [1, -3, 0, 0]], rl: [-inf, -inf], ru: [5, 0], xu: [inf, 1, 3, 4],
++            integer: [1, 2])
++        #expect(MIRCuts.variableUpperBounds(of: lp)[0]?.bound == 3)
++        let base = MIRBase(columns: [0, 2, 3], coefficients: [1, 2, 1], rhs: 5)
++        #expect(MIRCuts.columnToCancel(base, x: [1.5, 0.5, 1.5, 0.5], lp: lp) == 3)
++    }
++
++    // MARK: Review of CUT-21.3 (the row that cancels it)
++
++    /// Finding M1 (medium; item 51 (d)). §6.10 adds a row "which is an equality or tight at
++    /// x*"; the row of the step asks for a tight side, and that is what is built, so an
++    /// equality that the point misses by more than the tolerance on its cancelling side is
++    /// passed over, though an equality gives a valid aggregate whatever its slack. Base
++    /// `c − 4z ≤ 0`, row 1 the equality `−c + t = 0`, at c = 2, z = 0.5, t = 2 − 2e-6: the
++    /// side `−c + t ≤ 0` has the slack 2e-6. HiGHS takes an equality without asking.
++    @Test func anEqualityIsAPartnerWhateverItsSlack() {
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, -4, 0], [-1, 0, 1]], rl: [-inf, 0], ru: [0, 0], xu: [10, 3, 10], integer: [1])
++        let base = MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0)
++        let found = MIRCuts.partner(for: 0, in: base, used: [0], x: [2, 0.5, 2 - 2e-6], lp: lp)
++        #expect(found?.row == 1 && found?.multiplier == 1)
+     }
++
++    /// Finding M2 (medium; item 51 (e)). On a column without a bound the row with the fewest
++    /// entries is chosen though its quotient is no double, `aggregate` then refuses it (no
++    /// bound can pay for the residue), and the aggregation ends; a row that cancels exactly
++    /// is never tried. c free, z an integer in [0, 3], t and u in [0, 10], w in [0, 20]
++    /// (columns 0 to 4), with `c − 4z ≤ 0` (row 0), `−3c + w ≤ 0` (row 1) and
++    /// `−c + t − u ≤ 4` (row 2), all tight at (6, 1.5, 10, 0, 18). Through row 2 the
++    /// aggregate is `−4z + t − u ≤ 4`, and its cut `z + (10 − t)/2 + u/2 ≥ 2` is violated by
++    /// 0.5; through row 1, with the multiplier 1/3 to nearest, nothing.
++    @Test func onAFreeColumnARowThatCancelsExactlyIsUsed() throws {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0, 0], rows: [[1, -4, 0, 0, 0], [-3, 0, 0, 0, 1], [-1, 0, 1, -1, 0]], rl: [-inf, -inf, -inf],
++            ru: [0, 0, 4], xl: [-inf, 0, 0, 0, 0], xu: [inf, 3, 10, 10, 20], integer: [1])
++        let x = [6, 1.5, 10, 0, 18]
++        let base = MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0)
++        // The cut that is there to be found, by the row that cancels exactly.
++        let exact = try #require(MIRCuts.aggregate(base, row: 2, multiplier: 1, cancelling: 0, lp: lp))
++        #expect(exact == MIRBase(columns: [1, 2, 3], coefficients: [-4, 1, -1], rhs: 4))
++        let cut = try #require(MIRCuts.mirCut(base: exact, x: x, lp: lp, vubs: [:]))
++        #expect(cut.violation(at: x) == 0.5)
++        // What the aggregation finds.
++        #expect(!MIRCuts.aggregatedMIRCuts(start: (row: 0, base: base), x: x, lp: lp, vubs: [:]).isEmpty)
++    }
++
++    /// Finding M3 (medium; item 51 (f)). Nothing limits the multiplier: a row that holds the
++    /// column with a tiny entry is the partner for its two entries, and puts 1e9 times its
++    /// other entries into the aggregate. c in [0, 10], z an integer in [0, 3], t and u in
++    /// [0, 10], with `c − 4z ≤ 0` (row 0), `−1e-9·c + t ≤ 0` (row 1) and `−c + t + u ≤ 0`
++    /// (row 2), both tight at (2, 0.5, 2e-9, 2 − 2e-9). HiGHS passes over a row whose weight
++    /// is outside [feastol, 1/feastol], 1e-6 to 1e6.
++    @Test func aRowWithATinyEntryIsNotThePartner() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, -4, 0, 0], [-1e-9, 0, 1, 0], [-1, 0, 1, 1]], rl: [-inf, -inf, -inf], ru: [0, 0, 0],
++            xu: [10, 3, 10, 10], integer: [1])
++        let base = MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0)
++        let found = MIRCuts.partner(for: 0, in: base, used: [0], x: [2, 0.5, 2e-9, 2 - 2e-9], lp: lp)
++        #expect(found?.row == 2 && found?.multiplier == 1, "row \(String(describing: found?.row)), multiplier \(String(describing: found?.multiplier))")
++    }
++
++    // MARK: Review of CUT-21.5 (the cuts of an aggregation)
++
++    /// Finding M1 (medium; item 51 (g)). A column that cancels on paper together with the
++    /// one that was named keeps a coefficient of the size of a rounding where the multiplier
++    /// is no double, and, being far from its bounds, it is named next: its rows are used,
++    /// and the aggregation ends. z an integer in [0, 3], x₁, x₂ and w in [0, 10] (columns 0
++    /// to 3), with `z − x₁ − x₂ ≤ −9.25` (row 0) and `3x₁ + 3x₂ − 3w = 0` (row 1), at
++    /// (0.5, 5, 4.75, 9.75). x₁ is cancelled with the multiplier above 1/3, x₂ keeps 2⁻⁵³,
++    /// and the next column to cancel is w, 0.25 from its bound: in exact arithmetic x₂ is
++    /// gone. HiGHS drops a coefficient below 1e-9 from the aggregate.
++    @Test func aRoundingResidueIsNotTheNextColumnToCancel() throws {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, -1, -1, 0], [0, 3, 3, -3]], rl: [-inf, 0], ru: [-9.25, 0], xu: [3, 10, 10, 10],
++            integer: [0])
++        let x = [0.5, 5, 4.75, 9.75]
++        let base = MIRBase(columns: [0, 1, 2], coefficients: [1, -1, -1], rhs: -9.25)
++        #expect(MIRCuts.columnToCancel(base, x: x, lp: lp) == 1)
++        let found = try #require(MIRCuts.partner(for: 1, in: base, used: [0], x: x, lp: lp))
++        #expect(found.row == 1 && found.multiplier == (1.0 / 3).nextUp)
++        let next = try #require(MIRCuts.aggregate(base, row: 1, multiplier: found.multiplier, cancelling: 1, lp: lp))
++        #expect(next.columns == [0, 2, 3] && next.coefficients[1] == 0x1p-53)
++        #expect(MIRCuts.columnToCancel(next, x: x, lp: lp) == 3)
++    }
+ }

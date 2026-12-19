@@ -1,0 +1,268 @@
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZZDrops {
+    struct Tally {
+        var n = 0, aNil = 0, aDrop = 0, bNil = 0, bDrop = 0, cNil = 0, cDrop = 0, above = 0, cAbove = 0
+        var worstC = 0.0, worstA = 0.0, big = 0
+        var drops: [Double] = []
+    }
+    func withBounds(_ lp: CompiledLP, _ xl: [Double], _ xu: [Double]) -> CompiledLP {
+        CompiledLP(a: lp.a, c: lp.c, c0: lp.c0, sense: lp.sense, xl: xl, xu: xu, rl: lp.rl, ru: lp.ru)
+    }
+    func look(_ tag: String, _ aug: CompiledLP, _ o: SimplexOutcome, _ t: inout Tally) {
+        guard case .optimal = o.status else { return }
+        t.n += 1
+        let a = aug.dualBound(y: o.y)
+        if a == nil { t.aNil += 1 } else if a!.droppedMultipliers > 0 { t.aDrop += 1; t.drops.append(a!.droppedMultipliers) }
+        var y = o.y
+        for i in 0..<aug.m where y[i] != 0 { if !(y[i] > 0 ? aug.rl[i] : aug.ru[i]).isFinite { y[i] = 0 } }
+        let b = aug.dualBound(y: y)
+        if b == nil { t.bNil += 1 } else if b!.droppedMultipliers > 0 { t.bDrop += 1 }
+        var p = LinearPropagator(aug)
+        _ = p.propagate(workLimit: .max)
+        let xl = zip(aug.xl, p.lower).map { $0.isFinite ? $0 : $1 }, xu = zip(aug.xu, p.upper).map { $0.isFinite ? $0 : $1 }
+        let c = withBounds(aug, xl, xu).dualBound(y: y)
+        if c == nil { t.cNil += 1 } else if c!.droppedMultipliers > 0 { t.cDrop += 1 }
+        let z = o.objective, s = max(1, abs(z))
+        if let a { t.worstA = max(t.worstA, abs(a.bound - z) / s); if a.bound > z + 1e-9 * s { t.above += 1 } }
+        if let c { let g = (z - c.bound) / s; if g > 1e-6 { t.big += 1; print("D big", tag, g) }; t.worstC = max(t.worstC, g); if c.bound > z + 1e-9 * s { t.cAbove += 1 } }
+    }
+    func show(_ name: String, _ t: Tally) {
+        let d = t.drops.sorted()
+        func q(_ f: Double) -> Double { d.isEmpty ? 0 : d[min(d.count - 1, Int(f * Double(d.count)))] }
+        print("D \(name): optimal \(t.n) | as it is: none \(t.aNil) dropped \(t.aDrop) above \(t.above) | rows zeroed: none \(t.bNil) dropped \(t.bDrop) | + implied bounds: none \(t.cNil) dropped \(t.cDrop) above \(t.cAbove), below the objective by at most \(t.worstC), by more than 1e-6 \(t.big) | drop median \(q(0.5)) p90 \(q(0.9)) max \(d.last ?? 0)")
+    }
+    @Test func drops() async throws {
+        let h = CutTests()
+        var ordinary = Tally()
+        for (k, (s, c)) in try await h.loopCases(200, seed: 0x11_44).enumerated() {
+            let o = try await h.loopResolve(s, with: [c]); look("ordinary \(k)", CutLoop.augmented(s.lp, with: [c], firstName: 1), o, &ordinary)
+        }
+        show("ordinary", ordinary)
+        var net = Tally()
+        for file in ["afiro", "sc50a", "sc50b", "adlittle", "blend", "share2b", "stocfor1", "recipe", "israel", "brandy", "degen2", "kb2", "sc105", "scagr7", "share1b", "boeing2"] {
+            guard let lp = try? NetlibFixtures.load(file) else { print("D no", file); continue }
+            let an = try await Simplex(.dual, presolve: false).solve(lp)
+            guard an.status == .optimal, let x = an.primal else { continue }
+            let s = SolvedLP(lp: lp, basis: an.basis, x: x); var rng = SeededGenerator(seed: 0x11_45); var one = Tally()
+            for _ in 0..<3 { if let c = try await h.loopViolatedRow(of: s, using: &rng) {
+                let o = try await h.loopResolve(s, with: [c]); let aug = CutLoop.augmented(lp, with: [c], firstName: 1); look(file, aug, o, &net); look(file, aug, o, &one) } }
+            show("netlib " + file, one)
+        }
+        show("netlib", net)
+        var wide = Tally()
+        for seed: UInt64 in 0..<900 {
+            guard let (s, c) = try await h.loopWideCase(seed: seed) else { continue }
+            let o = try await h.loopResolve(s, with: c); look("wide \(seed)", CutLoop.augmented(s.lp, with: c, firstName: 1), o, &wide)
+        }
+        show("wide", wide)
+    }
+}
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZZBox {
+    struct T { var n = 0, none = 0, above = 0, aboveAll = 0; var loss: [Double] = []; var worstAbove = -Double.infinity }
+    func missed(_ lp: CompiledLP, _ x: [Double]) -> (Double, Double) {
+        var r = [Double](repeating: 0, count: lp.m), g = [Double](repeating: 1, count: lp.m)
+        for j in 0..<lp.n { for p in lp.a.range(ofColumn: j) { let i = Int(lp.a.rowIndex[p]); r[i] += lp.a.values[p] * x[j]; g[i] = max(g[i], abs(lp.a.values[p] * x[j])) } }
+        var a = 0.0, q = 0.0
+        for i in 0..<lp.m { let v = max(lp.rl[i] - r[i], r[i] - lp.ru[i], 0); a = max(a, v); q = max(q, v / g[i]) }
+        for j in 0..<lp.n { let v = max(lp.xl[j] - x[j], x[j] - lp.xu[j], 0); a = max(a, v); q = max(q, v / max(1, abs(x[j]))) }
+        return (a, q)
+    }
+    func box(_ lp: CompiledLP, _ o: SimplexOutcome, _ k: Double, whole: Bool, capped: Bool) -> Double? {
+        var y = o.y
+        for i in 0..<lp.m where y[i] != 0 { if !(y[i] > 0 ? lp.rl[i] : lp.ru[i]).isFinite { y[i] = 0 } }
+        let all = o.x.reduce(1) { max($0, abs($1)) }
+        let r = o.x.map { k * (whole ? all : max(1, abs($0))) }
+        let l = CompiledLP(a: lp.a, c: lp.c, c0: lp.c0, sense: lp.sense, xl: zip(lp.xl, r).map { $0.isFinite ? $0 : -$1 }, xu: zip(lp.xu, r).map { $0.isFinite ? $0 : $1 }, rl: lp.rl, ru: lp.ru)
+        return l.dualBound(y: y).map { capped ? min($0.bound, o.objective) : $0.bound }
+    }
+    @Test func boxes() async throws {
+        let h = CutTests()
+        let ks: [(String, Double, Bool, Bool)] = [("as it is", 0, false, false), ("K=1", 1, false, false), ("K=2", 2, false, false), ("K=10", 10, false, false), ("K=1e3", 1e3, false, false), ("K=1e6", 1e6, false, false), ("K=1e3 of the largest", 1e3, true, false), ("K=2 capped", 2, false, true), ("K=1e3 capped", 1e3, false, true)]
+        func look(_ tag: String, _ aug: CompiledLP, _ o: SimplexOutcome, _ t: inout [T]) async throws {
+            guard case .optimal = o.status else { return }
+            var ref = Double.infinity
+            for method in [Simplex.Method.dual, .primal] {
+                let s = try await Simplex(method, presolve: false).solve(aug)
+                guard s.status == .optimal, let x = s.primal else { continue }
+                let v = missed(aug, x); guard v.0 < 1e-6, v.1 < 1e-11 else { continue }
+                ref = min(ref, zip(aug.c, x).reduce(aug.c0) { $0 + $1.0 * $1.1 })
+            }
+            guard ref.isFinite else { return }
+            for (i, k) in ks.enumerated() {
+                t[i].n += 1
+                guard let b = k.1 == 0 ? o.dualBound : box(aug, o, k.1, whole: k.2, capped: k.3) else { t[i].none += 1; continue }
+                let g = (ref - b) / max(1, abs(ref)); t[i].loss.append(g); t[i].worstAbove = max(t[i].worstAbove, -g)
+                if g < -1e-9 { t[i].above += 1; print("X above", tag, k.0, -g) }
+            }
+        }
+        func show(_ name: String, _ t: [T]) {
+            for (i, k) in ks.enumerated() {
+                let d = t[i].loss.sorted(); func q(_ f: Double) -> String { d.isEmpty ? "-" : String(format: "%.1e", d[min(d.count - 1, Int(f * Double(d.count)))]) }
+                print("X \(name) \(k.0): \(t[i].n) none \(t[i].none) above by >1e-9 \(t[i].above) worst above \(String(format: "%.1e", t[i].worstAbove)) | below: median \(q(0.5)) p90 \(q(0.9)) p95 \(q(0.95)) p99 \(q(0.99)) max \(q(1)) | >1e-6: \(d.filter { $0 > 1e-6 }.count), >1e-4: \(d.filter { $0 > 1e-4 }.count)")
+            }
+        }
+        let fresh = [T](repeating: T(), count: ks.count)
+        var o1 = fresh
+        for (k, (s, c)) in try await h.loopCases(200, seed: 0x11_44).enumerated() { try await look("ordinary \(k)", CutLoop.augmented(s.lp, with: [c], firstName: 1), try await h.loopResolve(s, with: [c]), &o1) }
+        show("ordinary", o1)
+        var net = fresh
+        for file in ["afiro", "sc50a", "sc50b", "adlittle", "blend", "share2b", "stocfor1", "israel", "degen2", "kb2", "sc105", "scagr7"] {
+            let lp = try NetlibFixtures.load(file), an = try await Simplex(.dual, presolve: false).solve(lp)
+            guard an.status == .optimal, let x = an.primal else { continue }
+            let s = SolvedLP(lp: lp, basis: an.basis, x: x); var rng = SeededGenerator(seed: 0x11_45)
+            for _ in 0..<3 { if let c = try await h.loopViolatedRow(of: s, using: &rng) { try await look(file, CutLoop.augmented(lp, with: [c], firstName: 1), try await h.loopResolve(s, with: [c]), &net) } }
+        }
+        show("netlib", net)
+        var wide = fresh
+        for seed: UInt64 in 0..<1500 {
+            guard let (s, c) = try await h.loopWideCase(seed: seed) else { continue }
+            try await look("wide \(seed)", CutLoop.augmented(s.lp, with: c, firstName: 1), try await h.loopResolve(s, with: c), &wide)
+        }
+        show("wide", wide)
+        // The reviewer's LP.
+        var op = ConstructedOptions(); op.density = 0.5; op.scaleSpread = 6; op.rangeRows = true
+        let lp = InstanceGenerator.constructedOptimum(rows: 7, columns: 27, seed: 12_445_420_129_777_051_793, options: op).lp
+        let rows: [([Int32], [Double], Double)] = [([2, 11, 13, 20, 25], [9.988, 0.001, -0.00037, 0.2, -5000], -3e10), ([9, 11, 16], [3000, 0.0004, 1000], 2e9), ([25, 26], [0.2, -60], 1e5), ([2, 5, 7, 12, 14, 25], [0.3, 40, 400, -779, 0.03, -3.7], 2e8), ([2, 5, 13, 25, 26], [4.6e-8, 104, 0.005409, 0.05, -4e-5], 5e8), ([2, 12, 13, 23, 25], [6, -5, -247, 100, -400], -2e7), ([2, 23], [7e-5, 1000], 5e8)]
+        let cuts = rows.map { Cut(columns: $0.0, coefficients: $0.1, atLeast: $0.2, family: .gomory) }
+        let aug = CutLoop.augmented(lp, with: cuts, firstName: 1), b = try await Simplex(.dual, presolve: false).solve(lp).basis
+        var gate = WorkGate(deadline: .none)
+        let o = try await CutLoop.resolve(lp: aug, from: b, context: SolveContext(), gate: &gate)
+        var one = fresh; try await look("reviewer", aug, o, &one); show("reviewer", one)
+    }
+}
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZZK {
+    func box(_ lp: CompiledLP, _ y0: [Double], _ x: [Double], _ k: Double) -> Double {
+        var y = y0
+        for i in 0..<lp.m where (y[i] > 0 && !lp.rl[i].isFinite) || (y[i] < 0 && !lp.ru[i].isFinite) { y[i] = 0 }
+        let r = x.map { k * max(1, abs($0)) }
+        return CompiledLP(a: lp.a, c: lp.c, c0: lp.c0, sense: lp.sense, xl: zip(lp.xl, r).map { $0.isFinite ? $0 : -$1 }, xu: zip(lp.xu, r).map { $0.isFinite ? $0 : $1 }, rl: lp.rl, ru: lp.ru).dualBound(y: y)?.bound ?? .nan
+    }
+    @Test func ks() async throws {
+        let h = CutTests(), ks = [0, 1, 10, 100, 1e3, 1e4, 1e5, 1e6]
+        var n = 0, oldAbove: [UInt64] = [], oldNone = 0
+        var above = [[UInt64]](repeating: [], count: ks.count), loss = [[Double]](repeating: [], count: ks.count)
+        for seed: UInt64 in 0..<6000 {
+            guard let (s, c) = try await h.loopWideCase(seed: seed) else { continue }
+            let o = try await h.loopResolve(s, with: c); guard o.status == .optimal else { continue }
+            let lp = CutLoop.augmented(s.lp, with: c, firstName: 1)
+            guard let v = try await h.loopCeiling(lp, y: o.y) else { continue }
+            n += 1; let z = max(1, abs(o.objective))
+            if let b = lp.dualBound(y: o.y)?.bound { if b > v + 1e-9 * z { oldAbove.append(seed) } } else { oldNone += 1 }
+            for (i, k) in ks.enumerated() { let b = box(lp, o.y, o.x, k); if b > v + 1e-9 * z { above[i].append(seed) }; loss[i].append((o.objective - b) / z) }
+        }
+        print("K cases", n, "| the engine's bound: none", oldNone, "above", oldAbove)
+        for (i, k) in ks.enumerated() { let d = loss[i].sorted(); print("K", k, "above", above[i], "| below the objective: median", d[n / 2], "p99", d[n * 99 / 100], "max", d.last!, ">1e-6:", d.filter { $0 > 1e-6 }.count, ">1e-4:", d.filter { $0 > 1e-4 }.count) }
+    }
+}
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZZI {
+    func hybrid(_ lp: CompiledLP, _ y0: [Double], _ x: [Double], _ k: Double, limit: Int?, _ stats: inout (implied: Int, boxed: Int, boxedLeaning: Int, work: Int)) -> Double {
+        var y = y0
+        for i in 0..<lp.m where (y[i] > 0 && !lp.rl[i].isFinite) || (y[i] < 0 && !lp.ru[i].isFinite) { y[i] = 0 }
+        var xl = lp.xl, xu = lp.xu
+        if let limit { var p = LinearPropagator(lp); _ = p.propagate(workLimit: limit); stats.work += p.work
+            for j in 0..<lp.n { if !xl[j].isFinite, p.lower[j].isFinite { xl[j] = p.lower[j]; stats.implied += 1 }; if !xu[j].isFinite, p.upper[j].isFinite { xu[j] = p.upper[j]; stats.implied += 1 } } }
+        var leans = false
+        for j in 0..<lp.n where !(xl[j].isFinite && xu[j].isFinite) { let r = k * max(1, abs(x[j])); if !xl[j].isFinite { xl[j] = -r; stats.boxed += 1; leans = true }; if !xu[j].isFinite { xu[j] = r; stats.boxed += 1; leans = true } }
+        if leans { stats.boxedLeaning += 1 }
+        return CompiledLP(a: lp.a, c: lp.c, c0: lp.c0, sense: lp.sense, xl: xl, xu: xu, rl: lp.rl, ru: lp.ru).dualBound(y: y)?.bound ?? .nan
+    }
+    @Test func implied() async throws {
+        let h = CutTests()
+        let rules: [(String, Double, (Int) -> Int?)] = [("box 1e3", 1e3, { _ in nil }), ("implied 1 pass + box 1e3", 1e3, { $0 }), ("implied 10 passes + box 1e3", 1e3, { 10 * $0 }), ("implied to the end + box 1e3", 1e3, { 1000 * $0 }), ("implied 10 passes + box 1e4", 1e4, { 10 * $0 })]
+        func run(_ name: String, _ cases: [(String, CompiledLP, SimplexOutcome)]) async throws {
+            var above = [[String]](repeating: [], count: rules.count), loss = [[Double]](repeating: [], count: rules.count), st = [(implied: Int, boxed: Int, boxedLeaning: Int, work: Int)](repeating: (0, 0, 0, 0), count: rules.count), nan = [Int](repeating: 0, count: rules.count)
+            var n = 0
+            for (tag, lp, o) in cases {
+                guard let v = try await h.loopCeiling(lp, y: o.y) else { continue }
+                n += 1; let z = max(1, abs(o.objective))
+                for (i, r) in rules.enumerated() { let b = hybrid(lp, o.y, o.x, r.1, limit: r.2(lp.a.nnz + lp.m), &st[i]); if b.isNaN { nan[i] += 1; continue }; if b > v + 1e-9 * z { above[i].append(tag + String(format: ":%.1e", (b - v) / z)) }; loss[i].append((o.objective - b) / z) }
+            }
+            for (i, r) in rules.enumerated() { let d = loss[i].sorted(); print("I", name, n, r.0, "| above", above[i], "none", nan[i], "| below the objective: median", d[d.count / 2], "p99", d[d.count * 99 / 100], "max", d.last!, ">1e-6:", d.filter { $0 > 1e-6 }.count, ">1e-4:", d.filter { $0 > 1e-4 }.count, "| sides implied", st[i].implied, "boxed", st[i].boxed, "LPs with a boxed side", st[i].boxedLeaning) }
+        }
+        var ordinary: [(String, CompiledLP, SimplexOutcome)] = [], net = ordinary, wide = ordinary
+        for (k, (s, c)) in try await h.loopCases(200, seed: 0x11_44).enumerated() { ordinary.append(("\(k)", CutLoop.augmented(s.lp, with: [c], firstName: 1), try await h.loopResolve(s, with: [c]))) }
+        try await run("ordinary", ordinary)
+        for file in ["afiro", "sc50a", "sc50b", "adlittle", "blend", "share2b", "stocfor1", "israel", "degen2", "kb2", "sc105", "scagr7"] {
+            let lp = try NetlibFixtures.load(file), an = try await Simplex(.dual, presolve: false).solve(lp)
+            let s = SolvedLP(lp: lp, basis: an.basis, x: an.primal!); var rng = SeededGenerator(seed: 0x11_45)
+            for _ in 0..<3 { if let c = try await h.loopViolatedRow(of: s, using: &rng) { net.append((file, CutLoop.augmented(lp, with: [c], firstName: 1), try await h.loopResolve(s, with: [c]))) } }
+        }
+        try await run("netlib", net)
+        for seed: UInt64 in 0..<6000 { guard let (s, c) = try await h.loopWideCase(seed: seed) else { continue }
+            let o = try await h.loopResolve(s, with: c); if o.status == .optimal { wide.append(("\(seed)", CutLoop.augmented(s.lp, with: c, firstName: 1), o)) } }
+        try await run("wide", wide)
+    }
+}
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZZE {
+    @Test func export() async throws {
+        let h = CutTests(); var out = ""
+        func bits(_ v: [Double]) -> String { v.map { String($0.bitPattern) }.joined(separator: " ") }
+        for seed: UInt64 in [3070, 3379, 4431, 1275, 498, 2679] {
+            let (s, c) = try #require(try await h.loopWideCase(seed: seed))
+            let lp = CutLoop.augmented(s.lp, with: c, firstName: 1), o = try await h.loopResolve(s, with: c)
+            out += "LP \(seed) \(lp.m) \(lp.n) \(lp.c0.bitPattern)\nc \(bits(lp.c))\nxl \(bits(lp.xl))\nxu \(bits(lp.xu))\nrl \(bits(lp.rl))\nru \(bits(lp.ru))\n"
+            for j in 0..<lp.n { for p in lp.a.range(ofColumn: j) { out += "a \(lp.a.rowIndex[p]) \(j) \(lp.a.values[p].bitPattern)\n" } }
+            out += "y \(bits(o.y))\nxhat \(bits(o.x))\nbound \((o.dualBound ?? .nan).bitPattern) \((lp.dualBound(y: o.y)?.bound ?? .nan).bitPattern)\n"
+            for m in [Simplex.Method.dual, .primal] { if let x = try await Simplex(m, presolve: false).solve(lp).primal { out += "x \(bits(x))\n" } }
+            out += "END\n"
+        }
+        try out.write(toFile: "/private/tmp/claude-501/s/191039533918/scratchpad/kit/exact.txt", atomically: true, encoding: .utf8)
+    }
+}
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZZN {
+    /// The search's rule for a node (STB-03.5) beside the loop's, on re-solves started as a node's.
+    @Test func nodes() async throws {
+        let h = CutTests(); var n = 0, none = 0, engine = 0, rule = 0, loop = 0, worst = 0.0, tags: [String] = []
+        for seed: UInt64 in 0..<6000 {
+            guard let (s, c) = try await h.loopWideCase(seed: seed) else { continue }
+            let lp = CutLoop.augmented(s.lp, with: c, firstName: 1)
+            let o = try await h.loopRun(lp, from: .incremental(parent: s.basis.extended(byRows: c.count), changes: []))
+            guard o.status == .optimal, let v = try await h.loopCeiling(lp, y: o.y) else { continue }
+            n += 1; let z = 1e-9 * max(1, abs(v))
+            if let b = o.dualBound { if b > v + z { engine += 1 }; let r = min(b, o.objective); if r > v + z { rule += 1; worst = max(worst, (r - v) / max(1, abs(v))); tags.append(String(format: "%d:%.1e", seed, (r - v) / max(1, abs(v)))) } } else { none += 1 }
+            if let b = CutLoop.bound(on: lp, y: o.y, near: o.x), b > v + z { loop += 1 }
+        }
+        print("N", n, "none", none, "engine's above", engine, "min(objective, engine's) above", rule, "worst", worst, tags, "the loop's above", loop)
+    }
+}

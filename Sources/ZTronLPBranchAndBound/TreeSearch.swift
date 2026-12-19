@@ -591,12 +591,12 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
             let entry = snapshot.entries[index]
             if Swift.min(entry.downCount, entry.upCount) < reliability { toProbe.append(index) }
         }
-        var probed = [(down: Double?, up: Double?)?](repeating: nil, count: fractional.count)
+        var probed = [(down: ProbeResult, up: ProbeResult)?](repeating: nil, count: fractional.count)
         if !toProbe.isEmpty {
             let results = try await runProbes(
                 toProbe.map { fractional[$0] }, changes: changes, state: state, worker: &worker, gate: &gate)
             iterations += results.iterations
-            for (k, index) in toProbe.enumerated() { probed[index] = results.bounds[k] }
+            for (k, index) in toProbe.enumerated() { probed[index] = results.probes[k] }
         }
 
         var best: BranchDecision? = nil
@@ -610,28 +610,30 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
             var downGain = (entry.down ?? snapshot.averageDown) * downFraction
             var upGain = (entry.up ?? snapshot.averageUp) * upFraction
             if let probe = probed[index] {
-                if let bound = probe.down {
-                    if bound == .infinity {
+                // The child's bound is the probe's; its gain is measured from the child's
+                // objective where the probe solved it (`ProbeResult.value`).
+                decision.downBound = probe.down.bound
+                decision.upBound = probe.up.bound
+                if let value = probe.down.value {
+                    if value == .infinity {
                         decision.downFeasible = false
                     } else {
-                        downGain = Swift.max(0, bound - objective)
-                        decision.downBound = bound
-                        // A child's minimum is never below its parent's: a probe's bound below the
+                        downGain = Swift.max(0, value - objective)
+                        // A child's minimum is never below its parent's: a probe's value below the
                         // objective (a probe stopped with a weak checked bound) measured no gain and is
                         // no observation (closing review of group STB-03, finding 9;
                         // `NodeBound.probe_below_objective_fits_every_gain`).
-                        if bound >= objective {
+                        if value >= objective {
                             await tree.recordPseudocost(column: Int(candidate.column), up: false, gainPerUnit: downGain / downFraction)
                         }
                     }
                 }
-                if let bound = probe.up {
-                    if bound == .infinity {
+                if let value = probe.up.value {
+                    if value == .infinity {
                         decision.upFeasible = false
                     } else {
-                        upGain = Swift.max(0, bound - objective)
-                        decision.upBound = bound
-                        if bound >= objective {
+                        upGain = Swift.max(0, value - objective)
+                        if value >= objective {
                             await tree.recordPseudocost(column: Int(candidate.column), up: true, gainPerUnit: upGain / upFraction)
                         }
                     }
@@ -662,7 +664,7 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
     func runProbes(
         _ candidates: [(column: Int32, value: Double)], changes: [BoundChange], state: State,
         worker: inout Engine.Worker, gate: inout WorkGate
-    ) async throws -> (bounds: [(down: Double?, up: Double?)], iterations: Int) {
+    ) async throws -> (probes: [(down: ProbeResult, up: ProbeResult)], iterations: Int) {
         let limit = Self.probeIterationLimit
         func childChanges(_ candidate: (column: Int32, value: Double), up: Bool) -> [BoundChange] {
             var result = changes
@@ -685,7 +687,7 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
         // engine keeps the node's.
         let onPrivateEngines = tree.deterministic && candidates.count >= 4
         if extra == 0 && !onPrivateEngines {
-            var results: [(down: Double?, up: Double?)] = []
+            var results: [(down: ProbeResult, up: ProbeResult)] = []
             results.reserveCapacity(candidates.count)
             var used = 0
             for candidate in candidates {
@@ -693,7 +695,7 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
                     &worker, changes: childChanges(candidate, up: false), parent: state, iterationLimit: limit, gate: &gate)
                 let up = try await engine.countedProbe(
                     &worker, changes: childChanges(candidate, up: true), parent: state, iterationLimit: limit, gate: &gate)
-                results.append((down.bound, up.bound))
+                results.append((down, up))
                 used += down.iterations + up.iterations
             }
             return (results, used)
@@ -734,10 +736,11 @@ struct TreeSearch<Engine: NodeLPStrategy>: Sendable {
             throw error
         }
         await budget.giveBack(extra)
-        var results = [(down: Double?, up: Double?)](repeating: (nil, nil), count: candidates.count)
+        let none = ProbeResult(bound: nil, iterations: 0)
+        var results = [(down: ProbeResult, up: ProbeResult)](repeating: (none, none), count: candidates.count)
         var used = 0
         for (index, down, up) in gathered {
-            results[index] = (down.bound, up.bound)
+            results[index] = (down, up)
             used += down.iterations + up.iterations
         }
         return (results, used)

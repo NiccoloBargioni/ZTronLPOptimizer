@@ -1,0 +1,25 @@
+problems 3000 with a feasible point 2021 points 125552
+cuts 22719 cuts with at least one point 14789 cut-point evaluations 662557 tight (<1e-9) 14653
+violations 0
+bounds-object violations 0
+   ('random', 0) {'crossedBounds': 165, 'cut': 2855, 'fraction': 1205, 'noTerm': 3, 'trivial': 11, 'unbounded': 142}
+   ('random', 1e-13) {'crossedBounds': 169, 'cut': 2802, 'fraction': 1162, 'trivial': 42, 'unbounded': 153}
+   ('random', 1e-08) {'crossedBounds': 168, 'cut': 2789, 'fraction': 1097, 'trivial': 119, 'unbounded': 155}
+   ('random', 0.001) {'crossedBounds': 171, 'cut': 3007, 'fraction': 986, 'trivial': 9, 'unbounded': 155}
+   ('random', 0.3) {'crossedBounds': 170, 'cut': 3306, 'fraction': 685, 'trivial': 7, 'unbounded': 159}
+   ('simplex', 0) {'cut': 1530, 'fraction': 688, 'noTerm': 8, 'trivial': 7, 'unbounded': 30}
+   ('simplex', 1e-13) {'cut': 1491, 'fraction': 660, 'trivial': 44, 'unbounded': 47}
+   ('simplex', 1e-08) {'cut': 1444, 'fraction': 632, 'trivial': 120, 'unbounded': 46}
+   ('simplex', 0.001) {'cut': 1592, 'fraction': 592, 'trivial': 12, 'unbounded': 46}
+   ('simplex', 0.3) {'cut': 1903, 'fraction': 283, 'trivial': 9, 'unbounded': 47}
+   LP-point violation ('random', 0) n 2855 min -3.6e+17 median 1 >=0.99: 0.849  >=0.9: 0.854  >=0.5: 0.865  <=0: 0.126
+   LP-point violation ('random', 1e-13) n 2802 min -3.6e+17 median 1 >=0.99: 0.817  >=0.9: 0.838  >=0.5: 0.844  <=0: 0.143
+   LP-point violation ('random', 1e-08) n 2789 min -3.6e+17 median 1 >=0.99: 0.798  >=0.9: 0.800  >=0.5: 0.802  <=0: 0.186
+   LP-point violation ('random', 0.001) n 3007 min -1.07e+18 median 0.999 >=0.99: 0.658  >=0.9: 0.730  >=0.5: 0.749  <=0: 0.239
+   LP-point violation ('random', 0.3) n 3306 min -9.44e+19 median 0.606 >=0.99: 0.427  >=0.9: 0.450  >=0.5: 0.513  <=0: 0.420
+   LP-point violation ('simplex', 0) n 1530 min -2.51e+16 median 1 >=0.99: 0.748  >=0.9: 0.754  >=0.5: 0.775  <=0: 0.213
+   LP-point violation ('simplex', 1e-13) n 1491 min -2.02e+16 median 1 >=0.99: 0.659  >=0.9: 0.683  >=0.5: 0.708  <=0: 0.278
+   LP-point violation ('simplex', 1e-08) n 1444 min -4.63e+16 median 1 >=0.99: 0.623  >=0.9: 0.629  >=0.5: 0.633  <=0: 0.358
+   LP-point violation ('simplex', 0.001) n 1592 min -2.25e+18 median 0.951 >=0.99: 0.378  >=0.9: 0.526  >=0.5: 0.556  <=0: 0.430
+   LP-point violation ('simplex', 0.3) n 1903 min -7.88e+20 median -1.25 >=0.99: 0.008  >=0.9: 0.036  >=0.5: 0.122  <=0: 0.764
+python3 -I check.py dump.jsonl  79.64s user 0.48s system 553% cpu 14.484 total

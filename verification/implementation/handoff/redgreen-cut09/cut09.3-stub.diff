@@ -1,0 +1,39 @@
+--- /private/tmp/claude-501/s/496794050816/scratchpad/pkg/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 13:50:44
++++ /private/tmp/claude-501/s/496794050816/scratchpad/work/stubfile3.swift	2026-12-12 13:50:24
+@@ -305,34 +305,8 @@
+         return cover.indices.filter { keep[$0] }.map { cover[$0] }
+     }
+ 
+-    /// Step 2 of §6.6 (CUT-09.3): the extension of `cover`, as **the items added only**:
+-    /// every position of `k.items` that is not in `cover` and whose weight is at least the
+-    /// largest weight in the cover, **in ascending position**. The extended set E(C) is
+-    /// `cover` followed by what is returned; `coverCut` takes the two apart, because the
+-    /// right-hand side of the cut counts the cover alone.
+-    ///
+-    /// Weights are stored doubles and are compared exactly: an item exactly as heavy as the
+-    /// cover's heaviest is added. A complemented item is added like any other (the cut is in
+-    /// the knapsack's own variables x̂; `coverCut` maps it back). Items go by position: an
+-    /// item of the cover is never added, another item on the same column can be. No position
+-    /// is returned twice. An empty cover has no largest weight and nothing is added.
+-    ///
+-    /// The cut of a cover with these items is valid without the cover being minimal
+-    /// (`V2_extension` of `verification/lean/KnapsackCover.lean`); the example of the row is
+-    /// `V9b_example`: on `5a + 5b + 6c + 9d ≤ 10` with the cover {a, c} the largest weight is
+-    /// 6, and d (9) is added, b (5) is not. That `cover` is a cover is not looked at here.
+-    ///
+-    /// Cost: O(items of the row).
+-    ///
+-    /// - Precondition: every entry of `cover` is a position of `k.items`.
++    /// Stub of CUT-09.3 for the red run: nothing is added.
+     static func extended(_ k: KnapsackRow, cover: [Int]) -> [Int] {
+-        guard !cover.isEmpty else { return [] }
+-        var inCover = [Bool](repeating: false, count: k.items.count)
+-        var heaviest = -Double.infinity
+-        for position in cover {
+-            inCover[position] = true
+-            heaviest = max(heaviest, k.items[position].weight)
+-        }
+-        return k.items.indices.filter { !inCover[$0] && k.items[$0].weight >= heaviest }
++        []
+     }
+ }

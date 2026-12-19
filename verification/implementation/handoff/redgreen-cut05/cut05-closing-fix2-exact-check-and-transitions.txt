@@ -1,0 +1,30 @@
+# check.py after-fix2.jsonl (3,000 generated problems, seed 20261212, the code after fix cycle 2)
+problems 3000 with a feasible point 2021 points 125552
+cuts 22463 cuts with at least one point 14736 cut-point evaluations 683610 tight (<1e-9) 22654
+violations 0
+bounds-object violations 0
+   ('random', 0) {'crossedBounds': 165, 'cut': 2883, 'fraction': 1185, 'noTerm': 5, 'trivial': 7, 'unbounded': 136}
+   ('random', 1e-13) {'crossedBounds': 169, 'cut': 2848, 'fraction': 1149, 'noTerm': 2, 'trivial': 22, 'unbounded': 138}
+   ('random', 1e-08) {'crossedBounds': 168, 'cut': 2832, 'fraction': 1124, 'noTerm': 2, 'trivial': 63, 'unbounded': 139}
+   ('random', 0.001) {'crossedBounds': 171, 'cut': 2947, 'fraction': 1060, 'noTerm': 2, 'trivial': 8, 'unbounded': 140}
+   ('random', 0.3) {'crossedBounds': 170, 'cut': 3036, 'fraction': 970, 'noTerm': 2, 'trivial': 5, 'unbounded': 144}
+   ('simplex', 0) {'cut': 1554, 'fraction': 670, 'noTerm': 13, 'trivial': 6, 'unbounded': 20}
+   ('simplex', 1e-13) {'cut': 1542, 'fraction': 642, 'noTerm': 5, 'trivial': 22, 'unbounded': 31}
+   ('simplex', 1e-08) {'cut': 1503, 'fraction': 641, 'noTerm': 5, 'trivial': 62, 'unbounded': 31}
+   ('simplex', 0.001) {'cut': 1600, 'fraction': 596, 'noTerm': 5, 'trivial': 10, 'unbounded': 31}
+   ('simplex', 0.3) {'cut': 1718, 'fraction': 480, 'noTerm': 5, 'trivial': 7, 'unbounded': 32}
+   LP-point violation ('random', 0) n 2883 min -3.6e+17 median 1 >=0.99: 0.874  >=0.9: 0.877  >=0.5: 0.884  <=0: 0.110
+   LP-point violation ('random', 1e-13) n 2848 min -3.6e+17 median 1 >=0.99: 0.861  >=0.9: 0.870  >=0.5: 0.877  <=0: 0.116
+   LP-point violation ('random', 1e-08) n 2832 min -3.6e+17 median 1 >=0.99: 0.855  >=0.9: 0.857  >=0.5: 0.861  <=0: 0.132
+   LP-point violation ('random', 0.001) n 2947 min -3.6e+17 median 1 >=0.99: 0.777  >=0.9: 0.813  >=0.5: 0.826  <=0: 0.163
+   LP-point violation ('random', 0.3) n 3036 min -4.83e+17 median 1 >=0.99: 0.646  >=0.9: 0.669  >=0.5: 0.711  <=0: 0.252
+   LP-point violation ('simplex', 0) n 1554 min -1.8e+16 median 1 >=0.99: 0.846  >=0.9: 0.852  >=0.5: 0.859  <=0: 0.135
+   LP-point violation ('simplex', 1e-13) n 1542 min -1.8e+16 median 1 >=0.99: 0.811  >=0.9: 0.826  >=0.5: 0.838  <=0: 0.154
+   LP-point violation ('simplex', 1e-08) n 1503 min -1.8e+16 median 1 >=0.99: 0.788  >=0.9: 0.795  >=0.5: 0.800  <=0: 0.194
+   LP-point violation ('simplex', 0.001) n 1600 min -1.66e+16 median 0.998 >=0.99: 0.636  >=0.9: 0.716  >=0.5: 0.739  <=0: 0.252
+   LP-point violation ('simplex', 0.3) n 1718 min -1.71e+16 median 0.304 >=0.99: 0.329  >=0.9: 0.385  >=0.5: 0.476  <=0: 0.453
+
+# transitions.py after-fix1.jsonl after-fix2.jsonl random 0 (after cycle 1 -> after cycle 2; the simplex runs are unchanged)
+4311 rows before, 4311 after; unchanged 4309
+moved to a better outcome 2 ; to a worse one 0
+  refused unbounded      -> cut >=0.99                 2   e.g. [(459, 0), (459, 7)]

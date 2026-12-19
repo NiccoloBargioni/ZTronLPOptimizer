@@ -1,0 +1,49 @@
+// Reviewer's scratch harness (CUT-08 review): productUpward and sumUpward on chosen pairs.
+import Foundation
+import Testing
+@testable import ZTronLPBranchAndBound
+
+private func hx(_ x: Double) -> String {
+    let s = String(x.bitPattern, radix: 16)
+    return String(repeating: "0", count: 16 - s.count) + s
+}
+
+struct ReviewRoundingHarness {
+    @Test func reviewRounding() throws {
+        guard let output = ProcessInfo.processInfo.environment["ROUND_OUT"] else { return }
+        var g = SystemRandomNumberGenerator()
+        var rng = UInt64(0x0808)
+        func r() -> UInt64 { rng &+= 0x9E3779B97F4A7C15; var z = rng; z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9; z = (z ^ (z >> 27)) &* 0x94D049BB133111EB; return z ^ (z >> 31) }
+        _ = g
+        func rd(_ e: ClosedRange<Int>) -> Double {
+            let m = Double(r() >> 11) / Double(1 << 53) + 1   // [1, 2)
+            let s: Double = (r() & 1) == 0 ? 1 : -1
+            let ex = e.lowerBound + Int(r() % UInt64(e.count))
+            return s * Double(sign: .plus, exponent: ex, significand: m)
+        }
+        var out = ""
+        let specials: [Double] = [0, -0.0, .leastNonzeroMagnitude, -.leastNonzeroMagnitude, .leastNormalMagnitude,
+                                  -.leastNormalMagnitude, .greatestFiniteMagnitude, -.greatestFiniteMagnitude, 1, -1, 0x1p-968, 0x1p-969]
+        for t in 0..<600_000 {
+            var x: Double, y: Double
+            switch t % 6 {
+            case 0: x = rd(-60...60); y = rd(-60...60)
+            case 1: x = rd(-1074 ... -500); y = rd(-560 ... 0)        // products near and below the subnormals
+            case 2: x = rd(400...1023); y = rd(0...620)                // near overflow
+            case 3: x = specials[Int(r() % UInt64(specials.count))]; y = rd(-1074...1023)
+            case 4: x = rd(-500 ... -440); y = rd(-560 ... -500)       // around 2^-968 .. 2^-1074
+            default: x = rd(-1074...1023); y = rd(-1074...1023)
+            }
+            out += "P \(hx(x)) \(hx(y)) \(hx(KnapsackCoverCuts.productUpward(x, y)))\n"
+            var a: Double, b: Double
+            switch t % 4 {
+            case 0: a = rd(1000...1023); b = rd(1000...1023)
+            case 1: a = rd(-1074...1023); b = rd(-1074...1023)
+            case 2: a = .greatestFiniteMagnitude * ((r() & 1) == 0 ? 1 : -1); b = rd(960...1023)
+            default: a = rd(-60...60); b = rd(-60...60)
+            }
+            out += "S \(hx(a)) \(hx(b)) \(hx(Tableau.sumUpward(a, b)))\n"
+        }
+        try out.write(toFile: output, atomically: true, encoding: .utf8)
+    }
+}

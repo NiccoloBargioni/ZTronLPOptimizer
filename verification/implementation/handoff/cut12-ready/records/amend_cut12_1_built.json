@@ -1,0 +1,16 @@
+{
+ "step": "CUT-12.1",
+ "cells": [
+  {
+   "old": "the same LP and `summary.rounds == 0`. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 by the session (Fable 5.2) with steps 2 to 5, in a scratch copy, tests first, and applied step by step. The mathematics was proved before (`verification/lean/CutLoopRounds.lean`, C1 to C7; Opus 5.5 · high, 111,084 tokens, 6.0 minutes; compiled again by the session, exit 0: `handoff/redgreen-cut12/lean-CutLoopRounds-compile.txt`): no round loses an integer point of the first LP (`C1`), bounds taken once hold in every round although they need not hold at the LP's point (`C2`), the larger of two bounds is kept (`C3`), an LP without a point proves that there is no integer point, not the converse (`C4`). As built, where the row is silent: a parameter `tolerances` without a default, since `SolveContext` holds none (CUT-14 passes `engine.searchTolerances`); `objective` is the bound that the loop starts from, in the minimization form; the propagation may take 10 passes over the matrix (§8.8's number, `cutPropagationPasses` in the registry) and runs only when Gomory cuts are on; the covers are cut with the LP's own bounds. 6 tests in the new file `CutTests+Rounds.swift`. Red against a separator that finds nothing and bounds that are 0: 66 issues in the 6. Filter `CutTests`: 354 of 354 at the apply (`handoff/redgreen-cut12/cut12.1-*`). **Found while it was built, strength only:** the propagated bounds given to the separator alone can lose a cut that the LP's own bounds give (`C6`; §13.17, item 46)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): CutLoopResult, CutLoop.runCutLoop, propagatedBounds, separate. Lean first (CutLoopRounds.lean, Opus 5.5 high, 111,084 tokens, 6.0 minutes). 6 tests, red 66 issues.",
+ "replace": [
+  {
+   "old": "(§6.5 step 2: they hold at every feasible point)",
+   "new": "(§6.5 step 2: they hold at every integer point)"
+  }
+ ]
+}

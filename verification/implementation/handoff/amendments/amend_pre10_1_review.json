@@ -1,0 +1,10 @@
+{
+ "step": "PRE-10.1",
+ "cells": [
+  {
+   "old": "false for an integer column, a column with cost, a column in two rows. | Fable 5.2 · xhigh",
+   "add": " Step review (2026-12-12, Opus 5.5 at high effort; 6.0 minutes, 108k tokens; `verification/implementation/handoff/review-pre10/PRE-10.1/report.md`): 0 critical, 0 high, 0 medium, 2 low, and a gap in this test: six changes to the code that it does not notice (a tolerance on the cost, a tolerance on the entry, a NaN entry not counted, an entry that is not finite skipped, crossed bounds refused, a column without a finite bound refused). The gap is closed by `aSmallCostIsACost`, `anEntryThatIsNotFiniteBesideAFiniteOneIsNoSlack`, `aSmallEntryIsAnEntry`, `theBoundsAreNoPartOfWhatASlackIs` in `PresolveTests+ReviewGaps.swift`; the session ran the six mutants against them, each turns the test named for it red. The two findings are failing tests and not repaired: `theHeaderOfTheSlackRuleSaysWhatHoldsOfAStoredZeroAndOfARemovedRow` (two sentences of the header) and `twoStoredEntriesInOneRowAreOneEntry` (a column with two stored entries in one row is refused; only the memberwise initializer builds one)."
+  }
+ ],
+ "note": "Step review of PRE-10.1 (Opus 5.5 at high effort, a fresh agent; 32 tool calls, 6.0 minutes, 108,271 tokens): 0 critical, 0 high, 0 medium, 2 low, and a gap in the row's test (six surviving mutants). Recorded as 3 findings, 1 fixed: the gap is closed by four tests in PresolveTests+ReviewGaps.swift, each mutant run by the session and killed by the test named for it (handoff/review-pre10/PRE-10.1/logs/session-mutants.txt). Open, failing tests in PresolveReviewFindingTests: two sentences of the rule file's header; a column with two stored entries in one row is refused. PresolveTests 120 of 120."
+}

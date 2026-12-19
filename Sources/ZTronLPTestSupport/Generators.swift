@@ -87,6 +87,28 @@ public enum PlantedColumnKind: String, Sendable, CaseIterable {
     case duplicateProportional
     /// A multiple of a column that costs more than that multiple (rule P8, second case).
     case duplicateDominated
+    /// A column with one entry in a new equality row, like `.freeSingleton`, whose bounds
+    /// are the range the row leaves it over the bounds of the row's other columns, widened
+    /// by a margin ≥ 0: an implied free column (rule P6 as PRE-12 extends it). An end the
+    /// row does not bound has no bound.
+    case impliedFreeSingleton
+    /// The same with one bound that cuts into that range: the row does not imply it, and
+    /// rule P6 leaves the column.
+    case boundedSingleton
+
+    /// The kinds of the default mix: the five of PRE-04, in their order, and not the two of
+    /// PRE-12, which are planted only when `kinds` names them (`everyKind` has all seven).
+    /// The generator draws kinds by the seed from the kinds it is given, so a default with
+    /// more kinds would change every instance planted with the default, and tests of earlier
+    /// groups pin those by seed.
+    public static let allCases: [PlantedColumnKind] = [
+        .slack, .freeSingleton, .dominated, .duplicateProportional, .duplicateDominated,
+    ]
+
+    /// Every kind: `allCases`, then `.impliedFreeSingleton` and `.boundedSingleton`. The
+    /// order in which the generator filters the kinds it is given; the first five come
+    /// first, so a list without the last two is drawn from as before.
+    public static let everyKind: [PlantedColumnKind] = allCases + [.impliedFreeSingleton, .boundedSingleton]
 }
 
 /// One column appended by `InstanceGenerator.planted(_:columns:seed:kinds:)`.
@@ -95,8 +117,8 @@ public struct PlantedColumn: Sendable, Equatable {
     public let index: Int
     /// The structure the column was planted with.
     public let kind: PlantedColumnKind
-    /// For a slack, the row it is the slack of; for a free singleton, the equality row that
-    /// defines it; `nil` otherwise.
+    /// For a slack, the row it is the slack of; for a free singleton, an implied free
+    /// singleton and a bounded singleton, the equality row that defines it; `nil` otherwise.
     public let row: Int?
     /// For a duplicate, the column it is a multiple of; `nil` otherwise.
     public let source: Int?
@@ -131,6 +153,21 @@ public struct PlantedInstance: Sendable {
     public var constructed: ConstructedInstance {
         ConstructedInstance(lp: lp, primal: primal, dual: dual, objective: objective, seed: seed)
     }
+}
+
+/// A planted problem with one more piece appended that decides it: `InstanceGenerator.plantedInfeasible`,
+/// `plantedUnbounded` and `plantedUnboundedBySlack` (specification v0.2 §7.5, PRE-18.1).
+public struct CertificatePlant: Sendable {
+    /// The problem: the base's, then the plant's columns and rows at the end.
+    public let lp: CompiledLP
+    /// The plant's columns in the order of its letters: a, b of the infeasible plant; u, v, w
+    /// (u, v by slack) of the unbounded one. The seed chose which appended column has which letter.
+    public let columns: [Int]
+    /// The plant's rows in the order they are written in the plant's description. The seed
+    /// chose which appended row is which.
+    public let rows: [Int]
+    /// The seed that placed the plant.
+    public let seed: UInt64
 }
 
 /// The shapes of `InstanceGenerator.hilbert(order:form:integer:)`.
@@ -806,6 +843,8 @@ extension InstanceGenerator {
             case .dominated: return !dominatedRows.isEmpty
             case .duplicateProportional: return !duplicateSources(unbounded: false).isEmpty
             case .duplicateDominated: return !duplicateSources(unbounded: true).isEmpty
+            case .impliedFreeSingleton: return original.contains(true)
+            case .boundedSingleton: return !anchors.isEmpty
             }
         }
 
@@ -820,6 +859,8 @@ extension InstanceGenerator {
             case .dominated: column = plantDominated(using: &rng)
             case .duplicateProportional: column = plantProportionalDuplicate(using: &rng)
             case .duplicateDominated: column = plantDominatedDuplicate(using: &rng)
+            case .impliedFreeSingleton: column = plantImpliedSingleton(cut: false, using: &rng)
+            case .boundedSingleton: column = plantImpliedSingleton(cut: true, using: &rng)
             }
             owed.removeAll { $0 == kind }
             return column
@@ -892,6 +933,142 @@ extension InstanceGenerator {
             x.append(value)
             appendPlantedColumn()
             return PlantedColumn(index: column, kind: .freeSingleton, row: rows.count - 1, source: nil, factor: nil)
+        }
+
+        /// How far a column must be from one of its finite bounds to give a bounded
+        /// singleton's row room for a cut.
+        private static let anchorReach = 0.1
+
+        /// The distance of column k's known value from the further of its finite bounds; 0
+        /// for a free column.
+        private func reach(_ k: Int) -> Double {
+            var reach = 0.0
+            if xl[k] > -.infinity { reach = Swift.max(reach, x[k] - xl[k]) }
+            if xu[k] < .infinity { reach = Swift.max(reach, xu[k] - x[k]) }
+            return reach
+        }
+
+        /// The columns that give a bounded singleton's row room: not planted, and
+        /// `anchorReach` or more from a finite bound.
+        private var anchors: [Int] {
+            original.indices.filter { original[$0] && reach($0) >= Self.anchorReach }
+        }
+
+        /// PRE-12.2. A free singleton's row, costs and dual (`plantFreeSingleton`: the new
+        /// equality row `wᵀx + a·t = b`, the compensated costs, the dual γ/a, t at a random
+        /// value), with bounds on t.
+        ///
+        /// The row leaves t the range `(b − wᵀx) / a` over the bounds of its other columns:
+        /// with [L, U] the range of `wᵀx` there (each column at the bound its entry's sign
+        /// asks for), `[(b − U)/a, (b − L)/a]` for a > 0 and `[(b − L)/a, (b − U)/a]` for
+        /// a < 0. An end is finite only where every bound that enters it is.
+        ///
+        /// - The columns of the row are drawn among the columns that are not planted and have
+        ///   a finite bound (all that are not planted when none has one), and the seed picks
+        ///   one end of `wᵀx`, L or U, that the row is to bound: a column with one finite
+        ///   bound gets the sign that brings that bound into the end, a column with two a
+        ///   sign by the seed. So one end of t's range is finite, and the other where the
+        ///   other bounds are finite too.
+        /// - `.impliedFreeSingleton` (`cut` false): each finite end of the range, moved
+        ///   outward by a margin, is the bound of t; the margin is 0 with probability 0.3 and
+        ///   uniform in [0, 2] otherwise, drawn for each end. At an end the row does not
+        ///   bound t has no bound.
+        /// - `.boundedSingleton` (`cut` true): the same, and then one bound is moved into the
+        ///   range. The row holds an anchor, a column `anchorReach` (0.1) or more from a
+        ///   finite bound, with the sign that brings that bound into the end the row bounds
+        ///   (a column with two finite bounds brings the further one), so the known value of
+        ///   t is at least `0.5 · 0.1 / 4 = 0.0125` from that end of its range (entries are
+        ///   0.5 to 4 in magnitude): the room. The end of t's range with the larger room is
+        ///   cut by a share of the room uniform in [0.25, 0.75]: the bound is 0.003125 or
+        ///   more inside the range and the known value 0.003125 or more inside the bound.
+        ///
+        /// The known point: t's value lies in its range because the other columns lie in
+        /// their bounds, so it satisfies bounds at or beyond the range, and the cut leaves it
+        /// strictly inside. Its reduced cost is 0 as a free singleton's is, which asks
+        /// nothing of where t lies between its bounds, and a point that was optimal without
+        /// the bounds and satisfies them is optimal with them.
+        private mutating func plantImpliedSingleton(cut: Bool, using rng: inout SeededGenerator) -> PlantedColumn {
+            let unplanted = original.indices.filter { original[$0] }
+            let bounded = unplanted.filter { xl[$0] > -.infinity || xu[$0] < .infinity }
+            let candidates = bounded.isEmpty ? unplanted : bounded
+            let count = rng.integer(in: Swift.min(2, candidates.count)...Swift.min(4, candidates.count))
+            let a = Self.signed(using: &rng)
+            let gamma = Self.signed(using: &rng)
+            let value = rng.uniform(in: -5...5)
+            // The end of wᵀx the row is to bound: its minimum L, or its maximum U.
+            let boundsMinimum = rng.chance(0.5)
+            var chosen = Array(candidates.shuffled(using: &rng).prefix(count))
+            if cut {
+                let anchors = self.anchors
+                let anchor = anchors[rng.integer(in: 0...(anchors.count - 1))]
+                if !chosen.contains(anchor) { chosen[0] = anchor }
+            }
+            var row: [(col: Int, value: Double)] = []
+            for k in chosen.sorted() {
+                let magnitude = rng.uniform(in: 0.5...4)
+                // A positive entry brings the lower bound into L and the upper one into U.
+                let lowerFinite = xl[k] > -.infinity
+                let upperFinite = xu[k] < .infinity
+                let positive: Bool
+                if lowerFinite && upperFinite {
+                    let lowerIsFurther = x[k] - xl[k] >= xu[k] - x[k]
+                    positive = cut ? lowerIsFurther == boundsMinimum : rng.chance(0.5)
+                } else if lowerFinite || upperFinite {
+                    positive = lowerFinite == boundsMinimum
+                } else {
+                    positive = rng.chance(0.5)
+                }
+                let w = positive ? magnitude : -magnitude
+                row.append((k, w))
+                c[k] += gamma * w / a
+                guard let twin = copy[k] else { continue }
+                row.append((twin.column, twin.factor * w))
+                c[twin.column] = twin.factor * c[k] + twin.surcharge
+            }
+            row.sort { $0.col < $1.col }
+            var activity = 0.0
+            var least = 0.0
+            var most = 0.0
+            for entry in row {
+                activity += entry.value * x[entry.col]
+                least += entry.value * (entry.value > 0 ? xl[entry.col] : xu[entry.col])
+                most += entry.value * (entry.value > 0 ? xu[entry.col] : xl[entry.col])
+            }
+            let column = c.count
+            row.append((column, a))
+            let b = activity + a * value
+            c0 -= gamma * b / a
+            // The range the row leaves t; an infinite end where a bound that enters it is.
+            let impliedLower = a > 0 ? (b - most) / a : (b - least) / a
+            let impliedUpper = a > 0 ? (b - least) / a : (b - most) / a
+            var lower = impliedLower
+            var upper = impliedUpper
+            if lower > -.infinity && !rng.chance(0.3) { lower -= rng.uniform(in: 0...2) }
+            if upper < .infinity && !rng.chance(0.3) { upper += rng.uniform(in: 0...2) }
+            if cut {
+                let roomBelow = value - impliedLower
+                let roomAbove = impliedUpper - value
+                let share = rng.uniform(in: 0.25...0.75)
+                if impliedUpper < .infinity && (impliedLower == -.infinity || roomAbove >= roomBelow) {
+                    upper = impliedUpper - share * roomAbove
+                } else {
+                    lower = impliedLower + share * roomBelow
+                }
+            }
+            rows.append(row)
+            rl.append(b)
+            ru.append(b)
+            y.append(gamma / a)
+            closed.append(false)
+            touched.append(false)
+            c.append(gamma)
+            xl.append(lower)
+            xu.append(upper)
+            x.append(value)
+            appendPlantedColumn()
+            return PlantedColumn(
+                index: column, kind: cut ? .boundedSingleton : .impliedFreeSingleton, row: rows.count - 1,
+                source: nil, factor: nil)
         }
 
         /// A new column at its lower bound 0 with a cost ≥ 0 and entries in up to three rows:
@@ -1022,6 +1199,14 @@ extension InstanceGenerator {
     ///   objective as a function of the old columns keeps its values on the row. The new row
     ///   has the dual γ/a. When one of its columns has a duplicate, the duplicate is in the
     ///   row too, with λ times the entry and the cost that keeps the pair what it was.
+    /// - `.impliedFreeSingleton` and `.boundedSingleton` (PRE-12.2; only when `kinds` names
+    ///   them, see `PlantedColumnKind.allCases`): a free singleton's row over columns of
+    ///   `base` that have a finite bound, with bounds on the new column t. For the first
+    ///   they are the range the row leaves t over the bounds of its other columns, each
+    ///   finite end moved outward by a margin ≥ 0 (0 for three ends in ten), and no bound
+    ///   at an end the row does not bound; for the second one bound lies 0.003125 or more
+    ///   inside that range, and the known value as much inside the bound. A base without a
+    ///   column 0.1 or more from a finite bound cannot carry the second.
     /// - `.dominated`: a new column in `[0, u]`, u finite or not, at 0, with a cost ≥ 0
     ///   (positive when it has one entry) and entries in up to three rows: positive in rows
     ///   without a lower bound, negative in rows without an upper bound. No slack is planted
@@ -1081,7 +1266,7 @@ extension InstanceGenerator {
             if let source = row.source { work.closed[source] = true }
         }
         var planted = base.plantedColumns
-        let sample = PlantedColumnKind.allCases.filter { kinds.contains($0) && work.canPlant($0) }.shuffled(using: &rng)
+        let sample = PlantedColumnKind.everyKind.filter { kinds.contains($0) && work.canPlant($0) }.shuffled(using: &rng)
         guard !sample.isEmpty else { return base }
         var order = (0..<columns).map { k in
             k < sample.count ? sample[k] : sample[rng.integer(in: 0...(sample.count - 1))]
@@ -1091,7 +1276,7 @@ extension InstanceGenerator {
         for planned in order {
             var kind = planned
             if !work.canPlant(kind) {
-                let possible = PlantedColumnKind.allCases.filter { kinds.contains($0) && work.canPlant($0) }
+                let possible = PlantedColumnKind.everyKind.filter { kinds.contains($0) && work.canPlant($0) }
                 guard !possible.isEmpty else { break }
                 kind = possible[rng.integer(in: 0...(possible.count - 1))]
             }
@@ -1109,5 +1294,100 @@ extension InstanceGenerator {
         return PlantedInstance(
             lp: problem, primal: work.x, dual: work.y, objective: base.objective, seed: seed,
             plantedRows: base.plantedRows, plantedColumns: planted)
+    }
+
+    // MARK: - Planted certificates (specification v0.2 §7.5)
+
+    /// The base of the certificate tests of PRE-18: a constructed optimum (8 to 16 rows, 20 to
+    /// 32 columns; by `seed % 5` plain, degenerate, with free columns, with range rows,
+    /// maximizing) with 5 to 10 planted columns of the default kinds, on which rules of the
+    /// presolve beyond v0.1 fire. Everything is a function of `seed`.
+    public static func certificateBase(_ seed: UInt64) -> PlantedInstance {
+        var options = ConstructedOptions()
+        options.degenerate = seed % 5 == 1
+        options.freeColumns = seed % 5 == 2
+        options.rangeRows = seed % 5 == 3
+        options.maximize = seed % 5 == 4
+        let base = constructedOptimum(
+            rows: 8 + Int(seed % 9), columns: 20 + Int(seed % 13), seed: 7_000 + seed, options: options)
+        return planted(base, columns: 5 + Int(seed % 6), seed: seed)
+    }
+
+    /// `base.lp` with `costs.count` new columns ≥ 0 and `rows.count` new rows appended, the
+    /// plant of a certificate. Reads the base's matrix by rows and writes each new row over
+    /// the new columns only, so the base and the plant share nothing but the objective.
+    ///
+    /// The seed places the plant and scales nothing: it draws which appended column has which
+    /// letter and which appended row is which. `costs` is in the minimization form, one per
+    /// letter, as `CompiledLP.c` stores it also for a base that maximizes. `rows` names the
+    /// letters of each row.
+    private static func certificatePlant(
+        _ base: PlantedInstance, seed: UInt64, costs: [Double],
+        rows: [(entries: [(letter: Int, value: Double)], lower: Double, upper: Double)]
+    ) -> CertificatePlant {
+        let lp = base.lp
+        var rng = SeededGenerator(seed: seed)
+        let columns = (lp.n..<(lp.n + costs.count)).shuffled(using: &rng)
+        let places = (lp.m..<(lp.m + rows.count)).shuffled(using: &rng)
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        for i in 0..<lp.m {
+            for k in lp.aT.range(ofColumn: i) { entries.append((i, Int(lp.aT.rowIndex[k]), lp.aT.values[k])) }
+        }
+        var c = lp.c + [Double](repeating: 0, count: costs.count)
+        for (letter, cost) in costs.enumerated() { c[columns[letter]] = cost }
+        var rl = lp.rl + [Double](repeating: 0, count: rows.count)
+        var ru = lp.ru + [Double](repeating: 0, count: rows.count)
+        for (k, row) in rows.enumerated() {
+            for entry in row.entries { entries.append((places[k], columns[entry.letter], entry.value)) }
+            rl[places[k]] = row.lower
+            ru[places[k]] = row.upper
+        }
+        let problem = CompiledLP(
+            a: SparseCSC.fromTriplets(rows: lp.m + rows.count, cols: lp.n + costs.count, entries), c: c,
+            c0: lp.c0, sense: lp.sense, xl: lp.xl + [Double](repeating: 0, count: costs.count),
+            xu: lp.xu + [Double](repeating: .infinity, count: costs.count), rl: rl, ru: ru,
+            integerColumns: lp.integerColumns)
+        return CertificatePlant(lp: problem, columns: columns, rows: places, seed: seed)
+    }
+
+    /// `base` made infeasible: two new columns a, b ≥ 0 of cost 0 and the rows `a + b ≥ 3`
+    /// and `a + 2·b ≤ 1` (the second gives `a + b ≤ 1`). The multipliers (1, −1) on the two
+    /// rows are a proof. No rule of the presolve decides it (measured, PRE-18.1): an engine
+    /// has to. The seed places the plant (see `CertificatePlant`) and scales nothing.
+    public static func plantedInfeasible(_ base: PlantedInstance, seed: UInt64) -> CertificatePlant {
+        certificatePlant(
+            base, seed: seed, costs: [0, 0],
+            rows: [
+                (entries: [(letter: 0, value: 1), (letter: 1, value: 1)], lower: 3, upper: .infinity),
+                (entries: [(letter: 0, value: 1), (letter: 1, value: 2)], lower: -.infinity, upper: 1),
+            ])
+    }
+
+    /// `base` made unbounded in a way the presolve leaves to the engine: three new columns
+    /// u, v, w ≥ 0, the cost −1 on u in the minimization form, and the rows `u − v ≤ 5`,
+    /// `v − w ≤ 5`, `w − u ≤ 5`. The direction (1, 1, 1) on u, v, w keeps every row and
+    /// improves forever. No column stands in one row alone, none is dominated and no two rows
+    /// are multiples, so the rules take none of it (measured, PRE-18.1). The seed places the
+    /// plant and scales nothing.
+    public static func plantedUnbounded(_ base: PlantedInstance, seed: UInt64) -> CertificatePlant {
+        certificatePlant(
+            base, seed: seed, costs: [-1, 0, 0],
+            rows: [
+                (entries: [(letter: 0, value: 1), (letter: 1, value: -1)], lower: -.infinity, upper: 5),
+                (entries: [(letter: 1, value: 1), (letter: 2, value: -1)], lower: -.infinity, upper: 5),
+                (entries: [(letter: 2, value: 1), (letter: 0, value: -1)], lower: -.infinity, upper: 5),
+            ])
+    }
+
+    /// `base` made unbounded as row PRE-18.1 of the specification writes it: two new columns
+    /// u, v ≥ 0, the cost −1 on u in the minimization form, and the row `u − v ≤ 5`. This one
+    /// the presolve decides itself: v stands in that row alone, the slack rule takes it and
+    /// the row, and u is recorded as a column that improves forever (`Presolve.unboundedColumn`;
+    /// measured, PRE-18.1). The engine then answers from that record and no reduced problem
+    /// ends unbounded; `plantedUnbounded` is the plant that reaches the engine.
+    public static func plantedUnboundedBySlack(_ base: PlantedInstance, seed: UInt64) -> CertificatePlant {
+        certificatePlant(
+            base, seed: seed, costs: [-1, 0],
+            rows: [(entries: [(letter: 0, value: 1), (letter: 1, value: -1)], lower: -.infinity, upper: 5)])
     }
 }

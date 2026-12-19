@@ -1,0 +1,53 @@
+{
+ "file": "Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift",
+ "new": [
+  "aColumnExactlyAtTheTightnessIsTight",
+  "aBinaryIsSummedOwnFirstThenItsGainsInTheOrderOfTheBase",
+  "theRoundingOfASubstitutedRowIsOfTheSizeOfItsSummands",
+  "theTightnessIsAbsoluteInTheColumnsOwnUnit",
+  "zeroTermsAreSkippedAndWhatIsNotFiniteGivesNoForm",
+  "aBinaryFlaggedContinuousComesOutTwice"
+ ],
+ "mutants": [
+  {
+   "name": "finding 3: a column exactly at the tightness is not tight",
+   "old": "- x[j]) <= vubTightness {",
+   "new": "- x[j]) < vubTightness {"
+  },
+  {
+   "name": "finding 4: the gains of a binary are summed before its own coefficient",
+   "old": "            if first.gained != second.gained { return second.gained }\n",
+   "new": "            if first.gained != second.gained { return first.gained }\n"
+  },
+  {
+   "name": "finding 4: the gains of a binary are summed in the reverse of the base's order",
+   "old": "            if first.gained != second.gained { return second.gained }\n            return $0 < $1\n",
+   "new": "            if first.gained != second.gained { return second.gained }\n            return $0 > $1\n"
+  },
+  {
+   "name": "finding 5b: a term with the coefficient 0 is not skipped",
+   "old": "            if a == 0 { continue }\n            if isInteger[j] {\n",
+   "new": "            if isInteger[j] {\n"
+  },
+  {
+   "name": "finding 5c: a side that is not finite is returned",
+   "old": "        guard rhs.isFinite else { return nil }\n        // One term per integer column: by column;",
+   "new": "        // One term per integer column: by column;"
+  },
+  {
+   "name": "finding 5c: a coefficient that is not finite is returned",
+   "old": "            guard sum.isFinite else { return nil }\n            if sum != 0 {\n                integerColumns.append(column)\n                integerCoefficients.append(sum)\n            }\n        }\n        return ContinuousSubstitution(",
+   "new": "            if sum != 0 {\n                integerColumns.append(column)\n                integerCoefficients.append(sum)\n            }\n        }\n        return ContinuousSubstitution("
+  },
+  {
+   "name": "finding 2: the tightness relative to the size of u·y",
+   "old": "- x[j]) <= vubTightness {",
+   "new": "- x[j]) <= vubTightness * max(1, abs(vub.bound * x[Int(vub.binary)])) {"
+  },
+  {
+   "name": "finding 6: a column flagged integer with a variable bound is measured from it",
+   "old": "            if isInteger[j] {\n                integerTerms.append((column, a, false))\n                continue\n            }\n            if let vub",
+   "new": "            if isInteger[j] && vubs[column] == nil {\n                integerTerms.append((column, a, false))\n                continue\n            }\n            if let vub"
+  }
+ ]
+}

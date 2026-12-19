@@ -1,0 +1,10 @@
+{
+ "step": "CUT-20.3",
+ "cells": [
+  {
+   "old": "a term at a bound contributes none; equal coefficients appear once. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2), as step 1. No claim of validity: every δ > 0 gives a valid row or none (step 2); the list decides which rows are tried. As built: `struct MIRPoint` (`integer`: x̄* per integer term, `slack`: t* per slack term) is what `at:` takes, here and in steps 4 and 5; `divisors(_ r: RelaxedRow, at: MIRPoint)`. **\"Strictly between\" is read by exact comparisons of doubles, with no tolerance**, as the row has it: a value of 1e-12 counts, 0 does not; a term without an upper bound needs x̄* > 0 alone; a NaN is not between anything; a coefficient of 0 or one that is not finite gives no divisor. Among equal x̄* the term that comes first in the row is first. \"Equal to 1e-9 relative\" is relative to the larger of the two, and the divisor met first is the number returned; the relation is not transitive, and the list can depend on the order in which three near coefficients are met (a test has the case). **Two constants in `Constants.swift`:** `mirMaxDivisors` = 6 and `mirDivisorTolerance` = 1e-9. 2 tests more: which terms give a divisor; what counts as one divisor. Red against a function that returns no divisor: 13 issues in 3 tests of 75; green: 75 of 75 pass (`cut20.3-*`). The step took 125 s."
+  }
+ ],
+ "note": "MIRPoint and MIRCuts.divisors built: strictly between by exact comparisons, no tolerance. Constants mirMaxDivisors, mirDivisorTolerance in Constants.swift."
+}

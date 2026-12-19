@@ -1,0 +1,353 @@
+[341 / 342] ZTronLPBenchmarks-product
+Build complete! (70,24 s)
+=== none 17:38:48
+✔ Test run with 93 tests in 2 suites passed.
+=== M4a 17:38:53
+✘ Test run with 93 tests in 2 suites failed with 2 issues.
+✘ Test theTwoPartsOfEAreAddedRoundedUp() failed with 2 issues.
+✘ Test theTwoPartsOfEAreAddedRoundedUp() recorded an issue at Pre08Probes.swift:358:9: Expectation failed: ws.forcingBoundRounding(row: 0, atMinimum: true) == 0x1.2100000000001p-54
+✘ Test theTwoPartsOfEAreAddedRoundedUp() recorded an issue at Pre08Probes.swift:359:9: Expectation failed: ws.forcingSide(row: 0) == nil
+=== M1 17:38:58
+✘ Test aColumnThatTiesAForcingDualGivesASingletonRowNothing() failed with 4 issues.
+✘ Test aColumnThatTiesAForcingDualGivesASingletonRowNothing() recorded an issue at PresolveTests.swift:3160:9: Expectation failed: y[0] == 0
+✘ Test aColumnThatTiesAForcingDualGivesASingletonRowNothing() recorded an issue at PresolveTests.swift:3161:9: Expectation failed: abs(y[1] - 50.0 / 49) <= rounding && y[2] == -1.0 / 49
+✘ Test aColumnThatTiesAForcingDualGivesASingletonRowNothing() recorded an issue at PresolveTests.swift:3162:9: Expectation failed: optimalityViolation(lp, x: [0, 0, 2], y: y) == 0
+✘ Test aColumnThatTiesAForcingDualGivesASingletonRowNothing() recorded an issue at PresolveTests.swift:3163:9: Expectation failed: abs(dualObjective(lp, y) - 2) <= rounding && lp.internalObjective(at: [0, 0, 2]) == 2
+✘ Test aDualRayIsMappedThroughAForcingRow() failed with 3 issues.
+✘ Test aDualRayIsMappedThroughAForcingRow() recorded an issue at PresolveTests.swift:3706:9: Expectation failed: ray == [-1, 1]
+✘ Test aDualRayIsMappedThroughAForcingRow() recorded an issue at PresolveTests.swift:3707:9: Expectation failed: lp.farkasCheck(ray).certifies && lp.farkasCheck(ray).value == 2
+✘ Test aDualRayIsMappedThroughAForcingRow() recorded an issue at PresolveTests.swift:3711:9: Expectation failed: pre.expandDual([1]) == [0, 1]
+✘ Test aForcedColumnOnASingletonRowsBoundIsBasic() failed with 2 issues.
+✘ Test aForcedColumnOnASingletonRowsBoundIsBasic() recorded an issue at PresolveTests.swift:2121:9: Expectation failed: pre.expandBasis(Basis(status: [], basic: []), duals: []) == basis
+✘ Test aForcedColumnOnASingletonRowsBoundIsBasic() recorded an issue at PresolveTests.swift:2122:9: Expectation failed: pre.expandDual([]) == [0, 1]
+✘ Test aForcingDualReadsTheDualsRestoredInTheWalk() failed with 6 issues.
+✘ Test aForcingDualReadsTheDualsRestoredInTheWalk() recorded an issue at PresolveTests.swift:3062:9: Expectation failed: chainDuals == [-3, -2]
+✘ Test aForcingDualReadsTheDualsRestoredInTheWalk() recorded an issue at PresolveTests.swift:3063:9: Expectation failed: Array(chain.reducedCosts(forDuals: chainDuals)[0..<4]) == [0, 4, 0, 5]
+✘ Test aForcingDualReadsTheDualsRestoredInTheWalk() recorded an issue at PresolveTests.swift:3064:9: Expectation failed: optimalityViolation(chain, x: [0, 0, 0, 0], y: chainDuals) == 0 && dualObjective(chain, chainDuals) == 0
+✘ Test aForcingDualReadsTheDualsRestoredInTheWalk() recorded an issue at PresolveTests.swift:3091:9: Expectation failed: y == [-1.5, 2, 1]
+✘ Test aForcingDualReadsTheDualsRestoredInTheWalk() recorded an issue at PresolveTests.swift:3092:9: Expectation failed: Array(lp.reducedCosts(forDuals: y)[0..<4]) == [0, 0, 0, 1]
+✘ Test aForcingDualReadsTheDualsRestoredInTheWalk() recorded an issue at PresolveTests.swift:3093:9: Expectation failed: optimalityViolation(lp, x: point, y: y) == 0 && dualObjective(lp, y) == 5
+✘ Test aForcingDualThatIsNotFiniteStaysVisible() failed with 7 issues.
+✘ Test aForcingDualThatIsNotFiniteStaysVisible() recorded an issue at PresolveTests.swift:3240:9: Expectation failed: pre.expandDual([1]) == [-5, 1]
+✘ Test aForcingDualThatIsNotFiniteStaysVisible() recorded an issue at PresolveTests.swift:3255:9: Expectation failed: pre.expandDual([.infinity]) == [-.infinity, .infinity]
+✘ Test aForcingDualThatIsNotFiniteStaysVisible() recorded an issue at PresolveTests.swift:3257:9: Expectation failed: binding.dual == -.infinity && binding.attaining == 0
+✘ Test aForcingDualThatIsNotFiniteStaysVisible() recorded an issue at PresolveTests.swift:3258:9: Expectation failed: pre.expandDual([-.infinity]) == [-5, -.infinity]
+✘ Test aForcingDualThatIsNotFiniteStaysVisible() recorded an issue at PresolveTests.swift:3261:9: Expectation failed: mirrored.dual == .infinity && mirrored.attaining == 0
+✘ Test aForcingDualThatIsNotFiniteStaysVisible() recorded an issue at PresolveTests.swift:3269:9: Expectation failed: small.expandDual([]) == [-.infinity]
+✘ Test aForcingDualThatIsNotFiniteStaysVisible() recorded an issue at PresolveTests.swift:3271:9: Expectation failed: Presolve.run(other, options: .init(rules: [.forcingRows])).expandDual([]) == [0]
+✘ Test aForcingEquationLosesItsOtherSideToP2First() failed with 6 issues.
+✘ Test aForcingEquationLosesItsOtherSideToP2First() recorded an issue at PresolveTests.swift:2222:13: Expectation failed: pre.expandDual([]) == [2] && pre.reduceBasis(basis) == Basis(status: [], basic: [])
+✘ Test aForcingEquationLosesItsOtherSideToP2First() recorded an issue at PresolveTests.swift:2229:13: Expectation failed: exchanged.status == [.atUpper, .basic, .fixed] && exchanged.basic == [1]
+✘ Test aForcingEquationLosesItsOtherSideToP2First() recorded an issue at PresolveTests.swift:2242:9: Expectation failed: forced.expandDual([]) == [-1]
+✘ Test aForcingEquationLosesItsOtherSideToP2First() recorded an issue at PresolveTests.swift:2243:9: Expectation failed: forced.expandBasis(Basis(status: [], basic: []), duals: []).status == [.basic, .atLower, .fixed]
+✘ Test aLaterForcingDualEntersTheRatiosOfAnEarlierForcingRow() failed with 2 issues.
+✘ Test aLaterForcingDualEntersTheRatiosOfAnEarlierForcingRow() recorded an issue at PresolveTests.swift:3607:9: Expectation failed: pre.outcome == .solved && pre.expandPrimal([]) == [1, 2, 0, 0] && pre.expandDual([]) == [-1.5, -3]
+✘ Test aLaterForcingDualEntersTheRatiosOfAnEarlierForcingRow() recorded an issue at PresolveTests.swift:3612:9: Expectation failed: basis.status == [.atLower, .basic, .basic, .atLower, .atUpper, .atUpper] && basis.basic == [1, 2]
+✘ Test aNonzeroForcingDualExchangesTheBasis() failed with 30 issues.
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3330:9: Expectation failed: pre.outcome == .solved && pre.expandPrimal([]) == [0, 2] && pre.expandDual([]) == [-0.5]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3334:9: Expectation failed: basis.status == [.atLower, .basic, .atUpper] && basis.basic == [1] && basicCount(basis) == lp.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3344:9: Expectation failed: mirrored.expandPrimal([]) == [0, 2] && mirrored.expandDual([]) == [0.5]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3346:9: Expectation failed: lowerBasis.status == [.atLower, .basic, .atLower] && lowerBasis.basic == [1] && basicCount(lowerBasis) == mirror.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3352:9: Expectation failed: unbound.expandDual([]) == [0]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3354:9: Expectation failed: zeroBasis.status == [.atLower, .atUpper, .basic] && zeroBasis.basic == [2] && basicCount(zeroBasis) == onItsSide.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3355:9: Expectation failed: zeroBasis == unbound.expandBasis(none)
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3361:9: Expectation failed: tied.expandDual([]) == [-0.5] && tie.reducedCosts(forDuals: [-0.5]) == [0, 0, -0.5]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3363:9: Expectation failed: tieBasis.status == [.basic, .atLower, .atUpper] && tieBasis.basic == [0] && basicCount(tieBasis) == tie.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3376:9: Expectation failed: finite.status == [.atLower, .basic, .basic, .atUpper, .atLower] && finite.basic == [2, 1]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3387:9: Expectation failed: overfullWithDuals.status == [.atLower, .basic, .basic, .atUpper, .basic] && overfullWithDuals.basic == [2, 1, 4]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3401:9: Expectation failed: reduced.expandDual([.infinity])[0] == -.infinity
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3407:9: Expectation failed: small.expandDual([]) == [-.infinity]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3409:9: Expectation failed: overflowed.status == [.atLower, .atLower, .basic] && basicCount(overflowed) == tiny.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3420:13: Expectation failed: run.outcome == .solved && run.expandPrimal([]) == [0, 0] && run.expandDual([]) == [-2]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3423:13: Expectation failed: fixed.status == [.atLower, .basic, .fixed] && fixed.basic == [1] && basicCount(fixed) == equation.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3436:9: Expectation failed: upperSide.expandPrimal([]) == [1, 1] && upperSide.expandDual([]) == [-1]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3438:9: Expectation failed: pinchedBasis.status == [.basic, .atLower, .atUpper] && basicCount(pinchedBasis) == pinched.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3447:9: Expectation failed: first.expandDual([]) == [-1, 0]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3449:9: Expectation failed: firstBasis.status == [.basic, .atLower, .atUpper, .basic] && firstBasis.basic == [0, 3]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3456:9: Expectation failed: second.expandDual([]) == [-1, 2]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3458:9: Expectation failed: secondBasis.status == [.basic, .basic, .atUpper, .atLower] && secondBasis.basic == [0, 1]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3470:9: Expectation failed: thirdBasis.status == [.basic, .basic, .basic, .atLower, .atUpper] && thirdBasis.basic == [0, 1, 2]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3480:9: Expectation failed: fourthBasis.status == [.basic, .atLower, .basic, .basic, .atLower, .atUpper] && fourthBasis.basic == [0, 2, 3]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3500:9: Expectation failed: fifth.outcome == .solved && fifth.expandPrimal([]) == [5, 0, 0] && fifth.expandDual([]) == [2, -3]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3504:9: Expectation failed: fifthBasis.status == [.basic, .basic, .atLower, .atLower, .atUpper] && fifthBasis.basic == [0, 1]
+✘ Test aRowForcingWithinRoundingMovesItsMissIntoTheBasicColumn() failed with 2 issues.
+✘ Test aRowForcingWithinRoundingMovesItsMissIntoTheBasicColumn() recorded an issue at PresolveTests.swift:3557:9: Expectation failed: pre.outcome == .solved && pre.expandPrimal([]) == [1, 1] && pre.expandDual([]) == [-2]
+✘ Test aRowForcingWithinRoundingMovesItsMissIntoTheBasicColumn() recorded an issue at PresolveTests.swift:3560:9: Expectation failed: basis.status == [.atLower, .basic, .atUpper] && basis.basic == [1] && basicCount(basis) == lp.m
+✘ Test aSingletonRowClaimsNothingOnTheColumnThatAttainedAForcingDual() failed with 4 issues.
+✘ Test aSingletonRowClaimsNothingOnTheColumnThatAttainedAForcingDual() recorded an issue at PresolveTests.swift:3126:9: Expectation failed: y[0] == 0
+✘ Test aSingletonRowClaimsNothingOnTheColumnThatAttainedAForcingDual() recorded an issue at PresolveTests.swift:3127:9: Expectation failed: abs(y[1] - 50.0 / 49) <= rounding && y[2] == -1.0 / 49
+✘ Test aSingletonRowClaimsNothingOnTheColumnThatAttainedAForcingDual() recorded an issue at PresolveTests.swift:3128:9: Expectation failed: optimalityViolation(lp, x: [0, 2], y: y) == 0
+✘ Test aSingletonRowClaimsNothingOnTheColumnThatAttainedAForcingDual() recorded an issue at PresolveTests.swift:3129:9: Expectation failed: abs(dualObjective(lp, y) - 2) <= rounding && lp.internalObjective(at: [0, 2]) == 2
+✘ Test aSingletonRowUndoneAfterAForcingRowReadsItsDual() failed with 6 issues.
+✘ Test aSingletonRowUndoneAfterAForcingRowReadsItsDual() recorded an issue at PresolveTests.swift:3289:9: Expectation failed: y == [-1, 0]
+✘ Test aSingletonRowUndoneAfterAForcingRowReadsItsDual() recorded an issue at PresolveTests.swift:3290:9: Expectation failed: Array(lp.reducedCosts(forDuals: y)[0..<2]) == [0, 2]
+✘ Test aSingletonRowUndoneAfterAForcingRowReadsItsDual() recorded an issue at PresolveTests.swift:3291:9: Expectation failed: optimalityViolation(lp, x: [1, 2], y: y) == 0 && dualObjective(lp, y) == 1
+✘ Test aSingletonRowUndoneAfterAForcingRowReadsItsDual() recorded an issue at PresolveTests.swift:3307:9: Expectation failed: z == [-1, 2]
+✘ Test aSingletonRowUndoneAfterAForcingRowReadsItsDual() recorded an issue at PresolveTests.swift:3308:9: Expectation failed: Array(other.reducedCosts(forDuals: z)[0..<2]) == [0, 0]
+✘ Test aSingletonRowUndoneAfterAForcingRowReadsItsDual() recorded an issue at PresolveTests.swift:3309:9: Expectation failed: optimalityViolation(other, x: [1, 2], y: z) == 0 && dualObjective(other, z) == 1
+✘ Test forcedColumnsAreAdColumnsInAPlantedRowTheLowestIsBasic() recorded an issue at PresolveTests.swift:1900:17: Expectation failed: attained.dual == duals[row]
+✘ Test forcedColumnsAreAtABoundNotFixed() failed with 1386 issues.
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1762:21: Expectation failed: attained.dual == duals[row]
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1771:25: Expectation failed: duals[row].isFinite && (atUpper ? duals[row] < 0 : duals[row] > 0)
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1774:29: Expectation failed: expanded.status[attaining] == .basic
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1776:41: Issue recorded
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1789:29: Expectation failed: abs(reducedCosts[forced.column]) <= rounding
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1836:9: Expectation failed: alone.expandDual([100]) == [-190, 100]
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1842:9: Expectation failed: withDuals.status == [.atLower, .basic, .basic, .atUpper, .atLower] && withDuals.basic == [2, 1]
+✘ Test forcingRowsPostsolveToAnOptimalPair() failed with 201 issues.
+✘ Test forcingRowsPostsolveToAnOptimalPair() recorded an issue at PresolveTests.swift:2063:13: Expectation failed: violation <= 1e-7
+✘ Test forcingRowsPostsolveToAnOptimalPair() recorded an issue at PresolveTests.swift:2070:13: Expectation failed: gap <= 1e-9 * (1 + abs(primalObjective))
+✘ Test forcingRowsPostsolveToAnOptimalPair() recorded an issue at PresolveTests.swift:2103:9: Expectation failed: largestGap <= 1e-12 && largestViolation <= 1e-12
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() failed with 1011 issues.
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() recorded an issue at PresolveTests.swift:1900:17: Expectation failed: attained.dual == duals[row]
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() recorded an issue at PresolveTests.swift:1902:21: Expectation failed: duals[row] == 0 && expanded.status[lp.n + row] == .basic
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() recorded an issue at PresolveTests.swift:1908:17: Expectation failed: expanded.status[lp.n + row] == forcedSide
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() recorded an issue at PresolveTests.swift:1909:17: Expectation failed: expanded.status[attaining] == .basic
+✘ Test postsolvedDualsAreOptimalOnConstructedProblems() failed with 38 issues.
+✘ Test postsolvedDualsAreOptimalOnConstructedProblems() recorded an issue at PresolveTests.swift:597:13: Expectation failed: optimalityViolation(decorated, x: expandedX, y: expandedY) <= 1e-7
+✘ Test postsolvedDualsAreOptimalOnConstructedProblems() recorded an issue at PresolveTests.swift:598:13: Expectation failed: abs(dualObjective(decorated, expandedY) - objective) <= 1e-7 * (1 + abs(objective))
+✘ Test run with 93 tests in 2 suites failed with 2748 issues.
+✘ Test theForcingDualLeavesEveryReducedCostOnItsSide() failed with 28 issues.
+✘ Test theForcingDualLeavesEveryReducedCostOnItsSide() recorded an issue at PresolveTests.swift:3002:13: Expectation failed: y == [expected.dual, 3]
+✘ Test theForcingDualLeavesEveryReducedCostOnItsSide() recorded an issue at PresolveTests.swift:3005:13: Expectation failed: d[0] >= -1e-9 && d[1] <= 1e-9 && d[2] >= -1e-9
+✘ Test theForcingDualLeavesEveryReducedCostOnItsSide() recorded an issue at PresolveTests.swift:3006:13: Expectation failed: Array(d[0..<4]) == expected.d + [0]
+✘ Test theForcingDualLeavesEveryReducedCostOnItsSide() recorded an issue at PresolveTests.swift:3007:13: Expectation failed: optimalityViolation(lp, x: point, y: y) == 0
+✘ Test theForcingDualLeavesEveryReducedCostOnItsSide() recorded an issue at PresolveTests.swift:3008:13: Expectation failed: dualObjective(lp, y) == expected.objective
+✘ Test theForcingDualLeavesEveryReducedCostOnItsSide() recorded an issue at PresolveTests.swift:3018:13: Expectation failed: result.dual == expected.dual && result.attaining == expected.attaining
+✘ Test theForcingDualLeavesEveryReducedCostOnItsSide() recorded an issue at PresolveTests.swift:3032:13: Expectation failed: whole.expandDual([]) == [expected.dual, 3]
+✘ Test theForcingDualSkipsWhatCannotAttainIt() failed with 9 issues.
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3630:9: Expectation failed: tied.outcome == .solved && tied.expandPrimal([]) == [0, 0] && tied.expandDual([]) == [-1]
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3633:9: Expectation failed: attained.dual == -1 && attained.attaining == 0
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3636:9: Expectation failed: turned.dual == -1 && turned.attaining == 0
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3645:9: Expectation failed: level.outcome == .solved && level.expandPrimal([]) == [1, 1] && level.expandDual([]) == [0]
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3649:9: Expectation failed: unattained.dual == 0 && unattained.attaining == nil
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3652:9: Expectation failed: levelBasis.status == [.atLower, .atLower, .basic] && levelBasis.basic == [2]
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3653:9: Expectation failed: levelBasis == level.expandBasis(noBasis)
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3661:9: Expectation failed: kept.columnOrigin == [2] && kept.expandDual([]) == [-2]
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3667:9: Expectation failed: withZero.dual == -2 && withZero.attaining == 0
+✘ Test withoutDualsTheForcingLogicalIsBasic() failed with 3 issues.
+✘ Test withoutDualsTheForcingLogicalIsBasic() recorded an issue at PresolveTests.swift:2009:9: Expectation failed: lp.reducedCosts(forDuals: pre.expandDual([]))[2] == -0.5
+✘ Test withoutDualsTheForcingLogicalIsBasic() recorded an issue at PresolveTests.swift:2011:9: Expectation failed: pre.expandBasis(none, duals: []).status == [.atLower, .basic, .atUpper]
+✘ Test withoutDualsTheForcingLogicalIsBasic() recorded an issue at PresolveTests.swift:2023:9: Expectation failed: run.expandBasis(none, duals: []).status == [.basic, .atLower, .atUpper, .basic]
+=== M2a 17:39:03
+✘ Test aForcingEquationLosesItsOtherSideToP2First() failed with 1 issue.
+✘ Test aForcingEquationLosesItsOtherSideToP2First() recorded an issue at PresolveTests.swift:2243:9: Expectation failed: forced.expandBasis(Basis(status: [], basic: []), duals: []).status == [.basic, .atLower, .fixed]
+✘ Test aNonzeroForcingDualExchangesTheBasis() failed with 3 issues.
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3363:9: Expectation failed: tieBasis.status == [.basic, .atLower, .atUpper] && tieBasis.basic == [0] && basicCount(tieBasis) == tie.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3438:9: Expectation failed: pinchedBasis.status == [.basic, .atLower, .atUpper] && basicCount(pinchedBasis) == pinched.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3480:9: Expectation failed: fourthBasis.status == [.basic, .atLower, .basic, .basic, .atLower, .atUpper] && fourthBasis.basic == [0, 2, 3]
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() failed with 238 issues.
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() recorded an issue at PresolveTests.swift:1909:17: Expectation failed: expanded.status[attaining] == .basic
+✘ Test run with 93 tests in 2 suites failed with 244 issues.
+✘ Test theForcingDualSkipsWhatCannotAttainIt() failed with 2 issues.
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3633:9: Expectation failed: attained.dual == -1 && attained.attaining == 0
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3636:9: Expectation failed: turned.dual == -1 && turned.attaining == 0
+=== M2b 17:39:09
+✘ Test run with 93 tests in 2 suites failed with 1 issue.
+✘ Test theForcingDualSkipsWhatCannotAttainIt() failed with 1 issue.
+✘ Test theForcingDualSkipsWhatCannotAttainIt() recorded an issue at PresolveTests.swift:3636:9: Expectation failed: turned.dual == -1 && turned.attaining == 0
+=== M3 17:39:13
+✘ Test aForcingEquationLosesItsOtherSideToP2First() failed with 2 issues.
+✘ Test aForcingEquationLosesItsOtherSideToP2First() recorded an issue at PresolveTests.swift:2229:13: Expectation failed: exchanged.status == [.atUpper, .basic, .fixed] && exchanged.basic == [1]
+✘ Test aForcingEquationLosesItsOtherSideToP2First() recorded an issue at PresolveTests.swift:2243:9: Expectation failed: forced.expandBasis(Basis(status: [], basic: []), duals: []).status == [.basic, .atLower, .fixed]
+✘ Test aNonzeroForcingDualExchangesTheBasis() failed with 2 issues.
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3423:13: Expectation failed: fixed.status == [.atLower, .basic, .fixed] && fixed.basic == [1] && basicCount(fixed) == equation.m
+✘ Test forcedColumnsAreAtABoundNotFixed() failed with 8 issues.
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1772:25: Expectation failed: logical == forcedSide
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() failed with 14 issues.
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() recorded an issue at PresolveTests.swift:1908:17: Expectation failed: expanded.status[lp.n + row] == forcedSide
+✘ Test run with 93 tests in 2 suites failed with 26 issues.
+=== M5 17:39:16
+✘ Test run with 93 tests in 2 suites failed with 7 issues.
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() failed with 5 issues.
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1473:9: Expectation failed: slackWorkspace.forcingBoundRounding(row: 0, atMinimum: true) == 0x1.0000000000002p-60
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1475:9: Expectation failed: slackWorkspace.forcingSide(row: 0) == nil
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1477:9: Expectation failed: kept.outcome == .reduced && kept.statistics.fired(.forcingRows) == 0
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1478:9: Expectation failed: kept.rowOrigin == [0] && kept.columnOrigin == [0, 1, 2, 3] && kept.reduced.xl == slack.xl && kept.reduced.xu == slack.xu
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1492:9: Expectation failed: lostWorkspace.forcingBoundRounding(row: 0, atMinimum: true) == 0x1.0800000000002p-57
+✘ Test theTwoPartsOfEAreAddedRoundedUp() failed with 2 issues.
+✘ Test theTwoPartsOfEAreAddedRoundedUp() recorded an issue at Pre08Probes.swift:358:9: Expectation failed: ws.forcingBoundRounding(row: 0, atMinimum: true) == 0x1.2100000000001p-54
+✘ Test theTwoPartsOfEAreAddedRoundedUp() recorded an issue at Pre08Probes.swift:359:9: Expectation failed: ws.forcingSide(row: 0) == nil
+=== M6 17:39:20
+✘ Test aColumnThatTiesAForcingDualGivesASingletonRowNothing() failed with 3 issues.
+✘ Test aColumnThatTiesAForcingDualGivesASingletonRowNothing() recorded an issue at PresolveTests.swift:3160:9: Expectation failed: y[0] == 0
+✘ Test aColumnThatTiesAForcingDualGivesASingletonRowNothing() recorded an issue at PresolveTests.swift:3162:9: Expectation failed: optimalityViolation(lp, x: [0, 0, 2], y: y) == 0
+✘ Test aColumnThatTiesAForcingDualGivesASingletonRowNothing() recorded an issue at PresolveTests.swift:3163:9: Expectation failed: abs(dualObjective(lp, y) - 2) <= rounding && lp.internalObjective(at: [0, 0, 2]) == 2
+✘ Test aSingletonRowClaimsNoRoundingOfAReducedCost() failed with 6 issues.
+✘ Test aSingletonRowClaimsNoRoundingOfAReducedCost() recorded an issue at PresolveTests.swift:3186:9: Expectation failed: y == [0, 3]
+✘ Test aSingletonRowClaimsNoRoundingOfAReducedCost() recorded an issue at PresolveTests.swift:3187:9: Expectation failed: optimalityViolation(lp, x: [10, 0], y: y) == 0
+✘ Test aSingletonRowClaimsNoRoundingOfAReducedCost() recorded an issue at PresolveTests.swift:3188:9: Expectation failed: abs(dualObjective(lp, y) - 3) <= 8 * Double.ulpOfOne && lp.internalObjective(at: [10, 0]) == 3
+✘ Test aSingletonRowClaimsNoRoundingOfAReducedCost() recorded an issue at PresolveTests.swift:3202:9: Expectation failed: reduced.expandDual([3]) == [0, 3]
+✘ Test aSingletonRowClaimsNoRoundingOfAReducedCost() recorded an issue at PresolveTests.swift:3204:9: Expectation failed: basis.status == [.atLower, .atLower, .basic, .basic, .atLower]
+✘ Test aSingletonRowClaimsNoRoundingOfAReducedCost() recorded an issue at PresolveTests.swift:3220:9: Expectation failed: small.reducedCost == 0x1p-52 && !small.lower && !small.upper
+✘ Test aSingletonRowClaimsNothingOnTheColumnThatAttainedAForcingDual() failed with 3 issues.
+✘ Test aSingletonRowClaimsNothingOnTheColumnThatAttainedAForcingDual() recorded an issue at PresolveTests.swift:3126:9: Expectation failed: y[0] == 0
+✘ Test aSingletonRowClaimsNothingOnTheColumnThatAttainedAForcingDual() recorded an issue at PresolveTests.swift:3128:9: Expectation failed: optimalityViolation(lp, x: [0, 2], y: y) == 0
+✘ Test aSingletonRowClaimsNothingOnTheColumnThatAttainedAForcingDual() recorded an issue at PresolveTests.swift:3129:9: Expectation failed: abs(dualObjective(lp, y) - 2) <= rounding && lp.internalObjective(at: [0, 2]) == 2
+✘ Test run with 93 tests in 2 suites failed with 12 issues.
+=== M4b 17:39:25
+✔ Test run with 93 tests in 2 suites passed.
+=== M7 17:39:30
+✘ Test aNonzeroForcingDualExchangesTheBasis() failed with 2 issues.
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3402:9: Expectation failed: reduced.expandBasis(reducedBasis, duals: [.infinity]) == statuses
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3409:9: Expectation failed: overflowed.status == [.atLower, .atLower, .basic] && basicCount(overflowed) == tiny.m
+✘ Test run with 93 tests in 2 suites failed with 2 issues.
+=== M8 17:39:36
+✘ Test forcingSidesAreRecognised() failed with 2 issues.
+✘ Test forcingSidesAreRecognised() recorded an issue at PresolveTests.swift:1291:9: Expectation failed: sides == [.upper, .lower, nil, nil, .lower, nil, nil, nil, nil, nil, nil, nil]
+✘ Test forcingSidesAreRecognised() recorded an issue at PresolveTests.swift:1340:9: Expectation failed: (0..<4).map { roundingWorkspace.forcingSide(row: $0) } == [.upper, nil, .lower, nil]
+✘ Test run with 93 tests in 2 suites failed with 2 issues.
+=== M8b 17:39:42
+✘ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() failed with 3 issues.
+✘ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() recorded an issue at PresolveTests.swift:2664:9: Expectation failed: workspace.forcingSide(row: 0) == nil
+✘ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() recorded an issue at PresolveTests.swift:2666:9: Expectation failed: workspace.rowActive == [true] && workspace.columnActive == [false, true, true]
+✘ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() recorded an issue at PresolveTests.swift:2685:9: Expectation failed: differenceWorkspace.forcingSide(row: 0) == nil
+✘ Test aSlackHiddenInTheLowPartOfTheActivityForcesNothing() failed with 4 issues.
+✘ Test aSlackHiddenInTheLowPartOfTheActivityForcesNothing() recorded an issue at PresolveTests.swift:2326:9: Expectation failed: workspace.forcingSide(row: 0) == nil
+✘ Test aSlackHiddenInTheLowPartOfTheActivityForcesNothing() recorded an issue at PresolveTests.swift:2328:9: Expectation failed: pre.outcome == .reduced && pre.rowOrigin == [0] && pre.columnOrigin == [0, 1]
+✘ Test aSlackHiddenInTheLowPartOfTheActivityForcesNothing() recorded an issue at PresolveTests.swift:2329:9: Expectation failed: pre.statistics.fired(.forcingRows) == 0
+✘ Test aSlackHiddenInTheLowPartOfTheActivityForcesNothing() recorded an issue at PresolveTests.swift:2335:9: Expectation failed: mirrored.maxActivity(row: 0) == -1000 && mirrored.forcingSide(row: 0) == nil
+✘ Test aSlackThatIsARangeOfAColumnForcesNothing() failed with 6 issues.
+✘ Test aSlackThatIsARangeOfAColumnForcesNothing() recorded an issue at PresolveTests.swift:2279:13: Expectation failed: Self.forcingWorkspace(lp).forcingSide(row: 0) == nil
+✘ Test aSlackThatIsARangeOfAColumnForcesNothing() recorded an issue at PresolveTests.swift:2281:13: Expectation failed: pre.outcome == .reduced && pre.rowOrigin == [0] && pre.columnOrigin == [0, 1]
+✘ Test aSlackThatIsARangeOfAColumnForcesNothing() recorded an issue at PresolveTests.swift:2282:13: Expectation failed: pre.statistics.fired(.forcingRows) == 0 && !pre.usedRulesBeyondV01
+✘ Test anExactlyForcingRowIsForcingAtAnyScale() failed with 1 issue.
+✘ Test anExactlyForcingRowIsForcingAtAnyScale() recorded an issue at PresolveTests.swift:2851:9: Expectation failed: Self.forcingWorkspace(slack).forcingSide(row: 0) == nil
+✘ Test anInexactProductEntersTheActivityWithItsRemainder() failed with 4 issues.
+✘ Test anInexactProductEntersTheActivityWithItsRemainder() recorded an issue at PresolveTests.swift:2349:9: Expectation failed: workspace.forcingSide(row: 0) == nil
+✘ Test anInexactProductEntersTheActivityWithItsRemainder() recorded an issue at PresolveTests.swift:2351:9: Expectation failed: pre.outcome == .reduced && pre.rowOrigin == [0] && pre.columnOrigin == [0, 1]
+✘ Test anInexactProductEntersTheActivityWithItsRemainder() recorded an issue at PresolveTests.swift:2352:9: Expectation failed: pre.statistics.fired(.forcingRows) == 0
+✘ Test anInexactProductEntersTheActivityWithItsRemainder() recorded an issue at PresolveTests.swift:2355:9: Expectation failed: Self.forcingWorkspace(mirror).forcingSide(row: 0) == nil
+✘ Test run with 93 tests in 2 suites failed with 23 issues.
+✘ Test theDistanceAndTheRoundingOfTheBoundAreJudgedTogether() failed with 1 issue.
+✘ Test theDistanceAndTheRoundingOfTheBoundAreJudgedTogether() recorded an issue at PresolveTests.swift:2392:9: Expectation failed: workspace.forcingSide(row: 0) == nil
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() failed with 3 issues.
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1475:9: Expectation failed: slackWorkspace.forcingSide(row: 0) == nil
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1477:9: Expectation failed: kept.outcome == .reduced && kept.statistics.fired(.forcingRows) == 0
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1478:9: Expectation failed: kept.rowOrigin == [0] && kept.columnOrigin == [0, 1, 2, 3] && kept.reduced.xl == slack.xl && kept.reduced.xu == slack.xu
+✘ Test theTwoPartsOfEAreAddedRoundedUp() failed with 1 issue.
+✘ Test theTwoPartsOfEAreAddedRoundedUp() recorded an issue at Pre08Probes.swift:359:9: Expectation failed: ws.forcingSide(row: 0) == nil
+=== M5b 17:39:46
+✘ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() failed with 1 issue.
+✘ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() recorded an issue at PresolveTests.swift:2663:9: Expectation failed: workspace.forcingBoundRounding(row: 0, atMinimum: true) == 0x1p-55
+✘ Test run with 93 tests in 2 suites failed with 8 issues.
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() failed with 5 issues.
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1473:9: Expectation failed: slackWorkspace.forcingBoundRounding(row: 0, atMinimum: true) == 0x1.0000000000002p-60
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1475:9: Expectation failed: slackWorkspace.forcingSide(row: 0) == nil
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1477:9: Expectation failed: kept.outcome == .reduced && kept.statistics.fired(.forcingRows) == 0
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1478:9: Expectation failed: kept.rowOrigin == [0] && kept.columnOrigin == [0, 1, 2, 3] && kept.reduced.xl == slack.xl && kept.reduced.xu == slack.xu
+✘ Test theSumsOwnRoundingCountsInTheForcingTest() recorded an issue at PresolveTests.swift:1492:9: Expectation failed: lostWorkspace.forcingBoundRounding(row: 0, atMinimum: true) == 0x1.0800000000002p-57
+✘ Test theTwoPartsOfEAreAddedRoundedUp() failed with 2 issues.
+✘ Test theTwoPartsOfEAreAddedRoundedUp() recorded an issue at Pre08Probes.swift:358:9: Expectation failed: ws.forcingBoundRounding(row: 0, atMinimum: true) == 0x1.2100000000001p-54
+✘ Test theTwoPartsOfEAreAddedRoundedUp() recorded an issue at Pre08Probes.swift:359:9: Expectation failed: ws.forcingSide(row: 0) == nil
+=== M16 17:39:50
+✔ Test run with 93 tests in 2 suites passed.
+=== M16z 17:39:55
+✘ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() failed with 4 issues.
+✘ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() recorded an issue at PresolveTests.swift:2663:9: Expectation failed: workspace.forcingBoundRounding(row: 0, atMinimum: true) == 0x1p-55
+✘ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() recorded an issue at PresolveTests.swift:2664:9: Expectation failed: workspace.forcingSide(row: 0) == nil
+✘ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() recorded an issue at PresolveTests.swift:2666:9: Expectation failed: workspace.rowActive == [true] && workspace.columnActive == [false, true, true]
+✘ Test aBoundRoundedBySubstitutionForcesNothingBelowItsRounding() recorded an issue at PresolveTests.swift:2685:9: Expectation failed: differenceWorkspace.forcingSide(row: 0) == nil
+✘ Test run with 93 tests in 2 suites failed with 7 issues.
+✘ Test theDistanceAndTheRoundingOfTheBoundAreJudgedTogether() failed with 1 issue.
+✘ Test theDistanceAndTheRoundingOfTheBoundAreJudgedTogether() recorded an issue at PresolveTests.swift:2392:9: Expectation failed: workspace.forcingSide(row: 0) == nil
+✘ Test theTwoPartsOfEAreAddedRoundedUp() failed with 2 issues.
+✘ Test theTwoPartsOfEAreAddedRoundedUp() recorded an issue at Pre08Probes.swift:358:9: Expectation failed: ws.forcingBoundRounding(row: 0, atMinimum: true) == 0x1.2100000000001p-54
+✘ Test theTwoPartsOfEAreAddedRoundedUp() recorded an issue at Pre08Probes.swift:359:9: Expectation failed: ws.forcingSide(row: 0) == nil
+=== M11 17:40:01
+✘ Test run with 93 tests in 2 suites failed with 1 issue.
+✘ Test theLowPartOfTheActivityEntersWithItsSign() failed with 1 issue.
+✘ Test theLowPartOfTheActivityEntersWithItsSign() recorded an issue at PresolveTests.swift:2375:9: Expectation failed: mirrored.forcingSide(row: 0) == .lower
+=== M11b 17:40:07
+✘ Test aSlackHiddenInTheLowPartOfTheActivityForcesNothing() failed with 3 issues.
+✘ Test aSlackHiddenInTheLowPartOfTheActivityForcesNothing() recorded an issue at PresolveTests.swift:2326:9: Expectation failed: workspace.forcingSide(row: 0) == nil
+✘ Test aSlackHiddenInTheLowPartOfTheActivityForcesNothing() recorded an issue at PresolveTests.swift:2328:9: Expectation failed: pre.outcome == .reduced && pre.rowOrigin == [0] && pre.columnOrigin == [0, 1]
+✘ Test aSlackHiddenInTheLowPartOfTheActivityForcesNothing() recorded an issue at PresolveTests.swift:2329:9: Expectation failed: pre.statistics.fired(.forcingRows) == 0
+✘ Test anInexactProductEntersTheActivityWithItsRemainder() failed with 3 issues.
+✘ Test anInexactProductEntersTheActivityWithItsRemainder() recorded an issue at PresolveTests.swift:2349:9: Expectation failed: workspace.forcingSide(row: 0) == nil
+✘ Test anInexactProductEntersTheActivityWithItsRemainder() recorded an issue at PresolveTests.swift:2351:9: Expectation failed: pre.outcome == .reduced && pre.rowOrigin == [0] && pre.columnOrigin == [0, 1]
+✘ Test anInexactProductEntersTheActivityWithItsRemainder() recorded an issue at PresolveTests.swift:2352:9: Expectation failed: pre.statistics.fired(.forcingRows) == 0
+✘ Test run with 93 tests in 2 suites failed with 8 issues.
+✘ Test theDistanceAndTheRoundingOfTheBoundAreJudgedTogether() failed with 1 issue.
+✘ Test theDistanceAndTheRoundingOfTheBoundAreJudgedTogether() recorded an issue at PresolveTests.swift:2396:9: Expectation failed: Self.forcingWorkspace(alone).forcingSide(row: 0) == .upper
+✘ Test theLowPartOfTheActivityEntersWithItsSign() failed with 1 issue.
+✘ Test theLowPartOfTheActivityEntersWithItsSign() recorded an issue at PresolveTests.swift:2370:9: Expectation failed: workspace.forcingSide(row: 0) == .upper
+=== M13 17:40:12
+✘ Test aLaterForcingDualEntersTheRatiosOfAnEarlierForcingRow() failed with 1 issue.
+✘ Test aLaterForcingDualEntersTheRatiosOfAnEarlierForcingRow() recorded an issue at PresolveTests.swift:3612:9: Expectation failed: basis.status == [.atLower, .basic, .basic, .atLower, .atUpper, .atUpper] && basis.basic == [1, 2]
+✘ Test aNonzeroForcingDualExchangesTheBasis() failed with 1 issue.
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3504:9: Expectation failed: fifthBasis.status == [.basic, .basic, .atLower, .atLower, .atUpper] && fifthBasis.basic == [0, 1]
+✘ Test forcedColumnsAreAtABoundNotFixed() failed with 2 issues.
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1774:29: Expectation failed: expanded.status[attaining] == .basic
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1789:29: Expectation failed: abs(reducedCosts[forced.column]) <= rounding
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() failed with 12 issues.
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() recorded an issue at PresolveTests.swift:1902:21: Expectation failed: duals[row] == 0 && expanded.status[lp.n + row] == .basic
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() recorded an issue at PresolveTests.swift:1909:17: Expectation failed: expanded.status[attaining] == .basic
+✘ Test run with 93 tests in 2 suites failed with 16 issues.
+=== M15 17:40:17
+✘ Test aLaterForcingDualEntersTheRatiosOfAnEarlierForcingRow() failed with 1 issue.
+✘ Test aLaterForcingDualEntersTheRatiosOfAnEarlierForcingRow() recorded an issue at PresolveTests.swift:3612:9: Expectation failed: basis.status == [.atLower, .basic, .basic, .atLower, .atUpper, .atUpper] && basis.basic == [1, 2]
+✘ Test aNonzeroForcingDualExchangesTheBasis() failed with 11 issues.
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3334:9: Expectation failed: basis.status == [.atLower, .basic, .atUpper] && basis.basic == [1] && basicCount(basis) == lp.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3346:9: Expectation failed: lowerBasis.status == [.atLower, .basic, .atLower] && lowerBasis.basic == [1] && basicCount(lowerBasis) == mirror.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3363:9: Expectation failed: tieBasis.status == [.basic, .atLower, .atUpper] && tieBasis.basic == [0] && basicCount(tieBasis) == tie.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3376:9: Expectation failed: finite.status == [.atLower, .basic, .basic, .atUpper, .atLower] && finite.basic == [2, 1]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3387:9: Expectation failed: overfullWithDuals.status == [.atLower, .basic, .basic, .atUpper, .basic] && overfullWithDuals.basic == [2, 1, 4]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3438:9: Expectation failed: pinchedBasis.status == [.basic, .atLower, .atUpper] && basicCount(pinchedBasis) == pinched.m
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3449:9: Expectation failed: firstBasis.status == [.basic, .atLower, .atUpper, .basic] && firstBasis.basic == [0, 3]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3458:9: Expectation failed: secondBasis.status == [.basic, .basic, .atUpper, .atLower] && secondBasis.basic == [0, 1]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3470:9: Expectation failed: thirdBasis.status == [.basic, .basic, .basic, .atLower, .atUpper] && thirdBasis.basic == [0, 1, 2]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3480:9: Expectation failed: fourthBasis.status == [.basic, .atLower, .basic, .basic, .atLower, .atUpper] && fourthBasis.basic == [0, 2, 3]
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3504:9: Expectation failed: fifthBasis.status == [.basic, .basic, .atLower, .atLower, .atUpper] && fifthBasis.basic == [0, 1]
+✘ Test aRowForcingWithinRoundingMovesItsMissIntoTheBasicColumn() failed with 1 issue.
+✘ Test aRowForcingWithinRoundingMovesItsMissIntoTheBasicColumn() recorded an issue at PresolveTests.swift:3560:9: Expectation failed: basis.status == [.atLower, .basic, .atUpper] && basis.basic == [1] && basicCount(basis) == lp.m
+✘ Test forcedColumnsAreAtABoundNotFixed() failed with 243 issues.
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1772:25: Expectation failed: logical == forcedSide
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1842:9: Expectation failed: withDuals.status == [.atLower, .basic, .basic, .atUpper, .atLower] && withDuals.basic == [2, 1]
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() failed with 343 issues.
+✘ Test ofTiedColumnsInAPlantedRowTheLowestIsBasic() recorded an issue at PresolveTests.swift:1908:17: Expectation failed: expanded.status[lp.n + row] == forcedSide
+✘ Test run with 93 tests in 2 suites failed with 601 issues.
+✘ Test withoutDualsTheForcingLogicalIsBasic() failed with 2 issues.
+✘ Test withoutDualsTheForcingLogicalIsBasic() recorded an issue at PresolveTests.swift:2011:9: Expectation failed: pre.expandBasis(none, duals: []).status == [.atLower, .basic, .atUpper]
+✘ Test withoutDualsTheForcingLogicalIsBasic() recorded an issue at PresolveTests.swift:2023:9: Expectation failed: run.expandBasis(none, duals: []).status == [.basic, .atLower, .atUpper, .basic]
+=== M21 17:40:20
+✔ Test run with 93 tests in 2 suites passed.
+=== M10 17:40:24
+✘ Test aRowWhoseOtherSideMissesTheForcedPointIsNotForcing() failed with 3 issues.
+✘ Test aRowWhoseOtherSideMissesTheForcedPointIsNotForcing() recorded an issue at PresolveTests.swift:1385:9: Expectation failed: pre.outcome == .reduced && pre.rowOrigin == [0] && pre.columnOrigin == [0, 1]
+✘ Test aRowWhoseOtherSideMissesTheForcedPointIsNotForcing() recorded an issue at PresolveTests.swift:1386:9: Expectation failed: pre.statistics.fired(.forcingRows) == 0
+✘ Test aRowWhoseOtherSideMissesTheForcedPointIsNotForcing() recorded an issue at PresolveTests.swift:1393:9: Expectation failed: mirrored.outcome == .reduced && mirrored.rowOrigin == [0] && mirrored.statistics.fired(.forcingRows) == 0
+✘ Test forcingSidesAreRecognised() failed with 1 issue.
+✘ Test forcingSidesAreRecognised() recorded an issue at PresolveTests.swift:1291:9: Expectation failed: sides == [.upper, .lower, nil, nil, .lower, nil, nil, nil, nil, nil, nil, nil]
+✘ Test run with 93 tests in 2 suites failed with 4 issues.
+=== M9 17:40:28
+✔ Test run with 93 tests in 2 suites passed.
+=== M17 17:40:31
+✔ Test run with 93 tests in 2 suites passed.
+=== M24 17:40:35
+✘ Test aForcingEquationLosesItsOtherSideToP2First() recorded an issue at PresolveTests.swift:2218:13: Expectation failed: basis.status == [.atUpper, .atUpper, .basic] && basis.basic == [2]
+✘ Test aForcingEquationLosesItsOtherSideToP2First() recorded an issue at PresolveTests.swift:2239:9: Expectation failed: forced.expandBasis(Basis(status: [], basic: [])).status == [.atLower, .atLower, .basic]
+✘ Test aLaterForcingDualEntersTheRatiosOfAnEarlierForcingRow() recorded an issue at PresolveTests.swift:3616:9: Expectation failed: statuses.status == [.atLower, .atLower, .atLower, .atLower, .basic, .basic] && statuses.basic == [4, 5]
+✘ Test aNonzeroForcingDualExchangesTheBasis() failed with 1 issue.
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3337:9: Expectation failed: pre.expandBasis(none).status == [.atLower, .atUpper, .basic]
+✘ Test aRowForcingWithinRoundingMovesItsMissIntoTheBasicColumn() recorded an issue at PresolveTests.swift:3562:9: Expectation failed: pre.expandBasis(none).status == [.atLower, .atLower, .basic]
+✘ Test aSecondForcingRowIsJudgedAfterTheFirstFixedItsColumn() recorded an issue at PresolveTests.swift:1425:9: Expectation failed: basis.status == [.atLower, .atLower, .atUpper, .atUpper, .basic, .basic] && basis.basic == [4, 5]
+✘ Test forcedColumnsAreAtABoundNotFixed() failed with 246 issues.
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1764:25: Expectation failed: logical == .basic
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1817:9: Expectation failed: atTheirBound >= forcedColumns * 9 / 10
+✘ Test forcedColumnsAreAtABoundNotFixed() recorded an issue at PresolveTests.swift:1848:9: Expectation failed: mirrored.expandBasis(Basis(status: [.atLower, .basic], basic: [1])).status == [.atUpper, .atLower, .atLower, .basic, .basic]
+✘ Test run with 93 tests in 2 suites failed with 1231 issues.
+✘ Test withoutDualsTheForcingLogicalIsBasic() failed with 978 issues.
+✘ Test withoutDualsTheForcingLogicalIsBasic() recorded an issue at PresolveTests.swift:1958:21: Expectation failed: expanded.status[lp.n + row] == .basic
+✘ Test withoutDualsTheForcingLogicalIsBasic() recorded an issue at PresolveTests.swift:1977:29: Expectation failed: expanded.status[lp.n + makerRow] == logical
+✘ Test withoutDualsTheForcingLogicalIsBasic() recorded an issue at PresolveTests.swift:1981:29: Expectation failed: status == atBound
+✘ Test withoutDualsTheForcingLogicalIsBasic() recorded an issue at PresolveTests.swift:2007:9: Expectation failed: hint.status == [.atLower, .atUpper, .basic] && hint.basic == [2] && basicCount(hint) == lp.m
+✘ Test withoutDualsTheForcingLogicalIsBasic() recorded an issue at PresolveTests.swift:2021:9: Expectation failed: carriedHint.status == [.basic, .atLower, .basic, .atLower] && carriedHint.basic == [0, 2]
+=== M25 17:40:38
+✘ Test aForcingEquationLosesItsOtherSideToP2First() failed with 2 issues.
+✘ Test aForcingEquationLosesItsOtherSideToP2First() recorded an issue at PresolveTests.swift:2239:9: Expectation failed: forced.expandBasis(Basis(status: [], basic: [])).status == [.atLower, .atLower, .basic]
+✘ Test aForcingEquationLosesItsOtherSideToP2First() recorded an issue at PresolveTests.swift:2243:9: Expectation failed: forced.expandBasis(Basis(status: [], basic: []), duals: []).status == [.basic, .atLower, .fixed]
+✘ Test aNonzeroForcingDualExchangesTheBasis() failed with 1 issue.
+✘ Test aNonzeroForcingDualExchangesTheBasis() recorded an issue at PresolveTests.swift:3438:9: Expectation failed: pinchedBasis.status == [.basic, .atLower, .atUpper] && basicCount(pinchedBasis) == pinched.m
+✘ Test run with 93 tests in 2 suites failed with 3 issues.
+=== done 17:40:42

@@ -5,7 +5,7 @@
 //     swift run -c release ZTronLPBenchmarks            # every workload
 //     swift run -c release ZTronLPBenchmarks netlib mip # a selection
 //
-// Workloads: netlib, transport, transport-large, mip, cpsat, metal, latency. The MIPLIB and CP-SAT rows need
+// Workloads: netlib, transport, transport-large, mip, mip-cuts, cpsat, metal, latency. The MIPLIB and CP-SAT rows need
 // the corpus that Scripts/fetch-miplib.sh downloads; rows whose instance is missing say so.
 
 import Foundation
@@ -177,6 +177,115 @@ func mip() async throws {
     }
 }
 
+// MARK: - MIPLIB with cuts
+
+/// One instance under one node engine, with and without the default cuts.
+struct CutsRow {
+    let name: String
+    let optimum: Double
+    let off: SolveStatus
+    let on: SolveStatus
+    let offNodes: Int
+    let onNodes: Int
+    let offSeconds: Double
+    let onSeconds: Double
+    let summary: CutSummary
+}
+
+func cutsRows<Engine: NodeLPStrategy>(_ engine: Engine) async throws -> [CutsRow] where Engine.Analysis: SolutionAnalysis {
+    var context = SolveContext()
+    context.timeLimit = 60
+    var rows: [CutsRow] = []
+    for instance in ReferenceValues.miplib3 {
+        guard let lp = try Corpora.loadMIPLIB3(instance.name) else {
+            print(pad(instance.name, 9) + "not fetched (run Scripts/fetch-miplib.sh)")
+            continue
+        }
+        let off = try await BranchAndBound(engine: engine, cuts: .none).solve(lp, context: context)
+        let on = try await BranchAndBound(engine: engine, cuts: .default).solve(lp, context: context)
+        rows.append(
+            CutsRow(
+                name: instance.name, optimum: instance.optimalObjective, off: off.status, on: on.status,
+                offNodes: off.nodesProcessed, onNodes: on.nodesProcessed, offSeconds: off.seconds,
+                onSeconds: on.seconds, summary: on.cuts))
+    }
+    return rows
+}
+
+/// The root gap the cuts closed: (bound after − bound before) / (optimum − bound before), in
+/// the model's own sense (the quotient is the same in both). "-" where the loop made no round or
+/// the root bound was the optimum already.
+func gapClosed(_ row: CutsRow) -> String {
+    guard let before = row.summary.rootBoundBefore, let after = row.summary.rootBoundAfter, before.isFinite,
+        after.isFinite, row.optimum != before
+    else { return "-" }
+    return String(format: "%.1f%%", 100 * (after - before) / (row.optimum - before))
+}
+
+func refusedByReason(_ summary: CutSummary) -> String {
+    let parts = GomoryRefusal.allCases.compactMap { reason in
+        summary.gomoryRowsRefused[reason].map { "\(reason)=\($0)" }
+    }
+    return parts.isEmpty ? "-" : parts.joined(separator: " ")
+}
+
+/// The verdict of §11 for one node engine: the four measured figures and whether they pass.
+struct CutsVerdict {
+    let optimal: Int
+    let instances: Int
+    let halved: Int
+    let worstSlowdown: Double
+    let secondsOff: Double
+    let secondsOn: Double
+
+    init(_ rows: [CutsRow]) {
+        instances = rows.count
+        optimal = rows.filter { $0.off == .optimal && $0.on == .optimal }.count
+        halved = rows.filter { 2 * $0.onNodes <= $0.offNodes }.count
+        worstSlowdown = rows.map { $0.onSeconds / Swift.max($0.offSeconds, 1e-3) }.max() ?? 0
+        secondsOff = rows.reduce(0) { $0 + $1.offSeconds }
+        secondsOn = rows.reduce(0) { $0 + $1.onSeconds }
+    }
+
+    var passes: Bool {
+        instances == 10 && optimal == instances && halved >= 5 && worstSlowdown <= 1.25 && secondsOn <= secondsOff
+    }
+
+    var figures: String {
+        String(
+            format: "optimal %d/%d, nodes halved on %d, worst slowdown %.2fx, seconds %.1f -> %.1f", optimal, instances,
+            halved, worstSlowdown, secondsOff, secondsOn)
+    }
+}
+
+func mipCuts() async throws {
+    heading(
+        "MIPLIB 3, cuts",
+        acceptance: "every instance optimal; nodes at most half on at least 5 of 10 instances; no instance more than 1.25x slower; total seconds not higher. Otherwise the default is .none",
+        label: "acceptance for v0.2 (section 11)")
+    var verdicts: [(String, CutsVerdict)] = []
+    for (label, run) in [
+        ("primal", { try await cutsRows(Simplex(.primal)) }), ("dual", { try await cutsRows(Simplex(.dual)) }),
+    ] as [(String, () async throws -> [CutsRow])] {
+        print("\nnode engine: \(label)")
+        print(
+            pad("instance", 9) + pad("none: nodes", 13) + pad("s", 9) + pad("default: nodes", 16) + pad("s", 9)
+                + pad("status", 14) + pad("gap closed", 12) + "gomory rows refused")
+        let rows = try await run()
+        for row in rows {
+            print(
+                pad(row.name, 9) + pad("\(row.offNodes)", 13) + pad(String(format: "%.2f", row.offSeconds), 9)
+                    + pad("\(row.onNodes)", 16) + pad(String(format: "%.2f", row.onSeconds), 9)
+                    + pad(describe(row.on), 14) + pad(gapClosed(row), 12) + refusedByReason(row.summary))
+        }
+        verdicts.append((label, CutsVerdict(rows)))
+    }
+    print("")
+    for (label, verdict) in verdicts { print("\(label): \(verdict.figures)") }
+    let adopt = !verdicts.isEmpty && verdicts.allSatisfy { $0.1.passes }
+    print("cuts default: \(adopt ? ".default" : ".none") (" + verdicts.map { "\($0.0): \($0.1.figures)" }.joined(separator: "; ") + ")")
+}
+
 func cpsat() async throws {
     heading("MIPLIB 3 set, CP-SAT", acceptance: "every pure-integer instance ≤ 60 s on M1")
     print(
@@ -326,7 +435,7 @@ func latency() async throws {
 // MARK: - Driver
 
 let workloads: [(String, () async throws -> Void)] = [
-    ("netlib", netlib), ("transport", transport), ("transport-large", transportLarge), ("mip", mip), ("cpsat", cpsat), ("metal", metal),
+    ("netlib", netlib), ("transport", transport), ("transport-large", transportLarge), ("mip", mip), ("mip-cuts", mipCuts), ("cpsat", cpsat), ("metal", metal),
     ("latency", latency),
 ]
 let requested = Array(CommandLine.arguments.dropFirst())

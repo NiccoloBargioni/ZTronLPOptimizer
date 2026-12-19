@@ -1,0 +1,42 @@
+== Part 1. Exact multiples: the fixing keeps every row and does not raise the cost ==
+instances by (fixed column, sign of lam): {('j', 1): 1893, ('j', -1): 1165, ('k', 1): 1797, ('k', -1): 1140}
+points moved: 35970; a row activity changed: 0; a bound left: 0; cost raised: 0; cost lowered strictly: 25011
+points where 'c_k < lam*c_j' (no division, sign of lam forgotten) names the other column: 13830; of those the other fixing raises the cost or leaves a bound: 4833
+with the cheaper column bounded on the growing side: 1996 of 1996 boxes have a corner whose moved point leaves the box (the hypothesis is needed)
+x_j free below, x_k free above, lam = 3, c = (1, 2): along (-t, t/3) z stays 0 and the cost is ['0', '-1/3', '-10/3', '-100/3']
+
+== Part 2. The reduced cost of the fixed column has the sign of its bound ==
+dual vectors that are feasible for the staying column: 17454; fixed column with the wrong sign or inside the cost gap: 0
+
+== Part 3. A pair that is a multiple only to 1e-10: the row's reading loses a feasible problem ==
+columns [1.0, 1.0] and [1.0, 1.00000000009]: the detection's test answers ratio 1.0
+costs (0, 1), x_j free, x_k in [0, 1e6]: the row's reading fixes k at 0
+the problem has the point x_k = 555555.509589, x_j = -555554.509589: row 1 True, row 2 slack 0.0, x_k <= 1e6 True; its optimum is x_k = 555555.509589
+with x_k fixed at 0: row 1 says x_j = 1, row 2 says x_j >= 1 + 5e-5: infeasible by 5e-05 (500 times the feasibility tolerance)
+residual of row 2: 9.000e-11; residual times the range of x_k: 9.000e-05 (the removal tolerance of the row is 1e-07): the check refuses the fixing
+the same pair with x_k in [0, 100]: residual times range 9.000e-09 <= 1e-07: fixed, and every point of the problem moves onto one that misses row 2 by at most that
+  range 1: 1000 accepted near pairs; a row moved by more than the tolerance at a point of the box: 0 (worst 2.476e-09); the check fixes 1000, leaves 0
+  range 100: 1000 accepted near pairs; a row moved by more than the tolerance at a point of the box: 44 (worst 2.151e-07); the check fixes 869, leaves 131
+  range 10000: 1000 accepted near pairs; a row moved by more than the tolerance at a point of the box: 936 (worst 2.101e-05); the check fixes 20, leaves 980
+  range 1e+06: 1000 accepted near pairs; a row moved by more than the tolerance at a point of the box: 999 (worst 2.539e-03); the check fixes 1, leaves 999
+  no bound (point at 1e9): 1000 accepted near pairs; a row moved by more than the tolerance at a point of the box: 1000 (worst 2.232e+00); the check fixes 0, leaves 1000
+
+== Part 4. A column times a factor in doubles: how far from a multiple ==
+factor 2.0: 20000 columns, 79925 entries; the quotient of the first entries is not the factor in 0; residual 0 in 79925; worst residual 0.000 rounding units of the entry (as a fused double 0.000); fused 0 where the residual is not, or the reverse: 0
+factor 0.5: 20000 columns, 79811 entries; the quotient of the first entries is not the factor in 0; residual 0 in 79811; worst residual 0.000 rounding units of the entry (as a fused double 0.000); fused 0 where the residual is not, or the reverse: 0
+factor 3.0: 20000 columns, 80142 entries; the quotient of the first entries is not the factor in 3198; residual 0 in 27635; worst residual 2.333 rounding units of the entry (as a fused double 2.333); fused 0 where the residual is not, or the reverse: 0
+factor -7.0: 20000 columns, 80376 entries; the quotient of the first entries is not the factor in 4075; residual 0 in 11332; worst residual 2.139 rounding units of the entry (as a fused double 2.139); fused 0 where the residual is not, or the reverse: 0
+
+== Part 5. The classification in doubles ==
+planted proportional copies (c_k = fl(lam0*c_j)): 40000, not classified proportional: 0
+planted dominated copies (c_k = fl(lam0*c_j) + surcharge in [0.2, 3]): 40000, not 'j cheaper': 0
+costs with a relative gap between 1e-13 and 1e-8: classified dominated 79878, of those with the wrong column named: 0; classified proportional 120122, of those not exactly proportional: 120122
+without the band, costs within 3 units in the last place of lam*c_j: 'c_k/lam < c_j' in doubles differs from the exact comparison in 31689 of 200000
+
+== Part 6. A rounded multiple far out: what the residual test leaves open ==
+columns (0.1, 1.0) and (0.30000000000000004, 3.0): quotient of the first entries 3.0000000000000004; residuals -1.665e-17 (0.50 units) and -4.441e-16 (1.33 units): a rounded multiple
+rows 0.1*x_j + 0.30000000000000004*x_k = 2.7755575615628914e-07 and x_j + 3*x_k = 0: the point x_j = -30000000000.0, x_k = 10000000000.0 meets row 1 with the difference 0.0 and row 2 with 0.0
+the determinant of the two rows is -2.776e-17, not 0: it is the only point
+with x_k fixed at 0: row 2 says x_j = 0, row 1 says x_j = 2.7756e-06; row 1 at x_j = 0 is missed by 2.7756e-07 (2.78 times the feasibility tolerance)
+the proof's moved point x_j = 4.4409e-06, x_k = 0 misses row 2 by 4.441e-06 and row 1 by 1.665e-07
+one unit in the last place of the largest term of row 1 at the point (3000000000.0): 4.768e-07

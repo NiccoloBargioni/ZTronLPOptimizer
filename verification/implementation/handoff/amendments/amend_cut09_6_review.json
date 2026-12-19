@@ -1,0 +1,28 @@
+{
+ "step": "CUT-09.6",
+ "cells": [
+  {
+   "old": "the release run and the strict build clean (`handoff/redgreen-cut09/cut09.6-*`). | Fable 5.2 · high | Fable 5.2 · xhigh, the whole group |",
+   "add": " **Review of the whole group** (Fable 5.2 · xhigh, 2026-12-17; 270,993 tokens, 29.7 minutes; `handoff/review-cut09-group/report.md`): 9 findings. No invalid cut wherever the sums of a row are finite and the tolerance is the usual one: 2.0 million cuts of generated instances, 3.8 million checks at points the search or the oracle admits, 0 violations. *Two findings critical by the letter, both far from any ordinary run, repaired in fix cycle 1* (Opus 5.5 · max; 193,276 tokens, 12.0 minutes; `fix1-report.md`; proof `verification/lean/KnapsackGuards.lean`, G1 to G3, exit 0): (1) `IncumbentRule.admits` accepted every point at which the sum of a row's terms in magnitude overflows, its allowance being then infinite (`5x + 5y + 2w ≤ 8` at (1, 1, 1e308), against the cut x + y ≤ 1): the rule now refuses a point there where the row has a finite side, as the oracle does (§13.17 item 9); (2) at a feasibility tolerance of 1 − 2.2e-12 the search admits a binary at 2, which the guard of `Margin.init` let pass: the guard is now \"1 + the column's tolerance, rounded upward, is below 2\". Both tests red before (5 issues) and green after. What (1) costs: `x − y ≤ 1` at x = y = 1e308 was accepted, rightly, and is refused now; a failing test keeps it. *Medium and low.* Findings 5, 6 and 7 were test gaps, closed by tests that each fail on their mutant (`gap-tests-mutants.txt`); one of the mutants gave invalid cuts. Findings 3, 4, 8 and 9 are open with one failing test each in `CutReviewFindingTests.swift` and are put to the owner in §13.17 item 43. New tests in `CutTests+GroupReview.swift`."
+  }
+ ],
+ "replace": [
+  {
+   "old": "   n·2⁻⁵³ of the row's Σ|a_ij·x_j| (the propagator covers it with γ_i, §8.2; a compensated\n   sum inside `admits` would remove it); it admits a point at which a row's Σ|a_ij·x_j|\n   overflows, since its slack is then infinite; and for a column",
+   "new": "   n·2⁻⁵³ of the row's Σ|a_ij·x_j| (the propagator covers it with γ_i, §8.2; a compensated\n   sum inside `admits` would remove it); it admitted a point at which a row's Σ|a_ij·x_j|\n   overflows, since its slack is then infinite (**closed on 2026-12-17**, under the owner's\n   rule that a critical finding is repaired: the review of group CUT-09 showed that a valid\n   cut removes such a point, row CUT-09.6; a row with a finite side now refuses it, and one\n   test keeps what that costs, item 43); and for a column"
+  },
+  {
+   "old": "upper bound −∞ it computes ∞ − ∞ and admits every value. Should `admits` be tightened, or\n   do these three stay outside every promise (§8.2 says so for the propagator)?",
+   "new": "upper bound −∞ it computes ∞ − ∞ and admits every value. Should `admits` be tightened for\n   the first and the third, or do they stay outside every promise (§8.2 says so for the\n   propagator)?"
+  },
+  {
+   "old": "a point at which a row's Σ_j |a_ij·x_j| overflows (its slack\n  is infinite, and the rule admits it); a column whose",
+   "new": "a point at which a row's Σ_j |a_ij·x_j| overflows (the\n  rule refuses it since 2026-12-17 where the row has a finite side; before that its slack\n  was infinite and the rule admitted it); a column whose"
+  },
+  {
+   "old": "The theorems take as hypotheses the facts about doubles they name (D1,\nD2, N1 to N5).",
+   "new": "The theorems take as hypotheses the facts about doubles they name (D1,\nD2, N1 to N5), which hold where no sum overflows and no binary is admitted at 2. Two guards\nsee to that (2026-12-17, the review of the whole group; `verification/lean/KnapsackGuards.lean`,\nG1 to G3): `IncumbentRule.admits` refuses a point at which Σ|a_j·x_j| of a row with a finite\nside overflows, and no row is written where 1 plus the tolerance of a column at the bound 1,\nrounded upward, reaches 2."
+  }
+ ],
+ "note": "Review of group CUT-09 recorded (Fable 5.2 xhigh): 9 findings, 0 invalid cuts on finite arithmetic; 1 and 2 (critical by the letter) repaired in fix cycle 1 after KnapsackGuards.lean; 5, 6, 7 closed by tests red on their mutants; 3, 4, 8, 9 open with failing tests, §13.17 item 43."
+}

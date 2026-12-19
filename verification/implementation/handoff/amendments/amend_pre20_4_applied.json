@@ -1,0 +1,14 @@
+{
+ "step": "PRE-20.4",
+ "cells": [
+  {
+   "old": "Presolve on and off for the interior point. | `presolveKeepsTheInteriorPointAnswer`",
+   "add": " **Built and applied 2026-12-14.** The violation is the larger of the bound and the row violation of the answer's point on the model as given."
+  },
+  {
+   "old": "filter `ZTronLPInteriorPointTests`. | Sonnet 5.5 · medium | Opus 5.5 · medium, the whole group |",
+   "add": " **Green: the new test; the target has the 6 failing names it had (117 tests).** Largest relative difference 1.1e-14 and largest violation 1.4e-14 on the 60 (1.7e-14 and 2.3e-13 on the 300, the session's probe); the presolve removes something on all 60; 5 second solves. Seen red by moving the point by 1e-3."
+  }
+ ],
+ "note": "Built by the author of step 1. The interior-point target after it on the checkout: 117 tests, 16 issues of which 8 known, the 6 failing names it had. 36 s in the journal."
+}

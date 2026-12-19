@@ -1,0 +1,141 @@
+// Review of CUT-13 (dropping slack cuts): tests that kill mutants of `CutLoop.swift` that the
+// group's own tests let through. Each passes on the code as delivered.
+
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+private let inf = Double.infinity
+
+extension CutTests {
+    /// A basis with one status too many is of another problem: `bindingCuts` stops the process.
+    /// (`bindingCutsStopsOnABasisOfAnotherProblem` removes a status, which an index trap stops
+    /// as well, so it passes without the precondition.) Kills: the count precondition removed,
+    /// or weakened to `>=`.
+    @Test func reviewBindingCutsStopsOnABasisWithAnExtraStatus() async {
+        await #expect(processExitsWith: .failure) {
+            let tests = CutTests()
+            var result = try await tests.droppingResult(of: tests.droppingModel(), cuts: [tests.droppingSlackCut])
+            result.basis.status.append(.atLower)
+            _ = CutLoop.bindingCuts(of: result, originalRows: 1)
+        }
+    }
+
+    /// A negative count of the problem's rows stops the process, as the precondition says
+    /// (`0 ≤ m`). Without it the structural before the logicals is read as a cut's logical.
+    @Test func reviewBindingCutsStopsOnANegativeCount() async {
+        await #expect(processExitsWith: .failure) {
+            let tests = CutTests()
+            let result = try await tests.droppingResult(of: tests.droppingModel(), cuts: [tests.droppingSlackCut])
+            _ = CutLoop.bindingCuts(of: result, originalRows: -1)
+        }
+    }
+
+    /// A problem with fewer columns than the result's LP stops the process (only a wider one is
+    /// tried by `droppingStopsOnAnotherProblem`). Kills `n == result.lp.n` weakened to `<=`.
+    @Test func reviewDroppingStopsOnANarrowerProblem() async {
+        await #expect(processExitsWith: .failure) {
+            let tests = CutTests()
+            let result = try await tests.droppingResult(of: tests.droppingModel(), cuts: [tests.droppingSlackCut])
+            let narrower = denseMIP(c: [2], rows: [[2]], rl: [-.infinity], ru: [7], xu: [10], integer: [0])
+            _ = CutLoop.droppingSlackCuts(result, original: narrower)
+        }
+    }
+
+    /// A problem with fewer rows than the result's LP has before its cuts stops the process
+    /// (only one with more is tried). Kills `m + cuts.count == lp.m` weakened to `<=`.
+    @Test func reviewDroppingStopsOnAProblemWithFewerRows() async {
+        await #expect(processExitsWith: .failure) {
+            let tests = CutTests()
+            let two = tests.droppingModel().appendingRows(
+                [(columns: [0], coefficients: [1], lower: -.infinity, upper: 10)], names: ["R2"])
+            let result = try await tests.droppingResult(of: two, cuts: [tests.droppingSlackCut])
+            _ = CutLoop.droppingSlackCuts(result, original: tests.droppingModel())
+        }
+    }
+
+    /// The status of a kept logical is carried as it is (row CUT-13.2: "followed by those of
+    /// the kept logicals"), whatever it is. The engine only ever gives a cut's logical
+    /// `.atLower`, so the group's tests cannot tell a constant from the carried status.
+    @Test func reviewAKeptLogicalKeepsItsOwnStatus() async throws {
+        let lp = droppingModel()
+        for status in [BasisStatus.atUpper, .free, .fixed] {
+            var result = try await droppingResult(of: lp, cuts: [droppingSlackCut, droppingBindingCut])
+            result.basis.status[lp.n + 2] = status
+            let reduced = CutLoop.droppingSlackCuts(result, original: lp)
+            #expect(reduced.cuts.count == 1 && reduced.basis.status[lp.n + 1] == status, "\(status)")
+        }
+    }
+
+    /// Two rounds with a cut each, the first made slack by the second, and a third whose
+    /// re-solve stops at its budget: the result is that of the two rounds, and its slack cut
+    /// is dropped. (No test of the group runs the dropping after a re-solve that failed.)
+    @Test func reviewAResolveAtItsBudgetAfterASlackCutStillDrops() async throws {
+        let lp = denseMIP(
+            c: [-1, -1], rows: [[1, 0], [0, 1]], rl: [-inf, -inf], ru: [2.5, 2.5], xu: [10, 10], integer: [0, 1])
+        let solved = try await roundsRoot(lp)
+        var gate = WorkGate(deadline: .none)
+        let result = try await CutLoop.runCutLoop(
+            lp: lp, x: solved.x, basis: solved.basis, objective: loopObjective(solved), options: .default,
+            tolerances: .default, context: SolveContext(), iterationLimit: 2,
+            separator: { result in
+                var cuts: [Cut] = []
+                if result.summary.rounds < 2 {
+                    cuts = [Cut(columns: [0], coefficients: [1], atMost: result.x[0] - 4e-5, family: .gomory)]
+                } else {
+                    cuts = [
+                        Cut(columns: [0], coefficients: [1], atMost: result.x[0] - 0.5, family: .gomory),
+                        Cut(columns: [1], coefficients: [1], atMost: result.x[1] - 0.5, family: .gomory),
+                    ]
+                }
+                for k in cuts.indices { cuts[k].setEfficacy(at: result.x) }
+                return (cuts, [])
+            }, gate: &gate)
+        #expect(result.summary.rounds == 2 && result.summary.applied == [.gomory: 2], "\(result.summary)")
+        #expect(result.summary.lpIterations > 2, "the third re-solve did not run: \(result.summary.lpIterations)")
+        #expect(result.summary.kept == 1 && result.cuts.count == 1 && result.lp.m == 3)
+        #expect(abs(result.x[0] - (2.5 - 8e-5)) <= 1e-9 && result.basis.status.count == 5)
+    }
+
+    /// One round that applies a binding and a slack cut: the loop as the search calls it keeps
+    /// the binding one alone.
+    @Test func reviewALoopOfOneRoundDropsToo() async throws {
+        let lp = droppingModel()
+        let solved = try await roundsRoot(lp)
+        var gate = WorkGate(deadline: .none)
+        let result = try await CutLoop.runCutLoop(
+            lp: lp, x: solved.x, basis: solved.basis, objective: loopObjective(solved), options: .default,
+            tolerances: .default, context: SolveContext(),
+            separator: { result in
+                guard result.summary.rounds == 0 else { return ([], []) }
+                var cuts = [
+                    Cut(columns: [0], coefficients: [1], atMost: 3, family: .gomory),
+                    Cut(columns: [0, 1], coefficients: [2, 1], atMost: 6.9, family: .knapsackCover),
+                ]
+                for k in cuts.indices { cuts[k].setEfficacy(at: result.x) }
+                return (cuts, [])
+            }, gate: &gate)
+        #expect(result.summary.rounds == 1 && result.summary.applied.values.reduce(0, +) == 2, "\(result.summary)")
+        #expect(result.summary.kept == 1 && result.cuts.count == 1 && result.cuts.first?.family == .gomory)
+        #expect(result.lp.m == 2 && result.lp.names.rows.last == "cut1")
+    }
+
+    /// Finding of the review, pinned as it is: a loop that runs no round now stops the process
+    /// when the basis handed in has not the `n + m` statuses of `lp` (before CUT-13 it came
+    /// back as it was). `bindingCuts` checks the count even where there is no cut.
+    @Test func reviewALoopWithoutARoundStopsOnABasisOfTheWrongSize() async {
+        await #expect(processExitsWith: .failure) {
+            let tests = CutTests()
+            let solved = try await tests.roundsRoot(tests.roundsKnapsack())
+            var gate = WorkGate(deadline: .none)
+            _ = try await CutLoop.runCutLoop(
+                lp: solved.lp, x: solved.x, basis: Basis(status: [], basic: []),
+                objective: tests.loopObjective(solved), options: Cuts(maxRounds: 0), tolerances: .default,
+                context: SolveContext(), gate: &gate)
+        }
+    }
+}

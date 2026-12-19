@@ -1,0 +1,385 @@
+--- /Users/admin/Documents/ZTronLPOptimizer/Tests/ZTronLPBranchAndBoundTests/CutTests.swift	2026-12-12 03:37:09
++++ pkg/Tests/ZTronLPBranchAndBoundTests/CutTests.swift	2026-12-12 03:56:49
+@@ -5398,3 +5398,382 @@
+         #expect(refusal(cutWithATermInTheMiddle(of: 0x1p30, large: 0, small: 0)) == .noTerm)
+     }
+ }
++
++extension CutTests {
++    // MARK: What the small terms cost on the solved problems (a measurement beside CUT-05.13)
++
++    /// A term that `GomoryCuts.settleSmallTerms` raised to the floor for more than 1e-9 of the
++    /// violation at the point of the LP, in the row of a basic structural column of a solved
++    /// problem.
++    private struct RaisedTerm {
++        /// The problem, in the order of `smallTermsOfTheSolvedProblems`, and the basic column
++        /// its row is of.
++        var problem: Int
++        var rowColumn: Int32
++        /// The term's column of `[A −I]`.
++        var column: Int32
++        var isLogical: Bool
++        var isBasic: Bool
++        /// The coefficient before the raise, and the floor it was raised to.
++        var gamma: Double
++        var floor: Double
++        /// t at the point of the LP, and what the raise takes of the violation there:
++        /// `(floor − gamma)·distance`.
++        var distance: Double
++        var cost: Double
++        /// Which bounds of the column are finite, in the bounds the row was shifted with.
++        var lowerIsFinite: Bool
++        var upperIsFinite: Bool
++        /// `Shifted.Term.range`.
++        var range: Double
++        /// A structural column: what t is at most by the rows of the column, each with the
++        /// bounds of its other columns, and the column's own pair; `+∞` where no row gives a
++        /// bound on the open side. A NaN for a logical.
++        var impliedRange: Double
++        /// A structural column other than the row's own: what `GomoryCuts.eliminate` answered.
++        /// `nil` where it was not asked.
++        var eliminated: Bool?
++        /// A logical: how many structural columns of its row have no bound on the side that
++        /// leaves the row's activity open. 0 for a structural column.
++        var openColumns: Int
++    }
++
++    /// The row of a basic structural column of a solved problem that `GomoryCuts.gomoryRow`
++    /// accepts, with what its small terms take of the violation at the point of the LP.
++    private struct SettledRow {
++        var problem: Int
++        var column: Int32
++        /// Whether the row's own column has a term that is not an integer's: it is measured
++        /// from a bound that is not an integer, and its coefficient 1 / f₀ or 1 / (1 − f₀)
++        /// satisfies the cut at the point by itself.
++        var ownIsContinuous: Bool
++        /// The terms before the small ones are settled; of those, the raised and the dropped,
++        /// and the logicals among the dropped.
++        var terms: Int
++        var raised: Int
++        var dropped: Int
++        var droppedLogicals: Int
++        /// The violation at the point with every term as the formula gives it,
++        /// `(1 − valueError / M) − Σ γ·t`, and after the small terms, `(1 − relaxation) − Σ γ·t`.
++        var before: Double
++        var after: Double
++        /// What the raises took, `Σ (floor − γ)·t`, and the drops, `Σ γ·(range − t)`.
++        var toRaises: Double
++        var toDrops: Double
++        /// `after`, had each raised structural term of `RaisedTerm` that has a finite
++        /// `impliedRange` been dropped against that range instead.
++        var afterImplied: Double
++        /// `after` of the row in which each raised structural term of `RaisedTerm`, the row's
++        /// own column apart, was first eliminated (one copy of the row, the columns in
++        /// ascending order), and what the raises of that row take.
++        var afterElimination: Double
++        var raisesLeft: Double
++        /// Whether the row has no cut after its eliminations.
++        var isRefusedAfterElimination: Bool
++    }
++
++    /// The measurement of `theCostOfRaisingSmallTermsIsMeasured`: every row of a basic
++    /// structural column of the 70 solved problems that `gomoryRow` accepts, and every term
++    /// raised for more than 1e-9, with the reasons of the rows refused.
++    ///
++    /// The problems are those of the suite's helpers, in this order: `solvedLPs(30, seed:
++    /// 0x7AB4)` (0 to 29), `solvedLPs(30, seed: 0x7AB3)` (30 to 59) and `solvedRelaxations(10,
++    /// seed: 0x7AB5)` (60 to 69), generated in the process: no file is read. Each with the
++    /// product's own factorization at its optimum, `GomoryCuts.bounds(of:)` and every
++    /// structural column flagged integer (the logicals keep the flags of the problem).
++    ///
++    /// t is taken from the point, `x` and the activities of the rows, for every term: for a
++    /// basic column it is `Shifted.Term.distance` to rounding.
++    private func smallTermsOfTheSolvedProblems() async throws -> (
++        rows: [SettledRow], raised: [RaisedTerm], refused: [GomoryCuts.Refusal: Int]
++    ) {
++        var (rows, raised, refused): ([SettledRow], [RaisedTerm], [GomoryCuts.Refusal: Int]) = ([], [], [:])
++        let problems = try await solvedLPs(30, seed: 0x7AB4) + solvedLPs(30, seed: 0x7AB3)
++            + solvedRelaxations(10, seed: 0x7AB5)
++        for (index, solved) in problems.enumerated() {
++            let (lp, basis, n) = (solved.lp, solved.basis, solved.lp.n)
++            let tableau = try Tableau(lp: lp, basis: basis, x: solved.x)
++            let bounds = GomoryCuts.bounds(of: lp)
++            var flags = GomoryCuts.integerFlags(of: lp)
++            for j in 0..<n { flags[j] = true }
++            let point = extendedPoint(solved)
++            /// t of a term at the point of the LP.
++            func t(_ column: Int32, _ atUpper: Bool, _ bound: Double) -> Double {
++                atUpper ? bound - point[Int(column)] : point[Int(column)] - bound
++            }
++            typealias Settled = (
++                every: [(term: GomoryCuts.Shifted.Term, gamma: Double)], kept: [Int32: Double], relaxation: Double,
++                before: Double, after: Double, toRaises: Double, toDrops: Double
++            )
++            /// The steps of `gomoryRow` on a row, one by one, with the violation at the point
++            /// before and after the small terms and what the raises and the drops took of it.
++            func settled(_ row: Tableau.Row) -> Result<Settled, GomoryCuts.Refusal> {
++                GomoryCuts.shifted(row, lp: lp, basis: basis, x: solved.x, bounds: bounds, integer: flags).flatMap { shifted in
++                    GomoryCuts.coefficients(of: shifted).flatMap { every in
++                        let (terms, dropped) = GomoryCuts.settleSmallTerms(every)
++                        guard dropped.isFinite else { return .failure(.notFinite) }
++                        let quotient = Tableau.quotientUpward(
++                            shifted.valueError, GomoryCuts.divisors(of: shifted.fraction).room)
++                        let relaxation = Tableau.sumUpward(quotient, dropped)
++                        guard relaxation < 1 else { return .failure(.trivial) }
++                        let kept = Dictionary(uniqueKeysWithValues: terms.map { ($0.column, $0.gamma) })
++                        var (left, leftAfter, toRaises, toDrops) = (0.0, 0.0, 0.0, 0.0)
++                        for (term, gamma) in every {
++                            let distance = t(term.column, term.atUpper, term.bound)
++                            left += gamma * distance
++                            if let now = kept[term.column] {
++                                leftAfter += now * distance
++                                toRaises += (now - gamma) * distance
++                            } else {
++                                toDrops += gamma * (term.range - distance)
++                            }
++                        }
++                        return .success(
++                            (every, kept, relaxation, (1 - quotient) - left, (1 - relaxation) - leftAfter, toRaises, toDrops))
++                    }
++                }
++            }
++            /// What t of a structural term is at most by the rows of its column: in row i,
++            /// `a·x_k` is at most `ru_i` less the least the row's other columns can sum to,
++            /// and at least `rl_i` less the most. To nearest: a measurement, not a bound to
++            /// build on.
++            func impliedRange(of term: GomoryCuts.Shifted.Term) -> Double {
++                let k = Int(term.column)
++                var (lower, upper) = (bounds.lower[k], bounds.upper[k])
++                for p in lp.a.range(ofColumn: k) where lp.a.values[p] != 0 {
++                    let (i, a) = (Int(lp.a.rowIndex[p]), lp.a.values[p])
++                    var (least, most) = (0.0, 0.0)
++                    for q in lp.aT.range(ofColumn: i) where Int(lp.aT.rowIndex[q]) != k && lp.aT.values[q] != 0 {
++                        let (j, v) = (Int(lp.aT.rowIndex[q]), lp.aT.values[q])
++                        least += v * (v > 0 ? bounds.lower[j] : bounds.upper[j])
++                        most += v * (v > 0 ? bounds.upper[j] : bounds.lower[j])
++                    }
++                    let (high, low) = ((lp.ru[i] - least) / a, (lp.rl[i] - most) / a)
++                    upper = Swift.min(upper, a > 0 ? high : low)
++                    lower = Swift.max(lower, a > 0 ? low : high)
++                }
++                return term.atUpper ? term.bound - lower : upper - term.bound
++            }
++            /// The structural columns of row i without a bound on the side that leaves the
++            /// activity of the row open above (`above`) or below.
++            func openColumns(ofRow i: Int, above: Bool) -> Int {
++                lp.aT.range(ofColumn: i).count { q in
++                    let (j, v) = (Int(lp.aT.rowIndex[q]), lp.aT.values[q])
++                    return v != 0 && !((v > 0) == above ? bounds.upper[j] : bounds.lower[j]).isFinite
++                }
++            }
++
++            for column in tableau.basic where Int(column) < n {
++                let row = tableau.wholeRow(ofBasicColumn: Int(column))
++                let cut: GomoryCuts.GomoryRow
++                switch GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: solved.x, bounds: bounds, integer: flags) {
++                case .success(let result): cut = result
++                case .failure(let reason):
++                    refused[reason, default: 0] += 1
++                    continue
++                }
++                // The steps taken one by one give the cut that `gomoryRow` gives.
++                let own = try settled(row).get()
++                #expect(cut.terms.count == own.kept.count && cut.terms.allSatisfy { own.kept[$0.column] == $0.gamma })
++                #expect(cut.relaxation == own.relaxation)
++                let floor = GomoryCuts.termFloor * own.every.reduce(0) { max($0, $1.gamma) }
++                var record = SettledRow(
++                    problem: index, column: column,
++                    ownIsContinuous: own.every.contains { $0.term.column == column && !$0.term.isInteger },
++                    terms: own.every.count, raised: 0, dropped: own.every.count - own.kept.count,
++                    droppedLogicals: own.every.count { own.kept[$0.term.column] == nil && Int($0.term.column) >= n },
++                    before: own.before, after: own.after, toRaises: own.toRaises, toDrops: own.toDrops,
++                    afterImplied: own.after, afterElimination: own.after, raisesLeft: own.toRaises,
++                    isRefusedAfterElimination: false)
++                var (toEliminate, impliedDropped): ([Int], Double) = ([], 0)
++                let first = raised.count
++                for (term, gamma) in own.every {
++                    guard let now = own.kept[term.column], now != gamma else { continue }
++                    #expect(now == floor && gamma < floor)
++                    record.raised += 1
++                    let distance = t(term.column, term.atUpper, term.bound)
++                    let cost = (now - gamma) * distance
++                    guard cost > 1e-9 else { continue }
++                    let c = Int(term.column)
++                    var one = RaisedTerm(
++                        problem: index, rowColumn: column, column: term.column, isLogical: c >= n, isBasic: term.isBasic,
++                        gamma: gamma, floor: floor, distance: distance, cost: cost,
++                        lowerIsFinite: bounds.lower[c].isFinite, upperIsFinite: bounds.upper[c].isFinite,
++                        range: term.range, impliedRange: .nan, eliminated: nil, openColumns: 0)
++                    if c >= n {
++                        one.openColumns = openColumns(ofRow: c - n, above: !one.upperIsFinite)
++                    } else {
++                        one.impliedRange = impliedRange(of: term)
++                        if one.impliedRange.isFinite {
++                            record.afterImplied += cost - gamma * (one.impliedRange - distance)
++                            impliedDropped += gamma * one.impliedRange
++                        }
++                        if term.column != column { toEliminate.append(c) }
++                    }
++                    raised.append(one)
++                }
++                // A row that the drops would make trivial would have no cut.
++                if own.relaxation + impliedDropped >= 1 { record.afterImplied = 0 }
++                if !toEliminate.isEmpty {
++                    var copy = row
++                    for k in toEliminate where copy.structural.contains(where: { Int($0.column) == k }) {
++                        let answer = GomoryCuts.eliminate(column: k, in: &copy, lp: lp, bounds: bounds)
++                        let at = try #require(raised[first...].firstIndex { Int($0.column) == k })
++                        raised[at].eliminated = answer
++                    }
++                    // A row that is refused after its eliminations has no cut.
++                    switch settled(copy) {
++                    case .success(let again): (record.afterElimination, record.raisesLeft) = (again.after, again.toRaises)
++                    case .failure:
++                        (record.afterElimination, record.raisesLeft, record.isRefusedAfterElimination) = (0, 0, true)
++                    }
++                }
++                rows.append(record)
++            }
++        }
++        return (rows, raised, refused)
++    }
++
++    @Test func theCostOfRaisingSmallTermsIsMeasured() async throws {
++        // A record of what the small terms take of a cut's violation at the point of the LP
++        // on the 70 solved problems of the suite's helpers (`smallTermsOfTheSolvedProblems`),
++        // for the finding that a raise costs the floor times the distance of a basic column
++        // from its bound, with nothing to hold it (`CutReviewFindingTests`,
++        // `aNoiseTermOnABasicColumnFarFromItsBoundDoesNotCostTheCut`). It claims nothing of
++        // the product: the counts are asserted exactly and the sums to 1e-3 relative, so that
++        // a change of the small terms shows here.
++        //
++        // What it can and cannot say. The problems are generated: LPs of 3 to 8 rows and 4 to
++        // 12 columns, and 10 knapsack relaxations. A raise costs `termFloor` × the largest
++        // coefficient of the row × the distance of the column from its bound, and here no
++        // raised column is farther than 10.4 from its bound and no largest coefficient above
++        // 133. So the record says how often a raise costs something, and on which columns;
++        // what one costs on a problem whose columns are basic at 1e5 it does not say.
++        let (rows, raised, refused) = try await smallTermsOfTheSolvedProblems()
++        func close(_ a: Double, _ b: Double) -> Bool { relativelyClose(a, b, 1e-3) }
++
++        // The rows. Of the 220 rows of basic structural columns 36 are refused, each for its
++        // fraction, and 184 have a cut, in 69 of the problems. With every term as the formula
++        // gives it, 118 of the cuts are violated at the point: 117 by 1 to rounding, and one
++        // by 0.56, whose own column is free and was eliminated by the shift. 66 are not: in 63
++        // the row's own column is measured from a bound that is not an integer, and its term
++        // satisfies the cut by itself; in 3 it is free and was eliminated.
++        #expect(refused == [.fraction: 36])
++        #expect(rows.count == 184 && Set(rows.map(\.problem)).count == 69)
++        let violated = rows.filter { $0.before > 1e-9 }
++        #expect(violated.count == 118 && violated.count { $0.before < 0.99 } == 1)
++        #expect(violated.allSatisfy { !$0.ownIsContinuous })
++        #expect(rows.count { $0.before <= 1e-9 && $0.ownIsContinuous } == 63)
++        #expect(close(violated.reduce(0) { $0 + $1.before }, 117.5598))
++        // The 184 rows have 1534 terms, of which the small terms raise 369 and drop 166, 10 of
++        // them logicals. What the two take is what the violation falls by, in every row.
++        #expect(rows.reduce(0) { $0 + $1.terms } == 1534)
++        #expect(rows.reduce(0) { $0 + $1.raised } == 369 && rows.reduce(0) { $0 + $1.dropped } == 166)
++        #expect(rows.reduce(0) { $0 + $1.droppedLogicals } == 10)
++        #expect(rows.allSatisfy { abs(($0.before - $0.after) - ($0.toRaises + $0.toDrops)) <= 1e-12 })
++
++        // 1. What the 118 violated rows lose, of a violation of 117.56 in all.
++        // To raises: no row more than 1%, so none more than 10%, than 50%, or all of it. The
++        // largest share is 0.513% (problem 9, the row of column 7: five terms raised to a floor
++        // of 2.516e-4, which is 2e-6 of a largest coefficient of 125.8, on columns that are
++        // 20.4 from their bounds together). 78 rows lose more than 1e-9, in 46 of the 59
++        // problems with a violated row, and 0.017019 in all.
++        // To drops: nothing. The largest loss of a row is 2.3e-14.
++        let toRaises = violated.map { $0.toRaises / $0.before }
++        let toDrops = violated.map { $0.toDrops / $0.before }
++        #expect([0.01, 0.1, 0.5].map { share in toRaises.count { $0 > share } } == [0, 0, 0])
++        #expect(toRaises.count { $0 >= 1 } == 0)
++        #expect([0.01, 0.1, 0.5].map { share in toDrops.count { $0 > share } } == [0, 0, 0])
++        #expect(toDrops.count { $0 >= 1 } == 0 && rows.allSatisfy { $0.toDrops < 1e-12 })
++        let worst = try #require(violated.max { $0.toRaises / $0.before < $1.toRaises / $1.before })
++        #expect(worst.problem == 9 && worst.column == 7 && close(worst.toRaises / worst.before, 0.00513316))
++        #expect(violated.count { $0.toRaises > 1e-9 } == 78)
++        #expect(Set(violated.filter { $0.toRaises > 1e-9 }.map(\.problem)).count == 46)
++        #expect(Set(violated.map(\.problem)).count == 59)
++        #expect(close(violated.reduce(0) { $0 + $1.toRaises }, 0.0170185))
++        // The five problems that lose most to raises: the problem, its violated rows, their
++        // violation, what the raises took of it, and the share of its worst row.
++        //    9   6 rows   6.0   0.006072   0.101%    0.513%
++        //   32   4        4.0   0.003983   0.0996%   0.231%
++        //   27   2        2.0   0.001929   0.0964%   0.148%
++        //   30   2        2.0   0.001400   0.0700%   0.139%
++        //   28   1        1.0   0.000541   0.0541%   0.0541%
++        // (To drops: 3.6e-14, 9.2e-15, 2.5e-15, 0 and 0.)
++        var perProblem: [Int: (rows: Int, lost: Double)] = [:]
++        for row in violated {
++            perProblem[row.problem, default: (0, 0)].rows += 1
++            perProblem[row.problem, default: (0, 0)].lost += row.toRaises
++        }
++        let worstFive = perProblem.sorted { $0.value.lost > $1.value.lost }.prefix(5)
++        #expect(worstFive.map { $0.key } == [9, 32, 27, 30, 28] && worstFive.map { $0.value.rows } == [6, 4, 2, 2, 1])
++        for (problem, lost) in zip(worstFive, [0.00607238, 0.00398287, 0.0019288, 0.00140039, 0.000540864]) {
++            #expect(close(problem.value.lost, lost), "problem \(problem.key)")
++        }
++
++        // 2. The raised terms that cost more than 1e-9: 256 of the 369, 175 of them in
++        // violated rows. Every one is on a basic column with exactly one bound that is not
++        // finite, and so without a range:
++        //   232 structural columns, each in [l, +∞): 163 on another basic column of the row,
++        //       which cost 0.015007 together, and 69 on the row's own column, 0.004369;
++        //   24 logicals, 13 without an upper bound and 11 without a lower, 0.001985: each of a
++        //       row with a structural column that has no bound on that side.
++        // None is nonbasic and none has two bounds: such a term is raised for nothing or
++        // dropped. Before the raise the coefficients are noise, 5.0e-15 at most; the floors go
++        // from 3.4e-8 to 2.65e-4; the largest distance is 10.39 and the largest cost of one
++        // term 1.862e-3 (problem 9, the row of column 7, column 10). The 10 relaxations have
++        // none: each of their columns has two bounds.
++        #expect(raised.count == 256)
++        #expect(raised.allSatisfy { $0.isBasic && !$0.range.isFinite && $0.lowerIsFinite != $0.upperIsFinite })
++        let structural = raised.filter { !$0.isLogical }
++        let logical = raised.filter(\.isLogical)
++        let (ofOthers, own) = (structural.filter { $0.column != $0.rowColumn }, structural.filter { $0.column == $0.rowColumn })
++        #expect(structural.count == 232 && structural.allSatisfy(\.lowerIsFinite) && own.count == 69)
++        #expect(logical.count == 24 && logical.count(where: \.lowerIsFinite) == 13)
++        #expect(logical.allSatisfy { $0.openColumns >= 1 })
++        func cost(_ terms: [RaisedTerm]) -> Double { terms.reduce(0) { $0 + $1.cost } }
++        #expect(close(cost(ofOthers), 0.0150073) && close(cost(own), 0.00436892) && close(cost(logical), 0.00198535))
++        let violatedRows = Set(violated.map { [$0.problem, Int($0.column)] })
++        #expect(raised.count { violatedRows.contains([$0.problem, Int($0.rowColumn)]) } == 175)
++        #expect(raised.allSatisfy { $0.gamma < 1e-14 && $0.problem < 60 })
++        let dearest = try #require(raised.max { $0.cost < $1.cost })
++        #expect(dearest.problem == 9 && dearest.rowColumn == 7 && dearest.column == 10 && close(dearest.cost, 0.00186231))
++        #expect(close(try #require(raised.map(\.distance).max()), 10.3885))
++        #expect(close(try #require(raised.map(\.floor).max()), 0.000265098))
++
++        // 3a. What if a raised structural term were dropped against the bound that a row of
++        // the problem gives its column (the smallest over the rows, to nearest)? 106 of the
++        // 232 get a finite range, 34 of the 69 own columns among them, of 35.4 at most.
++        // Dropping one would take 3.2e-14 at most off a right-hand side, where their raises
++        // cost 0.004820. In the violated rows the loss falls from 0.017019 to 0.014273, and
++        // 61 rows instead of 40 lose nothing above 1e-9. Every row keeps more than 99% of its
++        // violation, as every row does today.
++        let withARange = structural.filter(\.impliedRange.isFinite)
++        #expect(withARange.count == 106 && withARange.count { $0.column == $0.rowColumn } == 34)
++        #expect(withARange.allSatisfy { $0.gamma * $0.impliedRange < 1e-12 } && close(cost(withARange), 0.00482049))
++        #expect(close(violated.reduce(0) { $0 + ($1.before - $1.afterImplied) }, 0.0142733))
++        #expect(violated.count { $0.before - $0.after <= 1e-9 } == 40)
++        #expect(violated.count { $0.before - $0.afterImplied <= 1e-9 } == 61)
++        #expect(violated.count { $0.after > 0.99 * $0.before } == 118)
++        #expect(violated.count { $0.afterImplied > 0.99 * $0.before } == 118)
++
++        // 3b. What if each were eliminated from the row first (`GomoryCuts.eliminate`, the
++        // columns of a row one after the other in one copy, then the shift, the coefficients
++        // and the small terms again)? The row's own column, 69 terms, is not asked: without
++        // it the row is the row of another multiplier, not that column's. For the other 163
++        // the answer is `true` 160 times and `false` 3 times (column 5 of problem 15, in three
++        // rows), and no row is refused afterwards. In the violated rows the loss falls from
++        // 0.017019 to 0.009224: the raises take less in 45 rows and more in 3 (an elimination
++        // puts its noise on the other columns of the row it goes through). 44 rows instead of
++        // 40 lose nothing above 1e-9, the worst row loses 0.182%, and every row keeps more
++        // than 99%.
++        #expect(structural.count { $0.eliminated == true } == 160 && structural.count { $0.eliminated == false } == 3)
++        #expect(own.allSatisfy { $0.eliminated == nil } && logical.allSatisfy { $0.eliminated == nil })
++        #expect(rows.allSatisfy { !$0.isRefusedAfterElimination })
++        #expect(close(violated.reduce(0) { $0 + ($1.before - $1.afterElimination) }, 0.00922375))
++        #expect(violated.count { $0.raisesLeft < $0.toRaises - 1e-9 } == 45)
++        #expect(violated.count { $0.raisesLeft > $0.toRaises + 1e-9 } == 3)
++        #expect(violated.count { $0.before - $0.afterElimination <= 1e-9 } == 44)
++        #expect(violated.count { $0.afterElimination > 0.99 * $0.before } == 118)
++        #expect(close(try #require(violated.map { ($0.before - $0.afterElimination) / $0.before }.max()), 0.00181618))
++    }
++}

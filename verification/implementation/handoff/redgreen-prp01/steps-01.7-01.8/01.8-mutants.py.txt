@@ -1,0 +1,30 @@
+import subprocess,sys,re,shutil
+P='/private/tmp/claude-501/s/522377819227/scratchpad/prp/tests8/'; O='/private/tmp/claude-501/s/522377819227/scratchpad/prp/out8/'
+S=P+'Sources/ZTronLPCore/Model/Propagation.swift'
+R='/Users/admin/Documents/ZTronLPOptimizer/Sources/ZTronLPCore/Model/Propagation.swift'
+src=open(S).read()
+open(O+'saved.swift','w').write(src)
+M={
+'1a-rowAllowance0':[("        return allowanceSums(row: row, without: entry).allowance(atMinimum: atMinimum)\n","        return 0\n")],
+'1b-everyE0':[("            if counted > 0 { return .infinity }\n            let tauPart","            if counted >= 0 { return 0 }\n            let tauPart")],
+'2-rounding':[("        let rounded = lowerSide ? (bound - tolerance).rounded(.up) : (bound + tolerance).rounded(.down)\n","        let rounded = lowerSide ? (bound - tolerance).rounded(.up) + 1 : (bound + tolerance).rounded(.down) - 1\n")],
+'3a-touch-with-E':[("minimum > Rounded.sum(","minimum >= Rounded.sum("),("maximum < Rounded.difference(","maximum <= Rounded.difference(")],
+'3b-touch-side':[("minimum > Rounded.sum(lp.ru[row], sums.allowance(atMinimum: true), up: true)","minimum >= lp.ru[row]"),("maximum < Rounded.difference(lp.rl[row], sums.allowance(atMinimum: false), up: false)","maximum <= lp.rl[row]"),("        let sums = allowanceSums(row: row, without: nil)\n        if testsM","        if testsM")],
+'4a-no-row-test':[("            if rowFails(row) { return .infeasible(row: row) }\n","            if rowFails(row) { }\n")],
+'4b-never-infeasible':[("            if rowFails(row) { return .infeasible(row: row) }\n","            if rowFails(row) { }\n"),("        if let row = contradictingRow { return .infeasible(row: row) }\n        if crossedColumns > 0 { return .infeasible(row: crossingRow ?? rowOfTheFirstCrossedColumn()) }\n",""),("                return .infeasible(row: row)\n","                return .consistent\n")],
+}
+try:
+    for name,subs in M.items():
+        if len(sys.argv)>1 and not any(name.startswith(a) for a in sys.argv[1:]): continue
+        t=src
+        for a,b in subs:
+            assert t.count(a)==1,(name,a,t.count(a)); t=t.replace(a,b)
+        open(S,'w').write(t)
+        with open(O+f'mut-{name}.log','w') as f:
+            c=subprocess.run(['swift','test','--filter','PropagationTestsFeasiblePoints'],cwd=P,stdout=f,stderr=f).returncode
+        L=open(O+f'mut-{name}.log').read()
+        print(name,'exit',c,re.findall(r'Test (\w+)\(\) (passed|failed)[^\n]*?(?:with (\d+) issue)?s?\.?\n',L),len(re.findall(r'✘ Test \w+\(\) recorded an issue',L)),
+              'feas-issues',len(re.findall(r'propagationKeeps\w+\(\) recorded',L)),'adm-issues',len(re.findall(r'noAdmitted\w+\(\) recorded',L)),'build-error' if 'error: ' in L and 'recorded' not in L else '',flush=True)
+        for l in re.findall(r'PRP-01.8 .*',L): print('   ',l)
+finally:
+    open(S,'w').write(src)

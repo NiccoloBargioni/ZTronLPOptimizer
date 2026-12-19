@@ -1,0 +1,10 @@
+{
+ "step": "CUT-19.3",
+ "cells": [
+  {
+   "old": "a free row gives none; an equality gives two. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2), as step 1; the new file `Cuts/MIRCuts.swift`, `enum MIRCuts`. Stands on `B1_bases_hold` and `B2_bases_give_row` of `verification/lean/MIRSubstitution.lean` (both bases hold where the row does, and together they are the row); every number is a stored one or its negation, exact. As built, where the row is silent: the base with `ru` comes first; the terms are the row's stored entries that are not exactly 0, in ascending column order (`MIRBase.isWellFormed`); a row without such an entry gives its bases without a term; **a row with an entry that is infinite or a NaN gives no base**; a side that is a NaN is no side. `MIRBase` is `Sendable, Equatable`. 2 tests more: what gives no base, and the bases against the row on integer data, where the sums are exact. Red against a function that returns no base: 317 issues in the step's 3 tests; green: 23 of 23 with the 9 tests of the reviews before (`cut19.3-*`). The step took 56 s."
+  }
+ ],
+ "note": "MIRBase and MIRCuts.mirBases(row:lp:) built in the new Cuts/MIRCuts.swift (B1, B2): a row with an entry that is not finite gives no base."
+}

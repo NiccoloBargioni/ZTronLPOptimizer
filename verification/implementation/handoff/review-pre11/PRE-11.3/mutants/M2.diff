@@ -1,0 +1,13 @@
+--- a/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 22:57:00
++++ b/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 22:58:09
+@@ -481,8 +481,8 @@
+             switch step {
+             case .fixedColumn(let column, _), .emptyColumn(let column, _, _), .dominatedColumn(let column, _, _):
+                 present[column] = true
+-            case .forcingRow(_, _, let columns):
+-                for forced in columns { present[forced.column] = true }
++            case .forcingRow:
++                continue
+             case .emptyRow, .singletonRow, .redundantRow, .relaxedRowSide:
+                 continue
+             case .slackColumn(let column, let row, let coefficient, let lower, let upper, let rowLower, let rowUpper):

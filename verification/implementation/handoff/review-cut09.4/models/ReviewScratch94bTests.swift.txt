@@ -1,0 +1,59 @@
+// Reviewer's scratch (CUT-09.4): single cases and a cost measurement.
+import Foundation
+import Testing
+@testable import ZTronLPBranchAndBound
+
+@Suite struct ReviewScratch94b {
+    @Test func cases() {
+        // Whole weights below 2^53 whose sums are not exact: the pass's cover is refused.
+        let a = 0x1p53 - 1
+        let k = KnapsackRow(
+            items: (0..<5).map { (column: Int32($0), weight: $0 == 0 ? a : 1.0, complemented: false) },
+            capacity: 0x1p53)
+        let grown = [1, 2, 3, 0, 4]
+        let minimal = KnapsackCoverCuts.minimalCover(k, cover: grown, x: [0, 0, 0, 0, 0])
+        print("R94 whole: minimal", minimal as Any,
+              "grown cut", KnapsackCoverCuts.coverCut(k, cover: grown, extension: []) != nil,
+              "minimal cut", minimal.map { KnapsackCoverCuts.coverCut(k, cover: $0, extension: []) != nil } as Any)
+        // Smallest tenths instance of the Python search.
+        let t = KnapsackRow(
+            items: [(0, 1.4, false), (1, 1.2, false), (2, 0.4, false), (3, 0.8, false)], capacity: 1.4 + 1.2 + 0.8)
+        let tx = [1.0, 1.0, 0.8246007794123266, 1.0]
+        let tg = KnapsackCoverCuts.greedyCover(t, x: tx)
+        let tm = tg.flatMap { KnapsackCoverCuts.minimalCover(t, cover: $0, x: tx) }
+        print("R94 tenths: cap", t.capacity, "grown", tg as Any, "minimal", tm as Any,
+              "cut of minimal", tm.map { KnapsackCoverCuts.coverCut(t, cover: $0, extension: []) != nil } as Any,
+              "cut of grown", tg.map { KnapsackCoverCuts.coverCut(t, cover: $0, extension: []) != nil } as Any)
+        // A capacity below 0 (hand-built): the empty cover gives a cut without a term, 0 >= 1.
+        let neg = KnapsackRow(items: [(0, 1, false)], capacity: -1)
+        if let c = KnapsackCoverCuts.coverCut(neg, cover: [], extension: []) {
+            print("R94 negative capacity: columns", c.columns, "lower", c.lower)
+        }
+        // A weight of 0 (hand-built): a cut today.
+        let zero = KnapsackRow(items: [(0, 3, false), (1, 4, false), (2, 0, false)], capacity: 6)
+        print("R94 zero weight cut:", KnapsackCoverCuts.coverCut(zero, cover: [0, 1], extension: []) as Any)
+        // Infinite weight.
+        let inf = KnapsackRow(items: [(0, .infinity, false), (1, 4, false)], capacity: 6)
+        print("R94 inf weight cut:", KnapsackCoverCuts.coverCut(inf, cover: [0], extension: [1]).map { ($0.columns, $0.coefficients, $0.lower) } as Any)
+        // Two plain items on one column: coefficient summed.
+        let two = KnapsackRow(items: [(7, 3, false), (7, 3, false)], capacity: 5)
+        print("R94 twice plain:", KnapsackCoverCuts.coverCut(two, cover: [0, 1], extension: []).map { ($0.columns, $0.coefficients, $0.lower) } as Any)
+        let twoc = KnapsackRow(items: [(7, 3, true), (7, 3, true)], capacity: 5)
+        print("R94 twice complemented:", KnapsackCoverCuts.coverCut(twoc, cover: [0, 1], extension: []).map { ($0.columns, $0.coefficients, $0.lower) } as Any)
+    }
+
+    @Test func cost() {
+        let n = 1_000_000
+        var items = (0..<n).map { (column: Int32($0), weight: 1.0, complemented: false) }
+        for p in 0..<10 { items[p].weight = 10 }
+        let k = KnapsackRow(items: items, capacity: 95)
+        let clock = ContinuousClock()
+        var count = 0
+        let t = clock.measure {
+            for _ in 0..<100 { if KnapsackCoverCuts.coverCut(k, cover: Array(0..<10), extension: []) != nil { count += 1 } }
+        }
+        let g = clock.measure { _ = KnapsackCoverCuts.greedyCover(k, x: [Double](repeating: 0.5, count: n)) }
+        let r = clock.measure { _ = KnapsackCoverCuts.extended(k, cover: Array(0..<10)) }
+        print("R94 cost: coverCut x100", t, "cuts", count, "greedyCover x1", g, "extended x1", r)
+    }
+}

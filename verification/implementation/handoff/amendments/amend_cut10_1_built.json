@@ -1,0 +1,10 @@
+{
+ "step": "CUT-10.1",
+ "cells": [
+  {
+   "old": "leaves `count == 1`. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 by the session (Fable 5.2) with steps 2 to 4, in a scratch copy, tests first, and applied step by step. The mathematics was proved before (`verification/lean/CutSelection.lean`, S1 to S8; Opus 5.5 · high, 102,543 tokens, 5.1 minutes; compiled again in the repository, exit 0). **What the proof says of this step:** \"equal to 1e-9 relative\" is not transitive (`S3_not_trans`), and a pool that keeps the first of two identical cuts can depend on the order of insertion (`S4_order_dependent`: coefficients 1, 1 + 8e-10, 1 + 16e-10 leave two cuts in that order and one with the first two exchanged); it does not where no two different cuts are identical (`S5a`, `S5b`). The row is built as it stands, and HiGHS's pool keeps the first as well (its source read 2026-12-17: `handoff/redgreen-cut10/highs-cutpool.md`); the other reading is offered in §13.17 item 43. `struct CutPool` in the new file `Cuts/CutPool.swift`, the tolerance in the registry (`BranchAndBoundConstants.cutIdentityTolerance`). Choices where the row is silent: a cut with a number that is not finite is not stored (`Cut.clean` lets none through); the family and the efficacy are not compared, so of one inequality from two families the first stays; a new cut is compared only with those on the same columns (a dictionary read by key, never walked). 4 tests in the new file `CutTests+Selection.swift` (red against a pool that stores every cut: 18 issues). Filter `CutTests`: 300 of 300 at the apply (`handoff/redgreen-cut10/cut10.1-*`)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2) after the proof CutSelection.lean: CutPool.add, first of two identical cuts stays, as the row and as HiGHS. 4 tests, red against a pool that stores every cut (18 issues). CutTests 300 of 300."
+}

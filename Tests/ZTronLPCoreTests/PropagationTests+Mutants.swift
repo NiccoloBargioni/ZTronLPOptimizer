@@ -38,9 +38,13 @@ fileprivate let roundoff = 1e4 * Double.ulpOfOne
 /// 2⁻¹⁰⁷⁴, the least positive double: the unit of D-O's absolute term.
 fileprivate let tiny = Double.leastNonzeroMagnitude
 
-/// A verbatim copy of `IncumbentRule` from `Sources/ZTronLPBranchAndBound/IncumbentRule.swift`
-/// (specification §4.1). The rule lives in the module ZTronLPBranchAndBound, which this test
-/// target does not import; the propagator answers to it.
+/// A copy of `IncumbentRule` from `Sources/ZTronLPBranchAndBound/IncumbentRule.swift`
+/// (specification §4.1), verbatim but for two lines: r is written out as its value, and since
+/// 2026-12-17 the rule refuses a row with a bound whose magnitude overflows, which this copy
+/// admits, as the rule did before.
+/// So it admits every point the rule admits, and a propagator that excludes none of its
+/// points excludes none of the rule's. The rule lives in the module ZTronLPBranchAndBound,
+/// which this test target does not import; the propagator answers to it.
 fileprivate enum IncumbentRule {
     /// Allowance for rounding, relative to the magnitudes a value is computed from (the sum of
     /// |aᵢⱼ·xⱼ| for a row activity, |bound| for a column): 1e4 units in the last place. It keeps
@@ -815,5 +819,46 @@ struct PropagationTestsMutants {
         let verdict = p.propagate(workLimit: .max)
         #expect(verdict == .consistent, "\(verdict) at work \(p.work)")
         #expect(keeps([x], p), "bounds \(p.lower) \(p.upper)")
+    }
+
+    /// **Clause:** at τ = ±0 the τ part of E′ is 0 whatever S (§8.2, D-U), in the one-pass E′ of
+    /// `impliedBounds(row:entry:)` too.
+    ///
+    /// - Kills: M282 (D-U dropped in the one-pass E′ only: E′ is 0·∞ = NaN and x0 gets no bound).
+    /// - Instance: `1e308·(x0 + x1 + x2) ≤ 1`, x0 in [0, ∞), x1 and x2 in [0, 1e-300], at τ = 0 and at
+    ///   −0: without x0, S is 1 + 1e308 + 1e308, which overflows. The rule admits
+    ///   (1.00000000000222e-308, 0, 0).
+    /// - Exact value: none (the bound is finite, and it keeps the admitted point).
+    @Test func vanishingToleranceLeavesTheOnePassAllowanceFinite() throws {
+        let lp = oneRowProblem(
+            [1e308, 1e308, 1e308], rl: -.infinity, ru: 1, xl: [0, 0, 0], xu: [.infinity, 1e-300, 1e-300])
+        let x = 1.00000000000222e-308
+        for tau in [0.0, -0.0] {
+            try #require(IncumbentRule.admits([x, 0, 0], on: lp, feasibility: tau))
+            let p = drainedPropagator(lp, tolerances: tolerances(feasibility: tau))
+            let upper = p.impliedBounds(row: 0, entry: 0).upper
+            #expect(upper.isFinite, "τ = \(tau): \(upper)")
+            #expect(x <= upper, "τ = \(tau): \(upper)")
+        }
+    }
+
+    /// **Clause:** only τ = ±0 has no τ part; the smallest τ above 0 keeps its own (§8.2, D-U).
+    ///
+    /// - Kills: M286, M287, M288 (the τ part dropped for abs(τ) below 1e-12, for a subnormal τ, and for
+    ///   τ = 2⁻¹⁰⁷⁴). They exclude an admitted point.
+    /// - Instance: `x − 1e300·y ≤ 0`, x in [0, 1], y in [0, 0], τ = 2⁻¹⁰⁷⁴. The rule lets y be τ outside its
+    ///   bound, which is worth 1e300·2⁻¹⁰⁷⁴ = 4.94e-24 to x: (4.940656458434406e-24, 2⁻¹⁰⁷⁴) is admitted.
+    /// - Exact value: none (the admitted point, by the measure of the promise).
+    @Test func theSmallestToleranceKeepsItsPart() throws {
+        let lp = oneRowProblem([1, -1e300], rl: -.infinity, ru: 0, xl: [0, 0], xu: [1, 0])
+        let tau = Double.leastNonzeroMagnitude
+        let point = [4.940656458434406e-24, tau]
+        try #require(IncumbentRule.admits(point, on: lp, feasibility: tau))
+        var p = drainedPropagator(lp, tolerances: tolerances(feasibility: tau))
+        let implied = p.impliedBounds(row: 0, entry: 0).upper
+        #expect(point[0] <= implied, "implied \(implied)")
+        p.tighten(row: 0)
+        #expect(p.upper[0] < 1, "the row bounds x")
+        #expect(keeps(point, p), "bounds \(p.lower) \(p.upper)")
     }
 }

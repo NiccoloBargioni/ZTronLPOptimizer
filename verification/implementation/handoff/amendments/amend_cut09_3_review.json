@@ -1,0 +1,10 @@
+{
+ "step": "CUT-09.3",
+ "cells": [
+  {
+   "old": " (`handoff/redgreen-cut09/cut09.3-*`). | Fable 5.2 · xhigh",
+   "add": " **The review of the step (Opus 5.5 · high, 2026-12-12; 140,923 tokens, 43 tool calls, 15.2 minutes; `handoff/review-cut09.3/report.md`).** 198,169 cases against a second implementation, no difference. 7 findings. (1, high; found again by the review of CUT-09.5, the author's G) The extension can push the cut past the limit of §6.7 on its terms, and the whole cut is lost where the cut of the cover alone would be kept: 200 binaries, `6x0 + 5x1 + 7·Σ ≤ 10` at (1, 0.8, 0, …) gave no cut. Repaired: see row CUT-09.5. (2, medium) A mutant survived (the scan begins at position 1): closed by a test, the mutant killed. (3, medium) The theorems take the row as the cover, the extension and the rest in that order, and the code sums in the order of the positions: proved equal as `lsum_perm` in `verification/lean/KnapsackCoverReview.lean`, cited by the doc of `coverCut`. (7, low) A position outside the row traps, as the doc says: confirmed by two exit tests. (4, 5, 6, low; rows built by hand only) A NaN or a negative weight in the cover: items are added where `V2_extension` does not apply (`coverCut` refuses such rows later); two mutants differ from the code on such rows only. Open, one failing test: 4 to 6. Recorded as 7 findings, 4 fixed."
+  }
+ ],
+ "note": "The review of CUT-09.3 (Opus 5.5 at high effort; 140,923 tokens, 43 tool calls, 15.2 minutes): 7 findings, one high (the extension pushes a cut past the term limit and the whole cut is lost; repaired, see CUT-09.5). A test gap and a proof gap closed (lsum_perm); the trap confirmed by exit tests. Three low findings open with one failing test. Recorded as 7 findings, 4 fixed."
+}

@@ -1,0 +1,19 @@
+--- ../work063/GomoryCuts.before.swift	2026-12-12 09:34:40
++++ Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 09:34:40
+@@ -1480,5 +1480,16 @@
+                 addToConstant(term.gamma, times: term.bound, sign: sign)
+             }
+         }
++
++        /// STUB
++        var columns: [Int32] { [] }
+     }
++
++    /// STUB
++    static func gomoryCut(
++        fromRow row: Tableau.Row, lp: CompiledLP, basis: Basis, x: [Double], bounds: Bounds? = nil,
++        integer: [Bool]? = nil, minEfficacy: Double
++    ) -> Result<Cut, Refusal> {
++        .success(Cut(columns: [], coefficients: [], atLeast: 0, family: .gomory))
++    }
+ }

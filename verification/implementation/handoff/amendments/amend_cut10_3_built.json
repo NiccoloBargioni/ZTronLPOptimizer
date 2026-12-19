@@ -1,0 +1,10 @@
+{
+ "step": "CUT-10.3",
+ "cells": [
+  {
+   "old": "with cosine 0.85 both are chosen. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 (see row CUT-10.1). No two chosen cuts are above the limit (`S6b`), and what is chosen is a part of the order, in the order (`S6a`). The options are read through `Cuts.normalized`; at a `maxParallelism` of 1 or more no cosine is looked at, because the computed cosine of two parallel cuts can be a little above 1 (a test finds such a pair). The cosine is signed, so the two sides of one row are both chosen. 4 tests: the row's, the comparison with every chosen cut and with no skipped one, the opposite cuts, the filter off. Red against a selection that returns the whole order: 7 issues in three tests (the test of the opposite cuts holds there too). Filter `CutTests`: 306 of 306 at the apply (`handoff/redgreen-cut10/cut10.3-*`)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): CutPool.select, the parallelism filter (S6 of CutSelection.lean). 4 tests, red against the whole order (7 issues in three of them). CutTests 306 of 306."
+}

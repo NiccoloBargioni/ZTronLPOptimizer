@@ -1,0 +1,17 @@
+[
+ {"name": "complement: the relaxation divided by 1 − f₀ downward, whatever the side",
+  "old": "Tableau.sumUpward(Tableau.quotientUpward(valueError, GomoryCuts.divisors(of: fraction).room), dropped)",
+  "new": "Tableau.sumUpward(Tableau.quotientUpward(valueError, GomoryCuts.divisors(of: fraction).complement), dropped)"},
+ {"name": "fraction: the relaxation divided by f₀, whatever the side",
+  "old": "Tableau.sumUpward(Tableau.quotientUpward(valueError, GomoryCuts.divisors(of: fraction).room), dropped)",
+  "new": "Tableau.sumUpward(Tableau.quotientUpward(valueError, fraction), dropped)"},
+ {"name": "quotientnearest: valueError / M to nearest",
+  "old": "Tableau.sumUpward(Tableau.quotientUpward(valueError, GomoryCuts.divisors(of: fraction).room), dropped)",
+  "new": "Tableau.sumUpward(valueError / GomoryCuts.divisors(of: fraction).room, dropped)"},
+ {"name": "sumnearest: the relaxation's sum to nearest",
+  "old": "Tableau.sumUpward(Tableau.quotientUpward(valueError, GomoryCuts.divisors(of: fraction).room), dropped)",
+  "new": "Tableau.quotientUpward(valueError, GomoryCuts.divisors(of: fraction).room) + dropped"},
+ {"name": "droppednearest: what the dropped terms take off, summed to nearest",
+  "old": "dropped = Tableau.sumUpward(dropped, Tableau.productUpward(gamma, term.range))",
+  "new": "dropped = dropped + Tableau.productUpward(gamma, term.range)"}
+]

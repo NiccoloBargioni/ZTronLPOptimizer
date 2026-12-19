@@ -1,0 +1,10 @@
+{
+ "step": "PRE-11.1",
+ "cells": [
+  {
+   "old": "in a row with `rl = ru`. | `freeSingletonsAreRecognised`:",
+   "add": " Built and applied 2026-12-12 (author Fable 5.2 at xhigh effort, in a scratch copy; applied by the session through the journal; proof `verification/lean/FreeColumnSingletons.lean`, compiled clean before the build). The row's open points as built: an entry is one that is not 0 in an active row (a stored zero, also −0.0, is none; a NaN or an infinite entry is one and makes the column not a free singleton; two entries in one row are refused); the row is an equation where its working bounds are equal as doubles and finite, with no tolerance (a row whose bounds differ by one unit in the last place is left: 0 of the 400 planted singletons declined); the column is active, continuous, with both working bounds infinite. Review (Opus 5.5 at high effort): 0 critical, 0 high, 1 medium, 1 low; recorded as 3 findings, 1 settled, 2 open. Settled: three changes to the predicate that no test noticed, each now killed by a test of `PresolveTests+ReviewGaps.swift` (mutants run by the session). Open, each a failing test in `PresolveReviewFindingTests`: F1, the predicate accepts an entry whose quotient overflows (the reduction of PRE-11.2 declines such a column, held by `aSingletonWhoseQuotientOverflowsIsNotTaken`); F2, one sentence of the file's header is false (a slack with a range below one unit of the bound leaves the row an equation)."
+  }
+ ],
+ "note": "PRE-11.1 built by the group's author and applied by the session; review Opus 5.5 high: 0 critical, 0 high, 1 medium, 1 low; 3 findings, 1 settled (three gap tests, mutants run by the session), 2 open with failing tests."
+}

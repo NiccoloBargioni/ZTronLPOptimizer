@@ -660,17 +660,24 @@ actor SearchTree<State: Sendable> {
         warnings.append(text)
     }
 
+    /// The event for `bound`, a proven bound in the minimization form, when it is finite and
+    /// above the last one reported by more than 1e-9 of it, with a floor of 1; `nil` otherwise.
+    /// It is then the last one reported. The search calls it for the rounds of the cut loop,
+    /// before the tree has a node (specification v0.2 §6.8), and `progressEvents` for the
+    /// tree's own bound, which therefore does not repeat the bound of the last round.
+    func boundEvent(_ bound: Double, flip: Double) -> SolverEvent? {
+        guard bound > lastBound + 1e-9 * Swift.max(1, Swift.abs(bound)), bound.isFinite else { return nil }
+        lastBound = bound
+        return .boundImproved(bound: flip * bound, gap: relativeGap ?? .infinity)
+    }
+
     /// Events due after a node: an improved bound, and node counts at most every 100 ms
     /// (every 100 nodes in deterministic mode, so the event sequence does not depend on timing).
     ///
     /// `flip` is −1 for a maximization model, whose reported bound is the negated internal one.
     func progressEvents(flip: Double) -> [SolverEvent] {
         var events: [SolverEvent] = []
-        let bound = provenBound
-        if bound > lastBound + 1e-9 * Swift.max(1, Swift.abs(bound)), bound.isFinite {
-            lastBound = bound
-            events.append(.boundImproved(bound: flip * bound, gap: relativeGap ?? .infinity))
-        }
+        if let event = boundEvent(provenBound, flip: flip) { events.append(event) }
         if deterministic {
             if nodesProcessed % 100 == 0 { events.append(.nodes(processed: nodesProcessed, open: nodesOpen)) }
         } else {

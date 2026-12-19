@@ -364,7 +364,10 @@ extension RoundingFloorWarningTests {
                 ("echo", [1e12, -1e12, 0, 0], 9.9e-4, .infinity), ("tie", [1, -1, 0, 0], -.infinity, 0),
                 ("sum", [1, 1, 0, 0], 2, .infinity),
             ])
-        let pre = Presolve.run(lp)
+        // (The default rules as they were when the finding was met, before rule P7 joined
+        // them in PRE-14.6: `balance` and `echo` are multiples of one another and P7 makes
+        // one row of them. What the default rules leave now is the last line of this test.)
+        let pre = Presolve.run(lp, options: Presolve.Options(rules: Presolve.Options.Rules.all.subtracting(.duplicateRows)))
         #expect(pre.outcome == .reduced)
         #expect(pre.reduced.names.rows == ["balance", "echo", "tie", "sum"], "\(pre.reduced.names.rows)")
         #expect(pre.reduced.names.columns == ["x", "y"], "\(pre.reduced.names.columns)")
@@ -390,6 +393,9 @@ extension RoundingFloorWarningTests {
         #expect(text.contains("balance") && !text.contains("echo"), "\(text)")
         #expect(Self.numbers(in: text).contains(violation.rows), "the violation; \(text)")
         #expect(Self.numbers(in: text).contains(floor), "the floor of balance on the problem as given; \(text)")
+        // The engine's own presolve, the default rules with P7 (PRE-14.6): `echo` is merged
+        // into `balance`, and the answer above is the same.
+        #expect(Presolve.run(lp).reduced.names.rows == ["balance", "tie", "sum"], "\(Presolve.run(lp).reduced.names.rows)")
     }
 
     /// Finding 6: an answer of "infeasible" carries no violation by default, and so no

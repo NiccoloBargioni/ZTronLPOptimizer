@@ -1,0 +1,14 @@
+--- Presolve.orig.swift	2026-12-12 22:57:25
++++ Presolve.M2.swift	2026-12-12 22:57:25
+@@ -818,8 +818,10 @@
+                 // a singleton row that made a bound of a forced column finds it in that
+                 // column's reduced cost. A ray (`objective` false) takes the same path
+                 // without the costs.
++                var seen = full
++                for s in steps { if case .freeColumnSingleton(_, let r, _, _, _) = s { seen[r] = 0 } }
+                 full[row] = forcingDual(
+-                    row: row, atUpper: atUpper, columns: columns, y: full, objective: objective
++                    row: row, atUpper: atUpper, columns: columns, y: seen, objective: objective
+                 ).dual
+             case .singletonRow(let row, let column, let coefficient, let tightenedLower, let tightenedUpper):
+                 // The row takes the reduced cost of its column where the bound it made is the

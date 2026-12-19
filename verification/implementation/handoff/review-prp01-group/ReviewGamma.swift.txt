@@ -1,0 +1,38 @@
+import Testing
+@testable import ZTronLPCore
+@Suite struct ReviewGamma {
+    @Test func systematicDriftOfTheRulesSums() {
+        let r = 1e4 * Double.ulpOfOne
+        var lost = 0, infeasible = 0, beyond = 0, models = 0, worst = 0.0
+        for n in [20_000, 300_000, 2_000_000] {
+            for c in [0.1, 0.7, 0.3, 1.1, 1e-3 / 3, 12345.678] {
+                for upperSide in [true, false] {
+                    var act = 0.0, mag = 0.0
+                    for _ in 0..<n { act += c; mag += c }
+                    let exact = Double(n) * c  // within one rounding
+                    let drift = (act - exact) / (r * mag)
+                    worst = Swift.max(worst, Swift.abs(drift)); if Swift.abs(drift) > 1 { beyond += 1 }
+                    let slack = r * mag  // tau = 0
+                    var side = upperSide ? act - slack : act + slack
+                    if upperSide {
+                        while act <= side.nextDown + slack { side = side.nextDown }
+                        while !(act <= side + slack) { side = side.nextUp }
+                    } else {
+                        while act >= side.nextUp - slack { side = side.nextUp }
+                        while !(act >= side - slack) { side = side.nextDown }
+                    }
+                    let a = SparseCSC(rows: 1, cols: Int32(n), colStart: Array(0...n), rowIndex: [Int32](repeating: 0, count: n), values: [Double](repeating: c, count: n))
+                    let one = [Double](repeating: 1, count: n)
+                    let far = [Double](repeating: upperSide ? 3 : -1, count: n)
+                    let lp = CompiledLP(a: a, c: one, xl: upperSide ? one : far, xu: upperSide ? far : one, rl: [upperSide ? -.infinity : side], ru: [upperSide ? side : .infinity], integerColumns: (0..<n).map { Int32($0) })
+                    var tol = Tolerances.default; tol.primalFeasibility = 0; tol.integrality = 0
+                    var p = LinearPropagator(lp, tolerances: tol)
+                    models += 1
+                    if case .infeasible = p.propagate(workLimit: 3 * n) { infeasible += 1 }
+                    if (0..<n).contains(where: { p.lower[$0] > 1 || p.upper[$0] < 1 }) { lost += 1 }
+                }
+            }
+        }
+        print("H models", models, "drift beyond r", beyond, "worst drift/r", worst, "infeasible", infeasible, "lost", lost)
+    }
+}

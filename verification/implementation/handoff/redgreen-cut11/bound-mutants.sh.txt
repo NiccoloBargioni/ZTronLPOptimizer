@@ -1,0 +1,21 @@
+S=/private/tmp/claude-501/s/191039533918/scratchpad; P=$S/pkg; F=$P/Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift; O=$S/kit/logs/bound-mutants.txt; : > $O
+m() { python3 -I $S/kit/bound.py $P; python3 -I - "$F" "$P/Sources/ZTronLPBranchAndBound/Constants.swift" "$2" "$3" <<'PY'
+import sys
+f,g,a,b=sys.argv[1:]
+p=f if a in open(f).read() else g
+t=open(p).read(); assert t.count(a)==1,(t.count(a),a); open(p,'w').write(t.replace(a,b))
+PY
+ (cd $P && swift test --filter ZTronLPBranchAndBoundTests.CutTests > $S/kit/logs/m-$1.log 2>&1); echo "$1 | $(grep -oE 'Test [a-zA-Z]+\([^)]*\) (recorded|failed)' $S/kit/logs/m-$1.log | sed -E 's/Test ([a-zA-Z]+).*/\1/' | sort -u | tr '\n' ' ') | $(grep -E 'Test run with|error: ' $S/kit/logs/m-$1.log | head -1 | cut -c1-120)" >> $O; }
+m B0-the-code-before "outcome.dualBound = outcome.status == .optimal ? bound(on: lp, y: outcome.y, near: outcome.x) : nil" "outcome.dualBound = outcome.dualBound"
+m B1-factor-10 "boundBox = 1_000.0" "boundBox = 10.0"
+m B2-factor-1e6 "boundBox = 1_000.0" "boundBox = 1_000_000.0"
+m B3-rows-not-zeroed "            y[i] = 0
+" "            _ = y[i]
+"
+m B4-only-the-lower-side-zeroed " || (y[i] < 0 && !lp.ru[i].isFinite)" ""
+m B5-no-floor-of-1 "Swift.max(Swift.abs(x[j]), 1)" "Swift.abs(x[j])"
+m B6-the-box-over-bounds-that-are-there "if !xu[j].isFinite { xu[j] = reach }" "xu[j] = reach"
+m B7-any-status "outcome.status == .optimal ? bound(" "outcome.status != .infeasible ? bound("
+m B8-the-sign-of-the-low-side "xl[j] = -reach" "xl[j] = reach"
+m B9-the-point-not-checked "x[j].isFinite && reach.isFinite" "reach.isFinite || x[j].isFinite"
+python3 -I $S/kit/bound.py $P

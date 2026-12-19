@@ -1,0 +1,83 @@
+import struct, math, sys
+from fractions import Fraction
+from functools import cmp_to_key
+def d(h): return struct.unpack('<d', struct.pack('<Q', int(h, 16)))[0]
+TOL = 1e-9
+class C:
+    def __init__(s, line):
+        f, cols, coefs, lower, eff = line.split(';')
+        s.fam = int(f); s.cols = [int(x) for x in cols.split(',')] if cols else []
+        s.coefs = [d(x) for x in coefs.split(',')] if coefs else []
+        s.lower = d(lower); s.eff = d(eff); s.raw = line
+def near(p, q): return abs(p - q) <= TOL * max(abs(p), abs(q))
+def ident(a, b): return a.cols == b.cols and near(a.lower, b.lower) and len(a.coefs) == len(b.coefs) and all(near(x, y) for x, y in zip(a.coefs, b.coefs))
+def add(pool, c):
+    if not (math.isfinite(c.lower) and all(math.isfinite(x) for x in c.coefs) and math.isfinite(c.eff)): return
+    if any(ident(p, c) for p in pool): return
+    pool.append(c)
+def cmp(a, b):
+    if a.eff != b.eff: return -1 if a.eff > b.eff else 1
+    if a.fam != b.fam: return -1 if a.fam < b.fam else 1
+    if a.cols != b.cols: return -1 if a.cols < b.cols else 1   # python list compare = lex, prefix first
+    if a.lower != b.lower: return -1 if a.lower < b.lower else 1
+    if a.coefs != b.coefs: return -1 if a.coefs < b.coefs else 1
+    return 0
+def scaled(c):
+    L = 0.0
+    for a in c.coefs:
+        if abs(a) > L: L = abs(a)
+    if not (L > 0 and math.isfinite(L)): return L, 0.0
+    s = 0.0
+    for a in c.coefs:
+        x = a / L; s += x * x
+    return L, math.sqrt(s)
+def cosine(a, b):
+    la, na = scaled(a); lb, nb = scaled(b)
+    if not (na > 0 and nb > 0): return 0.0
+    dot = 0.0; s = t = 0
+    while s < len(a.cols) and t < len(b.cols):
+        if a.cols[s] < b.cols[t]: s += 1
+        elif a.cols[s] > b.cols[t]: t += 1
+        else:
+            dot += (a.coefs[s] / la) * (b.coefs[t] / lb); s += 1; t += 1
+    return dot / na / nb
+def excos(a, b):
+    da = dict(zip(a.cols, map(Fraction, a.coefs))); db = dict(zip(b.cols, map(Fraction, b.coefs)))
+    dot = sum(da[k] * db[k] for k in da if k in db)
+    na = sum(v * v for v in da.values()); nb = sum(v * v for v in db.values())
+    return dot, na, nb  # cos > t  iff dot>0 and dot^2 > t^2 na nb, or ...
+def exact_gt(a, b, t):
+    dot, na, nb = excos(a, b); T = Fraction(t)
+    if T >= 0: return dot > 0 and dot * dot > T * T * na * nb
+    return dot >= 0 or dot * dot < T * T * na * nb
+def select(ordered, par, cap, exact=False):
+    if math.isnan(par) or par <= 0: par = 0.0
+    par = min(1.0, par); cap = max(0, cap)
+    filt = par < 1; ch = []
+    for c in ordered:
+        if len(ch) >= cap: break
+        if filt and any((exact_gt(k, c, par) if exact else cosine(k, c) > par) for k in ch): continue
+        ch.append(c)
+    return ch
+pools = []; cur = None
+for ln in open(sys.argv[1]):
+    tag, rest = ln.rstrip('\n').split(' ', 1)
+    if tag == 'POOL':
+        h, cap = rest.split(); cur = dict(par=d(h), cap=int(cap), IN=[], STORED=[], ORD=[], SEL=[]); pools.append(cur)
+    else: cur[tag].append(rest)
+st = dict(pools=len(pools), cuts=0, stored=0, sel=0, dstored=0, dord=0, dsel=0, exactdiff=0, droppedNear=0, ties=0, parallelSkips=0)
+for P in pools:
+    ins = [C(x) for x in P['IN']]; st['cuts'] += len(ins)
+    pool = []
+    for c in ins: add(pool, c)
+    st['droppedNear'] += len(ins) - len(pool)
+    if [c.raw for c in pool] != P['STORED']: st['dstored'] += 1
+    o = sorted(pool, key=cmp_to_key(cmp))
+    effs = [c.eff for c in o]; st['ties'] += len(effs) - len(set(effs))
+    if [c.raw for c in o] != P['ORD']: st['dord'] += 1
+    s = select(o, P['par'], P['cap'])
+    if [c.raw for c in s] != P['SEL']: st['dsel'] += 1
+    se = select(o, P['par'], P['cap'], exact=True)
+    if [c.raw for c in se] != [c.raw for c in s]: st['exactdiff'] += 1
+    st['stored'] += len(pool); st['sel'] += len(s)
+print(st)

@@ -1,0 +1,353 @@
+--- kits/PRE-13.4/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 12:15:13
++++ kits/PRE-13.5/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 12:53:18
+@@ -7298,5 +7298,350 @@
+             xl: [0, 0], xu: [1, 1])
+         let edges = PresolveWorkspace(edge, tolerances: .default, mode: .full).duplicateRowPairs()
+         #expect(edges.count == 1 && edges.first?.kept == 0 && edges.first?.removed == 1 && edges.first?.ratio == 1, "\(edges)")
++    }
++
++    // MARK: - PRE-13.5: duplicate rows, what must not pair
++
++    /// `lp` with some of its rows edited, and optionally one column appended. `scale[row]` is
++    /// (position, factor): the entry at that position among the row's nonzero entries (in
++    /// ascending column order) is multiplied by `factor`. `appended` gives the entries of a
++    /// new last column, fixed at `fixedAt` and without cost.
++    private static func editedRows(
++        _ lp: CompiledLP, scale: [Int: (position: Int, factor: Double)] = [:],
++        appended: [Int: Double]? = nil, fixedAt: Double = 2
++    ) -> CompiledLP {
++        var entries: [(row: Int, col: Int, value: Double)] = []
++        for i in 0..<lp.m {
++            var position = 0
++            for k in lp.aT.range(ofColumn: i) where lp.aT.values[k] != 0 {
++                var value = lp.aT.values[k]
++                if let edit = scale[i], edit.position == position { value *= edit.factor }
++                entries.append((i, Int(lp.aT.rowIndex[k]), value))
++                position += 1
++            }
++        }
++        var c = lp.c
++        var xl = lp.xl
++        var xu = lp.xu
++        var n = lp.n
++        if let appended {
++            for (row, value) in appended { entries.append((row, lp.n, value)) }
++            c.append(0)
++            xl.append(fixedAt)
++            xu.append(fixedAt)
++            n += 1
++        }
++        return CompiledLP(
++            a: SparseCSC.fromTriplets(rows: lp.m, cols: n, entries), c: c, c0: lp.c0, sense: lp.sense,
++            xl: xl, xu: xu, rl: lp.rl, ru: lp.ru, integerColumns: lp.integerColumns)
++    }
++
++    /// The problem `lp` with the entries of every row stored in a pseudo-random order (a
++    /// transpose handed to `CompiledLP.init`, as in `withDescendingRows`); `seed` decides.
++    private static func withShuffledRows(_ lp: CompiledLP, seed: UInt64) -> CompiledLP {
++        var state = seed &* 0x9E37_79B9_7F4A_7C15 &+ 0x1234_5678_9ABC_DEF1
++        func next() -> UInt64 {
++            state = state &+ 0x9E37_79B9_7F4A_7C15
++            var z = state
++            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
++            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
++            return z ^ (z >> 31)
++        }
++        var index = lp.aT.rowIndex
++        var values = lp.aT.values
++        for i in 0..<lp.m {
++            let range = lp.aT.range(ofColumn: i)
++            var order = Array(range)
++            for k in stride(from: order.count - 1, to: 0, by: -1) { order.swapAt(k, Int(next() % UInt64(k + 1))) }
++            for (slot, from) in zip(range, order) {
++                index[slot] = lp.aT.rowIndex[from]
++                values[slot] = lp.aT.values[from]
++            }
++        }
++        let shuffled = SparseCSC(
++            rows: lp.aT.rows, cols: lp.aT.cols, colStart: lp.aT.colStart, rowIndex: index, values: values)
++        return CompiledLP(a: lp.a, c: lp.c, xl: lp.xl, xu: lp.xu, rl: lp.rl, ru: lp.ru, transpose: shuffled)
+     }
++
++    private typealias DuplicatePair = (kept: Int, removed: Int, ratio: Double)
++
++    /// The same pairs in the same order, the ratios bit for bit.
++    private static func samePairs(_ a: [DuplicatePair], _ b: [DuplicatePair]) -> Bool {
++        a.count == b.count
++            && zip(a, b).allSatisfy { $0.kept == $1.kept && $0.removed == $1.removed && $0.ratio.bitPattern == $1.ratio.bitPattern }
++    }
++
++    /// PRE-13.5. What must not pair, on the 100 planted instances (seeds 0 to 99, six planted
++    /// duplicates each) and by hand.
++    ///
++    /// 1. One coefficient off by 1e-6. Variant A: every planted duplicate with at least two
++    ///    entries has one entry multiplied by 1 + 1e-6 (a duplicate with one entry cannot be
++    ///    told from its source by any scale: counted, not perturbed). The entry is the
++    ///    position (seed + k) mod 3 of the k-th planted row: 0 the first entry (the divisor
++    ///    of the normalization), 1 the last, 2 the middle one (count/2). Variant B: the same
++    ///    for the source rows (each distinct source once, by its index) and the duplicates
++    ///    left alone. A: no perturbed duplicate is the removed of a pair with its source or
++    ///    with the row its source is paired with in the unchanged instance; the pairs whose
++    ///    `removed` is a base row are the pairs of the unchanged instance, bit for bit. B: no
++    ///    duplicate is the removed of a pair with its source. In both: no pair has exactly
++    ///    one perturbed row (a perturbed row is paired with nothing outside the perturbed
++    ///    rows), and every pair of the unchanged instance with neither row perturbed is
++    ///    still a pair (new pairs among the others are counted: two duplicates of one
++    ///    source whose source is perturbed now pair with each other).
++    /// 2. A removed column. Rows that are multiples of one another on every column but one
++    ///    do not pair while the column is in the problem and pair, with the ratio of the
++    ///    other entries, after `fixedColumns()` took the fixed column out; by hand with the
++    ///    column last and first (the divisor changes). On the family: a column fixed at 2
++    ///    is appended; each source row s gets the entry s+1 in it and the k-th planted
++    ///    duplicate of s the entry λ·(s+1)·(1 + 0.5(k+1)), which is not λ times the source's
++    ///    and different for every duplicate. The rows of the other columns are untouched,
++    ///    so after the column left the pairs are those of the unchanged instance after the
++    ///    same `fixedColumns()` (the base may have fixed columns of its own): the same list
++    ///    bit for bit. Before: no pair has a row that carries the column.
++    /// 3. The order of the entries. `duplicateRowPairs()` of the instance, of its rows stored
++    ///    descending and of its rows stored in a shuffled order (and the same on variant A
++    ///    and on the problem with the column) is one list, bit for bit.
++    @Test func nearDuplicatesAndFixedColumnsDoNotPair() {
++        let relative = 1.0 + 1e-6
++        var planted = 0
++        var perturbedA = 0
++        var onlyOneEntry = 0
++        var firstEntry = 0
++        var laterEntry = 0
++        var pairsUnchanged = 0
++        var pairsA = 0
++        var pairsB = 0
++        var perturbedSources = 0
++        var keptPairsA = 0
++        var keptPairsB = 0
++        var newPairsA = 0
++        var newPairsB = 0
++        var strayA = 0
++        var strayB = 0
++        var withSourceA = 0
++        var withSourceB = 0
++        var baseMismatchA = 0
++        var beforePairs = 0
++        var beforeTouching = 0
++        var afterFound = 0
++        var afterMismatch = 0
++        var columnLeft = 0
++        var orderLists = 0
++        var orderPairs = 0
++        var orderMismatch = 0
++
++        for seed in UInt64(0)..<100 {
++            let instance = Self.duplicateInstance(seed)
++            let lp = instance.lp
++            let duplicates = instance.plantedRows.filter { $0.kind == .duplicate }
++            let firstPlanted = instance.plantedRows.map { $0.index }.min() ?? lp.m
++            planted += duplicates.count
++            let unchanged = PresolveWorkspace(lp, tolerances: .default, mode: .full).duplicateRowPairs()
++            pairsUnchanged += unchanged.count
++            var rootOf: [Int: Int] = [:]
++            for pair in unchanged { rootOf[pair.removed] = pair.kept }
++
++            func entryCount(_ row: Int) -> Int { lp.aT.range(ofColumn: row).filter { lp.aT.values[$0] != 0 }.count }
++            func position(_ k: Int, count: Int) -> Int {
++                switch (Int(seed) + k) % 3 {
++                case 0: return 0
++                case 1: return count - 1
++                default: return count / 2
++                }
++            }
++
++            // Variant A: the duplicates perturbed.
++            var scaleA: [Int: (position: Int, factor: Double)] = [:]
++            for (k, row) in duplicates.enumerated() {
++                let count = entryCount(row.index)
++                if count < 2 { onlyOneEntry += 1; continue }
++                let at = position(k, count: count)
++                scaleA[row.index] = (at, relative)
++                if at == 0 { firstEntry += 1 } else { laterEntry += 1 }
++            }
++            perturbedA += scaleA.count
++            let lpA = Self.editedRows(lp, scale: scaleA)
++            let pairsOfA = PresolveWorkspace(lpA, tolerances: .default, mode: .full).duplicateRowPairs()
++            pairsA += pairsOfA.count
++            for row in duplicates where scaleA[row.index] != nil {
++                guard let source = row.source else { continue }
++                let root = rootOf[source]
++                for pair in pairsOfA where pair.removed == row.index {
++                    withSourceA += 1
++                    #expect(
++                        pair.kept != source && pair.kept != root,
++                        "seed \(seed), row \(row.index): the perturbed duplicate is paired with \(pair.kept) (source \(source), its root \(String(describing: root)))"
++                    )
++                }
++            }
++            let baseA = pairsOfA.filter { $0.removed < firstPlanted }
++            let baseUnchanged = unchanged.filter { $0.removed < firstPlanted }
++            if !Self.samePairs(baseA, baseUnchanged) { baseMismatchA += 1 }
++            #expect(Self.samePairs(baseA, baseUnchanged), "seed \(seed): base pairs \(baseA.count) against \(baseUnchanged.count)")
++            let touchedA = Set(scaleA.keys)
++            for pair in pairsOfA where touchedA.contains(pair.kept) != touchedA.contains(pair.removed) {
++                strayA += 1
++                Issue.record("seed \(seed): a perturbed row paired with an untouched one: \(pair)")
++            }
++            for pair in unchanged where !touchedA.contains(pair.kept) && !touchedA.contains(pair.removed) {
++                keptPairsA += 1
++                #expect(
++                    pairsOfA.contains { $0.kept == pair.kept && $0.removed == pair.removed && $0.ratio.bitPattern == pair.ratio.bitPattern },
++                    "seed \(seed): the pair \(pair) of the unchanged instance is gone (variant A)")
++            }
++            newPairsA += pairsOfA.filter { pair in
++                !touchedA.contains(pair.kept) && !touchedA.contains(pair.removed)
++                    && !unchanged.contains { $0.kept == pair.kept && $0.removed == pair.removed }
++            }.count
++
++            // Variant B: the sources perturbed, the duplicates left alone.
++            var scaleB: [Int: (position: Int, factor: Double)] = [:]
++            for source in Set(duplicates.compactMap { $0.source }).sorted() {
++                let count = entryCount(source)
++                if count < 2 { continue }
++                scaleB[source] = (position(source, count: count), relative)
++            }
++            perturbedSources += scaleB.count
++            let lpB = Self.editedRows(lp, scale: scaleB)
++            let pairsOfB = PresolveWorkspace(lpB, tolerances: .default, mode: .full).duplicateRowPairs()
++            pairsB += pairsOfB.count
++            for row in duplicates {
++                guard let source = row.source, scaleB[source] != nil else { continue }
++                for pair in pairsOfB where pair.removed == row.index {
++                    withSourceB += 1
++                    #expect(pair.kept != source, "seed \(seed), row \(row.index): paired with its perturbed source \(source)")
++                }
++            }
++            let touchedB = Set(scaleB.keys)
++            for pair in pairsOfB where touchedB.contains(pair.kept) != touchedB.contains(pair.removed) {
++                strayB += 1
++                Issue.record("seed \(seed): a perturbed source paired with an untouched row: \(pair)")
++            }
++            for pair in unchanged where !touchedB.contains(pair.kept) && !touchedB.contains(pair.removed) {
++                keptPairsB += 1
++                #expect(
++                    pairsOfB.contains { $0.kept == pair.kept && $0.removed == pair.removed && $0.ratio.bitPattern == pair.ratio.bitPattern },
++                    "seed \(seed): the pair \(pair) of the unchanged instance is gone (variant B)")
++            }
++            newPairsB += pairsOfB.filter { pair in
++                !touchedB.contains(pair.kept) && !touchedB.contains(pair.removed)
++                    && !unchanged.contains { $0.kept == pair.kept && $0.removed == pair.removed }
++            }.count
++
++            // Part 2 on the family: a fixed column in which the duplicates differ.
++            var appended: [Int: Double] = [:]
++            var ordinal: [Int: Int] = [:]
++            for row in duplicates {
++                guard let source = row.source, let factor = row.factor else { continue }
++                let alpha = Double(source + 1)
++                appended[source] = alpha
++                let k = ordinal[source, default: 0]
++                ordinal[source] = k + 1
++                appended[row.index] = factor * alpha * (1 + 0.5 * Double(k + 1))
++            }
++            let lpC = Self.editedRows(lp, appended: appended)
++            var before = PresolveWorkspace(lpC, tolerances: .default, mode: .full)
++            let pairsBefore = before.duplicateRowPairs()
++            beforePairs += pairsBefore.count
++            let touchedC = Set(appended.keys)
++            for pair in pairsBefore where touchedC.contains(pair.kept) || touchedC.contains(pair.removed) {
++                beforeTouching += 1
++                Issue.record("seed \(seed): with the fixed column in, \(pair) pairs a row that carries it")
++            }
++            #expect(before.fixedColumns() == nil, "seed \(seed)")
++            let left = !before.columnActive[lp.n]
++            if left { columnLeft += 1 }
++            #expect(left, "seed \(seed): the appended column is still in the problem")
++            let pairsAfter = before.duplicateRowPairs()
++            var reference = PresolveWorkspace(lp, tolerances: .default, mode: .full)
++            #expect(reference.fixedColumns() == nil, "seed \(seed)")
++            let expected = reference.duplicateRowPairs()
++            if !Self.samePairs(pairsAfter, expected) { afterMismatch += 1 }
++            #expect(
++                Self.samePairs(pairsAfter, expected),
++                "seed \(seed): \(pairsAfter.count) pairs after the column left, \(expected.count) in the instance with the same columns removed")
++            let byRemoved = Dictionary(uniqueKeysWithValues: pairsAfter.map { ($0.removed, $0.kept) })
++            for row in duplicates {
++                guard let source = row.source else { continue }
++                let kept = byRemoved[row.index]
++                let found = kept == source || (kept != nil && kept == byRemoved[source])
++                if found { afterFound += 1 }
++                #expect(found, "seed \(seed), row \(row.index): not paired with its source \(source) after the column left (paired with \(String(describing: kept)))")
++            }
++
++            // Part 3: the order of the entries.
++            let variants: [(String, CompiledLP)] = [
++                ("instance", lp), ("variant A", lpA), ("with the column", lpC),
++            ]
++            for (name, problem) in variants {
++                let ordered = PresolveWorkspace(problem, tolerances: .default, mode: .full).duplicateRowPairs()
++                orderLists += 1
++                orderPairs += ordered.count
++                let others = [
++                    ("descending", Self.withDescendingRows(problem)),
++                    ("shuffled", Self.withShuffledRows(problem, seed: seed)),
++                    ("shuffled again", Self.withShuffledRows(problem, seed: seed &+ 1000)),
++                ]
++                for (how, other) in others {
++                    let pairs = PresolveWorkspace(other, tolerances: .default, mode: .full).duplicateRowPairs()
++                    orderLists += 1
++                    orderPairs += pairs.count
++                    if !Self.samePairs(pairs, ordered) { orderMismatch += 1 }
++                    #expect(Self.samePairs(pairs, ordered), "seed \(seed), \(name), \(how): \(pairs.count) pairs, \(ordered.count) in the stored order")
++                }
++            }
++        }
++
++        #expect(planted == 600, "\(planted) planted duplicates")
++        #expect(perturbedA + onlyOneEntry == planted, "perturbed \(perturbedA) + one entry \(onlyOneEntry) of \(planted)")
++        #expect(perturbedA > 0 && firstEntry > 0 && laterEntry > 0, "first \(firstEntry), later \(laterEntry)")
++        #expect(pairsUnchanged > 0 && perturbedSources > 0 && keptPairsA > 0 && keptPairsB > 0)
++        #expect(columnLeft == 100 && afterFound == planted, "column left on \(columnLeft), duplicates found after \(afterFound) of \(planted)")
++        #expect(orderLists == 100 * 3 * 4 && orderMismatch == 0, "\(orderLists) lists, \(orderMismatch) different")
++        #expect(beforeTouching == 0 && strayA == 0 && strayB == 0 && baseMismatchA == 0 && afterMismatch == 0)
++        print(
++            "PRE-13.5: \(planted) planted duplicates; A: \(perturbedA) perturbed (\(firstEntry) first entry, \(laterEntry) later, "
++                + "\(onlyOneEntry) with one entry left alone), \(pairsA) pairs against \(pairsUnchanged) unchanged, \(withSourceA) "
++                + "perturbed duplicates removed at all, \(keptPairsA) unchanged pairs kept, \(newPairsA) new, \(strayA) stray, "
++                + "\(baseMismatchA) seeds with other base pairs; B: \(perturbedSources) perturbed sources, \(pairsB) pairs, "
++                + "\(withSourceB) duplicates of a perturbed source removed at all, \(keptPairsB) unchanged pairs kept, \(newPairsB) new, "
++                + "\(strayB) stray; fixed column: \(beforePairs) pairs before (\(beforeTouching) touching a carrier), column left on "
++                + "\(columnLeft), \(afterFound) of \(planted) duplicates found after, \(afterMismatch) seeds with another list than the "
++                + "instance; order: \(orderLists) lists, \(orderPairs) pairs, \(orderMismatch) different")
++
++        // Part 1 by hand: rows (1, 2, 3) and λ times it, one entry off by 1e-6, each position.
++        let base = [1.0, 2.0, 3.0]
++        for lambda in [2.0, 0.5, 3.0, -7.0] {
++            let control = denseLP(
++                rows: [base, base.map { lambda * $0 }], rl: [0, 0], ru: [1, 1], c: [0, 0, 0], xl: [0, 0, 0], xu: [1, 1, 1])
++            #expect(
++                PresolveWorkspace(control, tolerances: .default, mode: .full).duplicateRowPairs().count == 1,
++                "λ = \(lambda): the control pairs")
++            for at in 0..<3 {
++                var off = base.map { lambda * $0 }
++                off[at] *= relative
++                let lp = denseLP(rows: [base, off], rl: [0, 0], ru: [1, 1], c: [0, 0, 0], xl: [0, 0, 0], xu: [1, 1, 1])
++                let pairs = PresolveWorkspace(lp, tolerances: .default, mode: .full).duplicateRowPairs()
++                #expect(pairs.isEmpty, "λ = \(lambda), entry \(at) off by 1e-6: \(pairs)")
++            }
++        }
++
++        // Part 2 by hand: (1, 2, 5) and (2, 4, 7) differ in the last column; (5, 1, 2) and
++        // (7, 3, 6) in the first. The column is fixed at 1; the ratios left are 2 and 3.
++        let handRows: [([[Double]], Int, Double)] = [([[1, 2, 5], [2, 4, 7]], 2, 2.0), ([[5, 1, 2], [7, 3, 6]], 0, 3.0)]
++        for (rows, fixed, ratio) in handRows {
++            var xl = [0.0, 0, 0]
++            var xu = [10.0, 10, 10]
++            xl[fixed] = 1
++            xu[fixed] = 1
++            var workspace = PresolveWorkspace(
++                denseLP(rows: rows, rl: [0, 0], ru: [100, 100], c: [1, 1, 1], xl: xl, xu: xu), tolerances: .default, mode: .full)
++            #expect(workspace.duplicateRowPairs().isEmpty, "fixed column \(fixed) in the problem")
++            #expect(workspace.fixedColumns() == nil && !workspace.columnActive[fixed] && workspace.rowActive == [true, true])
++            let after = workspace.duplicateRowPairs()
++            #expect(
++                after.count == 1 && after[0].kept == 0 && after[0].removed == 1 && abs(after[0].ratio - ratio) <= 1e-10 * ratio,
++                "fixed column \(fixed) out: \(after)")
++        }
++    }
+ }

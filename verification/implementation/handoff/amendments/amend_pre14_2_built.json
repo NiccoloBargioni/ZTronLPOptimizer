@@ -1,0 +1,10 @@
+{
+ "step": "PRE-14.2",
+ "cells": [
+  {
+   "old": "the same gap on an exact pair is infeasible). | Fable 5.2 · xhigh",
+   "add": " **Built and applied 2026-12-13; green: 600 of 600 planted duplicates merged under each of three rule sets, 601 merges, 16 with an end from the removed row.** `duplicateRows()`, `mergeResiduals`, `mergedEndRounding`, `tighten(row:side:to:rounding:)`; the call sits after P1's test and before P2 and P3 until PRE-17.1 sets the order of §7.4. **Review (Opus 5.5 · high): 1 critical finding, not repaired. Ends that cross by up to the wide verdict tolerance are moved onto the kept row's end, as this group's rows and §7.2 ask: `−1e6 ≤ x + y ≤ 0` with `x + y ≥ 0.09` is merged into `x + y = 0`, and the removed row is broken by 0.09 (`PRE142ReviewFindingTests`, red, two tests). The move has to be judged with the removal tolerance, and in the removed row's units as well.** Two test gaps closed by `PRE142ReviewGapTests`."
+  }
+ ],
+ "note": "PRE-14.2 built and applied; review: 1 critical finding (the move of crossing ends uses the wide verdict tolerance; the defect is in the row's wording as well as the code), kept as two failing tests, not repaired; 2 test gaps closed."
+}

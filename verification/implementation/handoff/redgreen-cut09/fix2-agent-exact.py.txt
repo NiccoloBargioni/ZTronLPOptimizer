@@ -1,0 +1,142 @@
+# CUT-09, fix cycle 2: the capacity K of `admittedKnapsackRow` for the rules as they are
+# computed (T10e and T9a of verification/lean/KnapsackTolerance.lean), in exact fractions.
+#
+# The formula (exact operations; the code rounds each one upward, `1 - rho'` downward):
+#   u = 2^-53, ulp = 2u = 2^-52, eps = 2^-1075, gamma = n*ulp, eta = n*2^-1074
+#   r'   = 2*r*(1 + ulp) + ulp            >= 2(1+u)r + u/(1-u)   (T10d_constants)
+#   f0'  = f0*(1 + 2*ulp)                 >= f0(1+u)/(1-u)       (T10d_constants)
+#   rho' = gamma + max(r', f0')*(1 + gamma)
+#   alpha = max(f*unit, f0'*max(1,|b|)) + 3*eta                  (2eps + 2eta <= 3eta, n >= 1)
+#   tol(bound) = max(f + r*|bound|, f0')                         (T10c)
+#   capAdm = b + alpha + (1+rho')*sum(complemented weights) - sum(a*beta - rho'*|a|*|beta|)
+#   K = capAdm / (1 - rho')
+# `code_*` below runs the same chain with the code's roundings, to compare bit for bit.
+# Run: python3 -I exact-of-cycle2.py
+from fractions import Fraction as F
+import math
+
+u = F(1, 2**53); ulp = 2 * u; eps = F(1, 2**1075); tiny = F(1, 2**1074)
+f = F(1e-7); f0 = F(1e-9); r = F(10000) * ulp
+
+
+def up(x):
+    d = float(x)
+    return d if F(d) >= x else math.nextafter(d, math.inf)
+
+
+def down(x):
+    d = float(x)
+    return d if F(d) <= x else math.nextafter(d, -math.inf)
+
+
+r1 = 2 * r * (1 + ulp) + ulp          # r'
+f01 = f0 * (1 + 2 * ulp)              # f0'
+
+
+def rho(n):
+    g = n * ulp
+    return g + max(r1, f01) * (1 + g)
+
+
+def K(n, b, largest, compl=(), subs=(), feas=f):
+    # subs: list of (a, beta) with beta the tolerant bound, exact
+    p = rho(n); unit = min(F(1), largest) if largest > 0 else F(1)
+    alpha = max(feas * unit, f01 * max(F(1), abs(b))) + 3 * n * tiny
+    cap = b + alpha + (1 + p) * sum(compl, F(0)) - sum((a * be - p * abs(a) * abs(be) for a, be in subs), F(0))
+    return cap / (1 - p), cap, p, alpha
+
+
+def tol(bound, feas=f):
+    return max(feas + r * abs(F(bound)), f01)
+
+
+def show(name, k):
+    lo = down(k)
+    print(name, "K_exact≈%.20g" % float(k), "lo=%r" % lo, "hi(8 ulp)=%r" % (lo + 8 * math.ulp(lo)))
+
+
+# --- the three constants, exact and as the code computes them (each step rounded upward)
+code_r1 = up(F(up(F(2 * float(r)) * (1 + ulp))) + ulp)
+code_f01 = up(f0 * (1 + 2 * ulp))
+print("r'  exact = %s ≈ %.20g; code %s (%r); code - exact = %.4g ulp(r')" % (
+    r1, float(r1), float.hex(code_r1), code_r1, float((F(code_r1) - r1) / F(math.ulp(code_r1)))))
+print("f0' exact = %s ≈ %.20g; code %s (%r); code - exact = %.4g ulp(f0')" % (
+    f01, float(f01), float.hex(code_f01), code_f01, float((F(code_f01) - f01) / F(math.ulp(code_f01)))))
+print("   T10 needs r' >= 2(1+u)r + u/(1-u) =", float(2 * (1 + u) * r + u / (1 - u)),
+      code_r1 >= 2 * (1 + u) * r + u / (1 - u), "; f0' >= f0(1+u)/(1-u):", F(code_f01) >= f0 * (1 + u) / (1 - u),
+      "; f0' >= f0/(1-u) (the oracle's column):", F(code_f01) >= f0 / (1 - u))
+print("   old r =", float.hex(float(r)), " old f0 =", float.hex(float(f0)))
+for n in (1, 3, 1000):
+    print("   3*eta(n=%d) = %s = %r (exact: %s)" % (n, float.hex(float(3 * n * tiny)), float(3 * n * tiny),
+                                                     F(float(3 * n * tiny)) == 3 * n * tiny))
+
+# --- the examples of theAdmittedCapacityOnExamplesWorkedByHand (cycle 1), new formula
+# (a) 3x+4y+5z <= 8, n=3
+show("a upper", K(3, F(8), F(5))[0])
+# (b) 3x+4y+5z >= 4: b=-4, complemented 3,4,5
+show("b lower", K(3, F(-4), F(5), compl=(F(3), F(4), F(5)))[0])
+# (c) 3x - 2y <= 2: complemented 2
+show("c compl", K(2, F(2), F(3), compl=(F(2),))[0])
+# (d) 3x+4y+5z+w <= 9, w in [1,5] cont: a=1, beta = 1 - tol(1)
+be = F(1) - tol(1); show("d lower bound", K(4, F(9), F(5), subs=((F(1), be),))[0]); print("  beta", float(be))
+# (e) 3x+4y+5z-w <= 6, w in [0,2]: a=-1, beta = 2 + tol(2)
+be = F(2) + tol(2); show("e upper bound", K(4, F(6), F(5), subs=((F(-1), be),))[0]); print("  beta", float(be))
+# (f) sum of 1000 x <= 500.5
+show("f many", K(1000, F(500.5), F(1))[0])
+print("rho(1)=%r rho(2)=%r rho(3)=%r rho(4)=%r rho(1000)=%r" % tuple(float(rho(n)) for n in (1, 2, 3, 4, 1000)))
+
+# --- the finding: the capacities T10 gives with its least constants, and the new K
+fmin = f0 * (1 + u) / (1 - u)          # T10b: the oracle's row
+fcol = f0 / (1 - u)                    # T10c: the oracle's column
+rmin = 2 * (1 + u) * r + u / (1 - u)   # T10a: the search's row
+
+
+def Kmin(n, b, largest, subs=(), feas=f):
+    g = n * ulp; p = g + max(rmin, fmin) * (1 + g); unit = min(F(1), largest)
+    alpha = max(feas * unit + 2 * eps, fmin * max(F(1), abs(b))) + 2 * n * tiny
+    cap = b + alpha - sum((a * be - p * abs(a) * abs(be) for a, be in subs), F(0))
+    return cap / (1 - p)
+
+
+k1min = Kmin(1, F(-1e-9), F(0.001))
+k1 = K(1, F(-1e-9), F(0.001))[0]
+print("finding 1: 0.001x <= -1e-9 f=1e-7: T10 least K lo =", float.hex(down(k1min)), "; new formula K exact =",
+      float.hex(down(k1)), ">=:", k1 >= k1min)
+be_min = -fcol; be = -tol(0, F(0))
+k2min = Kmin(2, F(-2e-9), F(1), subs=((F(1), be_min),), feas=F(0))
+k2 = K(2, F(-2e-9), F(1), subs=((F(1), be),), feas=F(0))[0]
+print("finding 2: x+y <= -2e-9, y in [0,5], f=0: T10 least K lo =", float.hex(down(k2min)),
+      "; new formula K exact =", float.hex(down(k2)), ">=:", k2 >= k2min)
+
+# --- the new tests of CutTests+Cover.swift
+# (g) x <= -1e-9 at f = 0 (n = 1): alpha = f0' + 3eta, capAdm = f0' - f0 + 3eta.
+kg = K(1, F(-1e-9), F(1), feas=F(0))
+print("g: x <= -1e-9 f=0: K exact", float.hex(down(kg[0])), "= %.6g * 2^-82" % float(kg[0] * 2**82),
+      "; T10 least", float.hex(down(Kmin(1, F(-1e-9), F(1), feas=F(0)))))
+# (h) x - y <= -2e-9, y continuous in [-5, 0] at f = 0 (n = 2): a = -1, beta = 0 + tol(0) = f0'
+be = tol(0, F(0)); kh = K(2, F(-2e-9), F(1), subs=((F(-1), be),), feas=F(0))
+kh_min = Kmin(2, F(-2e-9), F(1), subs=((F(-1), fcol),), feas=F(0))
+print("h: x - y <= -2e-9, y in [-5,0], f=0: K exact lo", float.hex(down(kh[0])), "; T10 least lo",
+      float.hex(down(kh_min)), ">=:", kh[0] >= kh_min)
+
+# --- the cost paragraph: two items, weights summing to b + 1, capacity b (whole data)
+print("--- whole data: two items, weights summing to b + 1, capacity b")
+for b in [10**8, 4 * 10**8, 49 * 10**7, 499999999, 5 * 10**8, 501 * 10**6, 6 * 10**8, 10**9]:
+    k = K(2, F(b), F(b // 2 + 1))[0]
+    print(b, "W=b+1 certified" if F(b + 1) > k else "W=b+1 LOST", "K-b=%.12f" % float(k - b))
+# the capacity from which the unit is lost: K(b) - b = 1 solved for b
+lo_b, hi_b = 1, 10**10
+while hi_b - lo_b > 1:
+    mid = (lo_b + hi_b) // 2
+    if K(2, F(mid), F(mid // 2 + 1))[0] - mid >= 1: hi_b = mid
+    else: lo_b = mid
+print("first b at which W = b + 1 is lost:", hi_b)
+
+# --- rho' of a row of three entries (the test of the constants): exact, and its double below;
+# and what the code of cycle 1 (r, f0 in place of r', f0') computes, for the mutant check.
+n = 3; g = F(n) * ulp
+print("rho'(3) exact ≈ %.20g, double at or below %s" % (float(rho(3)), float.hex(down(rho(3)))))
+old_code_rho3 = up(g + F(up(f0 * F(up(1 + g)))))
+new_code_rho3 = up(g + F(up(F(code_f01) * F(up(1 + g)))))
+print("code rho'(3) = %s; cycle-1 code rho(3) = %s; cycle-1 above the new double below: %s" % (
+    float.hex(new_code_rho3), float.hex(old_code_rho3), old_code_rho3 > down(rho(3))))

@@ -1,0 +1,76 @@
+// Review scratch: where the time of a round goes on a model of a few thousand rows and columns.
+
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+struct ReviewCostTests {
+    static func big(m: Int, n: Int, seed: UInt64) -> CompiledLP {
+        var rng = SeededGenerator(seed: seed)
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        var rowSum = [Double](repeating: 0, count: m)
+        for j in 0..<n {
+            for _ in 0..<5 {
+                let i = rng.integer(in: 0...(m - 1))
+                let v = Double(rng.integer(in: 1...20))
+                entries.append((i, j, v))
+                rowSum[i] += 3 * v
+            }
+        }
+        // merge duplicates
+        var seen: [Int: Int] = [:]
+        var merged: [(row: Int, col: Int, value: Double)] = []
+        for e in entries {
+            let key = e.row * n + e.col
+            if let p = seen[key] { merged[p].value += e.value } else { seen[key] = merged.count; merged.append(e) }
+        }
+        let c = (0..<n).map { _ in -Double(rng.integer(in: 1...30)) }
+        let integer = (0..<n).filter { $0 % 5 != 0 }.map { Int32($0) }
+        return CompiledLP(
+            a: SparseCSC.fromTriplets(rows: m, cols: n, merged), c: c, sense: .maximize,
+            xl: [Double](repeating: 0, count: n), xu: [Double](repeating: 3, count: n),
+            rl: [Double](repeating: -.infinity, count: m), ru: rowSum.map { ($0 * 0.3).rounded(.down) + 0.5 },
+            integerColumns: integer)
+    }
+
+    @Test func whereTheTimeGoes() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let size = env["COST_SIZE"].flatMap(Int.init) else { return }
+        let lp = Self.big(m: size, n: size * 3 / 2, seed: 7)
+        let clock = ContinuousClock()
+        var t = clock.now
+        func lap(_ name: String) { let d = clock.now - t; print("COST \(name): \(d)"); t = clock.now }
+        let root = try await Simplex(.dual, presolve: false).solve(lp)
+        lap("root solve \(root.status)")
+        let x = try #require(root.primal)
+        let propagated = CutLoop.propagatedBounds(of: lp, tolerances: .default)
+        lap("propagation")
+        let bounds = GomoryCuts.bounds(of: lp, lower: propagated.lower, upper: propagated.upper)
+        lap("bounds of [A -I]")
+        let g = GomoryCuts.gomoryCuts(lp: lp, basis: root.basis, x: x, bounds: bounds, limit: 100, minEfficacy: 1e-5)
+        lap("gomory 100 rows: \(g.cuts.count) cuts \(g.refused.count) refused \(Dictionary(grouping: g.refused.map { "\($0.reason)" }, by: { $0 }).mapValues(\.count))")
+        let covers = KnapsackCoverCuts.coverCuts(lp: lp, x: x, feasibility: 1e-7, minEfficacy: 1e-5)
+        lap("covers: \(covers.count)")
+        var pool = CutPool()
+        for cut in g.cuts + covers { pool.add(cut) }
+        let chosen = pool.select(.default)
+        lap("pool+select: \(chosen.count)")
+        let next = CutLoop.augmented(lp, with: chosen, firstName: 1)
+        lap("augmented")
+        var gate = WorkGate(deadline: .none)
+        let outcome = try await CutLoop.resolve(lp: next, from: root.basis, context: SolveContext(), gate: &gate)
+        lap("resolve \(outcome.status) \(outcome.iterations) it")
+        _ = CutLoop.bound(on: next, y: outcome.y, near: outcome.x)
+        lap("bound again")
+        let start = lp.internalObjective(at: x)
+        var gate2 = WorkGate(deadline: .none)
+        let full = try await CutLoop.runCutLoop(
+            lp: lp, x: x, basis: root.basis, objective: start, options: .default, tolerances: .default,
+            context: SolveContext(), gate: &gate2)
+        lap("full loop: \(full.summary.rounds) rounds, \(full.cuts.count) cuts, \(full.summary.lpIterations) it, seconds \(full.summary.seconds)")
+    }
+}

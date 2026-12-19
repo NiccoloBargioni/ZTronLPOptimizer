@@ -1,0 +1,10 @@
+{
+ "step": "PRE-09.5",
+ "cells": [
+  {
+   "old": "in `UnboundedObjectiveTests`. | `aColumnThatImprovesForeverIsUnboundedWithAValidRay`",
+   "add": " Built (2026-12-12): tests only. The model is `min x − y`, `x + y ≤ 10`, x ≤ 5 without a lower bound, y in [0, 20]; the infeasible variant adds `y + z ≥ 5` and `y + z ≤ 4`, which the presolve cannot decide. Both methods, presolve on and off. Not seen red: the step has no code and the engine cannot run P4 before PRE-09.6, so the tests pass on the engine's own verdict; since PRE-09.6 they also assert that the default presolve records column 0, which is red before that step and green after."
+  }
+ ],
+ "note": "PRE-09.5 built and applied: tests only, not seen red (no code in the step; the engine does not run P4 until PRE-09.6). 6 of 6 UnboundedObjectiveTests and 111 of 111 PresolveTests in the checkout."
+}

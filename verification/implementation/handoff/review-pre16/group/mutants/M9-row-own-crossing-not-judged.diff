@@ -1,0 +1,11 @@
+--- sources.orig/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-14 14:29:01
++++ pkg/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-14 14:42:19
+@@ -729,7 +729,7 @@
+             if !isInteger[column] || !rules.contains(.integerRounding) {
+                 // The row's own bounds.
+                 if impliedLower > impliedUpper {
+-                    if CompiledLP.boundsCross(lower: rl[i], upper: ru[i], tolerance: feasibility) {
++                    if false, CompiledLP.boundsCross(lower: rl[i], upper: ru[i], tolerance: feasibility) {
+                         return "row \(lp.names.row(i)) has lower bound \(rl[i]) above upper bound \(ru[i])"
+                     }
+                     let middle = 0.5 * (impliedLower + impliedUpper)

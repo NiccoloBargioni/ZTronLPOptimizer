@@ -281,6 +281,10 @@ public struct SimplexEngine: ~Copyable {
     var rng: UInt64 = 0x5A17_C0DE_1234_5678
     var lastPrimalRay: [Double]? = nil
     var lastDualRay: [Double]? = nil
+    /// What the bound of an outcome reads where a column has no bound (specification v0.2 §4.4,
+    /// "The bound of a node"); set on the engines of a search. `nil`: a small multiplier that
+    /// leans on a missing bound is left out, as `CompiledLP.dualBound(y:tolerance:)` says.
+    package var missingBounds: MissingColumnBounds? = nil
     /// The outcome of the most recent run and how long it took, for `NodeLPStrategy.rootAnalysis`.
     package var lastOutcome: SimplexOutcome? = nil
     package var lastRunSeconds = 0.0
@@ -875,8 +879,16 @@ public struct SimplexEngine: ~Copyable {
         // beside its scaled copy.
         let problem = problemAsGiven()
         let multipliers = problemBeforeScaling == nil ? y : ys
-        let checkedBound = problem.n == n && problem.m == m
-            ? problem.dualBound(y: multipliers, tolerance: tol.dualFeasibility)?.bound : nil
+        var checkedBound: Double?
+        if problem.n == n && problem.m == m {
+            if let missingBounds {
+                // The point in the space of that problem, as the multipliers are.
+                let point = problemBeforeScaling == nil ? Array(x[0..<n]) : xs
+                checkedBound = problem.dualBound(y: multipliers, near: point, missing: missingBounds)
+            } else {
+                checkedBound = problem.dualBound(y: multipliers, tolerance: tol.dualFeasibility)?.bound
+            }
+        }
         return SimplexOutcome(
             status: status, finalMethod: lastMethod, objective: objective,
             dualBound: checkedBound,

@@ -1,0 +1,20 @@
+--- orig/Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 00:12:49
++++ pkg/Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 00:24:19
+@@ -268,7 +268,7 @@
+             // the problem as given is solved again without presolve: that run's answer is
+             // the answer (the shape of presolve's "infeasible" above).
+             if pre.unboundedColumn != nil,
+-                !Self.presolveRayHolds(pre, on: original, tolerance: tolerances.dualFeasibility) {
++                !Self.presolveRayHolds(pre, on: original, tolerance: Tolerances.default.dualFeasibility) {
+                 await warn(Self.refusedPresolveRay)
+                 return try await solveReduced(
+                     original: original, pre: .identity(original), warmStart: warmStart, context: context,
+@@ -380,7 +380,7 @@
+         // problem as given is solved again without presolve, and that run's answer is the
+         // answer. The identity presolve records no column, so this happens at most once.
+         if Self.presolveRecordIsRefused(
+-            for: outcome, presolve: pre, original: original, tolerance: tolerances.dualFeasibility) {
++            for: outcome, presolve: pre, original: original, tolerance: Tolerances.default.dualFeasibility) {
+             warnings.append(Self.refusedPresolveRay)
+             await sink.warn(Self.refusedPresolveRay)
+             return try await solveReduced(

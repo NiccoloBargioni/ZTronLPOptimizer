@@ -1,0 +1,9 @@
+            isQueued[row] = false
+            count -= 1
+            return row
+        }
+
+        /// Takes every row off the queue and clears its flag. O(count).
+        mutating func removeAll() {
+            while dequeue() != nil {}
+        }

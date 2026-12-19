@@ -1,0 +1,10 @@
+{
+ "step": "CUT-20.1",
+ "cells": [
+  {
+   "old": "the relaxed row holds wherever the row does. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2) with steps 2 to 6, in a scratch copy, tests first, each step's own cut of the files rehearsed there (stub, then final) and then applied step by step. A proof first, by the owner's rule: `verification/lean/MIRRounding.lean` (41 claims in sections R, M, D, K, U, T, written by an Opus 5.5 · high sub-agent, compiled clean with the 4.36.0 binary, the statements read by the session, committed as a509d620); and an exact model in fractions before that (`handoff/redgreen-cut20/model/`). This step stands on `R1_drop` and `R2_relax` (the row without its terms of nonnegative coefficient holds wherever the row does, the t being at least 0) and `R4_not_conversely`. As built: `struct RelaxedRow` (the integer terms as they are, `slackTerms` of `(column, weight, kind)` with weight −c′, `rhs`); nothing is computed. A term stays when \"not c′ ≥ 0\": a coefficient of 0 with either sign is dropped, and one that is a NaN stays as a weight that is a NaN, for which step 2 gives no row. The row's 1,000 points are multiples of 1/8, so that every sum of the test is exact; 667 are points of the row and 227 of the relaxed row alone. 1 test more: what stays and what is dropped. Red against a function that returns a row without a term: 8 issues in 2 tests of 66; green: 66 of 66 pass (`handoff/redgreen-cut20/cut20.1-*`). The step took 127 s."
+  }
+ ],
+ "note": "RelaxedRow and MIRCuts.relaxed built; proof first: verification/lean/MIRRounding.lean (R1, R2). A term stays when not c' >= 0, so a NaN stays as a NaN weight."
+}

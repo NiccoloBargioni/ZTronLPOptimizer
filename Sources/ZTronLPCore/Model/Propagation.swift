@@ -8,11 +8,17 @@
 // another row or by a caller that sets or fixes the column's bounds, and when its own
 // tightening has left it more to find (`tighten(row:)` says when).
 //
+// It also keeps a trail (group PRP-02): every change of a column's bounds is noted with the
+// bounds as they were, `mark()` gives the height of the trail, and `undo(to:)` takes the
+// changes above a mark back: the bounds, the activities and the queue.
+//
 // It answers to the incumbent test of §4.1, `IncumbentRule.admits` (module
 // ZTronLPBranchAndBound), as that test computes in doubles: no bound it sets excludes a point
 // the test admits, and `.infeasible` says that the test admits none. Every implied bound and
 // every verdict therefore carries the allowance of its row (`rowAllowance(row:atMinimum:without:)`),
 // and every operation that derives a bound rounds outward.
+//
+// The lock counts of §8.2 (`CompiledLP.lockCounts()`) are in this file too.
 
 /// Bound propagation over the rows `rl ≤ Ax ≤ ru` of a compiled problem (§8.2).
 ///
@@ -39,12 +45,15 @@
 /// the rule reads them (`init`), every row on the queue in ascending order, and no work done.
 /// The initializer asks every row once whether its sides contradict each other; it refuses
 /// nothing. Bounds that cross are kept, for `propagate(workLimit:)` to judge. A NaN bound is
-/// kept too and is never reported: every comparison with it is false, and in the row
-/// activities it acts as no bound at all.
+/// kept too and is never what is reported: every comparison with it is false, and in the row
+/// activities it acts as no bound at all. Its column still counts as crossed when the other
+/// bound is infinite the wrong way (lower +∞, or upper −∞).
 ///
 /// Bounds are tightened by the rows (`tighten(row:)`, `propagate(workLimit:)`) and by the
-/// caller (`setBounds(column:lower:upper:)`, `fix(column:value:)`); nothing loosens one, and
-/// nothing is clamped: a bound that passes the column's other bound is set as it is.
+/// caller (`setBounds(column:lower:upper:)`, `fix(column:value:)`); nothing but `undo(to:)`
+/// loosens one, and nothing is clamped: a bound that passes the column's other bound is set
+/// as it is. Every change is noted on the trail (`trail`, `mark()`), and `undo(to:)` takes
+/// the changes above a mark back.
 ///
 /// A value type, `Sendable` by its stored properties, and deterministic: the same calls give
 /// the same bounds, the same queue order and the same work count. A copy shares the storage
@@ -139,6 +148,11 @@ public struct LinearPropagator: Sendable {
             count -= 1
             return row
         }
+
+        /// Takes every row off the queue and clears its flag. O(count).
+        mutating func removeAll() {
+            while dequeue() != nil {}
+        }
     }
 
     /// The incumbent rule's allowance for rounding (§4.1), relative to the magnitudes a value
@@ -188,10 +202,27 @@ public struct LinearPropagator: Sendable {
     /// crossed.
     private var crossedColumns: Int
     /// The row whose tightening crossed a column, as `propagate(workLimit:)` reported it, so
-    /// that a later call names the same row. `nil` while no tightening has crossed one. It
-    /// is never taken back: nothing loosens a bound, so a column that is crossed stays
-    /// crossed.
+    /// that a later call names the same row. `nil` while no tightening has crossed one.
+    /// Between two calls of `undo(to:)` it is never taken back: nothing else loosens a
+    /// bound, so a column that is crossed stays crossed, but for a continuous one at the very
+    /// edge of its room, where a bound moved by one place can lose a place of
+    /// `lower − ρ(lower)`; `crossedColumns` follows that. `undo(to:)` forgets the row when no
+    /// column is crossed after it.
     private var crossingRow: Int?
+    /// The trail (§8.2; PRP-02.1): one entry for every change of a column's working bounds,
+    /// in the order of the changes, with the column and both of its bounds as they were
+    /// before the change. A change is one call of `install`: a tightening that moves both
+    /// sides of a column is one entry, and so is a `fix`, so the height counts the changes
+    /// and not the sides moved. A call that changes nothing leaves no entry.
+    public private(set) var trail: [(column: Int32, lower: Double, upper: Double)] = []
+    /// The queues that `mark()` found with rows on them, each with the height of the trail
+    /// it was taken at: ascending in height, at most one a height. `undo(to:)` puts the one
+    /// of its mark back.
+    private var savedQueues: [(height: Int, rows: [Int])] = []
+    /// What `activity` held for the rows of a changed column before the change (PRP-02.3):
+    /// beside each entry of the trail, one saved row for each stored entry of its column, in
+    /// the column's order. `undo(to:)` writes them back, the last first.
+    private var savedActivities: [RowActivity.SavedRow] = []
 
     /// A propagator over the rows of `lp` that starts from the problem's own column bounds.
     ///
@@ -207,7 +238,9 @@ public struct LinearPropagator: Sendable {
     /// r is `roundoff`, and t is `tolerances.integrality` when 0 ≤ t < 0.5; for any other t
     /// the second term is left out. A result of 0 is +0, never −0. A lower result of −∞ and an
     /// upper result of +∞ are taken: at τ = +∞ the rule admits every value, and [5, 3] starts
-    /// as [−∞, +∞]. Any other result that is not finite (NaN, from a NaN τ; infinite the
+    /// as [−∞, +∞]; at a finite τ the reading can overflow near the top of the range, and the
+    /// rule's own test overflows with it (a bound of `Double.greatestFiniteMagnitude` is read as
+    /// +∞ at the default τ). Any other result that is not finite (NaN, from a NaN τ; infinite the
     /// other way, from τ = −∞ or a τ so negative that the reading overflows, with t left out)
     /// keeps the bound as given, and so does a given bound that is not finite, NaN too. So the
     /// working bounds of an integer column are integers or infinite, unless τ is NaN, the given
@@ -228,7 +261,8 @@ public struct LinearPropagator: Sendable {
     /// Every infinite or NaN bound is kept bit for bit. There is no precondition on the
     /// bounds and nothing is validated. A NaN bound is not reported by anything:
     /// `RowActivity` counts its contribution like an infinite one, so it acts as no bound on
-    /// the row sides it enters, and a comparison of the column's bounds never sees it.
+    /// the row sides it enters, and a comparison of the column's bounds never sees it (its
+    /// column is crossed only when the other bound is infinite the wrong way, `crosses`).
     ///
     /// - Parameters:
     ///   - lp: The problem. A problem with no rows gives an empty queue; one with no columns
@@ -320,12 +354,15 @@ public struct LinearPropagator: Sendable {
     ///
     /// **When E is not finite.** E is `+∞`, which gives no bound and fails no row, when a term
     /// is counted infinite (an infinite or NaN b_j, a coefficient that is not finite, an upward
-    /// product that overflows), at τ = +∞, or when a sum of finite terms overflows at a τ above
-    /// −∞ (S at τ > 0, the magnitude sum Σ abs(a_ij·b_j) at any such τ). At τ = −∞ the τ part
-    /// is −∞, and so is E unless a term is counted (`+∞`) or the magnitude sum overflows too
-    /// (NaN; at τ = −∞ the rule admits no point of a problem with a row). A NaN τ is outside
-    /// the promise: E is NaN, or `+∞` when a term is counted. An E that is NaN gives no bound
-    /// and fails no row.
+    /// product that overflows), at τ = +∞, or when a step over finite values overflows at a
+    /// finite τ: the magnitude sum Σ abs(a_ij·b_j) at any such τ, and at τ > 0 also S, the
+    /// factor 1 + 3r + γ_i times τ (τ within a relative 3r + γ_i of the largest double), that
+    /// product times S (τ = 1e200 with a coefficient of 1e150), and the τ part plus the
+    /// magnitude part. (The factor 3r + γ_i times a finite magnitude sum cannot overflow: it is
+    /// far below 1.) At τ = −∞ the τ part is −∞, and so is E unless a term is counted (`+∞`) or
+    /// the magnitude sum overflows too (NaN; at τ = −∞ the rule admits no point of a problem
+    /// with a row). A NaN τ is outside the promise: E is NaN, or `+∞` when a term is counted. An
+    /// E that is NaN gives no bound and fails no row.
     ///
     /// - Parameters:
     ///   - row: A row of the problem, `0 ≤ row < lp.m`.
@@ -385,7 +422,8 @@ public struct LinearPropagator: Sendable {
         /// τ).
         let continuousRoom: Bool
         /// (1 + 3r + γ_i)·τ for τ ≥ 0 and (1 − 3r − γ_i)·τ for τ < 0, the factor rounded up or
-        /// down and the product up; −∞ at τ = −∞, NaN for a NaN τ, ±0 at τ = ±0.
+        /// down and the product up; +∞ at τ = +∞ and where the product overflows at a finite
+        /// τ > 0, −∞ at τ = −∞, NaN for a NaN τ, ±0 at τ = ±0.
         let tauFactor: Double
         /// Whether τ is +0 or −0. The τ part is then 0, whatever S: the exact τ·S is 0, S being
         /// a sum of finite coefficients, and only the double S, overflowing, would make
@@ -570,9 +608,9 @@ public struct LinearPropagator: Sendable {
     ///   residual is finite and the bound exists;
     /// - the allowance is not finite (`rowAllowance(row:atMinimum:without:)` says when): `+∞`
     ///   when another entry's bound on that side, or its coefficient, is infinite or NaN, at
-    ///   τ = +∞, or when a sum of finite terms overflows at a τ above −∞; −∞ at τ = −∞; NaN at
-    ///   τ = −∞ with a magnitude sum that overflows, or for a NaN τ. At τ = ±0 its τ part is 0
-    ///   whatever S, so an S that overflows takes no bound away there;
+    ///   τ = +∞, or when a sum or a product of finite values overflows at a finite τ; −∞ at
+    ///   τ = −∞; NaN at τ = −∞ with a magnitude sum that overflows, or for a NaN τ. At τ = ±0
+    ///   its τ part is 0 whatever S, so an S that overflows takes no bound away there;
     /// - the coefficient is 0, NaN or infinite: such an entry offers no bound on either side
     ///   (from an infinite one the quotient would be ±5e-324, and [0, 0] for an integer
     ///   column, a value at which the rule computes ∞·0 = NaN and rejects every point; such a
@@ -784,19 +822,19 @@ public struct LinearPropagator: Sendable {
     /// upward step after a dominant term (an entry at a bound like −10²⁰) keeping up to an ulp
     /// of it. Per side, E′ of an entry exceeds the one-pass value by at most
     ///
-    ///     (3r + γ_i)·(n_i + 3k + 1 + j)·ulp(H) + (1 + 3r + γ_i)·τ·(n_i + 1)·ulp(S) + 5·ulp(P),
+    ///     (3r + γ_i)·(n_i + 3k + 1 + j)·ulp(H) + max(τ, 0)·(1 + 3r + γ_i)·(n_i + 1)·ulp(S) + 5·ulp(P),
     ///
     /// the factors as E rounds them; H the largest value the magnitude sum of that side held in
     /// the call so far; k the bounds the call changed before the entry (each entry of the
     /// column counting); j ≤ k + 1 the terms taken out (the entry's own and the k old ones)
-    /// whose products are below 2⁻⁹⁶⁸; S the running u_i + Σ abs(a_ij) over the continuous
-    /// entries; P the largest of abs(E′), abs(its τ part) and its magnitude part; an ulp never
-    /// below 2⁻¹⁰⁷⁴.
+    /// whose products are nonzero and below 2⁻⁹⁶⁸; S the running u_i + Σ abs(a_ij) over the
+    /// continuous entries; P the largest of abs(E′), abs(its τ part) and its magnitude part; an
+    /// ulp never below 2⁻¹⁰⁷⁴.
     /// - The magnitude part counts the n_i − 1 upward additions of the start, two for each
     ///   replaced term and one for taking the entry's own out, each less than an ulp of H, and
     ///   what the k + 1 terms taken out leave (put in rounded up, taken out rounded down): up to
-    ///   an ulp of H each, two for a product below 2⁻⁹⁶⁸, which `Rounded.product` steps one
-    ///   place outward even when it is exact.
+    ///   an ulp of H each, two for a nonzero product below 2⁻⁹⁶⁸, which `Rounded.product` steps
+    ///   one place outward even when it is exact.
     /// - The τ part is for τ > 0 only (S′ = u_i on both paths for τ < 0, and the τ part is 0 at
     ///   τ = ±0): the n_i additions of S and the subtraction of abs(a_ik), each less than an ulp
     ///   of S.
@@ -813,9 +851,10 @@ public struct LinearPropagator: Sendable {
     /// (n_i + 1)·ulp(S) is above about abs(a_ik); and the absolute part only where P is above
     /// about 2⁵²·τ·abs(a_ik)/5, or where τ·abs(a_ik) is below about 5·2⁻¹⁰⁷⁴, whatever P.
     /// Where a running sum overflows at a τ above −∞ (S at τ > 0, with coefficients near 1e308;
-    /// a magnitude sum of finite terms at any such τ), E′ is `+∞` where the one-pass value may
-    /// be finite: on `1e308·x0 + 1e308·x1 ≤ 1` with x0 in [0, ∞) and x1 in [0, 1e-300], x0
-    /// gets no bound at τ = 1e-7, where `impliedBounds(row:entry:)` gives
+    /// a magnitude sum of finite terms at any such τ), or where at τ > 0 sums some last places
+    /// above the one-pass ones make the τ part, or E′ itself, overflow, E′ is `+∞` where the
+    /// one-pass value may be finite: on `1e308·x0 + 1e308·x1 ≤ 1` with x0 in [0, ∞) and x1 in
+    /// [0, 1e-300], x0 gets no bound at τ = 1e-7, where `impliedBounds(row:entry:)` gives
     /// 1.000000000011104e-07. At τ = −∞ such a magnitude sum makes E′ NaN, no bound either,
     /// where the one-pass value may be −∞ (the rule admits no point there). At τ ≤ 0 the
     /// overflow of S costs nothing: the τ part is 0 at τ = ±0 (on the same row x0 then gets
@@ -871,7 +910,13 @@ public struct LinearPropagator: Sendable {
     ///   other entry is measured against.
     ///
     /// A row that is not queued for itself changes nothing when it is tightened again
-    /// before another row has changed one of its columns.
+    /// before another row has changed one of its columns, unless this call replaced a bound so
+    /// large that its last places, which stay in the running sums for this call only ("What
+    /// the running sums cost"), were worth more than a threshold: the next call starts from
+    /// clean sums and can give more. Measured: on `0 ≤ x + y ≤ 5` with x in [−1e28, 1e28] and y in
+    /// [1, 2] this call leaves x in [−16.6, 18.6] and the next one in [−2, 4]. Of 101,910 random
+    /// models with bounds up to 1e9, or up to 1e20 in short rows, none did so. The bounds are
+    /// valid either way.
     ///
     /// Edge cases. A row with no entries changes nothing. A row with one entry gives its
     /// column `(rl − E′)/a ≤ x ≤ (ru + E′)/a`, widened (turned round for `a < 0`). The row's
@@ -969,12 +1014,26 @@ public struct LinearPropagator: Sendable {
     /// Puts new working bounds on one column and keeps `activity` and the number of
     /// crossed columns current with them: the activity by an update from the bounds as they
     /// were (`RowActivity.update` trusts its `from`). The one place where a working bound
-    /// changes. The queue is the caller's business.
+    /// is tightened. The bounds as they were go on the trail first, and beside them what
+    /// `activity` holds for each row of the column, for `undo(to:)` to write back. The queue
+    /// is the caller's business.
     private mutating func install(column: Int, lower newLower: Double, upper newUpper: Double) {
+        let old = (lower: lower[column], upper: upper[column])
+        trail.append((Int32(column), old.lower, old.upper))
+        for p in lp.a.range(ofColumn: column) {
+            savedActivities.append(activity.saved(row: Int(lp.a.rowIndex[p])))
+        }
+        write(column: column, lower: newLower, upper: newUpper)
+        activity.update(column: column, from: old, to: (newLower, newUpper))
+    }
+
+    /// Writes the working bounds of one column and keeps the number of crossed columns
+    /// current: the one place that does (PRP-01.5), for a tightening and for an undo alike.
+    /// The activity and the trail are the caller's business.
+    private mutating func write(column: Int, lower newLower: Double, upper newUpper: Double) {
         let old = (lower: lower[column], upper: upper[column])
         lower[column] = newLower
         upper[column] = newUpper
-        activity.update(column: column, from: old, to: (newLower, newUpper))
         let integer = isInteger[column]
         let feasibility = tolerances.primalFeasibility
         let wasCrossed = Self.crosses(lower: old.lower, upper: old.upper, integer: integer, tolerance: feasibility)
@@ -1003,9 +1062,11 @@ public struct LinearPropagator: Sendable {
     /// either a bound infinite the wrong way, `lower == .infinity` or `upper == -.infinity`,
     /// which neither comparison sees when both bounds are the same infinity. A continuous
     /// column whose bounds pass each other by less is not crossed and is used as it stands.
-    /// False when a bound is NaN, as every comparison with it is, and for every finite
-    /// continuous column when τ is NaN. `tolerance` is τ, `tolerances.primalFeasibility`; r is
-    /// `roundoff`.
+    /// The test for a bound infinite the wrong way comes first, so the column is crossed when
+    /// its other bound is NaN too (lower NaN with upper −∞, upper NaN with lower +∞). Otherwise
+    /// false when a bound is NaN, as every comparison with it is, and for every continuous
+    /// column with finite bounds when τ is NaN.
+    /// `tolerance` is τ, `tolerances.primalFeasibility`; r is `roundoff`.
     private static func crosses(lower: Double, upper: Double, integer: Bool, tolerance: Double) -> Bool {
         if lower == .infinity || upper == -.infinity { return true }
         if integer { return lower > upper }
@@ -1041,7 +1102,8 @@ public struct LinearPropagator: Sendable {
     public enum Result: Sendable, Equatable {
         /// The queue is empty and nothing was found wrong. No row has anything left to give
         /// under the rules of `tighten(row:)`: tightening any row once more changes no bound
-        /// and queues nothing. It does not say that the problem has a point the incumbent rule
+        /// and queues nothing (but for what its last paragraph on queuing says of a bound so
+        /// large that its rounding was worth more than a threshold). It does not say that the problem has a point the incumbent rule
         /// admits: a row without an integer point can end here (`2x + 2y = −9` over integers).
         case consistent
         /// The incumbent rule admits no point within the working bounds (§8.2; the exceptions
@@ -1135,6 +1197,10 @@ public struct LinearPropagator: Sendable {
                 return .infeasible(row: row)
             }
         }
+        // Every row has now been looked at with the bounds of this height of the trail, so a
+        // queue that `mark()` saved at this height holds nothing an undo would have to bring
+        // back.
+        if savedQueues.last?.height == trail.count { savedQueues.removeLast() }
         return .consistent
     }
 
@@ -1169,6 +1235,77 @@ public struct LinearPropagator: Sendable {
             return entries.isEmpty ? nil : Int(lp.a.rowIndex[entries.lowerBound])
         }
         return nil
+    }
+
+    // MARK: - The trail and undo (PRP-02)
+
+    /// The height of the trail: the number of changes of bounds that have been made and not
+    /// undone. Hand it to `undo(to:)` to take back what comes after.
+    ///
+    /// When rows are queued, the queue is saved with the mark: those rows have not been
+    /// looked at with the bounds of this height (a new propagator, a column set or fixed
+    /// since the last propagation, a propagation that ended `.limit` or `.infeasible`), and
+    /// `undo(to:)` has to leave them queued. That is why the function is mutating. With an
+    /// empty queue, the case after `.consistent`, nothing is saved and nothing changes. Of
+    /// two marks at one height the queue of the first is kept: at one height rows only leave
+    /// the queue, so it holds the queue of the second. A propagation that ends `.consistent`
+    /// at the height of a saved queue drops it: its rows have been looked at.
+    ///
+    /// A caller that takes one mark and undoes to it many times (a probing, a dive) should
+    /// propagate to `.consistent` before it takes the mark. The rows saved with a mark are
+    /// queued again by every undo to it, ahead of the rows of whatever the caller changes
+    /// next, and a propagation with a work limit can spend its limit on them every time
+    /// (the review of the group, 2026-12-19, finding 3).
+    ///
+    /// - Returns: `trail.count`.
+    public mutating func mark() -> Int {
+        let height = trail.count
+        if !queue.isEmpty && savedQueues.last?.height != height {
+            savedQueues.append((height, queue.rows))
+        }
+        return height
+    }
+
+    /// Takes back every change of bounds above `mark`, the last one first: after it the
+    /// working bounds are those the propagator had when `mark()` returned `mark`, bit for
+    /// bit, the trail has that height again, and the same mark can be undone to again.
+    /// The activities of the rows of each column put back are written back as they were
+    /// saved beside its entry of the trail, and not derived again (PRP-02.3): an update
+    /// there and back leaves other low parts and larger error allowances than there were,
+    /// and what the propagator finds next would then depend on what was undone before.
+    ///
+    /// The queue is emptied: what was queued since the mark was queued for changes that are
+    /// gone. When `mark()` saved a queue at this height, its rows are queued again, in their
+    /// order: the rows that nobody had looked at with these bounds when the first mark of
+    /// this height was taken. A later mark of the same height may have had fewer rows
+    /// queued; the others are then looked at once more, which finds nothing and costs their
+    /// length (the review of the group, 2026-12-19, finding 5). A crossing row that
+    /// `propagate(workLimit:)` reported is forgotten when no column is crossed any more.
+    /// `work` grows by the stored entries of each column put back.
+    ///
+    /// - Parameter mark: A value that `mark()` returned and that is not above the height of
+    ///   the trail (a mark is spent once the trail has been undone below it). Anything else
+    ///   stops the process: it is a mistake of the caller's that no answer would repair.
+    public mutating func undo(to mark: Int) {
+        precondition(
+            mark >= 0 && mark <= trail.count,
+            "LinearPropagator.undo: \(mark) is not a mark of this trail (its height is \(trail.count))")
+        while trail.count > mark {
+            let entry = trail.removeLast()
+            let column = Int(entry.column)
+            let entries = lp.a.range(ofColumn: column)
+            work += entries.count
+            write(column: column, lower: entry.lower, upper: entry.upper)
+            for p in entries.reversed() {
+                activity.restore(row: Int(lp.a.rowIndex[p]), to: savedActivities.removeLast())
+            }
+        }
+        queue.removeAll()
+        while let saved = savedQueues.last, saved.height > mark { savedQueues.removeLast() }
+        if let saved = savedQueues.last, saved.height == mark {
+            for row in saved.rows { queue.enqueue(row) }
+        }
+        if crossedColumns == 0 { crossingRow = nil }
     }
 
     // MARK: - Bounds given by the caller
@@ -1287,8 +1424,9 @@ public struct LinearPropagator: Sendable {
     /// it (`init`): `ceil(min(l − (τ + r·abs(l)), l − t))` for a lower bound,
     /// `floor(max(u + (τ + r·abs(u)), u + t))` for an upper one, the second term left out when
     /// `integrality` is `nil`. +0 for a result of 0; −∞ for a lower result of −∞ and +∞ for an
-    /// upper result of +∞ (at τ = +∞); the bound as given when it is not finite, or when the
-    /// result is NaN or infinite the other way.
+    /// upper result of +∞ (at τ = +∞, or where the reading overflows near the top of the range);
+    /// the bound as given when it is not finite, or when the result is NaN or infinite the other
+    /// way.
     private static func readByTheRule(
         _ bound: Double, lowerSide: Bool, feasibility: Double, integrality: Double?
     ) -> Double {
@@ -1341,10 +1479,57 @@ public struct LinearPropagator: Sendable {
     }
 }
 
+// MARK: - Locks
+
+extension CompiledLP {
+    /// The locks of every column: how many entries of the column stand in the way of lowering
+    /// it (`down`) and of raising it (`up`), each array of length `n` (§8.2).
+    ///
+    /// An entry a_ij gives an up-lock when raising x_j moves the activity of row i toward a
+    /// side the row has: a_ij > 0 and `ru[i]` finite, or a_ij < 0 and `rl[i]` finite. It gives a
+    /// down-lock in the mirrored cases: a_ij > 0 and `rl[i]` finite, or a_ij < 0 and `ru[i]`
+    /// finite. So an entry of an equality or a ranged row gives one of each, and an entry of a
+    /// free row none. A column without a lock in a direction can be moved that way without
+    /// violating a row that holds (the corners below aside). The column's own bounds and its
+    /// type are not looked at.
+    ///
+    /// **Corners.** A stored zero and a NaN coefficient give no lock; an infinite coefficient
+    /// counts by its sign. A row side that is NaN, or infinite the wrong way
+    /// (`ru[i] == -.infinity`, `rl[i] == .infinity`), is not finite and gives no lock, although
+    /// the latter makes the row infeasible.
+    ///
+    /// **Entries, not rows.** §8.2 speaks of the number of rows. The two counts differ only for
+    /// a column that a row holds twice, as two stored entries (`SparseCSC.fromTriplets` sums
+    /// such entries; a matrix built directly may hold them): each entry counts by its own sign,
+    /// so `x + 5x ≤ 6` gives x two up-locks, and `2x − x ≤ 6` one lock of each kind.
+    ///
+    /// - Complexity: O(n + nnz), one pass over `a`. Deterministic: integer counts only.
+    public func lockCounts() -> (down: [Int32], up: [Int32]) {
+        var down = [Int32](repeating: 0, count: n)
+        var up = [Int32](repeating: 0, count: n)
+        for j in 0..<n {
+            for entry in a.range(ofColumn: j) {
+                let coefficient = a.values[entry]
+                let row = Int(a.rowIndex[entry])
+                // Both tests are false for a coefficient that is 0 or NaN.
+                if coefficient > 0 {
+                    if ru[row].isFinite { up[j] += 1 }
+                    if rl[row].isFinite { down[j] += 1 }
+                } else if coefficient < 0 {
+                    if rl[row].isFinite { up[j] += 1 }
+                    if ru[row].isFinite { down[j] += 1 }
+                }
+            }
+        }
+        return (down, up)
+    }
+}
+
 /// One operation of doubles rounded toward +∞ (`up`) or toward −∞ instead of to nearest: the
 /// nearest result, or its neighbour on the side asked for when an error-free transformation
-/// shows that the exact result lies beyond it. An exact result comes back as it is. A result
-/// that is not finite (an operand that is not, an overflow) is the IEEE 754 one, which every
+/// shows that the exact result lies beyond it. An exact result comes back as it is, except a
+/// product or a quotient near the bottom of the range (below 2⁻⁹⁶⁸), which is stepped outward
+/// all the same. A result that is not finite (an operand that is not, an overflow) is the IEEE 754 one, which every
 /// caller reads as "no bound" or as an infinite allowance.
 private enum Rounded {
     static func sum(_ x: Double, _ y: Double, up: Bool) -> Double {

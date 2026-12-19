@@ -1,0 +1,110 @@
+// Review probe 2 (scratch): one case of the wide-scale probe, rebuilt from its CUTS line.
+
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+private func log2(_ s: String) {
+    let url = URL(fileURLWithPath: "/private/tmp/claude-501/s/191039533918/scratchpad/review/work/probe2.log")
+    if let h = try? FileHandle(forWritingTo: url) {
+        h.seekToEndOfFile(); h.write((s + "\n").data(using: .utf8)!); try? h.close()
+    } else { try? (s + "\n").write(to: url, atomically: true, encoding: .utf8) }
+}
+
+/// Parses "[c:bits,c:bits >= bits] [...]".
+func reviewParseCuts(_ text: String) -> [Cut] {
+    var cuts: [Cut] = []
+    for chunk in text.components(separatedBy: "[").dropFirst() {
+        let body = chunk.components(separatedBy: "]")[0]
+        let parts = body.components(separatedBy: " >= ")
+        var cols: [Int32] = [], coefs: [Double] = []
+        for e in parts[0].split(separator: ",") {
+            let kv = e.split(separator: ":")
+            cols.append(Int32(kv[0])!); coefs.append(Double(bitPattern: UInt64(kv[1])!))
+        }
+        cuts.append(Cut(columns: cols, coefficients: coefs, atLeast: Double(bitPattern: UInt64(parts[1])!), family: .gomory))
+    }
+    return cuts
+}
+
+func reviewCase(t: Int, seed: UInt64, m: Int, n: Int) -> CompiledLP {
+    var options = ConstructedOptions()
+    options.density = max(0.05, min(0.5, 6.0 / Double(m)))
+    options.scaleSpread = [2.0, 3.0, 4.0, 6.0][t % 4]
+    switch t % 5 {
+    case 1: options.degenerate = true
+    case 2: options.freeColumns = true
+    case 3: options.rangeRows = true
+    case 4: options.maximize = true
+    default: break
+    }
+    return InstanceGenerator.constructedOptimum(rows: m, columns: n, seed: seed, options: options).lp
+}
+
+extension CutTests {
+    @Test func reviewProbeOneCase() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let line = env["PROBE2_LINE"] else { return }
+        // "CUTS t=.. seed=.. m=.. n=.. ... [..."
+        func field(_ name: String) -> String {
+            let r = line.range(of: name + "=")!
+            return String(line[r.upperBound...].prefix { $0 != " " })
+        }
+        let t = Int(field("t"))!, seed = UInt64(field("seed"))!, m = Int(field("m"))!, n = Int(field("n"))!
+        let lp = reviewCase(t: t, seed: seed, m: m, n: n)
+        let cuts = reviewParseCuts(line)
+        let base = try await Simplex(.dual, presolve: false).solve(lp)
+        let aug = CutLoop.augmented(lp, with: cuts, firstName: 1)
+        let ext = base.basis.extended(byRows: cuts.count)
+        let budget = CutLoop.resolveBudget(m: aug.m, n: aug.n)
+        var gate = WorkGate(deadline: .none)
+        let warm = try await CutLoop.resolve(lp: aug, from: base.basis, context: SolveContext(), gate: &gate)
+        log2("CASE t=\(t) k=\(cuts.count) budget=\(budget)")
+        log2("warm(.basis) status=\(warm.status) it=\(warm.iterations) p1=\(warm.phase1Iterations) final=\(warm.finalMethod) obj=\(warm.objective) bound=\(warm.dualBound as Any) warnings=\(warm.warnings)")
+        var engine = Simplex(.dual, presolve: false).makeEngine(for: aug, context: SolveContext())
+        let inc = try await engine.run(method: .dual, warmStart: .incremental(parent: ext, changes: []), cutoff: nil, iterationLimit: budget, gate: &gate)
+        log2("incremental status=\(inc.status) it=\(inc.iterations) p1=\(inc.phase1Iterations) perturbations=\(engine.startPerturbations) obj=\(inc.objective)")
+        let bas = try await engine.run(method: .dual, warmStart: .basis(ext), cutoff: nil, iterationLimit: budget, gate: &gate)
+        log2("basis-again status=\(bas.status) it=\(bas.iterations) perturbations=\(engine.startPerturbations)")
+        var e2 = Simplex(.dual, perturbation: .onStall, presolve: false).makeEngine(for: aug, context: SolveContext())
+        let onStall = try await e2.run(method: .dual, warmStart: .basis(ext), cutoff: nil, iterationLimit: budget, gate: &gate)
+        log2("onStall(.basis) status=\(onStall.status) it=\(onStall.iterations) perturbations=\(e2.startPerturbations)")
+        let unlimited = try await e2.run(method: .dual, warmStart: .basis(ext), cutoff: nil, iterationLimit: nil, gate: &gate)
+        log2("onStall unlimited status=\(unlimited.status) it=\(unlimited.iterations)")
+        var e3 = Simplex(.dual, presolve: false).makeEngine(for: aug, context: SolveContext())
+        let auto2 = try await e3.run(method: .dual, warmStart: .basis(ext), cutoff: nil, iterationLimit: 100_000, gate: &gate)
+        log2("automatic(.basis) limit 1e5 status=\(auto2.status) it=\(auto2.iterations) perturbations=\(e3.startPerturbations) warnings=\(auto2.warnings)")
+        let cold = try await Simplex(.dual, presolve: false).solve(aug)
+        let primal = try await Simplex(.primal, presolve: false).solve(aug)
+        log2("cold status=\(cold.status) it=\(cold.iterations) obj=\(cold.objectiveValue as Any) bound=\(cold.bound as Any); primal status=\(primal.status) obj=\(primal.objectiveValue as Any)")
+        if let res = aug.dualBound(y: warm.y) {
+            log2("dualBound(warm.y) bound=\(res.bound) dropped=\(res.droppedMultipliers)")
+        } else { log2("dualBound(warm.y) nil") }
+        // Weak-duality slack at the primal point: rows and columns that the multipliers lean on.
+        if let xp = primal.primal {
+            var r = [Double](repeating: 0, count: aug.m)
+            for j in 0..<aug.n { for p in aug.a.range(ofColumn: j) { r[Int(aug.a.rowIndex[p])] += aug.a.values[p] * xp[j] } }
+            var obj = aug.c0
+            for j in 0..<aug.n { obj += aug.c[j] * xp[j] }
+            var lagr = aug.c0   // y·r + d·x with d = c − Aᵀy
+            var d = aug.c
+            for j in 0..<aug.n { for p in aug.a.range(ofColumn: j) { d[j] -= aug.a.values[p] * warm.y[Int(aug.a.rowIndex[p])] } }
+            for i in 0..<aug.m { lagr += warm.y[i] * r[i] }
+            for j in 0..<aug.n { lagr += d[j] * xp[j] }
+            var infTerms = 0.0, infTermsAbs = 0.0
+            for i in 0..<aug.m where warm.y[i] != 0 {
+                let bnd = warm.y[i] > 0 ? aug.rl[i] : aug.ru[i]
+                if !bnd.isFinite { infTerms += warm.y[i] * r[i]; infTermsAbs = max(infTermsAbs, abs(warm.y[i])) }
+            }
+            for j in 0..<aug.n where d[j] != 0 {
+                let bnd = d[j] > 0 ? aug.xl[j] : aug.xu[j]
+                if !bnd.isFinite { infTerms += d[j] * xp[j]; infTermsAbs = max(infTermsAbs, abs(d[j])) }
+            }
+            log2("primal point obj=\(obj) lagrangian=\(lagr) terms-on-infinite-bounds=\(infTerms) (largest multiplier there \(infTermsAbs))")
+        }
+    }
+}

@@ -1,0 +1,11 @@
+--- orig/Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 00:12:49
++++ pkg/Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 00:26:37
+@@ -379,7 +379,7 @@
+         // (specification v0.2 §4.1 as revised on 2026-12-12): the record proves nothing. The
+         // problem as given is solved again without presolve, and that run's answer is the
+         // answer. The identity presolve records no column, so this happens at most once.
+-        if Self.presolveRecordIsRefused(
++        if false, Self.presolveRecordIsRefused(
+             for: outcome, presolve: pre, original: original, tolerance: tolerances.dualFeasibility) {
+             warnings.append(Self.refusedPresolveRay)
+             await sink.warn(Self.refusedPresolveRay)

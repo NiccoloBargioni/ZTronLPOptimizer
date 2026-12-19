@@ -1,0 +1,11 @@
+--- Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-13 02:12:52
++++ Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-13 02:13:09
+@@ -158,7 +158,7 @@
+         if lower.isNaN || upper.isNaN || coefficient.isNaN || rl[row].isNaN || ru[row].isNaN { return false }
+         if lower == -.infinity && upper == .infinity { return true }
+         // Crossed bounds are the bound check's.
+-        guard lower <= upper else { return false }
++        guard lower < upper else { return false }
+         let implied = impliedBounds(column: column, row: row, coefficient: coefficient)
+         let tolerance = impliedFreeTolerance(coefficient: coefficient)
+         if lower > -.infinity {

@@ -1,0 +1,16 @@
+{
+ "step": "CUT-19.5",
+ "cells": [
+  {
+   "old": "a free continuous column gives `nil`. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2), as step 1. Stands on `C1_lower`, `C2_upper`, `C3_vub`, `C4_vub_rounded` and `S1_continuous` (each replacement is the term in other variables, with t at least 0 where the bound holds, and the row keeps its slack). As built, where the row is silent: `substituteContinuous(_ base: MIRBase, x: [Double], lp: CompiledLP, vubs:, integer: [Bool]? = nil) -> ContinuousSubstitution?` (the flags are a parameter, so that a caller with many rows computes them once); the result is a type of its own, `ContinuousSubstitution` (integer columns and coefficients, continuous terms of kind `.lowerBound`, `.upperBound` or `.variableUpperBound(binary:bound:)`, `rhs`), which step 6 takes; tight is: the absolute value of `u·y* − x*` is at most 1e-6; a tie between the simple bounds goes to the lower one, and a column with one finite bound is measured from it wherever the point is; the binary of a bound that is used is an integer term whether the base holds it or not, its gains are summed to nearest in the base's order, and a coefficient that comes to exactly 0 is not stored; `nil` also where `rhs` or a gained coefficient is not finite. **One constant, in a file the group's line did not name:** `BranchAndBoundConstants.mirVubTightness = 1e-6` in `Sources/ZTronLPBranchAndBound/Constants.swift` (the literal lint wants the number there), read as `MIRCuts.vubTightness`. 3 tests more: a bound that is not tight, the nearer simple bound, the binary's gains. Red against a function that returns `nil`: 21 issues in the step's 4 tests; green: 40 of 40 with the 18 tests of the reviews before (`cut19.5-*`). The step took 50 s."
+  }
+ ],
+ "note": "MIRCuts.substituteContinuous and ContinuousSubstitution built (C1 to C4, S1). One constant outside the group's Files line: BranchAndBoundConstants.mirVubTightness = 1e-6 in Constants.swift.",
+ "replace": [
+  {
+   "old": "`Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift` (new). · *Design:* §6.10 · *Needs:* CUT-03, X-02",
+   "new": "`Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift` (new); as built also `Sources/ZTronLPBranchAndBound/Constants.swift` (one constant, step 5). · *Design:* §6.10 · *Needs:* CUT-03, X-02"
+  }
+ ]
+}

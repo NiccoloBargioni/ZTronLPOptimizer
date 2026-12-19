@@ -1,0 +1,10 @@
+{
+ "step": "CUT-12.4",
+ "cells": [
+  {
+   "old": "ends the loop after exactly three stalled rounds. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 (see row CUT-12.1). abs(bound) is the bound after the round; with the one before, the threshold differs by at most 1e-4 of the move (`C7`). The bound of a round is the larger of the re-solve's checked bound and the one before, so a round that gives a lower one is stalled. The 1e-4 and the 3 are in the registry. A parameter `separator` is added for the stub. 6 tests: the row's; a round that moves the bound starts the count again; the threshold grows with the bound; the larger bound is kept; a re-solve that fails keeps the round before; and the example of §13.17, item 46. Red against a loop without the stall that keeps the last bound and a failed round: 10 issues in 5. Filter `CutTests`: 367 of 367 at the apply (`handoff/redgreen-cut12/cut12.4-*`)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): the stall stop and the separator parameter. 6 tests, red 10 issues in 5."
+}

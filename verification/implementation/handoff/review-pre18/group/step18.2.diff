@@ -1,0 +1,127 @@
+--- a/Sources/ZTronLPSimplex/Simplex.swift
++++ b/Sources/ZTronLPSimplex/Simplex.swift
+@@ -387,6 +387,19 @@
+                 first: outcome, on: reduced, context: context, sink: sink, gate: &gate,
+                 faults: SimplexFaultInjection())
+         }
++        // Specification v0.2 §7.5: the reduced problem ended with a ray of the reduced space,
++        // and a rule beyond v0.1 fired, whose steps map no ray back. The problem as given is
++        // solved again without presolve, under the same deadline (what is left of it, not a
++        // fresh limit) and from the caller's own start; that run's answer and certificate
++        // are the answer, and its counts are that run's. One warning names the second solve;
++        // the identity presolve used no rule, so this happens at most once.
++        if let text = Self.certificateSolve(after: pre, reducedStatus: outcome.publicStatus) {
++            warnings.append(text)
++            await sink.warn(text)
++            return try await solveReduced(
++                original: original, pre: .identity(original), warmStart: warmStart, context: context,
++                sink: sink, started: started, deadline: deadline, warnings: warnings)
++        }
+         // The answer would be "unbounded" from presolve's record of a column that improves
+         // forever, and the record's ray does not pass the ray check on the problem as given
+         // (specification v0.2 §4.1 as revised on 2026-12-12): the record proves nothing. The
+@@ -767,6 +780,35 @@
+     package static let unverifiedPresolveRay =
+         "presolve recorded a column that improves forever, but its ray could not be verified on the problem "
+         + "as given: solve again without presolve"
++
++    /// The warning of a solve whose reduced problem ended `ending` ("infeasible", "unbounded",
++    /// "infeasible or unbounded") after presolve used a rule beyond v0.1 (specification v0.2
++    /// §7.5): the rays of such a reduced problem are not mapped back, the problem as given
++    /// was solved again without presolve, and the answer and its certificate are that run's.
++    /// Both engines say it in these words.
++    package static func certificateSolveWarning(reducedEnded ending: String) -> String {
++        "the presolved problem ended \(ending), and presolve used rules whose rays are not mapped back to the "
++            + "problem as given (specification v0.2 §7.5): the model was solved again without presolve, and the "
++            + "answer and its certificate are that run's"
++    }
++
++    /// The decision of specification v0.2 §7.5, in one place: whether the problem as given is
++    /// solved again without presolve for its answer and certificate, and with which warning.
++    /// Reads two things only: `pre`, the presolve the reduced problem came from, and `status`,
++    /// what the engine's run on `pre.reduced` ended as. `nil` means no second solve.
++    ///
++    /// The second solve is due when a rule outside `Presolve.Options.Rules.v01` fired
++    /// (`Presolve.usedRulesBeyondV01`) and the reduced run ended infeasible. Where only v0.1
++    /// rules fired the rays of the reduced problem are mapped back as before (`postsolved`),
++    /// and the identity presolve used no rule at all, so the second solve, which runs on the
++    /// identity, never asks for a third.
++    package static func certificateSolve(after pre: Presolve, reducedStatus status: SolveStatus) -> String? {
++        guard pre.usedRulesBeyondV01 else { return nil }
++        switch status {
++        case .infeasible: return certificateSolveWarning(reducedEnded: "infeasible")
++        default: return nil
++        }
++    }
+ 
+     /// The warning of a solve whose presolve gives back a point with a coordinate that is
+     /// not finite from a finite point of the reduced problem (specification v0.2 §7.5: a
+--- /dev/null	2026-12-14 20:59:57
++++ b/Tests/ZTronLPSimplexTests/PresolveCertificateTests.swift
+@@ -0,0 +1,66 @@
++// Specification v0.2 §7.5 (group PRE-18): a reduced problem that ends infeasible or unbounded
++// after rules of the presolve beyond v0.1 has a ray in the reduced space that nothing maps
++// back. The simplex then solves the problem as given without presolve and returns that
++// answer and its certificate, with one warning that names the second solve.
++
++import Testing
++import ZTronLPCore
++import ZTronLPSimplex
++import ZTronLPTestSupport
++
++@Suite struct PresolveCertificateTests {
++    /// The first `count` seeds whose certificate base the presolve reduces without recording a
++    /// column of the base itself as improving forever (the open finding
++    /// `noColumnOfAPlantedProblemIsRecordedAsImprovingForever`: such a base is answered from
++    /// the record whatever is planted on it), and the seeds left out before them.
++    static func bases(_ count: Int) -> (kept: [(seed: UInt64, base: PlantedInstance)], leftOut: [UInt64]) {
++        var kept: [(seed: UInt64, base: PlantedInstance)] = []
++        var leftOut: [UInt64] = []
++        var seed: UInt64 = 0
++        while kept.count < count && seed < UInt64(4 * count) {
++            let base = InstanceGenerator.certificateBase(seed)
++            if Presolve.run(base.lp).unboundedColumn == nil { kept.append((seed, base)) } else { leftOut.append(seed) }
++            seed += 1
++        }
++        return (kept, leftOut)
++    }
++
++    /// PRE-18.2: 50 seeds of `plantedInfeasible`, both methods with their default presolve:
++    /// "infeasible", a dual ray that passes `farkasGap` on the problem as given, and the
++    /// warning of the second solve, once.
++    @Test func anInfeasibleReducedProblemIsCertifiedOnTheOriginal() async throws {
++        let bases = Self.bases(50)
++        #expect(bases.kept.count == 50)
++        let warning = Simplex.certificateSolveWarning(reducedEnded: "infeasible")
++        var statuses: [String: Int] = [:]
++        var certified = 0
++        var warned = 0
++        var withoutPresolve = 0
++        for (seed, base) in bases.kept {
++            let lp = InstanceGenerator.plantedInfeasible(base, seed: seed).lp
++            let pre = Presolve.run(lp)
++            #expect(pre.outcome == .reduced && pre.usedRulesBeyondV01 && pre.unboundedColumn == nil, "seed \(seed)")
++            // The decision, as the engine asks it.
++            #expect(Simplex.certificateSolve(after: pre, reducedStatus: .infeasible) == warning)
++            #expect(Simplex.certificateSolve(after: pre, reducedStatus: .optimal) == nil)
++            #expect(Simplex.certificateSolve(after: .identity(lp), reducedStatus: .infeasible) == nil)
++            for method in [Simplex.Method.dual, .primal] {
++                let analysis = try await Simplex(method).solve(lp)
++                statuses["\(method) \(analysis.status)", default: 0] += 1
++                #expect(analysis.status == .infeasible, "seed \(seed), \(method): \(analysis.status)")
++                if let ray = analysis.dualRay, ray.count == lp.m, farkasGap(lp, ray) > 1e-9 { certified += 1 }
++                #expect(analysis.dualRay.map { $0.count == lp.m && farkasGap(lp, $0) > 1e-9 } == true, "seed \(seed), \(method)")
++                let count = analysis.warnings.filter { $0 == warning }.count
++                warned += count
++                #expect(count == 1, "seed \(seed), \(method): \(analysis.warnings)")
++                // The answer is the one of the solve without presolve.
++                let plain = try await Simplex(method, presolve: false).solve(lp)
++                if plain.status == .infeasible, plain.dualRay == analysis.dualRay { withoutPresolve += 1 }
++                #expect(plain.status == analysis.status && plain.dualRay == analysis.dualRay, "seed \(seed), \(method)")
++            }
++        }
++        print(
++            "PRE-18.2 infeasible plant, 50 seeds x 2 methods (left out \(bases.leftOut)): statuses \(statuses.sorted { $0.key < $1.key }); "
++                + "dual ray passes farkasGap \(certified); second-solve warning \(warned); same ray as without presolve \(withoutPresolve)")
++    }
++}

@@ -1,0 +1,108 @@
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.4/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 15:04:25
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.5/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 15:06:33
+@@ -8219,4 +8219,105 @@
+             print("PRE-14.4 \(name): \(bases) bases expanded, \(exchanges) removed rows with a nonbasic logical, \(backAsItWas) bases reduce to what they came from")
+         }
+     }
++
++    // MARK: - PRE-14.5: several duplicates of one row
++
++    /// PRE-14.5. Three copies of one row leave one, with the intersection of the three
++    /// ranges, and each merge is counted:
++    ///
++    ///     row 0:    x +  y  in [1, 10]
++    ///     row 1:   2x + 2y  in [4, 12]     that is x + y in [2, 6]
++    ///     row 2:   −x −  y  in [−7, −3]    that is x + y in [3, 7]
++    ///
++    /// Row 1 is merged first: [2, 6], both ends from it. Then row 2 against that: [3, 6],
++    /// the lower end from row 2 (its upper bound −3), the upper end not from it (it is
++    /// still row 1's). Two firings, two rows removed.
++    ///
++    /// The postsolve undoes the second merge first. `min x + 2y` has the optimum (3, 0)
++    /// with the dual 1, on the lower end: it goes to row 2 as 1/(−1), on its upper bound,
++    /// and rows 0 and 1 get 0. `min −x − 2y` has the optimum (0, 6) with the dual −2, on
++    /// the upper end: the second merge leaves it on the kept row, the first hands it to
++    /// row 1 as −2/2, on its upper bound 12. The basis follows: the logical of the row
++    /// with the dual nonbasic at that bound, the other two basic.
++    ///
++    /// On the 100 instances (P7 alone): how many kept rows took more than one row, and
++    /// how many removed rows supplied an end, counted and asserted. No kept row there
++    /// takes two: the instances do not exercise the chain, the three rows above do.
++    @Test func threeCopiesOfARowLeaveOne() {
++        let rows: [[Double]] = [[1, 1], [2, 2], [-1, -1]]
++        let cases: [(c: [Double], x: [Double], dual: Double, duals: [Double], logicals: [BasisStatus])] = [
++            ([1, 2], [3, 0], 1, [0, 0, -1], [.basic, .basic, .atUpper]),
++            ([-1, -2], [0, 6], -2, [0, -1, 0], [.basic, .atUpper, .basic]),
++        ]
++        for (c, x, dual, duals, logicals) in cases {
++            let lp = denseLP(rows: rows, rl: [1, 4, -7], ru: [10, 12, -3], c: c, xl: [0, 0], xu: [10, 10])
++            guard let (pre, workspace) = Self.duplicateRun(lp, options: Self.withDuplicateRows) else {
++                Issue.record("three copies of a row were declared infeasible")
++                continue
++            }
++            #expect(pre.rowOrigin == [0] && pre.reduced.rl == [3] && pre.reduced.ru == [6], "rows \(pre.rowOrigin): [\(pre.reduced.rl), \(pre.reduced.ru)]")
++            #expect(pre.statistics.fired(.duplicateRows) == 2 && pre.statistics.rowsRemoved == 2, "\(pre.statistics.fired(.duplicateRows)) firings")
++            let merged = Self.merges(workspace.steps)
++            #expect(merged.count == 2, "\(merged)")
++            if merged.count == 2 {
++                #expect(merged[0].kept == 0 && merged[0].removed == 1 && merged[0].ratio == 2, "\(merged[0])")
++                #expect(merged[0].lowerFromRemoved && merged[0].upperFromRemoved, "\(merged[0])")
++                #expect(merged[1].kept == 0 && merged[1].removed == 2 && merged[1].ratio == -1, "\(merged[1])")
++                #expect(merged[1].lowerFromRemoved && !merged[1].upperFromRemoved, "\(merged[1])")
++            }
++            guard pre.rowOrigin == [0], pre.columnOrigin == [0, 1] else { continue }
++            #expect(optimalityViolation(pre.reduced, x: x, y: [dual]) == 0, "dual \(dual): the reduced optimum")
++            let y = pre.expandDual([dual])
++            #expect(y == duals, "dual \(dual): \(y)")
++            #expect(pre.expandDual([dual], objective: false) == duals, "dual \(dual): as a ray")
++            #expect(optimalityViolation(lp, x: x, y: y) == 0 && dualObjective(lp, y) == lp.internalObjective(at: x), "dual \(dual): \(dualObjective(lp, y))")
++            let structurals: [BasisStatus] = x.map { $0 != 0 ? .basic : .atLower }
++            let reduced = Basis(status: structurals + [dual > 0 ? .atLower : .atUpper], basic: [Int32(x[0] != 0 ? 0 : 1)])
++            for (form, expanded) in [("no duals", pre.expandBasis(reduced)), ("duals", pre.expandBasis(reduced, duals: [dual]))] {
++                #expect(expanded.status == structurals + logicals, "dual \(dual), \(form): \(expanded.status)")
++                #expect(basicCount(expanded) == 3 && isFactorable(expanded, of: lp), "dual \(dual), \(form)")
++                #expect(pre.reduceBasis(expanded) == reduced, "dual \(dual), \(form): back \(pre.reduceBasis(expanded).status)")
++            }
++        }
++
++        // The planted instances: a kept row with more than one merge, and whether a planted
++        // duplicate supplies an end (the brief has it, from before the build, that none
++        // does; the merge finds 15 that do).
++        var groups = 0
++        var largest = 0
++        var merges = 0
++        var endsFromPlanted = 0
++        var endsFromOthers = 0
++        for seed in UInt64(0)..<100 {
++            let instance = Self.duplicateInstance(seed)
++            guard let (pre, workspace) = Self.duplicateRun(instance.lp, options: Self.onlyDuplicateRows) else {
++                Issue.record("seed \(seed): a feasible problem was declared infeasible")
++                continue
++            }
++            let steps = Self.merges(workspace.steps)
++            let planted = Set(instance.plantedRows.filter { $0.kind == .duplicate }.map { $0.index })
++            var taken: [Int: Int] = [:]
++            for merge in steps {
++                merges += 1
++                taken[merge.kept, default: 0] += 1
++                // A row that took others is never removed itself: merges do not chain.
++                #expect(!steps.contains { $0.removed == merge.kept }, "seed \(seed): row \(merge.kept) kept and removed")
++                if merge.lowerFromRemoved || merge.upperFromRemoved {
++                    if planted.contains(merge.removed) { endsFromPlanted += 1 } else { endsFromOthers += 1 }
++                }
++            }
++            groups += taken.values.filter { $0 > 1 }.count
++            largest = max(largest, taken.values.max() ?? 0)
++            #expect(pre.statistics.fired(.duplicateRows) == steps.count && pre.removedRows == steps.count, "seed \(seed)")
++        }
++        print(
++            "PRE-14.5: \(merges) merges on the 100 instances; \(groups) kept rows took more than one row, the most \(largest); "
++                + "an end from the removed row in \(endsFromPlanted) planted duplicates and \(endsFromOthers) other rows")
++        // As measured when the step was built: 600 planted duplicates and one pair among a
++        // base's own rows; no kept row takes two rows, so the chain of this step is
++        // covered by the three rows above only; 15 planted duplicates supply an end.
++        #expect(merges == 601, "\(merges) merges")
++        #expect(groups == 0 && largest == 1, "\(groups) kept rows took more than one row, the most \(largest)")
++        #expect(endsFromPlanted == 15 && endsFromOthers == 1, "\(endsFromPlanted) planted, \(endsFromOthers) other merges with an end from the removed row")
++    }
+ }

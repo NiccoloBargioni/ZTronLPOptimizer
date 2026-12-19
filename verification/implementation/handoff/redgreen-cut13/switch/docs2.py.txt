@@ -1,0 +1,84 @@
+"""After the review of the switch (2026-12-18): the doc sentences it found false or
+contradictory. Comments only. usage: docs2.py <package root>"""
+import sys, pathlib
+
+root = pathlib.Path(sys.argv[1])
+
+def edit(path, pairs):
+    p = root / path
+    text = p.read_text()
+    for old, new in pairs:
+        assert text.count(old) == 1, (path, text.count(old), old[:70])
+        text = text.replace(old, new)
+    p.write_text(text)
+    print(path, len(pairs))
+
+edit("Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift", [
+    # the header of CutLoopResult
+    ("""/// `objective` and `reducedCosts` of one more solve, that of `lp` itself (`CutLoop.solvedAgain`).
+""", """/// `objective` and `reducedCosts` of one more solve, that of `lp` itself (`CutLoop.solvedAgain`):
+/// `x` is then that solve's point, and a cut of `lp` can be slack at `basis`, since the cuts are
+/// not dropped a second time.
+"""),
+    # x
+    ("""    /// solve after it ended optimal: the point of that solve, the engine's optimum of `lp`.
+""", """    /// solve after it ended optimal: the point of that solve, which is optimal for `lp` within
+    /// the engine's tolerances on its scaled copy and no more (`CutLoop.resolve` says what the
+    /// point of a re-solve is good for).
+"""),
+    # objective
+    ("""    /// The objective of the last re-solve at its point `x`, in the minimization form; `nil`
+    /// when no round finished. It is the engine's number for the LP with every cut and no
+    /// bound (`bound` is). The search takes it as the objective of the tree's root (§6.8).
+    /// Under `Cuts.AfterDropping.solvedAgain`, where a cut went and the solve after it ended
+    /// optimal, it is that solve's number for `lp`, and `reducedCosts` are that solve's too.
+""", """    /// The objective at the point `x`, in the minimization form, as the engine gave it; `nil`
+    /// when no round finished. It is no bound (`bound` is). The search takes it as the
+    /// objective of the tree's root (§6.8). By default it is the number of the last re-solve,
+    /// for the LP with every cut. Under `Cuts.AfterDropping.solvedAgain`, where a cut went and
+    /// the solve after it ended optimal, it is that solve's number, for `lp`.
+"""),
+    # reducedCosts
+    ("""    /// The reduced costs of the last re-solve for the columns of `lp`: its n structural
+    /// columns, then the logicals of its rows, cut rows included; `nil` when no round
+    /// finished. That re-solve had every cut of the rounds. `CutLoop.droppingSlackCuts` takes
+    /// out the entries of the logicals that go; the others are the reduced costs of the
+    /// smaller LP at `basis` in exact arithmetic, the multiplier of a row with a basic logical
+    /// being 0 (`D2` of `verification/lean/DroppedCuts.lean`). Where `infeasible`, `objective`
+    /// and these are of a run that ended without a point, and say nothing.
+""", """    /// The reduced costs for the columns of `lp`: its n structural columns, then the logicals
+    /// of its rows, cut rows included; `nil` when no round finished. By default they are those
+    /// of the last re-solve, which had every cut of the rounds: `CutLoop.droppingSlackCuts`
+    /// takes out the entries of the logicals that go; the others are the reduced costs of the
+    /// smaller LP at `basis` in exact arithmetic, the multiplier of a row with a basic logical
+    /// being 0 (`D2` of `verification/lean/DroppedCuts.lean`). Under
+    /// `Cuts.AfterDropping.solvedAgain`, where a cut went and the solve after it ended optimal,
+    /// they are that solve's, of `lp` at `basis`. Where `infeasible`, `objective` and these are
+    /// of a run that ended without a point, and say nothing.
+"""),
+    # runCutLoop
+    ("""    /// cuts and the bound are the same under both settings. A loop that keeps every cut
+    /// (`keepingSlackCuts`) solves nothing again.
+""", """    /// cuts and the bound are the same under both settings. A cut whose logical is basic after
+    /// that solve stays a row, so the result can then hold a cut that is slack at its basis
+    /// (measured: 1 of 577 loop results that lost a cut). A loop that keeps every cut
+    /// (`keepingSlackCuts`) solves nothing again.
+"""),
+])
+edit("Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift", [
+    ("""    /// Every family off. Numeric limits keep their defaults, so""", """    /// Every family off. Numeric limits and `afterDropping` keep their defaults, so"""),
+    ("""        /// Which cuts stay is not decided again, and the bound of the rounds stands. It costs
+""", """        /// Which cuts stay is not decided again, so a cut that is slack after that solve stays a
+        /// row, and the bound of the rounds stands. It costs
+"""),
+])
+edit("Tests/ZTronLPBranchAndBoundTests/CutTests+SolvedAgain.swift", [
+    ("""    /// the same summary but for the pivots of the solve (and the seconds). Where no cut went
+    /// there is no second solve, and the two results are the same to the last bit. A loop that
+    /// is asked to keep every cut solves nothing again either.
+""", """    /// the same summary but for the pivots of the solve (and the seconds). Where no cut went
+    /// the two results are the same to the last bit, and so are those of a loop that is asked
+    /// to keep every cut. (That no solve runs there is `theSolveRunsOnlyWhereACutWent`: a solve
+    /// of 0 pivots from the same basis gives the same bits.)
+"""),
+])

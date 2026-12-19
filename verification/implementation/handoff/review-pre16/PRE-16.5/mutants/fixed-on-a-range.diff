@@ -1,0 +1,11 @@
+--- ../pkg/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-14 10:23:46
++++ m1.swift	2026-12-14 11:29:03
+@@ -1640,7 +1640,7 @@
+                             // One value: the lower end's bounds. A `.fixed` that a later
+                             // step wrote on a range: the end the point is at, else an end
+                             // the range has.
+-                            if branch == .upperEnd && range.lower != range.upper {
++                            if false && branch == .upperEnd && range.lower != range.upper {
+                                 atLowerEnd = false
+                             } else if range.lower.isFinite {
+                                 atLowerEnd = true

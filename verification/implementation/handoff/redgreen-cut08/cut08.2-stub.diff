@@ -1,0 +1,63 @@
+# stub.diff of CUT-08.2: what turns the step's code (-) into the code its tests were shown red against (+):
+# the code of CUT-08.1
+--- /private/tmp/claude-501/s/496794050816/scratchpad/kits/CUT-08.2/files/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 12:43:01
++++ /private/tmp/claude-501/s/496794050816/scratchpad/kits/CUT-08.1/files/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 12:43:01
+@@ -29,29 +29,23 @@
+ /// **Validity.** As in `GomoryCuts`: what is returned holds at every point the problem row
+ /// and the bounds admit, or nothing is returned. `nil` is always valid.
+ enum KnapsackCoverCuts {
+-    /// One side of row i of `lp` as a knapsack row, or `nil` where it gives none. (The state
+-    /// after CUT-08.2 of §6.6: the complementing, the substitution of the other columns and the
+-    /// rows without a cover are CUT-08.3 to 08.5.)
++    /// The upper side of row i of `lp`, `Σ a_j·x_j ≤ ru_i`, as a knapsack row, or `nil` where it
++    /// gives none. (The state after CUT-08.1 of §6.6: the lower side, the complementing, the
++    /// substitution of the other columns and the rows without a cover are CUT-08.2 to 08.5.)
+     ///
+-    /// **The side.** `upperSide`: `Σ a_j·x_j ≤ ru_i`, taken as it is. Otherwise
+-    /// `rl_i ≤ Σ a_j·x_j`, negated: `Σ (−a_j)·x_j ≤ −rl_i` (`K2_lower_side_negated` of
+-    /// `verification/lean/KnapsackRow.lean`); below, `a_j` is the coefficient of the side
+-    /// taken, the negated one for the lower side. Both negations are exact. A ranged row
+-    /// and an equality row give one knapsack row per side, by two calls.
+-    ///
+     /// **The columns**, in the order of the row's entries in the matrix (ascending column):
+     /// - a stored entry that is exactly 0, of either sign, is no item and needs no bound: its
+     ///   column is not looked at;
+     /// - a **binary** column, which is an integer column (`integer`) whose bounds (`bounds`)
+-    ///   are exactly 0 and 1, is the item `(j, a_j, false)`. A weight below 0 is not
+-    ///   complemented yet (CUT-08.3): the lower side of a row with coefficients above 0 goes
+-    ///   on with every weight below 0.
++    ///   are exactly 0 and 1, is the item `(j, a_j, false)`, the weight the stored entry. A
++    ///   weight below 0 is not complemented yet (CUT-08.3).
+     ///
+-    /// The capacity is `ru_i` or `−rl_i`, exactly. The row returned is the side itself: it
+-    /// holds wherever the side does.
++    /// The capacity is `ru_i`, exactly. The row returned is the row itself: it holds wherever
++    /// the row does.
+     ///
+-    /// **`nil`**: the side has no bound or is a NaN; a stored coefficient that is not 0 is
+-    /// infinite or a NaN; a column with such a coefficient is not binary (CUT-08.4).
++    /// **`nil`**: `upperSide` is `false` (CUT-08.2); `ru_i` has no bound or is a NaN; a stored
++    /// coefficient that is not 0 is infinite or a NaN; a column with such a coefficient is not
++    /// binary (CUT-08.4).
+     ///
+     /// **Assumes** that `lp.aT` is the transpose of `lp.a` with each row's entries in ascending
+     /// column order and no column twice, as `CompiledLP` builds it, and that `integer` flags
+@@ -77,13 +71,14 @@
+         precondition(
+             lower.count >= lp.n && upper.count >= lp.n, "KnapsackCoverCuts: one pair of bounds per structural column")
+         precondition(flags.count >= lp.n, "KnapsackCoverCuts: one integer flag per structural column")
+-        let side = upperSide ? lp.ru[i] : lp.rl[i]
+-        guard side.isFinite else { return nil }
+-        let capacity = upperSide ? side : -side
++        // The lower side: CUT-08.2.
++        guard upperSide else { return nil }
++        let capacity = lp.ru[i]
++        guard capacity.isFinite else { return nil }
+         var items: [(column: Int32, weight: Double, complemented: Bool)] = []
+         for p in lp.aT.range(ofColumn: i) {
+             let j = Int(lp.aT.rowIndex[p])
+-            let a = upperSide ? lp.aT.values[p] : -lp.aT.values[p]
++            let a = lp.aT.values[p]
+             if a == 0 { continue }
+             // A column that is not binary: CUT-08.4.
+             guard a.isFinite, flags[j] && lower[j] == 0 && upper[j] == 1 else { return nil }

@@ -1,0 +1,10 @@
+{
+ "step": "CUT-09.1",
+ "cells": [
+  {
+   "old": "`handoff/redgreen-cut09/author-cut09.1-5.md`). | Fable 5.2 · xhigh",
+   "add": " **The review of the step (Opus 5.5 · high, 2026-12-12; 150,133 tokens, 41 tool calls, 10.2 minutes; `handoff/review-cut09.1/report.md`).** 23,065 lists returned on 30,000 rows, each a cover of the stored row in exact arithmetic. 5 findings. (1, critical; found again by the review of CUT-09.5, and run end to end by the session) A cover is certified on the stored doubles exactly, and the solver admits a point with a tolerance: `0.8x + 1.1y ≤ 1.9` gives `x + y ≤ 1`, which removes (1, 1), a point the search and the oracle of the tests admit; 92 of 83,574 covers on 100,000 rows with one or two decimals. Repaired: see row CUT-09.5. (2, medium) Two mutants of the key survived (the key times the weight, the key without the weight): closed by a test in `CutTests+ReviewGaps.swift`, both killed (`handoff/redgreen-cut09/review-gaps-mutants.txt`). (3, low) \"Any order gives a cover where one exists\" is true of exact sums only: the sentence of this row, which the session had written, is corrected above; the same sentence in the doc of `greedyCover` is open. (4, low) Next to the largest double `sumDownward` can be above the exact sum and `Tableau.sumUpward` below it (an intermediate of the remainder overflows): the comment of `UpwardRounding.lean` on its hypothesis now says so; the functions are as they were. (5, low) The key of a complemented item is `1 − (1 − x)` to nearest, which can break a tie that holds on paper. Open, a failing test each in `CutReviewFindingTests.swift`: 3, 4, 5. Recorded as 5 findings, 2 fixed."
+  }
+ ],
+ "note": "The review of CUT-09.1 (Opus 5.5 at high effort, as the row names it; 150,133 tokens, 41 tool calls, 10.2 minutes): 5 findings, one critical (a cover certified on the stored doubles exactly removes a point the solver admits with its tolerance; repaired, see CUT-09.5). A test gap closed (two mutants killed). Three low findings open with failing tests. Recorded as 5 findings, 2 fixed."
+}

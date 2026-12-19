@@ -1,0 +1,138 @@
+--- a/Sources/ZTronLPCore/Model/Presolve.swift
++++ b/Sources/ZTronLPCore/Model/Presolve.swift
+@@ -33,7 +33,8 @@
+ //
+ //   P5. Slack column singletons (`PresolveRules+SlackColumns.swift`): a continuous column
+ //       without cost that is in one row is removed and the row widened by the column's
+-//       range. Not in `Options.Rules.all` until its group (PRE-10) is finished.
++//       range (the value from the row in postsolve; the row's dual unchanged). A row the
++//       widening leaves without bounds is P2's on the next pass (dual 0).
+ //
+ // Free column singletons, duplicate rows and columns, bound
+ // tightening by activity, integer rows, coefficient tightening and doubleton equations have
+@@ -146,10 +147,11 @@
+             /// The five rules of v0.1.
+             public static let v01: Rules = [.fixedColumns, .singletonRows, .emptyRows, .emptyColumns, .integerRounding]
+             /// The rules of the default presolve: those of v0.1, redundant rows (P2),
+-            /// forcing rows (P3) and dominated columns (P4). A rule joins this set in the
+-            /// last step of its group, once its postsolve is complete. Since the set holds
+-            /// a member outside `v01`, the activity test of P1 runs by default.
+-            public static let all: Rules = v01.union([.redundantRows, .forcingRows, .dominatedColumns])
++            /// forcing rows (P3), dominated columns (P4) and slack columns (P5). A rule
++            /// joins this set in the last step of its group, once its postsolve is
++            /// complete. Since the set holds a member outside `v01`, the activity test of
++            /// P1 runs by default.
++            public static let all: Rules = v01.union([.redundantRows, .forcingRows, .dominatedColumns, .slackColumns])
+         }
+ 
+         /// The rules that may fire; `.all` by default.
+--- a/Sources/ZTronLPCore/Model/PresolveRules+SlackColumns.swift
++++ b/Sources/ZTronLPCore/Model/PresolveRules+SlackColumns.swift
+@@ -72,8 +72,15 @@
+ //   active row in which the column has a stored zero (`substitute` with the value 0, which
+ //   moves nothing and rounds nothing). The activity loses the column in `deactivate`. There
+ //   is no cost to move to `c0`. `removedValue` stays 0: the value is the postsolve's.
+-// - A row left without bounds stays for P2, the singleton rows or the empty rows of the next
+-//   pass (the rule sets `changed`).
++// - A row left without bounds stays for the next pass (the rule sets `changed`): with two
++//   or more columns it is P2's, which removes it with the dual 0 and its logical basic; with
++//   one column it is a singleton row that tightens nothing and claims nothing; with none an
++//   empty row. In each case its dual is 0, which is what the proof needs of it (T6,
++//   `free_widened_dual_zero`; P4's proof needs the same of a row without bounds), and the
++//   slack's value is by stages 2 to 4 (`free_widened_value`, `free_row_value`). With those
++//   rules off the free row stays in the reduced problem: its dual is the engine's (0 for a
++//   row without bounds from an engine whose duals have the signs of the bounds), and the
++//   postsolve is the same.
+ //
+ // The order in a pass (§7.4): after P4, before the empty rows and columns. A column that no
+ // row locks on one side and that has a finite bound there is P4's.
+--- a/Tests/ZTronLPCoreTests/PresolveTests.swift
++++ b/Tests/ZTronLPCoreTests/PresolveTests.swift
+@@ -1469,8 +1469,8 @@
+     /// `.forcingRows` is in the default set since PRE-08.6: its row has a dual and a basis.
+     @Test func forcingRowsAreInTheDefaultRules() {
+         typealias Rules = Presolve.Options.Rules
+-        // (The set as PRE-09.6 leaves it: P4 joined it there.)
+-        #expect(Rules.all.contains(.forcingRows) && Rules.all == Rules.v01.union([.redundantRows, .forcingRows, .dominatedColumns]))
++        // (The set as PRE-10.6 leaves it: P4 joined it in PRE-09.6, P5 in PRE-10.6.)
++        #expect(Rules.all.contains(.forcingRows) && Rules.all == Rules.v01.union([.redundantRows, .forcingRows, .dominatedColumns, .slackColumns]))
+         #expect(Presolve.Options().rules == .all)
+         // By default the forcing row of `aForcingRowFixesItsColumnsAndGoes` goes.
+         let lp = denseLP(
+@@ -5098,5 +5098,76 @@
+         let y = pre.expandDual([])
+         #expect(y == [-1, 1] && Array(lp.reducedCosts(forDuals: y)[0..<2]) == [0, 0])
+         #expect(optimalityViolation(lp, x: [0, 3], y: y) == 0 && dualObjective(lp, y) == 0)
++    }
++
++    /// PRE-10.6: P5 is among the default rules.
++    @Test func slackColumnsAreInTheDefaultRules() {
++        #expect(Presolve.Options.Rules.all.contains(.slackColumns) && Presolve.Options().rules == .all)
++        #expect(!Presolve.Options.Rules.v01.contains(.slackColumns))
++        // By default the slack of `aSlackIsRemovedAndItsRowWidened` goes.
++        let lp = denseLP(rows: [[1, 1, 2]], rl: [3], ru: [8], c: [1, 1, 0], xl: [0, 0, 1], xu: [10, 10, 4])
++        #expect(Presolve.run(lp).statistics.fired(.slackColumns) == 1)
+     }
++
++    /// PRE-10.6. A row that the widening leaves without bounds is removed by P2, with the
++    /// dual 0 (the proof's T6, `free_widened_dual_zero`), and the slack takes the value of
++    /// `free_widened_value`: stage 1 is skipped, then a bound that keeps the row, else the
++    /// quotient.
++    ///
++    ///     min x + y    r0: x + y + s ≥ 3    x, y in [0, 10], s free, no cost
++    ///
++    /// Pass 1: P4 leaves s (no cost and no finite bound), x and y (the row locks them). P5
++    /// takes s: 3 − 1·(+∞) = −∞, the upper side was +∞: the row is free. Pass 2: P2 removes
++    /// it (dual 0, logical basic); x and y, in no row now, go to 0 (P4). Solved.
++    /// Back: r = 0; no widened bound is finite, s has no bound: s = (3 − 0)/1 = 3, the row at
++    /// its lower bound. s is free and must be basic; the logical is nonbasic at the row's
++    /// lower bound; one basic column for one row. d_s = −1·0 = 0, d_x = d_y = 1 at lower
++    /// bounds: optimal, value 0.
++    @Test func aRowFreedByItsSlackIsRemoved() {
++        let lp = denseLP(rows: [[1, 1, 1]], rl: [3], ru: [inf], c: [1, 1, 0], xl: [0, 0, -inf], xu: [10, 10, inf])
++        let pre = Presolve.run(lp)
++        #expect(pre.outcome == .solved && pre.statistics.fired(.slackColumns) == 1 && pre.statistics.fired(.redundantRows) == 1)
++        #expect(pre.statistics.rowsRemoved == 1 && pre.statistics.columnsRemoved == 3)
++        // (Without the rule among the defaults the model is not solved: nothing below applies.)
++        guard pre.outcome == .solved else { return }
++        let x = pre.expandPrimal([])
++        let y = pre.expandDual([])
++        #expect(x == [0, 0, 3] && y == [0])
++        #expect(optimalityViolation(lp, x: x, y: y) == 0 && lp.internalObjective(at: x) == 0)
++        let none = Basis(status: [], basic: [])
++        for basis in [pre.expandBasis(none), pre.expandBasis(none, duals: []), pre.expandBasis(none, duals: [], primal: [])] {
++            #expect(basis.status == [.atLower, .atLower, .basic, .atLower] && basis.basic == [2], "\(basis.status)")
++            #expect(isFactorable(basis, of: lp) && pre.reduceBasis(basis) == none)
++        }
++        // The steps: the slack, then the row by P2.
++        if let (_, steps, _) = Self.slackRun(lp, options: Presolve.Options()) {
++            #expect(Self.slackSteps(steps) == [[2, 0, 1, -inf, inf, 3, inf]])
++            #expect(steps.contains { if case .redundantRow(let row) = $0 { return row == 0 } else { return false } })
++        } else {
++            Issue.record("infeasible")
++        }
++
++        // A slack with a bound in such a row: s ≥ 1. The row is freed all the same (its
++        // lower side lost s's missing upper bound). Back: s = 1 gives 1 < 3; s = 3.
++        let bounded = denseLP(rows: [[1, 1, 1]], rl: [3], ru: [inf], c: [1, 1, 0], xl: [0, 0, 1], xu: [10, 10, inf])
++        let second = Presolve.run(bounded)
++        #expect(second.outcome == .solved && second.statistics.fired(.redundantRows) == 1)
++        #expect(second.expandPrimal([]) == [0, 0, 3] && second.expandDual([]) == [0])
++        // The row itself without bounds (`free_row_value`): the slack goes to its lower bound.
++        let freeRow = denseLP(rows: [[1, 1, 1]], rl: [-inf], ru: [inf], c: [1, 1, 0], xl: [0, 0, 1], xu: [10, 10, 4])
++        let third = Presolve.run(freeRow, options: Self.onlySlackColumns)
++        #expect(third.expandPrimal([5, 5]) == [5, 5, 1] && third.expandDual([0]) == [0])
++
++        // With P2 off the freed row is not P2's: here x and y leave it (P4) and it goes as an
++        // empty row, with the dual 0 as well; the point is the same.
++        let withoutP2 = Presolve.run(lp, options: .init(rules: Presolve.Options.Rules.all.subtracting(.redundantRows)))
++        #expect(withoutP2.outcome == .solved && withoutP2.statistics.fired(.redundantRows) == 0)
++        #expect(withoutP2.expandPrimal([]) == [0, 0, 3] && withoutP2.expandDual([]) == [0])
++        // With P5 alone the freed row stays in the reduced problem, without bounds; whatever
++        // dual the engine gives it comes back unchanged, and the slack is basic.
++        let alone = Presolve.run(lp, options: Self.onlySlackColumns)
++        #expect(alone.reduced.rl == [-inf] && alone.reduced.ru == [inf] && alone.expandPrimal([0, 0]) == [0, 0, 3])
++        #expect(alone.expandDual([0]) == [0])
++        #expect(alone.expandBasis(Basis(status: [.atLower, .atLower, .basic], basic: [2])).status == [.atLower, .atLower, .basic, .atLower])
++    }
+ }

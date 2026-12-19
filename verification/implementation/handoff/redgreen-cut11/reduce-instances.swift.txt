@@ -1,0 +1,101 @@
+// Review probe 2 (scratch): one case of the wide-scale probe, rebuilt from its CUTS line.
+
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+/// Parses "[c:bits,c:bits >= bits] [...]".
+func reviewParseCuts(_ text: String) -> [Cut] {
+    var cuts: [Cut] = []
+    for chunk in text.components(separatedBy: "[").dropFirst() {
+        let body = chunk.components(separatedBy: "]")[0]
+        let parts = body.components(separatedBy: " >= ")
+        var cols: [Int32] = [], coefs: [Double] = []
+        for e in parts[0].split(separator: ",") {
+            let kv = e.split(separator: ":")
+            cols.append(Int32(kv[0])!); coefs.append(Double(bitPattern: UInt64(kv[1])!))
+        }
+        cuts.append(Cut(columns: cols, coefficients: coefs, atLeast: Double(bitPattern: UInt64(parts[1])!), family: .gomory))
+    }
+    return cuts
+}
+
+func reviewCase(t: Int, seed: UInt64, m: Int, n: Int) -> CompiledLP {
+    var options = ConstructedOptions()
+    options.density = max(0.05, min(0.5, 6.0 / Double(m)))
+    options.scaleSpread = [2.0, 3.0, 4.0, 6.0][t % 4]
+    switch t % 5 {
+    case 1: options.degenerate = true
+    case 2: options.freeColumns = true
+    case 3: options.rangeRows = true
+    case 4: options.maximize = true
+    default: break
+    }
+    return InstanceGenerator.constructedOptimum(rows: m, columns: n, seed: seed, options: options).lp
+}
+@Suite struct ZZReduce {
+    func missed(_ lp: CompiledLP, _ x: [Double]) -> (Double, Double) {
+        var r = [Double](repeating: 0, count: lp.m), g = [Double](repeating: 1, count: lp.m)
+        for j in 0..<lp.n { for p in lp.a.range(ofColumn: j) { let i = Int(lp.a.rowIndex[p]); r[i] += lp.a.values[p] * x[j]; g[i] = max(g[i], abs(lp.a.values[p] * x[j])) } }
+        var a = 0.0, q = 0.0
+        for i in 0..<lp.m { let v = max(lp.rl[i] - r[i], r[i] - lp.ru[i], 0); a = max(a, v); q = max(q, v / g[i]) }
+        for j in 0..<lp.n { let v = max(lp.xl[j] - x[j], x[j] - lp.xu[j], 0); a = max(a, v); q = max(q, v / max(1, abs(x[j]))) }
+        return (a, q)
+    }
+    @Test(arguments: ["43", "87"]) func reduce(_ which: String) async throws {
+        let line = try String(contentsOfFile: "/private/tmp/claude-501/s/191039533918/scratchpad/kit/case\(which).txt", encoding: .utf8).trimmingCharacters(in: .newlines)
+        func field(_ name: String) -> String {
+            let r = line.range(of: name + "=")!
+            return String(line[r.upperBound...].prefix { $0 != " " })
+        }
+        let lp = reviewCase(t: Int(field("t"))!, seed: UInt64(field("seed"))!, m: Int(field("m"))!, n: Int(field("n"))!)
+        let base = try await Simplex(.dual, presolve: false).solve(lp)
+        func holds(_ cuts: [Cut]) async throws -> Bool {
+            if cuts.isEmpty || cuts.contains(where: { $0.columns.isEmpty }) { return false }
+            let aug = CutLoop.augmented(lp, with: cuts, firstName: 1)
+            var gate = WorkGate(deadline: .none)
+            let o = try await CutLoop.resolve(lp: aug, from: base.basis, context: SolveContext(), gate: &gate)
+            if which == "87" {
+                guard case .iterationLimit = o.status else { return false }
+                return try await Simplex(.dual, presolve: false).solve(aug).status == .optimal
+            }
+            guard case .optimal = o.status, let b = o.dualBound else { return false }
+            let p = try await Simplex(.primal, presolve: false).solve(aug)
+            guard p.status == .optimal, let x = p.primal, let z = p.objectiveValue else { return false }
+            let v = missed(aug, x)
+            return v.0 < 1e-6 && v.1 < 1e-12 && b > z + 1e-7 * max(1, abs(z))
+        }
+        func short(_ v: Double, _ digits: Int) -> Double { Double(String(format: "%.\(digits)g", v))! }
+        func without(_ c: Cut, _ k: Int) -> Cut {
+            var (cols, coefs) = (c.columns, c.coefficients); cols.remove(at: k); coefs.remove(at: k)
+            return Cut(columns: cols, coefficients: coefs, atLeast: c.lower, family: .gomory)
+        }
+        var cuts = reviewParseCuts(line)
+        print("R", which, "holds at first:", try await holds(cuts), cuts.count)
+        var k = 0
+        while k < cuts.count { var c = cuts; c.remove(at: k); if try await holds(c) { cuts = c } else { k += 1 } }
+        print("R", which, "cuts left", cuts.count)
+        for i in cuts.indices { var j = 0
+            while j < cuts[i].columns.count { var c = cuts; c[i] = without(c[i], j); if try await holds(c) { cuts = c } else { j += 1 } } }
+        print("R", which, "entries left", cuts.map(\.columns.count))
+        for i in cuts.indices {
+            for j in cuts[i].columns.indices { for d in 1...17 {
+                var cc = cuts[i].coefficients; cc[j] = short(cc[j], d)
+                var c = cuts; c[i] = Cut(columns: cuts[i].columns, coefficients: cc, atLeast: cuts[i].lower, family: .gomory)
+                if try await holds(c) { cuts = c; break } } }
+            for d in 1...17 {
+                var c = cuts; c[i] = Cut(columns: cuts[i].columns, coefficients: cuts[i].coefficients, atLeast: short(cuts[i].lower, d), family: .gomory)
+                if try await holds(c) { cuts = c; break } }
+        }
+        for c in cuts { print("R", which, "CUT", c.columns, c.coefficients, ">=", c.lower) }
+        let aug = CutLoop.augmented(lp, with: cuts, firstName: 1)
+        var gate = WorkGate(deadline: .none)
+        let o = try await CutLoop.resolve(lp: aug, from: base.basis, context: SolveContext(), gate: &gate)
+        let cold = try await Simplex(.dual, presolve: false).solve(aug), p = try await Simplex(.primal, presolve: false).solve(aug)
+        print("R", which, "resolve", o.status, o.iterations, o.objective, o.dualBound ?? .nan, "cold", cold.status, cold.iterations, cold.objectiveValue ?? .nan, "primal", p.status, p.objectiveValue ?? .nan, p.primal.map { missed(aug, $0) } ?? (0, 0))
+        let r = aug.dualBound(y: o.y); print("R", which, "dropped", r?.droppedMultipliers ?? [], r?.bound ?? .nan)
+    }
+}

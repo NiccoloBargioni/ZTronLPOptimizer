@@ -80,6 +80,12 @@ enum CoreConstants {
     /// no scale.
     static let oneSidedImprovement = 1e-3
 
+    /// `CompiledLP.impliedBoundPasses`: the passes over the matrix that looking for the column
+    /// bounds the rows imply may take, for the bound of a node (§4.4).
+    /// Protects: the start of a search from rows whose bounds creep. 21 MIPLIB 2017 instances took
+    /// 1.0 to 3.4 passes.
+    static let impliedBoundPasses = 10
+
     // MARK: - Presolve
 
     /// `PresolveWorkspace.forcingSlackRatio`: σ's ratio, the distance between a row bound and an
@@ -92,6 +98,68 @@ enum CoreConstants {
     /// column, relative to max(1, |the bound the column is fixed at|).
     /// Protects: P3 from fixing a column whose range, not only its row, is more than rounding.
     static let forcingRangeRatio = 1e-10
+
+    /// `PresolveWorkspace.duplicateKeyBits`: the significant bits of a normalized value that
+    /// enter the key of a row in the duplicate-row detection (rule P7 of §7.2).
+    /// Protects: rows that are multiples of one another from getting different keys for the
+    /// last-place rounding of their normalized values, which 23 dropped bits absorb except
+    /// at a midpoint of the 30-bit grid; there the pair is missed, not merged wrongly.
+    static let duplicateRowKeyBits = 30
+
+    /// `PresolveWorkspace.duplicateRatioTolerance`: the relative distance within which the
+    /// normalized values of two rows are the same value, that is within which the ratio of
+    /// two rows is constant across their entries (rule P7 of §7.2).
+    /// Protects: a row and its multiple, computed in doubles, from being read as two rows
+    /// for the rounding of the products and the quotients (4.2e-16 at worst, measured),
+    /// while rows that differ by 1e-6 in one coefficient stay two rows.
+    static let duplicateRowRatioTolerance = 1e-10
+
+    /// `PresolveWorkspace.duplicateResidualUnits`: how many rounding units (2⁻⁵³) of an entry
+    /// of the removed row the residual `λ·a_ij − a_kj` of that entry may have for a pair of
+    /// duplicate rows to be merged whatever the bounds of its columns (rule P7 of §7.2).
+    /// Protects: a row and its multiple, computed in doubles, from staying two rows for the
+    /// rounding of the products and of the ratio (proved at most 4 units, measured at most
+    /// 2.77) where a column has no bound to measure the residual against; a pair further
+    /// off is merged only inside its box.
+    static let duplicateRowResidualUnits = 4.0
+
+    /// `PresolveWorkspace.duplicateSmallestEntry`: 2⁻⁹⁶⁹, the smallest magnitude of an entry
+    /// of either row of a pair that the merge of duplicate rows judges (rule P7 of §7.2).
+    /// Protects: the merge test from a residual that underflowed. One rounding unit of a
+    /// smaller entry is below the smallest normal double, and the fused residual of such
+    /// an entry could be rounded a second time, or come out 0 where the residual is not.
+    static let duplicateRowSmallestEntry = 0x1p-969
+
+    /// `PresolveWorkspace.duplicateCostTolerance`: the relative distance within which the
+    /// cost of the removed column of a pair of duplicate columns is λ times the kept
+    /// column's: the difference of `c_k` and `fl(λ·c_j)` against the larger of their two
+    /// magnitudes (rule P8 of §7.2).
+    /// Protects: a column and its multiple whose cost is `fl(λ·c)`, computed in doubles,
+    /// from being read as a dominated pair for the rounding of that product (exact
+    /// arithmetic before the build, part 5: 0 of 40,000 planted proportional copies not
+    /// classified proportional), and the comparison of the costs from naming the wrong
+    /// column where they differ by rounding alone (0 of 79,878 pairs classified dominated
+    /// had the wrong column named; without a band, the comparison by the quotient `c_k/λ`
+    /// named the wrong one for 31,689 of 200,000 costs within three units in the last
+    /// place), while a surcharge of 0.2 or more stays a domination (0 of 40,000 missed).
+    static let duplicateColumnCostTolerance = 1e-10
+
+    /// `PresolveWorkspace.boundTighteningIntegerSnap`: how close to an integer the bound
+    /// that a row implies on an integer column must be computed to be read as that integer
+    /// when rule M1 rounds it inward: upper `floor(v + snap)`, lower `ceil(v − snap)` (§7.3).
+    /// An absolute number.
+    /// Protects: an integer point at the implied bound from being cut off for the rounding
+    /// of the difference and the quotient the bound was computed with, where the computed
+    /// value is within the snap of the exact one (not so for values of about 1e7 and more,
+    /// whose own rounding is larger).
+    static let boundTighteningIntegerSnap = 1e-9
+
+    /// `PresolveWorkspace.boundTighteningImprovement`: the smallest improvement of a column's
+    /// bound that rule M1 takes, as a fraction of max(1, range) of the column's working
+    /// bounds; a bound that becomes finite is taken whatever the fraction (§7.3).
+    /// Protects: the passes of the presolve from tightening a bound for ever by less each
+    /// time.
+    static let boundTighteningImprovement = 1e-3
 
     // MARK: - Modelling
 

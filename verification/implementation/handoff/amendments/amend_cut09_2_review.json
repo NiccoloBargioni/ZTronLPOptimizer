@@ -1,0 +1,10 @@
+{
+ "step": "CUT-09.2",
+ "cells": [
+  {
+   "old": " (`handoff/redgreen-cut09/cut09.2-*`). | Fable 5.2 · xhigh",
+   "add": " **The review of the step (Opus 5.5 · high, 2026-12-12; 143,817 tokens, 39 tool calls, 14.6 minutes; `handoff/review-cut09.2/report.md`).** Every result on the reviewer's rows is a cover of the row it was given. 6 findings, none critical or high. (1, medium) Four mutants survived (the weights still to come summed upward or to nearest, the weights kept summed to nearest, a tie of the visit to the higher position): closed by two tests in `CutTests+ReviewGaps.swift`, each mutant killed. (4, medium) That a pass on lower bounds returns a cover had no proof (`V5_one_pass_minimal` is about exact sums): proved as `passT_from_cover` in `verification/lean/KnapsackCoverReview.lean` (compiled in the repository, exit 0: `handoff/redgreen-cut09/lean-KnapsackCoverReview-compile.txt`) and cited by the doc of `minimalCover`. (2, medium) Where the sums round: the result need not be minimal for the exact weights (80 of 2,141 results on rows with rounding); \"minimal for the downward sums\" in this row, which the session had written, is corrected above, and the same words in the doc are open; 7 results are covers that `coverCut` then refuses, because the two steps sum in different orders (the author's B). (3, low) \"Exact on whole weights\" holds below 2⁵³ only. (5, low) A list with a position twice that is no cover loses items. (6, low) One addition a call that nothing reads. Open, a failing test each: 2 (three tests), 3, 5, 6. Recorded as 6 findings, 2 fixed."
+  }
+ ],
+ "note": "The review of CUT-09.2 (Opus 5.5 at high effort; 143,817 tokens, 39 tool calls, 14.6 minutes): 6 findings, none critical or high. A test gap closed (four mutants killed); a proof gap closed (passT_from_cover in KnapsackCoverReview.lean). Four findings open with failing tests. Recorded as 6 findings, 2 fixed."
+}

@@ -1,0 +1,188 @@
+diff --git a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+index 94165409..65505e40 100644
+--- a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+@@ -86,4 +86,75 @@ enum MIRCuts {
+         }
+         return bases
+     }
++
++    // MARK: CUT-19.4: variable upper bounds
++
++    /// The variable upper bounds of `lp`: for a continuous column x, a binary column y and a
++    /// bound u > 0 with `x ≤ u·y` at every point of the problem, read from the rows that say
++    /// exactly that. Keyed by the continuous column.
++    ///
++    /// **The rows read** have exactly two stored entries that are not 0, `a_x` on a
++    /// continuous column and `a_y` on a binary one, and say `x − u·y ≤ 0` on either side:
++    /// - the upper side, `a_x·x + a_y·y ≤ 0` (`ru_i` is 0), with `a_x > 0` and `a_y < 0`; or
++    /// - the lower side, `0 ≤ a_x·x + a_y·y` (`rl_i` is 0), with `a_x < 0` and `a_y > 0`.
++    /// In both `u = |a_y| / |a_x|` (`V1_positive`, `V2_negative` of
++    /// `verification/lean/MIRSubstitution.lean`; `V6_nonzero_side` for a side that is not 0).
++    /// An equality row at 0 is read on the one side whose signs fit. A side that is not 0, the
++    /// other signs (they give a bound that is not above 0), two continuous columns, an integer
++    /// column that is not binary: no bound is read.
++    ///
++    /// **Binary** is what it is for the cover cuts: an integer column whose bounds in `lp` are
++    /// exactly 0 and 1. **Continuous** is every column that is not an integer column.
++    ///
++    /// **The bound is rounded upward** (`Tableau.quotientUpward`): never below `|a_y| / |a_x|`.
++    /// A larger bound is still one, because y is at least 0 (`V3_round_up`, and `C4_vub_rounded`
++    /// for the substitution through it); the quotient to nearest can
++    /// be below the exact one, and then `x ≤ u·y` fails at a point of the row with y = 1
++    /// (`V4_round_down_fails`). A quotient that overflows gives no bound.
++    ///
++    /// **One bound per column:** the row of lowest index that gives one. The rows are scanned
++    /// once, in order.
++    ///
++    /// Cost: O(n + m + nnz).
++    ///
++    /// - Precondition: `lp.scaling == nil` (a scaled column is `x_j / s_j`, which is not
++    ///   binary where `x_j` is).
++    static func variableUpperBounds(of lp: CompiledLP) -> [Int32: (binary: Int32, bound: Double)] {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        let isInteger = lp.integerMask()
++        var found: [Int32: (binary: Int32, bound: Double)] = [:]
++        for i in 0..<lp.m {
++            // The first two entries that are not 0, and whether there is a third.
++            var first: (column: Int32, value: Double)?
++            var second: (column: Int32, value: Double)?
++            var others = false
++            for k in lp.aT.colStart[i]..<lp.aT.colStart[i + 1] where lp.aT.values[k] != 0 {
++                let entry = (column: lp.aT.rowIndex[k], value: lp.aT.values[k])
++                if first == nil {
++                    first = entry
++                } else if second == nil {
++                    second = entry
++                } else {
++                    others = true
++                    break
++                }
++            }
++            guard !others, let first, let second else { continue }
++            // At most one of the two orders has a continuous column and then a binary one.
++            for (x, y) in [(first, second), (second, first)] {
++                let (j, b) = (Int(x.column), Int(y.column))
++                guard !isInteger[j], isInteger[b], lp.xl[b] == 0, lp.xu[b] == 1 else { continue }
++                guard found[x.column] == nil else { continue }
++                let upperSide = lp.ru[i] == 0 && x.value > 0 && y.value < 0
++                let lowerSide = lp.rl[i] == 0 && x.value < 0 && y.value > 0
++                guard upperSide || lowerSide else { continue }
++                // A NaN entry fails both sign tests above; an infinite one is left out here.
++                guard x.value.isFinite, y.value.isFinite else { continue }
++                let bound = Tableau.quotientUpward(abs(y.value), abs(x.value))
++                guard bound.isFinite, bound > 0 else { continue }
++                found[x.column] = (binary: y.column, bound: bound)
++            }
++        }
++        return found
++    }
+ }
+diff --git a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+index 9bae14a7..90ba5b22 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -444,4 +444,103 @@ private let inf = Double.infinity
+         }
+         #expect(held > 20 && failed > 20, "both outcomes are in the sample: \(held) held, \(failed) failed")
+     }
++
++    // MARK: CUT-19.4: variable upper bounds
++
++    /// Row CUT-19.4. Columns 0 to 3 are continuous, 4 and 5 binary.
++    @Test func variableUpperBoundsAreFound() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0, 0, 0],
++            rows: [
++                [1, 0, 0, 0, -5, 0],    // x₀ − 5y₄ ≤ 0: x₀ ≤ 5y₄
++                [0, -2, 0, 0, 0, 8],    // −2x₁ + 8y₅ ≥ 0: x₁ ≤ 4y₅
++                [0, 0, 1, 0, -5, 0],    // x₂ − 5y₄ ≤ 1: the side is not 0
++                [0, 0, 1, -3, 0, 0],    // x₂ − 3x₃ ≤ 0: two continuous columns
++            ],
++            rl: [-inf, 0, -inf, -inf], ru: [0, inf, 1, 0], xu: [inf, inf, inf, inf, 1, 1], integer: [4, 5])
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        #expect(vubs.count == 2)
++        #expect(vubs[0]?.binary == 4 && vubs[0]?.bound == 5)
++        #expect(vubs[1]?.binary == 5 && vubs[1]?.bound == 4)
++        #expect(vubs[2] == nil && vubs[3] == nil)
++    }
++
++    /// One row each of what reads like a variable upper bound and is none. Column 0 is
++    /// continuous, 1 binary, 2 an integer in [0, 2], 3 an integer in [0, 1] fixed at 1, 4
++    /// continuous, 5 binary.
++    @Test func whatIsNoVariableUpperBound() {
++        func bounds(_ row: [Double], rl: Double, ru: Double) -> [Int32: (binary: Int32, bound: Double)] {
++            MIRCuts.variableUpperBounds(
++                of: denseMIP(
++                    c: [0, 0, 0, 0, 0, 0], rows: [row], rl: [rl], ru: [ru], xl: [0, 0, 0, 1, 0, 0],
++                    xu: [inf, 1, 2, 1, inf, 1], integer: [1, 2, 3, 5]))
++        }
++        // The control: x − 5y ≤ 0.
++        #expect(bounds([1, -5, 0, 0, 0, 0], rl: -inf, ru: 0)[0]?.bound == 5)
++        // x + 5y ≤ 0 is x ≤ −5y: the bound would not be above 0.
++        #expect(bounds([1, 5, 0, 0, 0, 0], rl: -inf, ru: 0).isEmpty)
++        // −x + 5y ≤ 0 is x ≥ 5y, a variable lower bound; so is x − 5y ≥ 0.
++        #expect(bounds([-1, 5, 0, 0, 0, 0], rl: -inf, ru: 0).isEmpty)
++        #expect(bounds([1, -5, 0, 0, 0, 0], rl: 0, ru: inf).isEmpty)
++        // The side is not 0, on either side.
++        #expect(bounds([1, -5, 0, 0, 0, 0], rl: -inf, ru: 1).isEmpty)
++        #expect(bounds([-1, 5, 0, 0, 0, 0], rl: -1, ru: inf).isEmpty)
++        // The other column is an integer that is not binary, or a binary that is fixed.
++        #expect(bounds([1, 0, -5, 0, 0, 0], rl: -inf, ru: 0).isEmpty)
++        #expect(bounds([1, 0, 0, -5, 0, 0], rl: -inf, ru: 0).isEmpty)
++        // The bounded column is itself a binary, or an integer.
++        #expect(bounds([0, 1, 0, 0, 0, -5], rl: -inf, ru: 0).isEmpty)
++        #expect(bounds([0, -5, 1, 0, 0, 0], rl: -inf, ru: 0).isEmpty)
++        // Three entries.
++        #expect(bounds([1, -5, 0, 0, 1, 0], rl: -inf, ru: 0).isEmpty)
++        // One entry.
++        #expect(bounds([1, 0, 0, 0, 0, 0], rl: -inf, ru: 0).isEmpty)
++    }
++
++    /// An equality at 0 is read on the side whose signs fit; the binary may come first in the
++    /// row; a bound that is not exact is rounded upward.
++    @Test func variableUpperBoundsOnEitherSideAndRoundedUpward() {
++        // Columns: 0 binary, 1 and 2 continuous.
++        func bounds(_ row: [Double], rl: Double, ru: Double) -> [Int32: (binary: Int32, bound: Double)] {
++            MIRCuts.variableUpperBounds(
++                of: denseMIP(c: [0, 0, 0], rows: [row], rl: [rl], ru: [ru], xu: [1, inf, inf], integer: [0]))
++        }
++        // −5y + x = 0 (the binary first): the upper side, x ≤ 5y.
++        let equal = bounds([-5, 1, 0], rl: 0, ru: 0)
++        #expect(equal.count == 1 && equal[1]?.binary == 0 && equal[1]?.bound == 5)
++        // 5y − x = 0: the lower side, 0 ≤ 5y − x.
++        let negated = bounds([5, -1, 0], rl: 0, ru: 0)
++        #expect(negated.count == 1 && negated[1]?.binary == 0 && negated[1]?.bound == 5)
++        // 3x − y ≤ 0: u = 1/3, which is no double. To nearest it is below 1/3 (3·fl(1/3) < 1,
++        // which the fused multiply-add computes without rounding the product), and x = 1/3,
++        // y = 1 is a point of the row above it. The bound is the next double, at or above 1/3.
++        let third = 1.0 / 3
++        #expect((-1.0).addingProduct(3, third) < 0, "to nearest, 1/3 is rounded down")
++        let rounded = bounds([-1, 3, 0], rl: -inf, ru: 0)[1]?.bound
++        #expect(rounded == third.nextUp)
++        if let rounded { #expect((-1.0).addingProduct(3, rounded) >= 0, "3u ≥ 1: u is not below 1/3") }
++        // 0.1x − 0.7y ≤ 0: the quotient of the two doubles is between the double below 7 and 7
++        // (7·fl(0.1) > fl(0.7) > (7 − 2⁻⁵⁰)·fl(0.1)), and to nearest it is the one below. The
++        // bound is 7.
++        let below = Double(7).nextDown
++        #expect(Double(0.7).addingProduct(-7, 0.1) < 0 && Double(0.7).addingProduct(-below, 0.1) > 0)
++        #expect(0.7 / 0.1 == below, "to nearest, the quotient is rounded down")
++        #expect(bounds([-0.7, 0.1, 0], rl: -inf, ru: 0)[1]?.bound == 7)
++    }
++
++    /// One bound per column: the row of lowest index.
++    @Test func theLowestRowOfAColumnWins() {
++        // Columns: 0 continuous, 1 and 2 binary. Rows: x ≤ 7y₁, x ≤ 5y₁, x ≤ 2y₂.
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, -7, 0], [1, -5, 0], [1, 0, -2]], rl: [-inf, -inf, -inf], ru: [0, 0, 0],
++            xu: [inf, 1, 1], integer: [1, 2])
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        #expect(vubs.count == 1 && vubs[0]?.binary == 1 && vubs[0]?.bound == 7)
++        // With the rows in the other order it is the bound through y₂.
++        let reversed = denseMIP(
++            c: [0, 0, 0], rows: [[1, 0, -2], [1, -5, 0], [1, -7, 0]], rl: [-inf, -inf, -inf], ru: [0, 0, 0],
++            xu: [inf, 1, 1], integer: [1, 2])
++        let other = MIRCuts.variableUpperBounds(of: reversed)
++        #expect(other.count == 1 && other[0]?.binary == 2 && other[0]?.bound == 2)
++    }
+ }

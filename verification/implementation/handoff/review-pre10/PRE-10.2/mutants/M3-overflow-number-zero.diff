@@ -1,0 +1,11 @@
+--- a/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
++++ b/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
+@@ -360,7 +360,7 @@
+         let product = coefficient * columnBound
+         guard product.isFinite else {
+             bound -= product
+-            accumulated = .infinity
++            accumulated = 0
+             return 0
+         }
+         var productRounding = Swift.abs((-product).addingProduct(coefficient, columnBound))

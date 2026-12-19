@@ -1,0 +1,14 @@
+{
+ "step": "PRE-18.5",
+ "cells": [
+  {
+   "old": "Test only: no second solve when only v0.1 rules fired; their rays are still mapped back. | `v01RaysAreStillMappedBack`",
+   "add": " **Built and applied 2026-12-14.** No source change. Two small models, each a plant with a singleton row on a plant column, so that only the v0.1 singleton-row rule fires, under the default rules too."
+  },
+  {
+   "old": "`aDualRayIsHandedBackToTheRowThatCreatedTheBound` passes; `SimplexStopTests` stays green. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |",
+   "add": " **Green.** With `rules: .v01` and with the default rules: the decision function gives no second solve; the ray of the reduced problem, mapped back by the presolve, passes on the model as given (gap 1.0; ray (1, 1, 1)); the default engine answers with a passing certificate and no second-solve warning. Seen red with a first model on which a newer rule fired. The two named tests pass, not edited. Only the singleton-row rule of v0.1 is exercised."
+  }
+ ],
+ "note": "Built by Sonnet 5.5 at high effort in about 2 minutes on its own clock (88,401 tokens). 14 s in the journal. On the checkout with the whole group, by filter: the three tests of ReviewPRE14GroupMergedScaleFindingTests on the default solves pass; thePresolvesOwnPointIsWithinTheToleranceOfARemovedRow is still red."
+}

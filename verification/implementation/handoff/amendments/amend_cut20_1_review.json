@@ -1,0 +1,9 @@
+{
+ "step": "CUT-20.1",
+ "cells": [
+  {
+   "old": "(`handoff/redgreen-cut20/cut20.1-*`). The step took 127 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 100,663 tokens, 3.0 minutes; `handoff/review-cut20.1/report.md`): 4 findings, none critical or high; 3 settled, 1 open. The reviewer read the step's own cut of the files before it was applied (the same bytes as `refs/steps/CUT-20.1`); the findings were settled after step 6 was in, with no code line changed (`handoff/review-cut20/SETTLED-steps.md`, mutants in `handoff/redgreen-cut20/cut20-review-mutants.tsv`). Settled: two sentences that were false of a NaN weight; the sentence that `mirRow` gives no row for one, true since step 2; `theSmallestNegativeCoefficientStays` in `MIRCutTests+ReviewGaps.swift`, which fails on the mutant that drops a subnormal coefficient below 0. **Open (1, medium):** a point that the problem admits with a tolerance on a bound misses the cut by many times that tolerance, by c′·E for a term dropped here: `z + 1e9·x ≤ 0.5` gives `z ≤ 0`, missed by 1 at (1, −1e-9). `aPointAdmittedWithAToleranceIsNotCutOffByMoreThanThat` in `MIRCutReviewFindingTests` fails on purpose; §13.17, item 50."
+  }
+ ]
+}

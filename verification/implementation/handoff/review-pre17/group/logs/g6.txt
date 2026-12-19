@@ -1,0 +1,42 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[2 / 6] ZTronLPCore
+[3 / 7] ZTronLPCore
+[7 / 10] ZTronLPCore
+[10 / 11] ZTronLPBranchAndBoundTests-product
+[13 / 14] ZTronLPCPSATTests-product
+[16 / 17] ZTronLPCompileBudgetTests-product
+[19 / 20] ZTronLPConditioningTests-product
+[22 / 25] ZTronLPCoreTests-product
+[24 / 27] ZTronLPCoreTests-product
+[31 / 33] ZTronLPCoreTests-product
+[34 / 35] ZTronLPIntegrationTests-product
+[37 / 38] ZTronLPInteriorPointTests-product
+[40 / 41] ZTronLPLivenessTests-product
+[43 / 44] ZTronLPMetalTests-product
+[46 / 47] ZTronLPNumericsTests-product
+[49 / 50] ZTronLPOptimizerTests-product
+[52 / 53] ZTronLPSimplexTests-product
+[55 / 56] ZTronLPTestSupportTests-product
+[68 / 68] ZTronLPCPSAT-product
+[68 / 69] ZTronLPBenchmarks-product
+Build complete! (8,80 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ReviewPRE17GapTests started.
+◇ Test theEveryPlantInstancesHaveTheirFingerprint() started.
+PRE-17 review G6 core copy: m 1188, n 1989, nonzeros 6398, objective -1470.471751415757
+✘ Test theEveryPlantInstancesHaveTheirFingerprint() recorded an issue at ReviewPRE17GapTests.swift:183:9: Expectation failed: m == 0 && n == 0 && nonzeros == 0 && objective == 0
+↳ pin these: m 1188, n 1989, nonzeros 6398, objective -1470.471751415757
+↳ m == 0 && n == 0 && nonzeros == 0 && objective == 0 → false
+↳   m == 0 && n == 0 && nonzeros == 0 → false
+↳   objective == 0 → <not evaluated>
+✘ Test theEveryPlantInstancesHaveTheirFingerprint() failed after 0.064 seconds with 1 issue.
+↳ /// Gap G6, the Core side: the fingerprint of the 50 instances of step 3 as the Core
+↳ /// target builds them, the numbers `ReviewPRE17EngineTests` pins its copy to.
+✘ Suite ReviewPRE17GapTests failed after 0.065 seconds with 1 issue.
+✘ Test run with 1 test in 1 suite failed after 0.065 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)

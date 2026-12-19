@@ -1,0 +1,25 @@
+import Testing
+import ZTronLPCore
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+@Suite struct ReviewScratchCUT07b {
+    @Test func killM02() {
+        let lp = denseMIP(c: [0, 0], rows: [[2, 1], [4, 0], [1, 1]], rl: [-.infinity, 13, -.infinity],
+                          ru: [.infinity, 13, .infinity], integer: [0, 1])
+        let basis = Basis(status: [.basic, .atLower, .basic, .fixed, .basic], basic: [0, 2, 4])
+        #expect(GomoryCuts.gomoryCandidates(lp: lp, basis: basis, x: [3.25, 0]) == [2, 0, 4])
+    }
+    @Test func killM24() {
+        let lp = denseMIP(c: [0, 0, 0, 0], rows: [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]], rl: [2.5,3.5,4.5,5.5], ru: [2.5,3.5,4.5,5.5], xl: [0,0,0,0], xu: [10,10,10,10], integer: [0,1,2,3])
+        let basis = Basis(status: [.basic,.basic,.basic,.basic,.fixed,.fixed,.fixed,.fixed], basic: [0,1,2,3])
+        let r = GomoryCuts.gomoryCuts(lp: lp, basis: basis, x: [2.5,3.5,4.5,5.5], limit: 10, minEfficacy: 0)
+        #expect(r.cuts.isEmpty && r.refused == [.noTerm, .noTerm, .noTerm, .noTerm])
+    }
+    @Test func malformedBasisTraps() async {
+        await #expect(processExitsWith: .failure) {
+            let lp = denseMIP(c: [0], rows: [[2]], rl: [5], ru: [5], xl: [0], xu: [10], integer: [0])
+            _ = GomoryCuts.gomoryCuts(lp: lp, basis: Basis(status: [.basic], basic: [0]), x: [2.5], limit: 5, minEfficacy: 0)
+        }
+    }
+}

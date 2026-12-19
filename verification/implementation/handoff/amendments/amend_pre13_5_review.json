@@ -1,0 +1,10 @@
+{
+ "step": "PRE-13.5",
+ "cells": [
+  {
+   "old": "the only one the family carries beside the planted ones. | Sonnet 5.5 · high",
+   "add": " **Closing review of the group (Opus 5.5 at high effort, 2026-12-13): 1 critical, 0 high, 1 medium, 1 low; nothing repaired, each rerun by the session.** Critical: where the normalized values are subnormal they carry too few bits for a test at 1e-10, and rows out of ratio pair: (1e308, 1e-15) and (1e308, 1.2e-15) are returned as a pair with ratio 1 (`ReviewPRE13GroupFindingTests.entriesOutOfRatioBehindASubnormalQuotientDoNotPair`, red); it needs entries of one row more than about 5e-314 apart in ratio. Medium: r rows of one key that are pairwise not proportional cost r·(r−1)/2 comparisons; 3125 such rows take 15.5 s against 0.35 s spread over 50 patterns (`manyRowsOfOneKeyCostAboutAsMuchAsRowsThatSpread`, red, a timing test of 16 s). Low: this row's test stays green with the tolerance at 2e-6, because an entry off by 1e-6 already has another key; the tolerance is held by the tests of PRE-13.3 and 13.4 (shown by a mutant, no test added). Three gaps in the group's tests, each with a mutant the session ran and a test that kills it (`ReviewPRE13GroupGapTests`, green): the side of the tolerance, the check of the inverse quotient, the first kept row. A note for PRE-14: a pair inside the tolerance can move the removed row by more than the feasibility tolerance (1.8e-7 at (0, 2000) for x1 + x2 and x1 + (1 + 9e-11)·x2); the merge has to check the sum of the magnitudes over the box. Report: `handoff/review-pre13/group/report.md`."
+  }
+ ],
+ "note": "PRE-13.5: closing review of group PRE-13 recorded (3 findings: 1 critical, 1 medium, 1 low; 0 fixed); findings filed as failing tests (ReviewPRE13GroupFindingTests), three gap tests with mutants run by the session (ReviewPRE13GroupGapTests); nothing repaired; put to the owner."
+}

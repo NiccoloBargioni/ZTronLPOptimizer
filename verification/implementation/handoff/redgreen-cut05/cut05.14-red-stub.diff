@@ -1,0 +1,35 @@
+--- ../work14/job2/before-Cut.swift	2026-12-12 05:26:54
++++ Sources/ZTronLPBranchAndBound/Cuts/Cut.swift	2026-12-12 05:26:54
+@@ -177,6 +177,9 @@
+     /// the cut, and as an entry of the LP it would be an ill-scaled row for the factorization.
+     static let dropRatio = BranchAndBoundConstants.dropRatio
+ 
++    /// STUB of CUT-05.14 for the red run.
++    static let floorRatio = BranchAndBoundConstants.floorRatio
++
+     /// A product of two doubles of at least this magnitude, 2⁻⁹¹⁸, has a rounding error that is
+     /// itself a double, so `fma(a, b, −a·b)` gives that error exactly. Below it the error can
+     /// underflow, and `loweredBound` does not rely on it. (Not a tolerance of §6.7: it protects
+@@ -241,7 +244,9 @@
+     /// `(columns, coefficients, lower, +∞)`.
+     ///
+     /// - Precondition: every column of the cut is in `0..<lp.n`, and `x.count == lp.n`.
+-    func clean(against lp: CompiledLP, minEfficacy: Double, at x: [Double]) -> Cut? {
++    func clean(
++        against lp: CompiledLP, minEfficacy: Double, at x: [Double], lower: [Double]? = nil, upper: [Double]? = nil
++    ) -> Cut? {
+         assert(isWellFormed, "Cut: columns must be strictly ascending, one coefficient each")
+         guard isFinite else { return nil }
+ 
+--- ../work14/job2/before-Constants.swift	2026-12-12 05:26:54
++++ Sources/ZTronLPBranchAndBound/Constants.swift	2026-12-12 05:26:54
+@@ -80,6 +80,9 @@
+     /// Protects: the LP from rounding noise of the separator as ill-scaled row entries.
+     static let dropRatio = 1e-12
+ 
++    /// STUB of CUT-05.14 for the red run.
++    static let floorRatio = 2 / maxDynamism
++
+     /// `Cut.maxDynamism`: the largest ratio of a cut's largest to its smallest coefficient
+     /// magnitude.
+     /// Protects: the basis from the ill-conditioning of a row with that spread.

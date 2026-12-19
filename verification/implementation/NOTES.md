@@ -20,8 +20,9 @@ Each brief for a later group quotes the part that concerns it.
   of 1.000002). PRP-01's fix pass adds `minActivityBelow(_:withoutEntry:lower:upper:)` and
   `maxActivityAbove(…)`; the nearest ones stay for tests of size.
   **Queued for the presolve lane:** `impliedBounds(column:row:)` (PRE-05.3,
-  `PresolveRules+Activity.swift:76, 81`) still reads the nearest residuals. No rule uses it yet;
-  switch it, with a test on the row above, at the start of PRE-09 (before PRE-12 and PRE-21 use it).
+  `PresolveRules+Activity.swift:76, 81`) still reads the nearest residuals. No rule uses it yet
+  (checked 2026-12-12, after PRE-09). The switch, with a test on the row above, is the first act of
+  row PRE-12.1 as amended (`impliedBoundsNeverClaimMoreThanTheData`); PRE-21 uses it after that.
 - **The sums carry an error allowance** (review of PRP-01.3): the double-double loses about
   2⁻¹⁰⁴ of the largest magnitude per add, and after a contribution of 1e15 leaves a row that loss
   is 7e-18 on what remains: over a coefficient of 2⁻³⁸ it cut off the integer point x = 1.
@@ -219,73 +220,1557 @@ Each brief for a later group quotes the part that concerns it.
   to `.all` (so far: the ray test, `statisticsCountTheV01Rules`, the helper of
   `IntegerBoundRoundingTests`). After a rule joins `.all`, run the whole suite once.
 
-## Forcing rows (PRE-07, P3) — for PRE-08 and every later rule
-- `forcingRows()` in `PresolveRules+ForcingRows.swift`: mode `.full`, rows with two or more active
-  columns, after `redundantRows()` and before `singletonRows()`. `.forcingRows` is not in `.all`
-  until PRE-08.6 (`forcingRowsAreNotYetInTheDefaultRules` pins it; PRE-08.6 flips that test).
-- `forcingSide(row:) -> RowSide?` (after the review of PRE-07): `.upper` when
-  `ru − σ ≤ L ≤ ru + τ` and `rl ≤ L + τ`; `.lower` when `rl − τ ≤ U ≤ rl + σ` and `ru ≥ U − τ`;
-  upper wins. τ = `removalTolerance`. σ = `forcingSlackAllowance(row:atMinimum:)` =
-  `forcingSlackRatio` (1e-12) × max(|row bound|, Σ|a·bound| at the attaining bounds), no floor, no
-  `rowShift`; the cheap test also caps a slack at `feasibility`. P1's verdict
-  (`activityViolation(row:)`, per row, in `PresolveRules+Activity.swift`: no gate, no row-count
-  filter) is implied by the three conditions and asked only as a guard, after the cheap test.
-- **The two sides are not symmetric and must not be merged.** Missed by ≤ τ costs a row violation,
-  as in P2. A slack is range of the columns (s/|a_ij| each, times |a_kj| in their other rows) and
-  takes rounding only: with τ on the slack side `min −y, x + 1e-6·y ≤ 5e-8` came out as 0 instead
-  of −0.05, and `x + y ≤ 5e-8` with `10x − v ≥ 5e-7` came out infeasible. Any later rule that
-  fixes columns from an activity bound (M2 in PRE-22, dominated columns by activity) needs the
-  same split.
-- A row with all magnitudes 0 is tested exactly. After a substitution whose rounding exceeds a
-  relative 1e-12 of what remains, a forcing row can be left to the engine: a missed reduction,
-  never a wrong one. "Both sides hold" means fixed columns that were not substituted, or row
-  bounds crossed by less than τ; nearly fixed columns leave slack and are not forcing.
+## Forcing rows (PRE-07 and PRE-08, P3; rewritten 2026-12-12 after the closing review of PRE-08) — for every later rule
+- `forcingRows()` in `PresolveRules+ForcingRows.swift`: mode `.full` only (in `.boundsOnly` it
+  returns at once: nothing changes, nothing is counted, `usedRulesBeyondV01` stays false), rows
+  with two or more active columns, after `redundantRows()` and before `singletonRows()`.
+  `.forcingRows` is in `.all` since PRE-08.6 (`forcingRowsAreInTheDefaultRules` pins it).
+- `forcingSide(row:) -> RowSide?` is `.upper` when all of these hold: (1) the first test,
+  `abs(L_high − ru) ≤ feasibility` on the high part of the activity bound; (2) P1 does not call the
+  row infeasible (`activityViolation(row:) == nil`: implied by the rest, kept as a guard); (3) the
+  row's other side holds at the forced point, `rl ≤ L + τ`, τ = `removalTolerance(row:)`; (4) with
+  d = (L_high − ru) + L_low, `abs(d) ≤ σ` and `abs(d) + E ≤ ρ`, that sum rounded up. `.lower` is
+  the mirror with d = (rl − U_high) − U_low; upper wins. σ and ρ come from
+  `forcingAllowances(row:atMinimum:)` (`rounding`, `range`): σ = 1e-12 × max(|row bound|,
+  Σ|a·bound| at the attaining bounds) of what *remains* in the row (no floor, no `rowShift`);
+  ρ = 1e-10 × the smallest |a_ij|·max(1, |bound_j|) over the active columns with a nonzero
+  coefficient. E = `forcingBoundRounding(row:atMinimum:)`: what substitution left in the row bound
+  (`ruRounding`/`rlRounding`) plus the activity sum's error allowance of the tested side, the sum
+  rounded up. The two ratios are `CoreConstants.forcingSlackRatio` and `forcingRangeRatio`.
+- **Both signs of d are held to σ and ρ**: a slack and a miss alike are rounding, or the row is
+  left to the engine. τ is for the row's other side only. (The asymmetric form of PRE-07, a miss up
+  to τ and a slack up to σ, was replaced during PRE-08.2.) A later rule that fixes columns from an
+  activity bound (M2 in PRE-22) measures with σ, ρ and E the same way.
+- The computed d is within E of the true one up to the rounding of the two operations that form
+  d (the review saw it exceeded by at most 1.3e-15 of |d|; no row was taken because of it). With
+  σ = 0 (all magnitudes 0) the computed d must be 0; the true distance can still be E.
+- **What the rule declines and takes, measured by the closing review**
+  (`handoff/review-pre08-group/report.md`): 0 of 1,721 rows that are exactly forcing on the
+  doubles declined; 0 of 13,360 rows taken lie beyond ρ on the true numbers; no wrong dual or
+  basis in 33,006 problems solved whole. **Three findings are open, each a failing test in
+  `PresolveReviewFindingTests`, none repaired:**
+  (1, high, on constructed data) ρ gives up a slack that the data state (`x + y ≤ 1000 + 9e-11`),
+  and another row with a coefficient of 1e12 turns that into "infeasible" for a feasible problem
+  or into a wrong optimum: this is the rule as §7.2 designs it, the owner's to decide;
+  (2, high by the rule that a defense must not refuse a healthy case) the first test compares
+  high parts with plain `feasibility`, so with terms from 2²⁹ on, one ulp of L exceeds it and a
+  row within σ and ρ is refused (101 of 2,000 rows with coefficients of 1e3 to 1e6 that are
+  forcing as written in decimals); §7.2 words that test with P1's τ, and
+  `abs(miss) ≤ rowMagnitudeTolerance(row:)` beside it was measured by the reviewer to take all
+  101 with none beyond ρ (measured, not built);
+  (3, medium) σ leaves out what was substituted: after an inexact substitution a rounding of
+  1e-16 of what the row summed fails σ (`0.1·z + x + y ≤ 0.3`, z fixed at 3).
 - Planted family under P3: 100 instances, 340 planted rows, 333 taken by P3 itself (7 lose columns
-  to a forcing row of the base first), 359 firings.
-- For PRE-08, from the reviewer: (1) `expandedBasis` with duals decides a column on a
-  singleton-created bound from its status alone; with the placeholder dual 0 that basis disagrees
-  with `expandDual` (c = [−1, 1] in the model of `aForcedColumnOnASingletonRowsBoundIsBasic`). The
-  exchange repairs it only if the forcing step writes `full[row]` before the earlier singleton
-  step is undone. (2) d⁰_j reads singleton duals that are still 0 at that point of the reverse
-  walk: correct, not a bug; if the argmin column is exchanged into the basis, the singleton step
-  then sees `.basic` and keeps its own logical basic, so the count stays m. (3) A row with one
-  nonzero and one stored zero has `rowCount` 2 and is P3's: do not assume two nonzero columns.
-  (4) With rounding-only slack, complementarity can miss by |y_i|·slack: rounding times |y_i|.
-  (5) Not P3's: a status at a bound that integer rounding moved names a row bound the point is
-  not on.
+  to a forcing row of the base first), 359 firings; 70 forcing rows with a nonzero dual on 36
+  instances.
+- **The random invariant suite does not test P3**: `postsolveInvariantsHoldOnRandomProblems` fires
+  it 0 times on its 60 problems; the constructed suite fires it 21 times on 19 of 120. The planted
+  family and the hand-built tests are what test the rule end to end. A generator that fires it
+  often (`solvedFuzz`: 6,532 of 11,726 solved problems with a forcing row, 0 bad) is in
+  `handoff/review-pre08-group/probes/Pre08Probes.swift`, not in the suite (the review's finding 5,
+  open). **For every new rule, count its firings in the two invariant suites before calling the
+  rule tested by them.**
 - Step `.forcingRow(row:atUpper:columns: [ForcedColumn])`; `Presolve.ForcedColumn { column,
   coefficient (a_ij, never 0), value (the bound taken), atLower }`, columns ascending,
   `atLower == ((coefficient > 0) == atUpper)`. One firing is one row plus its columns in
   `Statistics`.
-- Postsolve today: the primal comes from `removedValue`; `expandDual` writes the placeholder 0
-  (PRE-08.2 puts the dual there); `expandedBasis` makes forced columns `.atLower`/`.atUpper` and
-  the logical `.basic` (PRE-08.3 puts the exchange there, and must also write `full[row]` when
-  duals are given, as the singleton case does, so earlier singleton steps read the same duals as
-  in `expandDual`). `reduceBasis` drops the row and columns.
-- Equality rows: with `.redundantRows` on, the row's earlier `.relaxedRowSide` step (undone after
-  P3's) turns a logical nonbasic at the kept side into `.fixed`; with it off there is no such
-  step, so PRE-08.3 writes `.fixed` itself.
-- A forced column on a bound that a singleton row created becomes `.basic` when that earlier
-  singleton step is undone, with the singleton's logical nonbasic, in both forms of `expandBasis`.
-- Expectations that pin the placeholder and that PRE-08 changes: in
-  `forcedColumnsAreAtABoundNotFixed` (`alone.expandDual([100]) == [0, 100]`, the
-  `expandBasis(…, duals:)` comparison, "the forcing logical is `.basic`"), in
-  `aForcingEquationLosesItsOtherSideToP2First` (`expandDual([]) == [0]`).
-- A new step case must be handled in `expandDual`, `expandedBasis`, `reduceBasis` and
-  `Statistics.count`. `Presolve.steps` is private: a test that needs the steps runs the workspace
-  itself (`runPasses` then `assemble()`, as the helper `forcingRun` does).
+- Postsolve (PRE-08). The primal comes from `removedValue`. `expandDual` writes the dual of §7.2:
+  at upper `y_i = min(0, min_j d⁰_j/a_ij)`, at lower `max(0, max_j …)`, over the forced columns
+  (`forcingDual`), with d⁰_j = `reducedCostWithoutRow(column:row:y:)` on the original column, the
+  **original costs** and the duals expanded so far. A dual that is not a finite number is written
+  as it is and makes no exchange. `expandedBasis` with duals: when the dual is finite and not 0,
+  the attaining column (ties: the lowest index) becomes `.basic` and the logical nonbasic on the
+  forced side, `.fixed` when the row is an equation of the original problem (the forcing step
+  writes that itself, with `.redundantRows` on or off), and `full[row]` is written so that earlier
+  singleton steps read the same duals as in `expandDual`; when the dual is 0 the logical is basic.
+  Without duals the logical is basic and the forced columns are at their bounds. `reduceBasis`
+  drops the row and its columns.
+- A forced column on a bound that a singleton row made becomes `.basic` when that earlier
+  singleton step is undone, with the singleton's logical nonbasic, in both forms of `expandBasis`
+  — except, with duals, when that column attained the forcing dual: it is basic already and the
+  singleton's logical stays basic.
+- `singletonClaim(column:tightenedLower:tightenedUpper:y:)`: a singleton row undone later takes its
+  dual from the reduced cost of its column only when that is above the rounding of its own sum,
+  (entries + 1) × ulp(1) × (|c_j| + Σ|a_kj·y_k|). It reads `original.c`.
+- "A forced column is never `.fixed`" is said of an original problem that does not fix it; with
+  `.fixedColumns` off, a forced column whose two bounds are equal also comes back `.atLower` or
+  `.atUpper` (the review's finding 7; reasoned, not run).
+- **What a later rule must keep** (the closing review's list):
+  1. A row bound is written only through `substitute(row:coefficient:value:)` or
+     `relax(row:side:)`; any other arithmetic on a row bound adds its rounding to
+     `rlRounding`/`ruRounding`, or P3's E is wrong. (P5 widens row bounds: this is its item.)
+  2. Column bounds change only through `setBounds`, and only tighten; a rule that widens must
+     argue every earlier removal again.
+  3. Rounding given up into a column bound (the singleton-row rule's quotient) is invisible to P3
+     ("Proofs and open items" below).
+  4. `forcingDual` and `singletonClaim` read `original.c`: a rule that changes costs (P6) says
+     which costs its own postsolve and theirs read.
+  5. The postsolve walk assumes that a forced column appears in no later step and that every row
+     that returns brings exactly one basic column.
+  6. A new step case goes into every exhaustive switch over `Step`: `expandDual`,
+     `expandedBasis`, `reduceBasis`, `Statistics.count`. `Presolve.steps` is private: a test that
+     needs the steps runs the workspace itself (`runPasses` then `assemble()`, as the helper
+     `forcingRun` does).
+  7. `.boundsOnly` stays the identity for a rule that removes, or `removing` is redefined
+     (MPR-01).
+- A row with one nonzero and one stored zero has `rowCount` 2 and is P3's: do not assume two
+  nonzero columns. Stored zeros exist (`SparseCSC`'s memberwise init keeps them; `fromTriplets`
+  drops them): a rule that fixes the columns of a row skips them.
+- With rounding-only slack, complementarity can miss by |y_i|·slack: rounding times |y_i|. Not
+  P3's: a status at a bound that integer rounding moved names a row bound the point is not on.
 - Planting bases carry forcing rows of their own (seed 48: base row 8, five columns), and these
   run before the planted rows. A planted row that loses a column can be left a singleton row; its
   last column then comes back an ulp off its bound through the noise collapse. Attribute to a
   rule only what its own steps list.
 - Once P3 fires, cost-free columns can lose all their rows and the empty-column rule moves them to
   a bound: the known point does not return on such instances (4 of 100). A test that compares the
-  expanded point with the known one needs this exemption once `.forcingRows` is in `.all`.
-- Stored zeros exist (`SparseCSC`'s memberwise init keeps them; `fromTriplets` drops them): a rule
-  that fixes the columns of a row skips them.
+  expanded point with the known one needs this exemption.
 - Test helpers ("Forcing rows (PRE-07)" in `PresolveTests`): `withForcingRows`,
   `forcingWorkspace(_:)`, `forcingInstances` (static, 100), `columnsOnABound(_:at:)`,
-  `columns(ofRow:in:)`, `forcingRun(_:) -> (pre, steps)?`.
+  `columns(ofRow:in:)`, `forcingRun(_:) -> (pre, steps)?`. The gap tests of the closing review are
+  in `PresolveTests+ReviewGaps.swift` (six, each red on a named mutant:
+  `handoff/review-pre08-group/mutant-kills.txt`).
+
+## Dominated columns (PRE-09, P4; built 2026-12-12) — for every later rule
+
+- **The rule as built** (`PresolveRules+DominatedColumns.swift`; its header has the rule, the
+  proof and the limits). `c_j ≥ 0`, no down-lock, finite `xl_j`: fixed at `xl_j` and removed;
+  else `c_j ≤ 0`, no up-lock, finite `xu_j`: at `xu_j`. Locks are counted over the active rows
+  and the *working* row bounds (a side P2 relaxed locks nothing). It reads the *working* costs
+  `c`: P6 will change them. Signs and "finite or not" only, no tolerance. Mode `.full` only.
+  The lower case is asked first (a cost of 0 or −0.0 passes both).
+- **What the proof changed** (`verification/lean/DominatedColumns.lean`, compile output in
+  `handoff/redgreen-pre09/`): "nothing to repair" is false for a column whose own bounds cross
+  (`postsolve_counterexample`). The singleton rows run just before P4 and can cross a column's
+  bounds, and `normalizeBounds` at the start of a pass looks at active columns only. So P4
+  calls `normalizeBounds(j)` before it takes a column and returns its reason.
+  **Every later rule that removes a column does the same** (P5, P6, P8, the doubletons): a
+  column that has left is never judged again. §7.2 and row PRE-09.2 were amended before the
+  build.
+- **What the proof assumes of the rest**: the dual of a row with both bounds infinite is 0
+  (`rc_by_kind_counterexample` otherwise). Inside the presolve that holds (P2 removes such a
+  row with dual 0; a singleton row that tightens nothing claims nothing; an empty row is 0).
+  With `.redundantRows` off the row stays and its dual is the engine's: read, not run.
+  **A later rule that frees a row (P5 widens one to (−∞, +∞)) must leave it with dual 0.**
+- **A column that improves forever** (cost, no lock, the bound it is pushed to infinite) is
+  recorded in `unboundedColumn`, `unboundedDirection` (the first recorded wins, whichever rule
+  recorded it) and *kept*: it stays in the reduced problem, in its rows. The record is not a
+  firing: no step, no count, no `changed`, `usedRulesBeyondV01` untouched. So
+  `unboundedColumn != nil` no longer means "an empty column was removed": the simplex warning
+  at the second use of `pre.unboundedColumn` ("a column that is in no row") and the same
+  wording in `InteriorPoint+AnswerCheck.swift` are not true of such a column (read, no run
+  produced that warning).
+- **Postsolve**: the value recorded; nonbasic at the bound taken, `.fixed` where the original
+  bounds are equal; nothing for the duals. Where the bound taken was made by a singleton row,
+  that row's step (undone after P4's) makes the column basic and its own logical nonbasic, as
+  for a forced column: no code of P4's.
+- **Order in a pass**: after `singletonRows()`, before `emptyRows()` and `emptyColumns()`. So a
+  column in no row that passes P4's test is P4's, not rule 4's
+  (`demonstration_aColumnInNoRowThatIsDominatedIsTakenByP4`): two firings of P4 where there
+  were two of rule 4, and `usedRulesBeyondV01` true on a run that needed only v0.1. The other
+  reading (P4 leaves a column in no row to rule 4) is not built: the owner's choice.
+- **Integer columns**: `normalizeBounds(j)` rounds the bounds inward where `.integerRounding`
+  is among the rules, so the bound taken is whole. Without that rule P4 fixes at the stored
+  bound, like the fixed columns and the forcing rows: wrong for the integer problem when the
+  bound is not whole (open, red: `anIntegerColumnIsNotFixedAtABoundThatIsNotWhole`). The open
+  note "for the MILP presolve" (a status at a bound that integer rounding moved) is reached
+  through P4 too (`demonstration_aBoundThatRoundingMovedLeavesARowNonbasicOffItsBound`).
+- **Open, v0.1's and not P4's**: a presolve that answers a model alone can miss a row of large
+  terms by more than the report threshold. `1e12·x ≥ 1e12 + 1e-3`, x in [0, 1], under the
+  rules of v0.1: the singleton row gives x ≥ 1 + 4.4e-16, the noise collapse of
+  `normalizeBounds` makes one value of the two bounds, the answer is "solved" with the row
+  missed by 5.1e-4. P4 sends `1e12·x − 1e12·y ≥ 1e-3` (x in [0, 1], y in [1, 2]) down that
+  path by fixing y (red: `anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms`, both models).
+- **Tests of other groups that P4 among the defaults turns red** (not edited; the owner's
+  decision): `aLargeTermRowIsMetAfterThePass` (RefinementTests) and
+  `demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound` (RoundingFloorWarningTests): their
+  model no longer reaches the engine with the default presolve (the item above);
+  `aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven` (UnboundedClaimTests): the entry "an
+  empty column" (rule 4 fires 0 times, P4 took the column) and the entry "a redundant side"
+  (P4 removes w and v once P2 relaxed the side, and the row with them).
+- **Measured**: the two invariant suites fire P4 24 and 107 times.
+  `postsolvedDualsAreOptimalOnConstructedProblems` no longer compares the point at a removed
+  column whose cost and known reduced cost are 0 (P4 moves it to a bound: another optimum) and
+  asserts the objective instead.
+- **For the next rule's author**: a new `Step` case goes into every exhaustive switch,
+  including two in `PresolveTests.swift`. P4 runs before P5 in a pass: a slack column that no
+  row locks on one side is P4's when that bound is finite, so P5's tests name their rules.
+- **The review of the group** (Opus 5.5 · high, 2026-12-12;
+  `handoff/review-pre09-group/report.md`): 0 critical, 0 high, 0 medium, 5 low, all wording, kept
+  as failing tests (four in `PresolveReviewFindingTests`, one in
+  `ImprovingColumnWordingFindingTests` of the simplex tests). Confirmed by run: 1,659 random
+  problems solved through the presolve and expanded (7,157 firings of P4, 708 records), no wrong
+  point, sign, status, basic count or objective; the generator is `probes/Pre09Fuzz.swift` there,
+  not in the suite. Measured by it: a column in no row that improves forever is recorded by P4
+  and still removed by rule 4 in the same pass; under the default rules rule 4 now fires only
+  for free costless columns and for columns that improve forever. Seven mutants: six killed by
+  the group's tests; "no `changed` after P4's own `normalizeBounds`" is equivalent in mode
+  `.full` (the bounds it can still move were moved by a singleton row of the same pass, whose
+  removal sets `changed`): a later mode that keeps rows must look at it again.
+
+## Slack column singletons (PRE-10, P5; built 2026-12-12, three defects repaired, among the default rules; G1 repaired at the empty-row check) — for every later rule, the owner
+
+**Where it stands.** The whole group is in the checkout. Steps 1 to 5 were reviewed step by
+step (Opus 5.5 at high effort). The owner then said: "Repair the three defects first, then
+apply step 6". The three were repaired by the author of the group in one fix cycle (the
+tolerance of a widened row, the ray of a removed slack, the basis the simplex gets; below),
+and PRE-10.6 put `.slackColumns` into `.all` on top. Since then the rule runs in every
+default run of the simplex and the interior point. The closing review of the group
+(Fable 5.2 at xhigh effort) found no critical defect, one high (an infeasible problem of
+large terms that comes back optimal: finding G1 below, for the owner), three medium and
+one low; it is recorded in row PRE-10.6. Of it, G1 was then repaired at the empty-row check
+on the owner's word (the next section); what is left of G1 goes through another verdict
+and is open.
+
+**The rule as built** (`PresolveRules+SlackColumns.swift`, mode `.full`, after P4 and before
+the empty rows):
+
+- *What a slack is* (`slackEntry(column:)`): an active continuous column with working cost 0
+  (−0.0 is 0, NaN is not) and exactly one entry that is not 0 in an active row; the entry is
+  finite. Stored zeros are not counted. A fixed slack is a slack. The bounds are no part of
+  it.
+- *The reduction* (`slackColumns()`): the column's bounds are judged first
+  (`normalizeBounds`), then the row's own bounds (`CompiledLP.boundsCross` with the run's
+  feasibility tolerance); either crossing ends the run as infeasible. The proof
+  (`verification/lean/SlackColumns.lean`: `project_crossed_column`, `project_crossed_row`)
+  refutes the projection for both, so neither judgment may be dropped. Then the row is
+  widened and the column removed; the step carries the column, the row, the coefficient,
+  the column's working bounds and the row's working bounds before the widening.
+- *The one healthy input it declines*: a row whose bounds cross by less than the engines
+  call crossed keeps its slack (0 of the planted slacks; a reduction not made, no wrong
+  answer).
+- *The widening* (`PresolveWorkspace.widen(row:coefficient:lower:upper:)`): the third writer
+  of `rl`, `ru` beside `substitute` and `relax`. Each side is one product and one difference
+  through the code `substitute` uses, so `rlRounding`, `ruRounding` stay true of a widened
+  row. A side that is not finite is left alone; an infinite bound of the column makes a
+  finite side infinite exactly (its rounding number 0); a product of finite factors that
+  overflows makes the number `+∞`. `rowCount` loses 1. **`rowShift` is not touched** (it is
+  the number of both sides, what substituted columns moved): each side keeps the magnitude
+  of its own product in `rlWidening`, `ruWidening`, and a verdict reads the side it judges,
+  `shift(row:side:)` (the empty-row check, P1's verdict; there is no other reader). **A
+  later rule that judges one side of a row reads `shift(row:side:)`, not `rowShift`; a
+  later rule that moves something into one side only adds to that side's number.**
+
+**Postsolve.**
+
+- *Value* (`expandPrimal`, PRE-10.3): the steps are walked in reverse
+  (`expandSlackColumns`); r is the row's activity over the columns the row had when the
+  rule ran (the kept ones and those whose removal was recorded later), against the row's
+  working bounds of the step; `Presolve.slackValue` is the proof's four stages. No
+  tolerance. The value is inside the step's bounds exactly, whatever the point (a NaN in
+  the point comes back as NaN). **A later rule that removes a column must add its step to
+  the switch in `expandSlackColumns` and set `present[column]`**: the switch has no
+  `default`, and a column left out of r gives a slack that breaks its row.
+- *Duals* (`expandDual`, PRE-10.4): nothing. The row keeps its dual and no other dual moves
+  (`slack_postsolve_kkt`); a row left free by the widening gets 0 from the rule that later
+  removes it (`free_widened_dual_zero`). Confirmed through the simplex on 3,000 random small
+  problems per rule set (`SlackColumnsEngineTests`, worst 8.9e-15).
+- *Basis* (`expandedBasis`, `reduceBasis`, PRE-10.5): the three cases of §7.2. Statuses
+  alone do not decide between the second and the third case, so the author added two
+  public forms, `expandBasis(_:primal:)` and `expandBasis(_:duals:primal:)`, that decide by
+  the value. **The simplex calls those** (since the fix cycle; an outcome without a point
+  keeps the forms without it). The two forms without the point decide by the bounds alone
+  and are a hint for a slack in a row that is not an equation (below).
+- *Rays* (since the fix cycle; beyond §7.5, which asks no ray of P2 to P8): a removed slack
+  takes the direction `Presolve.slackRay` gives it: 0 where the direction ρ of its row keeps
+  the row's own recession, −ρ/a otherwise (`slack_ray_good`, `slack_ray_recession` in
+  `SlackColumns.lean`, section Rays). `expandPrimalRay` does it for an engine's ray,
+  `unboundedColumnRay()` for the presolve's own ray along a recorded improving column; both
+  share the reverse walk with the value (`undoSlackColumns`: the same switch without
+  `default`, the same `present` flags). **A caller that answers "unbounded" from
+  `unboundedColumn` takes `unboundedColumnRay()`; the column alone is no ray where a slack
+  left one of its rows.** ρ is compared with 0 exactly. A dual ray keeps its multipliers
+  (`slack_farkas_pos`, `slack_farkas_neg`). The interior point returns no ray on that path.
+
+**What the tolerances on engine points must know.** `expandPrimal` and `expandDual` do not
+see each other. A reduced point that is δ inside a widened bound gives a slack δ/|a| off
+the bound its reduced cost asks. The product |d_j| × distance stays |y_i|·δ, the reduced
+pair's own error; the distance does not: an entry of 0.001 and δ = 1e-9 give 1e-6
+(`demonstration_aSlackOfASmallEntryIsOffItsBoundByThePointsErrorOverTheEntry`). Judge
+complementarity of a postsolved slack by the product, not by the distance.
+
+**Repaired in the fix cycle of 2026-12-12** (red and green logs in
+`handoff/redgreen-pre10/repair/`, the author's kit in `handoff/pre10-author/repair/`):
+
+1. **PRE-10.2 F1, critical: an infeasible problem came out solved.** One number for both
+   sides of a widened row let `0 ≤ −200` pass at a tolerance of 1000 (`−5 ≤ x + y + s ≤ 0`,
+   rows `x = 100`, `y = 100`, s in [0, 1e10]). Now each side is judged at what was moved
+   into it. The three tests of the finding pass unchanged. A slack with equal bounds leaves
+   its row as the fixed-column rule does; a side that a widening did move by 1e10 keeps a
+   tolerance of that size in P1's verdict (no healthy case is newly refused). For a row
+   with no column left that size is, since the repair of the next section, only the limit
+   of the tolerance and the size of its rounding floor. Not built, an open choice: the
+   stricter reading, in which a widening adds nothing to either side.
+2. **A ray that was no ray** (found by the author at PRE-10.6): `min −x`, `x − s = 0`,
+   x, s ≥ 0 came back with (1, 0). See *Rays* above. The session's test of the finding
+   built the ray by hand, as the simplex did; it now takes `unboundedColumnRay()` and the
+   old recipe is kept as a passing demonstration. The engine tests of the defect are
+   unchanged and went from red to green.
+3. **PRE-10.5 F1, high: the simplex got a basis that names a bound the slack is not on.**
+   Repaired at the callers: the simplex passes the point. `SlackColumnsBasisEngineTests`
+   holds it through the engine.
+
+**Open findings, each a failing test in `PresolveReviewFindingTests.swift`.**
+
+1. The two forms of `expandBasis` without the point are as they were (105 of 886 slacks in
+   rows that are not equations named at a bound their value is not on, per form). Their
+   doc comments call that a hint. What becomes of them is the owner's to decide. Tests:
+   `theBasisFormsWithoutThePointNameTheValuesOfTheSlacks`,
+   `aSlackWhoseRowIsARangeIsNamedAtTheBoundItsValueIsOn`.
+2. PRE-10.5 F2 (medium), **on the simplex's path since the repair**: with the point, the
+   first case does not read the value (entry 1e-6, point 1e-9 inside: called at its upper
+   bound, 1e-3 off). F3, F4 (low): a free slack of a free row called `.free` with value 3;
+   `reduceBasis` names a bound a free row does not have.
+3. Low: PRE-10.1 F1 (two header sentences), F2 (a column with two stored entries in one
+   row is refused); PRE-10.2 F2 (the header's "never make a row cross" is false when a
+   product overflows); PRE-10.3 (the doc of `expandPrimal` leaves out the NaN).
+4. **The closing review of the group** (Fable 5.2 at xhigh effort; report
+   `handoff/review-pre10/group/report.md`; nothing repaired). Its tests through the simplex
+   fail in `Tests/ZTronLPSimplexTests/SlackColumnsReviewFindingTests.swift`:
+   - **G1, high: an infeasible problem comes back optimal with P5 among the defaults.**
+     `10100000304 ≤ −x0 + x1 + x2 − s ≤ 10100000305`, `x2 = 1e10`, x0 = −100, x1 = 4, s in
+     [−1e8, −99999999]: missed by 200. With P5 the slack leaves first, the row ends empty
+     and was judged at 1e-7·(1 + 1e10 + 104 + 1e8) = 1010. **Repaired at the empty-row
+     check on the owner's word (the next section)**: the reviewer's test passes unchanged
+     and is now in `EmptyRowCheckEngineTests`. **What is left of it is open**: the same
+     kind of problem where the row ends as a singleton row and the bounds of its column
+     are made one value (`normalizeBounds`); 125 of the reviewer's 777 problems, 13 of
+     them by P5 alone. Tests, failing:
+     `anInfeasibleProblemStaysInfeasibleWhereTheWidenedRowEndsAsASingletonRow` (here) and
+     `aRowMissedByFarMoreThanItsRoundingIsRefusedWhereItEndsAsASingletonRow` (Core).
+   - **G2, medium**: the simplex returns the presolve's ray (`unboundedColumnRay()`, both
+     sites) without the check of §4.1 that every other "unbounded" passes. On the thin
+     falls (`min −c·x`, `−k·x + y = 0`) the ray (1, k) is exact and `rayCheck` refuses it;
+     without presolve the same solve withdraws the claim.
+   - **G6, medium**: `slackRay` compares with 0 exactly; a rounding in an engine's ray of
+     the reduced problem is divided by the entry into a slack that has a bound there
+     (entry 1e-10: refused by 5.6e-7). Also at the presolve:
+     `aRoundingOfTheRowsDirectionIsNotMultipliedIntoASlackThatHasABoundThere`.
+   - **G4, medium**: the basis of an optimal answer does not factor where the plain run's
+     does (slacks of entries ∓1e-6 beside entries of ∓1e6: `singular`).
+   - **G5, low**: the simplex's warning "a column that is in no row" of a column that is
+     in a row; the doc of `slackRay` names a ray check no caller makes.
+   - F2 of PRE-10.5 is reached through `Simplex.solve`
+     (`theBasisOfAnAnswerNamesTheValueOfASlackOfASmallEntry`: `.atUpper` (10) at 9.999843).
+   G2, G4, G6 and F2 need small or large entries: 0 hits on the reviewer's ordinary family
+   (8,000 solves, P5 fired 3,283 times, every answer agreeing with the run without
+   presolve).
+
+**What PRE-10.6 turned red in other groups** (the session's whole-suite runs, compared by
+the tests that end red: 125 after PRE-10.5, 121 after the repair, 128 after the step; lists
+in `handoff/redgreen-pre10/repair/`): seven tests, none edited, put to the owner. Two pin
+what the presolve leaves of a model that now has a slack
+(`aPresolveThatRunsHandsOnAProblemWithoutFactors`,
+`theRuleDoesNotCarryOverFromWhatPresolveLeaves`). Four are findings kept under
+`withKnownIssue` that no longer occur with the default presolve, because the slack of their
+model is removed ("Known issue was not recorded": `findingF5APublicRayIsNotCheckedOnTheProblemAsGiven`,
+`findingF2AToleratedCrossingIsAnEnginesOwnClaim`, `findingAColumnThatMayNotEnterIsReadAsOptimality`,
+`findingF1TheInteriorPointWithdrawsATrueClaim`); the defects they hold are still there
+without the rule, and an engine's solve takes no rule set, so the tests cannot name one.
+One asks for a crossover ray where the presolve now settles the model alone and the
+interior point answers "unbounded" with a point and no ray
+(`onTheReviewsModelTheInteriorPointAnswersUnbounded`).
+
+**A list of red tests is read from both lines of a test's failure.** Parallel output
+garbles "recorded an issue" and "failed after" lines alike; a list from one of them misses
+tests (on the run after the repair the first line alone gave 116 names where 121 tests
+were red: five tests of the cuts, untouched, had lost that line). The parser that joins
+both is `handoff/review-pre10/red.py`.
+
+**Tests added by the reviews, passing** (`PresolveTests+ReviewGaps.swift`, each seen red on
+its mutant by the session): four for what a slack is, two for the widening, two for the
+value, one for the dual, one for the `.fixed` logical; the confirmations of the PRE-10.5
+review on a generated family (`Support/SlackBasisFamily.swift`); and
+`Tests/ZTronLPSimplexTests/SlackColumnsEngineTests.swift`. Through an engine with the
+default presolve, from the fix cycle: `SlackColumnsBasisEngineTests.swift`,
+`SlackColumnsRayEngineTests.swift`; from the closing review, each seen red on its mutant:
+`SlackColumnsReviewGapTests.swift` (the basis of an unbounded answer, on the solved path
+and on the engine's) and `theWideningsOfTwoSlacksOfOneRowAddUp`.
+
+**Measured.** On the 100 planted instances: 476 slack steps with P5 alone (180 at the lower
+bound, 151 at the upper, 145 a quotient), 451 beside the default rules; worst row miss
+7.1e-15. With the rule in `.all` (the author's run): 2 firings on 1 of the 13 random
+problems that pass the presolve, 22 on 17 of the 120 constructed ones; no verdict differs.
+
+
+## The empty-row check made stricter (after PRE-10, on the owner's word; 2026-12-12) — for every later rule, the owner
+
+**The owner's word.** Asked whether the empty-row check should be made stricter before
+PRE-11, with the failing test of finding G1 as the target: "Yes, make the empty-row check
+stricter, then PRE-11". It covers that check and nothing else.
+
+**The rule** (specification §4.3, the revision of 2026-12-12, written before the build;
+§13.17 item 27 lists it as a choice that may be a problem). A row with no column left says
+`rl ≤ 0 ≤ ru`. A side may miss 0 by
+
+    min( feasibility·(1 + shift),  max(feasibility, 4·ulp(shift)) + E )
+
+with `shift = shift(row:side:)`, what was moved into that bound, and E the accounted
+rounding of that bound (`rlRounding`, `ruRounding`). The first number, the tolerance the
+check had, stands alone where the second is not finite (a rounding that is not known).
+In code: `relativeEmptyRowTolerance`, `roundingEmptyRowTolerance`, `emptyRowTolerance` in
+`PresolveWorkspace.swift`; the 4 is `CompiledLP.roundingFloorUnits`, no new constant. Only
+this check changed: P1's verdict, `normalizeBounds`, the singleton rows and the engines
+are as they were.
+
+**Why these two terms.** E is what the presolve's own products and differences rounded
+away, exactly accounted: a row that holds in exact arithmetic on the stored data is never
+refused (`exact_side_passes_if_it_passed_before`), and a side the new number refuses is
+missed in exact arithmetic by more than the first term (`refused_by_the_new_term_is_missed`).
+The floor covers what E does not hold, the representation of the data: coefficients and
+values each off by a relative u move the sum of the products by at most (2u + u²) times
+the sum of their magnitudes (`perturbed_products`). Without the floor
+`0.1·x + 0.2·y − 0.3·z = 0` at x = y = z = 2³⁴ is refused (stored bound −9.5e-7, E 4.8e-7);
+`decimalDataThatHoldsInIntentPassesTheEmptyRowCheck` holds that it is not. Proof:
+`verification/lean/EmptyRowCheck.lean` (18 theorems, compiled clean in the repository,
+standard axioms; exact arithmetic before it: G1's numbers and 200,000 random cases).
+
+**For a later rule.** The empty-row check now reads `rlRounding`, `ruRounding`: a rule
+that writes a row bound by arithmetic of its own and does not account the rounding there
+makes a healthy empty row look violated (before, it only blinded P3). `shift(row:side:)`
+is still the size of the side: the limit of the tolerance and the size of the floor.
+
+**Red and green** (`handoff/redgreen-pre10/emptyrow/`): three tests written before the
+fix and one that had to stay green (`before.log`); after the fix, unchanged (`after.log`):
+`anInfeasibleProblemStaysInfeasibleWithTheSlackRuleAmongTheDefaults` (the reviewer's G1
+test) and `theEmptyRowCheckOfExactDataIsNotWiderThanItsRoundingFloor` green, the decimal
+test still green. **The third stayed red, and that was the session's mistake**: its model
+(G1's with the slack fixed) does not end as an empty row. The three fixed columns leave,
+the row is a singleton row of x2 beside `x2 = 1e10`, the bounds of x2 cross by 200, under
+1e-7·(1 + 1e10) = 1000, and `normalizeBounds` makes them one value. The author of the
+repair found it. The test's name and comment were corrected (its body is as written); it
+is `aRowMissedByFarMoreThanItsRoundingIsRefusedWhereItEndsAsASingletonRow`, red, and holds
+what is left of G1.
+
+**Built by** the author of group PRE-10 (Fable 5.2 at xhigh effort) in the scratch copy
+(brief, report and kit: `handoff/pre10-author/emptyrow/`), checked and applied by the
+session. The session struck one sentence of the author's from the comment of
+`roundingFloorWarning` (that a row P1 let pass and P2 or P3 removed can be accepted beyond
+the warning's rule: the author itself doubted it, and P2 and P3 remove within the
+feasibility tolerance) and reworded another.
+
+**Tests of the rule** (`PresolveTests+EmptyRowCheck.swift`, the author's):
+`theEmptyRowToleranceIsNeverAboveTheRelativeOne` (8,000 sides, the overflow case, G1 by
+hand: 2⁻¹⁷), `noEmptyRowThatHoldsIsRefused` (2,000 rows), `anEmptyRowIsRefusedBeyondWhatRoundingExplains`,
+`demonstration_aRowThatEndsAsASingletonRowIsStillJudgedByTheRelativeRule`. Three tests
+that pinned the old tolerance on an empty row were brought up to date so that they hold
+what they were written for (old and new expectation of each in the author's report):
+`aSideMovedByAWideningIsJudgedAtWhatMovedIntoIt`, `aFixedSlackLeavesItsRowAsTheFixedColumnRuleDoes`,
+`theWideningsOfTwoSlacksOfOneRowAddUp` (still fails on its mutant, the author's run).
+Through the engines, the session's: `EmptyRowCheckEngineTests` (Simplex: the G1 test, and
+`aRowMissedByMoreThanRoundingIsInfeasibleWithAndWithoutPresolve`) and
+`EmptyRowCheckInteriorPointTests`.
+
+**What it costs, measured by the author** (tables in its report).
+
+- *Rows that are refused now.* 2,000 generated rows with every column fixed, missed by a
+  fraction of the sum of the magnitudes of their terms: at 1e-15 the old rule let 2,000
+  through and the new one 1,426; at 1e-13, 1,167; from 1e-11 on, none of the 970 rows with
+  terms of 1000 and more. **A miss of 1e-15 of the terms is 4.5 to 9 units in the last
+  place of their sum, just above the floor of 4**: a right-hand side that a modeller
+  summed in doubles from more than a handful of terms can be that far off. The presolve
+  then answers "infeasible". The simplex solves again without presolve and its engine
+  decides; the interior point returns the presolve's answer as its own. Whether 4 units
+  is the right floor is the owner's reading (§13.17 item 27).
+- *No row that holds was refused*: 2,000 generated rows that hold in exact arithmetic, on
+  the workspace and through `Presolve.run`. The family does not separate the two terms
+  (no row passes by E alone); the decimal test needs the floor.
+- *The reviewer's family* (6,000 problems, 1,529 infeasible without presolve): 777 came
+  back optimal before, **125 after**; 112 of those without P5 as well, 13 by P5 alone. The
+  session read the first four of the 13 (seeds 3, 322, 448, 1172): each ends as a
+  singleton row whose column's bounds cross by less than 1e-7·(1 + the bound) and are
+  made one value; the point is half the crossing outside a bound. That verdict was not
+  part of the owner's word. Seed 448 is the failing test
+  `anInfeasibleProblemStaysInfeasibleWhereTheWidenedRowEndsAsASingletonRow`.
+
+**Three tests of group STB-04 are red since the repair, not edited** (`RoundingFloorWarningTests.swift`):
+they were built on models the old tolerance let through.
+`theRuleIsTheSolvesOwnTolerances` fails only where it says the presolve solves
+`1e12·x − 1e12·y ≥ 1e6` at a tolerance of 1e-5; the answers and warnings it asks for still
+come, through the second solve, so its with-presolve half no longer reaches the warning
+of a model the presolve solves. `anOptimumThatMissesARowByMoreThanTheThresholdCarriesAWarning`
+and `anOptimumWhoseRowPresolveAcceptedEarnsTheWarningAfterAReducingPresolve` are the
+defect tests of finding 1 of the review of STB-04.4 (`10·x ≥ 10.00000105`, x = 1, let
+through at 1e-7·(1 + 10)): that model is now infeasible with presolve as it always was
+without (`withoutPresolveThatModelIsNotAnOptimum`), so the optimum they speak of is gone.
+What each would need to hold its claim again: a model the presolve still accepts beyond
+the warning's rule, which since the repair means a singleton row whose column's bounds
+are made one value. Put to the owner.
+
+## Free column singletons (PRE-11, P6; all six steps applied, two repairs before step 6; state of 2026-12-13) — for every later rule, the owner
+
+State: the rule is among the default rules (`.all`) since PRE-11.6, applied on 2026-12-13
+after the two repairs the owner ordered ("Yes, repair both first, then apply step 6"). Proofs
+`verification/lean/FreeColumnSingletons.lean` (19 theorems) and
+`verification/lean/FreeColumnSingletonCost.lean` (17, the cost rule), both clean. Author's
+brief, step reports and probes: `handoff/pre11-author/` (the repairs: `repair/`). Five step
+reviews with their tests, mutants and logs: `handoff/review-pre11/PRE-11.1` to `PRE-11.5`.
+Red and green of the session: `handoff/redgreen-pre11/` (the repairs: `repair/`).
+
+- **The two repairs (2026-12-13), what they are and what they cost.**
+  1. *A cost within the accounted rounding of its own update is written as 0* (§7.2 P6 as
+     revised; `freeSingletonCostRounding`, `freeSingletonCost`). The threshold is
+     `2⁻⁵³·|q·a_ik|` rounded once; for a subnormal quotient `2⁻¹⁰⁷⁵·|a_ik|`; a singleton
+     without cost writes nothing as 0. Proved: every exact zero is written as 0, a kept
+     cost has the exact sign, a written zero was within `((1+u)²+1)·u·|q·a_ik|` of the
+     exact cost (relative and absolute forms). Switch `Presolve.Options.zeroCost`:
+     `.withinAccountedRounding` (default), `.withinRoundingFloor` (adds
+     `CompiledLP.roundingFloorUnits` units in the last place of the larger of `|c_k|` and
+     `|q·a_ik|`). Measured by the author on the 100 planted instances: 1,291 costs written,
+     41 written as 0 (largest 6.2e-16), with the floor 45 (largest 1.2e-15). Records of an
+     improving column on a problem with an optimum: 12 of 300 runs before, **4 with the
+     default** (seed 2, seed 37 twice, seed 66: the data's own rounding), **0 with the
+     floor**. The session reproduced the 4 (`repair/apply-A.log`).
+  2. *Presolve's ray goes through the ray check* (§4.1 as revised;
+     `Simplex.presolveRayHolds`, `presolveRecordIsRefused`). The simplex asks at its two
+     places; the interior point asks once before it iterates. A refused record: the
+     problem is solved again without presolve, with the warning
+     `Simplex.refusedPresolveRay`. Measured: on the planted family with the default
+     presolve all 100 are optimal in both engines (9 "unbounded" on the step-6 kit without
+     the repairs), and **3 of 100 are solved twice (seeds 2, 37, 66)**; the 20 unbounded
+     models of STB-01 and 100 planting bases made unbounded stay "unbounded" with 0 second
+     solves (the author's probe).
+  3. *What the ray check costs: correct "unbounded" answers that are something else now.*
+     The three thin falls of STB-01 F1 through presolve (`min −c·x`, `−k·x + y = 0`): a
+     withdrawn claim again, as without presolve (the author counts 16 answers over four
+     models and four engine settings). And `min −1e-9·z`, z ≥ 0, alone or beside a feasible
+     rest: **"optimal" with objective 0**, as the engine without presolve says, where
+     presolve's record answered "unbounded" (4 answers, both methods). The test of group
+     STB-01 that expects the old answer is red and not edited
+     (`UnboundedClaimTests.findingF1PresolvesOwnRayIsRefusedAndTheEngineDisagrees`, 16
+     issues). Not built, offered as a switch: an objective test for presolve's ray that
+     measures the fall against its own terms (§13.17 item 28).
+  4. Pinned as tests by the session: `PresolveRayCheckMeasurementTests` (Simplex: the three
+     seeds, the thin empty column, the thin falls) and
+     `PresolveRayCheckInteriorPointMeasurementTests` (the three seeds).
+  5. For a later rule: **a rule that records `unboundedColumn` need not be right**; the
+     engines check the ray. A rule that computes a cost should say what its rounding is
+     and write 0 within it, as P6 does: the sign of a working cost is read with no
+     tolerance by rule 4, P4 and P5.
+  6. **The switch does not reach the engines.** `Simplex.solve` and `InteriorPoint.solve`
+     call `Presolve.run` without options: both always run `.withinAccountedRounding`. The
+     floor is reached through `Presolve.run(_:options:)` only (closing review, finding 3;
+     `aCallerOfTheSimplexCanChooseHowAComputedCostIsReadAsZero`, red).
+
+- **The closing review of the group (Fable 5.2 · xhigh, 2026-12-13): critical 0, high 0,
+  medium 1, low 2; "the group can stand".** Report, tests, mutants, probes:
+  `handoff/review-pre11/group/`. Nothing repaired; every finding a failing test.
+  1. *Medium.* The interior point's second solve starts a new time limit: the private
+     `solve` makes its own deadline and is called again. With a limit of 0.3 s and a
+     listener that takes 0.6 s over the warning, the simplex ends `noSolution(stoppedBy:
+     .timeLimit)` and the interior point `optimal` after 0.61 s
+     (`theSecondSolveKeepsTheTimeLimitOfTheFirst`, InteriorPoint target, 2 issues).
+  2. *Low, wording.* The header says the default keeps a cost "a unit or more in the last
+     place off the product". It also keeps costs half a unit off: 526 of 4,692 cases with
+     `c_k = fl(c_j·w/a)`, none with the floor
+     (`aCostHalfAUnitOffItsProductIsNotKeptIfTheHeaderIsRight`, Core target, 1 issue: the
+     test asks for the behaviour, so a corrected sentence alone does not turn it green).
+  3. *Low.* Item 6 above.
+  4. **Two open findings of the step reviews reach a default answer since PRE-11.6.**
+     F1 of PRE-11.3: `min x + 1e-300·t`, `x + 1e-300·t = 1e9`, x ≥ 0, t free (objective 1e9
+     at every feasible point) is answered **"optimal" with the objective +∞ and the point
+     (0, +∞)**, no warning, by the simplex (both methods) and the interior point (both
+     crossovers); without presolve the simplex gives a numerical failure and the interior
+     point with crossover the optimum 1e9
+     (`anOptimalAnswerThroughAFreeSingletonHasAFinitePoint`, Simplex and InteriorPoint
+     targets, 4 issues each; the session saw both red in the checkout). F1 of PRE-11.5: the
+     logical of `1 ≤ x + t + 1024·f ≤ 1 + 2⁻⁵²` is `.fixed` in the basis of the answer and
+     `.atLower` without presolve; status and objective are right
+     (`theLogicalOfARangeRowIsNotFixedInTheBasisOfTheAnswer`, 2 issues). F1 of PRE-11.1
+     reaches no answer (the rule declines the column).
+  5. *Confirmed by the reviewer.* 464,688 exact zeros through `freeSingletonCost` (16,245
+     with a subnormal quotient, 19,845 with one that underflowed to 0), none kept; a chain
+     through a written zero; no unchecked path to "unbounded" from the record; one
+     warning, one `.started`, `.presolved`, `.finished` in the interior point's second
+     solve; 14 models × 2 methods and 8 × 2 crossovers agree with the run without
+     presolve except the overflow model; four warm starts; both proofs recompiled.
+  6. *The three records of the planted family are true of the data as stored*: the exact
+     cost after the eliminations is 0.24, −0.42 and −0.55 of a unit in the last place of
+     the cost as given (seeds 2, 37, 66), with the sign recorded. The generator's optimum
+     holds up to the rounding of its cost data.
+  7. *Six gaps closed* (mutants A to F: `postsolved` answering from a refused record, the
+     second solve dropping the warm start, the check at the default tolerance in each
+     engine, the integer warning said twice, `exactQuotient: false`), each by a test that
+     passes on the code (`ReviewPRE11Group…GapTests`, 7 tests) and fails on its mutant;
+     the session ran each (`handoff/review-pre11/group/session-mutants.txt`).
+  8. *Not checked by the reviewer*: scaled models and the run without scaling beside a
+     record; a limit hit by the first solve at the second place; branch and bound and the
+     automatic solver end to end; the kept-sign property in doubles; each row's test
+     against its row.
+
+- **Why step 6 was held back (the finding of PRE-11.2; the author's, the reviewer: high; repaired, above).**
+  The reduction writes `c_k ← fl(c_k − q·a_ik)` with `q = fl(c_j/a_ij)`. Where the exact
+  cost is 0 (a column that pays for itself through the removed equation) the double is the
+  rounding of q times the entry, not 0. Rule 4 (empty columns) and P4 (dominated columns)
+  read a cost's sign with no tolerance and record the column as improving forever
+  (`unboundedColumn`); the simplex turns that record into the status "unbounded" without
+  putting the ray through its ray check (finding G2 of PRE-10's closing review, open).
+  Smallest case: `min x + t`, `3x + 3t = 6`, x ≤ 5, t free; the objective is 2 everywhere;
+  c_x comes out as 2⁻⁵⁴. Measured by the author on the 100 planted instances: 1,287 costs
+  written by P6 alone, none exactly 0, 50 within the rounding of their update; 12 of 300
+  presolve runs record an improving column (3 with v0.1 and P6, 9 with the defaults and
+  P6), none without P6; with the rule among the defaults the simplex answers "unbounded" on
+  9 of the 100 problems. The session reproduced the smallest case in the author's copy
+  (status unbounded with both methods, the ray check refuses the ray; optimal 2 without
+  presolve) and the 12 of 300 in the checkout (`handoff/redgreen-pre11/family-finding.log`).
+  The tests: `aCostThatIsZeroInExactArithmeticDoesNotMakeAColumnImproveForever` and
+  `aCostThatIsZeroInExactArithmeticIsWrittenAsZero`, red before the repair, green after it
+  with their text unchanged, now in `PresolveTests+ReviewGaps.swift`;
+  `noColumnOfAPlantedProblemIsRecordedAsImprovingForever`, still in
+  `PresolveReviewFindingTests` with 4 of its 12 issues. The author's pin of the old
+  behaviour was rewritten as a test of the rule
+  (`aCostThatIsZeroInExactArithmeticIsWrittenAsZeroAndReadAsNoCost`).
+- **The readings as they were put to the owner (built since: (a) with the floor as a switch
+  that is not the default, (b), then (d)).** (a) A cost within the accounted rounding of its own update
+  (2⁻⁵³·|q·a_ik| plus half a unit in its last place) is written as 0: by the author's
+  count this removes 9 of the 12 records (7 of the 9 under the default rules); seeds 2 and
+  66 stay, where the rounding is the data's (the generator computed the compensation in
+  another order), and would need a floor as the empty-row check has one. (b) The presolve's
+  ray goes through the engine's ray check before the status "unbounded" is returned (G2):
+  this stops the wrong status whatever wrote the cost, and leaves the reduced problem with
+  a cost that is rounding. (c) The rule stays out of the defaults. (d) Step 6 as built.
+- **What the rule decides that its rows left open** (the rows now say so): an entry is one
+  that is not 0 in an active row; a NaN or infinite entry counts and refuses the column; two
+  entries in one row refuse it; the row is an equation where its working bounds are equal
+  doubles, with no tolerance; the column is active, continuous and has both working bounds
+  infinite. `q` once, costs and the constant each one fused operation; a column is declined
+  where `q`, the constant or a new cost is not finite. The step records the working cost
+  (row PRE-11.4 said "the original cost", wrong in a chain; corrected in the row before
+  the step was applied).
+- **For a later rule.**
+  1. Item 4 of "What a later rule must keep" is answered by P6 as follows: `singletonClaim`
+     and `forcingDual` go on reading the costs as given, and the duals of the equations P6
+     removed are written before the reverse walk (`writeFreeSingletonDuals`), in
+     `expandDual` and in the basis expansion with duals. A rule that changes costs in
+     another way has to do the like, or those two read a reduced cost that is off.
+  2. The shared reverse walk is `undoRowDefinedColumns` (was `undoSlackColumns`), one
+     closure per rule; P5 and P6 are undone in the one walk, in either order. PRE-12
+     (implied free columns) belongs in it.
+  3. A cost a rule computes can be rounding where the exact cost is 0. Any rule that reads
+     the sign of a working cost (rule 4, P4, P5's "cost 0") reads that rounding as a cost.
+  4. A free column has no bounds to cross, so P6 never calls `normalizeBounds`. PRE-12 will.
+  5. Equal working bounds do not prove an equation in the problem as given: a substitution
+     rounds each side on its own (review of PRE-11.5, F1), and a slack whose range is below
+     one unit of the bound leaves them equal (review of PRE-11.1, F2).
+- **Open, each a failing test in `PresolveReviewFindingTests` unless said otherwise.**
+  - PRE-11.2 F1 (high): repaired; what is left is the 4 records of the planted family
+    under the default case of the switch (§13.17 item 28, (c)).
+  - PRE-11.1 F1 (medium): the predicate accepts an entry whose quotient overflows
+    (`aRecognisedSingletonHasFiniteQuotients`); the reduction declines such a column
+    (`aSingletonWhoseQuotientOverflowsIsNotTaken`, green).
+  - PRE-11.3 F1 (medium): a value that overflows comes back as +∞ in the point
+    (`aFreeSingletonValueThatOverflowsIsNotReturnedAsAPoint`; `x + 1e-300·t = 1e9`).
+  - PRE-11.5 F1 (medium): a range row rounded to an equation comes back with a `.fixed`
+    logical (`aRangeRowRoundedToAnEquationIsNotFixedInTheExpandedBasis`); the reviewer's
+    change is one line (decide `.fixed` by `original.rl == original.ru`, as two other arms
+    do), not built.
+  - Wording, low: the header's sentence on a row a slack widened
+    (`aRowASlackWithARangeWidenedIsARange`); the header's bound 2⁻⁵³·|c_j| on the
+    singleton's own reduced cost, up to twice that as computed
+    (`theSingletonsReducedCostIsWithinTheStatedRounding`); the header cites
+    `two_in_a_row_costs` and `two_in_a_row_const` for a chain, which they do not cover
+    (`theChainMeetsTheHypothesesOfTheTheoremsCitedForIt`; the chain itself is
+    `objective_preserved` twice and its test is green).
+  - No test yet: the objective checks of `plantedFreeSingletonsAreRemovedWithTheirRow` and
+    `freeSingletonsExpandToSatisfyTheirRow` are relative, 1e-9·(1 + |objective|), where the
+    rows say 1e-9 (reviews of PRE-11.2 and 11.3). The reviewers' probes measured 5.7e-14 at
+    worst, so the rows' bound holds. The tighter check needs the family's helpers, which are
+    private to `PresolveTests.swift`.
+  - Also private to that file, and the reason the family test above repeats eight lines:
+    `plantingBase`, `freeInstance`.
+- **Settled by tests.** Seven mutants of the reviewers that no test noticed, or that only one
+  noticed, each killed by a test of `PresolveTests+ReviewGaps.swift`; the session ran every
+  one in a scratch copy of the checkout (`handoff/redgreen-pre11/mutants/summary.txt`; the
+  word "UNCLEAR" there is the script counting the run's summary line as a second failure:
+  each log shows the one test failing). Finding 1 of the review of PRE-11.4 (the basis
+  expansion with duals did not write the dual of a removed equation) went from red on the
+  code of step 4 (`handoff/redgreen-pre11/step4-filed.log`) to green on step 5, unchanged.
+- **Not checked by anyone.** Scaled models; maximization
+  in the dual postsolve (one reviewer trusted the minimization form); factorization of a
+  tiny entry inside a basis larger than 1×1; `.reduceMILP` (the predicate does not read the
+  mode); the generator of the planted family itself. The interior point with P6 is
+  now run on the planted family (two tests) and no further.
+- **Costs of the repairs and the closing review (2026-12-13).** Author, continued: 284,663
+  tokens, 74 tool uses, 26.5 minutes for three kits (its own count 25; repair A about 11
+  minutes, over 8). Proof of the cost rule: 76,637 tokens, 1.9 minutes; its second round
+  (the absolute bound): about 9,000 tokens more, under 1 minute. Closing review: 289,153
+  tokens, 46 tool uses, 20.1 minutes.
+- **Costs.** Author: 360,886 tokens, 74 tool calls, 35.9 minutes for six kits (the group's
+  budget is 30; its step 2 took about 8 minutes 20 seconds, over 8). Proof: 81,659 tokens,
+  2.3 minutes. Five step reviews, run at once: 602,508 tokens together, 7.2 to 11.6 minutes
+  each (four of them over 8).
+## A point that cannot be written (the overflow case, repaired 2026-12-13 on the owner's word) — for PRE-12 and every later rule that divides in its postsolve, the owner
+
+The owner, asked whether the overflow case (finding F1 of the step review of PRE-11.3,
+which since PRE-11.6 reached the default answer) should be repaired next with its failing
+tests as the target: **"Yes, repair the overflow case, then PRE-12"**. That word covers
+this one repair. Rule: specification §7.5, written before the build; the open choice it
+leaves is §13.17 item 29.
+
+- **What was wrong.** P5 and P6 give a removed column its value by a division by the
+  column's entry. In `x + 1e-300·t = 1e9` the value of t at x = 0 is 1e309, +∞ in doubles.
+  With the default presolve both engines answered "optimal" with the point (0, +∞) and the
+  objective +∞ (t with a cost, taken by P6) or NaN (t without cost, taken by **P5**: a
+  free or lower-bounded column without cost is a slack). Red before the repair:
+  `handoff/redgreen-pre11/overflow/red.log` (Simplex 15 issues, InteriorPoint 12).
+- **What is built.** No rule of presolve changed. The engines read the postsolved point:
+  `Simplex.presolvePointIsUnwritten` (the reduced point is finite, the postsolved one is
+  not); where it says yes they add the warning `Simplex.unwrittenPresolvePoint` and solve
+  the problem as given without presolve; that run's answer is the answer. The simplex asks
+  at two places and keeps the deadline. The interior point asks at four (the model
+  presolve solved alone; the converged point; the vertex of each crossover run).
+  `Simplex.postsolved`, for a caller that did not ask, gives
+  `.numericalFailure(Simplex.unwrittenPresolvePoint)` without a point. **A later rule
+  whose postsolve divides needs nothing new: the check reads the point, not the rule.**
+- **Beyond the rule as written (the author's, kept).** Without crossover the interior
+  point's worker asks before it stops whether its iterate holds on the problem as given;
+  an iterate presolve cannot write back is not refused there, so that the solve answers
+  through the second solve and not through a failure of its own.
+- **Inherited, open.** The interior point's second solve starts a new time limit (finding
+  1 of the closing review of PRE-11, item 0d): all four new calls go through that path.
+- **What the second solve answers** (each is the answer without presolve; the simplex's
+  by the session's probe and the tests `PresolvePointFinite…`, the interior point's by the
+  author's probe, `handoff/pre11-author/overflow/kit/probe.log`, not run again by the
+  session): t free with a cost: dual simplex numerical failure, primal
+  simplex and the interior point with crossover optimal (1e9, 0); t free without cost and
+  x in [0, 1] (no feasible point in doubles): numerical failure everywhere; t a slack:
+  optimal (1e9, 0) for both simplex methods and the interior point with crossover; the
+  interior point without crossover does not converge on any of them.
+- **A finding the repair exposed, open, red on purpose:**
+  `PresolvePointFiniteFindingTests.anOptimalAnswerIsNotAboveAFeasiblePointByATenth`. On the
+  slack model the simplex answers "optimal" with the objective 1e9, with and without
+  presolve, where the point (9e8, 1e308) is feasible in doubles and the exact optimum is
+  0: the reduced cost of the slack is −1e-300, below every tolerance. It is the simplex's
+  own answer; before the repair the default answer there was a point with an infinity.
+- **The presolve's own test stays red, and cannot pass.**
+  `PresolveReviewFindingTests.aFreeSingletonValueThatOverflowsIsNotReturnedAsAPoint` asks
+  `expandPrimal` for a finite point that satisfies the row at x in [0, 1]. No double does
+  (`PresolvePointFiniteCoreTests.theModelOfTheOverflowFindingHasNoFeasiblePointInDoubles`,
+  green), whichever reading is built. The second reading, "the column is not removed", is
+  not built: presolve cannot decide it in general (the value depends on the point); it can
+  where every other column of the row is bounded. Smallest change to the test, if the
+  owner wants it green under the engines' reading: drop its two expectations for the
+  statement that the coordinate is an infinity and not a wrong finite number, which
+  `PresolvePointFiniteCoreTests.aValueThatIsNoDoubleComesBackAsAnInfinityNotAsAWrongNumber`
+  already states.
+- **Tests.** Defect tests written before the repair, unchanged by it, red then green:
+  `PresolvePointFiniteEngineTests` (Simplex), `PresolvePointFiniteInteriorPointTests`.
+  The closing reviewer's two tests `anOptimalAnswerThroughAFreeSingletonHasAFinitePoint`
+  went green and were moved unchanged to the gap suites (they ask only where the answer is
+  "optimal"; for the dual simplex and the interior point without crossover that is no
+  longer reached). The author's: `PresolvePointFiniteReducedEngineTests`,
+  `PresolvePointFiniteReducedInteriorPointTests` (a reduced problem that is not empty; the
+  warning once in the record and once to a listener; `postsolved` for a caller that did
+  not ask; the 100 planted problems of PRE-11 are not solved a second time).
+- **Whole suite after the repair:** 149 red names (150 before; the one name that left is
+  the reviewer's test; nothing new), `handoff/redgreen-pre11/overflow/whole-overflow.red.txt`;
+  with the finding test filed after that run, 150. Lint output unchanged.
+- **Not checked by anyone.** The two crossover places (a vertex that cannot be written
+  beside an interior point that can: no test reaches them); a warm start or a time limit
+  through the new second solve; an infeasible answer whose point cannot be written (it
+  becomes a second solve; no test); the Optimizer and BranchAndBound paths end to end
+  beyond the whole suite staying as it was; the time the extra postsolve costs. No
+  mutation run (red then green stands for it); no Lean (the repair computes nothing).
+- **Costs.** Author, continued: about 50,700 tokens for this round (335,360 cumulative by
+  the harness, 284,663 before), 14 tool uses, 8.5 minutes by the harness, 7 minutes 40
+  seconds by its own count.
+
+## Implied free columns (PRE-12, P6 extended; built 2026-12-13) — for PRE-13 and every later rule, the owner
+
+The owner: "Yes, repair the overflow case, then PRE-12". Exact arithmetic first
+(`handoff/redgreen-pre12/exact-implied.py`: 240,000 points, 0 failures), then the proof
+`verification/lean/ImpliedFreeColumns.lean` (21 theorems, compiled clean by the session
+before the build; standard axioms only), then the rows' author (Fable 5.2 at high effort)
+built steps 1 to 3 as kits in a scratch copy; the session read each diff and applied them
+through the journal. Reports and kits: `handoff/redgreen-pre12/`.
+
+- **`impliedBounds(column:row:coefficient:)` (PRE-12.1)** reads the residuals rounded
+  outward (`RowActivity.minActivityBelow`, `maxActivityAbove`). The difference and the
+  quotient are rounded to nearest, as the row says. **Open, red on purpose**
+  (`PRE12FindingTests.theImpliedUpperBoundKeepsEveryDoubleThatSatisfiesTheRow`): the
+  bound as a double can lie one unit in the last place inside the exact implied bound
+  (`0.3x + y ≤ 4.1`, y = 1.7: the function gives 7.999999999999998 and the next double
+  satisfies the row; in exact arithmetic 628 of 200,000 random cases). The other reading,
+  not built: `Rounded.difference` and `Rounded.quotient` outward as
+  `LinearPropagator.impliedBounds` does; then "the same double on exact data" no longer
+  holds where the quotient is not exact. No rule but P6's test reads the function yet.
+- **`isImpliedFree(column:row:)`**: each finite working bound of the column lies at or
+  beyond the implied bound within τ; an end the row does not bound makes it false when
+  the column has a finite bound there. **τ is in the column's units**:
+  `impliedFreeTolerance(coefficient:)` = feasibility / max(1, |a|), which is
+  min(feasibility, P2's τ of the row / |a|). The value the postsolve gives the column is
+  then within τ of its bounds over the box the test read
+  (`expanded_within_bounds_of_box_pos`, `_neg`). Both bounds infinite: true whatever the
+  row. A NaN (a bound of the column, the entry, a bound of the row): false. Crossed
+  bounds: false, however close (the column stays for the bound check). With τ = 0 the
+  outward residuals would refuse 13 of 216 planted columns whose bound is the implied
+  bound (by at most 7.1e-15); with τ as built, none (the author's measurement).
+- **Planted kinds (PRE-12.2)**: `.impliedFreeSingleton` (a free singleton's row with
+  bounds on the column equal to the implied range widened by a margin ≥ 0, 0 with
+  probability 0.3; no bound at an end the row does not bound) and `.boundedSingleton` (one
+  bound at least 0.003125 inside the range; the known value stays inside it and optimal).
+  **`PlantedColumnKind.allCases` is the five kinds of PRE-04, written out, not all seven**:
+  the generator draws kinds by the seed and earlier groups pin instances by seed; the new
+  kinds are planted only when `kinds` names them, and `everyKind` has all seven. A later
+  group that adds a kind does the same or changes every pinned family. An open choice
+  (the other reading rewrites six uses of `allCases` in `FixtureTests`).
+- **The rule (PRE-12.3)**: `freeSingletonEntry(column:)` accepts a column that is free or
+  `isImpliedFree` for its row; nothing else of the rule, the cost update, the step or the
+  postsolve changed. The bounds are dropped with the column and nothing records them.
+  The header of `PresolveRules+FreeColumnSingletons.swift` says, with the theorem, why
+  the point, the optimum, the duals, the basis and the ray still hold. **What a later rule
+  must keep:** in mode `.full` no rule derives a column bound from a row with two or more
+  active columns (bounds come from singleton rows, integer rounding and the collapse of
+  crossed bounds). A rule that tightens by activity in a mode where P6 runs makes the
+  test circular (a bound of another column derived through the row from the bounds of
+  this column) and has to answer that first.
+- **"Every `.boundedSingleton` is kept" holds for P6 alone.** The author's measurement on
+  the 184 planted: P6 alone takes 0; with the v0.1 rules 1 (seed 44); with the defaults 3
+  (seeds 41, 44, 95), and another rule removes 2. Not traced by the author (likely another
+  rule tightening or fixing a column of the row first, after which the working bounds
+  imply the cut bound). P6 alone fires 11 times beyond the 216 planted columns.
+- **G5 of the closing review of PRE-10 is open and its test was replaced.** Its model
+  (`min −x − 1e-5·u + 5e-9·v`, `x − s = 0`, `−1000u + v = 0`) lost the wording the finding
+  is about: P6 now takes u (u ≥ 0 is implied), presolve records v as improving forever,
+  the ray check refuses the record, the model is solved a second time. The test as filed
+  passes without a repair and is in `SlackColumnsReviewGapTests`, unchanged; the failing
+  test is `…WithTheSecondBlockKept` in `SlackColumnsReviewFindingTests` (the second
+  equation as two inequalities; both methods red). **A cost of the step: that model is
+  solved twice under the default presolve.**
+- **The invariants on the family (PRE-12.4, a test by Sonnet 5.5 at high effort):**
+  `impliedFreeSingletonsPostsolveInsideTheirBounds`, green: on the 100 instances under P6
+  alone, v0.1 + P6 and the defaults, for every column P6 removed (planted implied 216,
+  216, 215; planted bounded 0, 1, 3; neither 11, 11, 14) the expanded value lies within
+  its bounds as given (worst overshoot 0.0), the duals are feasible and complementary
+  (own reduced cost at most 4.4e-16), and the four basis expansions have m basic columns
+  (judged on 100, 42 and 43 runs; the others' known point is no vertex of the reduced
+  problem). **What it does not show:** it sends the known point down and back, and that
+  point lies inside every cut bound by construction; whether P6 is right to take the
+  three bounded singletons is not settled by it.
+- **The author's third finding, without a test:** after P6 takes a column, a later
+  collapse of crossed bounds of another column of the row puts that column half the gap
+  outside the box the test read, and the postsolved value outside its bound by
+  |a_ik/a_ij| times that. Not measured; put to the group's review.
+
+### The closing review of group PRE-12 (Opus 5.5 at high effort, 2026-12-13): nothing repaired
+
+Report, findings, mutants and logs: `handoff/review-pre12/group/`. 1 critical, 0 high,
+1 medium, 2 low, and one wording note without a test that the session filed. Each is a
+failing test; none is repaired (the owner's word covered the group, not its findings).
+
+- **Critical, repaired the same day (the next section): the default presolve returned a
+  wrong answer since PRE-12.3.** What follows is the state the review found.
+  `isImpliedFree` refuses crossed working bounds of the column itself and reads those of
+  the row's other columns as they are. `min x0 + 2r·x1`, `x0 + r·x1 = r`, a row
+  `x1 ≥ 1 + ε`, x0 in [0, r], x1 in [0, 1], r = 1e6, ε = 1e-7: the singleton row gives x1
+  the bounds [1 + ε, 1]; in the same pass P6 reads the implied range of x0 over them and
+  takes x0; x1 is then set at the midpoint and the postsolve gives x0 = −r·ε/2. Rerun by
+  the session in the checkout: both simplex methods answer "optimal" with
+  x = [−0.05000000016, 1.00000005], no warning; without presolve "infeasible". With the
+  rule as it was before PRE-12.3 (the guard `free` only, in the reviewer's scratch copy)
+  the same test passes. Test:
+  `ReviewPRE12GroupSimplexFindingTests.anImpliedFreeColumnIsNotTakenOverTheCrossedBoundsOfARowMate`
+  (4 issues). The reviewer measured the interior point likewise, and r = 1000, ε = 1.9e-7
+  (miss 9.5e-5); the session did not rerun those. The miss is the ratio of the two
+  entries times the crossing (half of it at the midpoint), and nothing limits the ratio.
+  Two paths beside it were given a test attempt before the repair (the next section).
+- **Medium, open, red:** where one unit in the last place of a bound is above τ (from a
+  magnitude of about 1e9) the nearest difference makes the test accept a bound the row
+  misses by more than τ in exact arithmetic: `x + y = 1e15`, y in [0, 0.3],
+  x ≥ fl(1e15 − 0.3): accepted, missed by 0.05. No engine answer worse than without
+  presolve was seen by the reviewer. The outward difference and quotient would refuse it;
+  their cost is a healthy bound with margin 0 refused at those magnitudes (rate not
+  measured). `ReviewPRE12GroupCoreFindingTests.aBoundThatTheRowMissesByMoreThanTauInExactArithmeticIsNotImplied`.
+- **Low, open, red:** `PlantedColumnKind.allCases` lists five of seven cases
+  (`allCasesListsEveryCase`); the reviewer hashed the generator's output on 60 seeds and
+  four kind lists before and after the group: bit for bit the same. The comment of the
+  PRE-12.4 test gives 1e-9 for τ, which is 1e-7 over max(1, the entry's magnitude)
+  (`theToleranceOfTheImpliedFreeTestIsTheNumberThePRE124CommentGives`; the test states the
+  comment's number: the repair is the comment). The rule file's header names a mode
+  `.reduceMILP` that `Presolve.Mode` does not have
+  (`PRE12FindingTests.everyModeTheRuleFileNamesIsAModeOfPresolve`, the session's test).
+- **Confirmed by the reviewer's runs (not rerun by the session):** the three bounded
+  singletons P6 takes under the defaults (seeds 41, 44, 95), four on the mixed family and
+  the unplanted ones are implied by the problem as given: a forcing row (P3) or a
+  singleton row fixed or tightened a row-mate first. Pushed towards each cut bound by the
+  objective, 192 runs on four engines with presolve on and off: every run optimal,
+  objectives equal to 1e-6, largest violation 1.8e-8. The 100 instances of the implied
+  family and 100 of the seven-kind family through both simplex methods and the interior
+  point with both crossovers, presolve on and off: all optimal and in agreement (duals
+  judged on the 80 minimisations). Eight mutants of the test, its tolerance and the guard:
+  all caught by the group's tests; no gap found.
+- **A cost of the group, measured by the reviewer:** 4 of the 100 instances of the implied
+  family (seeds 21, 46, 72, 93) are now solved a second time on every engine (presolve
+  records a column as improving forever after P6 moved a cost onto it, the ray check
+  refuses the record: the case of §13.17 item 28 (a)); none before the group. The answers
+  are right.
+- **Not checked by anybody:** rows that carry rounding, scaled models, integer row-mates
+  inside branch and bound, −0.0, stored zeros and NaN beyond reading, a ray past a finite
+  bound of a removed column, the four basis forms beyond the group's own test.
+
+### The critical finding repaired (2026-12-13, on the owner's word "Yes"): the promise is checked at the end
+
+The owner's word covered this one finding, with test attempts for the two paths beside it
+first. Brief, the author's report, the kit's diff and the logs:
+`handoff/redgreen-pre12/repair/`.
+
+- **The attempts, written and run by the session before any repair**
+  (`Tests/ZTronLPSimplexTests/ImpliedFreeRowMateTests.swift`). (a) The bounds of the
+  row-mate cross one pass after P6 took the column (`x1 + x2 ≥ 6 + eps`, `x2 = 5`): **red**,
+  8 issues, both simplex methods, "optimal" with x0 = −0.05 (eps 1e-7) and −0.095
+  (eps 1.9e-7), "infeasible" without presolve. A guard in `isImpliedFree` against crossed
+  row-mates would not have answered it: P6 reads sound bounds there. (b) No bound crossed,
+  the engine might leave the row-mate basic outside its bound within the tolerance: the
+  test **passes** on two models; that is one attempt and no proof. Both attempts pass on
+  the rule as it was before PRE-12.3. A third defect test for the interior point
+  (`ImpliedFreeRowMateInteriorPointTests`) was red with 6 issues on the code of the group
+  (both crossovers, three models).
+- **What is built** (the author of PRE-12, Fable 5.2 at high effort, in a scratch copy;
+  read and applied by the session): `PresolveWorkspace.impliedFreePromisesHold()` asks the
+  test of `isImpliedFree` again after the passes, for every column P6 took with a finite
+  bound, over the final working bounds of the columns its row had when it was taken (the
+  steps walked in reverse, as the postsolve walks them; the sums rounded outward by
+  `addingOutward`). `Presolve.run` asks once, after passes that ended without a halt;
+  where a promise fails it runs the passes again on a fresh workspace with
+  `takesImpliedFree` off (the rule of PRE-11: free columns only) and returns that run.
+  Two runs at most. No engine file changed, `normalizeBounds` and the tolerance are as
+  they were, `isImpliedFree` has no new guard.
+- **No new mathematics**: the check is the theorem of `ImpliedFreeColumns.lean`
+  (`expanded_within_bounds_of_box_pos`, `_neg`) with the final boxes for the boxes read;
+  no proof was written for it.
+- **Red to green, the tests unchanged**: the reviewer's test (4 issues → passes; now in
+  `ReviewPRE12GroupSimplexGapTests`, a settled finding leaves the finding suites), the
+  session's later-pass test (8 → passes), the interior point's (6 → passes). The author's
+  four tests in `PresolveTests` ("PRE-12 repair") pass: both models "infeasible" through
+  `Presolve.run`; the check false on them and true where a row-mate's bounds shrink
+  inside what was read; a withdrawn first run on a feasible problem keeps the column and
+  postsolves inside every bound up to the collapse's own 5e-8; **0 of 300 first runs
+  withdrawn** on the planted family under three rule sets.
+- **What a later rule must keep:** a rule that removes a column and leaves its working
+  bounds wider than the value it left with makes the check stricter (a healthy removal
+  can be withdrawn); a rule that removes a column while its bounds are crossed would make
+  the check read an empty box (today a crossed column is collapsed before it leaves: by
+  the fixed-column rule at the start of the next pass, or by the empty-column rule; read,
+  and measured on one model). A new step kind has to be given its case in the reverse
+  walk (the switch is exhaustive: it will not compile without one).
+- **Costs and what is open** (specification §13.17 item 30): the presolve twice on a
+  problem with a failed promise, and all its implied free columns given up; nothing tells
+  the caller (the author thinks a count in the statistics is owed: not built, the owner's
+  choice); path (b) open with its passing attempt; no mutant of the repair was run; no
+  test of `stop` during the second run; no test builds a removed row-mate of each kind.
+  The medium and the low findings of the review are open with their failing tests.
+
+## Duplicate rows, the detection (PRE-13, P7; built 2026-12-13) — for PRE-14, P8 and the owner
+
+`Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift`, on `PresolveWorkspace`.
+**Detection only:** nothing is removed, no pass calls it, no option names it. The default
+presolve is what it was.
+
+- **`normalizedRow(row:)`** → `(columns: [Int32], values: [Double], divisor: Double)`.
+  An entry is active when its column is active **and its stored value is not 0**. That is
+  not `rowCount`, which counts stored zeros: a row whose only entries in active columns
+  are stored zeros has `rowCount > 0` and no active entry here (PRE-14: do not read
+  `rowCount == 0` as "empty for the detection"). Sorted by column when the storage is not;
+  the first value is 1 exactly. A row without an active entry: no columns, divisor 0. It
+  answers for any row, active or not; only `duplicateRowPairs()` reads `rowActive`.
+- **`rowKey(row:)`** → `UInt64`: SplitMix64 folded over the entry count, each column and
+  the bits of each normalized value rounded to `CoreConstants.duplicateRowKeyBits` (30)
+  significant bits, ties to even. The same in every process. **Proportional rows do not
+  always share it** (below).
+- **`rowsAreProportional(i, k)`** → λ with `a_k = λ·a_i`, or `nil`. The test: the same
+  non-empty columns, both quotients of the divisors finite and not 0, every normalized
+  value finite and not 0, and `|p_j − q_j| ≤ 1e-10·min(|p_j|, |q_j|)`
+  (`CoreConstants.duplicateRowRatioTolerance`). Symmetric. **Not transitive.** λ is the
+  quotient of the first entries.
+- **`duplicateRowPairs()`** → `[(kept, removed, ratio)]`, ascending in `removed`,
+  `a_removed = ratio·a_kept`, `kept < removed`, no row both kept and removed. Rows are
+  visited in ascending order; each is compared with the kept rows of its key in ascending
+  order and paired with the first it is proportional to. Run it on a **fresh** workspace
+  for the planted family (after P2 or P3 a duplicate or its source can be gone).
+- **What the 1e-10 means for the merge** (`verification/lean/DuplicateRows.lean`,
+  `dot_tolerance`): `|a_kᵀx − λ·a_iᵀx| ≤ 1e-10·Σ|a_kj|·|x_j|`. That is not the
+  feasibility tolerance: PRE-14 has to say what it does when that sum is large.
+- **Cost:** one normalization per row and one more per comparison (the kept row is
+  normalized again each time). r rows of one key that are pairwise not proportional cost
+  r·(r−1)/2 comparisons; there is no cap, and §7.4 promises O(z + m + n) expected.
+
+Measured (exact arithmetic before the build, then the tests): normalized values of a row
+and of its multiples by 2, 0.5, 3, −7 within 4.2e-16 over 1.6 million entries; on the 100
+instances of six planted duplicates 600 of 600 found with their source, factor within
+1.48e-16, 1 pair among rows that were not planted, 0 cases of a source that was itself
+removed (that branch of `everyPlantedDuplicateRowIsFound` never ran).
+
+What must not pair (PRE-13.5, `nearDuplicatesAndFixedColumnsDoNotPair`), on the same 100
+instances: with one entry of every planted duplicate (or of every source) off by 1e-6 the
+601 pairs drop to 1 and no changed row is in a pair; with a fixed column appended whose
+entries are out of ratio, no row that carries it pairs until the fixed-column rule took
+the column out, and then all 600 are found, the list equal to the unchanged instance's
+bit for bit; the list does not depend on the stored order of a row's entries (1200 lists,
+0 different). For PRE-14: the detection reads `columnActive`, so **the pairs change when
+a column leaves**: call it after the fixed-column rule of the pass, and do not keep a list
+across a rule that removes columns.
+
+Open, each a failing test in `PRE13FindingTests` (nothing repaired; §13.17 item 31):
+
+- **A pair the key misses.** The row (0x1.0066fed4b1621p+0, 0x1.dc4a46b82d0f5p-1) and its
+  multiple by −7: `rowsAreProportional` answers −7, the keys differ, `duplicateRowPairs()`
+  is empty. No rounding avoids it (`rounding_separates`). 0 of 320,000 pairs on random
+  data, 72,176 of 400,000 aimed at a midpoint. The other readings are in item 31.
+- **A row whose normalized value underflows**, (1e200, 1e-200), is proportional to
+  nothing, not even to itself, and is skipped.
+
+Statements of this section that the step tests do not judge have their tests in
+`PRE13NoteTests` (stored zeros, two entries of one column, a row that can pair with
+nothing between two that pair).
+
+Records: `handoff/redgreen-pre13/` (the exact arithmetic, the Lean report and compile,
+the author's brief and report, the kits' diff, the logs).
+
+### The closing review of group PRE-13 (Opus 5.5 at high effort, 2026-12-13): nothing repaired
+
+`handoff/review-pre13/group/report.md` (the report, what the session ran itself, the
+tests, the mutants). 1 critical, 0 high, 1 medium, 1 low. Each is open and the owner's.
+
+- **Critical — a pair that is not a duplicate** (`ratio(from:to:)`). The test compares
+  the normalized values; where those are subnormal they carry an absolute error of about
+  2.5e-324, far more than 1e-10 of their size, and entries out of ratio round to one
+  value. (1e308, 1e-15) and (1e308, 1.2e-15) pair with ratio 1; (1e290, 1e-30) pairs with
+  a second entry 2e-10 off. The comment in the code ("stricter, never looser" below
+  1e-298) is wrong. It needs entries of one row more than about 5e-314 apart in ratio.
+  Red: `ReviewPRE13GroupFindingTests.entriesOutOfRatioBehindASubnormalQuotientDoNotPair`.
+  Beside it, the same cause at the other end: a normalized value that underflows to 0
+  makes the row pair with nothing (`PRE13FindingTests`). **Repaired the same day on the
+  owner's word: see the next section.**
+- **Medium — the cost inside one key.** 3125 rows of one key that are pairwise not
+  proportional: 15.5 s (debug), against 0.35 s for the same rows spread over 50 patterns;
+  about 4.3 µs a comparison, most of it normalizing the kept row again. Constructed data
+  (rows that agree to 30 bits and not to 1e-10). Red, a timing test of 16 s:
+  `manyRowsOfOneKeyCostAboutAsMuchAsRowsThatSpread`.
+- **Low — step 5's test holds the key, not the tolerance.** It stays green with the
+  tolerance at 2e-6 (mutant M6): an entry off by 1e-6 already has another key. The
+  tolerance is held by `theRatioIsReturned` and by the hand-built triple of
+  `everyPlantedDuplicateRowIsFound`. No test added.
+- **Three gaps closed by the reviewer's tests** (`ReviewPRE13GroupGapTests`, green; each
+  mutant run by the session: the group's 218 tests pass on it, the gap test fails): the
+  side of the tolerance (`min`, not `max`), the check of the inverse quotient, "the first
+  kept row".
+- **For PRE-14 (the reviewer's note, with a test in `PRE13NoteTests`):** a pair inside
+  the tolerance can move the removed row by more than the feasibility tolerance:
+  x1 + x2 and x1 + (1 + 9e-11)·x2 pair with ratio 1 and are 1.8e-7 apart at (0, 2000).
+  The merge has to check 1e-10·(1 + 1e-5)·Σ|a_kj|·max(|xl_j|, |xu_j|) against the
+  feasibility tolerance, and say what it does when the check fails or a bound is
+  infinite. The reviewer's reading: that check would also catch the critical finding.
+- **Confirmed, with tests in `PRE13NoteTests`:** the chain A, B, C in all six orders
+  (every returned pair passes the rule's own test, the lower index is kept, no row is
+  both kept and removed; with A first, C stays though it is a multiple of the removed B);
+  singleton rows of one column all pair with the first; what the test accepts meets the
+  proof's hypothesis up to rounding (worst 0.999999 of ε·|b_j| on 20,022 accepted pairs
+  here; the reviewer's exact figure on its sample, not rerun: 1.0000024).
+
+### The critical finding repaired (2026-12-13, on the owner's word "Yes"): the rounding of a small normalized value is charged
+
+`handoff/redgreen-pre13/repair/` (exact arithmetic, tests before, the Lean report, the
+brief, the author's report, the diff, the logs). The word covered this one finding.
+
+- **The rule now** (`ratio(from:to:)`): where p_j and q_j are both normal doubles the
+  test is the old one, bit for bit. Otherwise it is
+  `|p_j − q_j| + 2h ≤ fl(1e-10·min(|p_j|, |q_j|))`, h the smallest double: a value below
+  the normal range is within h/2 of its exact quotient, whatever its size, and that is
+  charged before the comparison.
+- **Proved** (`verification/lean/DuplicateRowsQuotientError.lean`): an accepted entry
+  has its exact quotients within 1e-10 of one another from either side
+  (`repaired_sound`), which is `|b_j − λ·a_j| ≤ 1e-10·|b_j|` and the same the other way
+  round for the exact ratio (`entries_of_q`, `entries_of_p`); the test as built was not
+  sound (`as_built_not_sound`). **For PRE-14: a returned pair meets the hypothesis of
+  `dot_tolerance` up to rounding, now also where the values are tiny.** The rounding
+  that is left: the returned ratio's (`rounded_ratio`), and for normal values the two
+  quotients' relative 2⁻⁵³ each, which the review measured as a factor of at most
+  1 + 2.4e-6 on the tolerance (its exact simulation; the suite's own sample stays below
+  1, `PRE13NoteTests`). The reviewer's check for the merge allows 1 + 1e-5.
+- **Exact arithmetic, both tests in doubles:** as built, 70,437 of 220,313 accepted pairs
+  with a subnormal value were out of ratio (worst 1.3e10 times the tolerance); repaired,
+  0 of 52,561; on 800,000 pairs around the smallest normal double and in the normal
+  range the two tests answer alike.
+- **The cost, an open question (§13.17 item 32):** an exact multiple whose normalized
+  value is below about 7.4e-314 is not paired any more (two entries of one row more than
+  313 orders of magnitude apart); above about 1.24e-313 it is. The doubles cannot tell
+  there: the exact double of (1e300, 1e-20) and a row 0.01 % off have one normalized row
+  (`DuplicateRowQuotientErrorTests.rowsWithOneNormalizedRowGetOneAnswerAndItIsNoPair`,
+  green). What should hold is red on purpose:
+  `PRE13FindingTests.anExactMultipleWithAVerySmallNormalizedValueIsFound`. The other
+  reading (compare the entries themselves with a fused product; it would also find the
+  row whose normalized value underflows to 0) is not built.
+- **Tests:** the reviewer's defect test and two of the session's were red before and
+  are green after, unchanged (checksums in the handoff folder); the reviewer's test is
+  now in `ReviewPRE13GroupGapTests`; the session's in `DuplicateRowQuotientErrorTests`
+  (4 green); the author's in `DuplicateRowQuotientRepairTests` (4 green). The group's
+  218 tests and `PRE13NoteTests` print the numbers they printed before.
+- **Still open from the review:** the cost inside one key (medium), step 5's test (low).
+
+## Duplicate rows, the merge and its postsolve (PRE-14, P7; steps 1 to 5 built 2026-12-13; **not among the default rules, step 6 not applied**) — for PRE-15, PRE-17, the owner
+
+Records: `handoff/redgreen-pre14/` (measurement, exact arithmetic, Lean brief and report,
+author's brief and reports, the kits' diffs, logs) and `handoff/review-pre14/` (one folder
+per step review: report, findings, mutants, the session's runs).
+
+- **What exists.** In `PresolveRules+DuplicateRows.swift`: `MergedRange`,
+  `mergedRange(kept:removed:ratio:)`, `movedOntoTheKeptEnd()` (step 1);
+  `activeEntries(row:)`, `mergeResiduals(kept:removed:ratio:)`,
+  `mergedEndRounding(bound:ratio:record:moved:)`, `duplicateRows() -> String?` (step 2).
+  In `PresolveWorkspace.swift`: `tighten(row:side:to:rounding:)`, the third writer of a
+  row end beside `substitute` and `relax`. In `Presolve.swift`: the step
+  `.duplicateRow(kept:removed:ratio:lowerFromRemoved:upperFromRemoved:)`, its cases in
+  `Statistics.count`, `undoRowDefinedColumns`, `expandDual`, `expandedBasis`,
+  `reduceBasis` (and in `impliedFreePromisesHold()` of the free-column file), and the
+  call in `runPasses` **after P1's test and before P2 and P3** (§7.4 puts P7 after the
+  empty rows and columns: PRE-17.1 sets the order). Constants
+  `CoreConstants.duplicateRowResidualUnits` (4) and `duplicateRowSmallestEntry` (2⁻⁹⁶⁹).
+  `.duplicateRows` is **not** in `.all`; mode `.full` only.
+- **The merge test** (§7.2 P7, "When a pair is merged, and when it is infeasible"): with
+  `r_j = fl(λ·a_ij − a_kj)` by a fused product, a pair is merged when every
+  `|r_j| ≤ 4·2⁻⁵³·|a_kj|` (a rounded multiple) or when
+  `E = Σ|r_j|·max(|xl_j|, |xu_j|) ≤ removalTolerance(row: k)`. Measured before the build
+  (`PRE14MeasureTests`): the review's check as written (no merge when a bound is
+  infinite) refuses 587 of the 600 planted duplicates; 329 planted pairs are exact, 271
+  are rounded multiples (worst 2.32 units). Proved (`DuplicateRowsMerge.lean`):
+  `box_deviation`, `removed_lower_pos` and its siblings, `rounded_multiple` (at most 4
+  units; 25/7 is the least constant for u ≤ 1/8), `residual_deviation`, the four
+  `infeasible_…`, `gap_alone_not_enough`. Left alone: a pair with an entry below 2⁻⁹⁶⁹,
+  a row crossed in itself, a quotient that is not finite.
+- **The verdict** `.infeasible` only when the gap exceeds `rowMagnitudeTolerance(kept)`
+  plus `E/|λ|` with E finite, and only for a pair that passes the merge test. A rounded
+  multiple with a residual on a column without a finite bound never gets a verdict (254
+  of the 600 planted pairs are of that kind): the engine finds it.
+- **Postsolve.** Dual: y > 0 leans on the lower end, y < 0 on the upper; if that end is
+  the removed row's, `y_k = y/λ`, `y_i = 0`; else `y_k = 0`
+  (`duplicateDualGoesToRemoved`; the same for a ray; a NaN dual stays on the kept row).
+  The reduced cost of a column moves by `y_k·r_j`, and by the rounding of `y/λ` even for
+  an exact pair. Basis: the logical of the row that supplied the end the merged row is
+  nonbasic at is the nonbasic one (the other bound for λ < 0, `.fixed` where the original
+  row is an equation), the other row's is basic. Merges into one row are undone in
+  reverse; a later merge that took the dual leaves 0 for the earlier one.
+- **What the planted family does and does not exercise.** All 600 planted duplicates are
+  merged under P7 alone, v0.1 + P7 and all + P7 (601 merges with one pair of a base's own
+  rows). 15 planted duplicates supply an end (one unit in the last place tighter than
+  the source's: the returned ratio is the rounded quotient, the planted factor in 538 of
+  600; `PRE14NoteTests.somePlantedDuplicatesSupplyAnEnd`): "never tighter after division"
+  under "Planted rows" above holds for division by the planted factor only. No kept row
+  takes two rows: chains rest on hand-built rows. At the known points the two rows of a
+  planted pair differ by at most 3.4e-14, 0.53 of four rounding units of the terms
+  (`PRE14NoteTests`).
+- **What a later rule must keep.** (1) A row end can now be another row's end divided by
+  a ratio: the kept row's `rlRounding`/`ruRounding` hold what that cost, but **the
+  removed row's `rowShift` and widenings do not follow the end** (the author's finding;
+  `PRE14FindingTests.whatWasMovedIntoTheRemovedRowsEndFollowsItIntoTheKeptRow`, red: 0
+  recorded where the removed row had 3e9): a later check judges a merged end at the kept
+  row's size; no healthy case that is refused for it was built. (2) P1's reason text
+  takes `lp.ru[i] − ru[i]` for "what was moved": not true of a merged row whose end is
+  the removed row's ("its activity is at least inf, above its upper bound inf";
+  `theReasonOfAMergedRowThatCannotHoldNamesFiniteNumbers`, red). (3) With the rule on, the detection runs once per pass
+  (cost not measured; PRE-17.2 caps it at two). (4) The doc of `Mode.boundsOnly` does not
+  name duplicate rows. (5) `reduceBasis` does not give `.fixed` back for a merged equation
+  with one end from each row (a hint at most). (6) `mergedEndRounding` returns 0 for a
+  quotient below the normal range that is not exact (at most half the smallest double is
+  lost; `theRoundingNumberOfAMergedEndBelowTheNormalRangeIsNotZero`, red).
+
+### The reviews of the five steps (Opus 5.5 at high effort each, 2026-12-13): nothing repaired
+
+| Step | Findings | Kept as | Gaps closed (mutants run by the session, all killed) |
+|---|---|---|---|
+| 14.1 | 1 low: a flag's comment is false after the move | `PRE141FindingTests` (red) | 1: `PRE141GapTests` |
+| 14.2 | **1 critical: the move of crossing ends** | `PRE142ReviewFindingTests` (red, 2 tests) | 2: `PRE142ReviewGapTests` |
+| 14.3 | 1 low: a comment on the reduced costs of an exact pair | `PRE143ReviewFindingTests` (red) | 2: `PRE143GapTests` (the chain one is also killed by step 5's own test) |
+| 14.4 | 3 low: `.fixed` not restored by `reduceBasis`; a comment; the planted part of the test | `PRE144FindingTests` (red) | 2: `PRE144GapTests` |
+| 14.5 | **1 high: the verdict in a chain** | `PRE145ChainVerdictFindingTests` (red; its second test is green) | none (one confirmation, `PRE145ChainFixedGapTests`) |
+
+- **The critical finding (14.2).** Ends that cross by up to `rowMagnitudeTolerance(kept)`
+  are moved onto the kept row's end. That tolerance is τ times the largest bound of the
+  kept row, the far side included: `−1e6 ≤ x + y ≤ 0` with `x + y ≥ 0.09` (tolerance 0.1)
+  is merged into `x + y = 0`, the removed row broken by 0.09: an infeasible problem comes
+  back reduced. With λ = 1000 a crossing of 9e-8 breaks the removed row by 9e-5. **The
+  sentence that asks for it is the session's** (§7.2 and row PRE-14.1, written before the
+  build; the brief named the wide tolerance): the wide one is right for the verdict and
+  wrong for the move. Smallest change, not built: move only when the gap is within
+  `removalTolerance` of the kept row and `|λ|·gap` within that of the removed row; a
+  larger gap that is not beyond the verdict's limit leaves the pair alone. It needs its
+  statement in Lean first (none covers the move).
+- **The high finding (14.5).** A kept row whose end came from an earlier near multiple
+  (deviation E1) is compared with a later row with only that row's E2: rows
+  `1e6x + 1e6y ∈ [−1, 1]`, `x + (1 − 5e-11)y ≤ 5e-7`, `2e6x + 2e6y ≥ 1.000002` on
+  x ∈ [−1, 1], y ∈ [0, 1] are called infeasible; y = 1, x = 5.0003e-7 − 1 satisfies all
+  three. Two ways out (the reviewer's): carry `E/|λ|` of the supplier with each end the
+  kept row takes and add it in the verdict (no verdict where it is infinite); or give no
+  verdict where the crossed end came from a merge that was not exact. Not built.
+- **The open choice** (§13.17 item 33): a rounded multiple is merged whatever the
+  bounds. Held both ways: `PRE14NoteTests` (green) and
+  `PRE14FindingTests.aRoundedMultipleFarOutKeepsTheRemovedRowWithinTheTolerance` (red:
+  at x = (1e10, −1e9) the removed row of `0.1·x1 + x2 = 0` and its triple is off by more
+  than τ where the kept row is within it).
+- **What the author did against its brief, once each:** a shell heredoc for one change
+  to its own test; `case .duplicateRow: break` added to the exhaustive switch of the
+  existing test helper `attainingColumn(ofStep:in:lp:duals:)` (the test target did not
+  compile without it; no assertion changed).
+- **Not checked by anyone:** an engine on a problem reduced with the rule (duals and
+  bases in the tests are known or hand-built); `expandBasis(_:primal:)` and
+  `expandBasis(_:duals:primal:)` with merges; other rules on a merged row beyond the 100
+  instances; chains of three or more; timing.
+
+## Duplicate columns, detection and domination (PRE-15, P8; built 2026-12-14; **not among the default rules**) — for PRE-16, PRE-17, the owner
+
+Records: `handoff/redgreen-pre15/` (exact arithmetic, Lean brief and report, the authors'
+briefs and reports, the kits, the logs of each application, the session's test runs, the
+whole suite) and `handoff/review-pre15/group/` (the closing review: brief, report,
+findings, gap tests, mutants, the session's runs). Proof:
+`verification/lean/DuplicateColumns.lean` (65 theorems, compiled clean).
+
+- **What exists.** In `PresolveRules+DuplicateColumns.swift` (new):
+  `normalizedColumn(column:)`, `columnKey(column:) -> UInt64?` (nil for an integer
+  column), `columnsAreProportional(_:_:) -> Double?` (step 1; they hand a column's active
+  entries to PRE-13's `normalized`, `key(of:)` and `ratio(from:to:)`);
+  `duplicateColumnPairs() -> [(kept:removed:ratio:)]`, the lower index kept, no cap
+  (step 2); `DuplicateColumnClass` (`.proportional`, `.dominated(cheaper:)`),
+  `classify(pair:)`, `duplicateCostTolerance` (step 3); `activeEntries(column:)`,
+  `dominationResiduals(kept:removed:ratio:)`, `duplicateColumns() -> String?` (step 4).
+  In `Constants.swift`: `CoreConstants.duplicateColumnCostTolerance` (1e-10). In
+  `PresolveWorkspace.swift`: the call in `runPasses()` **after `emptyColumns()`, last in
+  a pass**, only where `rules` names `.duplicateColumns` (PRE-17.1 sets the final order).
+  No new postsolve step: a fixing is P4's `.dominatedColumn(column:value:atUpper:)`
+  recorded under the rule `.duplicateColumns`. `.duplicateColumns` is **not** in `.all`
+  (PRE-16.6 puts it there); mode `.full` only.
+- **An active entry of a column** is a stored non-zero in a row that is still in the
+  problem (`rowActive`); a stored zero and an entry in a removed row are none.
+  `columnActive` is not read by the detection: the rule skips a pair whose column has
+  left. An integer column has no key and is proportional to nothing, itself included.
+- **The classification** reads the working costs and forms no quotient: with
+  `p = fl(λ·c_j)` the pair is proportional when `|c_k − p| ≤ 1e-10·max(|c_k|, |p|)`;
+  otherwise k is the cheaper column when λ > 0 and `c_k < p`, or λ < 0 and `c_k > p`, else
+  j. `nil` for a ratio that is 0 or not finite and for a cost that is not finite. The
+  comparison by `c_k/λ` in doubles names the wrong column for 31,689 of 200,000 costs
+  inside the band and for none outside it (exact arithmetic, part 5). For λ < 0 which
+  column is called the cheaper depends on which is called j
+  (`forANegativeRatioTheCheaperColumnDependsOnWhichIsKept`).
+- **The four cases** (§7.2 P8, the table): (k cheaper, λ > 0, k has no upper bound → j
+  fixed at its lower bound); (k cheaper, λ < 0, k has no lower bound → j at its lower
+  bound); (j cheaper, λ > 0, j has no upper bound → k at its lower bound); (j cheaper,
+  λ < 0, j has no upper bound → k at its **upper** bound). "No bound" is exact infinity
+  (1e30 is a bound). Where the bound the column would be fixed at is infinite, both
+  columns stay and the engine finds the ray. `normalizeBounds` runs on both columns of a
+  dominated pair before the cases are read, kept column first; a pair then left alone
+  has still had its bounds normalized.
+- **The residual test** (a decision of the session, §13.17 item 35; the row as first
+  written lost a feasible problem): with `r_i = fl(a_ik − λ·a_ij)` by a fused product the
+  column is fixed when every `|r_i| ≤ 4·2⁻⁵³·|a_ik|` (a rounded multiple, whatever the
+  bounds), or when the fixed column's range `w = xu − xl` is finite and every row has
+  `|r_i|·w` (over `|λ|` when the fixed column is j) within `removalTolerance(row: i)`.
+  Any other pair is left; so is a pair with an entry below 2⁻⁹⁶⁹. Proved over the
+  rationals: `dev_moveK`, `dev_moveJ`, `act_move…`, `rounded_move…`, `near_i` to `near_v`.
+- **Measured on the 100 planted instances.** 847 pairs (600 planted, 247 among columns
+  that were not planted; 123 with a negative ratio); 369 proportional, 478 dominated. All
+  277 planted dominated copies are fixed at 0 under P8 alone and under v0.1 with P8: 209
+  exact multiples, 68 rounded multiples (worst residual 2.14 rounding units), none through
+  the range test. A first pass makes 332 fixings: 55 of columns that are not planted
+  copies, 27 of a kept column, 6 at an upper bound, 19 in a pair with a negative ratio;
+  **every fixed column is, at the known optimum, on the bound it is fixed at**
+  (`PRE15NoteTests`, green; `cost_move…_lt_iff` says why). Postsolve (step 5): 668 fixed
+  columns over two rule sets, no reduced cost of the wrong sign, dual infeasibility 0.0,
+  complementarity 7.1e-15, m basic columns.
+- **What the planted family does not exercise.** The planted factors are 2, 0.5 and 3:
+  no planted pair has a negative ratio (the base columns give 123), no planted copy is
+  fixed through the range test, none at a non-zero value. Those rest on hand-built pairs.
+- **What a later rule must keep.** (1) PRE-16 merges the `.proportional` pairs this
+  group leaves alone: it must call `duplicateColumnPairs()` once and hand each pair to
+  one of the two treatments, and a pair skipped here for an infinite bound or a failed
+  residual test is **not** a pair to merge. (2) A product `λ·c_j` below the normal range
+  can be called proportional while far off (the author's finding 3; costs near 5e-324;
+  the wrong column is never named): it matters to the merge, which trusts
+  `.proportional`. (3) With the rule on, the detection runs once per pass with no cap
+  (§7.4 says twice per solve: PRE-17.2's). (4) The range test costs one
+  `removalTolerance(row:)`, O(row length), per row with a residual, per near pair. (5)
+  The doc comments of `record` and of `Options.Rules.duplicateColumns` ("Parallel columns
+  (reserved)") do not name what is built. (6) For λ < 0 the table takes one of two sound
+  fixings: a pair it leaves may be fixable read the other way round (a missed
+  reduction). (7) The file's header cites `forever_aplus` and `forever_b` for "improves
+  forever"; the proof has no `forever_` theorem for λ < 0 (`exchange…` covers the
+  direction).
+
+### The closing review of PRE-15 (Opus 5.5 at high effort, 2026-12-14): 0 critical, 2 high; nothing repaired
+
+Report with the session's corrections: `handoff/review-pre15/group/report.md`. Tests:
+`ReviewPRE15GroupFindingTests` (red on purpose: 2 tests, 3 issues),
+`ReviewPRE15GroupGapTests` (green, 2), `ReviewPRE15GroupSimplexConfirmationTests` (green,
+2, in the simplex tests).
+
+- **Both findings are in the range test** (the second branch of the residual test: a near
+  multiple inside its range), the part the session decided (§13.17 item 35). Neither
+  reaches a caller who did not name `.duplicateColumns`. On the 100 planted instances no
+  column is fixed through that branch.
+- **High: the fixings of one call add up.** Each pair is judged against
+  `removalTolerance(row:)` on its own; nothing counts what earlier fixings took from the
+  row. Columns j = (1, 1, 0) on [0, ∞), three k = (1, 1 + 9e-11, 0) on [0, 1100],
+  m = (−1, −1, 1) free; rows `= 0`, `= 3300·9e-11`, `x_m = 3300`; costs (0, 1, 1, 1, 0).
+  Each k passes alone (9.9e-8 of 1e-7); the three are fixed at 0 and row 1 is missed by
+  2.97e-7: the reduced problem no longer has the problem's only point, and with v0.1 and
+  P8 the presolve answers "solved" with the point that misses the row. The same defect as
+  the chain of the duplicate-row merge (item 34). **The reviewer's own numbers were
+  wrong**: it took the row's tolerance for 1e-9 (it is 1e-7), so its example with ranges
+  of 11 stayed 34 times inside the tolerance; the session rescaled and measured.
+- **High: the dual side of a near multiple.** The reduced cost of the fixed column is off
+  by `Σ y_i·r_i`; the range test bounds `|r_i|·w` and nothing bounds the duals. Columns
+  j = (1, 1), k = (1, 1 + 9e-11) on [0, 10], m = (1, 0); rows `= 2`, `= 1`; costs
+  (1, 1 + 1e-9, c_m): k is fixed at 0 and comes back with a reduced cost of −8.99e-7 for
+  c_m = −1e4 and −9.0e-3 for c_m = −1e8 (dual tolerance 1e-7). The objective is off by
+  9e-11 of its size. For a rounded multiple the same needs a dual near 1e7: not built.
+- **Ways out, none built:** keep, per row, the sum of what the fixings of a call have
+  moved and test against what is left (finding A only); or fix rounded multiples only and
+  leave every other near pair to the engine (reading (c) of item 35: both findings gone as
+  built, nothing lost on the planted family).
+- **One gap closed by a test**: the division by `|λ|` in the range test when the fixed
+  column is the kept one (mutant 01: the group's 239 tests pass, only
+  `aNearMultipleWithAFixedKeptColumnIsJudgedPerUnitOfZ` fails). Mutant 02 (no skip of a
+  pair whose kept column an earlier pair fixed) stops on the precondition of `deactivate`.
+- **Confirmed by runs:** the simplex on the reduced problem of `.all` with P8 and of P8
+  alone against the simplex on the problem: 30 planted instances, 201 firings, objective
+  within 3.1e-15; 400 random problems with three exact multiples of one column, ratios
+  of both signs, every cost order: 325 firings, 556 optimal comparisons, none off, no
+  feasible problem called infeasible, no unbounded one turned optimal. Decimal data times
+  the ratios 3, 7, 1/3, 1.1, −3, 1.3, 9 (exact rationals): worst residual 3.30 rounding
+  units of the allowed 4, so no exact multiple in decimal is refused. Read, not run: no
+  path reaches the rule without `.duplicateColumns`; the four cases match the exchange
+  argument for both signs.
+- **Not checked by anyone:** the interior point through the rule; `expandBasis` and
+  `reduceBasis` through its steps; `changed` and termination after `normalizeBounds`
+  moved a bound of a pair that is then left; statistics and `usedRulesBeyondV01`;
+  singleton columns of one row (all multiples of one another) and their order against
+  P5; mutants of the signs, the band and its `max`, `atUpper`, the finite-bound guard,
+  the rounding constant, `!isInteger`; three branches the author named (a non-zero fixing
+  over an infinite range, the reason path of `normalizeBounds`, the 2⁻⁹⁶⁹ guard); the
+  rule's running time.
+
+### The switch `Presolve.Options.nearDuplicateColumns` (built 2026-12-14 on the owner's word; §13.17 item 35)
+
+- Three readings of "which pairs of duplicate columns does P8 act on": `.accepted` (every
+  pair of the detection; no residual is computed), `.acceptedInsideRange` (the default: a
+  rounded multiple, or a near multiple whose fixed column's range keeps every row inside
+  its removal tolerance), `.left` (a rounded multiple only).
+- Read by `duplicateColumns()` (the domination) and by PRE-16's merge. A new reduction of
+  P8 must read it too: the three readings are compared on real models at the sweep, and a
+  reduction that ignores the switch spoils the comparison.
+- On the 100 planted instances the three readings take the same steps: that family cannot
+  decide the choice.
+- Tests: `PRE15SwitchTests` (green). The red tests of `PRE15FindingTests` and
+  `ReviewPRE15GroupFindingTests` run on the default reading and are unchanged.
+
+## Bounds that cross, and a row with one column (built 2026-12-14, before PRE-16.6) — for PRE-17 onward, every step that tightens a bound, the engines, the owner
+
+**The owner's word.** "(B) but I'm not an expert in this domain. We have HiGHS as open source on GitHub to compare against, what about that? And we make the same pick", to the
+question of the held step 16.6 (specification §13.17 item 37 (6), options (a) to (d)).
+
+**What is built** (specification §7.2, "Bounds that cross, and a row that asks for a value
+outside its column's bounds"; §13.17 item 37 (7); `handoff/redgreen-crossed-bounds/README.md`).
+
+- `CompiledLP.boundsCross(lower:upper:tolerance:)` is `lower − upper > tolerance`. It was
+  `> tolerance·(1 + |lower|)`. One definition, read by `normalizeBounds`, rule P5, both
+  engines and the simplex driver. Within the tolerance the two bounds become the midpoint.
+- `PresolveWorkspace.singletonRows()` returns `String?` (a reason, when the problem is
+  infeasible; `@discardableResult`). A row with one column that asks for a value outside
+  the column's working bounds no longer writes bounds that cross: it is judged by
+  `singletonRowHolds(row:coefficient:at:)` with the column at the end of its bounds nearest
+  to the row. That function saves six numbers of the row (`rl`, `ru`, `rlRounding`,
+  `ruRounding`, `rowShift`, `rowCount`), calls `substitute`, reads `emptyRowViolation`, and
+  restores them. The row holds: the column is fixed at that end. It does not: infeasible.
+- An integer column under `.integerRounding` keeps the path it had.
+
+**What a later step must know.**
+
+- **A singleton row never leaves a column with bounds that cross any more.** A test that
+  builds "bounds crossed within the tolerance" through a singleton row gets a column fixed
+  at the end of its bounds (inside them), or "infeasible". Five older tests were built on
+  the collapse and were rewritten (`handoff/redgreen-crossed-bounds/test-edits*.py`).
+- **A step that tightens a bound by arithmetic of its own can still make bounds cross by
+  rounding**, and from about 2²⁷ on one unit in the last place is more than 1e-7: the
+  absolute rule then says "infeasible" where the relative one said "one value". The rule
+  for rows with one column has the floor of §4.3 (four units in the last place) for that;
+  `normalizeBounds` has not. The closing review read the rules for this and found none
+  that makes bounds cross by a rounding of its own (`mergedBounds`, `substitute` and
+  `widen` are monotone; a working column bound is written in four places): read, not run.
+  Not looked at: a bound tightened at a node of the branch and bound above 2²⁹.
+- **A row against a bound of the model is judged too strictly, and two engines follow it
+  (the closing review of 2026-12-14, F1 and F2, open).** `1000·z ≥ 1000.000001` with z ≤ 1
+  misses the bound by 1e-9: the presolve says "infeasible", the simplex solves again without
+  presolve and answers "optimal", the interior point and the branch and bound answer
+  "infeasible". HiGHS answers "optimal". Any coefficient above 1 does it. Red tests:
+  `ReviewPRE16GroupInteriorPointFindingTests`, `ReviewPRE16GroupBranchAndBoundFindingTests`,
+  `ReviewPRE16GroupCrossedBoundsFindingTests`. **A step that makes a presolve's "infeasible"
+  reach a caller must know that this verdict is not yet as lenient as the engines'.**
+- **The verdict on two rows of one column depends on their order** (F3; HiGHS's does too):
+  the first row fixes the column, the second is judged there.
+- The first reading built, the absolute tolerance on the two bound values alone, refused 6
+  of 2,000 healthy rows (`noEmptyRowThatHoldsIsRefused`; a crossing of one unit in the last
+  place at 1.7e10) and disagreed with HiGHS on 5 of 13 models. Do not go back to it.
+- **The engines without presolve are not changed** and answer otherwise than HiGHS on three
+  models (`CrossedBoundsEngineFindingTests`, red; `CrossedBoundsEngineNoteTests` pins what
+  they answer). On `1e6·z = 1e6`, `1e6·z = 1e6 + 0.05` the default solve answers "optimal"
+  although the presolve says "infeasible".
+- With P8 among the default rules the presolve says "infeasible" itself on
+  `x + y = 1e8`, `x + y = 1e8 + 1`: no crossover runs, so no dual ray comes back
+  (`InfeasibleModelTests.anImprovingEmptyColumnDoesNotMakeAnInfeasibleModelUnbounded` asks
+  the engine without presolve for it).
+
+**Traps met while building it.** `#expect(workspace.mutatingCall())` does not compile: call
+into a `let` first. `setBounds` on a removed column traps ("a removed column has no bounds
+to change"), and a trap ends a serial run. A file-level `private let inf` is already taken
+in the simplex test target: write `Double.infinity`. Compare red lists only once the run's
+log has its "exit" line.
+
+**Proofs.** `verification/lean/CrossedBounds.lean` (the absolute rule implies the relative
+one; the midpoint misses each bound by at most half the tolerance; the relative rule's miss
+is unbounded) and `verification/lean/SingletonRowAtTheBoxEnd.lean` (no point of the bounds
+misses the row by less than the end nearest to it; a row refused at the end is refused
+everywhere in the bounds). Over the rationals; both compile with exit 0 and no output.
+
+## Duplicate columns, the merge and its postsolve (PRE-16, P8; steps 1 to 5 built 2026-12-14; **among the default rules since step 6, applied 2026-12-14 after the rule on bounds that cross: the next section**) — for PRE-17, every later rule, the owner
+
+**What is built.** Where `rules` names `.duplicateColumns`, a proportional pair of the
+detection (j kept, k removed, `a_k = λ·a_j`) is merged into `z = x_j + λ·x_k`, kept as column
+j. In `PresolveRules+DuplicateColumns.swift`: `mergedBounds(_:_:ratio:)` and the static
+`PresolveWorkspace.mergedBounds(keptLower:keptUpper:removedLower:removedUpper:ratio:)` (the
+one place the range is computed; `nil` for an overflow, a ratio of 0 or not finite, a bound
+that is not a number, a column with no finite value); `mergeCostsTest`, `mergeColumnsTest`,
+`freeMergeSplitsOntoBounds`, `mergeProportional(kept:removed:ratio:)`. In `Presolve.swift`:
+the step `.mergedColumn(kept:removed:ratio:keptLower:keptUpper:removedLower:removedUpper:)`,
+`splitMergedColumn` with `enum MergedSplit`, `boundNearestZero`, `nonbasicStatus(at:lower:upper:)`,
+`mergedColumnRay`, and the cases of `expandPrimal`, `expandPrimalRay`, `reducePrimal`,
+`expandedBasis` (four forms) and `reduceBasis`. In `PresolveWorkspace.swift`: the field
+`dualFeasibility`. All internal; nothing public is added.
+
+**The four tests of a merge, in the order they are asked** (all must hold; the switch
+`nearDuplicateColumns` reads the first and the last): the costs (a rounded product
+`|c_k − fl(λ·c_j)| ≤ 4·2⁻⁵³·max`, or under the default reading within
+`dualFeasibility·min(1, |λ|)`); a merged range exists; a merged column without any bound
+only where the split of 0 leaves both columns on a bound (or at 0 where a column has none);
+the columns (the residual test of PRE-15 with `max(|xl_k|, |xu_k|)` in the place of the
+range). `normalizeBounds` runs on both columns of a proportional pair before the tests, also
+where the merge then refuses.
+
+**What a later rule or a later step must know.**
+
+- After a merge the kept column's working bounds are the **merged range**, wider than the
+  column's own. A walk over the steps that asks what a column's bounds were when an earlier
+  step was recorded must read a merge step: the bounds are in the step. `impliedFreePromisesHold()`
+  does not (it skips the step) and is wrong both ways: `PRE16FindingTests`,
+  `ReviewPRE16Step2FindingTests` (red). The author's repair, not seen green and not
+  applied: `handoff/redgreen-pre16/step6-unfinished.diff`.
+- A merge of two one-sided columns with λ < 0 makes a **column without bounds**, which rule
+  P6 then takes as a free column singleton where it has one row. That is how planted seed 29
+  reaches open question 28 of the specification (a cost that is a rounding of the data,
+  read as improving): `ReviewPRE163FindingTests` (red), `PRE16NoteTests` (green).
+- An exhaustive `switch` over `Presolve.Step` needs the new case (the test helper
+  `attainingColumn(ofStep:in:lp:duals:)` got `case .mergedColumn: break`).
+- The pair's class comes from `classify` (cost band 1e-10 relative): costs further apart
+  are a dominated pair or nothing, never a merge (`costsFiveEMinus8ApartAreNeitherMergedNorFixed`).
+- The split: at a finite end of the merged range both columns get the bounds that compose
+  it, exactly; otherwise x_k goes to its finite bound nearest zero (0 without one; the
+  lower of two equally near) and `x_j = z − λ·x_k`; where that leaves x_j outside its
+  bounds, x_j goes to the bound it left through and x_k is the quotient, clamped into its
+  bounds. A NaN z gives NaN for both.
+- Statuses: the column the split leaves on a bound is nonbasic there and the other has the
+  status of z; z basic at an end leaves x_k nonbasic and x_j basic. In the forms without a
+  point the branch is not known and the result is a hint.
+- `reducePrimal` adds `λ·x_k` in the order the merges were recorded (a removed column can
+  be the kept column of an earlier merge) and does not clamp.
+
+**Measured on the 100 planted instances** (the tests print the lines): 323 planted
+proportional duplicates, all merged with P8 alone (228 exact multiples, 95 rounded; every
+cost a rounded product); 369 proportional pairs of the detection, 7 left as a merged column
+without bounds; 4221 splits by hand with worst `|x_j + λ·x_k − z|` 3.6e-15; 400 points
+through the walk, 0.0 outside a box; 200 points reduced and expanded over 740 merges, worst
+change of the objective 4.3e-14; 1600 bases expanded in four forms and reduced to what they
+came from, worst dual infeasibility 0.0.
+
+**The order of steps 2 to 4.** With the merge built and its postsolve not, PRE-15.5's
+`dominatedDuplicatesPostsolve` is red (344 issues) after steps 2 and 3 and green again,
+unchanged, after step 4. `plantedDominatedDuplicatesAreFixed` (PRE-15.4) changed in the two
+expectations that pinned the missing merge. Both are the session's decisions, in row 16.2.
+
+**The step reviews (Opus 5.5 at high effort, one per step; nothing repaired).**
+
+| Step | Findings | Red tests | Green gap tests and notes |
+|---|---|---|---|
+| 16.1 | none | — | `ReviewPRE161GapTests` (4) |
+| 16.2 | 1 high, 1 medium, both in `impliedFreePromisesHold()` | `ReviewPRE16Step2FindingTests` (2), `PRE16FindingTests` (2) | `PRE16NoteTests` |
+| 16.3 | 1 high, provisional (seed 29: a column recorded as improving forever) | `ReviewPRE163FindingTests` (1) | `PRE16NoteTests` |
+| 16.4 | none | — | `ReviewPRE164GapTests` (2) |
+| 16.5 | none | — | `ReviewPRE165GapTests` (2); `ReviewPRE165SimplexProbeTests` (4, in the simplex tests) |
+
+What the session measured on the two high findings (`PRE16NoteTests`): the point outside a
+bound by 5e-5 comes through the real postsolve with the review's rule set (v0.1, P4, P6,
+P8); with the default rules and P8 the same problem comes back within 5e-9; without P8 the
+review's rule set answers "infeasible" (the problem is infeasible by 1e-8 in exact
+arithmetic). The record on seed 29 is a cost of −2.4e-16 kept by the default reading of
+`zeroCost`; under `.withinRoundingFloor` there is none; with the rule among the defaults in
+a scratch copy both simplex methods refuse the record, solve again without presolve and are
+right on all 100 instances (`handoff/redgreen-pre16/default-probe-run.log`).
+
+**The whole suite on this state:** 178 red names, the 171 of the list before the group, the
+two finding tests of PRE-15's closing review and the five of this group; nothing else turned
+red and nothing red turned green (`handoff/review-pre16/session-whole-suite-red.txt`).
+`Scripts/lint.sh` exits 1 with the lines it had before the group. **Not run:** the
+reviewers' mutants by the session (seven were run by the reviewers; two of step 16.1 by
+nobody); the group's closing review; the standing build with warnings as errors.
+
+**Step 16.6 is not built.** The author stopped it unfinished; tests that pin the default
+rules change with it, and the filter run trapped in `emptyRowsAreCheckedAndRemoved`
+(specification row PRE-16.6 and §13.17 item 37).
+
+**Costs.** Lean 100,592 tokens; the author 274,084 tokens to the stop at step 2 and 102,462
+after it; the five step reviews 93,448, 116,784, 127,140, 93,115 and 117,979 tokens. Times
+are not quoted: the machine slept during the run (one build read 1130 s on the clock).
+
+
+**Step 6, rehearsed and held (2026-12-14, later; the owner's word was "close 16.6 group").**
+Read this before applying the step or before any later rule joins the default rules.
+
+- *What a rule that joins the defaults breaks, and how to find it.* The filter of the row
+  is not enough. With P8 in `Rules.all` the suite `PresolveTests` stopped in a trap
+  (`emptyRowsAreCheckedAndRemoved`: a model solved by presolve, then a dual handed to a
+  problem without rows): run it serially and skip the trapping test to see the rest
+  (`handoff/redgreen-pre16/step6-rehearsal/run-until-no-trap.sh`). Eleven tests of the
+  older rules had small models with two proportional columns once a row had left; they are
+  pinned to `beforeDuplicateColumns` in the kit, and what the default rules answer on those
+  models is pinned in `duplicateColumnsAreInTheDefaultRules`. Then run the **whole suite in
+  a scratch copy** and compare the red names with the list before the step: that found
+  three more tests to bring up to date and the finding below. (A scratch copy without
+  `verification/lean` and the specification turns five tests of the cuts red that read
+  those files: not findings.)
+- *The repair of `impliedFreePromisesHold()`* is in the kit, not in the checkout. At a
+  merge step of the reverse walk the removed column is present again and the kept column
+  is read with the bounds the step carries. It has no proof of its own: it puts together
+  the split (each column inside the bounds of the step, `DuplicateColumnsMerge.lean`) and
+  the promise over a box (`ImpliedFreeColumns.lean`). No one has reviewed it.
+- *The finding that holds the step.* `x + y = B`, `x + y = B + δ`, x, y ≥ 0 has no point.
+  The merge makes one column of x and y; the two rows are then singleton rows, and
+  `normalizeBounds` reads bounds that cross by up to `primalFeasibility·(1 + |lower|)`
+  (1e-7 relative by default; I first wrote 1e-8 and the test corrected me) as a fixed
+  column at the midpoint. Presolve answers "solved"; the interior point and both simplex
+  methods answer "optimal" (a point that misses each row by δ/2), and "unbounded" beside
+  an empty column that improves forever; without P8 they answer "infeasible"
+  (`InfeasibleModelTests`, findings A3-01 and B3-01). On ONE column the same two rows are
+  answered "optimal" by every engine today, with any rule set: that part is older than
+  the group. So any rule that turns rows into singleton rows of one column (P8 here; P7
+  and the doubleton equations later) widens what reaches that midpoint. Tests:
+  `PRE166FindingTests`, `PRE166SimplexFindingTests`, `PRE166InteriorPointFindingTests`
+  (red), `PRE166NoteTests`, `PRE166SimplexNoteTests` (green; the last turns red with the
+  step, with the three of `InfeasibleModelTests`).
+- *The engines take no presolve options* (`presolve: Bool` only): a rule outside the
+  defaults cannot be run through `Simplex` or `InteriorPoint` from a test in the checkout.
+  Measure in a scratch copy with the rule in `Rules.all`, or presolve by hand and solve
+  the reduced problem.
+- *To apply:* `verification/implementation/handoff/redgreen-pre16/step6-kit/apply-step6.sh check`,
+  then `write` (it starts the step in the journal, copies eight files, runs the row's
+  filter and closes the step). Then the closing review, whose brief and setup script are
+  drafted in `handoff/redgreen-pre16/step6-rehearsal/`. Not done: the standing build with
+  warnings as errors; the whole suite on the checkout after the new `PRE166…` files (they
+  add tests only; their own filter was run).
 
 ## `Cut` (CUT-03) — for CUT-05…CUT-13
 - `Sources/ZTronLPBranchAndBound/Cuts/Cut.swift`, internal. Fields as §6.2 (`var`, but build cuts
@@ -293,13 +1778,19 @@ Each brief for a later group quotes the part that concerns it.
   `clean` and `cosine` assert strictly ascending columns). `violation(at:)`, `norm`,
   `setEfficacy(at:)`, `cosine(with:)` (0 for a cut without a nonzero coefficient, never NaN for
   finite cuts; norms are computed with the largest magnitude divided out).
-- `clean(against:minEfficacy:at:) -> Cut?` is §6.7 for every family, and the only place that
-  stores the efficacy selection orders by: `nil` for a right-hand side or coefficient that is not
-  finite (a back-substitution can overflow `lower` to +∞), for a dropped term on an unbounded
-  column, dynamism above 1e6 (over the terms left after dropping), more than max(100, n/2) terms,
-  efficacy below `minEfficacy`; a `.gomory` cut is then relaxed by 1e-9·(1 + |lower|) and tested
-  for efficacy once more. What it returns can go to `appendingRows` as
-  `(columns, coefficients, lower, +∞)`. Cover cuts go through it too (row CUT-09.5 was amended).
+- `clean(against:minEfficacy:at:lower:upper:) -> Cut?` is §6.7 for every family, and the only
+  place that stores the efficacy selection orders by (as it stands after CUT-05.14; `lower` and
+  `upper` are the bounds it works against, the lp's by default). With floor = `Cut.floorRatio`
+  (2 / `maxDynamism`) × the largest coefficient in magnitude, a coefficient below the floor is
+  dropped at the bound that weakens the cut or raised to the floor about the other, whichever
+  takes less of the violation at the point (signed distances; the drop on a tie; with one bound
+  infinite the way that is left; with neither, `nil`). `nil` also for a right-hand side or
+  coefficient that is not finite, more than max(100, n/2) terms (a raised coefficient is a
+  term), efficacy below `minEfficacy`; a `.gomory` cut is then relaxed by 1e-9·(1 + |lower|) and
+  tested for efficacy once more. The dynamism test is still there and nothing reaches it: after
+  the cleaning the largest is below 7.5e5 times the smallest (review of CUT-05.14). What it
+  returns can go to `appendingRows` as `(columns, coefficients, lower, +∞)`. Cover cuts go
+  through it too (row CUT-09.5 was amended).
 - `Cut.loweredBound(_:dropping:at:)` never rounds the right-hand side up (fused multiply-add,
   `nextDown` when the product is not exact).
 - Clean against the same `CompiledLP` whose bounds the shift and back-substitution used, and those
@@ -308,112 +1799,76 @@ Each brief for a later group quotes the part that concerns it.
   valid for optimality only.
 - CUT-10: `cosine` assumes ascending, duplicate-free supports. The efficacy of every cut `clean`
   returns is finite and at least `minEfficacy`.
-- Open (review of CUT-03, finding 3, not adopted): terms between 1e-12 and 1e-6 of the largest
-  reject the whole cut for dynamism; the reviewer proposes to drop them at their bound instead.
-  Decide on the counts of CUT-18/CUT-22 (how many Gomory cuts are lost to dynamism).
+- Closed by CUT-05.14 (review of CUT-03, finding 3: terms between 1e-12 and 1e-6 of the largest
+  rejected the whole cut for dynamism): no coefficient is left below the floor. What it cost is
+  open in its place and is the owner's choice: a small coefficient is dropped or raised for
+  whatever that takes of the cut (three failing tests in `CutReviewFindingTests`; the measured
+  record is in "The small terms on real problems", below).
 
-## `Tableau` (CUT-04, after its review) — for CUT-05, CUT-06, CUT-07
+## `Tableau` (CUT-04, as it stands after CUT-05.15) — for CUT-06, CUT-07
+
+Rewritten 2026-12-12, when the first design left the code (CUT-05.15). What this section said
+of `row(ofBasicColumn:)` with its `rowError`, of `Tableau.weight` and `hopelessRowError`, of
+`Tableau.dot`, `ShiftedRow`, `gamma(integer:f0:)`, `fractionRounding` and `formulaRounding`
+described that design and is gone with it; the second design is in the sections from
+"`Tableau.measuredDot` (CUT-05.7) and its review" on. What still stands:
+
 - `Sources/ZTronLPBranchAndBound/Cuts/Tableau.swift`, internal, `Sendable`.
   `init(lp:basis:x:strategy: Simplex = Simplex()) throws(NumericalError)`: `.factorizationFailed`
   for a status array of the wrong length or with a number of `.basic` entries that is not m;
   `.singular` rethrown; preconditions `lp.scaling == nil`, `x.count == n`. The cut loop answers a
   throw by separating nothing. A second `init(lp:basis:x:scaled:factorization:)` takes a ready
-  factorization (tests).
+  factorization (tests; `modelWithASolveThatIsOff` in `CutTests` hands in one that is off).
 - The basis is factored from the scaled copy (`Scaler.scale(lp.relaxed(), mode: strategy.scaling)`,
   what an engine factors) and every solve is unscaled by the tableau: B_s = R·B·D with D = c_j for
   a basic structural and 1/r_i for a basic logical, so row r of B⁻¹ is ρ_i = d_r·(B_s⁻ᵀe_r)_i·r_i.
   The scaled copy is gone when `init` returns; `basicValue` (one per basic position: `x[k]`, or
-  the row activity for a logical) is kept for `value` and for the row error.
+  the row activity for a logical) is kept for `Row.value`.
 - `basic: [Int32]` is ascending by column of `[A −I]` (structural j, logical n+i), built from
   `basis.status` alone; `position[j]` is the index into it or −1. This is NOT the engine's
   `basis.basic` order.
-- `row(ofBasicColumn j: Int) -> (structural: [(column: Int32, entry: Double, error: Double)],
-  logical: [(row: Int32, entry: Double)], value: Double, rowError: Double)?`: the row reads
-  `x_j + Σ ᾱ_k·x_k + Σ ᾱ_{n+i}·s_i = 0`, `s_i = a_i·x`. `nil` only when
-  `rowError(ofBasicColumn:)` is not finite or reaches `Tableau.hopelessRowError` (0.5, a
-  short-cut: the relaxed cut would be trivial): skip that row. `logical` entries carry the ROW i, not n+i. Both lists ascending; every
-  nonbasic column (`.atLower`, `.atUpper`, `.fixed`, `.free`: read `basis.status`) appears once
-  unless none of its products is other than zero or its sum is certified exact and 0.
-- **The row error bounds what the derivation drops over the box** (after the review of CUT-05.3):
-  `rowError = Σ_k (|d_k| + e_k)·w_k` over the basic columns, d_k = (ρᵀ·B − e_r)_k with the
-  unscaled ρ and B, e_k the rounding bound of that dot product, w_k = max(1, |v_k|, the column's
-  finite bounds in magnitude) (`Tableau.weight`; `rl`/`ru` of row i for a basic logical, whose hit
-  −ρ_i is exact), everything summed upward. The derivation drops Σ d_k·x_k at EVERY feasible
-  point: measured at the LP point only, a basic column at 0 with a bound of 1e6 and d = 1e-12
-  passed and the cut was off by 2e-6 there. A basic column with an infinite bound is weighed by
-  what is finite: the one gap left, to count in CUT-18. A NaN bound gives NaN and no row. It is
-  handed out as `rowError` and `shifted` adds it to `valueError`.
-- **A row's error relaxes the cut; it never refuses the row** (user, 2026-12-03: refusing a
-  correctly factored basis is not acceptable; a miss of 2⁻⁴⁰ times a row bound of 1e4 is 9e-9
-  and was refused by the old 1e-9 filter). With V = `valueError` (rounding of x̄'s sum, Σ e_j·|bound_j|,
-  `rowError`, and from CUT-05.6 the rounding of f₀ itself: 2⁻⁵⁴ for x̄ in (−0.5, 0)) and
-  m = min(f₀, 1 − f₀) of the computed f₀: Σ γ̂_j·t_j ≥ 1 − V/m − 3u holds at every feasible integer
-  point for ANY size of V (each γ is a quotient by f or 1 − f, so γ(f₀) ≥ (1 − |η|/m)·γ(f*)
-  exactly; a wrap of the fraction needs |η| ≥ m, where the relaxed cut is trivial). Checked in
-  exact arithmetic on 1.15 million cases by the reviewer of CUT-05.4. So: CUT-05.6 gives `nil`
-  when V ≥ m; CUT-06.4 takes `V/m + formulaRounding` (8·ulp(1)) off `lower`, rounded toward the
-  weaker cut, beside §6.7's fixed 1e-9·(1 + |lower|); the efficacy test decides. An error of 9e-9
-  costs between 1.8e-8 and 9.1e-7 of the cut's violation. Do not reintroduce a refusal by the
-  size of the error; if CUT-18 shows the infinite-bound gap matters, the defense is a limit on
-  Σ(|d_k| + e_k) over basic columns with an infinite bound (or a bound implied by row
-  activities for them), not a cap on the relaxation.
-- **Every structural entry carries `error`**, the rounding bound of its own dot product:
-  (products that are not zero) × `ulpOfOne` × Σ|ρ_i·a_ik|. It bounds fl(ρᵀa_k) against the exact
-  ρᵀa_k for the ρ that was computed (checked against a compensated dot product on every real row
-  in `expectRowsMatchDense`); it says nothing about the error of ρ. **A sum certified exact has
-  `error` 0** (`Tableau.dot(_:column:of:) -> (value, error, exact)`: every product at least
-  `smallestCertifiedProduct` = 2⁻⁹⁶⁸ in magnitude with FMA remainder 0, every addition with
-  two-sum remainder 0), and an exact 0 is left out: a proof, not a threshold (74 of 568 entries on
-  the 30 small LPs, most entries of a 0/±1 model). A sum that cancelled to 0 through rounding is
-  still handed out as (0, error > 0). Nothing else is judged in the tableau: "within its bound" is
-  not "small" (on an ill-conditioned basis `error` reached 9e-6 and hid a real entry of 6e-6).
-- **How the bounds are used (settled after three rounds; do not reintroduce a leave-out rule or a
-  zero threshold):** `GomoryCuts.shifted` keeps every entry handed out; `ShiftedRow.Entry.error`
-  carries e_j (0 for a logical); a free column, or a status naming an infinite or NaN bound, with
-  ANY entry handed out gives `nil`; `valueError` = rounding of the sum + Σ e_j·|bound_j| +
-  `rowError`. CUT-05.6 raises each γ_j by `error / min(f₀, 1 − f₀)` and takes `.nextUp`: γ is
-  continuous in a′ with that slope at most, and t_j ≥ 0, so the raised cut is valid for the exact
-  entry whatever the column's bounds. CUT-05.4 computes the complement as `ceil(a′) − a′`
-  (`gamma(integer:f0:) -> Double?`, `nil` for an `a` that is not finite or an f₀ outside (0, 1):
-  no cut from that row; its downward error is relative, 3·2⁻⁵³, which CUT-06.4's
-  `formulaRounding` covers). CUT-06.4 refuses a cut when `valueError / min(f₀, 1 − f₀)` (plus
-  `formulaRounding`) exceeds `1e-9·(1 + |lower|)`, and again against the cleaned cut's `lower`.
+- **`row(ofBasicColumn:) -> Row`** (the `wholeRow` of CUT-05.8 under its final name), never
+  `nil`: every column of `[A −I]` with an entry, the basic ones included, each entry as
+  (entry, low, error) by `measuredDot`; the multiplier of a row whose logical is basic and is
+  not the row's own column is set to 0 first (fix cycle 1 of CUT-05.13,
+  `verification/lean/GomoryBasicLogicals.lean`). The row is an identity for any ρ; nothing
+  judges how close ρ is to a row of B⁻¹. `logical` entries carry the ROW i, not n+i.
+- **A row's error relaxes the cut; it never refuses the row** (the owner, 2026-12-03: refusing
+  a correctly factored basis is not acceptable). In the second design: the cut of a row is
+  relaxed by `GomoryRow.relaxation` = `valueError / M + dropped` (M = min(f₀, 1 − f₀) up to
+  rounding, every operation upward), and a row is refused for the size of it only where the
+  relaxed cut would be trivial (`.trivial`). Do not reintroduce a refusal by the size of the
+  error.
+- **Nothing is judged small in the tableau**: "within its bound" is not "small" (on an
+  ill-conditioned basis an entry's own bound reached 9e-6 and hid a real entry of 6e-6). An
+  entry is left out only when its three numbers are 0. What is small is settled later, on the
+  γ of the terms (`settleSmallTerms`, §6.5 step 3) and on the cut (`Cut.clean`, §6.7).
 - **Integer flags of logicals** (`integerFlags(of:)`, `logicalIsInteger`): every column of the row
   integer with an integral coefficient, tested exactly; the row bounds are NOT part of the flag.
-  `shifted` tests the bound the status names, so read `ShiftedRow.Entry.isInteger`, never the
-  flag alone. The flags hold only for the unscaled `lp` they were built from: rebuild them once
-  per round (CUT-07.2 passes them in; computing them is O(n + m + nonzeros)).
-- **CUT-06 carries the rounding of the back-substitution** (rows amended before the group, §6.5
-  step 4): `coefficientError[k]` and `constantError` are the exact remainders (FMA, two-sum) of
-  every product and addition; CUT-06.4 moves a rounded coefficient outward about a finite bound of
-  its column (`c + E` at a finite `xl`, costing `2·E·max(0, −xl)` of `lower`; else `c − E` at a
-  finite `xu`; `nil` on a free column) and takes `constantError` off `lower`.
+  `shifted` tests the bound it shifts by, so read `Shifted.Term.isInteger`, never the flag
+  alone. The flags hold only for the unscaled `lp` they were built from: rebuild them once per
+  round (CUT-07.2 passes them in; computing them is O(n + m + nonzeros)).
 - **`value` is the point's coordinate** (`x[j]`, or the row activity for a basic logical): good
   for choosing the most fractional row, NOT the right-hand side of the shifted row. A cut's f₀
-  comes from x̄ = −Σ ᾱ_k·bound_k, which CUT-05.2 computes into `ShiftedRow.value` (an engine's
-  1e-7 miss on a row times an entry of 100 gave a cut violated by 2e-5 at a feasible integer
-  point when f₀ came from the point).
-- Logical bounds are [rl_i, ru_i] on s_i = a_i·x. Check that the bound a status names is finite.
-  `row` already calls `rho`: calling `rho` again for the same row doubles the solve.
-  `integerColumns` is a list: build a bitmap once per round. Guard against entries that are not
-  finite before the γ formulas.
+  comes from the shifted row's own right-hand side, `Shifted.value` (an engine's 1e-7 miss on
+  a row times an entry of 100 gave a cut violated by 2e-5 at a feasible integer point when f₀
+  came from the point).
+- Logical bounds are [rl_i, ru_i] on s_i = a_i·x, tightened by the row's activity in
+  `GomoryCuts.bounds(of:lower:upper:)` (CUT-05.9). `row` already calls `rho`: calling `rho`
+  again for the same row doubles the solve.
 - Cost: init = scaling + one scaled copy + the factorization (⅔·m³ flops and about 16·m² bytes
   transient with the dense LU up to 1,500 rows; the sparse QR above). Per `row`: one `btran`
-  (O(m²) dense), a pass over the basic columns of the scaled matrix and one over the nonbasic
-  columns of A. Nothing is cached. MEM-02.3 will replace the `makeFactorization` call.
+  (O(m²) dense) and one pass over all columns of A. Nothing is cached. MEM-02.3 will replace
+  the `makeFactorization` call.
 - Test helpers in `CutTests`: `denseTableau(lp:basis:)` (independent Gauss–Jordan reference, rows
   in ascending basic-column order), `solvedLPs(_:seed:)` (continuous), `solvedRelaxations(_:seed:)`
   (relaxed `randomMILP`, integer columns kept in `lp`, at least one fractional basic integer
-  column across 10), `extendedPoint(_:)`, `relativelyClose`, `badlyScaledBasis`.
-- Open for the cut measurements (CUT-18/CUT-22), with the dynamism proposal under `Cut`: the small
-  entries of real rows (at most 2e-15 on 1,622 rows of small LPs; 611 of 9,878 entries) are errors
-  of ρ, eleven orders above their own `error`. They reach the cut as small coefficients, which
-  `clean` drops against the column's far bound or, without one, rejects the cut for; a cancelled
-  zero on a free column loses its row. Count both losses before deciding anything. A per-entry
-  bound for the error of ρ exists on paper (E_j = Σ over basic k of the row-equation miss d_k
-  times the tableau column's entry, one `ftran` per screened entry; it covered 667 of 667 noise
-  entries and 0 of 10,373 real ones) and is not built; treating a true nonzero as zero is the
-  unsafe direction.
+  column across 10), `extendedPoint(_:)`, `relativelyClose`, `badlyScaledBasis`,
+  `expectRowsMatchDense`. Four tests measure the second design against the first and keep a
+  copy of the removed code in the test file (`firstOrderDot`, `nearestGamma`).
+- The question this section left open for the cut measurements (the small entries of real rows
+  are errors of ρ and reach the cut as small coefficients) is measured and partly answered: the
+  section "The small terms on real problems".
 
 ## Panel runner (BEN-01, BEN-02, after their reviews) — for MPR-05, PRE-25, CUT-18, CUT-22
 
@@ -423,8 +1878,15 @@ Each brief for a later group quotes the part that concerns it.
 - Records go to `.corpora/miplib2017/panel/<label>.jsonl.partial` and are renamed to `<label>.jsonl` when the run ends by itself; a stopped run (exit 143) leaves the partial file and the earlier results of the label untouched. Per instance: one `read` record (`rows`, `columns`, `nonzeros`, `integers`, `sense`, `readSeconds`), one record per strategy (`status`, `wall`, `seconds`, `objective`, `bound`, violations, `peakRSSBytes`, and the counters below) or an `error` record (killed, crashed, "extract failed: …", "could not start the runner: …"; paths scrubbed to `<repo>`, `<tmp>`, `~`), and one `phase: "presolve"` record (`presolveRowsRemoved`, `presolveColumnsRemoved`, `presolveSeconds`, or `presolveStopped`). `load_records(path)` returns `(meta, runs, order)`; the presolve record is under `meta[instance]["presolve"]`.
 - Counters (record field ← property): simplex runs `iterations`, `phase1Iterations`, `refactorizations`, `iterationsPerSecond`; interior point `iterations`, `crossoverIterations`, `crossoverPhase1Iterations`, `crossoverRefactorizations`, `rateKind: "ipm"` (its rate is not comparable with a simplex rate); search runs `nodes` ← `nodesProcessed`, `nodesOpen`, `lpIterations`, `nodesPerSecond`, `incumbentsBySource` (keys `lp`, `rounding`, `diving`); `auto` is unwrapped from `AnySolutionAnalysis` and carries `engine`. The presolve counts are those of `Presolve.run(lp)` in its default mode (the LP engines' presolve), run after the strategy and stopped at its limit, only in the first runner of an instance (the script sets `ZTRONLP_PANEL_PRESOLVE=1` for it; a runner started by hand without it writes no presolve record): a search presolves in its own mode (`.boundsOnly` today), so for `bbdual` rows they are not what the search solved. MPR-05 adds the `ZTRONLP_MILP_PRESOLVE` switch to the runner.
 - Summary: the instance table, a second table of counters (instance, strategy, iterations/s, nodes/s, incumbents by source, peak RSS MB), then class counts in five buckets: solved, bound, point, nothing, wrong. An LP engine's `optimal` on a model with integer columns is a relaxation: `bound`, never `solved`. A ✗ is `wrong` only. `compare.py` lists a regression when A is solved or bound and B is neither, a ✗ in B once, and a slowdown over 1.5× (both above 1 s) only between two runs that both ended with an answer; it prints both labels' rates side by side.
-- Safety built in: two runners at most; each in its own session, killed at limit + 60 s; SIGINT/SIGTERM/SIGHUP (where not ignored at start) are noted by the handler and acted on by the main thread: live runners killed, temp parent removed, summary of the partial file, exit 143; stale `panel-<pid>-…` temp directories of dead runs are removed at start. No memory watchdog yet (BEN-03, outside this run's scope).
+- Safety built in: two runners at most; each in its own session, killed at limit + 60 s; SIGINT/SIGTERM/SIGHUP (where not ignored at start) are noted by the handler and acted on by the main thread: live runners killed, temp parent removed, summary of the partial file, exit 143; stale `panel-<pid>-…` temp directories of dead runs are removed at start. Since BEN-03 every runner is watched at 4,096 MB + 2 GB and `--parallel` is capped by memory (section below).
 - `base-quick` on the tree of 2026-12-03 (presolve rules up to P2 in `.all`): `bbdual` proves `gt2` (21166) and `22433` (21477); it finds no incumbent in 15 s on `aflow30a` (bound about 1067, 245 nodes/s), `10teams` (bound 917, 10 nodes/s), `a1c1s1` (bound about 1715, 4 nodes/s) and `trento1` (no node finished); `dual` solves five relaxations and stops at 10 s on `trento1` (739 iterations/s; `a1c1s1` 753/s). `10teams`: presolve removes 15 rows and 225 columns.
+
+## Memory watchdog and sweep driver (BEN-03, 2026-12-09) — for PRF-03, DEF-10, G0
+
+- `Scripts/miplib/watchdog.py`: `watch(proc, limit_bytes, on_kill) -> stop` (a daemon thread reads `ps -o rss= -p <pid>` at once, then every 2 s; above the limit `proc.kill()`, then `on_kill(rss)` in bytes; `stop()` joins it, so `on_kill`'s record is complete when it returns); `rss_bytes(pid)`; `limit_for(budget_mb)` = budget + 2 GB (`HEADROOM_BYTES`); `memsize()`; `cap_parallel(parallel, budget_mb, memory=None) -> (at a time, most that fit)` with the runners' limits together at most 75 % of the memory; `cap_line(...)`. `on_kill` runs on the watchdog's thread: append to a list, never wait for the thread that calls `stop()`.
+- `Scripts/miplib/sweep.py` (drive.py for one tree): `python3 -I Scripts/miplib/sweep.py [--parallel P] [--threads T] [--limit S] [--budget MB] [--only NAME…] [--tmp DIR] [--dry-run]`; records in `.corpora/miplib2017/sweep2/results.jsonl`, resumable by `job` lines, no `tree` field. Module functions PRF-03 builds on: `plan(opts) -> (small, big, members)` (prints the count line, excludes instances with a `job` line), `run(name, mps, opts)` (needs `opts.threads`, `opts.limit`, `opts.budget`), `job`, `dry_run`, `process_timeout(limit)`. A memory kill: `error` "killed by the memory watchdog at …", `"killed": "memory"`, `killedRSSBytes` on every strategy not reported and on the `job` line; that is what the ledger's `killed` blocker (§11.4) reads.
+- `run-panel.py`: `run_one` returns six values (the sixth: the watchdog's reading or None); memory kills are recorded on the strategy and presolve error records the same way; the cap line goes to stderr.
+- Traps: `python3 -I` leaves the script's folder off `sys.path`, so every script loads `watchdog.py` by path (`importlib.util.spec_from_file_location`) and sets `sys.dont_write_bytecode` first. Tests patch module globals of a freshly loaded copy (`RUNNER`, `RESULTS`, `OUT`, `ZIP`, `TEST`, `BIG_BYTES`, `BUDGET_MB`, `watchdog.HEADROOM_BYTES`, `watchdog.memsize`). The large-job rule is drive.py's estimate (4 × the .gz above 400 MB): 14 jobs, the largest 1,031 MB of .gz, with 10 GB free on the disk on 2026-12-09. `python3 -I Scripts/miplib/test_watchdog.py`: 18 tests, about 12 to 15 s, stand-ins of up to 300 MB.
 
 ## Proofs and open items added on 2026-12-03 (to be folded into the sections above)
 - **The relaxation of a Gomory cut by its row error is proved in Lean** (exact arithmetic, Lean 4
@@ -445,6 +1907,10 @@ Each brief for a later group quotes the part that concerns it.
   bases with bounds of 1e9, none refused, 127 with a row error above the former 1e-9 limit.
   In doubles the miss of a row is covered by `rowError` plus the entries' own bounds
   Σ e_j·|x_j|, not by `rowError` alone.
+  (2026-12-12: the first design these two bullets describe is gone. Its proof is redone for
+  the second design in `GomoryWholeRow.lean`, `CutAccounting.lean`, `GomoryUpward.lean` and
+  `GomoryBasicLogicals.lean`, compiled on this machine; the two tableau-level tests left with
+  CUT-05.15 and the claims are tested again at the level of the cut's row by CUT-05.16.)
 - **Open (forcing rows, review of PRE-08.3):** the 1e-10 that the singleton-row gate and P3's ρ
   give up sits in a column bound, where a later forcing row cannot see it (E is recorded in row
   bounds only) and multiplies it by its coefficient ratio: `0.7·z + 1e-5·x ≥ fl(2.1)` with z
@@ -4453,3 +5919,1558 @@ Built on 2026-12-09 by the session (Opus 5.5), not by the Sonnet 5.5 · medium t
 **After the review, on the owner's word ("Yes, do both", 2026-12-09):** the sentences were corrected by the session, with no code line changed: the HANDBOOK section (H1 to H3: another pivot path, the Kind column as what the records show, F1 named in the introduction and on the `cinca` `bbdual` row, the comparison's parenthesis rule), rows DEF-14.1, 14.2, 14.5, 14.6 and 14.7 (A1, B1, the four numbers left out, the inferred `Protects:` lines, F1, the order at underflow), §13.17 item 23 (F1), the seven `Constants.swift` headers (the numbers left out; the allowlist's "only shrinks" not enforced), the `Protects:` lines the review named (now "(an inference)" or corrected), the doc of `scaled(by:)` (the order is strict only above a factor of 2.47e-317), and the doc comments of `lint.sh` (B4, B1), `compare.py` (stop reasons, `error` records, NaN) and `run-panel.py` (its own records carry no `toleranceScaleApplied`). The failing tests and the gap tests were written by one Opus 5.5 · xhigh sub-agent; see the journal's note on the review.
 
 **A1, B1 and F1 repaired, on the owner's word ("Yes, repair them", 2026-12-09).** A1: the `Tolerances` exclusion of `tolerance_literals` ends at the brace that brings the depth back to 0, on the declaration's own first line too. B1: the write mode refuses to grow an allowlist that exists (above). F1: `BranchAndBound` takes its bound presolve's and its search's tolerances from the engine (`NodeLPStrategy.searchTolerances`, internal: a `Simplex`'s or an `InteriorPoint`'s own; an engine of another type gets the defaults, so a custom `NodeLPStrategy` is still judged at 1e-7). Their tests turned green unchanged; the B&B target fails only where it did before. The `neos-3421095-cinca` `bbdual` failure at scale 10 is not F1: on the repaired tree it ends the same way (`handoff/redgreen-def14/tol-10-f1.jsonl`). Still open, with failing tests: A2 to A7, B2, B3, the runner's unknown-strategy record.
+
+## `$` comments in MPS (IO-01.1, IO-01.2) — for IO-02, IO-03, G10, the owner
+
+Built on 2026-12-09 by the session (Opus 5.5), not by the Sonnet 5.5 · medium the rows name; the journal says so.
+
+**What a later step must know.**
+- `MPSFormat.parse` passes every data line through `droppingComment(_:section:isDeclared:)` right after `fields(of:fixed:)`. A field that starts with `$` ends the line at position 2 in ROWS, 1, 3 or 5 in COLUMNS, 1 to 5 in RHS and RANGES, 2 to 4 in BOUNDS (positions count the fields present, from 0; a blank fixed-format field is not counted); a `$` field anywhere else is left to the parser and the search goes on after it (§13.17 item 26); the first field is never a comment. Since the owner's "repair both" (2026-12-09, §13.17 item 24): where a row name may stand (COLUMNS 1, 3; RHS and RANGES 1 to 3) or a column name (BOUNDS 2), a `$` field naming a declared row (objective and dropped `N` rows included) or column is kept and the search goes on; and `MPSFormat.write` never writes a name that starts with `$` (free: a leading `$` becomes `_`; fixed: generated names). IO-02 (`INDICATORS`) and IO-03 (`LAZYCONS`) add sections: say in their rows whether their lines drop comments (`droppingComment` returns other sections as they are), and add the case to the switch, which lists every section.
+- A ROWS line never read past its name, so a ROWS comment changed nothing; rvb-sub and ivu59 have one on every row.
+
+**Traps.**
+- A name that starts with `$` at the positions of field 3 or 5 is a name only if declared before the line; an undeclared one (a typo) is a comment, so its value is dropped without a word, not refused as unknown. A comment whose first word is a declared name is read as that name (`x c1 1 $r 2`; `FR x $y` frees `$y`). A model written by `MPSFormat.write` comes back with `$…` names renamed (`_…` free, `C0000001`/`R0000001` fixed): a round-trip test must not expect them kept.
+- In fixed format with a blank set name, a `$` in field 3 is read as data, not as a comment: the reader counts positions over the fields present (§13.17 item 25, `MPSFixedFieldThreeFindingTests` red on purpose).
+- In RHS, RANGES and BOUNDS a `$` field where a value belongs ends the line too, so the message is the one for the line left (`rhs c1 $5`: "'c1' is not a number"); in COLUMNS it is "'$5' is not a number".
+- `swift test --filter ZTronLPCoreTests` fails by `DualBoundReviewFindingTests` (STB-03.2, on purpose) and by `MPSFixedFieldThreeFindingTests` (item 25); `--filter MPSFormatTests` stays green. `MPSDollarNameFindingTests` and `MPSDollarNameBeforeACommentFindingTests` are gone: their tests moved into `MPSFormatTests` with the repairs of items 24 and 26.
+
+Review and its follow-up: `handoff/review-io01/` (report, `fix/mutants.tsv` and its runs). Repairs of item 24: `handoff/redgreen-io01/repair/` (`red.log` before, `green.log` and `core-target.log` after, item 26's runs on the readers before IO-01 and before the repair, `item26-red.log`, `item26-green.log`, `item26-core-target.log`). Records: `handoff/redgreen-io01/` (red and green runs, the run against the old reader, the corpus scan `dollar-lines.txt`, the runner's read records `before.jsonl` and `after.jsonl`).
+
+## `Tableau.measuredDot` (CUT-05.7) and its review — for CUT-05.8 to CUT-05.16, CUT-06, the owner
+
+- **What it is.** `Tableau.measuredDot(_:column:of:) -> (value, low, error)`: the exact Σ ρ_i·a_ik is
+  value + low + θ with |θ| ≤ error. It is `Tableau.addProduct(_:_:high:low:error:)` over the column
+  from (0, 0, 0), then `Tableau.renormalized(high:low:error:)`. Both helpers are internal on
+  purpose: CUT-05.10 (the elimination's update) and CUT-05.11 (β) run the same step from a state
+  that is not the start. `dot` and the first design are untouched until CUT-05.15.
+- **The mathematics** is `verification/lean/CutAccounting.lean`, A1 (`A1_entry`, `A1b_every_prefix`,
+  `stepOf_ok`): `addProduct` is `stepOf` line for line. What it takes from doubles: a two-sum is
+  exact, the FMA remainder of a product of at least 2⁻⁹⁶⁸ is exact and within 2⁻¹⁰⁷⁴ below, every
+  addition into `error` rounds upward.
+- **What a consumer may rely on.** `error` is ≥ 0 or +∞, never NaN, when the state started from
+  (0, 0, 0) through `measuredDot`. +∞ means nothing is known: do not read `value` or `low`. A
+  product with a zero factor is skipped and charges nothing; 0 × ∞ and 0 × NaN are terms. In a
+  0/±1 model nearly every sum has low = error = 0.
+- **Traps, each an open finding with a failing test in `CutReviewFindingTests`** (the suite fails on
+  purpose and is not in the filter `CutTests`; run both with
+  `swift test --filter 'ZTronLPBranchAndBoundTests.CutTests|ZTronLPBranchAndBoundTests.CutReviewFindingTests'`:
+  73 tests, 6 issues, `handoff/redgreen-cut05/cut05.7-review-tests-checkout.log`):
+  - a step that calls `addProduct` on a state whose `error` is already NaN, with a zero factor,
+    gets the NaN back (finding 5): **test `error.isFinite`, never `error > x`**, or go through
+    `renormalized`, which repairs it;
+  - a term of exactly ±`greatestFiniteMagnitude` makes `sumRemainder` overflow in an intermediate
+    although the sum is finite: the result is +∞ (unknown), in one order of the terms and not in
+    the other (finding 1). Safe, and the first design's bound was +∞ there too. The reviewer
+    graded it high "by the rubric's letter" (a finite sum refused) with a tiny reach; the session
+    graded it low and did not start a fix cycle. **For the owner to overrule**;
+  - four doc sentences say more than the code does (findings 7 to 10: "0 when it lost nothing"
+    beside the a-priori 2⁻¹⁰⁷⁴; "ρ … included"; `RowActivity.add`'s two steps of `nextUp`;
+    `renormalized`'s list of when its error is +∞). Not corrected: the owner's rule of 2026-12-12
+    repairs critical and high findings only.
+- **Test gaps closed** (findings 2 to 4): `Tests/ZTronLPBranchAndBoundTests/CutTests+ReviewGaps.swift`
+  (an extension of `CutTests`; later reviews add theirs there). Mutants and runner:
+  `handoff/redgreen-cut05/cut05.7-review-mutants.tsv`, `.py` (run in a scratch copy only).
+- **Finding 6, open**: the row's property on the 30 LPs compares with `dot`, first order only. The
+  identity test of CUT-05.8 narrows it (a wrong second-order term moves the left side by about
+  1e-14 against a bound of 5.5e-27); what both share is the step `addProduct`, which only the
+  hand cases and the reviewer's exact fuzz check.
+- **How the lane is run since 2026-12-12**: the author agent works in a scratch copy, tests first;
+  the session applies the step between `step.py start` and `done`, runs the filter in the checkout
+  before `done --no-build` (which does not run it), exports frozen copies for the reviewer
+  (`git show refs/steps/<id>:<path>` against `refs/steps/<id>.start-…`), and writes the tests of
+  the findings itself or by an agent. The build with warnings as errors has not been run since
+  the step.
+
+## `Tableau.wholeRow` (CUT-05.8) and `GomoryCuts.bounds` (CUT-05.9), with their reviews — for CUT-05.10 to CUT-05.16, CUT-06, CUT-07
+
+- **`Tableau.Row`** (`structural: [(column, entry, low, error)]`, `logical: [(row, entry, low, error)]`,
+  `basicColumn`, `value`; all `var`) and **`Tableau.wholeRow(ofBasicColumn:) -> Row`**, not optional:
+  ρ = `rho(position:)`, `measuredDot` for EVERY structural column, the basic ones included,
+  ascending, a column absent only when its three numbers are 0 (its exact coefficient is then 0);
+  (−ρ_i, 0, 0) for every ρ_i ≠ 0. The row reads Σ (entry + low)·x_k + Σ (entry + low)·s_i = 0
+  to within Σ error·|x_k| at every point with s = A·x, for any ρ (`W1_row_identity`,
+  `W1b_computed_entries`). There is no error of the row and no refusal.
+  - `logical[].row` is the ROW i; `basicColumn` is a column of [A −I] (n + i for a logical).
+  - **An entry that is not finite stays in the row**: a structural one has `error` +∞ (never NaN);
+    a logical with a ρ_i that is not finite is (−ρ_i, 0, 0). The consumer tests every `error` and
+    every `entry` (and, after CUT-05.10, what that step's doc says) before it reads the row.
+  - A triple (0, 0, error > 0) is a real entry (a sum that cancelled or underflowed with something
+    lost) and must stay: `anEntryOfZeroWithAnErrorStaysInTheWholeRow`.
+  - The row's own column is usually NOT exactly (1, 0, 0): on a hand basis with ρ = (0, fl(1/3)) it
+    is (1, −2⁻⁵⁴, 0), so it is a term of the cut like any other (CUT-05.12), and "an exact integer
+    (low and error 0)" fails on it.
+  - The first design (`row(ofBasicColumn:)`, `rowError`, `dot`, `weight`, `hopelessRowError`)
+    left the file at CUT-05.15 (2026-12-12), and `wholeRow(ofBasicColumn:)` is
+    `row(ofBasicColumn:)` since then: read `wholeRow` in this section and the next ones as that.
+  - Test helper for later steps: `leftSide(of:lp:at:)` in `CutTests.swift` evaluates a `Row` at a
+    point with a true bound (it already carries a logical's low part and error).
+- **`GomoryCuts.Bounds`** (`lower`, `upper`: n + m entries, structural j then the logical of row i at
+  n + i) and **`GomoryCuts.bounds(of:lower:upper:)`**: a structural column keeps the pair given, bit
+  for bit; a logical gets the larger of rl_i and `minActivityBelow(i)` and the smaller of ru_i and
+  `maxActivityAbove(i)` of one `RowActivity` over the pairs given (`A2b_lower`, `A2b_upper`).
+  - `nil` means `lp.xl` / `lp.xu`, each side by itself. **For CUT-07.2 and CUT-12: hand in the root
+    problem, or give the bounds**; a node problem made by `applying(_:)` would silently give node
+    bounds, and a cut measured from them is valid in that node only.
+  - A contribution whose bound is infinite or a NaN, or whose rounded product is above 1e15 in
+    magnitude, is counted as infinite: the logical then keeps the side of its row. For a `≤` row
+    that means an infinite range, so its small term can only be raised in CUT-05.13.
+  - A NaN side of a row is no side; a logical's pair is never a NaN. **A crossed pair is handed out
+    as it is** ([5, 2]): CUT-05.11 refuses a row with such a column (`crossedBounds`).
+  - A row with both sides infinite never qualifies for an elimination (CUT-05.10): the column to
+    eliminate has no finite bound, so both activity bounds of its rows are infinite.
+- **Reviews**: `handoff/review-cut05-8/report.md` (5 findings, 2 settled; open: one doc sentence with a
+  failing test; the consumer's instruction and one assertion, given to the author with CUT-05.10)
+  and `handoff/review-cut05-9/report.md` (2 findings, 2 settled). No source line changed after
+  either.
+
+## `GomoryCuts.eliminate` (CUT-05.10) and `GomoryCuts.shifted` (CUT-05.11) — for CUT-05.12 to CUT-05.16, CUT-06, the owner
+
+- **`GomoryCuts.eliminate(column:in:lp:bounds:) -> Bool`** takes a structural column k that has an
+  entry in a `Tableau.Row` and no finite bound out of the row: the row of the multiplier
+  ρ − q·e_i, with q̂ = fl(entry_k / a_ik) for q (`W3_*`, `W3b_computed_quotient`, `F2_*`).
+  - Row i: among the rows of column k whose logical has a finite bound and in which every other
+    column with a coefficient that is not 0 has one, the largest |a_ik|, the lowest i on a tie.
+    A NaN is no bound; one finite side is one; a stored 0 puts no column into a row. A row with
+    both sides infinite never qualifies.
+  - ε = (|rem| + u + |low_k| + error_k) / |a_ik|, every operation upward; u = 2⁻¹⁰⁷⁴ wherever the
+    remainder is not certified (the product q̂·a_ik below 2⁻⁹⁶⁸, or q̂ subnormal or 0). Each column
+    j ≠ k of row i takes −q̂·a_ij on its pair (`addProduct`, `renormalized`) and ε·|a_ij| on its
+    error; the logical of row i takes +q̂ and ε. **A logical can now have a low part and an
+    error.** Column k leaves; an entry that comes out (0, 0, 0) leaves too.
+  - `false` leaves the row bit for bit: no row qualifies, or a number is not finite.
+  - **ε is of the second order only where the eliminated entry is noise** (2⁻¹⁰⁸ / 3 for 2⁻⁵⁴ over 3).
+    For a real entry it is the rounding of one division: 1.85e-17 for 1 over 3, which costs the
+    right-hand side 1.85e-8 at a bound of 1e9 and 0.0185 at 1e15. The quotient as a pair
+    (`F2b_pair`, proved, not built) would keep it at 1.03e-33. Open for the owner, with the
+    failing test `anEliminatedRealEntryLeavesErrorsOfTheSecondOrder`.
+  - `Tableau.quotientUpward(_:_:)`, for x ≥ 0 and y > 0: never below the quotient; stepped up
+    without asking where the remainder is not to be trusted. Infinite only where the quotient is.
+  - Assumes, unchecked: both lists of the row ascending, every error ≥ 0 (CUT-05.11 checks the
+    row before the first call), and one stored entry per row and column in `lp.a` (a matrix
+    built by hand with two is eliminated through one of them: finding 5 of the review, open).
+- **`GomoryCuts.shifted(_:lp:basis:x:bounds:integer:) -> Result<Shifted, Refusal>`** (§6.5 step 2
+  for a whole row). In order: the whole row checked (`.notFinite`, an error below 0 included); a
+  crossed pair on a column of the row (`.crossedBounds(column:)`); the columns without a bound
+  (an integer column with an exact integer entry takes no part; a structural one is eliminated
+  or the row is `.unbounded(column:)`; a logical is `.unbounded(column: n + i)`); the terms; β;
+  the fraction.
+  - A term: `column` (of [A −I]), `coefficient` = ±entry (the entry alone), `error` = |low| + error,
+    `bound` (finite), `atUpper`, `isInteger` (the flag and an integral bound), `isBasic` (the
+    status `.basic` alone), `range` (upward; +∞ with one side infinite), `distance` (t* at `x`,
+    never below 0; validity does not rest on it).
+  - β = −Σ (entry + low)·bound over the terms and the fixed columns, as a measured pair.
+    δ = `valueError` = the pair's error + Σ error·|bound| (fixed columns and logicals included)
+    + the three roundings of the fraction in magnitude, all upward (`F1_pipeline`).
+  - The fraction is that of β, from the bounds: `x` chooses which finite bound a basic column is
+    measured from and nothing else.
+  - **For CUT-05.12**: an empty `terms` is a success of the shift (`.noTerm` is the next step's);
+    the row's own column is a term like the others; `Refusal` is also an `Error` (`Result`).
+  - **For CUT-05.13**: a column whose two bounds are equal under a status other than `.fixed`
+    (the basic logical of an equality row: 9 of 76 on the 70 solved problems) is a term with the
+    range 0 and the distance 0; the row of CUT-05.13 drops such a term at no cost.
+  - Open for the owner, the author's, each a failing test in `CutReviewFindingTests`: a logical
+    without a bound could be taken out exactly through its own row (today `.unbounded`; such a
+    row has both sides infinite, the MPS reader drops them by default, none in the 70 solved
+    problems); a column whose bounds are equal could have no term whatever its status.
+- **Review of CUT-05.10**: `handoff/review-cut05-10/report.md` (9 findings, none critical or high;
+  4 test gaps closed, each shown on its mutant; 5 low ones open with failing tests; one sentence
+  of the reviewer refuted). No source line changed.
+- **Review of CUT-05.11**: `handoff/review-cut05-11/report.md` (11 findings, none critical or
+  high; 7 test gaps closed, eleven mutants each killed only by tests added for the review; 4
+  low ones open with failing tests). No source line changed. The exact distance of the
+  right-hand side from an integer plus the fraction reaches δ and never exceeds it (530,000
+  instances against exact fractions). **For CUT-05.12**: a term's `error` can be +∞ (|low| +
+  error overflowed; the shift does not look at it), so the γ of that term must be tested for
+  finiteness, as the row of CUT-05.12 says.
+
+## The γ of a whole row is rounded upward (CUT-05.12, found before the build) — for CUT-05.13, CUT-05.15, CUT-06.4, the owner
+
+- **The finding.** The row computed γ by `gamma(integer:f0:)` or `gamma(continuous:f0:)`, to
+  nearest, raised it and stepped the result `.nextUp`. The cut is proved for a coefficient
+  that is at least the exact γ of the computed entry plus the exact raise (`W6c_computed_cut`).
+  The formulas round in up to three operations, so one step is not enough: of 120,000
+  coefficients measured, 1,041 were still below after the step, by up to 1.41 doubles
+  (continuous t with a < 0 and f₀ < 0.5: 293; integer t: 748). Red test:
+  `CutReviewFindingTests.aCoefficientSteppedOnceIsAtLeastTheGammaOfItsEntry` (3 issues).
+  Probes and logs: `handoff/redgreen-cut05/cut05.12-finding-*`.
+- **Graded high**, and no cut was ever built on it: `gomoryCut` is not finished, and the first
+  design left this rounding to `formulaRounding` of CUT-06.4. That relaxation is large enough
+  (a coefficient that is (1 − c) of the required one costs at most c of the right-hand side),
+  but nothing in Lean said so.
+- **The proof.** `verification/lean/GomoryUpward.lean` (G1 to G7, 35 theorems, compiled clean):
+  with D = `1 − f₀` rounded downward, M = min(f₀, D), and the fraction, the complement, the
+  quotient, the raise and their sum each rounded upward, the coefficient is at least
+  γ(â) + e/min(f₀, 1 − f₀) (`G4_coefficient`); the cut holds with the right-hand side
+  `1 − S − dropped`, S ≥ δ/M (`G4_relaxed_rhs`); the branch of an integer t may go by the
+  computed fraction (`G2_int_low_branch`, `G2_int_high_branch`); a coefficient of exactly 0
+  without an error is no term (`G5`); δ < M leaves a right-hand side above 0 (`G6`); the three
+  measured pairs are refuted on their doubles (`G7`). Floating point is not modelled: that
+  each Swift operation lands on the side the theorem assumes is what the step's tests show.
+- **What the session decided**, on the words of §6.5 step 3 ("γ, e′_j and the quotient upward,
+  min(f₀, 1 − f₀) downward"), which the row had left:
+  1. γ is computed upward by functions of its own (rows CUT-05.12, CUT-05.13 amended; M takes
+     the place of min(f₀, 1 − f₀) in the raise, in the test for `.trivial` and in the
+     relaxation of CUT-06.4).
+  2. No step to the next double: nothing needs it any more, and it costs every coefficient
+     one double.
+  3. `gamma(integer:f0:)` and `gamma(continuous:f0:)` leave with the first design (row
+     CUT-05.15 amended): after it nothing in the product would call them, and their docs say
+     the step covers them.
+  4. `GomoryCuts.formulaRounding` (8 × ulp(1)) is not taken off the right-hand side any more
+     (row CUT-06.4 amended): what it covered is rounded upward at its source.
+  **For the owner**: 2, 3 and 4 follow from 1 but are choices; each can be reversed by its row
+  (keeping the step or the constant only weakens the cut, by 1e-16 of a coefficient and
+  1.8e-15 of the right-hand side).
+- **Not chosen**: three steps for every term (rests on a measurement and a floating-point
+  argument the Lean files do not model), and one step plus `formulaRounding` (would need a
+  new Lean statement for a coefficient that is only (1 − c) of the required one).
+- **Built** (CUT-05.12): `GomoryCuts.divisors(of:)` hands out the pair (`complement` is D,
+  `room` is M); `gammaUpward(continuous:f0:)` and `gammaUpward(integer:f0:)` are the two
+  formulas; `gomoryRow(_:lp:basis:x:bounds:integer:)` is the cut of a whole row. Measured on
+  240,000 coefficients: none below the exact γ plus the exact raise, at most three doubles
+  above the smallest double that is enough. The finding's test is green in
+  `CutTests+ReviewGaps.swift`.
+- **For CUT-05.13 and CUT-06.4**: call `GomoryCuts.divisors(of: fraction).room` for M.
+- **For CUT-05.15**: the two ported formula tests will see values up to three doubles above
+  the ones to nearest.
+- **For CUT-06.3**: the row's reason for `.continuousBasicColumn` ("`gomoryRow` assumes it and
+  cannot see it") no longer holds: the new function assumes nothing of the row's basic column
+  and carries `basicColumn`. The cut of a row whose basic column is not integer is valid and
+  of no use (the LP point satisfies it by that column's own term), so the refusal can stay as
+  a matter of use; its wording is for that step.
+
+## The small terms on real problems (CUT-05.13, finding 1 of the review) — for CUT-05.14, CUT-06.4, CUT-07.2, the owner
+
+- **The finding at real magnitudes.** The author's second measurement
+  (`theCostOfRaisingSmallTermsOnTheNetlibProblemsIsMeasured`, a green test; raw numbers in
+  `handoff/redgreen-cut05/cut05.13-measure-netlib-rows.tsv` and `…-netlib.tsv.gz`) is on the
+  13 bundled netlib LPs, each solved to its published optimum, every structural column
+  flagged integer: 1,045 rows of basic structural columns, 425 refused (416 for the fraction,
+  9 for no term), 620 cuts, each violated by 1.0 at the LP point with every term as the
+  formula gives it. After the small terms **63 are no longer violated, 74 have lost more
+  than half, 385 more than 1%**; the drops cost nothing (6.3e-10 at most). Every costly
+  raise is on a basic column with exactly one infinite bound: 33,354 other structural
+  columns (313.7 of the loss), 461 own columns (26.7) and 5,677 logicals (2,317.0, 87%:
+  slacks of rows that are not tight and whose activity is open on that side, up to 896,646
+  from their side). The first measurement, on the 70 generated problems, had shown the
+  frequency and not the size (distances of 10 at most; largest loss of a row 0.5%).
+- **The what-ifs that do not repair it** (the author's, on the cut before the substitution):
+  a range from the bound one row implies takes the lost rows from 63 to 58; `eliminate` on
+  the column to 65 (the rounding moves to the other columns of the row it goes through,
+  which are basic and without a range as well).
+- **End to end** (the session's probe, in a scratch copy, not a test of the package: the
+  cut substituted into structural space and cleaned by the rule of §6.7 as CUT-05.14 states
+  it; `handoff/redgreen-cut05/cut05.13-probe-variants.log`). Of the 620 netlib cuts:
+
+  | Variant | keep > 99% | keep > 50% | lost | total loss | rows better / worse than today |
+  |---|---|---|---|---|---|
+  | today | 214 | 539 | 70 | 3171 | – |
+  | the multipliers of basic logicals at 0 | 214 | 537 | 69 | 851 | 401 / 135 |
+  | structural terms without a range left for §6.7 | 304 | 556 | 53 | 2481 | 572 / 0 |
+  | both | 322 | 562 | 46 | 515 | 561 / 11 |
+  | both, and the bound one row implies used by §6.7 | 350 | 567 | 44 | 492 | 574 / 4 |
+  | both, and `eliminate` first | 313 | 556 | 51 | 2025 | 520 / 55 |
+  | both, and §6.7 keeping a small coefficient it can neither drop nor raise for nothing | 540 | 616 | 1 | 6.1 | 580 / 0 |
+
+  (Today is 70 lost end to end against 63 before the substitution: §6.7 raises a few more.)
+  With both changes the substitution of the logicals gives 25,674 of the 54,269 structural
+  terms left a coefficient at the floor or above; 4,846 are dropped by §6.7 for next to
+  nothing (their sign allows it); 22,869 are raised by §6.7, and those are the 46 rows.
+- **What is being repaired in CUT-05.13** (fix cycle 1, Opus 5.5 at max effort, tests first):
+  1. `Tableau.wholeRow` sets the multiplier of every row whose logical is basic, the row's
+     own apart, to 0 before the entries are computed. In the exact tableau row it is 0
+     (`B4_basic_logical_multiplier`), what the solve leaves there is rounding, and the row of
+     any multiplier is an identity (`B3_row_identity`): `verification/lean/GomoryBasicLogicals.lean`,
+     18 theorems, written by an Opus 5.5 · high agent (84,829 tokens), compiled by the
+     session in a scratch copy and in the repository: exit 0, standard axioms only, the four
+     copied blocks verbatim from `GomoryWholeRow.lean`.
+  2. `settleSmallTerms` leaves a term below the floor on a structural column without a range
+     as it is; a logical without a range is still raised (left as it is, a logical's term is
+     spread over the columns of its row, which measured worse: 0.0058 against 0.0043 on the
+     70). A kept term needs no new proof (`W11_dropped_terms` takes any kept coefficient at
+     least γ + e/μ).
+  Red tests written first: `aNoiseTermOnABasicColumnFarFromItsBoundDoesNotCostTheCut` (the
+  author's) and `theCutsOfTheNetlibProblemsKeepTheirViolationThroughTheSmallTerms` (the
+  session's: 63 lost and 385 weakened of 620 in the checkout,
+  `handoff/redgreen-cut05/cut05.13-netlib-red-checkout.log`).
+- **What is left, and whose it is.** The two red tests measure the cut of `gomoryRow`, before
+  the substitution. End to end 46 of the 620 netlib cuts stay lost, to the rule of §6.7
+  itself: a coefficient below the floor on a column with no bound on the side it could be
+  dropped at is raised, at floor × distance. No repair inside the rule was found (implied
+  bounds: 44; elimination: worse). Keeping such a coefficient as it is leaves 1 lost and 540
+  of 620 above 99%, and gives up §6.7's promise that the coefficients of a cleaned cut span
+  at most 5e5: that is the owner's choice (rule of 2026-12-08: a switch, the row's reading
+  the default, offered and not built unasked). Finite bounds of the structural columns
+  handed in through `bounds` (the root propagator's, CUT-07.2) are the other way; nothing
+  measures them yet.
+- **For CUT-05.14.** Its rule is the one that loses the 46: when it is built, the finding
+  gets its red test there on `Cut.clean` (a small positive coefficient on a column in
+  [l, +∞) far from l), and the end-to-end numbers above are re-measured on the real code at
+  CUT-06.4 (the probe's substitution is to nearest and ignores `coefficientError`).
+- **For the author.** `theCostOfRaisingSmallTermsIsMeasured` and
+  `theCostOfRaisingSmallTermsOnTheNetlibProblemsIsMeasured` are records of the rule before
+  the repair: they are re-recorded after it.
+- **After fix cycle 1** (applied 2026-12-12; `handoff/review-cut05-13/fix-cycle-1.md`). The
+  two measurement tests are re-recorded by the author for the rule as repaired and carry the
+  preview of §6.7 as a measured record (the logicals substituted through their rows, sums to
+  nearest; `handoff/redgreen-cut05/cut05.13-measure-after-fix1.tsv`). On netlib: 620 cuts, 0
+  lost, 0 losing 1% after the small terms; 54,269 terms kept in 592 cuts (the largest 1.97e-6
+  of the largest γ, the smallest 1.1e-120); 5,012 raised (5,000 logicals, none above 1e-9).
+  The preview confirms the probe: of 72,083 coefficients 28,645 are below the floor of §6.7,
+  **every one on a column with one infinite bound** (5,313 can only be dropped, 23,332 only
+  raised: "the cheaper of the two" decides nothing on netlib); the kept columns end 25,674
+  at the floor or above, 4,846 dropped, 22,869 raised, 880 cancelled to 0.
+
+  | 620 netlib cuts | keep > 99% | keep > 50% | lost | loss |
+  |---|---|---|---|---|
+  | the rule of row CUT-05.14 | 322 | 562 | 46 | 514.9 (raises 508.75, drops 6.129) |
+  | a coefficient that can only be raised left as it is | 540 | 616 | 1 | 6.129 |
+  | and one that can only be dropped left as well | 620 | 620 | 0 | 0 |
+
+  The lost cuts by the rule: israel 32, stocfor1 6, kb2 4, scagr7 4. On the 70 generated
+  problems no cut is lost either way (worst 0.113% by the rule).
+- **Three things the choice has to settle** (the author's, with CUT-05.14): a coefficient
+  left at 1e-16 of the largest meets the dynamism guard of `Cut.clean`, which returns `nil`
+  above 1e6, so the choice must say what the guard and the row handed to the LP do with such
+  an entry; the forced drops are the other half (with only the raises left, 80 cuts still
+  lose more than 1% and one all); and 216 of the 620 cuts have more coefficients than the
+  support limit of §6.7, max(100, n/2) (scagr7 72, israel 55, degen2 44, beaconfd 43,
+  stocfor1 2), 33 of the 46 lost ones among them.
+- **Found by the fix cycle, low, open**: `aMultiplierSetToZeroDoesNotGiveAColumnWithoutABoundAnEntry`
+  (two roundings of a solve that cancel exactly; with the multipliers of basic logicals at 0
+  the column without a bound gets an entry and the row is `.unbounded`). Built by hand; no
+  row of netlib or of the 70 is in that case.
+
+## The closing review of group CUT-05 and the row scaled to its own column (CUT-05.16) — for CUT-06, CUT-07, the owner
+
+Report: `handoff/review-cut05-closing/report.md` (the reviewer's ten findings, then the
+session's part: what was done with each, how the repair was checked, the costs).
+
+- **What `gomoryRow` does now.** It divides the row by its own entry first
+  (`GomoryCuts.scaledToOwnColumn(_:structuralColumns:) -> Tableau.Row?`): the own entry
+  becomes exactly 1, every other entry α_k/α_j is stored as (C, low, E) with
+  E = (e_k + |A_k − C·A_j| + |C|·e_j) / L, L = |A_j| − e_j downward, the rest upward
+  (`verification/lean/GomoryOwnColumn.lean`, N1 to N5). `nil` means "use the row as it
+  came": the own entry is exactly 1, cannot be told from 0, or something is not finite.
+  Where the scaled row is refused as `.unbounded`, the cut of the row as it came is returned
+  if it has one; any other refusal of the scaled row is final. `cutOf` is the chain
+  shifted → coefficients → settleSmallTerms → the test on the relaxation, on one row.
+- **Why.** The solve leaves 1 on the row's own column only to its rounding (3·fl(1/3) is
+  1 − 2⁻⁵⁴). An integer column without a bound takes no part in the shift only where its
+  entry is exactly an integer, so the own column of such a row was eliminated, against the
+  row itself: of 643 generated rows 228 gave a cut violated by 0.99, 225 a cut that the point
+  does not violate, 168 a refusal. On the sweep set 6 of the 1,025 MIPLIB 2017 instances of
+  30 MB or less have integer columns without a bound (11,747 columns; 40 larger instances
+  not read, MPS conventions simplified: `handoff/review-cut05-closing/miplib-free-integer-columns.tsv`).
+- **What it costs.** An entry that was exactly an integer is no longer one after the
+  division. On an integer column without a bound it then has to be eliminated; where no row
+  does it, the second try takes the cut of the row as it came (built by hand by the fix
+  agent; no row of netlib, of the 70 problems, of the 30 LPs or of 3,000 generated problems
+  at the product's optimum is in that case). The cut of the row as it came may be the
+  weaker one.
+- **Measured** (3,000 generated problems, 2,263 rows at the product's optimum): 178 rows
+  better, 28 worse; 27 of the 28 are the right answer (a column at an integer refused for
+  its fraction, a row without an integer point as `.noTerm`); one is a loss, with a failing
+  test: `aNoiseEntryBesideAnOwnColumnWithAFarBoundDoesNotMoveTheFraction`. There a noise
+  entry on a basic column without a bound is eliminated, the elimination moves the own
+  entry by 5.55e-17, and the own column is measured from −1e15: β moves by 0.0555 and the
+  fraction leaves the range. Before the scaling the same elimination happened to cancel the
+  rounding of the own entry. It is findings 5 and 6 together, not the scaling.
+- **The recorded numbers moved**: netlib 89,003 terms, 53,802 left for §6.7 (89,477 and
+  54,269); the preview of §6.7 by the row's rule 321 keep more than 99%, 560 more than 50%,
+  46 lost, loss 519.5 (322, 562, 46, 514.9), 215 cuts above the support limit (216); the two
+  other rules of the table above are as they were (540, 616, 1 and 620, 620, 0). The 70
+  problems: 34 refused, 186 cuts, 123 violated (36, 184, 118).
+- **Open after the review, each with a failing test in `CutReviewFindingTests`** (39 tests,
+  53 issues):
+  - high, the owner's: the rule of §6.7 (finding 2). CUT-06.4's record test
+    `theCutsOfTheNetlibProblemsEndToEnd` turns the forecast into a measurement.
+  - medium: an elimination takes the row with the largest |a_ik| whether or not that row's
+    logical is basic, and so puts a term on the basic logical of another row (finding 3;
+    an idea: prefer a row whose logical is not basic). An integer column measured from a
+    bound that is not an integer is continuous to the shift (finding 4; an idea: round the
+    bounds of integer columns inward in `bounds(of:)`). A noise entry on a basic column
+    without a bound refuses the row where no row eliminates it (finding 5, three variants).
+    Ranges of 1e12 to 1e15 (finding 6). The row of problem 459 (above).
+  - low: two refusals returned by nothing yet (CUT-06.3, CUT-06.4), `Shifted.Term.isBasic`
+    read by no product code; the doc of `Tableau.rho` and a comment of the textbook test.
+- **For CUT-07.2**: `.noTerm` with the fraction in range says that the problem at hand has
+  no integer point, to the row's relaxation (finding 10); today it is one refusal among the
+  others.
+- **A test on generated problems is in the filter now**:
+  `theCutsOfGeneratedProblemsHoldAtEveryIntegerPointOfTheirBoxes` (`CutTests+ReviewGaps.swift`;
+  about 2 s): the place to add a class of problem when a defect is found that no hand
+  model shows.
+
+## A row against a bound of a column that is not fixed (changed 2026-12-14, after the review of group PRE-16) — for PRE-17 onward, every step that tightens a bound, the engines, the owner
+
+The owner's word on findings F1 and F2 of the closing review of group PRE-16: "Yes, make the same pick
+as HiGHS there too". `PresolveWorkspace.singletonRows()` reads a row with one column that asks
+for a value outside the bounds of a column that is not fixed in the column's units (§7.2,
+item 2; §13.17 item 37, (9); the record: `handoff/redgreen-crossed-bounds/README.md`, the last
+section).
+
+- **A column can now stand outside the bounds of the model**, by up to the feasibility
+  tolerance: within it the column takes the row's value, `xl == xu ==` that value. The
+  flags say which bound the row made. The postsolved point misses the bound by the gap; the
+  row holds.
+- **Every other row of that column sees the value.** It loses at most its coefficient times
+  the gap (`verification/lean/SingletonRowAgainstABound.lean`, `other_row_loses_at_most`):
+  with a coefficient of 1e6 and a gap of 5e-8 that is 0.05. `x0 + 1e6·x1 = 1e6`,
+  `x1 ≥ 1 + eps`, x1 ≤ 1, x0 ≥ 0 is infeasible for every eps, as in HiGHS.
+- **A rule that reads the bounds of a column as a box the value stays in** (P6's promise;
+  the comments in `PresolveRules+FreeColumnSingletons.swift` and `+SlackColumns.swift` name
+  the two places that break the box) must go through `impliedFreePromisesHold()` or a check
+  of its own. A step that adds such a rule gets a test with a row against a bound of the
+  row-mate (`PresolveTests.aRowWithinTheToleranceOfItsBoundWithdrawsTheFirstRun` is the
+  form).
+- From 2²⁷ on the rounding floor still decides (four units in the last place, the column at
+  the end of its bounds). A column that is fixed is judged as before, in the row's units.
+- Not changed, and open: the interior point and the branch and bound take the presolve's
+  word (F1's second half, F2's mechanism); the solves without presolve and the branch and
+  bound answer "infeasible" on models HiGHS solves (`RowAgainstABoundEngineFindingTests`).
+- The whole suite on the checkout after the change: 181 red names.
+
+## Rule P7 where the ends cross, and the end a near multiple gives (changed 2026-12-14) — for PRE-14.6, PRE-17, every rule that reads a row's end, the owner
+
+The owner's word: "Repair duplicate row findings then PRE-17". The two findings that held step PRE-14.6 back
+(the critical one of the review of PRE-14.2, the high one of the review of PRE-14.5) are
+repaired in `PresolveRules+DuplicateRows.swift` (specification §7.2, "Where the ends cross";
+§13.17 item 34; the record: `handoff/redgreen-pre17/README.md`).
+
+- **The rule.** (1) A near multiple that is not a rounded multiple is merged where `2·E` is
+  within the removed row's removal tolerance, and each end it gives is moved out by `E/|λ|`
+  (`mergedRange(kept:removed:ratio:movedOut:)`, `movedOut(deviation:ratio:)`): the end is
+  then implied by the removed row. (2) Ends that cross by g are moved onto the kept row's
+  end only where g is within `removalTolerance(row: kept)` and `|λ|·g` (plus `2·E` for a near
+  multiple) within `removalTolerance(row: removed)`. (3) The run is infeasible only where g
+  is beyond `max(rowMagnitudeTolerance(kept), rowMagnitudeTolerance(removed)/|λ|)` by more
+  than what the crossed ends carry. (4) Otherwise both rows stay.
+- **What a later rule may rely on.** An end of a row that rule P7 took from a near multiple
+  is implied by the rows of the model over the working bounds: a verdict on it is a verdict
+  on the model. An end from a rounded multiple is the plain quotient, as before.
+- **What was measured first.** HiGHS 1.16.1 on 2,160 pairs (`highs/run-parallel-rows.py`),
+  its source for the rule (`highs/parallel-rows-in-highs.md`), all seven solves on ten models
+  (`p7-crossed-ends/engine-probe-1.txt`, `-2.txt`), exact arithmetic on 200,000 random pairs
+  and on the 1,056 usable HiGHS models (`exact-crossed-ends.out.txt`), the proof
+  (`verification/lean/DuplicateRowsCrossedEnds.lean`, 21 statements, compiled clean by the
+  session).
+- **Where this is not HiGHS, and it is the session's choice:** on rows of two scales (HiGHS
+  reads the kept row's units and its answer changes with the order of the rows); the move
+  (HiGHS moves within 1e-7 of the kept row's units, whatever that is in the other row); the
+  near multiple (HiGHS merges within 1e-9 and keeps nothing).
+- **Tests.** `DuplicateRowsCrossedEndsTests` (11; 8 red before the change),
+  `DuplicateRowsCrossedEndsEngineTests` (3, the seven solves on seven models: they pin the
+  answers of the default rules for step PRE-14.6), `PRE142ReviewFindingTests` and
+  `PRE145ChainVerdictFindingTests` now pass. Red on purpose, found on the way and not
+  repaired: `DuplicateRowsCrossedEndsEngineFindingTests` (2).
+- **Whole suite** on the checkout with the change: 180 failing names
+  (`p7-crossed-ends/whole-suite-checkout.red.txt`): the 181 of the run before, less the three
+  tests of the two findings, plus the two of `DuplicateRowsCrossedEndsEngineFindingTests`.
+- **Undo:** `patch -R -p1 < verification/implementation/handoff/redgreen-pre17/p7-crossed-ends/p7-crossed-ends.sources.diff`,
+  remove the two new test files, and reverse `p7-crossed-ends/test-edits.py` by hand (three
+  texts in `PresolveTests.swift`).
+
+## Rule P7 among the default rules, the rounding number of a moved end, and the order of a pass (2026-12-14, evening) — for every rule that reads a row's end, PRE-17, the owner
+
+
+The owner's word: "Repair duplicate row findings then PRE-17". Steps PRE-14.6 and PRE-17.1 are applied; the record is
+`handoff/redgreen-pre17/README.md` from "Step PRE-14.6 rehearsed" on.
+
+- **A moved end has no room of its own.** Where rule P7 moves a crossed end onto the kept
+  row's end, the stored end keeps the rounding number of the removed row's own end (the
+  rounding of the quotient and the removed row's record). The gap is not in it. A reader
+  of a row's end may go on reading it outward by its rounding number: for an end P7 wrote,
+  that gives an end the rows of the model imply, and at most a rounding beyond the stored
+  one. Until this change the gap was in the number, and the singleton-row rule gave a
+  column the room `[end − g, end]`. Proof: `verification/lean/DuplicateRowsMovedEnd.lean`.
+- **What the default rules do now.** `.duplicateRows` is in `Presolve.Options.Rules.all`.
+  On the 100 planted instances the default rules merge 587 rows (13 planted rows leave by
+  another rule first); on the 60 random problems of the invariant test P7 fires once, on
+  the 120 constructed ones 28 times. A verdict of P7 is not counted as a firing.
+- **The order of a pass (PRE-17.1).** P7 runs after the empty rows and columns and before
+  P8. Two rows of one column that stand at the start of a pass go to the singleton-row
+  rule, which reads a row against a bound as HiGHS does (the column takes the row's
+  value). A pair that comes to be within a pass, after P4, P5 or P6 took a column, is
+  P7's at the end of that pass, and P7 keeps the first row's end. Measured on one model
+  (`PRE16NoteTests.thePointOutsideItsBoundsByRuleSet`): x1 = 1 with P7, 1 + 1e-8 without,
+  each within 1e-8 of every row and bound. Not measured: whether the two readings can
+  differ by more than the tolerance on another model.
+- **Tests whose premise was "the default presolve leaves duplicate rows alone".** Four in
+  the simplex target: `aColumnThatImprovesForeverInAnInfeasibleModelIsInfeasible`,
+  `aWithdrawnClaimLeavesPresolvesOwnProof`,
+  `afterAPresolveThatReducesTheWarningIsMeasuredOnTheProblemAsGiven` (brought up to date:
+  the premise is asked of the rules without P7, and what the default rules do is asserted
+  beside it), and the finding test of G5,
+  `theWarningOfAWithdrawnClaimDoesNotCallAColumnOfARowAColumnInNoRowWithTheSecondBlockKept`,
+  which passes again without G5 being repaired (P7 merges the two inequalities its model
+  was rewritten into; a comment says so; no new model was built).
+- **The scratch copies have no corpus files.** A whole-suite run in a scratch copy skips
+  the MIPLIB and SATLIB tests (they record a known issue, "has not been fetched") unless
+  `.corpora` is linked into the copy. Before this evening no rehearsal of a rule that
+  joined the default rules had run them.
+- **Whole suite on the checkout with both steps:** 179 failing names.
+
+The closing review of group PRE-14 (2026-12-14): the rule on every solve
+
+The group's closing review ran on the checkout with the three repairs of the day, step
+PRE-14.6 and step PRE-17.1 (Fable 5.2 at xhigh effort, 26 minutes, 313,997 tokens). It
+generated 3,000 families of two to four multiples of one base row with ends that nearly
+meet and solved each with the default rules, with the default rules less P7 and without
+presolve.
+
+- 2 critical, 2 medium, 1 low; 2 answers of the engines beside them; 3 gaps closed
+  (`ReviewPRE14GroupGapTests`); nothing repaired.
+- Filed in the checkout, rerun there by the session: 9 tests red in
+  `ReviewPRE14GroupRoundedChainFindingTests`, `ReviewPRE14GroupRowOrderFindingTests`,
+  `ReviewPRE14GroupMergedScaleFindingTests`, `ReviewPRE14GroupMergedScaleLooseFindingTests`
+  and `ReviewPRE14GroupEngineFindingTests`; green: the gap suite,
+  `ReviewPRE14GroupConfirmationTests`, `ReviewPRE14GroupMeasurementTests`.
+- Measured by the review (the measurement test prints it): of the first 1,500 families 339
+  end with P7's verdict under the default rules, 279 of them only with the rule; the dual
+  simplex solves each of the 279 a second time without presolve; the interior point
+  takes the verdict and differs from its own solve without presolve on 15.
+- The session added: HiGHS on the chain's model (the same verdict from its presolve), and
+  the exact arithmetic of the two models of finding 2 (both infeasible exactly, by 3.0e-10
+  and 8.5e-10 of the small row).
+- The reviewer could not write its report file; the session wrote
+  `handoff/review-pre14/group/report.md` from its final message.
+- Not looked at by the review: the basis of a removed row through the repair, rows that
+  substitutions have shifted, ends beyond 1e3, the Lean files. One probe of the branch and
+  bound on 400 families with whole columns had not ended after five minutes and was
+  stopped; which family is not known.
+
+Group PRE-17 (2026-12-14): the order of a pass, the cap, every plant at once, the statistics
+
+Group PRE-17 was built in four steps by the authors its rows name, each in a scratch
+copy, and applied through the journal (PRE-17.1 with step PRE-14.6, because the order of a
+pass decides which rule meets two rows of one column first).
+
+- 17.1: one line moved in `runPasses(stop:)`; P7 runs after the empty rows and columns,
+  before P8. With the default rules 587 of 600 planted duplicate rows leave by a merge
+  (601 merges before the move).
+- 17.2: `hashingPasses`, `hashingPassLimit = 2`, one count for P7 and P8, counted only in a
+  run that removes rows and columns. Seen red with the limit at 100 (5 hashing passes, 4
+  merges).
+- 17.3: two tests, no source change; the solved optimum is in the simplex target because
+  the Core test target has no engine (3.7e-15 relative on all 50).
+- 17.4: rows and columns removed were complete; the ends P7 tightens are counted in the new
+  field `rowBoundsTightened` (7 over the 50 instances).
+- The review (Opus 5.5 at high effort, 12 minutes, 161,254 tokens): 0 critical, 0 high,
+  1 medium, 1 low; 6 gaps closed (`ReviewPRE17GapTests`), 3 confirmations
+  (`ReviewPRE17EngineTests`, `ReviewPRE17NetlibAndCapTests`): 3,250 runs on the 50
+  instances with 16 rule sets and four pass limits, no wrong answer; the 13 netlib
+  fixtures hash in exactly 2 passes and reach the objective of the solve without presolve.
+- Whole suite on the checkout with the four steps: 179 failing names, the same as before
+  them; counted by both kinds of result line (four "failed after" lines were lost in the
+  parallel output of that run).
+
+Group PRE-18 (2026-12-14): the solve without presolve of §7.5
+
+Group PRE-18 builds §7.5: where a rule beyond v0.1 fired and the reduced problem ends
+infeasible, unbounded or "infeasible or unbounded", the engine solves the problem as given
+without presolve and answers with that run.
+
+- One decision function, `Simplex.certificateSolve(after:reducedStatus:)` (package access),
+  asked by the simplex in `solveReduced` and by the interior point at three places. The
+  simplex's second solve keeps the deadline; the interior point's starts a fresh limit (an
+  older finding, now red at this place too).
+- The generators: `certificateBase(_:)`, `plantedInfeasible`, `plantedUnbounded` (three
+  columns in a cycle of rows; the row's own two-column plant is decided by the presolve and
+  kept as `plantedUnboundedBySlack` with its test). Bases 22, 27 and 29 are left out: the
+  presolve records a column of the base itself as improving forever.
+- What changed in answers, measured on the checkout: the three default solves find the
+  point on the two models of the closing review of PRE-14 (finding 2: a small row's end
+  merged into a much larger row); the ray of the slack columns' finding G6 is the second
+  solve's. Neither defect is repaired; both are behind the second solve.
+- Whole suite on the checkout with the five steps: 186 failing names (190 before), none
+  new; the four gone are those finding tests.
+- The review (Opus 5.5 at high effort, 11 minutes, 173,643 tokens): no wrong answer on
+  1,200 random solves and the plants; 1 high (the rule solves again also where the mapped
+  ray would pass: about twice the time on every infeasible or unbounded model a newer rule
+  touched, and an answer lost under a time limit), 1 medium (the interior point's fresh
+  limit), 3 low; no healthy solve of 213 (netlib, planted, bases) solves twice.
+
+Group PRE-19 (2026-12-14): round trips through the simplex and the zero-pivot basis
+
+Group PRE-19 tests the presolve from outside, through the simplex: tests only, one new
+file (`Tests/ZTronLPSimplexTests/PresolveRoundTripTests.swift`), no source change.
+
+- The family: the instances of PRE-17.3 (every plant at once), the first `count` seeds whose
+  instance lists every kind (60 in a debug build: seeds 0 to 60 without 12; 300 in a release
+  build: seeds 0 to 311, 12 passed over).
+- Presolve on and off agree to 6.9e-15 (dual) and 3.5e-15 (primal) on the 60, to 7.7e-16 on
+  the 13 netlib instances; the postsolved basis starts a solve without presolve that is
+  optimal in 0 iterations on every one. 5 of the 60 answers come from a second solve
+  without presolve.
+- The Hilbert models of row 19.6: the presolve removes nothing on any of the 16.
+- Whole suite on the checkout with the group and its review's tests: 192 failing names =
+  the 190 before (189 measured, and one finding test of PRE-18 that passed under load and
+  has a small model since) + the two finding tests of this review; 125 known issues.
+- The review (Opus 5.5 at medium effort, 9 minutes, 138,251 tokens): no wrong answer, also
+  beyond the family (seeds 300 to 419, one kind at a time, netlib under other scalings,
+  planted Hilbert bases). Four breaks of the postsolve in its copy: three are noticed by
+  the group's tests or the debug assertion, one (a wrong dual of a removed row) by none;
+  its gap tests close that and the basis count.
+
+Group PRE-20 (2026-12-14): round trips through the interior point
+
+Group PRE-20 tests the presolve from outside, through the interior point: tests only, one
+new file (`Tests/ZTronLPInteriorPointTests/PresolveRoundTripTests.swift`, suite
+`InteriorPointPresolveRoundTripTests`), no source change.
+
+- On the family of PRE-19.1 (its builder copied into the file): `InteriorPoint()` is optimal
+  on all 60, agrees with the dual simplex on the objective to 5.5e-15, and with its own
+  solve without presolve to 1.1e-14; the point of the solve with presolve violates the
+  model as given by at most 1.4e-14. On the 300 (probed, and run by the reviewer in a
+  debug build): 2.8e-14, 1.7e-14, 2.3e-13.
+- Step 3 (the primal values where the optimum is unique) could not use the family: the
+  optimum is not unique there. Its instances are the session's choice (tall dense bases,
+  every planted kind but the proportional duplicate): the engines agree to 4.2e-14 on the
+  60.
+- The review (Opus 5.5 at medium effort, 13 minutes, 115,921 tokens) found that choice
+  unsound on 12 of 300 seeds: a planted dominated column with a zero reduced cost can
+  move, and the test passes there only because the presolve fixes it. Kept as a failing
+  test; not repaired. It also closed a gap: no test of the group read the duals.
+- Whole suite on the checkout with the group and the review's tests: 193 failing names =
+  the 192 before + the review's finding test; 125 known issues; 350 s, as before the
+  group.
+
+Group PRE-21 (2026-12-14 and 15): bound tightening by activity (M1), five steps of six
+
+Group PRE-21 adds rule M1 of §7.3, bound tightening by activity, for the presolve of
+mixed-integer models (mode `.boundsOnly`). **Steps 1 to 5 are applied; step 6 is held
+back; the group's review has not been run.**
+
+- Before the code: exact statements in `verification/lean/BoundTightening.lean` (the
+  rounding, the threshold, the crossing), compiled clean; and a probe in exact arithmetic
+  that showed row 21.2's rounding cutting off integer points from about 1e7 on.
+- Applied: `tighten(row:column:)`, the inward rounding, the improvement threshold,
+  `boundTightening()` in the pass after P1's test, and the enumeration test (40 instances,
+  51,076 feasible points, unchanged; M1 fires on 33). The rule is gated by
+  `.boundTightening`, which is not among the default rules, so no answer of the package
+  changed: the whole suite on the checkout has the 193 failing names of before and the
+  three new finding tests.
+- Held back: step 6, `.boundTightening` among the default rules. Rehearsed in a scratch
+  copy, it makes ten older tests of branch and bound fail: four wrong answers (three
+  "infeasible" on models feasible within the tolerance, one lost optimum) and six tests
+  whose situation the root presolve removes. §13.17 item 42 has the causes and what is
+  offered.
+
+## The cover cuts and the cut pool after their closing reviews (CUT-09.6, CUT-10.1 to CUT-10.5) — for CUT-11, CUT-12, CUT-18, MPR-02, DEF-02, the owner
+
+Written on 2026-12-17. Reports: `handoff/review-cut09-group/`, `handoff/review-cut10/`.
+
+**What a later step has to know**
+
+- **`IncumbentRule.admits` refuses more than before.** A point at which the sum of a row's
+  terms in magnitude, as computed, is not finite is refused where the row has a finite side.
+  Before, the allowance for rounding was infinite there and the row limited nothing. Every
+  caller gets it (the heuristics, the search; MPR-02.3, SUB-01.6, DEF-02.3 and DEF-04.9 when
+  they are built). It concerns sums near the largest double only. One point is refused that
+  was rightly accepted: terms of 1e308 that cancel (`x − y ≤ 1`); failing test
+  `termsThatCancelAtTheTopOfTheRangeAreAdmitted`.
+- **The copies of that rule in `Tests/ZTronLPCoreTests/PropagationTests+*.swift` do not have
+  the new line, on purpose.** The test "F4: an infinite coefficient offers no bound" is about
+  the rule without it, and the copies admit more points, so the promise of the propagator is
+  tested on a wider set. `theCopiesOfTheRuleInTheCoreTestsDifferByTheGuardOnly` (in `CutTests`)
+  fails when the rule and a copy differ by anything else.
+- **`CutPool` for CUT-12**: one pool a round, `add` in a fixed order (the order can decide which
+  of two nearly identical cuts stays), then `select(options)`. `add` drops a cut with a number
+  that is not finite and says nothing; `count` is the only sign. `select` gives cuts in the
+  order of their efficacy, at most `maxCutsPerRound`.
+- **`coverCuts(… feasibility:)` gives nothing at a feasibility tolerance near 1**: where
+  1 + the tolerance rounded upward reaches 2, no row is written.
+
+**What was measured**
+
+- Validity (the reviewer's generator, release build, 100,000 instances): 2,014,298 cuts straight
+  from the steps and 317,672 from `coverCuts`, 3,782,973 checks at points the search or the
+  oracle admits, 0 violations. The generator does see a wrong margin: the row without one fails
+  on 53,512 of the instances.
+- Where the margin costs a cover: none on random sides; on whole weights to 1e8 with the side
+  one unit under a subset's sum 54 of 3,740, to 1e9 3,067 of 3,761, all of them covers the
+  search's own rule would allow. Almost all of it is the oracle's tolerance of 1e-9.
+- The steps on 3,975 LP optima: 27,944 sides, 12,719 with a cover, 3,791 cuts kept, none lost
+  to the margin, to the cover or to the cleaning.
+- The pool: 100,000 cuts on 50,000 lists of columns, 0.13 s to add and 0.17 s to select in a
+  debug build; 20,000 distinct cuts on one list, 223 s to add.
+
+**Not checked**: matrices that hold an entry twice; real models (MIPLIB); the pool's times in a
+release build; HiGHS was read, not run.
+
+## The re-solve after cuts (CUT-11.1 to CUT-11.6) and its review — for CUT-12, CUT-13, the owner
+
+Written on 2026-12-17. Report: `handoff/review-cut11/report.md`; proofs:
+`verification/lean/ExtendedBasis.lean` (E1 to E7), `LoopBound.lean` (L1 to L8); measurements and instances:
+`handoff/redgreen-cut11/`.
+
+**What CUT-12 has to know**
+
+- **The call**: `CutLoop.resolve(lp:from:context:gate:)` takes the LP **with** the rows and the
+  basis of the LP **before** them. The basis it gives back is of the LP with the rows: it goes
+  in as it is in the next round.
+- **Names**: `augmented(_:with:firstName:)` numbers from `firstName`. Count on over the rounds
+  (one more than the cuts appended so far), or two rows have one name.
+- **The bound of a round is `outcome.dualBound`** (changed on 2026-12-17, after the review, at the
+  owner's word). `resolve` puts `CutLoop.bound(on:y:near:)` there in the place of the engine's
+  number: §6.3, `verification/lean/LoopBound.lean`. An optimal outcome has one (it was `nil` on
+  56 of 4,831 re-solves of wide scale), any other has none. Keep the larger of it and the bound
+  of the round before: both are bounds (`L8`), and a round can give a lower one (1.8 times the
+  objective at worst, on 1 of 4,831; 1e-11 on netlib).
+  **What it stands on**: an optimal solution within 1,000 times the re-solve's point. On 3 of
+  the 4,831 it was not so, and the bound was above a point by up to 5e-5 of it (§13.17, item
+  44 (a); two failing tests, "OutsideTheBox").
+- **The search's nodes have a stricter rule since 2026-12-17**: the bounds that the rows imply are
+  read before the reach of 1,000. See "The bound of a node leaves nothing out" at the end of
+  this file.
+- **"No bound where a multiplier was dropped" is not a usable rule**, here or elsewhere:
+  `droppedMultipliers > 0` holds on 36 of 36 netlib re-solves and 181 of 200 ordinary ones. A
+  basic column's reduced cost is 1e-15 more often than 0, and x ≥ 0 has no upper bound.
+- **`outcome.objective` is no bound** (up to 8.5e-9 relative off) and **`outcome.x` is no feasible
+  point**: give it to the separators, and to an incumbent only through `IncumbentRule.admits` on
+  the LP as given.
+- **Endings**: every one but a stop comes back as a status, `.numericalFailure` too, which row
+  CUT-12.3 does not name: the natural reading is that of the budget, the round before stays.
+- **A stop is thrown and takes the run's iteration count with it**: the `CutSummary` of a loop
+  that is stopped in a re-solve counts the finished ones only.
+- **The re-solve is serial** whatever `context.threads` is (`makeEngine` sets no budget).
+- **The stall rule** (CUT-12.4) compares bounds: every finished round has one now.
+
+**For whoever changes the search's node budget**: max(1,000, 10·(m + n)) is written in
+`BranchAndBound.search` and again in `CutLoop.resolveBudget`.
+
+**What was measured**
+
+| LPs | Re-solves | Result |
+|---|---|---|
+| netlib, three rows each | 39 | all optimal at the cold objective, always fewer pivots (`degen2` 74 against 628) |
+| the generator's ordinary LPs, one row | 300 | 705 pivots against 1,781 cold; more on 2 |
+| the same, one Gomory cut / a whole round | 300 / 300 | 421 against 1,593 / 981 against 2,038; more on 0 / 2 |
+| wide scale, 1, 3 or 8 rows | 2,652 | 186 infeasible, 20 numerical failures, 4 at the budget; perturbed 227 |
+
+**Not checked**: the Metal path of the primal; LPs of wide scale with real cuts (the rows are
+made, not separated); wide scale beyond 38 rows and 45 columns; the bound and the misses of the point on
+netlib, where only statuses, objectives and pivots were compared. A cut with coefficients near
+1e-300 gives a wrong optimum in the re-solve and in a cold solve alike (the reviewer's probe);
+`Cut.clean` is what keeps such a cut away.
+
+## The bound of a node leaves nothing out (STB-03.5 amended, 2026-12-17) — for CUT-12, the search's lanes
+
+The rule is §4.4, "The bound of a node"; what was measured and what is left, §13.17, item 45;
+proofs, `verification/lean/NodeReach.lean` (N1 to N8); records, `handoff/redgreen-node-bound/`.
+
+- **Two rules of one function.** `dualBound(y:tolerance:)` drops small terms and may give `nil`; it
+  is the bound of a whole LP solve and of `CutLoop`'s engine before `CutLoop.bound` replaces it.
+  `dualBound(y:near:missing:)` drops nothing. An engine uses the second when `missingBounds` is
+  set, and only `Simplex.makeNodeEngine` sets it. **An engine made for a search must come from
+  there**, not from `makeEngine`.
+- **`CompiledLP.impliedColumnBounds` is there for the taking**: `nil` when every column has its
+  bounds, computed on first use, shared by copies of the problem, made anew for a problem with
+  other bounds or rows. CUT-12.1's propagator computes the same numbers, with integer columns
+  rounded; these are the relaxation's, so that they hold for the LP's points too.
+- **The cut loop reads the reach alone** (`CutLoop.bound` passes no implied bounds). Passing
+  `lp.impliedColumnBounds` would turn
+  `theBoundHoldsWhereTheOptimumIsOutsideTheBoxAndARowSaysSo` green; the propagation would run
+  again for every round, whose LP is a new problem. Not built, not asked for.
+- **A probe has two numbers now**: `bound`, checked, for the child; `objective`, internal, for the
+  gain. Reading the gain from the bound loses the observations of a gain of 0, because the bound
+  lies 1e-13 under the objective (mutant N4).
+- **Keep `min(objective, bound)`**: with a far implied bound the two differ, and either can be the
+  smaller.
+- **Measure a bound rule at a gap of 1e-9 as well.** At the default gap none of the rules lost a
+  proof, and the difference between them did not show.
+- **Reduced-cost fixing can cut off a better point** (`applyReducedCostFixing`; §13.17, item 45 (c)):
+  its room is cutoff − the node's unchecked objective. min −1e-10·x + z, x ≤ 1e9, z binary: the
+  engine ends at 0 where the minimum is −0.1, and under a cutoff of 0.95 z is fixed at 0, which
+  loses x = 1e9, z = 1 with 0.9. Failing test `reducedCostFixingKeepsAPointBelowTheCutoff`.
+  Deferred by the owner (2026-12-17): do not repair unasked. When it is repaired, count first what
+  it no longer fixes on healthy problems. Any new step that fixes or prunes must start from the
+  checked bound, not from `NodeState.objective`.
+
+## The propagator (PRP-01.1 to PRP-01.8) and its closing review — for CUT-12, PRP-02, FPR-01, HEU-02, MPR, the owner
+
+Written on 2026-12-17, when the group closed. Design: §8.2. Decisions: `handoff/DECISIONS-PRP-01-fix-pass.md`
+(D-A to D-U). Reports: `handoff/review-prp01-7/report.md`, `handoff/review-prp01-group/report.md`.
+
+**What a caller can rely on**
+
+- `LinearPropagator(lp, tolerances:)`, then `propagate(workLimit:)`. `.infeasible(row:)` says that the
+  incumbent rule (`IncumbentRule.admits`) admits no point within the bounds; `.consistent` and
+  `.limit` say nothing about feasibility. After each of the three the bounds are valid.
+- **A bound that the propagation has set holds at every point the rule admits, as it is.** A bound
+  still as given holds within max(0, τ + r·|b|) for a continuous column, as the problem's own
+  bounds do. So the propagated bounds are as good a base for a cut as `xl` and `xu`.
+- **Two bounds of a continuous column may pass each other** by less than their rooms after
+  `.consistent`. A caller that needs lower ≤ upper has to look (CUT-12 does, column by column).
+- **An integer column's bound can be looser than the one given**: it is read as the rule reads it,
+  2.9999995 as 3 and, from 4.5e11 on, by a unit or more further out.
+- The work limit is passed by one `tighten` at most: the row's length and the lengths of the
+  columns it changed. Release build: a row of 1e6 entries with every column changed 0.11 s, a
+  dense 2000 × 2000 matrix at ten passes 0.52 s.
+- `lockCounts()` counts entries, not rows, and an equality row locks both ways. A column without
+  a lock in a direction can be moved that way: `verification/lean/LockCounts.lean`.
+
+**Open, low, a failing test each** (`PropagationReviewFindingTests.swift`)
+
+- `.consistent` is not a fixed point where a bound near 1e20 or above is replaced: one more
+  `tighten` gives tighter bounds (x in [−16.6, 18.6] against [−2, 4] on the row 0 ≤ x + y ≤ 5 with
+  x in [−1e28, 1e28]). None of 101,910 random models with ordinary bounds did so; the readers
+  turn 1e20 into infinity. The repair would queue the row again when a dominant term leaves the sums.
+- A crossing made by a direct call of `tighten(row:)` is reported by the next `propagate` on the first row
+  of the column, not on the row that crossed it. `propagate` itself names the right row.
+
+**For PRP-02**: two points of its rows, in the note under its header.
+
+**What was not run**: 57 of the 191 mutants of the allowance, left at the pause of 2026-12-04 (no row
+asks for them; the four among those left that were expected to pass the tests were run on
+2026-12-17 and have their tests, `vanishingToleranceLeavesTheOnePassAllowanceFinite` and
+`theSmallestToleranceKeepsItsPart`), and MIPLIB models through the
+propagator alone.
+
+## The cut loop (CUT-12.1 to CUT-12.6) and its review — for CUT-13, CUT-14, CUT-16, the owner
+
+Written on 2026-12-17. Proof: `verification/lean/CutLoopRounds.lean` (C1 to C7); measurements:
+`handoff/redgreen-cut12/`; report of the review: `handoff/review-cut12/report.md`.
+
+**What CUT-13 and CUT-14 have to know**
+
+- **The call**: `CutLoop.runCutLoop(lp:x:basis:objective:options:tolerances:context:gate:)`.
+  `tolerances` has no default and must be the search's (`engine.searchTolerances`): the covers and
+  the propagated bounds keep the points that the search admits **with these**. `objective` is the
+  bound to start from in the **minimization form** (the root's checked bound); −∞ is allowed.
+- **`result.bound` is in the minimization form, the summary's two root bounds in the sense of the
+  model** (`lp.reportedObjective`), as row CUT-14.5 compares them with `root.objectiveValue`. On a
+  maximization `rootBoundAfter` ≤ `rootBoundBefore`.
+- **`rootBoundBefore` is the bound handed in, not the root's objective.** Row CUT-14.5 asks for
+  equality to 1e-9: with a checked bound handed in the two can differ by more on a badly scaled
+  root.
+- **An infeasible result is an LP without a point**: its `x` is no solution and its `basis` is not
+  optimal. CUT-13 must not drop rows from it by their statuses.
+- **The result does not say how the loop ended.** After a stop the caller's gate says so.
+- **No bound per round**: `.boundImproved` per round (row CUT-14.4) needs a hook or a list; neither
+  is there.
+- **`2x + 2y = 3` (row CUT-14.3's example) is not proved infeasible by the loop**: its one tableau
+  row has only integer coefficients on integer columns, and the separator refuses it
+  (`.noTerm`) where it could conclude that there is no integer point. The search answers
+  `.infeasible` by branching, so the row's test can pass without using the path it is for.
+- **The counts**: `applied` is the number of rows added and `rounds` the rounds that finished;
+  `separated` and `gomoryRowsRefused` have the last round too.
+- **For CUT-16**: the propagation (10 passes at most), the separators and `appendingRows` have no
+  gate check inside.
+
+**What was measured** (release build, 159 problems of MIPLIB 2017 and MIPLIB 3 after the
+bounds-only presolve, default options)
+
+| | |
+|---|---|
+| Root solved within 20 s | 157 of 159 |
+| Loop's bound above the known optimum, or a false `infeasible` | 0 of 157 |
+| Root gap closed, mean over the 152 with a gap | 21.1% |
+| Rounds | none on 28, one to nine on 109, all ten on 20 |
+| Cuts applied | 10,938, 639 of them covers |
+| Time of the loop | 0.05 s in the median, 8.4 s at most |
+
+**Where the propagated bounds go is an open choice** (§13.17, item 46): as the row says, the
+Gomory separator alone has them.
+
+**From the review, for the groups that follow**
+
+- **CUT-14.2 takes x, objective and reduced costs from the last re-solve**: the result has x and the
+  bound, and no multipliers. CUT-14 lists only `BranchAndBound.swift` as its file and will have to
+  change `CutLoop.swift` too, or solve the LP once more.
+- **A separation is the longest stretch without a gate check**: 0.83 s of a round on a 600 × 900
+  model in a debug build, where the re-solve took 0.15 s; nearly all of its 100 rows were refused as
+  `.cleaned` (row CUT-16.1 puts the check in).
+- **If `GomoryCuts.Refusal.cleaned` gets a cause** (the failing test
+  `theRefusalOfTheCleaningSaysWhichOfItsTestsRefused` asks for it), the public `GomoryRefusal` needs it
+  too.
+
+## Dropping slack cuts (CUT-13.1 to CUT-13.4) and its review — for CUT-14, the owner
+
+Written on 2026-12-18. Proof: `verification/lean/DroppedCuts.lean` (D1 to D9); measurements and
+logs: `handoff/redgreen-cut13/`; report of the review: `handoff/review-cut13/report.md`.
+
+**What CUT-14 has to know**
+
+- **The loop's result is of the LP with the binding cuts only.** `runCutLoop` ends with
+  `droppingSlackCuts` unless `keepingSlackCuts: true` is passed (the tests of the rounds pass it).
+  `result.lp.m` is m + `summary.kept`, `result.cuts` are the cuts that stayed in the order of
+  their rows, and `summary.applied` still counts every row that a round added.
+- **`basis` is a basis of that LP**: the n + m statuses of the problem's own columns and rows, then
+  the statuses of the kept logicals; `basic` is the old list without the logicals that went, in
+  the old order, and has m + kept entries.
+- **`x` and `bound` are those of the LP with every cut.** Nothing is solved after the dropping
+  (HiGHS solves again there). In exact arithmetic the point is the basic solution of the smaller
+  basis and the optimum is the same (`D4`, `D5`); in the engine's arithmetic the point is feasible
+  for the smaller LP and optimal within the tolerances, and the engine's own run from `basis`
+  took no pivot on 595 of 599 loop results. On the others it took one or two and ended at
+  another vertex (result 18 of the 30 of `droppingKeepsTheOptimum`: 1.75 away in two columns, the
+  objective 1.3e-8 lower). **A test of CUT-14 that asks for 0 pivots at the root, or for the
+  root's point to be the loop's, will fail on such a model.**
+- **The bound holds for the smaller LP**: never above its cold optimum by more than 1e-9 (5.2e-10
+  at worst over 599).
+- **No multipliers and no reduced costs in the result** (as after CUT-12), and row CUT-14.2 asks
+  for the root's objective, point and reduced costs "from its last re-solve". That re-solve had
+  every cut. Its reduced costs are those of the smaller LP up to the multipliers of the rows that
+  went (rounding errors on the results measured, 5.8e-5 at worst on the review's LPs of wide
+  scale). Either carry the multipliers of the problem's rows and of the kept cuts, or run the
+  engine once on `lp` from `basis`, which gives objective, point and reduced costs that belong
+  together (no pivot on more than 99 results in 100).
+- **The root's bound is `result.bound`**, the checked one, not c·x of the point.
+- **"The same optimum" is the value of the loop's point**, not that of the LP with every cut
+  solved afresh: where the point misses a cut that went, the two differ (4.2e-7 at worst).
+- **The pivot counts are of the loop's engine** (`Simplex(.dual, presolve: false).makeEngine`).
+  The node engine, with the search's tolerances, was not measured.
+- **Count pivots with the engine's run, not with `Simplex.solve`.** A whole solve from a basis
+  took pivots on 170 of 599 LPs with every cut from the loop's own basis, where the engine's run
+  (`makeEngine`, `run(method:warmStart:…)`) took none.
+- **An infeasible result keeps every cut** (its basis is not optimal, and without the rows the LP
+  can have a point: `D8`); `summary.kept` is then the number of all of them.
+- **A stopped loop drops too**; the dropping has no gate check (it is one pass over the rows and
+  one `appendingRows`).
+- **`bindingCuts(of:originalRows:)` gives rows of `result.lp`** (m and above), not places in
+  `cuts`: the cut of row i is `cuts[i − m]`. CUT-14 does not need to call it.
+- **A basis of another size stops the process, also where the loop makes no round**: the
+  dropping reads the statuses before it knows that there is no cut. Every engine's root state
+  has n + m statuses, so the search does not meet it.
+- **The rows of the kept cuts are named again from `cut1`**: a cut's row name in a round is not
+  its name in the result.
+
+**What was measured** (debug build, 599 loop results of generated models with a round, none
+infeasible; `handoff/redgreen-cut13/probes/`)
+
+| | |
+|---|---|
+| Results that lost a cut | 577 of 599 |
+| Cuts dropped, kept | 5,343, 2,832 |
+| Dropped cuts within 1e-7 of their bound at the loop's point | 1,002, in 356 results |
+| Dropped cuts that the point misses | 283, by 2.3e-6 of the cut's bound at worst |
+| Cold optimum without the slack cuts against the one with every cut, more than 1e-9 apart | 9 of 599, always lower, 4.2e-7 at worst |
+| Cold optimum without the slack cuts against the loop's point, more than 1e-9 apart | 1 of 599, 7.8e-9 |
+| Engine's run from the reduced basis | optimal on 599; a pivot on 4 |
+| Engine's run on the LP with every cut from the loop's basis | no pivot on 599 |
+| Loop's bound above the cold optimum without the slack cuts | by 5.2e-10 at worst |
+| Multipliers of the rows that go | not zero on 1,131, 4.1e-14 at worst |
+**Open, for the owner** (§13.17, item 47): whether a cut that the point holds with equality or
+misses within the tolerance should stay (way B), and whether the smaller LP is solved again after
+the dropping, as HiGHS does (way C, which the session recommends and which would give CUT-14.2
+what it asks for). Neither is built. Three failing tests in `CutReviewFindingTests` hold the row's
+own words: `theLPWithoutTheSlackCutsHasTheOptimumOfTheLPWithThem`,
+`theRunFromTheReducedBasisTakesNoPivot`, `aWholeSolveFromTheReducedBasisTakesNoPivot`.
+
+**The review** (Opus 5.5 · high, 235,495 tokens, 21.8 minutes): 6 findings, none critical or high,
+all settled without a change to the code. Seven mutants that the group's tests let through are
+killed by eight tests in `CutTests+ReviewGaps.swift` (run by the session:
+`handoff/redgreen-cut13/mutants/review-mutants.jsonl`); eight passages of the docs of
+`CutLoop.swift` were corrected (`handoff/redgreen-cut13/cut13-doc-edits.py.txt`). On 3,001 loop
+results of wide scale the reviewer found no loss above 1e-6 and no bound above the smaller LP's
+optimum.
+
+**How the release build found what the debug build did not.** The test of row CUT-13.3 reads 10
+results in a debug build and 30 in a release build, and the one result of the 30 on which the
+engine takes pivots from the reduced basis is the nineteenth. The session's first amended claim
+passed in the debug build and failed in the release build. Run the release build of a test that
+reads more there before its step is closed.
+
+## The cut loop in the search (CUT-14.1 to CUT-14.6) and its review — for CUT-15, CUT-16, CUT-17, DEF-02, the owner
+
+Written on 2026-12-18. No new proof: the group stands on `C1`, `C3`, `C4` of
+`verification/lean/CutLoopRounds.lean`, `D2`, `D5`, `D5b` of `DroppedCuts.lean` and the rule of a
+node's bound (`NodeBound.lean`). Logs and measurements: `handoff/redgreen-cut14/`; report of the
+review: `handoff/review-cut14/report.md`.
+
+**What the groups after it have to know**
+
+- **Where the loop sits.** `BranchAndBound.search`, after the root LP is optimal and the test for
+  integer columns, before the tree: `if cuts.anyFamilyOn, let basis = rootResult.state as? Basis`.
+  An engine with another state type skips the block and searches the relaxation as given: CUT-15
+  adds its own root solve there.
+- **What the loop is given**: the presolved `lp` (bounds-only), the root's point and basis, the
+  root's checked bound (`rootResult.nodeBound(objective:parent: −∞)`: −∞ for an engine without a
+  `dualBound`), `engine.searchTolerances`, the nested context and the root's gate.
+- **What the tree gets when a round finished**: `searchLP = loop.lp` (the binding cuts as rows), a
+  new worker on it (the root's was built on `lp`), the root state `loop.basis`, and the root's
+  objective, point and reduced costs from the loop's last re-solve (`CutLoopResult.objective`,
+  `.x`, `.reducedCosts`, the last two new in this group). The root's bound is `loop.bound`. With no
+  round nothing changes: the root's own worker, state and numbers.
+- **The numbers of the root are those of the LP with every cut** (the row's words: "from its last
+  re-solve"); the LP and the basis are without the slack ones. §13.17 item 47 has what that leaves:
+  the node engine, run on `loop.lp` from `loop.basis`, takes a pivot on about 1 result in 100 and
+  then ends at another vertex. The children are solved from the basis with their own bound
+  changes, so no answer depends on it; the root's branching candidates and its reduced-cost
+  fixing do read these numbers. Way C of item 47 (solve the smaller LP once more) is not built.
+- **`CutLoopResult` has three new fields**: `objective` and `reducedCosts` (`nil` without a round;
+  `droppingSlackCuts` takes out the entries of the logicals that go and hands on `nil` for a list
+  of another length) and `roundBounds` (the bound after each round that finished; an infeasible
+  round repeats the bound before it). All three have defaults: the memberwise initializer of the
+  tests still compiles.
+- **Events**: `SearchTree.boundEvent(_:flip:)` is the one rule for a bound event (finite, above the
+  last reported by more than 1e-9 of it with a floor of 1). The search calls it for each round
+  that raised the bound, after the loop has returned; `progressEvents` calls it for the tree.
+  For CUT-16: the events of the rounds are not live. A loop of 8 s reports its rounds at its end.
+- **An infeasible loop** returns `.infeasible` with the root analysis, the loop's summary, no node,
+  no LP iteration of the search and no warning. The events of its rounds are emitted before.
+- **The analysis**: `cuts` is the loop's summary for every answer given after the loop;
+  `lpIterations` does not count the loop's re-solves (`cuts.lpIterations` does); `root` and
+  `finalBasis` are of the relaxation as given (n + m statuses, not n + m + kept).
+- **For DEF-02**: the tree's `lp` is the LP with the cut rows, so `IncumbentRule.admits`, the
+  rounding heuristic and the dives test a point against the cuts too. A point of the model that
+  missed a cut by more than the feasibility tolerance would be refused. None was seen.
+- **For CUT-15.3**: `aSearchWithoutCutsIsWhatItWasBeforeTheLoop` pins ten deterministic searches
+  without cuts to the numbers recorded before the group
+  (`handoff/redgreen-cut14/search-without-cuts-before-the-group.txt`).
+- **The row's filter `BranchAndBoundTests` matches the whole target**, which has the failing tests
+  of the open findings. The group's suite is `BranchAndBoundCutWiringTests`; "green" for the target
+  is "the same failing names as before" (112, `target-failing-names-before.txt`).
+- **An older test was brought up to date**: `theSearchRunsNoCutLoop`
+  (`GroupReviewFindingTests.swift`) held that the search runs no loop with the families on.
+
+**The review (Opus 5.5 · high, 2026-12-18): 6 findings, 1 high open**
+
+- **Finding 1, high, open (§13.17 item 48).** With `cuts: .default`, seeds 7017 and 7020 of
+  `randomMILP(rows: 8, columns: 20, integerFraction: 0.5, upper: 3, integralData: false)` end
+  `.numericalFailure` (`SearchFailure.unresolvedPoint`) with both simplex engines; without cuts
+  they are optimal. 2 of 40 such models. On 7020 an integer column fixed at 3 is basic at
+  2.99999997; the rounded point misses four model rows by up to 6.1e-7 against 1e-7 allowed, and
+  no column is left to branch on. The cut rows hold. The rule that fails is the tree's
+  (`TreeSearch.expand`), older than the group; the LP with the cuts reaches it. Failing test:
+  `CutWiringReviewFindingTests.cutsLoseNoAnswerOnAMixedModel`. Not repaired: the repair is
+  outside the group's files and changes the search without cuts. Cuts are off by default.
+- **Findings 2 and 3, test gaps, closed.** `theTreeStartsFromTheNumbersOfTheLoopsLastReSolve`
+  holds four searches with cuts to recorded nodes and LP iterations: it fails under the root
+  LP's reduced costs and under its objective in the loop's place (6 issues each). **It is a
+  record**: a change to the loop, a separator, the dropping or the tree moves the numbers; check
+  the optimum, then record again. `theLoopsIterationsAreInTheSummaryAlone` fails when the
+  loop's iterations are added to `lpIterations` (2 issues).
+- **Findings 4, 5, 6, low**: doc sentences corrected in `BranchAndBound.swift` (an answer before
+  the tree has `lpIterations` 0; `rootBoundBefore` is infinite without a checked bound; the
+  summary is empty for a state that is not a `Basis`; the gate's next check is not the
+  expansion itself). No behaviour changed.
+- **Not checked by anyone**: a stop inside the loop at run time (CUT-16 builds and tests it), an
+  engine without `dualBound`, seed 7017's path.
+
+**Other sessions in the same folder on 2026-12-18.** While this group was being reviewed, one
+session opened CUT-15.1, CUT-16.1 and CUT-17.1 in the journal and added red tests to
+`EngineStubTests.swift`, and one reopened CUT-13.4 and began `Cuts.AfterDropping.solvedAgain`
+in `CutLoop.swift` (way C of §13.17 item 47). The sentences above on "the LP with every cut"
+describe the default, `lastResolveStands`. The group's release run and strict build were made
+in a scratch copy with the group's own files, before those edits.
+
+## The solve after the dropping (`Cuts.afterDropping`, §13.17 item 47) and its review — for CUT-14, the owner
+
+Written on 2026-12-18, after the group's review. The owner's word: "Yes, build C", to the question whether
+to build way C of §13.17 item 47 behind a switch with the row's behaviour as the default. Records:
+`handoff/redgreen-cut13/switch/` (red and green logs, the edit scripts, the probe and its logs, the
+mutants of the review run again); the review: `handoff/review-cut13-switch/`.
+
+**What there is.** `Cuts.afterDropping` (`enum Cuts.AfterDropping`): `.lastResolveStands`, the default,
+is the loop as rows CUT-13.2 and CUT-13.4 built it; `.solvedAgain` makes `runCutLoop` end with
+`CutLoop.solvedAgain` when the dropping took a row out. That function asks the gate, runs
+`CutLoop.resolve` on the result's own LP from the result's own basis, and takes `x`, `basis`, `objective`
+and `reducedCosts` from an optimal outcome; `lpIterations` gets the pivots of any outcome that returned.
+Nothing else of the result changes. The search needs no change: it passes its `cuts` to the loop and
+reads the same fields. Tests: `CutTests+SolvedAgain.swift` (8), three more in `CutTests+ReviewGaps.swift`.
+
+**For CUT-14, CUT-15 and later groups.**
+- Under the switch the root of the tree is one solve's numbers for the LP the tree searches. Under the
+  default the objective, the point and the reduced costs are those of the LP with every cut.
+- The comment in `BranchAndBound.swift` where the loop's result becomes the root ("The root of the tree
+  is the last re-solve of the loop: its objective, point and reduced costs, the basis that is left of
+  its own") is true of the default only. It was left as it is: the file was open in another session.
+- `bound` and `roundBounds` are the same under both settings: the bound is of the LP with every cut, the
+  objective under the switch of the smaller one. Measured on 577 results: the bound above the objective
+  by 5.8e-16 of it at worst. The review followed both into the tree (reduced-cost fixing, an integral
+  root, the children's bounds, strong branching) and found no harm in a bound a little above.
+- A cut whose logical is basic after the second solve stays a row (open, below).
+- A later family's loop result (`rowKinds` of DEF-02.1, for one) comes through `solvedAgain` untouched:
+  it copies the result and sets four fields and one count.
+- A solve of the smaller LP that ends `.infeasible` is no proof: the LP with every cut had a point.
+  `solvedAgain` leaves `infeasible` alone, and `anInfeasibleSolveAfterTheDroppingProvesNothing` holds it.
+
+**Measured** (the 599 loop results of the CUT-13 probes, both settings on each; the same counts in a debug
+and in a release build):
+
+| | default | switch |
+|---|---|---|
+| Same LP, cuts and bound as the other setting | 599 of 599 | |
+| Results that lost a cut | 577 | 577 |
+| Pivots of the solve after the dropping | none is run | 0 on 573, 1 on 4 |
+| Engine's run from the basis handed back takes a pivot | on 4 | on 0 |
+| Point handed back differs from the default's by more than 1e-9, 1e-6 | | on 4, on 1 (3.3e-5) |
+| A cut handed back is slack at the basis handed back (counted in the debug build) | on 0 | on 1 (8 of 9 binding) |
+| Bound above the objective handed back, worst | | 5.8e-16 of it |
+| Objective handed back against a cold solve of the LP handed back, worst | 7.8e-9 | 7.8e-9 |
+| Worst row missed by the point handed back, on the problem before scaling | 7.5e-6 | 7.5e-6 |
+| Pivots of the loop, all results | 11,361 | 11,365 |
+| Seconds of the loop, all results, release build (one run each) | 0.31 | 0.29 |
+| The same, debug build | 7.4 | 7.5 |
+
+The times do not tell the settings apart at this size. In a release build of a scratch copy with the same source files, where the tests read 30 loop results, the cut suite and the cut tests of the search pass, 442 of 442 (`switch-release-final.log`).
+
+**The review of the switch** (Opus 5.5 · high, 141,078 tokens, 13.8 minutes): 5 findings, none critical or
+high; 2 settled, 3 open; no line of code was changed for it. Settled: five mutants that the eight tests
+let through (a solve that ends infeasible taken as a proof; no check of the gate before the solve; the
+solve run where no cut went, with `keepingSlackCuts`, and on an infeasible result), each now killed by one
+of three tests and run again by the session; and that nothing keeps the bound at or below the objective,
+without harm. Five doc passages corrected.
+
+**Open, for the owner** (§13.17, item 47):
+- Under the switch a cut handed back can be slack at the basis handed back (1 of 577; result 18 of the
+  test's 30). §6.4 says the tree gets the binding cuts only. Failing test:
+  `underTheSwitchEveryCutHandedBackIsBinding` (`CutReviewFindingTests`). The ways: say so in §6.4, or drop
+  once more after the solve and solve again where a cut went. What HiGHS does there was not read.
+- No test holds that `runCutLoop` passes its budget to the solve after the dropping. In exact arithmetic
+  that solve needs no pivot, so a case has to come from rounding, and none was found.
+- No script and no other target builds a `Cuts` value. The measurement that decides between the settings
+  is not designed, and its runner needs an option for the switch.
+- Way B is not built. The three failing tests of the default still fail.
+
+## The base inequalities and the bound substitution of MIR (CUT-19.1 to CUT-19.6) and their reviews — for CUT-20, CUT-21, CUT-22, the owner
+
+Written on 2026-12-18. Proof: `verification/lean/MIRSubstitution.lean` (42 theorems: sections B,
+V, C, I, S, O written before the code, section W before the repair of the closing review's
+finding 1; compiled clean with the 4.36.0 binary). Logs, mutant tables and the kit of the run:
+`handoff/redgreen-cut19/` (its `README.md` first). Reports: `handoff/review-cut19.1/` to
+`review-cut19.5/` (one Opus 5.5 · high review a step) and `handoff/review-cut19/` (the closing
+review of the group, Fable 5.2 · xhigh, with the repair's brief, report and diff). Nothing of
+the group is called from the search.
+
+**What CUT-20 is handed**
+
+- **The chain.** `MIRCuts.mirBases(row:lp:)` → `[MIRBase]` (the upper side first, then the
+  negated lower side); `MIRCuts.variableUpperBounds(of:)` once a problem;
+  `MIRCuts.substituteContinuous(_:x:lp:vubs:integer:)` → `ContinuousSubstitution?`;
+  `MIRCuts.substituteIntegers(_:x:lp:)` → `SubstitutedRow?`. `nil` and an empty list mean "no
+  row", never an error. All in `Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift`.
+- **`SubstitutedRow`**: `integerTerms` (`column`, `coefficient` a′, `complemented`, `upper`) in
+  ascending column order, `continuousTerms` (`column`, `coefficient` c′, `kind`: `.lowerBound`,
+  `.upperBound`, `.variableUpperBound(binary:bound:)`) in the order of the base, `rhs` b′.
+- **The row stored is implied by the base, in doubles** (since the repair of the closing
+  review's finding 1; `W5_stored_row_implied`, `W6_complement_after`): `rhs` is not below the
+  exact side, the coefficient of a binary that gained from a variable upper bound is not above
+  the exact sum, every other coefficient is the base's or its negation, exactly. It holds
+  wherever the binaries that gained are at least 0. The sums are held to second order
+  (`Tableau.addProduct`), so what is given away is nothing where the exact number is a double
+  and nothing rounded on the way, less than one unit in the last place where it is not, and
+  less than twice the sum's `error` and two units where an addition into the low part rounded
+  (measured on rows whose products of size 1e12 to 9e15 cancel: 192 of 200 sides and 193 of
+  200 coefficients exact, the others within 4.4e-16 and 8.9e-16). **CUT-20.6 owes the
+  substitution no relaxation of its own**; what review CUT-19.5 handed on ("the rounding is of
+  the size of the summands") is no longer so, and its two tests are replaced.
+- **A variable upper bound holds at exact points only** (review CUT-19.4, finding 2; not
+  touched by the repair). At a point admitted with a tolerance τ on the bound's row, x is above
+  `u·y` by up to τ over the size of the column's coefficient there, and the distance
+  `t = u·y − x` is below 0 by as much: 0.001 for a row missed by 1e-9 with a coefficient of
+  1e-6. The cut's term `−s/(δ·(1 − f))` carries that into the cut, and the table does not hold
+  that coefficient (open, below). (`atAPointAdmittedWithAToleranceTheDistanceIsBelowZero`.)
+- **Integer bounds are rounded outward**: `L = ⌊xl⌋`, `U = ⌈xu⌉`, `x̄ = x − L` or `U − x`. On
+  integer bounds this is §6.10 as written. It is not in row CUT-19.6; the reasons are `I3` to
+  `I6` of the Lean file (x̄ stays an integer, and stays ≥ 0 at an integer point admitted within
+  a tolerance below 1). **To undo a term**: `x = L + x̄` or `x = U − x̄` with the same floor and
+  ceiling of `lp.xl[j]`, `lp.xu[j]`, not the bounds themselves; the term does not hold L or U
+  (open, below). Nearness is measured from L and U too.
+- **`upper` has three edges.** `+∞` for an integer column with one bound (measured from that
+  bound wherever the point is; only a free one gives `nil`), and where `U − L` overflows; below
+  the range by a rounding from 2⁵³ on (open, below); below 0 where the bounds cross by 1 or
+  more. "x̄* strictly between its bounds" (row CUT-20.3) has no upper side at `+∞`, and such a
+  term cannot be flipped the other way (row CUT-20.5).
+- **A base can be without a term** (`0 ≤ rhs`, from a row without an entry), and a substituted
+  row without an integer term: no divisor comes of it.
+- **A binary can come out without a term.** The binary of a variable upper bound that is used
+  is an integer column of the row whether the base held it or not; where the coefficient
+  stored for it is exactly 0 it is left out.
+- **The variable upper bound is rounded upward** (`Tableau.quotientUpward`), so `x ≤ u·y` stays
+  a bound; one bound a column, the row of lowest index (the row's text; open, below).
+- **`integer:` flags** of `substituteContinuous` (default `lp.integerMask()`) must agree with
+  the mask the bounds were read with, and a column flagged integer is taken as one; nothing
+  checks either (`aBinaryFlaggedContinuousComesOutTwice`,
+  `aContinuousColumnFlaggedAsAnIntegerIsTakenAsOne`).
+- **Every function but `mirBases` stops on a scaled copy** (`precondition(lp.scaling == nil)`).
+  `mirBases` does not (open, below): hand it the problem itself.
+- **A side of −0.0 comes back as +0.0**, and a side that would step above the largest double
+  gives `nil`.
+- **New constant**: `BranchAndBoundConstants.mirVubTightness` = 1e-6, the absolute distance
+  from `u·y` within which a variable bound is "tight at x*" (`MIRCuts.vubTightness`). It is in
+  `Sources/ZTronLPBranchAndBound/Constants.swift`, which the group's *Files* line did not name
+  (the line is amended).
+- **§6.10's last paragraph names `mixedOptimum`** where `worstCutViolation` is the function
+  meant (the closing review, finding 8). Not edited.
+
+**The oracle** (`IntegerEnumeration.mixedOptimum`, `worstCutViolation`, in
+`Sources/ZTronLPTestSupport/Enumeration.swift`; the LP solver is a closure, the tests pass
+`Simplex(.dual, presolve: false)`)
+
+- Both answer `nil` for a refusal (an integer column without a bound, a box above `limit`, an
+  LP status that is neither optimal nor infeasible) **and** for a model without a feasible
+  assignment. A test of validity that reads `nil` as "valid" passes on a refusal (open, below).
+- `worstCutViolation` is `+∞` where a minimum is unbounded.
+- **It can report a violation too small** when the cut's coefficients are at or below about
+  1e-7 on wide columns: the simplex stops within its own tolerance, by up to 2.95e-05 measured
+  (84 of 3,000 random LPs with coefficients 1e-9 to 1e-7 and ranges up to 1e5; 0 of 3,000 with
+  coefficients of size 1). A validity test of CUT-20 on such a cut can pass on an invalid cut
+  (open, below).
+- Row CUT-19.1 asks for 1e-7 against `BranchAndBound().solve`; the search's own gap is 1e-4.
+  The test passes at 1e-7 on its 30 models (release) and 10 (debug): measured, not promised.
+
+**Open, each with a test that fails on purpose** (`MIRCutReviewFindingTests`, 12 tests, 15
+issues; none critical or high; they wait for the owner or the sweep)
+
+- Review CUT-19.1, 1 (medium): `mixedOptimum` has one `nil` for a refusal and for a model
+  without a point. `theMixedOptimumTellsARefusalFromAModelWithoutAPoint`.
+- Review CUT-19.1, 2 b (low): from 2²³ on, an integer up to 1.86e-9 outside a bound is listed;
+  the doc says 1e-9. On the strict side. `theToleranceOfAnIntegerBoundIsTheStatedOneAtEveryMagnitude`.
+- Review CUT-19.2, 1 (medium): the worst violation can be below the exact one (above).
+  `theWorstViolationIsNotBelowTheExactOne`.
+- Review CUT-19.2, 2 (medium): `worstCutViolation` has one `nil` for a refusal and for a model
+  without a feasible assignment; the reviewer's other answer is −∞.
+  `theWorstViolationTellsAModelWithoutAPointFromARefusal`.
+- Review CUT-19.3, 1 (the reviewer medium, the session low): `mirBases` does not stop on a
+  scaled copy; every way from a base to a row passes a function that does.
+  `theBasesOfAScaledProblemAreRefused`.
+- Review CUT-19.3, 6 (low): no `assert` of the form of what `mirBases` returns.
+  `aTransposeOutOfOrderStopsADebugBuild` (debug builds only).
+- Review CUT-19.4, 7 (low, the owner's choice): one variable bound a column, the lowest row,
+  where §6.10 wants the one that is tight at the point. HiGHS keeps several a column and takes
+  the one nearest to the point (`HighsImplications.cpp`, read on 2026-12-18).
+  `theBoundAPointIsTightOnIsToBeHad`.
+- Review CUT-19.5, 7 (low): a base column outside the problem is not refused where the point
+  and the flags are longer than the problem. `aBaseColumnOutsideTheProblemStopsTheProcess`.
+- The closing review, 2 (medium): an integer term does not hold the bound it is measured from;
+  (b) `upper` is `U − L` to nearest and can be below the range from 2⁵³ on.
+  `anIntegerTermCarriesTheBoundItIsMeasuredFrom`, `theUpperOfAnIntegerTermIsNotBelowTheRange`.
+- The closing review, 3 (low, the owner's choice): outward rounding reads a bound of
+  2.9999999999 as 2, where the propagator, presolve rule 6 and the oracle read 3; the reviewer
+  measured an efficacy of 0.139 against 0.530 on its row. HiGHS takes integer bounds as
+  integral. `aBoundAHairOutsideAnIntegerIsThatInteger`.
+- The closing review, 7 (low): a variable upper bound comes without the row it was read from
+  and without the column's coefficient there. `aVariableUpperBoundCarriesItsRowAndItsCoefficient`.
+
+**Choices of mine beyond the rows' letter, for the owner** (§13.17 item 49)
+
+- Integer bounds rounded outward; the one-bound integer column; a tie between the two bounds
+  shifts, as §6.10 and against row CUT-19.6's letter; nearness from L and U. A switch for the
+  first can be built on the owner's word.
+- The variable upper bound rounded upward; a row with an infinite or NaN entry gives no base;
+  the extra parameter `integer:`; the type `ContinuousSubstitution` between the two
+  substitutions; the tightness of a variable bound absolute, 1e-6 (HiGHS compares distances
+  with its feasibility tolerance as the band of a tie; it has no absolute tightness).
+- `S3_slack_kept` is proved with the merge of a binary's terms taken as given, and `I4` under
+  the hypothesis that the point is within less than 1 of the bound.
+- Every step was closed with `done --no-build`; the strict build was run at the group's end
+  and again after the repair, in a scratch copy with the group's six files identical to the
+  checkout's.
+- The repair of finding 1 changed `MIRCuts.swift` after the snapshots of steps 5 and 6 were
+  taken; the journal's review line of CUT-19.6 is where it is recorded.
+
+**Costs.** The six steps: 371 s of the journal's clock. Agents: 1,259,493 tokens and 55.3
+minutes in ten runs (the proof 100,676 and 3.2; five step reviews 518,712 and 16.7; the
+closing review 288,610 and 19.5; the HiGHS source 44,521 and 0.5; section W 83,500 and 1.3; the
+repair 223,474 and 14.1).
+
+## The rounding, the divisors, the complementation and the cut of MIR (CUT-20.1 to CUT-20.6) and their reviews — for CUT-21, CUT-22, the owner
+
+Written on 2026-12-18. Proof: `verification/lean/MIRRounding.lean` (41 claims in sections R, M,
+D, K, U, T, written before the code by an Opus 5.5 · high sub-agent, compiled clean with the
+4.36.0 binary, committed as a509d620), after an exact model in fractions
+(`handoff/redgreen-cut20/model/`). Logs, the mutant table and the kit of the run:
+`handoff/redgreen-cut20/` (its `README.md` first). Reports: `handoff/review-cut20.1/` to
+`review-cut20.5/` (one Opus 5.5 · high review a step), `handoff/review-cut20/` (what became of
+their findings, `SETTLED-steps.md`; the closing review of the group, Fable 5.2 · xhigh,
+`report.md`, and what became of its findings, `SETTLED.md`). Nothing of the group is called
+from the search. No line of code was changed after step 6: the reviews found no critical or
+high defect, and what they found is settled by tests and corrected sentences or open.
+
+**What CUT-21 and CUT-22 are handed**
+
+- **A session for CUT-21 was started on 2026-12-18 while the closing review of this group was
+  being settled.** The group's files in the checkout changed last at 18:16 local time
+  (comments only, in `MIRCuts.swift`, `Constants.swift`, `Cut.swift`, `Cuts.swift`) and at
+  18:26 (8 tests appended to `MIRCutTests+ReviewGaps.swift`). A scratch copy taken before
+  that is behind by these: compare before a whole file is copied over the checkout.
+- **The chain**, all in `Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift`:
+  `MIRCuts.mirCut(base:x:lp:vubs:integer:) -> Cut?` is the whole of it for one base inequality:
+  `substituteContinuous` → `substituteIntegers` (CUT-19) → `relaxed` → `point(of:x:lp:)` →
+  `complementationPass` (which calls `bestRounding`, `divisors`, `mirRow`, `complemented`) →
+  `cut(of:lp:)`. `nil` means "no cut of this base at this point", never an error. For an
+  aggregated row (CUT-21) build a `MIRBase` of it and call `mirCut`: nothing in the chain asks
+  that the base be a row of the problem. The variable upper bounds are found once a problem
+  (`MIRCuts.variableUpperBounds(of:)`) and passed in.
+- **The cut comes back uncleaned**: family `.mir`, `efficacy` 0, columns ascending, one
+  coefficient a column, no zero coefficient, stored as `−a·x ≥ −rhs` (`Cut(…atMost:)`).
+  `Cut.clean` is the caller's (CUT-22), and it relaxes a `.mir` cut by 1e-9 as it does a Gomory
+  cut (step 6 made its part 3 a switch over the families: a new family has to say which way
+  it goes). `CutPool.precedes` ranks `.mir` after the cover cuts.
+- **Every stored number is on the side that keeps the cut implied by its base** (the house rule
+  since CUT-05.12; `D5_stored_cut_implied`, `K1`, `U4_stored`): in `mirRow` each coefficient is
+  not above the formula's and each weight not below it, with ⌊β⌋ exact; a turned row's side
+  and the cut's side are held to second order and stored not below the exact ones; a binary
+  reached by several terms has its sum stored not above the exact one. So the cut is valid at
+  every exact point of the problem, in doubles, without a relaxation of its own. What that
+  gives away is a unit in the last place of the number stored.
+- **The cut is for exact points** (open, item 50 (a)). At a point admitted with a tolerance E
+  on a bound of a continuous column, or on the row of a variable upper bound, and missing the
+  base by τ, the cut can be missed by up to (τ + Σ|c′|·E)/(δ·(1 − f)), the sum over the
+  continuous terms, dropped or kept: 2e-6 for 1e-9 on `z − 1000x ≤ 0.5`, and 1 on
+  `z + 1e9·x ≤ 0.5`. The Gomory cuts stand the same way; the cover cuts alone keep a margin
+  for the points the test oracle admits. CUT-21.6's validity test by enumeration uses
+  `worstCutViolation`, whose LPs are solved to the solver's tolerances: it measures, it does
+  not prove (the two such tests here pass with 8.9e-16 and 0 as their largest violation).
+- **The window is read on the double** (open, item 50 (b)): 0.05 ≤ f ≤ 0.95 on the computed
+  fraction, so decimal sides at the ends are mostly refused (74 of 100).
+- **"Strictly between its bounds" has no tolerance** (open, item 50 (c)), in the divisor list
+  and in the pass: a column 1e-12 off its bound counts. At a point from the interior-point
+  engine every integer column would count.
+- **The pass costs the square of the number of integer terms** (open, item 50 (g)): one search
+  of the divisors (a sort and up to nine roundings) for each term strictly between its bounds.
+  100 terms 0.11 s, 400 terms 1.4 s, 800 terms 7 s in a debug build. CUT-22's budget of rows
+  and CUT-21's aggregation (rows only get longer) have to reckon with it, or the pass be capped.
+- **A row whose roundings are not violated counts as efficacy 0** in the pass (open, item 50
+  (e)): one change can give it its first violated rounding, two changes in a row cannot.
+- **A term is turned only where its `upper` is below 2⁵³** (`exactRangeLimit`); a term without
+  an upper bound is never turned.
+- **A cut can be refused on the way back**: a column reached by several terms (the binary of a
+  variable upper bound that is an integer term too, or of two bounds) whose lower bound is
+  below 0 gives `nil` (the sum is stored downward, which is the weak side only on a column
+  that is at least 0); a cut without a term gives `nil`.
+- **The bounds are read from `lp` again on the way back** (`⌊xl⌋`, `⌈xu⌉` for an integer term,
+  `xl`, `xu` for a slack term), as CUT-19 left it: `cut(of:lp:)` must be given the problem the
+  substitution read. A cut made from the bounds of a node holds in that node only.
+- **`MIRPoint`** (`integer`, `slack`) is the point in the substituted space; `point(of:x:lp:)`
+  reads it for a `RelaxedRow`, turned terms included (a turned term is `U − x` or `x − L`
+  again, the range being exact below 2⁵³); the pass returns the point it ended on.
+- **Constants** (all in `Sources/ZTronLPBranchAndBound/Constants.swift`, which the group's
+  *Files* line did not name; amended): `mirMinFraction` 0.05, `mirMaxFraction` 0.95,
+  `mirMaxDivisors` 6, `mirDivisorTolerance` 1e-9, `mirHalvings` [2, 4, 8],
+  `mirComplementationGain` 1e-9.
+- **`Cuts.mir`** is `false` by default and in `.none`; `Cuts.init` has the parameter after
+  `knapsackCover`. `Cuts.anyFamilyOn` counts it, though no separator reads it before CUT-22:
+  with `mir` alone the search enters the cut loop, which ends without a round
+  (`mirAloneEntersTheLoopAndFindsNothing`).
+- **Tests to build on**: `MIRCutTests.relaxedRow(_:uppers:weights:rhs:)`,
+  `roundingCase(_:)` (random rows with a point), `fixedChargeModel()`, and the two oracle
+  tests: `mirCutsHoldAtEveryPointOfSmallMixedModels` (the models of CUT-19.1, which have no
+  variable upper bound) and `mirCutsHoldAtEveryPointOfModelsWithVariableBounds` (the models
+  of `variableBoundModel(_:)`, in `MIRCutTests+ReviewGaps.swift`). CUT-21.6 and CUT-22 should
+  enumerate on both kinds.
+- **`mirCut` takes no `WorkGate`**: a stop cannot end a call, and a call on a long row is not
+  short (the pass, above). The separator of CUT-22 calls it for each side of each row and each
+  state of the aggregation; it has to look at its gate between the calls at least.
+
+**What is open** (each with a test that fails on purpose in `MIRCutReviewFindingTests`, the
+sections "Review of CUT-20.x"; none critical or high; all in §13.17 item 50, told to the owner
+once; by the owner's word of 2026-12-13 open findings wait for the sweep)
+
+| Finding | Grade | Test |
+|---|---|---|
+| 20.1 (1): a point admitted with a tolerance on a bound is cut off by many times that tolerance | medium | `aPointAdmittedWithAToleranceIsNotCutOffByMoreThanThat` |
+| 20.2 (3): decimal sides at the window's ends are refused by how they are stored | low | `aDecimalSideAtTheWindowsEndIsRounded` |
+| 20.3 (3): a value that is noise at a bound gives a divisor | low | `aValueThatIsNoiseAtABoundGivesNoDivisor` |
+| 20.4 (1): a tie of decimals is decided by the last bit, and the tie rule chooses the divisor that is divided | medium | `divisorsThatGiveOneRowAreATie` |
+| 20.4 (2): a row that needs two terms turned gets no cut | medium | `aRowThatNeedsTwoTermsTurnedGetsItsCut` |
+| 20.4 (5): a coefficient above 1.34e154 has no efficacy | low | `aRowWithAHugeCoefficientHasAnEfficacy` |
+| 20.5 (1): the pass costs the square of the number of terms, with no cap | medium | `thePassIsNotQuadraticInTheTerms` |
+
+**State at the end**: `MIRCutTests` 109 of 109 in a debug and in a release build;
+`MIRCutReviewFindingTests` 19 tests failing on purpose (12 of CUT-19, 7 of CUT-20; 18 in a
+release build, where one of CUT-19 is not compiled); `CutTests` and `CutOptionsTests` 432 of
+432 after step 6; the build with warnings as errors
+clean in a scratch copy; `Scripts/lint.sh` names no file of the group; reviews owed: none.
+Only `verification/lean/MIRRounding.lean` is committed (a509d620).
+
+**Costs of the agents**: the Lean file 124,801 tokens, 6.2 minutes (Opus 5.5 · high); two
+reads of HiGHS's source 38,980 and 37,491 tokens; the five step reviews 553,912 tokens, 25.1
+minutes together (Opus 5.5 · high); the closing review 304,870 tokens, 17.6 minutes
+(Fable 5.2 · xhigh). The six steps took 833 s on the journal's clock.
+
+## The aggregation of rows of MIR (CUT-21.1 to CUT-21.6) and their reviews — for CUT-22, the owner
+
+Written on 2026-12-18. Proof: `verification/lean/MIRAggregation.lean` (33 claims in sections A,
+S, E, written before the code by an Opus 5.5 · high sub-agent, compiled clean with the 4.36.0
+binary, committed as 51802551), after an exact model in fractions
+(`handoff/redgreen-cut21/model/aggregate.py`). Logs, the mutant tables and the kit of the run:
+`handoff/redgreen-cut21/` (its `README.md` first). Reports: `handoff/review-cut21.1/` to
+`review-cut21.5/` (one Opus 5.5 · high review a step), `handoff/review-cut21/` (what became of
+their findings, `SETTLED-steps.md`; the closing review of the group, Fable 5.2 · xhigh,
+`report.md`, and what became of its findings, `SETTLED.md`). What HiGHS does at each point
+where the group had to choose: `handoff/redgreen-cut21/highs-source.md`. Nothing of the group
+is called from the search. No line of code was changed after step 6: the reviews found no
+critical or high defect, and what they found is settled by tests and corrected sentences or
+open.
+
+**What CUT-22 is handed**
+
+- **Two calls make the separator.** `MIRCuts.startRows(lp:x:integer:)` gives the sides of rows
+  to start from, in the order to try them (`.prefix(limit)` is the caller's), and
+  `MIRCuts.aggregatedMIRCuts(start:x:lp:vubs:integer:)` the cuts of one of them: `mirCut` on
+  the start side, then up to four times `columnToCancel`, `partner`, `aggregate` and `mirCut`
+  again. `vubs` is `MIRCuts.variableUpperBounds(of:)`, found once a problem. Hand in the
+  integer flags (`lp.integerMask()`, once): each call computes them otherwise, O(n) a start
+  row. All in `Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift`, sections "CUT-21.1" to
+  "CUT-21.5".
+- **Preconditions**: the unscaled problem (`lp.scaling == nil`, as CUT-19 and CUT-20: every
+  entry point stops the process otherwise), a point of at least `lp.n` values (the structural
+  ones are read; `Cut.clean` wants exactly `lp.n`), `start.row` a row of `lp`.
+- **Every row of `lp` is a start row and a partner like any other**: if the problem handed in
+  holds cuts of earlier rounds, they are aggregated too; there is no parameter that keeps to
+  the problem's own rows. An equality with a fractional integer column takes two of the
+  `limit` places of CUT-22.1, one a side, where both are tight.
+- **The cuts come back as `mirCut` gives them**: family `.mir`, uncleaned, `efficacy` 0, each
+  violated at the point by more than 1e-6 on the structural columns. The same cut can come
+  back twice from one aggregation (two bases that round alike), from the two sides of an
+  equality (both start, upper side first) and from two start rows that aggregate the same
+  rows: `Cut.clean`, `setEfficacy` and the pool's test for duplicates are the separator's.
+- **Validity.** Each base of an aggregation is implied by the rows used and the bounds of the
+  columns in `lp`, in doubles: every coefficient and the side are stored on the side that
+  keeps it so, and what is rounded is paid for by a bound of its column on the right-hand side
+  (`S6_stored_base_implied`, `S7_whole_step`, by induction over the rows added). Each cut is
+  implied by its base as CUT-20 left it: for exact points (item 50 (a)). The tightness of the
+  rows, the point and the order decide which cuts are found, never whether one holds.
+- **The bounds read are `lp.xl` and `lp.xu` as they stand**, in the prices of `aggregate` as in
+  the substitution: with the bounds of a node the bases and the cuts hold in that node only.
+- **What ends an aggregation**: no continuous column of the base more than 1e-6 inside both
+  of its simple bounds; no unused row that holds the farthest such column with the cancelling
+  sign and is tight there (the next farthest column is not tried: item 51 (h)); an aggregate
+  that cannot be stored (a rounded number on a column without the bound to pay for it, or a
+  number that is not finite: item 51 (e)); four rows added.
+- **A column without a bound is where aggregations are lost** (item 51 (e)): on the exact
+  model 9,760 of 30,000 random aggregations give no base, every one with a free column, and
+  none where every column has a bound on the side needed. Data of 0 and ±1 (flow balances)
+  cancels exactly and pays nothing.
+- **Costs.** `startRows` is one pass over the rows, their bases and their slacks, and a sort:
+  once a round. `partner` builds the base of every row that holds the column to read its
+  slack: the sum of those rows' lengths for each addition. `aggregate` is the base plus the
+  row. `mirCut` runs on a base that can be as long as five rows together, and its
+  complementation pass costs the square of the number of integer terms (item 50 (g)). **None
+  of these takes a `WorkGate`**: the separator has to look at its gate between start rows at
+  least, and a cap on the length of a base is the other way. `startRows` builds both sides of
+  every row each round and sorts all the tight ones before a limit applies.
+- **What must be cleaned**: the cuts can hold coefficients of the size of a rounding (1e-16),
+  any ratio between the largest and the smallest coefficient (item 51 (f)), and the test of
+  the violation is absolute, 1e-6, not relative to the cut's norm. The closing review names
+  one rare case it did not construct: where the side of the relaxed row is below 0.25 and no
+  ordinary divisor gives a violated row, a divisor of the size of a rounding can win, and the
+  cut is the base scaled by 1e16 with an efficacy near 1e-17; `Cut.clean` refuses it.
+- **The lower bound pays wherever a column has one** (item 51 (j)): on a column with a lower
+  bound far below 0 and a small upper bound the price can be of the size of a violation, and
+  the cut is lost for it.
+- **Tight is read against the side alone** (item 51 (a)) and **fractional is a fixed 1e-6**
+  (item 51 (b)): `startRows` takes no tolerance. CUT-22.1 knows the search's integrality
+  tolerance; if it should count, that is a parameter to add there.
+- **Constants** (all in `Sources/ZTronLPBranchAndBound/Constants.swift`, which the group's
+  *Files* line did not name; amended): `mirRowTightness` 1e-6, `mirMinFractionality` 1e-6,
+  `mirBoundDistance` 1e-6, `mirMaxAggregation` 4, `mirMinViolation` 1e-6.
+- **Tests to build on** (`MIRCutTests`): `lotSizing(capacity:demand:)` and `lotSizingModel(_:)`
+  (three periods, the model on which one row gives nothing and an aggregation gives the
+  (l,S) cuts), `chainModel(links:)` (pins the limit of four), `aggregationModel(_:)` and
+  `aggregatedCuts(of:at:)` (step 6: mixed models of every kind of bound, two of three with a
+  variable upper bound, enumerated with `worstCutViolation`), `aggregationPair(_:)`,
+  `pricedModel(c:t:)`. Measured: a cut that needs an aggregation on 100 of 100 lot-sizing
+  models (291 cuts, each given by no row alone); on the 100 mixed models 180 cuts, 106 of them
+  of aggregated bases on 36 models, the largest violation at a point of a model 2.2e-16.
+  The enumeration reads a violation to 1e-7: it sees a wrong side, sign or multiplier, not a
+  rounding the wrong way, for which the exact model and the proofs stand.
+
+**What is open** (each with a test that fails on purpose in `MIRCutReviewFindingTests`, the
+sections "Review of CUT-21.x"; none critical or high; all in §13.17 item 51, told to the owner
+once; by the owner's word of 2026-12-13 open findings wait for the sweep)
+
+| Finding | Grade | Test |
+|---|---|---|
+| 21.1 (M1): tightness reads the side alone, so a tight row with large terms and a small side is not started from | medium | `aTightRowWithLargeTermsIsAStartRow` |
+| 21.1 (L7): fractional is a fixed 1e-6, whatever tolerance the search was given | low | `aColumnTheSearchBranchesOnIsFractional` |
+| 21.2 (M1): a column on its variable upper bound is named first (HiGHS measures from that bound) | medium | `aColumnOnItsVariableBoundIsNotTheOneToCancel` |
+| 21.3 (M1): an equality is passed over unless its cancelling side is tight | medium | `anEqualityIsAPartnerWhateverItsSlack` |
+| 21.3 (M2): on a free column a row that cancels exactly is not tried | medium | `onAFreeColumnARowThatCancelsExactlyIsUsed` |
+| 21.3 (M3): nothing limits the multiplier (HiGHS: 1e-6 to 1e6) | medium | `aRowWithATinyEntryIsNotThePartner` |
+| 21.5 (M1): a rounding residue of 2⁻⁵³ is named as the next column to cancel | medium | `aRoundingResidueIsNotTheNextColumnToCancel` |
+| Closing review (7): the lower bound pays wherever it is finite, whatever it costs | low | `theCheaperBoundPaysForWhatIsRounded` |
+| Closing review, point 3 (no finding of its count): where the farthest column has no row the next is not tried | the row's letter | `whenTheFarthestColumnHasNoRowTheNextIsTried` |
+
+Of these the closing reviewer would take 21.2 (M1) first at the sweep (on lot-sizing and
+fixed-charge flow one of the four additions goes to a column on its variable bound, and a path
+reaches about two periods instead of four), and notes that 21.3 (M3) multiplies what a point
+admitted with a tolerance can miss a cut by (item 50 (a)) by the multiplier, once the cuts are
+in the loop.
+
+**State at the end**: `MIRCutTests` 158 of 158 in a debug and in a release build;
+`MIRCutReviewFindingTests` 28 tests failing on purpose (12 of CUT-19, 7 of CUT-20, 9 of CUT-21;
+27 in a release build, where one of CUT-19 is not compiled); `CutTests`, `CutOptionsTests` and
+the three other green cut suites 456 of 456 after the step reviews were settled (what came
+after changed comments and tests of this group alone); the build with warnings as errors clean
+in a scratch copy of the final state; `Scripts/lint.sh` names no file of the group; reviews
+owed: none. Only `verification/lean/MIRAggregation.lean` is committed (51802551).
+
+**Costs of the agents**: the Lean file 130,743 tokens, 4.5 minutes (Opus 5.5 · high); one read
+of HiGHS's source, 42,735 tokens and 0.9 minutes for its first turn (the second, a
+correction, was not reported); the five step reviews 534,199 tokens, 21.4 minutes together
+(Opus 5.5 · high); the closing review 295,124 tokens, 13.2 minutes (Fable 5.2 · xhigh). The six
+steps took 783 s on the journal's clock.
+
+## MIR in the loop (CUT-22.1 to CUT-22.5) and its review — for CUT-23, the sweep, the owner
+
+Written on 2026-12-19. Records: `handoff/redgreen-cut22/README.md` (the order of the work, the
+logs, the kit), `handoff/review-cut22/` (`report.md`, the review of the group by
+Opus 5.5 · high; `SETTLED.md`, what became of its six findings). No Lean file: the group adds no
+arithmetic (every cut is one of CUT-20 and CUT-21, relaxed by `Cut.clean` as a Gomory cut is;
+the loop's rows are implied, `C1` of `CutLoopRounds.lean`). Nothing is committed. Open, told to
+the owner once: §13.17 item 52.
+
+**What was built**
+
+- `MIRCuts.mirCuts(lp:x:limit:minEfficacy:)` and the same with `gate: inout WorkGate`
+  (`Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift`, section "CUT-22.1"): the integer flags
+  and `variableUpperBounds` once, `startRows(...).prefix(limit)`, `aggregatedMIRCuts` for each,
+  every cut through `clean(against:minEfficacy:at:)`; the gate is read after each start row.
+  `limit` counts start rows, not cuts. The same cut can come back once a start row.
+- `CutLoop.separate(…gate:)` calls it third, after Gomory and the covers, when
+  `options.isOn(.mir)` and no stop is pending, with `options.maxCutsPerRound` and
+  `options.minEfficacy`. Nothing else of the loop changed; `CutSummary` counts by family and
+  the root runs the loop when `cuts.anyFamilyOn`, both since CUT-12.
+- The runner: `ZTRONLP_CUTS` is `on`, `off` or a comma list of `gomory`, `cover`, `mir` on top
+  of `Cuts.none` (`cutsOptions` in `Scripts/miplib/Sources/Runner/main.swift`); another name
+  ends the runner with status 2 before the file is read; the record echoes the value and has
+  `rootBoundBefore` and `rootBoundAfter` when a round ran.
+- `HANDBOOK.md` has a section "Gates of v0.2" with the two panel runs of CUT-22.5.
+
+**What CUT-23 is handed**
+
+- **A family enters the loop in four places**: a case of `CutFamily`, a switch in `Cuts` (off in
+  `Cuts.none`, whose comment says so, and in `isOn`, which does not compile until the case is
+  handled), a block in `CutLoop.separate(…gate:)` guarded by `options.isOn(...)` and
+  `gate.pendingStop == nil`, and a name in the runner's `cutsOptions`. The tests to copy the
+  form of: `theRoundSeparatesMIRCutsAfterTheOthers` (the order of the families, by calling
+  `separate` with one family and with all), `aStoppedGateLeavesTheMIRFamilyUntried`,
+  `theLoopAppliesMIRCuts`, and in the runner's tests `eachNameTurnsOnItsOwnFamily`.
+- **`anUnknownNameIsAnErrorThatNamesIt` uses `gomory,clique` as its unknown name.** Row
+  CUT-23.5 makes `clique` a known one: that line of the test must take another name then, and
+  the error text of the runner lists the names.
+- **`eachNameTurnsOnItsOwnFamily` compares with the library bit for bit**: a debug build of
+  the tests against the release runner, on a knapsack of six binaries on which the seven
+  lists leave seven bounds. A new name wants a model on which its family moves the root
+  bound, and the check that the lists still differ.
+- **The runner must be rebuilt** (`swift build -c release --package-path Scripts/miplib`)
+  before its tests mean anything; without the binary the suite is skipped.
+- **Row CUT-22.3's test fails as the row states it.** If CUT-23.6 is written the same way
+  ("the optimum equals … with `clique` on and off"), expect item 48's failure to show there
+  too, and say so in the row before the test is bent.
+
+**What is open** (each a failing test in `MIRCutReviewFindingTests`, section "Group CUT-22")
+
+- With `gomory` and `mir` together the search does not end on a lot-sizing model of four
+  binaries (high; item 52 (b)): `theSearchWithGomoryAndMIREnds`, 2 s a setting while it fails.
+  `MIRCutTests.reviewLotSizing1283()` is the model, read from the MPS text the runner read, so
+  rows and columns are in the same order. Not looked into: which node is processed again.
+  Where to start: `nodesOpen` stays 2 and no LP iteration is spent, so the tree takes a node,
+  solves nothing and puts it or its like back.
+- With `mir` alone the search gives up (item 48's failure) on `mixedModel(4)`, `mixedModel(20)`
+  and on lot-sizing models (`reviewLotSizing50()`); item 52 (c).
+- On `mixedModel(94)` the optimum reported is 1.58e-6 below the true one; item 52 (a).
+- `separated` counts duplicates; item 52 (e).
+
+**Costs of the agents**: the test of step 3, 91,774 tokens and 11.0 minutes (Sonnet 5.5 · high);
+the comparison and the handbook section of step 5, 61,598 tokens and 1.8 minutes
+(Sonnet 5.5 · medium); the review of the group, 156,039 tokens and 7.3 minutes
+(Opus 5.5 · high). The five steps took 551 s on the journal's clock (79, 108, 34, 70, 260); the
+agent of step 3 ran before its step was opened in the journal, and its 11 minutes are over the
+8 of a step.

@@ -1,0 +1,10 @@
+{
+ "step": "PRE-13.2",
+ "cells": [
+  {
+   "old": "different keys for two rows with different patterns. | Fable 5.2 · high",
+   "add": " **Built and applied 2026-12-13; green. The row's claim that proportional rows share a key is false in general, known before the build and not repaired.** Built as the row says: the significand rounded to 30 bits with ties to even, mixed with the SplitMix64 finalizer (no per-process seed), `CoreConstants.duplicateRowKeyBits`. Exact arithmetic before the build (`handoff/redgreen-pre13/exact-duplicate-rows.py`): the normalized values of a row and of its multiple by 3 or −7 differ in the last place in about one entry in seven; where the value sits at a midpoint of the 30-bit grid the two round apart and the rows are never compared. The row (0x1.0066fed4b1621p+0, 0x1.dc4a46b82d0f5p-1) and its multiple by −7 get different keys; on random data 0 of 320,000 pairs, aimed at a midpoint 72,176 of 400,000. `DuplicateRows.lean`, `rounding_separates`: no rounding to a grid avoids it. A missed pair is a reduction not made, not a wrong answer. Filed as a failing test, `PRE13FindingTests.aRowAndItsMultipleAtAMidpointOfTheKeyAreFound`; the other readings (buckets by pattern alone, a second key) are the owner's choice, §13.17 item 31."
+  }
+ ],
+ "note": "PRE-13.2: built and applied as the row says, green; the row now says its claim is false in general (exact arithmetic, a pinned pair, a Lean statement), with the failing test and the open choice."
+}

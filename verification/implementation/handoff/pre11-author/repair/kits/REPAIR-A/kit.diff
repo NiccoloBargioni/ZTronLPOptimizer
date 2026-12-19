@@ -1,0 +1,538 @@
+diff -ruN _b/Sources/ZTronLPCore/Model/Presolve.swift kits/REPAIR-A/files/Sources/ZTronLPCore/Model/Presolve.swift
+--- _b/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 00:17:52
++++ kits/REPAIR-A/files/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 23:45:36
+@@ -165,10 +165,46 @@
+         /// case.
+         public var maxPasses: Int
+ 
+-        /// Options with every rule and at most 20 passes unless told otherwise.
+-        public init(rules: Rules = .all, maxPasses: Int = 20) {
++        /// When a cost that rule P6 (free column singletons) computed for another column of the
++        /// removed equation is written as 0 (v0.2 §7.2, P6 as revised; §13.17 item 28).
++        ///
++        /// The rule computes `q = fl(c_j / a_ij)` once and each cost as `fl(c_k − q·a_ik)`. A
++        /// cost that is 0 in exact arithmetic comes out as the rounding of `q` times the
++        /// entry, of either sign, and the rules that read the sign of a cost would read that
++        /// rounding as a cost. Both cases write `+0.0` for a cost within a threshold; they
++        /// differ in the threshold. The choice is open (§13.17 item 28) and is kept as this
++        /// switch.
++        public enum ZeroCost: Sendable, Equatable, CaseIterable {
++            /// The default. The threshold is the accounted rounding of the update,
++            /// `2⁻⁵³·|q·a_ik|` rounded once. Every cost that is 0 in exact arithmetic is
++            /// written as 0, and a cost that is kept has the sign of the exact cost
++            /// (`FreeColumnSingletonCost.lean`: `exact_zero_is_caught`,
++            /// `kept_cost_has_the_exact_sign`). A cost written as 0 is within
++            /// `((1 + 2⁻⁵³)² + 1)·2⁻⁵³·|q·a_ik|` of the exact one (`written_zero_is_near_zero`).
++            /// What it leaves: a cost whose own data were rounded (a compensation the modeller
++            /// computed in another order) is off its product by more than this and is kept.
++            case withinAccountedRounding
++            /// The threshold of `.withinAccountedRounding` plus `CompiledLP.roundingFloorUnits`
++            /// units in the last place of the larger of `|c_k|` and `|q·a_ik|`. It also writes
++            /// 0 for a cost whose data are a few units in the last place off the product
++            /// (`floor_is_never_stricter`, `floor_written_zero_is_near_zero`,
++            /// `floor_catches_rounded_data`). What it costs: such a cost may be a real one, so
++            /// a kept cost no longer has the sign of the exact cost for certain, and a
++            /// problem that falls by a cost of that size along a column without a bound is
++            /// answered as having an optimum.
++            case withinRoundingFloor
++        }
++
++        /// When rule P6 writes a computed cost as 0; `.withinAccountedRounding` by default.
++        /// Read by rule P6 only.
++        public var zeroCost: ZeroCost
++
++        /// Options with every rule, at most 20 passes and the default reading of a computed
++        /// cost unless told otherwise.
++        public init(rules: Rules = .all, maxPasses: Int = 20, zeroCost: ZeroCost = .withinAccountedRounding) {
+             self.rules = rules
+             self.maxPasses = maxPasses
++            self.zeroCost = zeroCost
+         }
+     }
+ 
+diff -ruN _b/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift kits/REPAIR-A/files/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift
+--- _b/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 00:17:52
++++ kits/REPAIR-A/files/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-12 23:45:36
+@@ -64,32 +64,52 @@
+ // and the cost and the bound as they were when the rule ran.
+ //
+ // - The arithmetic. q = fl(c_j / a) is taken once, and each cost is one fused operation,
+-//   `fl(c_k − q·a_ik)`, as is the constant, `fl(c0 + q·b)`. So a cost written is within
++//   `fl(c_k − q·a_ik)`, as is the constant, `fl(c0 + q·b)`. So a cost computed is within
+ //   2⁻⁵³·|q·a_ik| (the rounding of q) and half a unit in its own last place of the exact
+ //   one. q is the double the postsolve gives the row as its dual (PRE-11.4), so the cost
+-//   written is the reduced cost of column k under that dual, rounded once.
++//   computed is the reduced cost of column k under that dual, rounded once.
+ // - What is not a finite number is never written. Where q, the new constant or one of the
+ //   new costs is infinite or a NaN (a tiny entry under a large cost, a NaN cost, a cost of
+ //   another column that is not finite already), the column is declined and nothing has
+ //   changed: it stays in the problem with its row. A tiny entry that leaves q finite makes
+ //   large costs; that is the model's own scaling, and §7.2 gives no threshold for it.
+ //   Declined on the planted family: 0 of 400 (the largest |q| there is 6.6).
+-// - The costs change, and three rules read a working cost's sign or its being 0: P4
++// - A cost within the rounding of its own update is written as 0 (§7.2, P6 as revised on
++//   2026-12-12; §13.17 item 28). Three rules read a working cost's sign or its being 0: P4
+ //   (dominated columns) and rule 4 (empty columns) fix a column by the sign of its cost
+ //   and record one that improves forever, and P5 takes only a column whose cost is 0. A
+-//   cost that is 0 in exact arithmetic comes out of the update as its rounding and is then
+-//   read as a cost: in `min x + t`, `3x + 3t = 6` the cost of x becomes 2⁻⁵⁴, and with
+-//   x ≤ 5 and no lower bound x is recorded as improving forever although the objective is
+-//   2 at every point. The cost that the update writes for a column k is its reduced cost
+-//   under the row's dual, and for a column that is basic in an optimum that is 0 up to
+-//   rounding: of the update, and of the data (a cost that the modeller computed as a sum).
+-//   Measured on the 100 planted instances with P6 alone: 1,287 costs written, none exactly
+-//   0, 50 within the rounding of their update of 0. With the rules of v0.1 or the default
+-//   rules beside P6, 12 of 300 runs record a column as improving forever on a problem that
+-//   has an optimum (working costs of 2.5e-18 to 1.2e-15 in magnitude; 9 of the 12 are
+-//   within the rounding of their update, 3 are the rounding of the data). §7.2 and row
+-//   PRE-11.2 ask for the cost as computed, and that is what is written: no cost is set to 0
+-//   by a threshold. The report of PRE-11.2 has the other reading and what it would change.
++//   cost that is 0 in exact arithmetic (a column that pays for itself through the removed
++//   equation) comes out of the update as the rounding of q times the entry, of either
++//   sign: in `min x + t`, `3x + 3t = 6` the update gives x the cost 2⁻⁵⁴, and with x ≤ 5 and
++//   no lower bound x was recorded as improving forever although the objective is 2 at
++//   every point (12 of 300 presolve runs on the 100 planted instances before the revision).
++//   So the cost the update leaves is compared with the accounted rounding of the update,
++//   2⁻⁵³·|q·a_ik| rounded once (`freeSingletonCostRounding`), and at or below it `+0.0` is
++//   written (`freeSingletonCost`). Proved in `FreeColumnSingletonCost.lean` (Lean 4, over
++//   the rationals, rounding as a monotone odd function): every cost that is 0 in exact
++//   arithmetic is written as 0 (`exact_zero_is_caught`); a cost that is kept has the sign
++//   of the exact cost (`kept_cost_has_the_exact_sign`); a cost written as 0 was within
++//   ((1 + 2⁻⁵³)² + 1)·2⁻⁵³·|q·a_ik| of the exact one (`written_zero_is_near_zero`), and the
++//   objective moves by at most that times |x_k| (`objective_moves_within_the_rounding`).
++//   - The switch `Presolve.Options.zeroCost`. `.withinAccountedRounding`, the default, is
++//     the rule above. `.withinRoundingFloor` adds `CompiledLP.roundingFloorUnits` units in
++//     the last place of the larger of |c_k| and |q·a_ik| to the threshold, for a cost whose
++//     own data were rounded (`floor_catches_rounded_data`).
++//   - What the default leaves. A cost whose data are a unit or more in the last place off
++//     the product (a compensation the modeller summed in another order) is kept, with its
++//     sign: the presolve can still record such a column as improving forever. The engines
++//     put that record to the ray check on the problem as given before they answer
++//     `unbounded` from it (§4.1 as revised).
++//   - What writing 0 costs. A cost written as 0 need not be 0 in exact arithmetic: a
++//     problem whose data, read as exact numbers, fall by a cost of that size along a column
++//     without a bound is answered as having an optimum (§13.17 item 28, (b)).
++//   - Doubles the proof does not model. A quotient that is subnormal is rounded by an
++//     absolute amount, not a relative one, and there the threshold is 2⁻¹⁰⁷⁵·|a_ik|; a
++//     product q·a_ik that overflows as a double gives a finite threshold all the same
++//     (`freeSingletonCostRounding` has both).
++//   - A singleton without cost moves no cost, and none is written as 0 for it.
++//   - The postsolve does not change: the dual of the row is q, and the reduced cost of
++//     column k on the problem as given is then the rounding that was written as 0.
+ // - The counts: every other active column of the row loses the row (`columnCount`; one
+ //   with a stored zero there loses the entry and keeps its cost), so it can be a column
+ //   singleton or an empty column on the next pass (the rule sets `changed`). Every other
+@@ -203,19 +223,82 @@
+ }
+ 
+ extension PresolveWorkspace {
+-    /// The cost of another column of a free singleton's row after the reduction (rule P6):
+-    /// `c − q·w`, with `c` the column's working cost, `q` the quotient `c_j / a_ij` of the
++    /// The cost of another column of a free singleton's row as the update computes it (rule
++    /// P6): `c − q·w`, with `c` the column's working cost, `q` the quotient `c_j / a_ij` of the
+     /// singleton and `w` the column's entry in the row. One fused operation, so the product
+     /// is not rounded: the result is the exact `c − q·w` rounded once. With the rounding of
+     /// `q` itself it is within `2⁻⁵³·|q·w|` and half a unit in its own last place of the
+-    /// exact `c − c_j·w / a_ij`. An entry of 0 (a stored zero) leaves `c` as it is.
++    /// exact `c − c_j·w / a_ij`. An entry of 0 (a stored zero) leaves `c` as it is. What the
++    /// rule writes is `freeSingletonCost`, which reads this number.
+     static func costAfterFreeSingleton(_ c: Double, quotient q: Double, entry w: Double) -> Double {
+         c.addingProduct(-q, w)
+     }
+ 
++    /// The accounted rounding of `costAfterFreeSingleton`: what the rounding of the quotient
++    /// `q = fl(c_j / a_ij)` can put into the cost of a column with the entry `w`, rounded
++    /// once. A cost that is 0 in exact arithmetic is at most this in magnitude
++    /// (`FreeColumnSingletonCost.lean`, `exact_zero_is_caught`, whose `Td` this is).
++    ///
++    /// - A quotient in the normal range is within `2⁻⁵³·|q|` of the exact one, and the result
++    ///   is `2⁻⁵³·|q·w|` rounded once. The larger of the two factors is scaled by 2⁻⁵³ before
++    ///   the product is taken: scaling by a power of two is exact (unless both factors are
++    ///   below 2⁻⁹⁶⁹, and then the product is 0 whatever the order), so this is the number
++    ///   `2⁻⁵³·fl(|q·w|)` of §7.2 wherever that is finite and not subnormal, and it stays
++    ///   finite where `fl(|q·w|)` overflows (there §7.2's number is an infinity that would
++    ///   write every cost as 0) and is rounded once, not twice, where it is subnormal.
++    /// - A quotient that is subnormal, or that underflowed to 0, is rounded by up to half
++    ///   the smallest subnormal whatever its size, which is more than `2⁻⁵³·|q|`: the result
++    ///   is then 2⁻¹⁰⁷⁵·|w| rounded once. The theorem assumes the relative bound and does
++    ///   not cover this case; the same argument with the absolute bound does (exact
++    ///   arithmetic in the report of the repair, not a Lean proof).
++    /// - `exactQuotient`: the singleton has no cost, the quotient is an exact 0 and nothing
++    ///   was rounded. The result is 0.
++    static func freeSingletonCostRounding(quotient q: Double, entry w: Double, exactQuotient: Bool) -> Double {
++        if exactQuotient { return 0 }
++        if q.magnitude < Double.leastNormalMagnitude {
++            return Double.leastNonzeroMagnitude * (w.magnitude / 2)
++        }
++        let roundoff = Double.ulpOfOne / 2                  // 2⁻⁵³, the unit roundoff
++        let scaled = q.magnitude >= w.magnitude ? (q * roundoff) * w : q * (w * roundoff)
++        return scaled.magnitude
++    }
++
++    /// The cost rule P6 writes for another column of a free singleton's row (§7.2, P6 as
++    /// revised): `costAfterFreeSingleton`, or `+0.0` where that is within the threshold of
++    /// `zeroCost` (`Presolve.Options.ZeroCost` says what each case promises and leaves).
++    ///
++    /// - `.withinAccountedRounding`: `|cost| ≤ freeSingletonCostRounding`. Every cost that is
++    ///   0 in exact arithmetic is written as 0 (`exact_zero_is_caught`), a cost that is kept
++    ///   has the sign of the exact cost (`kept_cost_has_the_exact_sign`), and a cost written
++    ///   as 0 was within `((1 + 2⁻⁵³)² + 1)·2⁻⁵³·|q·w|` of the exact one
++    ///   (`written_zero_is_near_zero`).
++    /// - `.withinRoundingFloor`: that threshold plus `CompiledLP.roundingFloorUnits` units in
++    ///   the last place of the larger of `|c|` and `fl(|q·w|)` (`floor_is_never_stricter`,
++    ///   `floor_written_zero_is_near_zero`, `floor_catches_rounded_data`). A product that
++    ///   overflows counts as the largest finite double.
++    ///
++    /// A singleton without cost (`exactQuotient`) changes no cost and none is written as 0:
++    /// the cost comes back as it went in. A cost that is not finite is never within a
++    /// threshold and comes back as it is (the rule declines the column before it writes).
++    static func freeSingletonCost(
++        _ c: Double, quotient q: Double, entry w: Double, exactQuotient: Bool,
++        zeroCost: Presolve.Options.ZeroCost
++    ) -> Double {
++        let cost = costAfterFreeSingleton(c, quotient: q, entry: w)
++        if exactQuotient { return cost }
++        var threshold = freeSingletonCostRounding(quotient: q, entry: w, exactQuotient: false)
++        if zeroCost == .withinRoundingFloor {
++            let product = Swift.min((q * w).magnitude, Double.greatestFiniteMagnitude)
++            threshold += CompiledLP.roundingFloorUnits * Swift.max(c.magnitude, product).ulp
++        }
++        return cost.magnitude <= threshold ? 0 : cost
++    }
++
+     /// Rule P6 over the active columns (the header of this file has the rule, its proof and
+     /// its limits): a free column singleton is removed together with its equality row, its
+-    /// cost moves onto the other columns of the row and into the objective constant.
++    /// cost moves onto the other columns of the row and into the objective constant. A cost
++    /// that comes out within the rounding of its own update is written as 0
++    /// (`freeSingletonCost`, `Presolve.Options.zeroCost`).
+     /// Nothing to do where rows and columns are kept. The rule finds no infeasibility: a
+     /// free column has no bounds to cross and an equation's two bounds are one number.
+     ///
+@@ -248,7 +331,9 @@
+             for p in aT.range(ofColumn: row) {
+                 let k = Int(aT.rowIndex[p])
+                 guard columnActive[k], k != j else { continue }
+-                c[k] = Self.costAfterFreeSingleton(c[k], quotient: quotient, entry: aT.values[p])
++                // A cost within the rounding of its own update is written as 0 (`zeroCost`).
++                c[k] = Self.freeSingletonCost(
++                    c[k], quotient: quotient, entry: aT.values[p], exactQuotient: cost == 0, zeroCost: zeroCost)
+                 columnCount[k] -= 1
+             }
+             c0 = constant
+diff -ruN _b/Sources/ZTronLPCore/Model/PresolveWorkspace.swift kits/REPAIR-A/files/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
+--- _b/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-13 00:17:52
++++ kits/REPAIR-A/files/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-12 23:45:36
+@@ -22,6 +22,8 @@
+     let rules: Presolve.Options.Rules
+     /// The pass limit (`Presolve.Options.maxPasses`).
+     let maxPasses: Int
++    /// When rule P6 writes a cost it computed as 0 (`Presolve.Options.zeroCost`).
++    let zeroCost: Presolve.Options.ZeroCost
+ 
+     /// Working column bounds, indexed by original column. Read by everyone; written by
+     /// `setBounds(column:lower:upper:)` alone, which keeps `activity` current with them.
+@@ -109,6 +111,7 @@
+         isInteger = lp.integerMask()
+         rules = options.rules
+         maxPasses = options.maxPasses
++        zeroCost = options.zeroCost
+         xl = lp.xl
+         xu = lp.xu
+         activity = RowActivity(lp: lp, lower: lp.xl, upper: lp.xu)
+diff -ruN _b/Tests/ZTronLPCoreTests/PresolveTests.swift kits/REPAIR-A/files/Tests/ZTronLPCoreTests/PresolveTests.swift
+--- _b/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 00:17:52
++++ kits/REPAIR-A/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-12 23:45:36
+@@ -5744,44 +5744,263 @@
+         }
+     }
+ 
+-    /// What the update leaves of a cost that is 0 in exact arithmetic, and what the three
+-    /// rules that read a cost's sign then do with the column.
++    /// The rule of the revision (§7.2, P6 as revised; before it this test pinned the cost as
++    /// computed, under the name `demonstration_aCostThatIsZeroInExactArithmeticIsLeftAsItsRounding`).
++    /// A cost that is 0 in exact arithmetic is written as 0, and the three rules that read
++    /// a cost's sign read no cost.
+     ///
+     ///     min x + t    r0: 3x + 3t = 6    x ≤ 5 (no lower bound), t free
+     ///
+     /// On the row t = 2 − x and the objective is 2 at every point: the problem has an
+     /// optimum, and x is worth nothing. Exactly, c_x ← 1 − 1·3/3 = 0 and c0 ← 1·6/3 = 2.
+     /// In doubles q = fl(1/3) = 1/3 − 2⁻⁵⁴/3, so q·3 = 1 − 2⁻⁵⁴ exactly, and the update, one
+-    /// fused operation, gives 1 − (1 − 2⁻⁵⁴) = 2⁻⁵⁴ exactly: the rounding of the quotient
+-    /// times the entry. The constant is fl(6·q) = fl(2 − 2⁻⁵³) = 2 (a tie, to the even side).
++    /// fused operation, computes 1 − (1 − 2⁻⁵⁴) = 2⁻⁵⁴ exactly: the rounding of the quotient
++    /// times the entry. The accounted rounding is 2⁻⁵³·(1 − 2⁻⁵⁴) rounded once, which is 2⁻⁵³
++    /// (a tie, to the even side), and 2⁻⁵⁴ ≤ 2⁻⁵³: the cost written is +0.0. The constant is
++    /// fl(6·q) = fl(2 − 2⁻⁵³) = 2 (a tie, to the even side).
+     ///
+-    /// The cost as computed is 2⁻⁵⁴ > 0, and the rules read it as a cost:
+-    /// - rule 4 (empty columns): x is in no row, its cost is above 0, its lower bound is −∞:
+-    ///   it is recorded as a column that improves forever;
+-    /// - P4 (dominated columns), which runs before rule 4, records the same;
+-    /// - P5 (slack columns) takes only a column whose cost is 0: with x also in a second row,
+-    ///   `x + z ≤ 4`, x is in one row after the firing and is not taken as its slack.
+-    /// A demonstration of the row's reading of PRE-11.2 (the cost as computed), not of what
+-    /// is right: the report of the step has the other reading.
+-    @Test func demonstration_aCostThatIsZeroInExactArithmeticIsLeftAsItsRounding() {
++    /// - rule 4 (empty columns) and P4 (dominated columns): x has no cost, so neither
++    ///   records it as improving forever, alone or among the default rules;
++    /// - P5 (slack columns) takes a column whose cost is 0: with x also in a second row,
++    ///   `x + z ≤ 4`, x is in one row after the firing and is that row's slack. In a run of
++    ///   P5 and P6: P5 takes z (cost 0, one row) in the first pass, P6 takes t, and P5 takes
++    ///   x in the second pass. Two slacks, one free singleton.
++    @Test func aCostThatIsZeroInExactArithmeticIsWrittenAsZeroAndReadAsNoCost() {
+         let lp = denseLP(rows: [[3, 3]], rl: [6], ru: [6], c: [1, 1], xl: [-inf, -inf], xu: [5, inf])
+-        var workspace = Self.freeWorkspace(lp)
+-        workspace.freeColumnSingletons()
+-        #expect(Self.freeSteps(workspace.steps) == [[1, 0, 3, 1, 6]])
+-        #expect(workspace.c[0] == 0x1p-54 && workspace.c0 == 2)
+-        // Rule 4 and P4 on what is left.
+-        for rules: Presolve.Options.Rules in [[.freeColumnSingletons, .emptyColumns], [.freeColumnSingletons, .dominatedColumns]] {
+-            let pre = Presolve.run(lp, options: .init(rules: rules))
+-            #expect(pre.unboundedColumn == 0 && pre.unboundedDirection == -1, "\(rules.rawValue)")
++        // What the update computes, and its accounted rounding.
++        let q = 1.0 / 3.0
++        #expect(PresolveWorkspace.costAfterFreeSingleton(1, quotient: q, entry: 3) == 0x1p-54)
++        #expect(PresolveWorkspace.freeSingletonCostRounding(quotient: q, entry: 3, exactQuotient: false) == 0x1p-53)
++        for zeroCost in Presolve.Options.ZeroCost.allCases {
++            var workspace = Self.freeWorkspace(lp, options: .init(rules: [.freeColumnSingletons], zeroCost: zeroCost))
++            workspace.freeColumnSingletons()
++            #expect(Self.freeSteps(workspace.steps) == [[1, 0, 3, 1, 6]], "\(zeroCost)")
++            #expect(workspace.c[0] == 0 && workspace.c[0].sign == .plus && workspace.c0 == 2, "\(zeroCost): \(workspace.c[0])")
++            // Rule 4, P4 and the default rules on what is left.
++            for rules: Presolve.Options.Rules in [
++                [.freeColumnSingletons, .emptyColumns], [.freeColumnSingletons, .dominatedColumns],
++                Presolve.Options.Rules.all.union(.freeColumnSingletons),
++            ] {
++                let pre = Presolve.run(lp, options: .init(rules: rules, zeroCost: zeroCost))
++                #expect(pre.unboundedColumn == nil, "\(zeroCost), rules \(rules.rawValue)")
++            }
++            // P5: x keeps one row and has no cost.
++            let two = denseLP(
++                rows: [[3, 0, 3], [1, 1, 0]], rl: [6, -inf], ru: [6, 4], c: [1, 0, 1], xl: [-inf, 0, -inf], xu: [5, 1, inf])
++            let both = Presolve.Options(rules: [.freeColumnSingletons, .slackColumns], zeroCost: zeroCost)
++            var second = Self.freeWorkspace(two, options: both)
++            second.freeColumnSingletons()
++            #expect(second.c[0] == 0 && second.columnCount[0] == 1 && second.isSlackSingleton(column: 0), "\(zeroCost)")
++            let run = Presolve.run(two, options: both)
++            #expect(run.statistics.fired(.slackColumns) == 2 && run.statistics.fired(.freeColumnSingletons) == 1, "\(zeroCost)")
++            #expect(run.unboundedColumn == nil, "\(zeroCost)")
+         }
+-        // P5: x keeps one row, and a cost that is not 0.
+-        let two = denseLP(
+-            rows: [[3, 0, 3], [1, 1, 0]], rl: [6, -inf], ru: [6, 4], c: [1, 0, 1], xl: [-inf, 0, -inf], xu: [5, 1, inf])
+-        var second = Self.freeWorkspace(two, options: .init(rules: [.freeColumnSingletons, .slackColumns]))
+-        second.freeColumnSingletons()
+-        #expect(second.c[0] == 0x1p-54 && second.columnCount[0] == 1 && !second.isSlackSingleton(column: 0))
+-        second.c[0] = 0
+-        #expect(second.isSlackSingleton(column: 0))
++    }
++
++    /// Repair A. Every cost that is 0 in exact arithmetic is written as 0
++    /// (`exact_zero_is_caught`), by the function and through the rule, with both cases of
++    /// the switch. The family is the one of the exact arithmetic run before the proof: with
++    /// integers p, d, t and exponents e1, e2, e3,
++    ///
++    ///     c_j = p·2^e1,  a = d·2^e2,  w = d·t·2^e3,  c_k = p·t·2^(e1 − e2 + e3),
++    ///
++    /// so c_k·a = p·d·t·2^(e1 + e3) = c_j·w and the exact cost c_k − c_j·w/a is 0. |p|, |d|
++    /// are below 2²⁰ and |t| below 2¹², so every product of two of them is below 2³² and each
++    /// of the four numbers is a double without rounding; the exponents are within ±30. The
++    /// first case is the review's (p = 1, d = 3, t = 1, no exponents: c_j = 1, a = 3, w = 3,
++    /// c_k = 1), whose computed cost is 2⁻⁵⁴ (derived in the test above): so at least one
++    /// case of the family has a computed cost that is not 0, and the test is not empty.
++    /// The model of each case: `min c_k·x + c_j·s`, `w·x + a·s = 0`, x in [0, 1], s free.
++    @Test func everyCostThatIsZeroInExactArithmeticIsWrittenAsZero() {
++        var rng = SeededGenerator(seed: 11_062)
++        var computedNotZero = 0
++        for index in 0..<2_000 {
++            var p = 1, d = 3, t = 1, e1 = 0, e2 = 0, e3 = 0
++            if index > 0 {
++                p = Int.random(in: 1..<(1 << 20), using: &rng) * (Bool.random(using: &rng) ? 1 : -1)
++                d = Int.random(in: 1..<(1 << 20), using: &rng) * (Bool.random(using: &rng) ? 1 : -1)
++                t = Int.random(in: 1..<(1 << 12), using: &rng) * (Bool.random(using: &rng) ? 1 : -1)
++                e1 = Int.random(in: -30..<30, using: &rng)
++                e2 = Int.random(in: -30..<30, using: &rng)
++                e3 = Int.random(in: -30..<30, using: &rng)
++            }
++            func scaled(_ value: Int, _ exponent: Int) -> Double { Double(sign: .plus, exponent: exponent, significand: Double(value)) }
++            let cj = scaled(p, e1), a = scaled(d, e2), w = scaled(d * t, e3), ck = scaled(p * t, e1 - e2 + e3)
++            let label = "case \(index): c_j \(cj), a \(a), w \(w), c_k \(ck)"
++            let q = cj / a
++            if PresolveWorkspace.costAfterFreeSingleton(ck, quotient: q, entry: w) != 0 { computedNotZero += 1 }
++            for zeroCost in Presolve.Options.ZeroCost.allCases {
++                let written = PresolveWorkspace.freeSingletonCost(ck, quotient: q, entry: w, exactQuotient: false, zeroCost: zeroCost)
++                #expect(written == 0 && written.sign == .plus, "\(label), \(zeroCost): \(written)")
++                let lp = denseLP(rows: [[w, a]], rl: [0], ru: [0], c: [ck, cj], xl: [0, -inf], xu: [1, inf])
++                var workspace = Self.freeWorkspace(lp, options: .init(rules: [.freeColumnSingletons], zeroCost: zeroCost))
++                workspace.freeColumnSingletons()
++                #expect(workspace.statistics.fired(.freeColumnSingletons) == 1 && workspace.c[0] == 0, "\(label), \(zeroCost): \(workspace.c[0])")
++            }
++        }
++        #expect(computedNotZero >= 1, "the review's case computes 2⁻⁵⁴")
++    }
++
++    /// Repair A. A cost that is kept has the sign of the exact cost
++    /// (`kept_cost_has_the_exact_sign`), and in this family a cost is written as 0 only where
++    /// the exact cost is 0. Integers c_j, a, w, all between 1 and 999 in magnitude, and c_k
++    /// the integer quotient c_j·w/a plus −1, 0, 1 or 2: the exact cost c_k − c_j·w/a is
++    /// (c_k·a − c_j·w)/a, whose sign is computed in integers (every product is below 10⁷).
++    ///
++    /// Where the exact cost is not 0 it is at least 1/|a| ≥ 1/999 in magnitude. The
++    /// threshold is at most 2⁻⁵³·999·999·(1 + 2⁻⁵²) < 1.2e-10 for the default and at most
++    /// 4·ulp(10⁶) = 2⁻³¹ < 4.7e-10 more for the floor (|c_k| and |q·w| are below 10⁶), and
++    /// the computed cost is within 2⁻⁵³·|q·w| and half a unit in its last place of the exact
++    /// one: so a cost that is not 0 exactly is kept, with both cases of the switch.
++    @Test func aKeptCostHasTheSignOfTheExactCost() {
++        var rng = SeededGenerator(seed: 11_063)
++        var kept = 0, zeros = 0
++        for index in 0..<4_000 {
++            func integer() -> Int { Int.random(in: 1...999, using: &rng) * (Bool.random(using: &rng) ? 1 : -1) }
++            let cj = integer(), a = integer(), w = integer()
++            let ck = cj * w / a + Int.random(in: -1...2, using: &rng)
++            let numerator = ck * a - cj * w
++            let exactSign = numerator.signum() * a.signum()            // the sign of (c_k·a − c_j·w)/a
++            let q = Double(cj) / Double(a)
++            for zeroCost in Presolve.Options.ZeroCost.allCases {
++                let written = PresolveWorkspace.freeSingletonCost(
++                    Double(ck), quotient: q, entry: Double(w), exactQuotient: false, zeroCost: zeroCost)
++                let writtenSign = written > 0 ? 1 : (written < 0 ? -1 : 0)
++                #expect(writtenSign == exactSign, "case \(index), \(zeroCost): c_j \(cj), a \(a), w \(w), c_k \(ck): written \(written)")
++            }
++            if exactSign == 0 { zeros += 1 } else { kept += 1 }
++        }
++        // Both kinds occur: c_k = c_j·w/a exactly needs a to divide c_j·w and the added
++        // integer to be 0, which a = ±1 gives for a quarter of its cases; and three of the
++        // four added integers leave a cost that is not 0 whatever a is.
++        #expect(kept >= 3_000 - 200 && zeros + kept == 4_000)
++    }
++
++    /// Repair A, the switch both ways. The review's model with the cost of x one unit in the
++    /// last place above 1:
++    ///
++    ///     min (1 + 2⁻⁵²)·x + t    3x + 3t = 6    x ≤ 5 (no lower bound), t free
++    ///
++    /// The exact cost of x is (1 + 2⁻⁵²) − 1·3/3 = 2⁻⁵² > 0: on the row the objective is
++    /// 2 + 2⁻⁵²·x, which falls without end as x goes down. In doubles q·3 = 1 − 2⁻⁵⁴ (see
++    /// above) and the update computes 1 + 2⁻⁵² − (1 − 2⁻⁵⁴) = 5·2⁻⁵⁴ exactly.
++    ///
++    /// - `.withinAccountedRounding`: the threshold is 2⁻⁵³ = 2·2⁻⁵⁴ < 5·2⁻⁵⁴. The cost is kept,
++    ///   with the sign of the exact cost, and rule 4 records x as improving forever, which
++    ///   is what the data say.
++    /// - `.withinRoundingFloor`: the threshold is 2⁻⁵³ + 4·ulp(max(1 + 2⁻⁵², fl(q·3) = 1))
++    ///   = 2·2⁻⁵⁴ + 4·2⁻⁵² = 18·2⁻⁵⁴ ≥ 5·2⁻⁵⁴. The cost is written as 0 and nothing is
++    ///   recorded: the floor reads the unit in the last place as the rounding of the data.
++    ///   That is what the floor costs (§13.17 item 28, (b)).
++    ///
++    /// The floor has an end: five units above 1, the update computes 5·2⁻⁵² + 2⁻⁵⁴ = 21·2⁻⁵⁴
++    /// and the floor's threshold is 2·2⁻⁵⁴ + 4·ulp(1 + 5·2⁻⁵²) = 18·2⁻⁵⁴ < 21·2⁻⁵⁴: kept by
++    /// both cases.
++    @Test func theFloorWritesZeroWhereTheDefaultKeepsACostOffByAUnitInTheLastPlace() {
++        func model(_ cost: Double) -> CompiledLP {
++            denseLP(rows: [[3, 3]], rl: [6], ru: [6], c: [cost, 1], xl: [-inf, -inf], xu: [5, inf])
++        }
++        func costOfX(_ cost: Double, _ zeroCost: Presolve.Options.ZeroCost) -> Double {
++            var workspace = Self.freeWorkspace(model(cost), options: .init(rules: [.freeColumnSingletons], zeroCost: zeroCost))
++            workspace.freeColumnSingletons()
++            return workspace.c[0]
++        }
++        func recorded(_ cost: Double, _ zeroCost: Presolve.Options.ZeroCost) -> Int? {
++            Presolve.run(model(cost), options: .init(rules: [.freeColumnSingletons, .emptyColumns], zeroCost: zeroCost)).unboundedColumn
++        }
++        let oneUnit = 1 + 0x1p-52
++        #expect(costOfX(oneUnit, .withinAccountedRounding) == 5 * 0x1p-54)
++        #expect(recorded(oneUnit, .withinAccountedRounding) == 0)
++        #expect(costOfX(oneUnit, .withinRoundingFloor) == 0)
++        #expect(recorded(oneUnit, .withinRoundingFloor) == nil)
++        let fiveUnits = 1 + 5 * 0x1p-52
++        for zeroCost in Presolve.Options.ZeroCost.allCases {
++            #expect(costOfX(fiveUnits, zeroCost) == 21 * 0x1p-54, "\(zeroCost)")
++            #expect(recorded(fiveUnits, zeroCost) == 0, "\(zeroCost)")
++        }
++        // The default is the default: options that do not name the switch get it.
++        #expect(Presolve.Options().zeroCost == .withinAccountedRounding)
++        #expect(Presolve.Options(rules: [.freeColumnSingletons]).zeroCost == .withinAccountedRounding)
++    }
++
++    /// Repair A, the switch on the planted family. Each of the 100 instances with planted
++    /// free singletons has a known optimum, so no column of it improves forever. With
++    /// `.withinRoundingFloor` no run records one: P6 alone, beside the rules of v0.1 and
++    /// beside the default rules, 300 runs. (With the default case some runs still do, on the
++    /// seeds where the generator computed the compensation in another order: the review's
++    /// test `noColumnOfAPlantedProblemIsRecordedAsImprovingForever` counts them.)
++    @Test func withTheFloorNoColumnOfAPlantedProblemIsRecordedAsImprovingForever() {
++        var runs = 0
++        for seed in UInt64(0)..<100 {
++            let lp = Self.freeInstance(seed).lp
++            for (name, options) in [("P6", Self.onlyFreeSingletons), ("v01+P6", Self.withFreeSingletons), ("all+P6", Self.allAndFreeSingletons)] {
++                let pre = Presolve.run(lp, options: .init(rules: options.rules, zeroCost: .withinRoundingFloor))
++                if case .infeasible = pre.outcome { continue }
++                runs += 1
++                #expect(pre.unboundedColumn == nil, "seed \(seed), \(name): column \(String(describing: pre.unboundedColumn))")
++            }
++        }
++        #expect(runs == 300)
++    }
++
++    /// Repair A. The rule does not eat a real cost. The review's model with the cost of x
++    /// 1 + 1e-12 as a double, which is 1 + 4504·2⁻⁵² (1e-12·2⁵² = 4503.6, and the sum rounds
++    /// to the nearest multiple of 2⁻⁵² above 1):
++    ///
++    ///     min (1 + 4504·2⁻⁵²)·x + t    3x + 3t = 6    x ≤ 5 (no lower bound), t free
++    ///
++    /// The update computes 1 + 4504·2⁻⁵² − (1 − 2⁻⁵⁴) = (4·4504 + 1)·2⁻⁵⁴ = 18017·2⁻⁵⁴, about
++    /// 1e-12, exactly. The thresholds are 2·2⁻⁵⁴ (default) and 18·2⁻⁵⁴ (floor): the cost is
++    /// kept by both, positive as the exact cost 4504·2⁻⁵² is, and rule 4 records x as
++    /// improving forever, as the data say (the objective is 2 + 1e-12·x on the row).
++    @Test func aSmallCostThatIsNotRoundingIsKept() {
++        let cost = 1 + 1e-12
++        #expect(cost == 1 + 4504 * 0x1p-52)
++        let lp = denseLP(rows: [[3, 3]], rl: [6], ru: [6], c: [cost, 1], xl: [-inf, -inf], xu: [5, inf])
++        for zeroCost in Presolve.Options.ZeroCost.allCases {
++            var workspace = Self.freeWorkspace(lp, options: .init(rules: [.freeColumnSingletons], zeroCost: zeroCost))
++            workspace.freeColumnSingletons()
++            #expect(workspace.c[0] == 18017 * 0x1p-54, "\(zeroCost): \(workspace.c[0])")
++            let pre = Presolve.run(lp, options: .init(rules: [.freeColumnSingletons, .emptyColumns], zeroCost: zeroCost))
++            #expect(pre.unboundedColumn == 0 && pre.unboundedDirection == -1, "\(zeroCost)")
++        }
++    }
++
++    /// Repair A, two places where doubles are not the rationals of the proof.
++    ///
++    /// A subnormal quotient. c_j = 3·2⁻¹⁰⁷⁴, a = 2, w = 2¹⁰⁰⁰, c_k = 3·2⁻⁷⁵: c_k·a = 3·2⁻⁷⁴ =
++    /// c_j·w, the exact cost is 0. The quotient 1.5·2⁻¹⁰⁷⁴ is a tie between two subnormals
++    /// and rounds to the even one, q = 2⁻¹⁰⁷³: off by a third of itself, not by 2⁻⁵³ of
++    /// itself, which is what the theorem assumes. The update computes 3·2⁻⁷⁵ − 2⁻⁷³ = −2⁻⁷⁵.
++    /// §7.2's threshold 2⁻⁵³·fl(|q·w|) = 2⁻⁵³·2⁻⁷³ = 2⁻¹²⁶ would keep it, a negative cost where
++    /// the exact one is 0. What is built takes the rounding of a subnormal quotient as it
++    /// is, half the smallest subnormal: 2⁻¹⁰⁷⁵·2¹⁰⁰⁰ = 2⁻⁷⁵, and the cost is written as 0.
++    ///
++    /// A product that overflows. c_j = the largest double M = 2¹⁰²⁴ − 2⁹⁷¹, a = 1, so q = M
++    /// without rounding; w = 1 + 2⁻⁵², c_k = 1e308. q·w = 2¹⁰²⁴ + 2⁹⁷¹ − 2⁹¹⁹ is above every
++    /// double: `fl(|q·w|)` is an infinity and §7.2's threshold with it, which would write the
++    /// cost as 0. The exact cost is 1e308 − M·(1 + 2⁻⁵²), about −8.0e307: finite, negative
++    /// and no rounding. What is built scales before it multiplies; the threshold is
++    /// (M·2⁻⁵³)·(1 + 2⁻⁵²) rounded, about 2⁹⁷¹ (2.0e292), and the cost is kept as computed.
++    @Test func theThresholdHoldsForASubnormalQuotientAndAProductThatOverflows() {
++        let cj = 3 * Double.leastNonzeroMagnitude, w = 0x1p1000, ck = 3 * 0x1p-75
++        let q = cj / 2
++        #expect(q == 0x1p-1073)
++        #expect(PresolveWorkspace.costAfterFreeSingleton(ck, quotient: q, entry: w) == -0x1p-75)
++        #expect(0x1p-53 * (q * w).magnitude == 0x1p-126)
++        #expect(PresolveWorkspace.freeSingletonCostRounding(quotient: q, entry: w, exactQuotient: false) == 0x1p-75)
++        let big = Double.greatestFiniteMagnitude, entry = 1 + 0x1p-52
++        #expect((big * entry).magnitude == .infinity)
++        let computed = PresolveWorkspace.costAfterFreeSingleton(1e308, quotient: big, entry: entry)
++        #expect(computed.isFinite && computed < -7.9e307 && computed > -8.1e307)
++        let rounding = PresolveWorkspace.freeSingletonCostRounding(quotient: big, entry: entry, exactQuotient: false)
++        #expect(rounding >= 0x1p970 && rounding <= 0x1p972)
++        for zeroCost in Presolve.Options.ZeroCost.allCases {
++            #expect(PresolveWorkspace.freeSingletonCost(ck, quotient: q, entry: w, exactQuotient: false, zeroCost: zeroCost) == 0, "\(zeroCost)")
++            #expect(PresolveWorkspace.freeSingletonCost(1e308, quotient: big, entry: entry, exactQuotient: false, zeroCost: zeroCost) == computed, "\(zeroCost)")
++        }
++        // A singleton without cost moves nothing and nothing is written as 0 for it.
++        #expect(PresolveWorkspace.freeSingletonCost(0x1p-1074, quotient: 0, entry: 0x1p1000, exactQuotient: true, zeroCost: .withinRoundingFloor) == 0x1p-1074)
+     }
+ 
+     /// PRE-11.3. The known point of each of the 100 instances with planted free singletons

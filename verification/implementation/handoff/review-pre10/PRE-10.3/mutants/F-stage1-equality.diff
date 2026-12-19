@@ -1,0 +1,13 @@
+--- ../mutants/Presolve.swift.orig	2026-12-12 18:56:55
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 19:00:05
+@@ -481,8 +481,8 @@
+         let widenedLower = widenedBound(rowLower, coefficient: a, columnBound: supplierOfLower)
+         let widenedUpper = widenedBound(rowUpper, coefficient: a, columnBound: supplierOfUpper)
+         // Stage 1. A finite widened bound has a finite supplier.
+-        if widenedLower.isFinite && r <= widenedLower { return supplierOfLower }
+-        if widenedUpper.isFinite && r >= widenedUpper { return supplierOfUpper }
++        if widenedLower.isFinite && r == widenedLower { return supplierOfLower }
++        if widenedUpper.isFinite && r == widenedUpper { return supplierOfUpper }
+         // Stage 2.
+         func keepsTheRow(_ bound: Double) -> Bool {
+             let whole = r + a * bound

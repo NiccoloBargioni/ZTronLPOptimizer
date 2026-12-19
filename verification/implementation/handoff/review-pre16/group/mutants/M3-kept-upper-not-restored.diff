@@ -1,0 +1,10 @@
+--- sources.orig/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-14 14:29:01
++++ pkg/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-14 14:38:19
+@@ -319,7 +319,6 @@
+                 // are two again, each with its own bounds.
+                 present[removed] = true
+                 boxLower[kept] = keptLower
+-                boxUpper[kept] = keptUpper
+             case .slackColumn(let column, _, _, _, _, _, _):
+                 present[column] = true
+             case .freeColumnSingleton(let column, let row, let a, _, let rhs):

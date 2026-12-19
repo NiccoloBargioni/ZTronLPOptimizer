@@ -108,6 +108,75 @@ public enum MPSFormat {
         return result
     }
 
+    /// Drops a `$` comment from the fields of a data line (§9.3). In MPS a `$` as the first
+    /// character of field 3 or field 5 starts a comment that runs to the end of the line, as on
+    /// line 319,610 of neos-5044663-wairoa, `    C0063540  LB_full              0   $ empty column`
+    /// (the `$` at column 40, the first character of field 5). The first field after the first
+    /// field of the line that starts with `$` and stands where a comment may start ends the
+    /// line, and goes with every field after it. A comment may start at these positions,
+    /// counted from 0 over the fields the line has (a blank field of fixed format is not
+    /// counted): ROWS 2, after the type and the name; COLUMNS 1, after the column, and 3 and 5,
+    /// after one or two pairs; RHS and RANGES 1 to 5, after the set name or after one or two
+    /// pairs with or without it; BOUNDS 2 to 4, after the type and the set name or after a full
+    /// bound. A `$` field anywhere else is left to the section's parser, and the search goes on
+    /// after it, so in ` UP $y 4   $ note` the column `$y` (BOUNDS 1) is bounded and the comment
+    /// dropped (§13.17 item 26). The first field is never a comment, so a name such as `$x`
+    /// there is a name. In fixed format with a blank set
+    /// name, field 3 stands at position 0 (RHS, RANGES) or 1 (BOUNDS), so a `$` there is read
+    /// as data (§13.17 item 25). A `$` field where a value belongs is refused as not a number
+    /// in COLUMNS (positions 2 and 4); in RHS, RANGES and BOUNDS it ends the line like any other
+    /// at those positions, and the line left is then read: `rhs c1 $5` is refused as "'c1' is
+    /// not a number", `c1 $5` as "incomplete line", `UP x $5` as a bound without a value.
+    ///
+    /// One exception (§13.17 item 24, repair (b)): where a row name may stand (COLUMNS 1 and 3;
+    /// RHS and RANGES 1 to 3, with or without a set name) or a column name (BOUNDS 2, after a set
+    /// name), a field that starts with `$` and that `isDeclared` names is kept as that name, and
+    /// the search goes on after it. Where no name belongs (ROWS 2, COLUMNS 5, RHS and RANGES 4
+    /// and 5, BOUNDS 3 and 4) a declared name starts a comment like any other `$` field. The cost
+    /// is a comment whose first word is a declared name: read as that name (`x c1 1 $r 2`, or
+    /// `FR x $y`, which frees `$y`), or refused (`x c1 1 $r note`). Other sections are returned
+    /// as they are.
+    private static func droppingComment(
+        _ tokens: [Substring], section: Section, isDeclared: (Substring) -> Bool
+    ) -> [Substring] {
+        var k = 1
+        while k < tokens.count {
+            guard tokens[k].first == "$" else {
+                k += 1
+                continue
+            }
+            let ends: Bool
+            let nameMayStand: Bool
+            switch section {
+            case .rows:
+                ends = k == 2
+                nameMayStand = false
+            case .columns:
+                ends = k == 1 || k == 3 || k == 5
+                nameMayStand = k == 1 || k == 3
+            case .rhs, .ranges:
+                ends = k <= 5
+                nameMayStand = k <= 3
+            case .bounds:
+                ends = k >= 2 && k <= 4
+                nameMayStand = k == 2
+            case .none, .name, .objsense, .objsect, .end:
+                ends = false
+                nameMayStand = false
+            }
+            guard ends else {
+                k += 1
+                continue
+            }
+            if nameMayStand && isDeclared(tokens[k]) {
+                k += 1
+                continue
+            }
+            return Array(tokens[..<k])
+        }
+        return tokens
+    }
+
     private static func parse(_ text: String, fixed: Bool, options: ReadOptions) throws -> CompiledLP {
         var section = Section.none
         var sense = ObjectiveSense.minimize
@@ -187,7 +256,11 @@ public enum MPSFormat {
                 continue
             }
 
-            let tokens = fields(of: line, fixed: fixed)
+            let tokens = droppingComment(fields(of: line, fixed: fixed), section: section) { name in
+                let name = String(name)
+                if section == .bounds { return columnIndex[name] != nil }
+                return rowIndex[name] != nil || name == objectiveRow || ignoredRows.contains(name)
+            }
             if tokens.isEmpty { continue }
 
             switch section {
@@ -459,17 +532,19 @@ public enum MPSFormat {
 
     /// Writes a problem as MPS.
     ///
-    /// Free format (the default) keeps every name that is one field of a line (in any other, a
-    /// blank, a tab or a line break becomes `_`, the empty name becomes `_`, and names made
-    /// equal are numbered `_2`, `_3`, …) and prints numbers with the shortest
+    /// Free format (the default) keeps every name that is one field of a line and does not start
+    /// with `$` (in any other, a blank, a tab or a line break becomes `_`, a leading `$` becomes
+    /// `_` because a reader takes such a field for a comment where a row or column name stands,
+    /// §9.3, the empty name becomes `_`, and names made equal are numbered `_2`, `_3`, …) and
+    /// prints numbers with the shortest
     /// representation that reads back to the same `Double`, so the numbers read back as they
     /// are, with one exception. MPS stores a range row as one bound and the width of the range,
     /// and for some pairs of bounds no `Double` width gives back the other bound. Such a row is
     /// anchored at its bound of smaller magnitude, which reads back exactly; the other bound
     /// reads back within 2⁻⁵¹ of its magnitude. Fixed
     /// format places fields in the classic column positions; it cannot hold more than twelve
-    /// characters per number or eight per name, so it is lossy and replaces longer names by
-    /// generated ones.
+    /// characters per number or eight per name, so it is lossy and replaces longer names, and
+    /// names that start with `$`, by generated ones.
     public static func write(_ lp: CompiledLP, free: Bool = true, name: String = "ZTRONLP") -> String {
         let m = lp.m
         let n = lp.n
@@ -479,13 +554,18 @@ public enum MPSFormat {
 
         /// Whether a character ends a field or a line when the file is read: a name cannot hold it.
         func separates(_ c: Character) -> Bool { c == " " || c == "\t" || c.isNewline }
+        /// Whether a name can be written as it is: one field, and not one a reader takes for a
+        /// comment (a field that starts with `$`, §9.3; §13.17 item 24, repair (a)).
         func usable(_ s: String) -> Bool {
-            !s.isEmpty && !s.contains(where: separates)
+            !s.isEmpty && !s.contains(where: separates) && s.first != "$"
         }
-        /// A name that is one field: separators become underscores, the empty name becomes `_`.
+        /// A name that is one field and does not start with `$`: separators become underscores,
+        /// a leading `$` becomes `_`, the empty name becomes `_`.
         func freeName(_ s: String) -> String {
             if usable(s) { return s }
-            return s.isEmpty ? "_" : String(s.map { separates($0) ? "_" : $0 })
+            if s.isEmpty { return "_" }
+            let joined = String(s.map { separates($0) ? "_" : $0 })
+            return joined.first == "$" ? "_" + joined.dropFirst() : joined
         }
         if free {
             columnNames = LPName.uniqued(columnNames.map(freeName))

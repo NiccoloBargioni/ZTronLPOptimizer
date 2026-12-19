@@ -1,0 +1,11 @@
+--- /private/tmp/claude-501/s/917492272677/scratchpad/review-pre09/mutants/orig-DominatedColumns.swift	2026-12-12 18:26:25
++++ /private/tmp/claude-501/s/917492272677/scratchpad/review-pre09/pkg/Sources/ZTronLPCore/Model/PresolveRules+DominatedColumns.swift	2026-12-12 18:27:05
+@@ -174,7 +174,7 @@
+                 let risesForever = mayRise && cost < 0 && xu[j] == .infinity
+                 if (fallsForever || risesForever) && unboundedColumn == nil {
+                     unboundedColumn = j
+-                    unboundedDirection = fallsForever ? -1 : 1
++                    unboundedDirection = fallsForever ? 1 : -1
+                 }
+                 continue
+             }

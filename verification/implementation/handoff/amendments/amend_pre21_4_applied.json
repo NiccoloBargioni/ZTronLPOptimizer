@@ -1,0 +1,14 @@
+{
+ "step": "PRE-21.4",
+ "cells": [
+  {
+   "old": "crossed bounds beyond τ end as `.infeasible`. | `boundsOnlyKeepsEveryRowAndColumn` still passes",
+   "add": " **Built and applied 2026-12-14.** `boundTightening() -> String?`, called in `runPasses` right after P1's test and before P2 (the order rows MPR-01.3 and PRE-22.5 give). Mode `.boundsOnly` only (`removing` is false): in mode `.full` the rule does nothing. One firing is one entry at which at least one bound was replaced. Bounds that cross are judged at once by `normalizeBounds`, the package's one judge: beyond the tolerance, or any crossing of an integer column's rounded bounds, the run is infeasible; a continuous column within the tolerance takes the midpoint (which can lie outside the model's own bound by half the crossing: y fixed at −1.25e-8 under y ≥ 0 in the test). **M1 takes a singleton row before the singleton-row rule does**, so with the member named such a row's crossing is judged by `normalizeBounds` and not by that rule's own judgement (§13.17 item 42)."
+  },
+  {
+   "old": "`tighteningThatCrossesBoundsIsInfeasible` passes. | Fable 5.2 · high | no |",
+   "add": " **Green.** 16 tests in the suite. `x + y ≤ 2`, `x − y ≥ 3` over [0, 10]: `.reduced` without the member, `.infeasible` with it; an integer case only the rounding decides, the same. A crossing of 5e-8: one value. Counts: `fired(.boundTightening)` and `boundsTightened`. Mode `.full` with the member named: outcome, reduced problem and statistics as without it, on 5 models. The system of step 3 through a run: the same bounds, 14 firings, identical under pass limits of 7, 8, 20 and 100. The model of `boundsOnlyKeepsEveryRowAndColumn` with the member named: the same bounds, M1 fires 0 times. The whole Core target on the checkout: 900 tests, 63 failing names, all among the 193 of before the group. Seen red against step 3's code (4 tests, 13 issues)."
+  }
+ ],
+ "note": "Built by the author of step 1 (23:43:37 to 23:45:01 on its clock). 34 s in the journal, with the whole Core target as the filter (it fails on the 63 older names; none new)."
+}

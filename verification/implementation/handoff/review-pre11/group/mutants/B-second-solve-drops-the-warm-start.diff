@@ -1,0 +1,11 @@
+--- orig/Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 00:12:49
++++ pkg/Sources/ZTronLPSimplex/Simplex.swift	2026-12-13 00:24:09
+@@ -384,7 +384,7 @@
+             warnings.append(Self.refusedPresolveRay)
+             await sink.warn(Self.refusedPresolveRay)
+             return try await solveReduced(
+-                original: original, pre: .identity(original), warmStart: warmStart, context: context,
++                original: original, pre: .identity(original), warmStart: .none, context: context,
+                 sink: sink, started: started, deadline: deadline, warnings: warnings)
+         }
+         let (analysis, floorWarning) = Self.postsolvedWithRoundingFloorWarning(

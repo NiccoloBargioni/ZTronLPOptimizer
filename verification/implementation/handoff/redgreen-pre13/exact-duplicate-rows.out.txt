@@ -1,0 +1,18 @@
+Part 1 and 2: normalization and the key of a row and its multiples
+  small integers : 20000 rows x 4 factors, 398388 entries; worst relative difference of the normalized values 0.000e+00; above 1e-12: 0; not the same double: 0; rows whose key differs from the source's: x2: 0, x0.5: 0, x3: 0, x-7: 0
+  decimals       : 20000 rows x 4 factors, 401532 entries; worst relative difference of the normalized values 4.166e-16; above 1e-12: 0; not the same double: 59357; rows whose key differs from the source's: x2: 0, x0.5: 0, x3: 0, x-7: 0
+  wide           : 20000 rows x 4 factors, 400832 entries; worst relative difference of the normalized values 3.877e-16; above 1e-12: 0; not the same double: 58083; rows whose key differs from the source's: x2: 0, x0.5: 0, x3: 0, x-7: 0
+  full mantissas : 20000 rows x 4 factors, 399832 entries; worst relative difference of the normalized values 3.767e-16; above 1e-12: 0; not the same double: 56798; rows whose key differs from the source's: x2: 0, x0.5: 0, x3: 0, x-7: 0
+
+Part 2b: a pair built to straddle a boundary of the rounding to 30 bits
+  72176 of 400000 pairs (a row aimed at a midpoint, its multiple by 3 or -7) have different keys
+  the first, at try 1: row (1.0015715855855734, 0.9302541827987897), factor -7
+    hex: (0x1.0066fed4b1621p+0, 0x1.dc4a46b82d0f5p-1)
+    normalized second value of the row:      0.9287945027463138 = 0x1.db8af3fc00000p-1  -> 30 bits 0x1.db8af40000000p-1
+    normalized second value of the multiple: 0.9287945027463137 = 0x1.db8af3fbfffffp-1  -> 30 bits 0x1.db8af3f800000p-1
+    relative difference of the two normalized values: 1.195e-16
+
+Part 3: the ratio that comes back, and the tolerance 1e-10
+  worst relative distance of fl(fl(lambda*a)/a) from the planted lambda: 1.480e-16 (the test asks 1e-10)
+  A=(1,1), B=(1,1+9e-11), C=(1,1+1.8e-10): A~B True, B~C True, A~C False
+  A=(1,1), D=(1,1+1e-6): A~D False, D~A False

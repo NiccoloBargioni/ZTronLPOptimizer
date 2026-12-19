@@ -1,0 +1,10 @@
+{
+ "step": "PRE-09.2",
+ "cells": [
+  {
+   "old": "just before P4 in a pass). | `plantedDominatedColumnsAreFixed`",
+   "add": " Built (2026-12-12): `dominatedColumns()` in mode `.full`, called in `runPasses` after `singletonRows()` and before `emptyRows()` (§7.4). The lower-bound case is asked first (a cost of 0 or −0.0 passes both). The fixing does what `forcingRows()` does for a forced column: `substitute` into every other active row, `c0`, `deactivate`, `removedValue`, one `record`. The author's choices where the row is silent: a column in no row that passes the test is P4's, because P4 runs before rule 4 (the other reading is not built; `demonstration_aColumnInNoRowThatIsDominatedIsTakenByP4` shows it); finite is `isFinite`; a NaN cost is of neither sign. The bounds check returned no reason on the 300 planted runs. Further tests: `aDominatedColumnGoesToItsUpperBound`, `aCostlessColumnWithAFiniteLowerBoundIsFixedThere`, `aCostlessColumnWithoutLocksTakesItsLowerBoundFirst`, `aColumnInAnEquationIsLeftAlone`. Seen red twice: against a stub, and without the bounds check (only the crossed-bounds test red, x fixed at 2)."
+  }
+ ],
+ "note": "PRE-09.2 built and applied: dominatedColumns() after the singleton rows and before the empty rows, the column's bounds judged first (normalizeBounds). Open choice, not built: a column in no row that passes P4's test is taken by P4 and not by rule 4, so a run that needed only rules of v0.1 reports a rule beyond them (shown by demonstration_aColumnInNoRowThatIsDominatedIsTakenByP4). Seen red twice; 105 of 105 PresolveTests in the checkout."
+}

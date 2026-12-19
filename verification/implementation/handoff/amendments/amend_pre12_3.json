@@ -1,0 +1,10 @@
+{
+ "step": "PRE-12.3",
+ "cells": [
+  {
+   "old": "`isFreeSingleton` accepts a column that `isImpliedFree`; reduction and postsolve are those of PRE-11. | `impliedFreeSingletonsAreRemoved`",
+   "add": " **Built and applied 2026-12-13.** The row's \"every `.boundedSingleton` is kept\" is asserted for rule P6 alone. Beside other rules P6 takes a few of them (measured by the author on the 184 planted: 1 with the v0.1 rules, 3 with the defaults; another rule removes 2 more), and the test says so; why P6 takes them is what PRE-12.4 and the group's review look at. Since this step the model of finding G5 of the closing review of PRE-10 is solved twice under the default presolve (P6 takes its u, presolve records v, the ray check refuses the record); G5 is still open, and its failing test now uses the same problem with the second equation written as two inequalities."
+  }
+ ],
+ "note": "PRE-12.3: built and applied; 'bounded singletons are kept' asserted for P6 alone (the author's measurement of the other rule sets is in the row); G5's finding test went green without a repair and was replaced by a variant that is red."
+}

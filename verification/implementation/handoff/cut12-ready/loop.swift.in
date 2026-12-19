@@ -1,0 +1,254 @@
+
+/// What `CutLoop.runCutLoop` hands back (§6.3): the LP with the cuts of the rounds that
+/// finished, and that LP's solution. `lp`, `x`, `basis` and `cuts` always belong together.
+struct CutLoopResult: Sendable {
+    /// The problem handed in with one row for each of `cuts` under its own rows.
+    var lp: CompiledLP
+    /// The point of `basis` on `lp`. Optimal, or where `infeasible` the point the last run
+    /// ended on, which is no solution of anything.
+    var x: [Double]
+    /// A basis of `lp`, cut rows included: what the next solve of `lp` starts from.
+    var basis: Basis
+    /// A lower bound on the optimum of `lp`, in its minimization form, and so on the integer
+    /// optimum: the largest of the bound handed in and those of the rounds. It is as good as
+    /// they are: `CutLoop.bound` says what the bound of a round stands on.
+    var bound: Double
+    /// The cuts that are rows of `lp`, in the order of the rows: `cuts[k]` is the row
+    /// `lp.m − cuts.count + k`.
+    var cuts: [Cut]
+    /// What the loop did, as the analysis of the search reports it.
+    var summary: CutSummary
+    /// `true` when the engine has proved, within its tolerances, that the LP with the last
+    /// round's cuts has no point. The cuts hold at every integer point, so the integer problem
+    /// has none either. `lp` is that LP.
+    var infeasible: Bool
+}
+
+extension CutLoop {
+    /// The passes over the matrix that the propagation before the first round may take.
+    static let propagationPasses = BranchAndBoundConstants.cutPropagationPasses
+//#if 4
+    /// A round is stalled when it moves the bound by less than this, relative to the bound
+    /// with a floor of 1 (§6.3).
+    static let stallTolerance = BranchAndBoundConstants.cutStallTolerance
+    /// This many stalled rounds in a row end the loop (§6.3).
+    static let stalledRounds = BranchAndBoundConstants.cutStalledRounds
+//#endif
+
+    /// What the separators of one round found: the cuts, in an order that is the same on every
+    /// run, and the refusal of every tableau row that gave none.
+    typealias Separation = (cuts: [Cut], refused: [GomoryCuts.Refusal])
+
+    /// Column bounds for the Gomory separator: those that the rows of `lp` imply at its integer
+    /// points (§6.5 step 2), from one run of the propagator.
+    ///
+    /// They hold at every integer point of `lp`, not at every point of its relaxation, and so at
+    /// every integer point of `lp` with cuts as rows: one set does for all the rounds (`C2` of
+    /// `verification/lean/CutLoopRounds.lean`). The problem's own bounds come back where the
+    /// propagator finds the rows contradictory, since that is not for a separator to conclude, and
+    /// for a single column whose propagated bounds cross. (§8.2 leaves a continuous column
+    /// crossed within its allowance, and `GomoryCuts` refuses every row with a crossed column.)
+    static func propagatedBounds(of lp: CompiledLP, tolerances: Tolerances) -> (lower: [Double], upper: [Double]) {
+        var propagator = LinearPropagator(lp, tolerances: tolerances)
+        if case .infeasible = propagator.propagate(workLimit: propagationPasses * lp.nnz) { return (lp.xl, lp.xu) }
+        var (lower, upper) = (propagator.lower, propagator.upper)
+        for j in lower.indices where lower[j] > upper[j] { (lower[j], upper[j]) = (lp.xl[j], lp.xu[j]) }
+        return (lower, upper)
+    }
+
+    /// The cuts of the families that `options` switches on, at the point `x` of `basis` on `lp`:
+    /// the Gomory cuts first, then the covers.
+    ///
+    /// - Parameter propagated: `propagatedBounds` of the problem before any cut; read by the
+    ///   Gomory separator alone. The covers are cut with the bounds of `lp`.
+    static func separate(
+        lp: CompiledLP, x: [Double], basis: Basis, propagated: (lower: [Double], upper: [Double])?, options: Cuts,
+        tolerances: Tolerances
+    ) -> Separation {
+        var found: Separation = ([], [])
+        if options.isOn(.gomory) {
+            let bounds = GomoryCuts.bounds(of: lp, lower: propagated?.lower, upper: propagated?.upper)
+            found = GomoryCuts.gomoryCuts(
+                lp: lp, basis: basis, x: x, bounds: bounds, limit: options.maxCutsPerRound,
+                minEfficacy: options.minEfficacy)
+        }
+        if options.isOn(.knapsackCover) {
+            found.cuts += KnapsackCoverCuts.coverCuts(
+                lp: lp, x: x, feasibility: tolerances.primalFeasibility, minEfficacy: options.minEfficacy)
+        }
+        return found
+    }
+
+    /// The cut loop of §6.3: rounds of separation, selection (`CutPool`) and a re-solve on the
+    /// LP with the chosen cuts as rows, from an optimal basis of `lp`.
+    ///
+    /// **When it ends**: no cut is chosen; `options.maxRounds` rounds have run; the bound has
+    /// moved by less than `stallTolerance`·max(1, |bound|) in each of the last `stalledRounds`
+    /// rounds, |bound| being the bound after the round; the LP with the cuts is infeasible; a
+    /// re-solve does not end optimal; or a stop. A bound handed in that no round gets above
+    /// counts as one that does not move.
+    ///
+    /// **What comes back.** The last round that finished. A re-solve that uses up its budget,
+    /// or that the simplex gives up on, leaves the LP, the point, the basis, the bound and the
+    /// cuts of the round before: the cuts that made that LP are not in the result. A round
+    /// that ends infeasible did finish: it is counted, its cuts are in `lp`, and `infeasible`
+    /// says so.
+    ///
+    /// **A stop is not an error** (§3.2): a cancellation, a raised stop flag or the deadline,
+    /// at the check that opens each round or inside a re-solve, ends the loop with the last
+    /// round that finished. Nothing in the result says that this is what happened; the caller's
+    /// gate does at its next check. The one error thrown is the engine's
+    /// `SolverError.internalInconsistency`.
+    ///
+    /// **Why the result can be trusted** (`verification/lean/CutLoopRounds.lean`). Every cut of a
+    /// round holds at the integer points of that round's LP, so no round loses an integer
+    /// point of `lp` (`C1`), whatever rows the cuts were read from, earlier cuts included. An LP
+    /// without a point proves that there is no integer point (`C4`). A bound of one round stays
+    /// one when rows are added, so the larger of two is kept (`C3`).
+    ///
+    /// **The summary.** `separated` counts what the separators of every round found, the last
+    /// round included even where nothing was chosen, and so does `gomoryRowsRefused`; `rounds`
+    /// and `applied` count the rounds that finished, so that `applied` is the number of rows
+    /// added to `lp`; `lpIterations` has every re-solve that returned, also one that was thrown
+    /// away (a stopped run takes its count with it). The two bounds are in the sense of the
+    /// model, as `objectiveValue` is: on a maximization `rootBoundAfter` is the smaller.
+    ///
+    /// - Parameters:
+    ///   - lp: the problem as compiled, not a scaled copy.
+    ///   - x: the point of `basis`.
+    ///   - basis: an optimal basis of `lp`.
+    ///   - objective: the bound the loop starts from, in the minimization form: the checked
+    ///     bound of the root LP, or its objective where no more is known (it is a bound up to
+    ///     rounding only). −∞ for none.
+    ///   - options: read through `Cuts.normalized`.
+    ///   - tolerances: those of the search. The covers and the propagated bounds keep every
+    ///     point that the search admits with these, so a caller with looser ones must say so:
+    ///     there is no default. The re-solve has tolerances of its own.
+//#if 3
+    ///   - iterationLimit: the budget of one re-solve; `nil` for `resolveBudget(m:n:)`.
+//#endif
+//#if 4
+    ///   - separator: in the place of `separate`, for a test that needs certain cuts. It is given
+    ///     the result so far; its cuts must hold at every integer point of `lp`.
+//#endif
+    static func runCutLoop(
+        lp: CompiledLP, x: [Double], basis: Basis, objective: Double, options: Cuts, tolerances: Tolerances,
+//#if 4
+        context: SolveContext, iterationLimit: Int? = nil,
+        separator: (@Sendable (CutLoopResult) -> Separation)? = nil, gate: inout WorkGate
+//#elif 3
+        context: SolveContext, iterationLimit: Int? = nil, gate: inout WorkGate
+//#else
+        context: SolveContext, gate: inout WorkGate
+//#endif
+    ) async throws -> CutLoopResult {
+        let options = options.normalized
+        let started = Deadline.now
+        var result = CutLoopResult(
+            lp: lp, x: x, basis: basis, bound: objective, cuts: [], summary: .empty, infeasible: false)
+        var propagated: (lower: [Double], upper: [Double])?
+//#if 4
+        var stalled = 0
+//#endif
+
+//#if 3
+        /// One round; `false` when the loop ends with it.
+        func nextRound() async throws -> Bool {
+//#else
+        func nextRound() async throws {
+//#endif
+//#if 5
+            try await gate.check()
+//#endif
+//#if 4
+            let found: Separation
+            if let separator {
+                found = separator(result)
+            } else {
+                if propagated == nil && options.isOn(.gomory) {
+                    propagated = propagatedBounds(of: lp, tolerances: tolerances)
+                }
+                found = separate(
+                    lp: result.lp, x: result.x, basis: result.basis, propagated: propagated, options: options,
+                    tolerances: tolerances)
+            }
+//#else
+            if propagated == nil && options.isOn(.gomory) {
+                propagated = propagatedBounds(of: lp, tolerances: tolerances)
+            }
+            let found = separate(
+                lp: result.lp, x: result.x, basis: result.basis, propagated: propagated, options: options,
+                tolerances: tolerances)
+//#endif
+            var pool = CutPool()
+            for cut in found.cuts { pool.add(cut) }
+            let chosen = pool.select(options)
+//#if 2
+            for cut in found.cuts { result.summary.count(cut.family, separated: 1) }
+            for refusal in found.refused { result.summary.count(refused: refusal.reason) }
+//#endif
+//#if 3
+            if chosen.isEmpty { return false }
+//#else
+            if chosen.isEmpty { return }
+//#endif
+//#if 2
+            let next = augmented(result.lp, with: chosen, firstName: result.cuts.count + 1)
+//#if 3
+            let outcome = try await resolve(
+                lp: next, from: result.basis, context: context, iterationLimit: iterationLimit, gate: &gate)
+//#else
+            let outcome = try await resolve(lp: next, from: result.basis, context: context, gate: &gate)
+//#endif
+            result.summary.lpIterations += outcome.iterations
+//#if 3
+            switch outcome.status {
+            case .optimal: break
+            case .infeasible: result.infeasible = true
+            // The round before stays. `.unbounded` and `.cutoff` cannot come of a bounded LP that
+            // is solved without a cutoff; `.stopped` was thrown.
+            case .iterationLimit, .numericalFailure, .unbounded, .cutoff, .stopped: return false
+            }
+//#endif
+            (result.lp, result.x, result.basis) = (next, outcome.x, outcome.basis)
+            result.cuts += chosen
+            result.summary.rounds += 1
+            for cut in chosen { result.summary.count(cut.family, applied: 1) }
+//#if 4
+            let before = result.bound
+            if let bound = outcome.dualBound { result.bound = Swift.max(before, bound) }
+            let isStalled = result.bound - before < stallTolerance * Swift.max(1, Swift.abs(result.bound))
+            stalled = isStalled ? stalled + 1 : 0
+            return !result.infeasible && stalled < stalledRounds
+//#else
+            if let bound = outcome.dualBound { result.bound = Swift.max(result.bound, bound) }
+//#if 3
+            return !result.infeasible
+//#endif
+//#endif
+//#endif
+        }
+
+//#if 5
+        do {
+            var goesOn = true
+            while goesOn && result.summary.rounds < options.maxRounds { goesOn = try await nextRound() }
+        } catch is StopSignal {
+            // The rounds that finished stand (§3.2).
+        }
+//#elif 3
+        var goesOn = true
+        while goesOn && result.summary.rounds < options.maxRounds { goesOn = try await nextRound() }
+//#else
+        if options.maxRounds > 0 { try await nextRound() }
+//#endif
+//#if 2
+        if result.summary.rounds > 0 {
+            result.summary.rootBoundBefore = lp.reportedObjective(objective)
+            result.summary.rootBoundAfter = lp.reportedObjective(result.bound)
+        }
+//#endif
+        result.summary.seconds = Double(Deadline.now &- started) / 1e9
+        return result
+    }
+}

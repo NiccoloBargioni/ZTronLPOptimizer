@@ -1,0 +1,10 @@
+{
+ "step": "PRE-13.3",
+ "cells": [
+  {
+   "old": "failing test `PRE13FindingTests.aRowWhoseNormalizedValueUnderflowsIsFoundWithItsMultiple`. | Fable 5.2 · high",
+   "add": " **Revised 2026-12-13 (the critical finding of the group's closing review, on the owner's word \"Yes\"): where a normalized value is not a normal double the test of an entry is the distance of the two values plus twice the smallest double, at most the rounded 1e-10 times the smaller magnitude.** As built, two values below the normal range were compared with the few bits they have, and rows out of ratio by 20 % paired ((1e308, 1e-15) and (1e308, 1.2e-15), ratio 1). Exact arithmetic before the repair (`handoff/redgreen-pre13/repair/exact-subnormal-quotients.py`): as built 70,437 of 220,313 accepted pairs with a subnormal value were out of ratio, worst 1.3e10 times the tolerance; with the revised test 0 of 52,561, and every pair of normal values is decided as before. Proof: `verification/lean/DuplicateRowsQuotientError.lean`, `repaired_sound`. Cost: an exact multiple whose normalized value is below about 7.4e-314 is not paired (§13.17 item 32)."
+  }
+ ],
+ "note": "PRE-13.3: the rule of the row revised before the repair is built (critical finding of the closing review of PRE-13, the owner: \"Yes\"): the rounding of a normalized value below the normal range is charged to the tolerance; exact arithmetic and the Lean proof are done; the cost is §13.17 item 32."
+}

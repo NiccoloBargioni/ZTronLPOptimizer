@@ -1,0 +1,18 @@
+# Runs the cut tests on one mutant of CutLoop.swift after the other; the file is put back.
+import pathlib, subprocess, re
+P=pathlib.Path('/private/tmp/claude-501/s/522377819227/scratchpad/pkg'); F=P/'Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift'
+src=F.read_text()
+M=[('covers with the feasibility 0','feasibility: tolerances.primalFeasibility, minEfficacy: options.minEfficacy)','feasibility: 0, minEfficacy: options.minEfficacy)'),
+ ('goes on after an infeasible round','return !result.infeasible && stalled < stalledRounds','return stalled < stalledRounds'),
+ ('Gomory with the efficacy 1e-5','limit: options.maxCutsPerRound,\n                minEfficacy: options.minEfficacy)','limit: options.maxCutsPerRound,\n                minEfficacy: 1e-5)'),
+ ('covers with the efficacy 1e-5','feasibility: tolerances.primalFeasibility, minEfficacy: options.minEfficacy)','feasibility: tolerances.primalFeasibility, minEfficacy: 1e-5)'),
+ ('the bound of the round, not the larger','result.bound = Swift.max(before, bound)','result.bound = bound')]
+def run(name):
+    o=subprocess.run(['swift','test','--filter','ZTronLPBranchAndBoundTests.CutTests'],cwd=P,capture_output=True,text=True); t=o.stdout+o.stderr
+    s=re.search(r'Test run with.*',t); f=sorted(set(re.findall(r'✘ Test (\w+)\(.*?\) failed after',t)))
+    print(f'{name}: {s.group(0) if s else "NO RUN"}; red: {", ".join(f) or "none"}',flush=True)
+try:
+    run('as built')
+    for n,a,b in M:
+        assert src.count(a)==1,(n,src.count(a)); F.write_text(src.replace(a,b)); run(n)
+finally: F.write_text(src)

@@ -1,0 +1,290 @@
+--- a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+@@ -2,8 +2,10 @@
+ // row and its bound substitution (CUT-19, §6.10 step 1), and after them, each under its own
+ // mark, the pieces of §6.10 steps 2 to 5 as group CUT-20 builds them: the relaxation, the
+ // rounding for a divisor, the divisors, the best of them, the complementation the other way
+-// and the cut on the structural columns. Nothing here is called from the search: the
+-// aggregation of rows is CUT-21 and the separator of the cut loop CUT-22.
++// and the cut on the structural columns; and after those the aggregation of rows as group
++// CUT-21 builds it (§6.10, "Aggregation"): the rows to start from, the column to cancel, the
++// row that cancels it, the aggregate and the cuts of an aggregation. Nothing here is called
++// from the search: the separator of the cut loop is CUT-22.
+ 
+ import ZTronLPCore
+ 
+@@ -1189,5 +1191,101 @@
+         let r = relaxed(row)
+         guard let best = complementationPass(r, at: point(of: r, x: x, lp: lp)).best else { return nil }
+         return cut(of: best.row, lp: lp)
++    }
++}
++
++// MARK: - CUT-21.1: the rows to start from
++
++extension MIRCuts {
++    /// How much slack a side of a row may have at the point and count as tight: at most
++    /// `rowTightness · max(1, |rhs|)` (§6.10, "Aggregation"; 1e-6,
++    /// `BranchAndBoundConstants.mirRowTightness`).
++    static let rowTightness = BranchAndBoundConstants.mirRowTightness
++    /// How far from an integer the value of an integer column must be to count as
++    /// fractional: by more than this (1e-6, `BranchAndBoundConstants.mirMinFractionality`,
++    /// the default integrality tolerance of the search).
++    static let minFractionality = BranchAndBoundConstants.mirMinFractionality
++
++    /// `rhs − Σ a_j·x_j`: the slack of `base` at `x`, at least 0 where `x` satisfies it.
++    /// Summed to nearest in the order of the base: a figure to choose rows by, on which
++    /// nothing of a cut's validity rests.
++    ///
++    /// - Precondition: the columns of `base` index `x`.
++    static func slack(of base: MIRBase, at x: [Double]) -> Double {
++        var activity = 0.0
++        for (t, column) in base.columns.enumerated() { activity += base.coefficients[t] * x[Int(column)] }
++        return base.rhs - activity
++    }
++
++    /// Whether `base` is tight at `x` (§6.10, "Aggregation"): its slack there is at most
++    /// `rowTightness · max(1, |rhs|)`. The test has one side: a base that `x` violates is
++    /// tight too, by however much. A slack that is a NaN is not tight.
++    ///
++    /// - Precondition: as `slack(of:at:)`.
++    static func isTight(_ base: MIRBase, at x: [Double]) -> Bool {
++        slack(of: base, at: x) <= rowTightness * max(1, abs(base.rhs))
++    }
++
++    /// How far `value` is from the nearest integer, or `nil` where it is not finite.
++    static func fractionality(_ value: Double) -> Double? {
++        value.isFinite ? abs(value - value.rounded()) : nil
++    }
++
++    /// The base inequalities the aggregation starts from at `x` (§6.10, "Aggregation"), in
++    /// the order they are tried: each side of a problem row that is tight at `x` and holds an
++    /// integer column whose value there is fractional, the side with the most fractional
++    /// such column first.
++    ///
++    /// **Which sides.** For every row, each base of `mirBases(row:lp:)` (the upper side,
++    /// then the negated lower side) that `isTight` at `x`: so both sides of an equality that
++    /// `x` satisfies, and of a ranged row the side `x` is on. Of those, the ones with a term
++    /// on a column that is flagged integer and whose `x*` is more than `minFractionality`
++    /// from the nearest integer. A row without such a column is left out, whatever its
++    /// slack, and so is a row with an entry that is not finite (it has no base).
++    ///
++    /// **The order.** By the largest distance from an integer among those columns of the
++    /// side, the largest first; among equal ones the lower row first, and of one row the
++    /// upper side before the lower. "Equal" is read as in the Gomory round
++    /// (`GomoryCuts.gomoryCandidates`): the distance is counted in whole multiples of
++    /// `GomoryCuts.fractionSlack` (1e-9), rounded to the nearest, so that the key is a pair
++    /// of integers and the order a total one. Values that are equally fractional on paper
++    /// differ in their last digits as doubles (1.4 − 1 and 3 − 2.6), and without the count
++    /// the order of such rows would be an accident of their integer parts.
++    ///
++    /// **Validity.** None is at stake: every base returned is a side of a row of the problem
++    /// as it is stored (`B1_bases_hold` of `verification/lean/MIRSubstitution.lean`), whether
++    /// it is tight or not. The list decides which rows are tried, and in what order.
++    ///
++    /// Cost: O(n + m + nnz): one pass over the rows for the bases and their slacks, and a
++    /// sort of those kept.
++    ///
++    /// - Parameters:
++    ///   - x: the point to cut off, of which the structural values are read.
++    ///   - integer: one flag per structural column; `nil` for `lp.integerMask()`.
++    /// - Precondition: `lp.scaling == nil` (a scaled column is not an integer where the
++    ///   problem's is); `x` has at least `lp.n` values; `integer`, when given, has at least
++    ///   `lp.n`.
++    static func startRows(lp: CompiledLP, x: [Double], integer: [Bool]? = nil) -> [(row: Int, base: MIRBase)] {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        precondition(x.count >= lp.n, "MIRCuts: a point of \(x.count) values for \(lp.n) columns")
++        let isInteger = integer ?? lp.integerMask()
++        precondition(isInteger.count >= lp.n, "MIRCuts: \(isInteger.count) flags for \(lp.n) columns")
++        var keyed: [(units: Int, row: Int, side: Int, base: MIRBase)] = []
++        for i in 0..<lp.m {
++            for (side, base) in mirBases(row: i, lp: lp).enumerated() where isTight(base, at: x) {
++                var most = 0.0
++                for column in base.columns where isInteger[Int(column)] {
++                    if let distance = fractionality(x[Int(column)]), distance > most { most = distance }
++                }
++                guard most > minFractionality else { continue }
++                // At most 0.5 / fractionSlack: far inside Int.
++                keyed.append((Int((most / GomoryCuts.fractionSlack).rounded()), i, side, base))
++            }
++        }
++        keyed.sort {
++            if $0.units != $1.units { return $0.units > $1.units }
++            return $0.row != $1.row ? $0.row < $1.row : $0.side < $1.side
++        }
++        return keyed.map { (row: $0.row, base: $0.base) }
+     }
+ }
+--- a/Sources/ZTronLPBranchAndBound/Constants.swift
++++ b/Sources/ZTronLPBranchAndBound/Constants.swift
+@@ -168,6 +168,26 @@
+     /// specification's row gives the number and not its reason).
+     static let mirComplementationGain = 1e-9
+ 
++    /// `MIRCuts.rowTightness`: how much slack a side of a row may have at the point, relative
++    /// to `max(1, |rhs|)`, and count as tight: for the rows an aggregation starts from and
++    /// for the rows it adds (§6.10, "Aggregation").
++    /// Protects: nothing of a cut's validity (a sum of rows of the problem holds whether they
++    /// are tight or not); the search for a violated cut from rows that the point has slack
++    /// on, whose aggregate has that slack too and is the harder to violate for it (an
++    /// inference: §6.10 has "tight at x*" and the specification's rows give the number and
++    /// not its reason). It is relative to the right-hand side alone: a row whose terms are
++    /// large beside its side is read more strictly than the solver that produced the point
++    /// reads it.
++    static let mirRowTightness = 1e-6
++
++    /// `MIRCuts.minFractionality`: how far from an integer the value of an integer column
++    /// must be at the point for a row that holds it to be one an aggregation starts from
++    /// (§6.10, "holds an integer column with a fractional value").
++    /// Protects: nothing of a cut's validity; the rounds from starting at rows whose integer
++    /// columns the search takes as integral (the number is the default of
++    /// `Tolerances.integrality`; the specification's row gives none).
++    static let mirMinFractionality = 1e-6
++
+     // MARK: - Selection (§6.7)
+ 
+     /// `CutPool.identityTolerance`: how far two coefficients or two right-hand sides may be
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -3,6 +3,7 @@
+ // inequalities of a row (`MIRCuts.mirBases`), its variable upper bounds and its bound
+ // substitution. Group CUT-20, from its own marks on: the relaxation, the rounding for a
+ // divisor, the divisors, the best of them, the complementation the other way and the cut.
++// Group CUT-21, from its own marks on: the aggregation of rows.
+ // Every expected number is worked in the comment of its test, in exact arithmetic; none is
+ // taken from the functions.
+ 
+@@ -1898,5 +1899,133 @@
+         let near = Cut(columns: [0, 1], coefficients: [1, 1], atLeast: 2 + 2e-9, family: .mir)
+         #expect(near.clean(against: lp, minEfficacy: 0, at: [1, 1]) == nil)
+         #expect(Cut(columns: [0, 1], coefficients: [1, 1], atLeast: 2 + 2e-9, family: .knapsackCover).clean(against: lp, minEfficacy: 0, at: [1, 1]) != nil)
++    }
++
++    // MARK: CUT-21.1: the rows to start from
++
++    /// z₀, z₁, z₂ and w integers in [0, 3] and t in [0, 4] (columns 0 to 4), with one row per
++    /// case of row CUT-21.1. At (0.4, 0.5, 0.9, 2, 0.5):
++    /// - row 0, `z₂ + t ≤ 1.4`: tight, z₂ is 0.1 from an integer;
++    /// - row 1, `z₀ + t ≤ 0.9`: tight, z₀ is 0.4 from one;
++    /// - row 2, `z₁ + t ≤ 1`: tight, z₁ is 0.5 from one;
++    /// - row 3, `z₀ + z₁ ≤ 2`: the slack is 1.1;
++    /// - row 4, `w + t ≤ 2.5`: tight, and its one integer column is at 2;
++    /// - row 5, `t ≤ 0.5`: tight, without an integer column.
++    static func startRowModel() -> (lp: CompiledLP, point: [Double]) {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0, 0],
++            rows: [[0, 0, 1, 0, 1], [1, 0, 0, 0, 1], [0, 1, 0, 0, 1], [1, 1, 0, 0, 0], [0, 0, 0, 1, 1], [0, 0, 0, 0, 1]],
++            rl: [Double](repeating: -inf, count: 6), ru: [1.4, 0.9, 1, 2, 2.5, 0.5], xu: [3, 3, 3, 3, 4],
++            integer: [0, 1, 2, 3])
++        return (lp, [0.4, 0.5, 0.9, 2, 0.5])
++    }
++
++    /// Row CUT-21.1: the slack row and the row whose integer columns are all integral are left
++    /// out, and so is the row without an integer column; the fractions 0.4, 0.5, 0.9 order as
++    /// 0.5, 0.4, 0.9 (the distances from an integer are 0.5, 0.4 and 0.1), which is the rows
++    /// 2, 1, 0.
++    @Test func startRowsAreTightAndFractional() {
++        let (lp, x) = Self.startRowModel()
++        let starts = MIRCuts.startRows(lp: lp, x: x)
++        #expect(starts.map(\.row) == [2, 1, 0])
++        #expect(
++            starts.map(\.base) == [
++                MIRBase(columns: [1, 4], coefficients: [1, 1], rhs: 1),
++                MIRBase(columns: [0, 4], coefficients: [1, 1], rhs: 0.9),
++                MIRBase(columns: [2, 4], coefficients: [1, 1], rhs: 1.4),
++            ])
++        // Each base is a side of its row, as `mirBases` gives it.
++        for start in starts { #expect(MIRCuts.mirBases(row: start.row, lp: lp).contains(start.base)) }
++        // With t moved to 0.25 every row has slack and nothing starts.
++        #expect(MIRCuts.startRows(lp: lp, x: [0.4, 0.5, 0.9, 2, 0.25]).isEmpty)
+     }
++
++    /// Both sides of an equality start, the upper before the lower; of a ranged row the side
++    /// the point is on; a `≥` row by its lower side, negated. z₀, z₁, z₂ and t as above, at
++    /// (0.4, 0.5, 0.9, 0.5):
++    /// - row 0, `z₀ + t = 0.9`: `z₀ + t ≤ 0.9` and `−z₀ − t ≤ −0.9`, both tight (0.4);
++    /// - row 1, `0.5 ≤ z₁ + t ≤ 1`: the activity is 1, so the upper side is tight and the
++    ///   lower has the slack 0.5 (0.5);
++    /// - row 2, `z₂ + t ≥ 1.4`: `−z₂ − t ≤ −1.4`, tight (0.1).
++    @Test func bothSidesOfATightEqualityStart() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, 0, 0, 1], [0, 1, 0, 1], [0, 0, 1, 1]], rl: [0.9, 0.5, 1.4], ru: [0.9, 1, inf],
++            xu: [3, 3, 3, 4], integer: [0, 1, 2])
++        let starts = MIRCuts.startRows(lp: lp, x: [0.4, 0.5, 0.9, 0.5])
++        #expect(starts.map(\.row) == [1, 0, 0, 2])
++        #expect(
++            starts.map(\.base) == [
++                MIRBase(columns: [1, 3], coefficients: [1, 1], rhs: 1),
++                MIRBase(columns: [0, 3], coefficients: [1, 1], rhs: 0.9),
++                MIRBase(columns: [0, 3], coefficients: [-1, -1], rhs: -0.9),
++                MIRBase(columns: [2, 3], coefficients: [-1, -1], rhs: -1.4),
++            ])
++    }
++
++    /// Tight is a slack of at most 1e-6·max(1, |rhs|), on one side. z an integer in
++    /// [0, 2000] with `z ≤ 0.5` (row 0) or `z ≤ 1000.5` (row 0 of the second model):
++    /// - `z ≤ 0.5` at 0.5 − 8e-7: the slack 8e-7 is within 1e-6·max(1, 0.5) = 1e-6 (and above
++    ///   1e-6·0.5, so the 1 of the maximum is what admits it); at 0.5 − 2e-6 it is not;
++    /// - at 0.75 the row is violated by 0.25, and a violated side is tight;
++    /// - `z ≤ 1000.5` at 1000.5 − 5e-4: within 1e-6·1000.5 = 1.0005e-3; at 1000.5 − 2e-3 not.
++    @Test func tightIsRelativeToTheSideAndOneSided() {
++        let small = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [0.5], xu: [2000], integer: [0])
++        #expect(MIRCuts.startRows(lp: small, x: [0.5 - 8e-7]).map(\.row) == [0])
++        #expect(MIRCuts.startRows(lp: small, x: [0.5 - 2e-6]).isEmpty)
++        #expect(MIRCuts.startRows(lp: small, x: [0.75]).map(\.row) == [0])
++        let large = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [1000.5], xu: [2000], integer: [0])
++        #expect(MIRCuts.startRows(lp: large, x: [1000.5 - 5e-4]).map(\.row) == [0])
++        #expect(MIRCuts.startRows(lp: large, x: [1000.5 - 2e-3]).isEmpty)
++        // The figures themselves.
++        let base = MIRBase(columns: [0], coefficients: [1], rhs: 0.5)
++        #expect(MIRCuts.slack(of: base, at: [0.25]) == 0.25 && MIRCuts.slack(of: base, at: [0.75]) == -0.25)
++        #expect(MIRCuts.isTight(base, at: [0.5]) && MIRCuts.isTight(base, at: [0.75]) && !MIRCuts.isTight(base, at: [0.25]))
++        #expect(!MIRCuts.isTight(base, at: [.nan]))
++        #expect(MIRCuts.rowTightness == 1e-6 && MIRCuts.minFractionality == 1e-6)
++    }
++
++    /// Fractional is more than 1e-6 from an integer. z an integer in [0, 3] with `z ≤ 2`, a
++    /// row that every point from 2 on is tight on: at 2 + 5e-7 the row does not start, at
++    /// 2 + 2e-6 it does, and at 3 − 2e-6, which is as far from 3, it does too.
++    @Test func fractionalIsMoreThanTheIntegralityTolerance() {
++        let lp = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [2], xu: [3], integer: [0])
++        #expect(MIRCuts.startRows(lp: lp, x: [2 + 5e-7]).isEmpty)
++        #expect(MIRCuts.startRows(lp: lp, x: [2 + 2e-6]).map(\.row) == [0])
++        #expect(MIRCuts.startRows(lp: lp, x: [3 - 2e-6]).map(\.row) == [0])
++        #expect(MIRCuts.startRows(lp: lp, x: [2]).isEmpty)
++        #expect(MIRCuts.fractionality(2.25) == 0.25 && MIRCuts.fractionality(-0.75) == 0.25 && MIRCuts.fractionality(3) == 0)
++        #expect(MIRCuts.fractionality(.infinity) == nil && MIRCuts.fractionality(.nan) == nil)
++    }
++
++    /// Equally fractional rows keep the order of the rows. `z₀ ≤ 1.4` (row 0) and `z₁ ≤ 0.4`
++    /// (row 1) at (1.4, 0.4): on paper both are 0.4 from an integer; as doubles 1.4 − 1 is
++    /// 0.39999999999999991 and 0.4 is 0.40000000000000002, so a comparison of the doubles
++    /// would put row 1 first. Counted in units of 1e-9 both are 400,000,000, and row 0 comes
++    /// first. A column that is 3 units more fractional comes first whatever its row:
++    /// 0.400000003 is 400,000,003 units.
++    @Test func equallyFractionalRowsKeepTheirOrder() {
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], rl: [-inf, -inf, -inf], ru: [1.4, 0.4, 0.400000003],
++            xu: [3, 3, 3], integer: [0, 1, 2])
++        #expect(1.4 - 1 < 0.4)
++        #expect(MIRCuts.startRows(lp: lp, x: [1.4, 0.4, 0]).map(\.row) == [0, 1])
++        #expect(MIRCuts.startRows(lp: lp, x: [1.4, 0.4, 0.400000003]).map(\.row) == [2, 0, 1])
++    }
++
++    /// The row counts by its most fractional integer column, and the flags can be handed in.
++    /// `z₀ + z₁ + t ≤ 1.75` (row 0) and `z₂ ≤ 0.25` (row 1) at (0.5, 1, 0.25, 0.25) with
++    /// column 3 the continuous t: row 0 has z₀ at 0.5 and z₁ integral, row 1 has z₂ at 0.25.
++    /// With flags that make t the one integer column, row 0 starts alone, by t's 0.25; with
++    /// no column flagged, nothing starts.
++    @Test func theRowCountsByItsMostFractionalColumn() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, 1, 0, 1], [0, 0, 1, 0]], rl: [-inf, -inf], ru: [1.75, 0.25], xu: [3, 3, 3, 4],
++            integer: [0, 1, 2])
++        let x = [0.5, 1, 0.25, 0.25]
++        #expect(MIRCuts.startRows(lp: lp, x: x).map(\.row) == [0, 1])
++        #expect(MIRCuts.startRows(lp: lp, x: x, integer: [false, false, false, true]).map(\.row) == [0])
++        #expect(MIRCuts.startRows(lp: lp, x: x, integer: [false, false, false, false]).isEmpty)
++        // A value that is not finite makes its rows not tight, and nothing traps.
++        #expect(MIRCuts.startRows(lp: lp, x: [.nan, 1, 0.25, 0.25]).map(\.row) == [1])
++    }
+ }

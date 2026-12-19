@@ -1,0 +1,12 @@
+S=/private/tmp/claude-501/s/191039533918/scratchpad; P=$S/pkg; F=$P/Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift; O=$S/kit/logs/cut11.7-mutants.txt; : > $O
+m() { bash $S/kit/build.sh 7 final $P; python3 -I - "$F" "$2" "$3" <<'PY'
+import sys
+p,a,b=sys.argv[1:]; t=open(p).read(); assert t.count(a)==1,(t.count(a),a); open(p,'w').write(t.replace(a,b))
+PY
+ (cd $P && swift test --filter ZTronLPBranchAndBoundTests.CutTests > $S/kit/logs/m-$1.log 2>&1); echo "$1 | $(grep -oE 'Test [a-zA-Z]+\([^)]*\) (recorded|failed)' $S/kit/logs/m-$1.log | sed -E 's/Test ([a-zA-Z]+).*/\1/' | sort -u | tr '\n' ' ') | $(grep -E 'Test run with|Fatal error|unexpected signal|error: ' $S/kit/logs/m-$1.log | head -1 | cut -c1-220)" >> $O; }
+m M10-nil-limit "iterationLimit: iterationLimit ?? resolveBudget(m: lp.m, n: lp.n)" "iterationLimit: iterationLimit"
+m M11-budget-before-the-rows "resolveBudget(m: lp.m, n: lp.n)" "resolveBudget(m: lp.m - appended, n: lp.n)"
+m M13-node-start ".basis(basis.extended(byRows: appended))" ".incremental(parent: basis.extended(byRows: appended), changes: [])"
+m M19-strict-precondition "appended >= 0," "appended > 0,"
+m M23-failure-thrown "if case .stopped(let signal) = outcome.status { throw signal }" "if case .stopped(let signal) = outcome.status { throw signal }; if case .numericalFailure = outcome.status { throw StopSignal.cancelled }"
+bash $S/kit/build.sh 7 final $P

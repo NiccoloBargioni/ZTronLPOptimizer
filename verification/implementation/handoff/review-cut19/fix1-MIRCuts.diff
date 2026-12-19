@@ -1,0 +1,273 @@
+--- fix1/before/MIRCuts.swift	2026-12-18 15:49:02
++++ pkg/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift	2026-12-18 16:01:30
+@@ -84,9 +84,12 @@
+ /// but a rounding built on it is not valid.
+ /// In exact arithmetic it is the base inequality itself, with the same slack at every point
+ /// (`S3_slack_kept`, which takes as given that the terms of one integer column are summed
+-/// into one); as stored, each coefficient is the base's or its negation, exactly, or a sum of
+-/// products rounded to nearest (the coefficient of a binary that gained from a variable upper
+-/// bound), and `rhs` is the base's less a sum of products rounded to nearest.
++/// into one). As stored, each coefficient is the base's or its negation, exactly, or, for a
++/// binary that gained from a variable upper bound, its own plus its gains, stored not above
++/// the exact sum; `rhs` is the base's less a sum of products, stored not below the exact
++/// one. So the row stored is implied by the base, in doubles, wherever the integer columns'
++/// x̄ and the binaries are at least 0 (`W5_stored_row_implied`, `W6_complement_after`). What
++/// each stored number gives away is in `MIRCuts.substituteContinuous`.
+ struct SubstitutedRow: Sendable, Equatable {
+     /// One integer column of the row, as `x̄`.
+     struct IntegerTerm: Sendable, Equatable {
+@@ -123,11 +126,15 @@
+ /// **Validity.** `mirBases` returns the sides of a row as they are stored;
+ /// `variableUpperBounds` reads bounds that rows of the problem state, each rounded to the side
+ /// on which it stays a bound; the two substitutions return the inequality they were given in
+-/// other variables, or nothing. `nil` and an empty list are always valid. The substitutions
+-/// round no coefficient and no right-hand side towards a stronger inequality on purpose, and
+-/// none away from one either: their sums and products are to nearest, so a substituted row is
+-/// the base up to rounding. The relaxation that pays for that rounding belongs to the cut
+-/// (§6.10 step 5).
++/// other variables, or nothing. `nil` and an empty list are always valid. Every number the
++/// substitutions compute is held to second order (`Tableau.addProduct`) and stored on the
++/// side on which the row stays implied by the base: a right-hand side not below the exact
++/// one (`W1_weaker_side`), the coefficient of a binary that gained from a variable upper
++/// bound not above the exact one (`W2_coefficient_down`). Every other coefficient is the
++/// base's or its negation, exactly. So the row stored is implied by the base, in doubles,
++/// wherever the integer columns' x̄ and the binaries are at least 0, as they are at every
++/// point of the problem (`W5_stored_row_implied`, `W6_complement_after` of
++/// `verification/lean/MIRSubstitution.lean`).
+ enum MIRCuts {
+     /// How near to its variable upper bound a continuous column must be at the point for the
+     /// bound to be the one substituted: `|u·y* − x*| ≤ vubTightness`, absolute (§6.10 step 1,
+@@ -283,26 +290,53 @@
+     ///
+     /// **The integer columns** keep their terms. The binary of a variable upper bound that is
+     /// used is one of them whether the base holds it or not; its coefficient is its own, if
+-    /// it has one, plus the gains in the order of the base, summed to nearest. A coefficient
+-    /// that comes to exactly 0 is not stored: `0·y` says nothing of y.
++    /// it has one, plus the gains, stored not above that sum (below). A column that gained
++    /// nothing keeps its own coefficient as it is. A coefficient stored as exactly 0 is left
++    /// out: `0·y` says nothing of y.
+     ///
+     /// **Validity.** In exact arithmetic the row returned has the slack of the base at every
+     /// point (`S1_continuous`), and every t is at least 0 at the points that keep the bound it
+     /// is measured from (the second halves of `C1_lower`, `C2_upper`, `C3_vub`; for a variable upper bound that is `x_j ≤ u·y`, which
+     /// `variableUpperBounds` reads from a row of the problem). Whichever bound is taken, the
+     /// row is the same inequality: the point decides only which form, never whether it holds.
+-    /// As computed, the products `a_j·u`, `a_j·xl_j`, `a_j·xu_j` and the sums are to nearest.
+-    /// **The size of that rounding** is that of the summands, not of what is left of them: a
+-    /// right-hand side that comes to nearly 0 from products of size 1e6 is off by the rounding
+-    /// of 1e6, and a coefficient whose gains cancel can come to 0 and be left out where the
+-    /// exact one is not 0. The row returned does not say how large its summands were; the cut
+-    /// that relaxes it reads them again from the base, the bounds and the problem (CUT-20).
++    /// As stored it is implied by the base, in doubles, wherever the binaries that gained are
++    /// at least 0 (`W5_stored_row_implied`): `rhs` is not below the exact side
++    /// (`W1_weaker_side`), the coefficient of a binary that gained is not above the exact sum
++    /// (`W2_coefficient_down`, `W4_binaries_down`), and every other coefficient is the base's
++    /// or its negation, exactly.
+     ///
+-    /// **`nil`** also where the right-hand side or the coefficient of an integer column does
+-    /// not come to a finite number, which an entry of the base that is not finite brings about.
++    /// **Rounding.** The side is held as a sum `(high, low, error)` that starts from the
++    /// base's, and each product `a_j·xl_j` or `a_j·xu_j` is taken off it with
++    /// `Tableau.addProduct`: the exact side is within `error` of `high + low`. The coefficient
++    /// of a binary that gained is held the same way, from its own coefficient or 0, each gain
++    /// `a_j·u` added in the order of the base. The order matters only through `error`: where
++    /// `error` is 0 the number stored is fixed by the exact sum alone. At the end the pair is
++    /// put in order (`Tableau.renormalized`). The side is stored as
++    /// `value + (low + error)`, both additions rounded upward, so not below the exact one
++    /// (`W3_side_from_accounting`); a coefficient as `value + (low − error)`, both rounded
++    /// downward, so not above the exact one (`W3_coefficient_from_accounting`).
+     ///
+-    /// Cost: O(terms · log terms), and O(n) for the flags when they are not handed in.
++    /// **What is given away.** `error` is 0 unless an addition into the low part rounded or
++    /// a product was below 2⁻⁹⁶⁸ in magnitude. Where it is 0, the side stored is the least
++    /// double not below the exact side, and a coefficient the greatest double not above the
++    /// exact sum: nothing is given away where the exact number is a double, and less than one
++    /// unit in the last place where it is not. A side that then comes to nearly 0 from
++    /// products of size 1e6 is what is left of them, not their rounding, and a coefficient
++    /// whose gains cancel keeps what is left of them. Where `error` is not 0, a number stored
++    /// can be farther from the exact one: by less than twice `error` and two units in the last
++    /// place. That counts where the products cancel and the additions of their remainders into
++    /// the low part round: the low part is then the whole number, and what those additions
++    /// round away can be several units in its last place.
+     ///
++    /// **`nil`** also where the right-hand side or the coefficient of an integer column does
++    /// not come to a finite number, which an entry of the base that is not finite brings about
++    /// (the sum's `error` is then `+∞`).
++    ///
++    /// Cost: O(terms · log terms), and O(n) for the flags when they are not handed in. Per
++    /// product taken off the side or gain added to a coefficient, one `Tableau.addProduct`
++    /// (a multiplication, a fused multiply-add and about thirty additions); per sum stored,
++    /// a dozen additions more.
++    ///
+     /// - Parameters:
+     ///   - x: the point the row is wanted for, of which the structural values are read.
+     ///   - vubs: the variable upper bounds of `lp`, as `variableUpperBounds(of:)` gives them.
+@@ -324,19 +358,21 @@
+         precondition(x.count >= lp.n, "MIRCuts: a point of \(x.count) values for \(lp.n) columns")
+         let isInteger = integer ?? lp.integerMask()
+         precondition(isInteger.count >= lp.n, "MIRCuts: \(isInteger.count) flags for \(lp.n) columns")
+-        // The integer terms as they come: a column's own from the base, a gain where it arises.
+-        var integerTerms: [(column: Int32, coefficient: Double, gained: Bool)] = []
++        // The integer terms as they come: a column's own coefficient from the base (`bound`
++        // nil), and a gain `a·u` where it arises, as its two factors.
++        var integerTerms: [(column: Int32, coefficient: Double, bound: Double?)] = []
+         var continuousTerms: [ContinuousSubstitution.Term] = []
+-        var rhs = base.rhs
++        // The right-hand side to second order, from the base's.
++        var (high, low, error) = (base.rhs, 0.0, 0.0)
+         for (t, column) in base.columns.enumerated() {
+             let (j, a) = (Int(column), base.coefficients[t])
+             if a == 0 { continue }
+             if isInteger[j] {
+-                integerTerms.append((column, a, false))
++                integerTerms.append((column, a, nil))
+                 continue
+             }
+             if let vub = vubs[column], abs(vub.bound * x[Int(vub.binary)] - x[j]) <= vubTightness {
+-                integerTerms.append((vub.binary, a * vub.bound, true))
++                integerTerms.append((vub.binary, a, vub.bound))
+                 continuousTerms.append(
+                     .init(
+                         column: column, coefficient: -a,
+@@ -346,21 +382,21 @@
+             let (lower, upper) = (lp.xl[j], lp.xu[j])
+             if lower.isFinite && (!upper.isFinite || x[j] - lower <= upper - x[j]) {
+                 continuousTerms.append(.init(column: column, coefficient: a, kind: .lowerBound))
+-                rhs -= a * lower
++                Tableau.addProduct(-a, lower, high: &high, low: &low, error: &error)
+             } else if upper.isFinite {
+                 continuousTerms.append(.init(column: column, coefficient: -a, kind: .upperBound))
+-                rhs -= a * upper
++                Tableau.addProduct(-a, upper, high: &high, low: &low, error: &error)
+             } else {
+                 return nil
+             }
+         }
+-        guard rhs.isFinite else { return nil }
++        guard let rhs = storedUpward(high: high, low: low, error: error) else { return nil }
+         // One term per integer column: by column; within a column its own coefficient first
+         // (the base has it once at most), then its gains by position, the base's order.
+         let order = integerTerms.indices.sorted {
+             let (first, second) = (integerTerms[$0], integerTerms[$1])
+             if first.column != second.column { return first.column < second.column }
+-            if first.gained != second.gained { return second.gained }
++            if (first.bound == nil) != (second.bound == nil) { return first.bound == nil }
+             return $0 < $1
+         }
+         var integerColumns: [Int32] = []
+@@ -368,17 +404,33 @@
+         var p = 0
+         while p < order.count {
+             let column = integerTerms[order[p]].column
+-            var sum = integerTerms[order[p]].coefficient
+-            p += 1
+-            while p < order.count, integerTerms[order[p]].column == column {
+-                sum += integerTerms[order[p]].coefficient
+-                p += 1
++            var end = p + 1
++            while end < order.count, integerTerms[order[end]].column == column { end += 1 }
++            let coefficient: Double
++            if end == p + 1, integerTerms[order[p]].bound == nil {
++                // It gained nothing: its own coefficient, as it is.
++                coefficient = integerTerms[order[p]].coefficient
++            } else {
++                // Its own coefficient (first in the order) or 0, and each gain, to second
++                // order; stored not above the exact sum.
++                var (high, low, error) = (0.0, 0.0, 0.0)
++                for q in p..<end {
++                    let term = integerTerms[order[q]]
++                    if let bound = term.bound {
++                        Tableau.addProduct(term.coefficient, bound, high: &high, low: &low, error: &error)
++                    } else {
++                        high = term.coefficient
++                    }
++                }
++                guard let stored = storedDownward(high: high, low: low, error: error) else { return nil }
++                coefficient = stored
+             }
+-            guard sum.isFinite else { return nil }
+-            if sum != 0 {
++            guard coefficient.isFinite else { return nil }
++            if coefficient != 0 {
+                 integerColumns.append(column)
+-                integerCoefficients.append(sum)
++                integerCoefficients.append(coefficient)
+             }
++            p = end
+         }
+         return ContinuousSubstitution(
+             integerColumns: integerColumns, integerCoefficients: integerCoefficients,
+@@ -419,12 +471,20 @@
+     /// **Validity.** In exact arithmetic the row returned has the slack of `row` at every
+     /// point (`S2_integer`), so with `substituteContinuous` before it, that of the base
+     /// (`S3_slack_kept`). The
+-    /// coefficients are the row's or their negations, exactly; the products `a_j·L`, `a_j·U`
+-    /// and the differences that take them off `rhs` are to nearest.
++    /// coefficients are the row's or their negations, exactly, and `rhs` is not below the
++    /// exact side. So the row stored is implied by `row` at every point (`W1_weaker_side`;
++    /// `W6_complement_after` for a binary complemented after its coefficient was stored), and
++    /// by the base wherever the integer columns' x̄ and the binaries are at least 0.
+     ///
++    /// **Rounding.** The side is held to second order as in `substituteContinuous`: from
++    /// `row.rhs`, which is already on the safe side, each `a_j·L` or `a_j·U` is taken off with
++    /// `Tableau.addProduct`, and the result is stored upward again, with what that gives away
++    /// as there.
++    ///
+     /// **`nil`** also where the right-hand side is not finite.
+     ///
+-    /// Cost: O(terms).
++    /// Cost: O(terms): per term one `Tableau.addProduct` (a multiplication, a fused
++    /// multiply-add and about thirty additions); a dozen additions more to store the side.
+     ///
+     /// - Parameter x: the point the row is wanted for, of which the structural values are read.
+     /// - Precondition: `lp.scaling == nil` (a scaled column is not an integer where the
+@@ -435,7 +495,8 @@
+         precondition(x.count >= lp.n, "MIRCuts: a point of \(x.count) values for \(lp.n) columns")
+         var terms: [SubstitutedRow.IntegerTerm] = []
+         terms.reserveCapacity(row.integerColumns.count)
+-        var rhs = row.rhs
++        // The right-hand side to second order, from the row's.
++        var (high, low, error) = (row.rhs, 0.0, 0.0)
+         for (p, column) in row.integerColumns.enumerated() {
+             let (j, a) = (Int(column), row.integerCoefficients[p])
+             if a == 0 { continue }
+@@ -444,15 +505,36 @@
+             let range = lower.isFinite && upper.isFinite ? upper - lower : Double.infinity
+             if upper.isFinite && (!lower.isFinite || upper - x[j] < x[j] - lower) {
+                 terms.append(.init(column: column, coefficient: -a, complemented: true, upper: range))
+-                rhs -= a * upper
++                Tableau.addProduct(-a, upper, high: &high, low: &low, error: &error)
+             } else if lower.isFinite {
+                 terms.append(.init(column: column, coefficient: a, complemented: false, upper: range))
+-                rhs -= a * lower
++                Tableau.addProduct(-a, lower, high: &high, low: &low, error: &error)
+             } else {
+                 return nil
+             }
+         }
+-        guard rhs.isFinite else { return nil }
++        guard let rhs = storedUpward(high: high, low: low, error: error) else { return nil }
+         return SubstitutedRow(integerTerms: terms, continuousTerms: row.continuousTerms, rhs: rhs)
+     }
++
++    // MARK: Sums stored on the side that keeps the row implied
++
++    /// A sum held as `(high, low, error)` (`Tableau.addProduct`), stored as a double not below
++    /// it: after `Tableau.renormalized`, `value + (low + error)` with both additions rounded
++    /// upward (`W3_side_from_accounting`). `nil` where that is not finite: where the sum's
++    /// `error` is `+∞`, and where the number stored overflows.
++    private static func storedUpward(high: Double, low: Double, error: Double) -> Double? {
++        let sum = Tableau.renormalized(high: high, low: low, error: error)
++        let stored = Tableau.sumUpward(sum.value, Tableau.sumUpward(sum.low, sum.error))
++        return sum.error.isFinite && stored.isFinite ? stored : nil
++    }
++
++    /// The same sum stored as a double not above it: `value + (low − error)` with both
++    /// additions rounded downward, computed as the negation of `−value + (−low + error)`
++    /// rounded upward (`W3_coefficient_from_accounting`). `nil` where that is not finite.
++    private static func storedDownward(high: Double, low: Double, error: Double) -> Double? {
++        let sum = Tableau.renormalized(high: high, low: low, error: error)
++        let stored = -Tableau.sumUpward(-sum.value, Tableau.sumUpward(-sum.low, sum.error))
++        return sum.error.isFinite && stored.isFinite ? stored : nil
++    }
+ }

@@ -1,0 +1,14 @@
+PROBE A3 side: reduced 2x2 P2=1 P4=2 empty rows=1
+PROBE A1 rules P4=true outcome=solved reduced=0x0 fired P4=2 single=1 fixed=0 x=[1.0000000000000004, 1.0] x0-1=4.440892098500626e-16 rowAct-rl=-0.00051171875
+PROBE C: P4=0 unb=Optional(0) beyond=false reduced 1x2 steps-identity=true
+PROBE A1 rules P4=false outcome=reduced reduced=1x2 fired P4=0 single=0 fixed=0 x=[0.0, 0.0] x0-1=-1.0 rowAct-rl=-0.001
+PROBE A3 side, costs -1: reduced 3x4 P2=1 P4=0
+PROBE B empty column rules=255: P4=1 rule4=0 removedCols=1 beyondV01=true reduced 2x2 unb=nil
+PROBE B empty column rules=31: P4=0 rule4=1 removedCols=1 beyondV01=false reduced 2x2 unb=nil
+PROBE B forever rules=255: P4=0 rule4=1 reduced 2x2 unb=Optional(2) dir=-1.0 beyond=false
+PROBE B forever rules=31: P4=0 rule4=1 reduced 2x2 unb=Optional(2) dir=-1.0 beyond=false
+PROBE B forever rules=151: P4=0 rule4=0 reduced 2x3 unb=Optional(2) dir=-1.0 beyond=false
+PROBE A1 engine primal status=optimal x=Optional([1.0000000000000004, 1.0]) violation=Optional(ZTronLPCore.Violation(bounds: 4.440892098500626e-16, rows: 0.0005559107901499374)) warnings=["a bound of row c1 is exceeded by 0.0005559107901499374 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+PROBE A1 engine dual status=optimal x=Optional([1.0000000000000004, 1.0]) violation=Optional(ZTronLPCore.Violation(bounds: 4.440892098500626e-16, rows: 0.0005559107901499374)) warnings=["a bound of row c1 is exceeded by 0.0005559107901499374 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+PROBE B forever engine primal: unbounded ray=Optional([0.0, 0.0, -1.0])
+PROBE B forever engine dual: unbounded ray=Optional([0.0, 0.0, -1.0])

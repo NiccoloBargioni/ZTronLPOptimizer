@@ -1,0 +1,11 @@
+[
+ {"name": "M3 highquotientnearest: U / D of an integer t to nearest",
+  "old": "return Tableau.quotientUpward(toTheNextInteger, divisors(of: f0).complement)",
+  "new": "return toTheNextInteger / divisors(of: f0).complement"},
+ {"name": "M5 unearest: the difference to the next integer to nearest",
+  "old": "let toTheNextInteger = Tableau.sumUpward(a.rounded(.up), -a)",
+  "new": "let toTheNextInteger = a.rounded(.up) - a"},
+ {"name": "M7 raisenearest: error / M to nearest",
+  "old": "let gamma = Tableau.sumUpward(formula, Tableau.quotientUpward(term.error, room))",
+  "new": "let gamma = Tableau.sumUpward(formula, term.error / room)"}
+]

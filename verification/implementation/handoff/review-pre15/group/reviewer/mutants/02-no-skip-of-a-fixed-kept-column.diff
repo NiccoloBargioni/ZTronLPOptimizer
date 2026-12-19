@@ -1,0 +1,11 @@
+--- pkg/Sources/ZTronLPCore/Model/PresolveRules+DuplicateColumns.swift	2026-12-14 02:32:46
++++ pkg/Sources/ZTronLPCore/Model/PresolveRules+DuplicateColumns.swift	2026-12-14 02:49:14
+@@ -413,7 +413,7 @@
+             let k = pair.removed
+             let ratio = pair.ratio
+             // 1. A column that left, a proportional pair, a pair without a class.
+-            guard columnActive[j], columnActive[k] else { continue }
++            guard columnActive[k] else { continue }
+             guard case .dominated(let cheaper)? = classify(pair: pair) else { continue }
+             // 2. The bounds of both columns are judged before they are read.
+             for column in [j, k] {

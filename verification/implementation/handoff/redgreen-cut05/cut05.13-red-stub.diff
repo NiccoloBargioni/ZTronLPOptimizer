@@ -1,0 +1,32 @@
+1477,1478c1477,1496
+<         // STUB: every term stays as it is, and nothing is dropped.
+<         return (coefficients.map { ($0.term.column, $0.gamma, $0.term.atUpper, $0.term.bound) }, 0)
+---
+>         let floor = termFloor * coefficients.reduce(0) { max($0, $1.gamma) }
+>         var terms: [(column: Int32, gamma: Double, atUpper: Bool, bound: Double)] = []
+>         terms.reserveCapacity(coefficients.count)
+>         var dropped = 0.0
+>         for (term, gamma) in coefficients {
+>             guard gamma < floor else {
+>                 terms.append((term.column, gamma, term.atUpper, term.bound))
+>                 continue
+>             }
+>             // Written so that a range that is not finite, and a cost that is not a number,
+>             // raise the term: a raise needs no bound and takes nothing off.
+>             let droppingIsCheaper =
+>                 term.range.isFinite && gamma * (term.range - term.distance) < (floor - gamma) * term.distance
+>             if term.range == 0 || droppingIsCheaper {
+>                 dropped = Tableau.sumUpward(dropped, Tableau.productUpward(gamma, term.range))
+>             } else {
+>                 terms.append((term.column, floor, term.atUpper, term.bound))
+>             }
+>         }
+>         return (terms, dropped)
+1548a1567,1568
+>         // No right-hand side can be written with it.
+>         guard dropped.isFinite else { return .failure(.notFinite) }
+1552c1572,1573
+<         // STUB: no refusal for what was dropped.
+---
+>         // Written so that a NaN would not pass.
+>         guard cut.relaxation < 1 else { return .failure(.trivial) }

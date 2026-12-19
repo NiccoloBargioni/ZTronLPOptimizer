@@ -1,0 +1,10 @@
+{
+ "step": "PRE-11.6",
+ "cells": [
+  {
+   "old": "The decision is the owner's; the closing review of the group follows the step. | The two invariant suites pass with the rule on; `aSingletonInAnInequalityRowIsLeftAlone`",
+   "add": " **Applied 2026-12-13, after two repairs.** The owner, asked whether the ray check and the rounding-cost repair should be built first: \"Yes, repair both first, then apply step 6\". Built by the group's author in a scratch copy and applied by the session in this order: (A) a cost within the accounted rounding of its own update is written as 0 (§7.2 P6 as revised, switch `Presolve.Options.zeroCost`; proof `verification/lean/FreeColumnSingletonCost.lean`, compiled before the code was applied); (B) both engines put presolve's ray to `rayCheck` on the problem as given before they answer \"unbounded\" from presolve's record, and solve again without presolve where it fails (§4.1 as revised); then this step. Defect tests written before the repairs and unchanged by them: red to green for the smallest model (two tests of the presolve), finding G2 of PRE-10 through the simplex, and the planted family through both engines (100 of 100 optimal; 9 were \"unbounded\" on the kit without the repairs). Left red: the planted family at the presolve keeps 4 of its 12 records under the default case of the switch (0 under the floor), and 3 of the 100 problems are solved a second time (seeds 2, 37, 66). What the ray check costs is in §13.17 item 28. The author's deviations from the revised paragraphs are written into §7.2 and §4.1 (\"As built, 2026-12-13\")."
+  }
+ ],
+ "note": "PRE-11.6 applied after the two repairs the owner ordered (\"Yes, repair both first, then apply step 6\"): rounding cost written as 0 with a switch, presolve's ray through the ray check in both engines."
+}

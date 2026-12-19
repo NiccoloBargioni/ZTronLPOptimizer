@@ -1,0 +1,178 @@
+// Reviewer's scratch tests for CUT-09.3 (not delivered).
+import Testing
+import ZTronLPCore
+@testable import ZTronLPBranchAndBound
+
+private struct SM64 {
+    var s: UInt64
+    mutating func next() -> UInt64 {
+        s &+= 0x9E37_79B9_7F4A_7C15
+        var z = s
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+    mutating func int(_ n: Int) -> Int { Int(next() % UInt64(n)) }
+    mutating func bool(_ p: Double) -> Bool { Double(next() >> 11) / Double(1 << 53) < p }
+}
+
+struct Review093 {
+    /// The rule, by an independent oracle. Returns nil when the cover holds a NaN (no largest).
+    static func oracle(_ w: [Double], cover: [Int]) -> [Int]? {
+        if cover.isEmpty { return [] }
+        if cover.contains(where: { w[$0].isNaN }) { return nil }
+        var m = w[cover[0]]
+        for p in cover where w[p] > m { m = w[p] }
+        let inC = Set(cover)
+        var out: [Int] = []
+        for p in 0..<w.count where !inC.contains(p) && w[p] >= m { out.append(p) }
+        return out
+    }
+
+    @Test func ruleByOwnGenerator() {
+        var r = SM64(s: 0x0903_5EED)
+        let pool: [Double] = [
+            1, 2, 3, 5, 5.5, 6, 7, 9, 0.1, 0.7, 6.0.nextDown, 6.0.nextUp, 0x1p-1074, 3 * 0x1p-1074,
+            Double.leastNormalMagnitude, Double.greatestFiniteMagnitude, .infinity, 1e300, 1e-300,
+        ]
+        var trials = 0, checked = 0, failures = 0, nanCovers = 0, nanAsIgnoring = 0, empties = 0
+        var dupCovers = 0, dupColumns = 0, compl = 0, eqHeaviest = 0, ulpBelow = 0, ulpAbove = 0
+        var subn = 0, infs = 0
+        var failureLines: [String] = []
+        for _ in 0..<200_000 {
+            trials += 1
+            let n = r.int(13)
+            var w = (0..<n).map { _ in pool[r.int(pool.count)] }
+            if n > 0 && r.bool(0.03) { w[r.int(n)] = .nan }
+            let columns: [Int32] = (0..<n).map { p in r.bool(0.15) && n > 1 ? Int32(r.int(n)) : Int32(p) }
+            let comp: [Bool] = (0..<n).map { _ in r.bool(0.3) }
+            var cover: [Int] = []
+            if n > 0 {
+                for p in 0..<n where r.bool(0.35) { cover.append(p) }
+                var g = RNGAdapter(r: &r); cover.shuffle(using: &g)
+                if !cover.isEmpty && r.bool(0.1) { cover.append(cover[r.int(cover.count)]); dupCovers += 1 }
+            }
+            // Plant weights equal to, one ulp below, and one ulp above the cover's largest.
+            if !cover.isEmpty, !cover.contains(where: { w[$0].isNaN }), let m = cover.map({ w[$0] }).max(), m.isFinite {
+                let inC = Set(cover)
+                for p in 0..<n where !inC.contains(p) {
+                    switch r.int(5) {
+                    case 0: w[p] = m; eqHeaviest += 1
+                    case 1: w[p] = m.nextDown; ulpBelow += 1
+                    case 2: w[p] = m.nextUp; ulpAbove += 1
+                    default: break
+                    }
+                }
+            }
+            if cover.isEmpty { empties += 1 }
+            if Set(columns).count < columns.count { dupColumns += 1 }
+            if comp.contains(true) { compl += 1 }
+            if w.contains(where: { $0 > 0 && $0 < Double.leastNormalMagnitude }) { subn += 1 }
+            if w.contains(.infinity) { infs += 1 }
+            let k = KnapsackRow(
+                items: (0..<n).map { (column: columns[$0], weight: w[$0], complemented: comp[$0]) }, capacity: 10)
+            let got = KnapsackCoverCuts.extended(k, cover: cover)
+            guard let want = Review093.oracle(w, cover: cover) else {
+                nanCovers += 1
+                // Reading "largest of the non-NaN weights" (or -inf when all are NaN).
+                let finite = cover.map { w[$0] }.filter { !$0.isNaN }
+                let m = finite.max() ?? -.infinity
+                let inC = Set(cover)
+                let ign = (0..<n).filter { !inC.contains($0) && w[$0] >= m }
+                if got == ign { nanAsIgnoring += 1 }
+                continue
+            }
+            checked += 1
+            // Properties, stated separately.
+            let inC = Set(cover)
+            var ok = got == want
+            ok = ok && Set(got).count == got.count && got.allSatisfy { !inC.contains($0) }
+            ok = ok && got == got.sorted()
+            if !ok {
+                failures += 1
+                if failureLines.count < 10 { failureLines.append("w=\(w) cover=\(cover) got=\(got) want=\(want)") }
+            }
+        }
+        print("R093 trials=\(trials) checked=\(checked) failures=\(failures) nanCovers=\(nanCovers) nanAsIgnoringMax=\(nanAsIgnoring) empties=\(empties) dupCovers=\(dupCovers) dupColumns=\(dupColumns) withComplemented=\(compl) eqPlanted=\(eqHeaviest) ulpBelowPlanted=\(ulpBelow) ulpAbovePlanted=\(ulpAbove) rowsWithSubnormal=\(subn) rowsWithInf=\(infs)")
+        for l in failureLines { print("R093 FAIL \(l)") }
+        #expect(failures == 0)
+    }
+
+    /// End to end in exact integers: whole weights (k·2⁻⁴⁰, k < 2¹²) so every sum is exact;
+    /// cover = any certified cover (random subset whose weight exceeds the capacity); E = cover ∪
+    /// extended; Σ_E x̂ ≤ |C| − 1 at every 0/1 point of the row.
+    @Test func extendedCutHoldsByEnumeration() {
+        var r = SM64(s: 0x0903_E7E7)
+        var rows = 0, points = 0, violations = 0
+        var firstBad = ""
+        while rows < 3000 {
+            let n = 2 + r.int(9)
+            let ks: [Int64] = (0..<n).map { _ in Int64(1 + r.int(r.bool(0.5) ? 12 : 4096)) }
+            let w = ks.map { Double($0) * 0x1p-40 }
+            let total = ks.reduce(0, +)
+            let capK = Int64(r.int(Int(total)))
+            var cover: [Int] = (0..<n).filter { _ in r.bool(0.5) }
+            if cover.isEmpty { continue }
+            if cover.map({ ks[$0] }).reduce(0, +) <= capK { continue }  // not a cover
+            var g = RNGAdapter(r: &r); cover.shuffle(using: &g)
+            rows += 1
+            let comp: [Bool] = (0..<n).map { _ in r.bool(0.3) }
+            let k = KnapsackRow(
+                items: (0..<n).map { (column: Int32($0), weight: w[$0], complemented: comp[$0]) },
+                capacity: Review093.capKToDouble(capK))
+            let ext = KnapsackCoverCuts.extended(k, cover: cover)
+            let e = cover + ext
+            for mask in 0..<(1 << n) {
+                // x̂ values are the bits (complementing is a bijection of the 0/1 box).
+                var lhs: Int64 = 0
+                for p in 0..<n where mask >> p & 1 == 1 { lhs += ks[p] }
+                if lhs > capK { continue }
+                points += 1
+                let s = e.reduce(0) { $0 + (mask >> $1 & 1) }
+                if s > cover.count - 1 {
+                    violations += 1
+                    if firstBad.isEmpty { firstBad = "ks=\(ks) cap=\(capK) cover=\(cover) ext=\(ext) mask=\(mask)" }
+                }
+            }
+        }
+        print("R093E rows=\(rows) points=\(points) violations=\(violations) \(firstBad)")
+        #expect(violations == 0)
+    }
+
+    static func capKToDouble(_ c: Int64) -> Double { Double(c) * 0x1p-40 }
+
+    @Test func corners() {
+        func row(_ w: [Double], cols: [Int32]? = nil, comp: [Int] = []) -> KnapsackRow {
+            KnapsackRow(items: w.indices.map { (cols?[$0] ?? Int32($0), w[$0], comp.contains($0)) }, capacity: 10)
+        }
+        let nan = Double.nan
+        print("R093C nanFirstInCover", KnapsackCoverCuts.extended(row([nan, 6, 5, 7, 9]), cover: [0, 1]))
+        print("R093C nanLastInCover", KnapsackCoverCuts.extended(row([6, nan, 5, 7, 9]), cover: [0, 1]))
+        print("R093C nanOnlyCover", KnapsackCoverCuts.extended(row([nan, 6, 5, 0x1p-1074, 9]), cover: [0]))
+        print("R093C nanOutside", KnapsackCoverCuts.extended(row([6, 5, nan, 9]), cover: [0, 1]))
+        print("R093C infInCover", KnapsackCoverCuts.extended(row([.infinity, 6, .infinity, 9]), cover: [0, 1]))
+        print("R093C negWeights", KnapsackCoverCuts.extended(row([-3, -2, -1, 0.5]), cover: [0, 1]))
+        print("R093C zeroAndMinusZero", KnapsackCoverCuts.extended(row([0, -0.0, 0]), cover: [0]))
+        print("R093C position0Added", KnapsackCoverCuts.extended(row([9, 5, 6]), cover: [1, 2]))
+        print("R093C subnormalCover", KnapsackCoverCuts.extended(row([0x1p-1074, 0x1p-1073, 0x1p-1074, 0]), cover: [0]))
+        print("R093C swiftMax", Swift.max(-Double.infinity, nan), Swift.max(5.0, nan), Swift.max(nan, 5.0))
+    }
+
+    @Test func cost() {
+        let n = 1_000_000
+        let k = KnapsackRow(items: (0..<n).map { (Int32($0), Double(1 + $0 % 1000), false) }, capacity: 5000)
+        let cover = (0..<10).map { $0 * 997 }
+        let clock = ContinuousClock()
+        var total = 0
+        let t = clock.measure {
+            for _ in 0..<20 { total &+= KnapsackCoverCuts.extended(k, cover: cover).count }
+        }
+        print("R093T 20 calls n=1e6 |C|=10: \(t), returned \(total / 20) each")
+    }
+}
+
+private struct RNGAdapter: RandomNumberGenerator {
+    var r: SM64
+    init(r: inout SM64) { self.r = r; r.s &+= 1 }
+    mutating func next() -> UInt64 { r.next() }
+}

@@ -1,0 +1,69 @@
+--- Sources/ZTronLPBranchAndBound/Cuts/GomorySeparation.swift	2026-12-12 11:56:00
++++ /private/tmp/claude-501/s/496794050816/scratchpad/kits/CUT-07.1/stub.swift	2026-12-12 11:54:39
+@@ -3,63 +3,9 @@
+ import ZTronLPCore
+ 
+ extension GomoryCuts {
+-    /// The columns of `[A −I]` whose tableau rows a separation round tries, in the order it
+-    /// tries them (§6.5: "most fractional first"): structural columns `0..<n`, the logical of
+-    /// row i at `n + i`. The array holds no column twice and may be empty.
+-    ///
+-    /// **Which columns.** Those `basis.status` marks `.basic` and `integerFlags(of: lp)` flags
+-    /// integer: an integer structural column, or the logical of a row whose coefficients are
+-    /// integers on integer columns (`logicalIsInteger`). It is the flag `gomoryCut` tests with
+-    /// its default `integer`, so no candidate is a row it refuses as `.continuousBasicColumn`.
+-    ///
+-    /// **Its value.** The one `Tableau.row(ofBasicColumn:)` reports as the row's `value`:
+-    /// `x[j]` for a structural column, the activity `a_i·x` of its row for a logical, the
+-    /// activities by the same `lp.rowActivity(x)`, so that the doubles are the same. No
+-    /// factorization is built here.
+-    ///
+-    /// **Its fraction.** f₀ = `gomoryFraction(value)`, and a column is a candidate when that
+-    /// is not `nil`: f₀ in [`minFraction`, `maxFraction`] to `fractionSlack`. A value that is
+-    /// NaN or infinite gives none. This f₀ ranks the row and is not the f₀ of its cut, which
+-    /// `shifted` computes from the bounds: a candidate's row can still be refused there.
+-    ///
+-    /// **The order.** By the key `(d, column)`, ascending, where d is the distance of f₀ from
+-    /// 0.5 counted in whole multiples of `fractionSlack`, rounded to the nearest. The distance
+-    /// itself would not do: fractions that are equal on paper differ in their last digits as
+-    /// doubles (3.4 − 3 and 7.6 − 7 are 0.1 from 0.5 on paper, 0.9e-16 more and 3.6e-16 less in doubles), and the
+-    /// order of such a pair would be an accident of the integer parts. "Equal within a
+-    /// tolerance" would not do either: it does not chain (a = b and b = c without a = c), so
+-    /// it is no order and a sort by it has no defined result. The key is a pair of integers,
+-    /// compared exactly: a total order, the same on every call. Two distances less than half
+-    /// a slack apart can still fall on the two sides of a rounding boundary and be ordered by
+-    /// it; they are never ordered against a distance more than one slack away.
+-    ///
+-    /// **Assumes** that `basis` is a basis of this `lp` (`n + m` statuses; the count is
+-    /// checked) and `x` the point of that basis. Neither optimality nor feasibility is used,
+-    /// and `basis.basic` is not read: like `Tableau`, this reads `basis.status`.
+-    ///
+-    /// Cost: O(n + m + nnz) for the flags and the activities, and O(k·log k) for the sort of
+-    /// the k candidates; two arrays of n + m and m entries.
+-    ///
+-    /// - Precondition: `lp.scaling == nil` (that of `integerFlags(of:)`); `x.count == lp.n`;
+-    ///   `basis.status.count == lp.n + lp.m`.
+     static func gomoryCandidates(lp: CompiledLP, basis: Basis, x: [Double]) -> [Int32] {
+-        precondition(x.count == lp.n, "GomoryCuts: one value per structural column, \(x.count) given for \(lp.n)")
+-        precondition(
+-            basis.status.count == lp.n + lp.m,
+-            "GomoryCuts: the basis has \(basis.status.count) statuses, the problem \(lp.n) + \(lp.m) columns")
+-        let n = lp.n
+-        let flags = integerFlags(of: lp)
+-        let activity = lp.rowActivity(x)                // one sweep over the entries of A
+-        var keyed: [(distance: Int, column: Int32)] = []
+-        for j in basis.status.indices where basis.status[j] == .basic && flags[j] {
+-            let value = j < n ? x[j] : activity[j - n]
+-            guard let fraction = gomoryFraction(value) else { continue }
+-            // The fraction is finite and within the range, to the slack: the quotient is at
+-            // most 0.49 / fractionSlack + 1, far inside Int.
+-            let distance = ((fraction - 0.5).magnitude / fractionSlack).rounded()
+-            keyed.append((Int(distance), Int32(j)))
+-        }
+-        keyed.sort { $0.distance != $1.distance ? $0.distance < $1.distance : $0.column < $1.column }
+-        return keyed.map { $0.column }
++        // STUB (CUT-07.1, red run): the basic columns in ascending order, nothing else.
++        precondition(x.count == lp.n, "GomoryCuts: one value per structural column")
++        return basis.status.indices.filter { basis.status[$0] == .basic }.map { Int32($0) }
+     }
+ }

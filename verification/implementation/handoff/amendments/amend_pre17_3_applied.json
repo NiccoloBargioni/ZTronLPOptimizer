@@ -1,0 +1,14 @@
+{
+ "step": "PRE-17.3",
+ "cells": [
+  {
+   "old": "Test only: every plant at once. | `everyPlantAtOnceReachesAFixedPoint`: 50 instances",
+   "add": " **Built and applied 2026-12-14.** `everyPlantInstance(_ seed:)` is the generator's own two stages on the base of the planted tests (8 to 16 rows, 20 to 32 columns): 6 planted rows of every row kind, then 14 planted columns of every column kind; `plantedCounts(_:)` gives the planted counts per kind for step 4. No source change. The row's test target has no engine, so the step has two tests: the fixed point in `PresolveTests`, the solved optimum in `EveryPlantAtOnceEngineTests` of the simplex target (asked of the author by the session in a second round: the first expanded a known point only)."
+  },
+  {
+   "old": "has the known objective to 1e-9. | Sonnet 5.5 · high | no |",
+   "add": " **Green: 255 tests of the filter, and the engine test.** Over the 50 instances: no halt, the 20 passes end on a pass that changed nothing, 20 and 40 passes give the same reduced problem, the hashing rules ran in at most 2 passes; the known point reduced and expanded keeps the objective to 1e-9; the reduced problem solved by the dual simplex and expanded has the known objective to 3.7e-15 relative and misses the model by at most 2.8e-14, and the default solve agrees. Planted and gone from the reduced problem: every row (duplicate 87, redundant 113, forcing 100); columns slack 96 of 96, free singleton 92 of 92, dominated 117 of 117, implied free singleton 111 of 111, duplicate proportional 93 of 94, duplicate dominated 94 of 95, bounded singleton 27 of 95 (the kind planted to stay). Seen red by the author with one pass in place of 20."
+  }
+ ],
+ "note": "Built by Sonnet 5.5 at high effort in two rounds: 2.5 minutes on its own clock (94,011 tokens at the end of the first round), then under a minute for the engine half (106,036 tokens at the end of the second). The row's claim on the optimum needs an engine and the Core test target has none; the second test is in Tests/ZTronLPSimplexTests/EveryPlantAtOnceEngineTests.swift. One planted duplicate column of each kind stays in the reduced problem (why: asked of step 4's author). 33 s in the journal. Record: handoff/redgreen-pre17/pre17.3/."
+}

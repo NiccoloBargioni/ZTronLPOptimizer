@@ -1,0 +1,10 @@
+{
+ "step": "PRP-01.7",
+ "cells": [
+  {
+   "old": "an equality row gives 1 of each; a free row gives none. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-17 (Fable 5.2 · xhigh, a sub-agent; 160,287 tokens, 10.1 minutes with what the pause of 2026-12-04 had left). Entries are counted, not rows: they differ where a row holds a column twice. The test also has negative coefficients, a ranged row, stored zeros, an empty column, no rows, no columns, NaN sides and sides infinite the wrong way, NaN and infinite coefficients. Red against a stub of zeros: 24 issues. What the counts are for, that a column without a lock in a direction can be moved that way, is proved in `verification/lean/LockCounts.lean` (over the integers, compiled with 4.36.0). **Review** (Opus 5.5 · high, 141,994 tokens, 5.6 minutes; `handoff/review-prp01-7/report.md`): 5 findings, none in the code, all settled: four sentences corrected, and a question about CUT-12 answered by the test of row PRP-01.8 (a bound that the propagation sets holds with no room). 6 mutants, all killed. 3 tests added for corners that only the documentation named (`aFiniteToleranceReadsTheTopOfTheRangeAsInfinite`, `aNaNBoundDoesNotHideABoundInfiniteTheWrongWay`, `anAllowanceThatOverflowsAtAFiniteToleranceGivesNoBound`). Logs: `handoff/redgreen-prp01/steps-01.7-01.8/`."
+  }
+ ],
+ "note": "Built, reviewed (Opus 5.5 · high): 5 findings, none in the code, 5 settled. LockCounts.lean compiled by the session with the 4.36.0 binary, exit 0."
+}

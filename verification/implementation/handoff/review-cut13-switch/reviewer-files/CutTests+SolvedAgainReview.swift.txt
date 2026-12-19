@@ -1,0 +1,101 @@
+// Review of the switch `Cuts.AfterDropping.solvedAgain`: tests that kill mutants the eight
+// tests of `CutTests+SolvedAgain.swift` leave alive (scratch copy only).
+
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+extension CutTests {
+    /// A solve after the dropping that ends `.infeasible` leaves the result as it was handed
+    /// in, `infeasible` included: it is no proof about the integer problem (the LP with every
+    /// cut had a point). The result is made by hand so that the engine does end infeasible.
+    @Test func anInfeasibleSolveAfterTheDroppingProvesNothing() async throws {
+        let lp = denseMIP(c: [-1], rows: [[1], [1]], rl: [-.infinity, 3], ru: [2.5, .infinity], xu: [10], integer: [0])
+        let basis = Basis(status: [.atLower, .basic, .basic], basic: [1, 2])
+        // The engine on this LP from this basis: infeasible, or the test proves nothing.
+        var probe = WorkGate(deadline: .none)
+        let outcome = try await CutLoop.resolve(lp: lp, from: basis, context: SolveContext(), gate: &probe)
+        guard case .infeasible = outcome.status else {
+            Issue.record("the solve ends \(outcome.status), not infeasible")
+            return
+        }
+        let handed = CutLoopResult(
+            lp: lp, x: [0], basis: basis, bound: -10, cuts: [], summary: .empty, infeasible: false, objective: 0,
+            reducedCosts: [-1, 0, 0], roundBounds: [-10])
+        var gate = WorkGate(deadline: .none)
+        let after = try await CutLoop.solvedAgain(handed, context: SolveContext(), gate: &gate)
+        #expect(!after.infeasible, "an infeasible solve of the smaller LP was taken as a proof")
+        #expect(after.x == handed.x && after.basis == handed.basis && after.objective == handed.objective)
+        #expect(after.reducedCosts == handed.reducedCosts && after.bound == handed.bound)
+        #expect(after.summary.lpIterations == outcome.iterations, "\(after.summary.lpIterations)")
+    }
+
+    /// The gate is asked before the solve, not only inside it: a stop raised on a gate whose
+    /// countdown has not run out is seen at once, and the result is the default's. (The engine
+    /// ticks the gate, which checks only when its countdown runs out.)
+    @Test func aStopIsSeenBeforeTheSolveWhateverTheGatesCountdown() async throws {
+        let solved = try await solvedAgainMovingRoot()
+        let left = try await droppingRun(solved)
+        let flag = StopFlag()
+        var gate = WorkGate(deadline: .none, checkEvery: 64)
+        gate.stopFlag = flag
+        // Quick checks double the stride: the countdown is then well above the two pivots.
+        for _ in 0..<8 { try await gate.check() }
+        flag.set()
+        let stopped = try await CutLoop.solvedAgain(left, context: SolveContext(), gate: &gate)
+        #expect(stopped.x == left.x && stopped.basis == left.basis && stopped.objective == left.objective)
+        #expect(stopped.summary.withoutTime == left.summary.withoutTime, "\(stopped.summary.lpIterations)")
+    }
+
+    /// No solve where no cut went, where every cut is kept, or where the loop ends infeasible:
+    /// with a gate that checks on every tick (`checkEvery: 1`, so the count does not depend
+    /// on the clock) the switch makes exactly the checks the default makes, and the same
+    /// pivots. A solve that ran there would be seen in the count even at 0 pivots.
+    @Test func theSolveRunsOnlyWhereACutWent() async throws {
+        func run(
+            _ solved: SolvedLP, _ options: Cuts, keeping: Bool = false,
+            separator: (@Sendable (CutLoopResult) -> CutLoop.Separation)? = nil
+        ) async throws -> (result: CutLoopResult, checks: Int) {
+            var gate = WorkGate(deadline: .none, checkEvery: 1)
+            let result = try await CutLoop.runCutLoop(
+                lp: solved.lp, x: solved.x, basis: solved.basis, objective: loopObjective(solved), options: options,
+                tolerances: .default, context: SolveContext(), separator: separator, keepingSlackCuts: keeping,
+                gate: &gate)
+            return (result, gate.checks)
+        }
+        var (whole, keptAll) = (0, 0)
+        for (k, (solved, _)) in try await droppingOptimumResults(count: 10).enumerated() {
+            let left = try await run(solved, .default)
+            let again = try await run(solved, solvingAgain)
+            if left.result.summary.kept == left.result.summary.applied.values.reduce(0, +) && left.result.summary.rounds > 0 {
+                whole += 1
+                #expect(again.checks == left.checks, "result \(k): \(again.checks) checks, \(left.checks) without")
+            }
+            let keepingLeft = try await run(solved, .default, keeping: true)
+            let keepingAgain = try await run(solved, solvingAgain, keeping: true)
+            if keepingLeft.result.summary.rounds > 0 { keptAll += 1 }
+            #expect(keepingAgain.checks == keepingLeft.checks, "result \(k), every cut kept: \(keepingAgain.checks) checks")
+        }
+        #expect(whole >= 1 && keptAll >= 1, "\(whole) results with no cut gone, \(keptAll) with rounds")
+        // A loop that ends infeasible: the second round's cut leaves no point.
+        let lp = denseMIP(c: [-1], rows: [[1]], rl: [-.infinity], ru: [2.5], xu: [10], integer: [0])
+        let root = try await roundsRoot(lp)
+        let separator: @Sendable (CutLoopResult) -> CutLoop.Separation = { result in
+            if result.summary.rounds == 2 { return ([], []) }
+            let bound = result.summary.rounds == 0 ? result.x[0] - 4e-5 : 3
+            var cut = Cut(columns: [0], coefficients: [1], atMost: bound, family: .gomory)
+            if result.summary.rounds == 1 { cut = Cut(columns: [0], coefficients: [1], atLeast: 3, family: .gomory) }
+            cut.setEfficacy(at: result.x)
+            return ([cut], [])
+        }
+        let left = try await run(root, .default, separator: separator)
+        let again = try await run(root, solvingAgain, separator: separator)
+        #expect(left.result.infeasible && again.result.infeasible, "the loop does not end infeasible")
+        #expect(again.checks == left.checks && again.result.summary.withoutTime == left.result.summary.withoutTime,
+            "infeasible: \(again.checks) checks, \(left.checks) without")
+    }
+}

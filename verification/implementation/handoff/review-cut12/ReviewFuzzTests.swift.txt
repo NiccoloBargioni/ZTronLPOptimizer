@@ -1,0 +1,255 @@
+// Review scratch: a fuzz of the cut loop on kinds that theLoopIsValidOnSmallModels does not cover.
+
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+private let inf = Double.infinity
+
+struct ReviewFuzzTests {
+    /// kind 0: mixed; 1: pure integer, shifted bounds, equality rows, one wide column the rows bound;
+    /// 2: mixed, wide coefficient scale.
+    static func model(_ k: Int, kind: Int) -> CompiledLP {
+        if kind >= 3 { return model2(k, kind: kind).lp }
+        var rng = SeededGenerator(seed: UInt64(0xF0_0000 + 7919 * k + kind))
+        let nI = kind == 1 ? 3 + rng.integer(in: 0...1) : 2 + rng.integer(in: 0...1)
+        let nC = kind == 1 ? 0 : 1 + rng.integer(in: 0...1)
+        let n = nI + nC
+        var xl: [Double] = [], xu: [Double] = []
+        for j in 0..<n {
+            if j < nI {
+                let lo = Double(rng.integer(in: -3...1))
+                var hi = lo + Double(rng.integer(in: 1...3))
+                if kind == 1 && j == 0 && rng.chance(0.5) { hi = lo + 40 }
+                xl.append(lo); xu.append(hi)
+            } else {
+                switch rng.integer(in: 0...3) {
+                case 0: xl.append(-4); xu.append(6)
+                case 1: xl.append(0); xu.append(inf)
+                case 2: xl.append(-inf); xu.append(5)
+                default: xl.append(Double(rng.integer(in: -2...0)) - 0.5); xu.append(Double(rng.integer(in: 1...3)) + 0.25)
+                }
+            }
+        }
+        let x0 = (0..<n).map { j -> Double in
+            if j < nI { return Double(rng.integer(in: Int(xl[j])...Int(min(xu[j], xl[j] + 3)))) }
+            let lo = xl[j].isFinite ? xl[j] : xu[j] - 3
+            let hi = xu[j].isFinite ? xu[j] : lo + 3
+            return rng.uniform(in: lo...hi)
+        }
+        let m = 2 + rng.integer(in: 0...1)
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        var rl: [Double] = [], ru: [Double] = []
+        for i in 0..<m {
+            var row = (0..<n).map { _ -> Double in
+                guard rng.chance(0.7) else { return 0 }
+                var a = Double(rng.integer(in: -7...7))
+                if rng.chance(0.3) { a += [0.5, 0.25, 0.3, -0.7][rng.integer(in: 0...3)] }
+                if kind == 2 { a *= pow(10, Double(rng.integer(in: -3...3))) }
+                return a
+            }
+            if row.allSatisfy({ $0 == 0 }) { row[rng.integer(in: 0...(n - 1))] = 3 }
+            let act = zip(row, x0).reduce(0) { $0 + $1.0 * $1.1 }
+            let slack = Double(rng.integer(in: 0...4)) + (rng.chance(0.6) ? rng.uniform(in: 0...1) : 0)
+            switch rng.integer(in: 0...3) {
+            case 0: rl.append(-inf); ru.append(act + slack)
+            case 1: rl.append(act - slack); ru.append(inf)
+            case 2:
+                let shift = kind == 1 && rng.chance(0.2) ? 0.5 : 0
+                rl.append(act + shift); ru.append(act + shift)
+            default: rl.append(act - slack); ru.append(act + slack * 0.5 + 0.3)
+            }
+            for (j, v) in row.enumerated() where v != 0 { entries.append((i, j, v)) }
+        }
+        let maximize = rng.chance(0.5)
+        let c = (0..<n).map { _ in Double(rng.integer(in: -9...9)) + (rng.chance(0.3) ? 0.5 : 0) }
+        let c0 = rng.chance(0.5) ? Double(rng.integer(in: -50...50)) + 0.25 : 0
+        let flip: Double = maximize ? -1 : 1
+        return CompiledLP(
+            a: SparseCSC.fromTriplets(rows: m, cols: n, entries), c: c.map { flip * $0 }, c0: flip * c0,
+            sense: maximize ? .maximize : .minimize, xl: xl, xu: xu, rl: rl, ru: ru,
+            integerColumns: (0..<nI).map { Int32($0) })
+    }
+
+    /// kind 3: pure integer, a column with a huge bound that a row caps, a fixed column, a free row,
+    /// an equality; kind 4: mixed with a free continuous column tied by an equality and one with huge bounds.
+    /// `ref` is the same model with the integer bounds capped where the rows cap them (same integer points).
+    static func model2(_ k: Int, kind: Int) -> (lp: CompiledLP, ref: CompiledLP) {
+        var rng = SeededGenerator(seed: UInt64(0xF1_0000 + 7919 * k + kind))
+        let nI = 3 + rng.integer(in: 0...1)
+        let nC = kind == 3 ? 0 : 2
+        let n = nI + nC
+        var xl = [Double](repeating: 0, count: n), xu = [Double](repeating: 0, count: n)
+        for j in 0..<nI { xl[j] = Double(rng.integer(in: -2...1)); xu[j] = xl[j] + Double(rng.integer(in: 1...3)) }
+        let huge = [1e6, 1e9, 1e15, 1e20][rng.integer(in: 0...3)]
+        var refXu = xu
+        xu[0] = huge
+        let cap = xl[0] + Double(rng.integer(in: 1...3))
+        refXu[0] = cap
+        if kind == 3 { xu[1] = xl[1] }
+        refXu[1] = xu[1]
+        if kind == 4 { xl[nI] = -inf; xu[nI] = inf; xl[nI + 1] = -1e7; xu[nI + 1] = 1e7; refXu[nI] = inf; refXu[nI+1] = 1e7 }
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        var rl: [Double] = [], ru: [Double] = []
+        var i = 0
+        // the cap row: 2 x0 <= 2 cap + 0.5 (with a fractional side)
+        entries.append((i, 0, 2)); rl.append(-inf); ru.append(2 * cap + 0.5); i += 1
+        let x0 = (0..<n).map { j -> Double in j < nI ? Double(rng.integer(in: Int(xl[j])...Int(refXu[j]))) : rng.uniform(in: -2...2) }
+        let m = 3 + rng.integer(in: 0...1)
+        for r in 0..<m {
+            var row = (0..<n).map { _ -> Double in rng.chance(0.7) ? Double(rng.integer(in: -6...6)) + (rng.chance(0.25) ? 0.5 : 0) : 0 }
+            if kind == 4 && r == 0 { row[nI] = 1 }
+            if row.allSatisfy({ $0 == 0 }) { row[rng.integer(in: 0...(n - 1))] = 2 }
+            let act = zip(row, x0).reduce(0) { $0 + $1.0 * $1.1 }
+            switch r == 0 ? 2 : (r == 1 ? 4 : rng.integer(in: 0...3)) {
+            case 0: rl.append(-inf); ru.append(act + rng.uniform(in: 0...3))
+            case 1: rl.append(act - rng.uniform(in: 0...3)); ru.append(inf)
+            case 2: rl.append(act); ru.append(act)
+            case 4: rl.append(-inf); ru.append(inf)
+            default: rl.append(act - rng.uniform(in: 0...2)); ru.append(act + rng.uniform(in: 0...2))
+            }
+            for (j, v) in row.enumerated() where v != 0 { entries.append((i, j, v)) }
+            i += 1
+        }
+        let maximize = rng.chance(0.5)
+        let c = (0..<n).map { j -> Double in kind == 4 && j >= nI ? Double(rng.integer(in: -1...1)) * 0.5 : Double(rng.integer(in: -9...9)) }
+        let flip: Double = maximize ? -1 : 1
+        let c0 = Double(rng.integer(in: -9...9)) + 0.5
+        func make(_ u: [Double]) -> CompiledLP {
+            CompiledLP(
+                a: SparseCSC.fromTriplets(rows: i, cols: n, entries), c: c.map { flip * $0 }, c0: flip * c0,
+                sense: maximize ? .maximize : .minimize, xl: xl, xu: u, rl: rl, ru: ru,
+                integerColumns: (0..<nI).map { Int32($0) })
+        }
+        return (make(xu), make(refXu))
+    }
+
+    /// Every assignment of the integer columns, with the optimum over the continuous ones (minimization form)
+    /// and its point; nil value where the restricted LP is infeasible.
+    static func assignments(_ lp: CompiledLP) async throws -> [(fix: [Double], value: Double?, point: [Double]?)] {
+        let ints = lp.integerColumns.map(Int.init)
+        var out: [(fix: [Double], value: Double?, point: [Double]?)] = []
+        var cur = ints.map { lp.xl[$0] }
+        while true {
+            var xl = lp.xl, xu = lp.xu
+            for (k, j) in ints.enumerated() { xl[j] = cur[k]; xu[j] = cur[k] }
+            let a = try await Simplex(.dual, presolve: false).solve(lp.withColumnBounds(xl: xl, xu: xu))
+            if a.status == .optimal, let p = a.primal {
+                out.append((cur, lp.internalObjective(at: p), p))
+            } else {
+                out.append((cur, nil, nil))
+            }
+            var k = ints.count - 1
+            while k >= 0 {
+                cur[k] += 1
+                if cur[k] <= lp.xu[ints[k]] { break }
+                cur[k] = lp.xl[ints[k]]
+                k -= 1
+            }
+            if k < 0 { break }
+        }
+        return out
+    }
+
+    static func restricted(_ lp: CompiledLP, _ fix: [Double]) async throws -> Double? {
+        var xl = lp.xl, xu = lp.xu
+        for (k, j) in lp.integerColumns.map(Int.init).enumerated() { xl[j] = fix[k]; xu[j] = fix[k] }
+        let a = try await Simplex(.dual, presolve: false).solve(lp.withColumnBounds(xl: xl, xu: xu))
+        guard a.status == .optimal, let p = a.primal else { return nil }
+        return lp.internalObjective(at: p)
+    }
+
+    static func same(_ a: CutLoopResult, _ b: CutLoopResult) -> Bool {
+        a.x == b.x && a.basis == b.basis && a.bound == b.bound && a.infeasible == b.infeasible
+            && a.lp.rl == b.lp.rl && a.lp.a == b.lp.a && a.cuts.count == b.cuts.count
+            && zip(a.cuts, b.cuts).allSatisfy { $0.columns == $1.columns && $0.coefficients == $1.coefficients && $0.lower == $1.lower }
+    }
+
+    @Test func fuzzTheLoop() async throws {
+        let count = Int(ProcessInfo.processInfo.environment["FUZZ_COUNT"] ?? "400") ?? 400
+        var stats: [String: Int] = [:]
+        var worstCut = 0.0, worstBound = -inf
+        for k in 0..<count {
+            for kind in (ProcessInfo.processInfo.environment["FUZZ_KINDS"] == "hard" ? [3, 4] : [0, 1, 2]) {
+                let lp = Self.model(k, kind: kind)
+                let refLP = kind >= 3 ? Self.model2(k, kind: kind).ref : lp
+                let root = try await Simplex(.dual, presolve: false).solve(lp)
+                guard root.status == .optimal, let x = root.primal else { stats["root \(root.status)", default: 0] += 1; continue }
+                let start = lp.internalObjective(at: x)
+                var gate = WorkGate(deadline: .none)
+                let run = { (objective: Double, context: SolveContext) async throws -> CutLoopResult in
+                    var g = WorkGate(deadline: .none)
+                    return try await CutLoop.runCutLoop(
+                        lp: lp, x: x, basis: root.basis, objective: objective, options: .default, tolerances: .default,
+                        context: context, gate: &g)
+                }
+                _ = gate
+                let result = try await run(start, SolveContext())
+                stats["models", default: 0] += 1
+                if result.summary.rounds > 0 { stats["with round", default: 0] += 1 }
+                if result.infeasible { stats["infeasible", default: 0] += 1 }
+                if result.bound > start + 1e-9 * max(1, abs(start)) { stats["gain", default: 0] += 1 }
+                stats["gomory", default: 0] += result.summary.applied[.gomory, default: 0]
+                stats["cover", default: 0] += result.summary.applied[.knapsackCover, default: 0]
+                let tag = "k \(k) kind \(kind)"
+                // Consistency.
+                #expect(result.basis.status.count == result.lp.n + result.lp.m, "\(tag)")
+                #expect(result.basis.status.filter { $0 == .basic }.count == result.lp.m && result.basis.basic.count == result.lp.m, "\(tag)")
+                #expect(result.lp.m == lp.m + result.cuts.count, "\(tag)")
+                #expect(Set(result.lp.names.rows).count == result.lp.m, "\(tag) names")
+                #expect(result.summary.applied.values.reduce(0, +) == result.cuts.count, "\(tag)")
+                // Determinism, threads 1 and nil.
+                var one = SolveContext()
+                one.threads = 1
+                let again = try await run(start, one)
+                if !Self.same(result, again) { stats["nondeterministic", default: 0] += 1; Issue.record("\(tag): runs differ") }
+                // A start of -inf.
+                let fromNone = try await run(-inf, SolveContext())
+                // The reference.
+                let reference: Double?
+                var violations: [(Double, String)] = []
+                if lp.integerColumns.count == lp.n {
+                    guard let points = IntegerEnumeration.feasiblePoints(of: refLP) else { stats["no list", default: 0] += 1; continue }
+                    reference = points.map { lp.internalObjective(at: $0) }.min()
+                    for cut in result.cuts { for p in points { violations.append((cut.violation(at: p), "\(cut) at \(p)")) } }
+                } else {
+                    let list = try await Self.assignments(refLP)
+                    reference = list.compactMap(\.value).min()
+                    for entry in list {
+                        guard let value = entry.value, let p = entry.point else { continue }
+                        for cut in result.cuts { violations.append((cut.violation(at: p), "\(cut) at \(p)")) }
+                        let withCuts = try await Self.restricted(result.lp, entry.fix)
+                        let plain = try await Self.restricted(lp, entry.fix)
+                        if plain == nil || abs(plain! - value) > 1e-6 * max(1, abs(value)) { stats["ref mismatch", default: 0] += 1 }
+                        if result.infeasible { continue }
+                        if withCuts == nil || withCuts! > value + 1e-6 * max(1, abs(value)) {
+                            stats["restricted lost", default: 0] += 1
+                            Issue.record("\(tag): assignment \(entry.fix) value \(value) with cuts \(String(describing: withCuts))")
+                        }
+                    }
+                }
+                for (v, s) in violations where v > 1e-7 {
+                    stats["cut violated", default: 0] += 1
+                    Issue.record("\(tag): cut violated by \(v): \(s)")
+                }
+                worstCut = max(worstCut, violations.map(\.0).max() ?? 0)
+                if let opt = reference {
+                    if result.infeasible { stats["FALSE INFEASIBLE", default: 0] += 1; Issue.record("\(tag): false infeasible, optimum \(opt)") }
+                    for (name, r) in [("start", result), ("fromNone", fromNone)] {
+                        let excess = (r.bound - opt) / max(1, abs(opt))
+                        worstBound = max(worstBound, excess)
+                        if excess > 1e-6 { stats["bound above \(name)", default: 0] += 1; Issue.record("\(tag) \(name): bound \(r.bound) above optimum \(opt)") }
+                    }
+                    if fromNone.infeasible { Issue.record("\(tag): false infeasible from -inf") }
+                } else {
+                    stats["no integer point", default: 0] += 1
+                }
+            }
+        }
+        print("FUZZ stats \(stats.sorted { $0.key < $1.key }) worst cut \(worstCut) worst bound excess \(worstBound)")
+    }
+}

@@ -1,0 +1,20 @@
+- [Skeptical verification run](skeptical-verification-run.md) — 2026-11-18 two-cycle audit, stopped mid-verification; resume from verification/CHECKPOINT.md
+- [Fix-design run completed](fix-design-run-recovered.md) — design-only run finished 2026-11-25: VERIFICATION-FIXES.md at repo root (untracked, nothing built); sources in verification/design-recovered/plan/
+- [Fix-plan execution](fix-plan-execution.md) — implementing the plan; state/resume in verification/implementation/ (exec.py, PROGRESS.md)
+- [MIPLIB 2017 sweep](miplib2017-sweep.md) — stopped at 87.7% after a memory crash (2026-11-28); final tables in .corpora/miplib2017/sweep
+- [Spec v0.2 Sections 6–7 run](spec-v02-sections-6-7-run.md) — started and paused 2026-12-03; resume from `verification/implementation/HANDOFF.md`, then `python3 -I Scripts/step.py status`; baseline commit 4f2ca58; scope and orchestration rules
+- [Spec planning directives](spec-planning-directives.md) — 5-minute work packages, no cut lists, a built defense per risk; goal: prove every provable MIPLIB 2017 sweep problem
+- [Defenses must not refuse healthy cases](defenses-must-not-refuse-healthy-cases.md) — user 2026-12-03: a safety fix that refuses a correct basis is "not good"; weaken by the measured error instead
+- [Agents on Opus 5.5](agents-on-opus-5-5.md) — user 2026-12-03 "continua con Opus 5.5"; since 2026-12-05 the rows are followed (asked once, not taken up: do not ask again)
+- [PRP-01 fix pass](prp01-fix-pass.md) — three builds verified; paused 2026-12-04 ("Pausa") in the closing round; resume from HANDOFF.md lane 1 and handoff/prp01-round3/
+- [A test for everything found](defect-tests-before-fixes.md) — permanent owner rule: every finding gets a red test, every confirmation a green one; defect tests are written before the fix; a "cannot be tested" claim gets its test attempt too; measurements and notes too, and tests before any repair (2026-12-06); findings kept as bare failing tests in a suite of their own (2026-12-07); after a review, on the owner's word: gaps closed by an Opus 5.5 · xhigh sub-agent, wording corrected (2026-12-08)
+- [Lean proof before math](lean-proof-before-math.md) — permanent owner rule: exact arithmetic first, Lean written by an Opus 5.5 · high sub-agent, wait for a clean compile before going on
+- [Kept-answer limit decision](kept-answer-limit-decision.md) — owner 2026-12-06 on §4.2: "limit it, but document this choice as potentially problematic"; bound a claim measured false, list the bound as an open question with tests both ways
+- [A step's budget is a hard stop](step-budget-is-a-hard-stop.md) — owner 2026-12-07, after STB-03.1 ran for hours: stop at 8 minutes and ask; no extra agents, reviews, mutation runs or test machinery without asking; look for the step's other session before paying for a review
+- [An open choice gets a switch](open-choice-gets-a-switch.md) — owner 2026-12-08 on STB-04.2: build both readings behind an enumeration parameter, the row's as default, decide later by measurement; offer it, do not build it unasked
+- [STB-04.8 to 08.4 run](stb-04-8-to-08-4-run.md) — 2026-12-09, owner away: 22 steps built and reviewed, nothing committed; resume from HANDOFF.md "The run of 2026-12-09" and §13.17 items 16–22
+- [Expert check 2026-12-09](expert-check-2026-12-09.md) — HiGHS installed; neos-3083784 + heuristics probe, logs in .corpora/miplib2017/expert-check-2026-12-09
+- [DEF-14 run](def14-run.md) — 2026-12-09: built and reviewed; A1, B1, F1 repaired on the owner's word; 17 of 26 settled, 9 open with failing tests; nothing committed; costs to quote
+- [IO-01 run](io01-run.md) — 2026-12-09: `$` comments built, reviewed; item 24 repaired both ways ("repair both"); 9 of 11 settled; item 26 fixed; item 25 red and open; nothing committed
+- [BEN-03 run](ben03-run.md) — 2026-12-09: watchdog, sweep.py, parallel cap built; review 14 findings, 0 fixed, put to the owner; nothing committed
+- [Cuts lane, paused](cut05-redesign-run.md) — paused 2026-12-12 at the owner's word after CUT-09.5 and its two repairs; resume from HANDOFF.md "Restart here"; nothing committed

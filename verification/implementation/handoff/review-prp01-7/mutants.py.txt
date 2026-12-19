@@ -1,0 +1,41 @@
+import subprocess, sys, shutil
+P="/private/tmp/claude-501/s/522377819227/scratchpad/prp/author"
+F=P+"/Sources/ZTronLPCore/Model/Propagation.swift"
+O="/private/tmp/claude-501/s/522377819227/scratchpad/prp/review7"
+orig=open(F).read()
+shutil.copy(F, O+"/Propagation.swift.orig")
+pos="""                if coefficient > 0 {
+                    if ru[row].isFinite { up[j] += 1 }
+                    if rl[row].isFinite { down[j] += 1 }"""
+neg="""                } else if coefficient < 0 {
+                    if rl[row].isFinite { up[j] += 1 }
+                    if ru[row].isFinite { down[j] += 1 }"""
+loop="""        for j in 0..<n {
+            for entry in a.range(ofColumn: j) {"""
+muts={
+ "M1_swap_side_positive": (pos, pos.replace("ru[row].isFinite { up","XX").replace("rl[row].isFinite { down","ru[row].isFinite { down").replace("XX","rl[row].isFinite { up")),
+ "M2_noIsFinite_ru_neInf": (pos, pos.replace("if ru[row].isFinite { up", "if ru[row] != .infinity { up")),
+ "M2b_noIsFinite_lt_inf": (pos, pos.replace("if ru[row].isFinite { up", "if ru[row] < .infinity { up")),
+ "M3_ge_for_gt": ("if coefficient > 0 {", "if coefficient >= 0 {"),
+ "M3b_le_for_lt": ("} else if coefficient < 0 {", "} else if coefficient <= 0 {"),
+ "M4_count_by_row": (loop, """        for j in 0..<n {
+            var seenUp = Set<Int>(); var seenDown = Set<Int>()
+            for entry in a.range(ofColumn: j) {
+                let rr = Int(a.rowIndex[entry]); let uBefore = up[j]; let dBefore = down[j]
+                defer { if up[j] > uBefore { if seenUp.contains(rr) { up[j] = uBefore } else { seenUp.insert(rr) } }; if down[j] > dBefore { if seenDown.contains(rr) { down[j] = dBefore } else { seenDown.insert(rr) } } }"""),
+ "M4b_net_sign_by_row": None,
+}
+res={}
+for name,v in muts.items():
+    if v is None: continue
+    a,b=v
+    assert orig.count(a)==1, name
+    open(F,"w").write(orig.replace(a,b))
+    log=f"{O}/{name}.log"
+    with open(log,"w") as fh:
+        rc=subprocess.call(["swift","test","--filter","lockCountsMatchHandComputation"],cwd=P,stdout=fh,stderr=subprocess.STDOUT)
+    txt=open(log).read()
+    res[name]=(rc, "error:" in txt and "Test run" not in txt)
+    print(name, "exit", rc, "compile-error" if res[name][1] else "", flush=True)
+open(F,"w").write(orig)
+print("restored", open(F).read()==orig)

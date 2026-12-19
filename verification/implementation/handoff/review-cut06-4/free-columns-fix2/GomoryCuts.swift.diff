@@ -1,0 +1,261 @@
+--- /Users/admin/Documents/ZTronLPOptimizer/Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 11:15:31
++++ /private/tmp/claude-501/s/496794050816/scratchpad/pkgfix/Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 11:38:49
+@@ -592,8 +592,9 @@
+         ///   logical;
+         /// - **the cut** (`Substitution.payFreeColumns`): a structural column without a finite
+         ///   bound carries a rounding error of the substitution that no row can pay, because
+-        ///   no row with a finite side holds it in one entry, or every row that does holds a
+-        ///   free column paid before. On such a column no stored coefficient but the exact one
++        ///   the step gives it no rank: no row with a finite side holds it in one entry, or
++        ///   every row that does also holds a free column without a rank (the lowest such
++        ///   column with an error is named). On such a column no stored coefficient but the exact one
+         ///   keeps the cut valid (`F4e_free_column` of
+         ///   `verification/lean/GomorySubstitution.lean`). `column` is that structural column.
+         ///   `weakenedCut` refuses so too when it is handed a column without a bound that has
+@@ -1514,7 +1515,7 @@
+         }
+ 
+         /// The free columns of the cut made exact, each paid by a side of a row that holds it
+-        /// (§6.5 step 4, CUT-06.4; fix cycle 1 of finding 4 of the review of CUT-06.2): `nil`
++        /// (§6.5 step 4, CUT-06.4; fix cycles 1 and 2 of finding 4 of the review of CUT-06.2): `nil`
+         /// when no structural column without a finite bound has a `coefficientError` that is
+         /// not 0, or the reason why one keeps its error. Called after the two substitutions and
+         /// before `weakenedCut`.
+@@ -1549,33 +1550,59 @@
+         /// `quotientUpward`): each is at least its exact value, and the new error bounds hold
+         /// for any Δ at or above the exact δ.
+         ///
+-        /// **In order**, pass by pass:
+-        /// 1. k is the lowest free column (both bounds infinite) whose `coefficientError` is not
+-        ///    0; none left: `nil`. `.notFinite` when ĉ_k or E_k is not finite, or E_k < 0.
+-        /// 2. The sides that may pay it: those that hold k and whose row has no entry that is not
+-        ///    0 on a column paid before, which stays exact so (`R7_zero_entry_keeps_a_column`).
+-        ///    None: `.unbounded(column: k)`. Preferred among them: a side of the cut (`gomory`
+-        ///    has a term on the logical of its row, at upper for σ = −1 and at lower for σ = +1;
+-        ///    tight at the point of the LP where that logical is nonbasic, where the pay then
+-        ///    costs no violation: `R6_no_cost_at_the_side`), then the larger |a|, then the lower
+-        ///    row, then the lower side.
+-        /// 3. A coefficient that `Cut.clean` would refuse on a free column, |ĉ_k| + E_k upward
++        /// **The order** (fix cycle 2). A row used for a column must not hold a free column paid
++        /// before it, which would take an error that nothing pays any more. So the columns are
++        /// ranked first, and paid by their ranks:
++        /// - a *candidate row* of a free column k is a row with a finite side that holds k;
++        /// - T is every free column with an error, and, until nothing is added, every free
++        ///   column with an entry that is not 0 in a candidate row of a column of T;
++        /// - the ranks: again and again, the lowest column of T without a rank that has a
++        ///   candidate row in which every other free column (entry not 0) has a rank gets the
++        ///   next rank, 0, 1, 2, …, until no column qualifies. A column of rank 0 has a
++        ///   candidate row without another free column.
++        ///
++        /// That is all the ranking does; it is not shown to find an order wherever one exists.
++        /// A column paid late may use fewer rows than it would first: a column of rank 0 only
++        /// rows without another free column. A coefficient that needs a shared row to reach 0
++        /// is then kept as it is, and `Cut.clean` refuses the cut, where the order of the
++        /// indices found it one (fix cycle 2, findings 1 and 2, in the tests of the step).
++        ///
++        /// **In order**:
++        /// 1. `.notFinite` when a free column whose `coefficientError` is not 0 has a coefficient
++        ///    or an error that is not finite, or an error below 0, whichever column it is, before
++        ///    anything else.
++        /// 2. `.unbounded(column:)` with the lowest column of T that has an error and no rank;
++        ///    nothing is changed then. A column of T without an error and without a rank is left
++        ///    as it is: no row that holds it is used.
++        /// 3. The ranked columns, the last ranked first. A column whose error is 0 at its turn
++        ///    is passed over. Otherwise it may be paid by a side of its *allowed rows*: candidate
++        ///    rows in which every other free column ranks below it, and so is paid later and
++        ///    takes the error. By the ranking there is one. A row that holds a column that has
++        ///    had its turn is not used, whatever the ranks say, so that validity does not rest on
++        ///    the ranking: a column made exact stays exact (`R7_zero_entry_keeps_a_column`); with
++        ///    no row left, `.unbounded(column: k)`. `.notFinite` when ĉ_k or E_k is not finite at
++        ///    its turn (an earlier pay that overflowed). Preferred among the sides: a side of the
++        ///    cut (`gomory` has a term on the logical of its row, at upper for σ = −1 and at lower
++        ///    for σ = +1; tight at the point of the LP where that logical is nonbasic, where the
++        ///    pay then costs no violation: `R6_no_cost_at_the_side`), then the larger |a|, then
++        ///    the lower row, then the lower side.
++        /// 4. A coefficient that `Cut.clean` would refuse on a free column, |ĉ_k| + E_k upward
+         ///    below `Cut.floorRatio` times the largest |`coefficient`| before the step, is brought
+-        ///    to exactly 0 where the rows allow it, and leaves the cut: when 0 lies outside
++        ///    to exactly 0 where the allowed rows allow it, and leaves the cut: when 0 lies outside
+         ///    [ĉ_k − E_k, ĉ_k + E_k], by a side of the direction toward 0
+         ///    (`R11_known_sign_reaches_zero`); when it lies inside, by a side of direction +1 to
+         ///    H = ĉ_k + E_k upward and then by a side of direction −1 from H, now exact, to 0
+         ///    (`R12_two_pays_reach_zero`; the two may be the sides of one equality row).
+-        /// 4. Otherwise one pay by the preferred side, to ĉ_k + E_k upward for s = +1 and to
+-        ///    ĉ_k − E_k downward for s = −1. A small coefficient no row brings to 0 is kept so,
+-        ///    and `clean` decides on it.
+-        /// 5. k is paid. A row used for it may hold another free column, which gets an error
+-        ///    and is paid in a later pass, by a row without an entry on k.
++        /// 5. Otherwise one pay by the preferred side, to ĉ_k + E_k upward for s = +1 and to
++        ///    ĉ_k − E_k downward for s = −1. A small coefficient no allowed row brings to 0 is
++        ///    kept so, and `clean` decides on it.
+         ///
+         /// **Guarantees**, for `nil`: no free column has an error, and the numbers are those of
+         /// a cut, in the sense of the type's doc, that the cut before the step and the sides
+-        /// used imply at every point within `bounds`: each pay is
+-        /// `R10_free_column_paid_by_a_row` applied to the exact cut after the pays before it.
++        /// used imply at every point within `bounds`. The pays are made one after the other:
++        /// each is `R10_free_column_paid_by_a_row` (with `R11_known_sign_reaches_zero` or
++        /// `R12_two_pays_reach_zero` for a column brought to 0) applied to the exact cut that the
++        /// pays before it left, which is valid, and its result is the premise of the next pay.
+         /// A column with a finite bound is never paid here, only charged: `weakenedCut` pays it
+         /// with its bound (`F4c_all_columns_rounded`). A Δ or a sum that is not finite stays in
+         /// the errors, and `weakenedCut` refuses it as `.notFinite`. With no free column that
+@@ -1586,11 +1613,11 @@
+         /// `bounds` hold at every point the cut is for (`bounds(of:lower:upper:)`): the sides
+         /// are read from them.
+         ///
+-        /// Cost: a pass over the coefficients for the largest and over the terms of `gomory`;
+-        /// then, for each free column paid, a scan of the columns for it (O(n)), the entries of
+-        /// its column in `lp.a` and the length of each row among them, and the length of each
+-        /// row used. At most as many passes as there are free columns: a paid column never gets
+-        /// an error again.
++        /// Cost: a pass over the columns, for the free ones with an error and for the largest
++        /// coefficient, and one over the terms of `gomory`. Then, for each column of T, the
++        /// entries of its column in `lp.a` and the length of each row among them: W entries in
++        /// all. The ranking takes at most |T| rounds over those candidate rows, O(|T|·W), and
++        /// each pay the length of its row.
+         ///
+         /// - Precondition: `coefficient.count == lp.n`, and each side of `bounds` has
+         ///   `lp.n + lp.m` entries.
+@@ -1601,6 +1628,15 @@
+                 bounds.lower.count == n + lp.m && bounds.upper.count == n + lp.m,
+                 "Substitution: one pair of bounds per column of [A −I]")
+             func isFree(_ k: Int) -> Bool { bounds.lower[k] == -.infinity && bounds.upper[k] == .infinity }
++            // 1. The free columns with an error, once; a number of one that is not finite refuses
++            // the cut before anything else. Written so that a NaN does not pass.
++            let withError = (0..<n).filter { isFree($0) && coefficientError[$0] != 0 }
++            for k in withError {
++                guard coefficient[k].isFinite, coefficientError[k].isFinite, coefficientError[k] >= 0 else {
++                    return .notFinite
++                }
++            }
++            guard !withError.isEmpty else { return nil }
+             // The floor `clean` will apply, from the coefficients before any change.
+             var largest = 0.0
+             for c in coefficient where abs(c) > largest { largest = abs(c) }
+@@ -1610,37 +1646,53 @@
+             for term in gomory.terms where Int(term.column) >= n {
+                 ofTheCut.insert(2 * (Int(term.column) - n) + (term.atUpper ? 1 : 0))
+             }
+-            var paid = [Bool](repeating: false, count: n)
+-            /// The sides that hold column k in rows without an entry on a paid column.
+-            func sides(holding k: Int) -> [RowSide] {
+-                var result: [RowSide] = []
++            /// A candidate row of a free column: the row, the column's one entry in it, and the
++            /// other free columns with an entry that is not 0 there.
++            typealias Candidate = (row: Int, entry: Double, others: [Int])
++            func candidateRows(of k: Int) -> [Candidate] {
++                var result: [Candidate] = []
+                 var seen = Set<Int>()
+                 for p in lp.a.range(ofColumn: k) {
+                     let i = Int(lp.a.rowIndex[p])
+-                    guard seen.insert(i).inserted else { continue }
+-                    var (entries, entry, touchesPaid) = (0, 0.0, false)
++                    guard seen.insert(i).inserted, bounds.lower[n + i].isFinite || bounds.upper[n + i].isFinite else {
++                        continue
++                    }
++                    var (entries, entry, others) = (0, 0.0, [Int]())
+                     for q in lp.aT.range(ofColumn: i) where lp.aT.values[q] != 0 {
+                         let j = Int(lp.aT.rowIndex[q])
+                         if j == k {
+                             entries += 1
+                             entry = lp.aT.values[q]
+-                        } else if paid[j] {
+-                            touchesPaid = true
++                        } else if isFree(j) {
++                            others.append(j)
+                         }
+                     }
+-                    guard entries == 1, entry.isFinite, !touchesPaid else { continue }
+-                    let (lower, upper) = (bounds.lower[n + i], bounds.upper[n + i])
+-                    if lower.isFinite {
+-                        result.append(RowSide(
+-                            row: i, sigma: 1, bound: lower, entry: entry, ofTheCut: ofTheCut.contains(2 * i)))
+-                    }
+-                    if upper.isFinite {
+-                        result.append(RowSide(
+-                            row: i, sigma: -1, bound: upper, entry: entry, ofTheCut: ofTheCut.contains(2 * i + 1)))
+-                    }
++                    if entries == 1, entry.isFinite { result.append((i, entry, others)) }
+                 }
+                 return result
++            }
++            // 2. T and the candidate rows of its columns, then the ranks.
++            var candidates: [Int: [Candidate]] = [:]
++            var members = withError
++            var inT = Set(withError)
++            var next = 0
++            while next < members.count {
++                let k = members[next]
++                next += 1
++                let rows = candidateRows(of: k)
++                candidates[k] = rows
++                for row in rows {
++                    for j in row.others where inT.insert(j).inserted { members.append(j) }
++                }
+             }
++            members.sort()
++            var rank: [Int: Int] = [:]
++            while let k = members.first(where: { k in
++                rank[k] == nil && candidates[k, default: []].contains { $0.others.allSatisfy { rank[$0] != nil } }
++            }) {
++                rank[k] = rank.count
++            }
++            if let k = withError.first(where: { rank[$0] == nil }) { return .unbounded(column: Int32(k)) }
+             /// Whether side s comes before side t: of the cut, the larger |a|, the lower row,
+             /// the lower side.
+             func before(_ s: RowSide, _ t: RowSide) -> Bool {
+@@ -1649,11 +1701,30 @@
+                 if s.row != t.row { return s.row < t.row }
+                 return s.sigma > t.sigma
+             }
+-            while let k = (0..<n).first(where: { isFree($0) && coefficientError[$0] != 0 }) {
++            // 3. The pays, the last ranked first.
++            var hadItsTurn = Set<Int>()
++            for k in members.filter({ rank[$0] != nil }).sorted(by: { rank[$0, default: 0] > rank[$1, default: 0] }) {
++                defer { hadItsTurn.insert(k) }
++                guard coefficientError[k] != 0 else { continue }
+                 let (c, error) = (coefficient[k], coefficientError[k])
+-                // Written so that a NaN does not pass.
+                 guard c.isFinite, error.isFinite, error >= 0 else { return .notFinite }
+-                let usable = sides(holding: k)
++                // The allowed rows: every other free column ranks below k and has not had its turn.
++                let own = rank[k, default: 0]
++                var usable: [RowSide] = []
++                for row in candidates[k, default: []]
++                where row.others.allSatisfy({ (rank[$0] ?? own) < own && !hadItsTurn.contains($0) }) {
++                    let (lower, upper) = (bounds.lower[n + row.row], bounds.upper[n + row.row])
++                    if lower.isFinite {
++                        usable.append(RowSide(
++                            row: row.row, sigma: 1, bound: lower, entry: row.entry,
++                            ofTheCut: ofTheCut.contains(2 * row.row)))
++                    }
++                    if upper.isFinite {
++                        usable.append(RowSide(
++                            row: row.row, sigma: -1, bound: upper, entry: row.entry,
++                            ofTheCut: ofTheCut.contains(2 * row.row + 1)))
++                    }
++                }
+                 guard let preferred = usable.min(by: before) else { return .unbounded(column: Int32(k)) }
+                 let up = usable.filter(\.raises).min(by: before)
+                 let down = usable.filter { !$0.raises }.min(by: before)
+@@ -1674,7 +1745,6 @@
+                     }
+                 }
+                 if !atZero { pay(column: k, by: preferred, to: preferred.raises ? high : low, lp: lp) }
+-                paid[k] = true
+             }
+             return nil
+         }
+@@ -1731,7 +1801,10 @@
+     /// (`Substitution.payFreeColumns`). Its stored coefficient becomes the exact one of a cut
+     /// that the cut and a side of that row imply, and the other columns of the row and the
+     /// constant take the price as errors; a coefficient that `Cut.clean` would refuse on such
+-    /// a column is brought to exactly 0 where the rows allow it.
++    /// a column is brought to exactly 0 where the rows allow it. The columns are paid in the
++    /// order of ranks (fix cycle 2), the columns whose rows hold other free columns before
++    /// those, so that no row used holds a column paid before it; a free column with an error
++    /// that gets no rank refuses the cut, with nothing paid.
+     ///
+     /// **The errors go to the weak side** (CUT-06.4): `weakenedCut(of:row:bounds:)` moves
+     /// every coefficient by the error of its substitution and lowers the right-hand side by

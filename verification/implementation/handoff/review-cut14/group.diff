@@ -1,0 +1,873 @@
+diff --git a/Sources/ZTronLPBranchAndBound/BranchAndBound.swift b/Sources/ZTronLPBranchAndBound/BranchAndBound.swift
+index 0032bb1..a7324ac 100644
+--- a/Sources/ZTronLPBranchAndBound/BranchAndBound.swift
++++ b/Sources/ZTronLPBranchAndBound/BranchAndBound.swift
+@@ -95,7 +95,9 @@ public struct IncumbentEvent: Sendable, Hashable {
+ public struct BranchAndBoundAnalysis<RootAnalysis: SolutionAnalysis>: AnalysisDecorator, BasisProviding {
+     /// MIP status, incumbent objective, proven bound.
+     public let base: SolveRecord
+-    /// The engine's full analysis of the root LP.
++    /// The engine's full analysis of the root LP: the relaxation of the problem as given,
++    /// without cutting planes (specification v0.2 §6.8). What the cuts made of its bound is in
++    /// `cuts`.
+     public let root: RootAnalysis
+     /// The relative gap between incumbent and bound; `nil` without an incumbent.
+     public let gap: Double?
+@@ -103,12 +105,18 @@ public struct BranchAndBoundAnalysis<RootAnalysis: SolutionAnalysis>: AnalysisDe
+     public let nodesOpen: Int
+     /// The LP iterations of the search: the root, every node LP, the dives and the
+     /// strong-branching probes, each as its engine counted it. The probes of a node engine
+-    /// that does not implement `countedProbe` are not counted.
++    /// that does not implement `countedProbe` are not counted. The re-solves of the cut loop
++    /// are not in this number: they are `cuts.lpIterations`.
+     public let lpIterations: Int
+     public let incumbents: Int
+     /// Objective, node, seconds, source.
+     public let incumbentHistory: [IncumbentEvent]
+-    /// What the cutting planes did; `.empty` when none ran.
++    /// What the cutting planes did at the root (specification v0.2 §6.8); `.empty` when no
++    /// family is switched on, when the search ended before the loop (a root LP that is not
++    /// optimal, a model without integer columns) and when the loop made no round, except that
++    /// its seconds and what its separators found and refused are then still counted.
++    /// `rootBoundBefore` is the checked bound of the root LP, the one the tree would have
++    /// started from: `root.objectiveValue` up to rounding.
+     public let cuts: CutSummary
+ 
+     public init(
+@@ -151,7 +159,12 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+     public let branching: BranchingRule
+     public let nodeSelection: NodeSelection
+     public let heuristics: Heuristics
+-    /// The cutting planes (§6.9); `.none` by default. The search does not read it yet. Ask `cuts.anyFamilyOn`, not `== .none`, whether cuts can run.
++    /// The cutting planes (specification v0.2 §6.9); `.none` by default. With a family switched
++    /// on, the cut loop (§6.3) runs once, after the root LP of a model with integer columns
++    /// and before the tree, when the engine's state is a `Basis` (`Simplex` and
++    /// `InteriorPoint` are such engines). The tree then searches the LP with the cuts that
++    /// are binding at the end of the loop as rows, and starts from the loop's bound. Ask
++    /// `cuts.anyFamilyOn`, not `== .none`, whether cuts can run.
+     public let cuts: Cuts
+     public let gap: Gap
+     /// The most nodes the search processes; the root always counts as one. Reaching the limit
+@@ -212,6 +225,8 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+         let deadline = Deadline.after(seconds: context.timeLimit)
+         let nested = context.nested()
+         var warnings: [String] = []
++        // What the cut loop did; `.empty` for every answer given before it runs.
++        var cutSummary = CutSummary.empty
+ 
+         // Bound-only presolve: integer bounds rounded inward and singleton rows turned into
+         // bounds, with every row and column kept so that node LPs, bases and bound changes
+@@ -243,7 +258,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+                 root: root, gap: gap, nodesProcessed: summary?.nodesProcessed ?? 0,
+                 nodesOpen: summary?.nodesOpen ?? 0, lpIterations: summary?.lpIterations ?? 0,
+                 incumbents: summary?.incumbentHistory.count ?? 0,
+-                incumbentHistory: summary?.incumbentHistory ?? [], cuts: .empty)
++                incumbentHistory: summary?.incumbentHistory ?? [], cuts: cutSummary)
+         }
+ 
+         // MARK: Root LP
+@@ -270,9 +285,9 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+             warnings.append("bound tightening found the model infeasible: \(reason)")
+             return finished(.infeasible, root: rootAnalysis)
+         }
+-        let rootObjective: Double
+-        let rootX: [Double]
+-        let rootReducedCosts: [Double]
++        var rootObjective: Double
++        var rootX: [Double]
++        var rootReducedCosts: [Double]
+         switch rootResult.outcome {
+         case .infeasible:
+             return finished(.infeasible, root: rootAnalysis)
+@@ -304,26 +319,69 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+             return finished(.optimal, root: rootAnalysis, objective: objective, bound: objective, primal: rootX, gap: 0, summary: only)
+         }
+ 
++        // The root is node 0. Its bound follows the rule of every node (STB-03.5): the smaller
++        // of its objective and the checked bound; with no checked bound, no parent's either.
++        var rootBound = rootResult.nodeBound(objective: rootObjective, parent: -.infinity)
++
++        // MARK: Cutting planes (specification v0.2 §6.3, §6.8)
++
++        // What the tree searches: `lp`, or `lp` with the cuts that the loop kept as rows under
++        // its own. The columns are the same, so incumbents, bound changes and reduced costs
++        // mean what they meant.
++        var searchLP = lp
++        var rootBasis = rootResult.state
++        if cuts.anyFamilyOn, let basis = rootResult.state as? Basis {
++            let flip: Double = lp.sense == .maximize ? -1 : 1
++            // The loop starts from the root's checked bound, and a stop inside it ends the loop
++            // and not the search (§6.8): the gate says so again at the root's expansion.
++            let loop = try await CutLoop.runCutLoop(
++                lp: lp, x: rootX, basis: basis, objective: rootBound, options: cuts, tolerances: tolerances,
++                context: nested, gate: &gate)
++            cutSummary = loop.summary
++            // One event for each round that raised the bound, by the rule of the tree's own
++            // bound events, which go on from the last of these.
++            var reported = rootBound
++            for bound in loop.roundBounds where bound > reported {
++                reported = bound
++                if let event = await tree.boundEvent(bound, flip: flip) { await sink.emit(event) }
++            }
++            if loop.infeasible {
++                // The LP with the cuts has no point, and the cuts hold at every integer point
++                // of the problem (`C4` of `verification/lean/CutLoopRounds.lean`).
++                return finished(.infeasible, root: rootAnalysis)
++            }
++            if loop.summary.rounds > 0, let state = loop.basis as? Engine.State, let objective = loop.objective,
++                let reducedCosts = loop.reducedCosts
++            {
++                // The root of the tree is the last re-solve of the loop: its objective, point
++                // and reduced costs, the basis that is left of its own, and the loop's bound,
++                // which is checked and never below the root's (§6.8). The engine of the root LP
++                // was built on `lp`; the tree's engines are built on the LP with the cuts.
++                searchLP = loop.lp
++                worker = engine.makeWorker(lp: searchLP, context: nested)
++                (rootBasis, rootObjective, rootX, rootReducedCosts) = (state, objective, loop.x, reducedCosts)
++                rootBound = loop.bound
++            }
++        }
++
+         // MARK: Tree search
+ 
+         let rootState = NodeState(
+-            state: rootResult.state, objective: rootObjective,
+-            reducedCosts: Array(rootReducedCosts.prefix(lp.n)), values: rootX)
++            state: rootBasis, objective: rootObjective,
++            reducedCosts: Array(rootReducedCosts.prefix(searchLP.n)), values: rootX)
+         var evaluator: (any BatchedActivityEvaluating)? = nil
+         if heuristics.rounding, let provider = context.candidateKernels {
+-            evaluator = await provider.activityEvaluator(for: lp, policy: context.metal)
++            evaluator = await provider.activityEvaluator(for: searchLP, policy: context.metal)
+         }
+         let search = TreeSearch(
+-            engine: engine, lp: lp, isInteger: lp.integerMask(), branching: branching, heuristics: heuristics,
+-            gap: gap, objectiveStep: Self.objectiveStep(of: lp), integrality: tolerances.integrality,
+-            feasibility: tolerances.primalFeasibility, nodeIterationLimit: Swift.max(1_000, 10 * (lp.m + lp.n)),
++            engine: engine, lp: searchLP, isInteger: searchLP.integerMask(), branching: branching,
++            heuristics: heuristics, gap: gap, objectiveStep: Self.objectiveStep(of: lp),
++            integrality: tolerances.integrality, feasibility: tolerances.primalFeasibility,
++            nodeIterationLimit: Swift.max(1_000, 10 * (searchLP.m + searchLP.n)),
+             tree: tree, sink: sink, deadline: deadline, rootState: rootState,
+             budget: ConcurrencyBudget(threads: threads, occupied: workerCount), context: nested,
+             evaluator: evaluator, seed: seed, flip: lp.sense == .maximize ? -1 : 1)
+ 
+-        // The root is node 0. Its bound follows the rule of every node (STB-03.5): the smaller
+-        // of its objective and the checked bound; with no checked bound, no parent's either.
+-        let rootBound = rootResult.nodeBound(objective: rootObjective, parent: -.infinity)
+         let rootNode = Node<Engine.State>(
+             id: 0, changes: [], bound: rootBound, depth: 0, estimate: rootObjective, parentState: nil,
+             branch: nil, attempt: 0)
+@@ -336,7 +394,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+             let expansion = try await search.expand(
+                 node: rootNode, changes: [], objective: rootObjective, bound: rootBound, x: rootX,
+                 reducedCosts: rootReducedCosts,
+-                state: rootResult.state, worker: &worker, gate: &gate, scratch: &rootScratch)
++                state: rootBasis, worker: &worker, gate: &gate, scratch: &rootScratch)
+             rootChildren = expansion.children
+             rootPruned = expansion.pruned
+             rootIterationsTotal += expansion.iterations
+diff --git a/Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift b/Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift
+index 4e8d7bd..d2d49e7 100644
+--- a/Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift
+@@ -162,6 +162,22 @@ struct CutLoopResult: Sendable {
+     /// round's cuts has no point. The cuts hold at every integer point, so the integer problem
+     /// has none either. `lp` is that LP.
+     var infeasible: Bool
++    /// The objective of the last re-solve at its point `x`, in the minimization form; `nil`
++    /// when no round finished. It is the engine's number for the LP with every cut and no
++    /// bound (`bound` is). The search takes it as the objective of the tree's root (§6.8).
++    var objective: Double? = nil
++    /// The reduced costs of the last re-solve for the columns of `lp`: its n structural
++    /// columns, then the logicals of its rows, cut rows included; `nil` when no round
++    /// finished. That re-solve had every cut of the rounds. `CutLoop.droppingSlackCuts` takes
++    /// out the entries of the logicals that go; the others are the reduced costs of the
++    /// smaller LP at `basis` in exact arithmetic, the multiplier of a row with a basic logical
++    /// being 0 (`D2` of `verification/lean/DroppedCuts.lean`). Where `infeasible`, `objective`
++    /// and these are of a run that ended without a point, and say nothing.
++    var reducedCosts: [Double]? = nil
++    /// `bound` as it stood after each round that finished, in their order: never decreasing,
++    /// and its last entry is `bound`. A round that ends infeasible has an entry too, the bound
++    /// of the round before. The search reports the rounds that raised it (§6.8).
++    var roundBounds: [Double] = []
+ }
+ 
+ extension CutLoop {
+@@ -322,11 +338,13 @@ extension CutLoop {
+             case .iterationLimit, .numericalFailure, .unbounded, .cutoff, .stopped: return false
+             }
+             (result.lp, result.x, result.basis) = (next, outcome.x, outcome.basis)
++            (result.objective, result.reducedCosts) = (outcome.objective, outcome.d)
+             result.cuts += chosen
+             result.summary.rounds += 1
+             for cut in chosen { result.summary.count(cut.family, applied: 1) }
+             let before = result.bound
+             if let bound = outcome.dualBound { result.bound = Swift.max(before, bound) }
++            result.roundBounds.append(result.bound)
+             let isStalled = result.bound - before < stallTolerance * Swift.max(1, Swift.abs(result.bound))
+             stalled = isStalled ? stalled + 1 : 0
+             return !result.infeasible && stalled < stalledRounds
+@@ -392,8 +410,11 @@ extension CutLoop {
+     /// cut can change its name. **The basis** has the statuses of the `n + m` columns and rows
+     /// of `original` as they were, then those of the kept logicals, none of them basic; its
+     /// `basic` is the list there was, in its order, without the logicals of the cuts that went.
+-    /// `x`, `bound`, `summary` and `infeasible` come back as they are (`runCutLoop` counts
+-    /// `summary.kept`). A result with no slack cut comes back as it is, names included.
++    /// `x`, `bound`, `objective`, `roundBounds`, `summary` and `infeasible` come back as they
++    /// are (`runCutLoop` counts `summary.kept`). **The reduced costs** lose the entries of the
++    /// logicals that went, as the statuses do; a list that has not one entry for each column
++    /// and row of `result.lp` comes back as `nil`. A result with no slack cut comes back as it
++    /// is, names included.
+     ///
+     /// **Why the smaller LP will do**, in exact arithmetic and for any set of rows whose
+     /// logicals are basic (`verification/lean/DroppedCuts.lean`): the basis without them is a
+@@ -447,6 +468,9 @@ extension CutLoop {
+         reduced.basis = Basis(
+             status: Array(result.basis.status[..<(n + m)]) + binding.map { result.basis.status[n + $0] },
+             basic: result.basis.basic.filter { Int($0) < n + m })
++        reduced.reducedCosts = result.reducedCosts.flatMap { d in
++            d.count == n + result.lp.m ? Array(d[..<(n + m)]) + binding.map { d[n + $0] } : nil
++        }
+         return reduced
+     }
+ }
+diff --git a/Sources/ZTronLPBranchAndBound/SearchTree.swift b/Sources/ZTronLPBranchAndBound/SearchTree.swift
+index 0586ec0..255deb7 100644
+--- a/Sources/ZTronLPBranchAndBound/SearchTree.swift
++++ b/Sources/ZTronLPBranchAndBound/SearchTree.swift
+@@ -660,17 +660,24 @@ actor SearchTree<State: Sendable> {
+         warnings.append(text)
+     }
+ 
++    /// The event for `bound`, a proven bound in the minimization form, when it is finite and
++    /// above the last one reported by more than 1e-9 of it, with a floor of 1; `nil` otherwise.
++    /// It is then the last one reported. The search calls it for the rounds of the cut loop,
++    /// before the tree has a node (specification v0.2 §6.8), and `progressEvents` for the
++    /// tree's own bound, which therefore does not repeat the bound of the last round.
++    func boundEvent(_ bound: Double, flip: Double) -> SolverEvent? {
++        guard bound > lastBound + 1e-9 * Swift.max(1, Swift.abs(bound)), bound.isFinite else { return nil }
++        lastBound = bound
++        return .boundImproved(bound: flip * bound, gap: relativeGap ?? .infinity)
++    }
++
+     /// Events due after a node: an improved bound, and node counts at most every 100 ms
+     /// (every 100 nodes in deterministic mode, so the event sequence does not depend on timing).
+     ///
+     /// `flip` is −1 for a maximization model, whose reported bound is the negated internal one.
+     func progressEvents(flip: Double) -> [SolverEvent] {
+         var events: [SolverEvent] = []
+-        let bound = provenBound
+-        if bound > lastBound + 1e-9 * Swift.max(1, Swift.abs(bound)), bound.isFinite {
+-            lastBound = bound
+-            events.append(.boundImproved(bound: flip * bound, gap: relativeGap ?? .infinity))
+-        }
++        if let event = boundEvent(provenBound, flip: flip) { events.append(event) }
+         if deterministic {
+             if nodesProcessed % 100 == 0 { events.append(.nodes(processed: nodesProcessed, open: nodesOpen)) }
+         } else {
+diff --git a/Tests/ZTronLPBranchAndBoundTests/BranchAndBoundTests+Cuts.swift b/Tests/ZTronLPBranchAndBoundTests/BranchAndBoundTests+Cuts.swift
+new file mode 100644
+index 0000000..552cf86
+--- /dev/null
++++ b/Tests/ZTronLPBranchAndBoundTests/BranchAndBoundTests+Cuts.swift
+@@ -0,0 +1,426 @@
++// The cut loop in the search (specification v0.2 §6.8; group CUT-14): `BranchAndBound.search`
++// runs `CutLoop.runCutLoop` after the root LP, searches the LP with the cuts that the loop
++// kept, starts from its bound, and reports what it did.
++
++import Testing
++import ZTronLPCore
++import ZTronLPInteriorPoint
++import ZTronLPNumerics
++import ZTronLPSimplex
++import ZTronLPTestSupport
++@testable import ZTronLPBranchAndBound
++
++private let inf = Double.infinity
++
++@Suite struct BranchAndBoundCutWiringTests {
++    static let engines = [Simplex(.primal), Simplex(.dual)]
++
++    /// Four binaries and one row: max 8a + 11b + 6c + 4d, 5a + 7b + 4c + 3d ≤ 14. The LP optimum
++    /// is 22, the integer optimum 21.
++    static func knapsack(minimize: Bool = false) -> CompiledLP { CutTests().roundsKnapsack(minimize: minimize) }
++
++    /// The small pure-integer models of row CUT-12.6 (`CutTests.validityModel`): binaries,
++    /// integers up to 3, mixed boxes in both senses, and equations without an integer point.
++    static func model(_ k: Int) -> CompiledLP { CutTests().validityModel(k) }
++
++    static func applied(_ summary: CutSummary) -> Int { summary.applied.values.reduce(0, +) }
++
++    // MARK: CUT-14.1: the loop runs at the root
++
++    /// Row CUT-14.1. With a family switched on the loop runs after the root LP of a model with
++    /// integer columns; with `.none` it does not, and the summary is `.empty`.
++    @Test func theCutLoopRunsAtTheRoot() async throws {
++        for minimize in [false, true] {
++            let lp = Self.knapsack(minimize: minimize)
++            for engine in Self.engines {
++                let on = try await BranchAndBound(engine: engine, cuts: .default).solve(lp)
++                #expect(on.status == .optimal && abs(on.objectiveValue! - (minimize ? -21 : 21)) <= 1e-9)
++                #expect(on.cuts.rounds > 0, "\(engine.method): \(on.cuts)")
++                #expect(Self.applied(on.cuts) > 0 && on.cuts.rootBoundBefore != nil && on.cuts.rootBoundAfter != nil)
++                let off = try await BranchAndBound(engine: engine, cuts: .none).solve(lp)
++                #expect(off.status == .optimal && off.cuts == .empty)
++            }
++        }
++    }
++
++    /// One family is enough, and each is counted under its own name.
++    @Test func oneFamilyAloneRunsTheLoop() async throws {
++        let lp = Self.knapsack()
++        let gomory = try await BranchAndBound(cuts: Cuts(knapsackCover: false)).solve(lp)
++        #expect(gomory.cuts.rounds > 0 && gomory.cuts.applied[.knapsackCover] == nil)
++        #expect(gomory.cuts.applied[.gomory, default: 0] > 0)
++        let covers = try await BranchAndBound(cuts: Cuts(gomory: false)).solve(lp)
++        #expect(covers.cuts.rounds > 0 && covers.cuts.applied[.gomory] == nil)
++        #expect(covers.cuts.applied[.knapsackCover, default: 0] > 0)
++        for analysis in [gomory, covers] {
++            #expect(analysis.status == .optimal && abs(analysis.objectiveValue! - 21) <= 1e-9)
++        }
++    }
++
++    /// The interior point's state is a `Basis` too (its crossover's): the loop runs.
++    @Test func theLoopRunsAfterAnInteriorPointRoot() async throws {
++        let analysis = try await BranchAndBound(engine: InteriorPoint(), cuts: .default).solve(Self.knapsack())
++        #expect(analysis.status == .optimal && abs(analysis.objectiveValue! - 21) <= 1e-6)
++        #expect(analysis.cuts.rounds > 0)
++    }
++
++    /// Where there is nothing to cut the summary stays empty: a model without integer columns
++    /// (the loop is not called), and a root that is integral (it makes no round; only its
++    /// seconds are counted).
++    @Test func noLoopWithoutIntegerColumnsAndNoRoundAtAnIntegralRoot() async throws {
++        let pure = denseMIP(
++            c: [3, 5], rows: [[1, 0], [0, 2], [3, 2]], rl: [-inf, -inf, -inf], ru: [4, 12, 18], integer: [],
++            sense: .maximize)
++        let lpOnly = try await BranchAndBound(cuts: .default).solve(pure)
++        #expect(lpOnly.status == .optimal && lpOnly.cuts == .empty)
++        let corner = denseMIP(
++            c: [-1, -1], rows: [[1, 0], [1, 2]], rl: [-inf, -inf], ru: [2, 8], xu: [9, 9], integer: [0, 1])
++        let integral = try await BranchAndBound(cuts: .default).solve(corner)
++        #expect(integral.status == .optimal && integral.cuts.withoutTime == .empty)
++        // A root LP that is not optimal ends the search before the loop.
++        let empty = denseMIP(c: [1, 1], rows: [[1, 1], [1, 1]], rl: [-inf, 3], ru: [1, inf], integer: [0, 1])
++        let infeasible = try await BranchAndBound(cuts: .default).solve(empty)
++        #expect(infeasible.status == .infeasible && infeasible.cuts == .empty)
++    }
++
++    // MARK: CUT-14.2: the tree searches the loop's LP from the loop's root
++
++    /// Row CUT-14.2. 10 models in a debug build, 30 in a release build, each with both simplex
++    /// engines: the search with cuts and the search without end with the same status, and where
++    /// there is an integer point with the optimum by enumeration to 1e-6, at a point that is
++    /// integral and feasible for the model as given.
++    @Test func cutsDoNotChangeTheOptimum() async throws {
++        #if DEBUG
++            let models = 10
++        #else
++            let models = 30
++        #endif
++        var (withRounds, withKeptCuts, optimal) = (0, 0, 0)
++        for k in 0..<models {
++            let lp = Self.model(k)
++            let expected = bruteForce(lp)
++            for engine in Self.engines {
++                let off = try await BranchAndBound(engine: engine, cuts: .none).solve(lp)
++                let on = try await BranchAndBound(engine: engine, cuts: .default).solve(lp)
++                let label = "model \(k), \(engine.method)"
++                #expect(on.status == off.status, "\(label): \(on.status) with cuts, \(off.status) without")
++                if on.cuts.rounds > 0 { withRounds += 1 }
++                if on.cuts.kept > 0 { withKeptCuts += 1 }
++                guard let expected else {
++                    #expect(on.status == .infeasible && on.primal == nil, "\(label): \(on.status)")
++                    continue
++                }
++                for (name, analysis) in [("with cuts", on), ("without", off)] {
++                    #expect(analysis.status == .optimal, "\(label) \(name): \(analysis.status)")
++                    guard let objective = analysis.objectiveValue, let x = analysis.primal else {
++                        Issue.record("\(label) \(name): no incumbent")
++                        continue
++                    }
++                    #expect(abs(objective - expected) <= 1e-6, "\(label) \(name): \(objective), enumeration \(expected)")
++                    #expect(isIntegralAndFeasible(lp, x), "\(label) \(name)")
++                }
++                optimal += 1
++            }
++        }
++        // The test is of searches on an LP with cuts: most models keep some.
++        #expect(withRounds >= models && withKeptCuts >= models, "\(withRounds) searches with a round, \(withKeptCuts) with a kept cut")
++        #expect(optimal >= models)
++    }
++
++    /// The tree starts from the loop's LP and bound, not from the relaxation as given: a search
++    /// that may process the root alone has proved the loop's bound at least. On these
++    /// maximizations the bound comes down by the cuts, by 1 or more.
++    @Test func theTreeStartsFromTheBoundOfTheLoop() async throws {
++        for (name, lp) in [("knapsack", Self.knapsack()), ("model 21", Self.model(21)), ("model 27", Self.model(27))] {
++            for engine in Self.engines {
++                let analysis = try await BranchAndBound(
++                    engine: engine, heuristics: .none, cuts: .default, nodeLimit: 1, deterministic: true
++                ).solve(lp)
++                let label = "\(name), \(engine.method)"
++                let (before, after) = (try #require(analysis.cuts.rootBoundBefore), try #require(analysis.cuts.rootBoundAfter))
++                #expect(after <= before - 1, "\(label): the bound went from \(before) to \(after)")
++                let bound = try #require(analysis.bound, "\(label): \(analysis.status)")
++                #expect(bound <= after + 1e-9 * max(1, abs(after)), "\(label): the search proved \(bound), the loop \(after)")
++            }
++        }
++    }
++
++    /// With one worker and with several the tree's engines are built on the LP with the cuts:
++    /// the same optimum, and the root alone proves it on the knapsack, where the cuts close
++    /// the gap.
++    @Test func everyWorkerSearchesTheLPWithTheCuts() async throws {
++        for threads in [1, 4] {
++            var context = SolveContext()
++            context.threads = threads
++            let knapsack = try await BranchAndBound(engine: Simplex(.dual), cuts: .default).solve(Self.knapsack(), context: context)
++            #expect(knapsack.status == .optimal && abs(knapsack.objectiveValue! - 21) <= 1e-9)
++            #expect(knapsack.nodesProcessed == 1 && knapsack.cuts.kept > 0, "\(threads) threads: \(knapsack.nodesProcessed) nodes")
++            // A model whose search goes on after the root with cuts as rows.
++            let lp = InstanceGenerator.randomMILP(rows: 12, columns: 60, seed: 4242, upper: 1)
++            let off = try await BranchAndBound(engine: Simplex(.dual), cuts: .none).solve(lp, context: context)
++            let on = try await BranchAndBound(engine: Simplex(.dual), cuts: .default).solve(lp, context: context)
++            #expect(on.status == .optimal && off.status == .optimal)
++            #expect(on.cuts.kept > 0 && on.nodesProcessed > 1, "\(threads) threads: \(on.cuts), \(on.nodesProcessed) nodes")
++            // Both are within the default gap of the optimum.
++            let allowance = 2 * 1e-4 * max(1, abs(off.objectiveValue!))
++            #expect(abs(on.objectiveValue! - off.objectiveValue!) <= allowance, "\(threads) threads: \(on.objectiveValue!), \(off.objectiveValue!)")
++            #expect(isIntegralAndFeasible(lp, on.primal!))
++        }
++    }
++
++    // MARK: CUT-14.3: an infeasible loop ends the search
++
++    /// Row CUT-14.3: 2x + 2y = 3 over integers in [0, 3] has no integer point.
++    ///
++    /// The loop does not prove it on this model (its one tableau row has integer coefficients
++    /// only, and the separator refuses it): the search answers by branching, with cuts and
++    /// without. `anInfeasibleLoopEndsTheSearchBeforeTheTree` is the test of the path.
++    @Test func anInfeasibleCutLPEndsTheSearch() async throws {
++        let lp = denseMIP(c: [1, 1], rows: [[2, 2]], rl: [3], ru: [3], xu: [3, 3], integer: [0, 1])
++        #expect(bruteForce(lp) == nil)
++        for engine in Self.engines {
++            let analysis = try await BranchAndBound(engine: engine, cuts: .default).solve(lp)
++            #expect(analysis.status == .infeasible && analysis.primal == nil && analysis.objectiveValue == nil)
++        }
++    }
++
++    /// Models whose LP with the cuts of some round has no point (equations with even
++    /// coefficients and an odd right-hand side): the answer is `.infeasible` with the root
++    /// analysis, the summary of the loop, and no node. Without cuts the tree is what proves
++    /// it, in several nodes.
++    @Test func anInfeasibleLoopEndsTheSearchBeforeTheTree() async throws {
++        for k in [4, 19, 29] {
++            let lp = Self.model(k)
++            #expect(bruteForce(lp) == nil)
++            for engine in Self.engines {
++                let label = "model \(k), \(engine.method)"
++                let on = try await BranchAndBound(engine: engine, cuts: .default).solve(lp)
++                #expect(on.status == .infeasible && on.primal == nil && on.bound == nil, "\(label): \(on.status)")
++                #expect(on.nodesProcessed == 0 && on.nodesOpen == 0 && on.lpIterations == 0, "\(label): \(on.nodesProcessed) nodes")
++                #expect(on.cuts.rounds > 0 && on.cuts.kept == Self.applied(on.cuts), "\(label): \(on.cuts)")
++                // The root analysis is of the relaxation as given, which has a point.
++                #expect(on.root.status == .optimal && on.root.basis.basic.count == lp.m, "\(label)")
++                let off = try await BranchAndBound(engine: engine, cuts: .none).solve(lp)
++                #expect(off.status == .infeasible && off.nodesProcessed > 1, "\(label): \(off.nodesProcessed) nodes without cuts")
++            }
++        }
++    }
++
++    // MARK: CUT-14.4: the rounds report their bounds
++
++    /// The loop as the search runs it on `lp`: after the bounds-only presolve and the engine's
++    /// root LP, from the root's checked bound. The loop is deterministic, so this is the run
++    /// of the search.
++    static func loopOfTheSearch(_ lp: CompiledLP, engine: Simplex) async throws -> (start: Double, result: CutLoopResult) {
++        let reduced = Presolve.run(lp, tolerances: engine.searchTolerances, mode: .boundsOnly).reduced
++        let context = SolveContext().nested()
++        var worker = engine.makeWorker(lp: reduced, context: context)
++        var gate = WorkGate(deadline: .none)
++        let root = try await engine.solveRoot(&worker, gate: &gate)
++        guard case .optimal(let objective, let x, _) = root.outcome else { throw WiringTestError.rootNotOptimal }
++        let start = root.nodeBound(objective: objective, parent: -.infinity)
++        let result = try await CutLoop.runCutLoop(
++            lp: reduced, x: x, basis: root.state, objective: start, options: .default,
++            tolerances: engine.searchTolerances, context: context, gate: &gate)
++        return (start, result)
++    }
++
++    enum WiringTestError: Error { case rootNotOptimal }
++
++    /// Row CUT-14.4. The listener gets one `.boundImproved` for each round of the loop that
++    /// raised the bound, with that round's bound to the last bit, in the order of the rounds,
++    /// before any event of a node (a node count or an incumbent). The tree's own bound events
++    /// go on from the last of them: no bound is reported twice, and none goes back.
++    @Test func cutRoundsReportBoundImprovements() async throws {
++        var (severalImprovements, events) = (0, 0)
++        let models: [(String, CompiledLP)] =
++            [("knapsack", Self.knapsack()), ("knapsack as a minimization", Self.knapsack(minimize: true))]
++            + [0, 3, 7, 8, 11, 12, 27].map { ("model \($0)", Self.model($0)) }
++        for (name, lp) in models {
++            for engine in Self.engines {
++                let label = "\(name), \(engine.method)"
++                let (start, loop) = try await Self.loopOfTheSearch(lp, engine: engine)
++                let flip: Double = lp.sense == .maximize ? -1 : 1
++                // The rounds that raised the bound, each by more than the 1e-9 of the tree's rule.
++                var (expected, last) = ([Double](), start)
++                for bound in loop.roundBounds where bound > last {
++                    #expect(bound > last + 1e-9 * max(1, abs(bound)), "\(label): a round raised \(last) to \(bound) only")
++                    expected.append(flip * bound)
++                    last = bound
++                }
++                #expect(!expected.isEmpty, "\(label): no round raised the bound")
++                if expected.count >= 2 { severalImprovements += 1 }
++
++                let tap = EventTap()
++                var context = SolveContext()
++                context.progress = tap.callback
++                let analysis = try await BranchAndBound(engine: engine, cuts: .default, deterministic: true)
++                    .solve(lp, context: context)
++                let recorded = await tap.finish()
++                #expect(analysis.cuts.withoutTime == loop.summary.withoutTime, "\(label): the search ran another loop")
++
++                var bounds: [Double] = []
++                var firstNodeEvent: Int? = nil
++                var lastRoundEvent: Int? = nil
++                for (index, event) in recorded.enumerated() {
++                    switch event {
++                    case .boundImproved(let bound, _):
++                        bounds.append(bound)
++                        if bounds.count == expected.count { lastRoundEvent = index }
++                    case .nodes, .newIncumbent:
++                        if firstNodeEvent == nil { firstNodeEvent = index }
++                    default: break
++                    }
++                }
++                #expect(Array(bounds.prefix(expected.count)) == expected, "\(label): \(bounds) reported, the rounds gave \(expected)")
++                if let lastRoundEvent, let firstNodeEvent {
++                    #expect(lastRoundEvent < firstNodeEvent, "\(label): a node event came before the bound of a round")
++                }
++                // In the minimization form every bound reported is above the one before it.
++                let raised = bounds.map { flip * $0 }
++                #expect(zip(raised, raised.dropFirst()).allSatisfy { $0 < $1 }, "\(label): \(bounds)")
++                events += expected.count
++            }
++        }
++        #expect(severalImprovements >= 8 && events >= 40, "\(severalImprovements) loops with two improving rounds, \(events) events")
++    }
++
++    /// Without cuts nothing is reported before the root is expanded, and with cuts whose loop
++    /// makes no round the events are those of the search without cuts.
++    @Test func noRoundReportsNoBound() async throws {
++        let corner = denseMIP(
++            c: [-1, -1], rows: [[1, 0], [1, 2]], rl: [-inf, -inf], ru: [2, 8], xu: [9, 9], integer: [0, 1])
++        var sequences: [[SolverEvent]] = []
++        for cuts in [Cuts.none, .default] {
++            let tap = EventTap()
++            var context = SolveContext()
++            context.progress = tap.callback
++            let analysis = try await BranchAndBound(cuts: cuts, deterministic: true).solve(corner, context: context)
++            #expect(analysis.status == .optimal && analysis.cuts.rounds == 0)
++            sequences.append(BranchAndBoundDeterminismTests.strip(await tap.finish()))
++        }
++        #expect(sequences[0] == sequences[1])
++        #expect(sequences[0].contains { if case .boundImproved = $0 { true } else { false } })
++    }
++
++    // MARK: CUT-14.5: the analysis
++
++    /// Row CUT-14.5. `root` is the engine's analysis of the relaxation as given: the same with
++    /// cuts as without, with a basis of the model's own rows. `cuts` is the loop's summary: its
++    /// bound before is the root's objective to 1e-9, its bound after is the tighter one, and it
++    /// keeps no more cuts than it applied.
++    @Test func theRootAnalysisIgnoresCuts() async throws {
++        let models: [(String, CompiledLP)] =
++            [("knapsack", Self.knapsack()), ("knapsack as a minimization", Self.knapsack(minimize: true))]
++            + (0..<9).map { ("model \($0)", Self.model($0)) }
++        for (name, lp) in models {
++            for engine in Self.engines {
++                let label = "\(name), \(engine.method)"
++                let off = try await BranchAndBound(engine: engine, cuts: .none, deterministic: true).solve(lp)
++                let on = try await BranchAndBound(engine: engine, cuts: .default, deterministic: true).solve(lp)
++                #expect(on.root.status == off.root.status && on.root.objectiveValue == off.root.objectiveValue, "\(label)")
++                #expect(on.root.primal == off.root.primal && on.root.basis == off.root.basis, "\(label)")
++                #expect(on.root.iterations == off.root.iterations && on.finalBasis == off.finalBasis, "\(label)")
++                #expect(on.root.basis.status.count == lp.n + lp.m && on.root.basis.basic.count == lp.m, "\(label)")
++                let summary = on.cuts
++                #expect(summary.rounds > 0 && summary.rounds <= Cuts.default.maxRounds, "\(label): \(summary.rounds) rounds")
++                let (root, before, after) = (
++                    try #require(on.root.objectiveValue), try #require(summary.rootBoundBefore),
++                    try #require(summary.rootBoundAfter))
++                #expect(abs(root - before) <= 1e-9, "\(label): the root has \(root), the summary \(before)")
++                // In the sense of the model: a maximization's bound comes down.
++                #expect(lp.sense == .maximize ? after <= before : after >= before, "\(label): \(before) to \(after)")
++                #expect(summary.kept <= Self.applied(summary), "\(label): \(summary.kept) kept of \(Self.applied(summary))")
++                #expect(summary.lpIterations > 0 && summary.seconds >= 0, "\(label)")
++                // The analysis of an optimal search holds the model's point, not the cut LP's.
++                if on.status == .optimal { #expect(on.primal?.count == lp.n && isIntegralAndFeasible(lp, on.primal!), "\(label)") }
++            }
++        }
++    }
++
++    // MARK: CUT-14.6: fewer nodes with cuts, and nothing changed without
++
++    /// Row CUT-14.6. On the knapsack model, in both senses and with both engines, the search
++    /// with the default cuts processes fewer nodes than the search without, and both prove the
++    /// optimum 21 (−21 as a minimization). The search without cuts has to need more than one
++    /// node, or the comparison would say nothing.
++    @Test func aKnapsackModelNeedsFewerNodesWithCuts() async throws {
++        for minimize in [false, true] {
++            let lp = Self.knapsack(minimize: minimize)
++            let optimum = minimize ? -21.0 : 21.0
++            for engine in Self.engines {
++                let label = "knapsack\(minimize ? " as a minimization" : ""), \(engine.method)"
++                let off = try await BranchAndBound(engine: engine, cuts: .none, deterministic: true).solve(lp)
++                let on = try await BranchAndBound(engine: engine, cuts: .default, deterministic: true).solve(lp)
++                #expect(off.status == .optimal && abs(off.objectiveValue! - optimum) <= 1e-9, "\(label): without cuts \(off.status)")
++                #expect(on.status == .optimal && abs(on.objectiveValue! - optimum) <= 1e-9, "\(label): with cuts \(on.status)")
++                #expect(off.nodesProcessed > 1, "\(label): \(off.nodesProcessed) nodes without cuts")
++                #expect(
++                    on.nodesProcessed < off.nodesProcessed,
++                    "\(label): \(on.nodesProcessed) nodes with cuts, \(off.nodesProcessed) without")
++            }
++        }
++    }
++
++    /// Without cuts, which is the default, the search is what it was before the cut loop was
++    /// wired in: the status, the objective, the nodes, the LP iterations, the incumbents, the
++    /// events of the progress listener, and an empty cut summary. The numbers of the table were
++    /// recorded on 2026-12-18 on the code before group CUT-14, with `deterministic: true`,
++    /// `seed: 7` and one thread; a deliberate change to the search without cuts has to record
++    /// them again. Each search runs twice, with the `cuts` parameter left out and with
++    /// `cuts: .none` written out.
++    @Test func aSearchWithoutCutsIsWhatItWasBeforeTheLoop() async throws {
++        struct Recorded {
++            let name: String
++            let lp: CompiledLP
++            let method: String
++            let status: SolveStatus
++            let objective: Double?
++            let nodes: Int
++            let lpIterations: Int
++            let incumbents: Int
++            let boundEvents: Int
++            let events: Int
++        }
++        let random = InstanceGenerator.randomMILP(rows: 10, columns: 40, seed: 9, upper: 1)
++        let mixed = InstanceGenerator.randomMILP(
++            rows: 6, columns: 24, seed: 503, integerFraction: 0.5, upper: 2, integralData: false)
++        let table: [Recorded] = [
++            Recorded(name: "random 10x40", lp: random, method: "primal", status: .optimal, objective: 413, nodes: 426, lpIterations: 3190, incumbents: 10, boundEvents: 6, events: 22),
++            Recorded(name: "random 10x40", lp: random, method: "dual", status: .optimal, objective: 413, nodes: 489, lpIterations: 2609, incumbents: 10, boundEvents: 7, events: 23),
++            Recorded(name: "knapsack", lp: Self.knapsack(), method: "primal", status: .optimal, objective: 21, nodes: 7, lpIterations: 28, incumbents: 2, boundEvents: 3, events: 7),
++            Recorded(name: "knapsack", lp: Self.knapsack(), method: "dual", status: .optimal, objective: 21, nodes: 7, lpIterations: 19, incumbents: 2, boundEvents: 3, events: 7),
++            Recorded(name: "model 21", lp: Self.model(21), method: "primal", status: .optimal, objective: 159, nodes: 17, lpIterations: 74, incumbents: 2, boundEvents: 7, events: 11),
++            Recorded(name: "model 21", lp: Self.model(21), method: "dual", status: .optimal, objective: 159, nodes: 18, lpIterations: 63, incumbents: 2, boundEvents: 7, events: 11),
++            Recorded(name: "model 14", lp: Self.model(14), method: "primal", status: .infeasible, objective: nil, nodes: 48, lpIterations: 102, incumbents: 0, boundEvents: 6, events: 8),
++            Recorded(name: "model 14", lp: Self.model(14), method: "dual", status: .infeasible, objective: nil, nodes: 48, lpIterations: 86, incumbents: 0, boundEvents: 6, events: 8),
++            Recorded(name: "mixed 6x24", lp: mixed, method: "primal", status: .optimal, objective: 425.20215067985106, nodes: 2, lpIterations: 25, incumbents: 3, boundEvents: 1, events: 6),
++            Recorded(name: "mixed 6x24", lp: mixed, method: "dual", status: .optimal, objective: 425.20215067985106, nodes: 2, lpIterations: 17, incumbents: 3, boundEvents: 1, events: 6),
++        ]
++        for row in table {
++            let engine = Simplex(row.method == "primal" ? .primal : .dual)
++            for written in [false, true] {
++                let label = "\(row.name), \(row.method), cuts \(written ? "written out" : "left out")"
++                let tap = EventTap()
++                var context = SolveContext()
++                context.threads = 1
++                context.progress = tap.callback
++                let search =
++                    written
++                    ? BranchAndBound(engine: engine, cuts: .none, deterministic: true, seed: 7)
++                    : BranchAndBound(engine: engine, deterministic: true, seed: 7)
++                let analysis = try await search.solve(row.lp, context: context)
++                let events = await tap.finish()
++                #expect(analysis.status == row.status, "\(label): \(analysis.status)")
++                #expect(analysis.objectiveValue == row.objective, "\(label): \(String(describing: analysis.objectiveValue))")
++                #expect(analysis.nodesProcessed == row.nodes, "\(label): \(analysis.nodesProcessed) nodes")
++                #expect(analysis.lpIterations == row.lpIterations, "\(label): \(analysis.lpIterations) LP iterations")
++                #expect(analysis.incumbents == row.incumbents, "\(label): \(analysis.incumbents) incumbents")
++                let bounds = events.filter { if case .boundImproved = $0 { true } else { false } }.count
++                #expect(bounds == row.boundEvents, "\(label): \(bounds) bound events")
++                #expect(events.count == row.events, "\(label): \(events.count) events")
++                #expect(analysis.cuts == .empty, "\(label): \(analysis.cuts)")
++            }
++        }
++    }
++}
+diff --git a/Tests/ZTronLPBranchAndBoundTests/CutTests+LastResolve.swift b/Tests/ZTronLPBranchAndBoundTests/CutTests+LastResolve.swift
+new file mode 100644
+index 0000000..65493d4
+--- /dev/null
++++ b/Tests/ZTronLPBranchAndBoundTests/CutTests+LastResolve.swift
+@@ -0,0 +1,133 @@
++// What the cut loop's result carries for the search (CUT-14.2, CUT-14.4): the objective and
++// the reduced costs of its last re-solve, and its bound after each round.
++
++import Foundation
++import Testing
++import ZTronLPCore
++import ZTronLPNumerics
++import ZTronLPSimplex
++import ZTronLPTestSupport
++@testable import ZTronLPBranchAndBound
++
++extension CutTests {
++    // MARK: CUT-14.2: the objective and the reduced costs of the last re-solve
++
++    /// A loop that made a round hands back the objective of its last re-solve, which is the
++    /// value of its point, and one reduced cost for each column and each row of its LP. A
++    /// loop without a round hands back neither.
++    @Test func theResultCarriesTheObjectiveAndTheReducedCostsOfItsLastReSolve() async throws {
++        var rounds = 0
++        for (k, solved) in try await roundsRelaxations(seed: 0x14_02).enumerated() {
++            for keeping in [false, true] {
++                let result = try await roundsRun(solved, keepingSlackCuts: keeping)
++                guard result.summary.rounds > 0, !result.infeasible else { continue }
++                rounds += 1
++                let objective = try #require(result.objective, "LP \(k)")
++                let value = zip(result.lp.c, result.x).reduce(result.lp.c0) { $0 + $1.0 * $1.1 }
++                #expect(abs(objective - value) <= 1e-9 * max(1, abs(value)), "LP \(k): \(objective), the point has \(value)")
++                let d = try #require(result.reducedCosts, "LP \(k)")
++                #expect(d.count == result.lp.n + result.lp.m, "LP \(k): \(d.count) reduced costs")
++                // A basic column has no reduced cost.
++                for index in result.basis.basic { #expect(abs(d[Int(index)]) <= 1e-9, "LP \(k), column \(index): \(d[Int(index)])") }
++            }
++        }
++        #expect(rounds >= 60, "\(rounds) results with a round")
++        // An integral root: no round, and nothing of a re-solve.
++        let none = try await roundsRun(try await roundsRoot(lastResolveCorner), keepingSlackCuts: false)
++        #expect(none.summary.rounds == 0 && none.objective == nil && none.reducedCosts == nil && none.roundBounds.isEmpty)
++    }
++
++    /// min −x − y, x ≤ 2, x + 2y ≤ 8, integers in [0, 9]: the LP optimum (2, 3) is integral.
++    var lastResolveCorner: CompiledLP {
++        denseMIP(
++            c: [-1, -1], rows: [[1, 0], [1, 2]], rl: [-.infinity, -.infinity], ru: [2, 8], xu: [9, 9], integer: [0, 1])
++    }
++
++    /// The reduced costs handed back are those of the LP handed back at the basis handed back:
++    /// the engine's run on it from that basis, where it takes no pivot, gives the same numbers
++    /// to 1e-7 of the largest cost. (It takes a pivot on about 1 result in 100, §13.17 item 47.)
++    @Test func theReducedCostsAreThoseOfTheLPWithoutTheSlackCuts() async throws {
++        var (compared, dropped) = (0, 0)
++        for (k, solved) in try await roundsRelaxations(seed: 0x14_03).enumerated() {
++            let result = try await roundsRun(solved, keepingSlackCuts: false)
++            guard result.summary.rounds > 0, !result.infeasible, let d = result.reducedCosts else { continue }
++            var gate = WorkGate(deadline: .none)
++            var engine = Simplex(.dual, presolve: false).makeEngine(for: result.lp, context: SolveContext())
++            let outcome = try await engine.run(
++                method: .dual, warmStart: .basis(result.basis), cutoff: nil, iterationLimit: nil, gate: &gate)
++            guard case .optimal = outcome.status, outcome.iterations == 0 else { continue }
++            compared += 1
++            if result.summary.kept < result.summary.applied.values.reduce(0, +) { dropped += 1 }
++            let scale = max(1, result.lp.c.map { abs($0) }.max() ?? 0)
++            let worst = zip(d, outcome.d).map { abs($0 - $1) }.max() ?? 0
++            #expect(d.count == outcome.d.count && worst <= 1e-7 * scale, "LP \(k): the reduced costs differ by \(worst)")
++        }
++        #expect(compared >= 30 && dropped >= 20, "\(compared) results compared, \(dropped) of them without a slack cut that went")
++    }
++
++    /// The dropping takes the reduced costs of the logicals that go and leaves the others, as
++    /// it does with the statuses; a list of another length is not handed on.
++    @Test func droppingTakesTheReducedCostsOfTheCutsThatGo() async throws {
++        var lost = 0
++        for (k, solved) in try await roundsRelaxations(seed: 0x14_04).enumerated() {
++            let whole = try await roundsRun(solved, keepingSlackCuts: true)
++            guard whole.summary.rounds > 0, !whole.infeasible, let d = whole.reducedCosts else { continue }
++            let (n, m) = (solved.lp.n, solved.lp.m)
++            let binding = CutLoop.bindingCuts(of: whole, originalRows: m)
++            let reduced = CutLoop.droppingSlackCuts(whole, original: solved.lp)
++            #expect(reduced.reducedCosts == Array(d[..<(n + m)]) + binding.map { d[n + $0] }, "LP \(k)")
++            #expect(reduced.reducedCosts?.count == n + reduced.lp.m, "LP \(k)")
++            #expect(reduced.objective == whole.objective && reduced.roundBounds == whole.roundBounds, "LP \(k)")
++            guard binding.count < whole.cuts.count else { continue }
++            lost += 1
++            var short = whole
++            short.reducedCosts = Array(d.dropLast())
++            #expect(CutLoop.droppingSlackCuts(short, original: solved.lp).reducedCosts == nil, "LP \(k)")
++            var none = whole
++            none.reducedCosts = nil
++            #expect(CutLoop.droppingSlackCuts(none, original: solved.lp).reducedCosts == nil, "LP \(k)")
++        }
++        #expect(lost >= 20, "\(lost) results lost a cut")
++    }
++
++    // MARK: CUT-14.4: the bound after each round
++
++    /// One bound for each round that finished, never decreasing, never below the bound handed
++    /// in, the last of them the bound of the result; none without a round. The bound after
++    /// round k is the bound of the loop that may make k rounds.
++    @Test func theResultCarriesTheBoundOfEveryRound() async throws {
++        var (rounds, raised) = (0, 0)
++        for (k, solved) in try await roundsRelaxations(seed: 0x14_05).enumerated() {
++            let result = try await roundsRun(solved)
++            let bounds = result.roundBounds
++            #expect(bounds.count == result.summary.rounds, "LP \(k): \(bounds.count) bounds, \(result.summary.rounds) rounds")
++            guard let last = bounds.last else { continue }
++            rounds += 1
++            #expect(last == result.bound && bounds[0] >= loopObjective(solved), "LP \(k): \(bounds)")
++            #expect(zip(bounds, bounds.dropFirst()).allSatisfy { $0 <= $1 }, "LP \(k): \(bounds)")
++            if last > loopObjective(solved) { raised += 1 }
++            if k % 8 == 0 {
++                for round in 1...bounds.count {
++                    let shorter = try await roundsRun(solved, Cuts(maxRounds: round))
++                    #expect(shorter.roundBounds == Array(bounds.prefix(round)), "LP \(k), \(round) rounds")
++                }
++            }
++        }
++        #expect(rounds >= 30 && raised >= 30, "\(rounds) loops with a round, \(raised) raised the bound")
++    }
++
++    /// A round that ends infeasible has an entry too: the bound of the round before.
++    @Test func anInfeasibleRoundKeepsTheBoundOfTheRoundBefore() async throws {
++        var infeasible = 0
++        for k in [4, 19, 29] {
++            let solved = try await roundsRoot(validityModel(k))
++            let result = try await roundsRun(solved)
++            guard result.infeasible else { continue }
++            infeasible += 1
++            let bounds = result.roundBounds
++            #expect(bounds.count == result.summary.rounds && bounds.count >= 2, "model \(k): \(bounds)")
++            #expect(bounds.last == result.bound && bounds.last == bounds.dropLast().last, "model \(k): \(bounds)")
++        }
++        #expect(infeasible >= 2)
++    }
++}
+diff --git a/Tests/ZTronLPBranchAndBoundTests/GroupReviewFindingTests.swift b/Tests/ZTronLPBranchAndBoundTests/GroupReviewFindingTests.swift
+index 60aa232..55b5a35 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/GroupReviewFindingTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/GroupReviewFindingTests.swift
+@@ -517,16 +517,25 @@ enum RefusedBoundSearch {
+         #expect(expansion.pruned == 1 && expansion.pruned < stopped.currentCutoff())
+     }
+ 
+-    /// §4.4, "the cut loop's bound events" (struck): the search runs no cut loop. With the cut
+-    /// families on, it reports no cuts, and its answer and its bound events are those without.
++    /// §4.4, "the cut loop's bound events": struck while the search ran no cut loop, and built
++    /// by group CUT-14 (§6.8). Until then this test held that the search with the cut families
++    /// on reports no cuts and the bound events of the search without. Now: without the
++    /// families the search runs no loop and reports no cuts; with them it reports the loop's
++    /// rounds, and its answer and its proven bound are those without. Both report bounds that
++    /// only come down (a maximization) to the same last one. What the rounds report is in
++    /// `BranchAndBoundCutWiringTests.cutRoundsReportBoundImprovements`.
+     @Test func theSearchRunsNoCutLoop() async throws {
+         let lp = InstanceGenerator.randomMILP(rows: 6, columns: 12, seed: 5_300, upper: 3)
+         let with = try await solveRecording(BranchAndBound(cuts: .default, deterministic: true), lp)
+         let without = try await solveRecording(BranchAndBound(cuts: .none, deterministic: true), lp)
+-        #expect(with.analysis.cuts == .empty)
++        #expect(without.analysis.cuts == .empty)
++        #expect(with.analysis.cuts.rounds > 0)
+         #expect(with.analysis.objectiveValue == without.analysis.objectiveValue)
+         #expect(with.analysis.bound == without.analysis.bound)
+-        #expect(boundEvents(with.events) == boundEvents(without.events))
++        for events in [boundEvents(with.events), boundEvents(without.events)] {
++            #expect(zip(events, events.dropFirst()).allSatisfy { $0 > $1 }, "\(events)")
++        }
++        #expect(boundEvents(with.events).last == boundEvents(without.events).last)
+     }
+ }
+ 

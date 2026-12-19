@@ -1,0 +1,33 @@
+ 283 ✘ Test thePostsolvedBasisIsABasisAsReturned(_:) recorded an issue with 1 argument method → .primal at PresolveRoundTripGapTests.swift:59:32: Expectation failed: abs(x[j] - lp.xl[j]) <= 1e-9 * scale
+ 283 ✘ Test thePostsolvedBasisIsABasisAsReturned(_:) recorded an issue with 1 argument method → .dual at PresolveRoundTripGapTests.swift:59:32: Expectation failed: abs(x[j] - lp.xl[j]) <= 1e-9 * scale
+  55 ✘ Test presolveKeepsTheObjectivePrimal() recorded an issue at PresolveRoundTripTests.swift:126:9: Expectation failed: abs(a - b) <= tolerance * Swift.max(1, abs(b))
+  55 ✘ Test presolveKeepsTheObjectiveDual() recorded an issue at PresolveRoundTripTests.swift:126:9: Expectation failed: abs(a - b) <= tolerance * Swift.max(1, abs(b))
+   7 ✘ Test thePostsolvedBasisIsABasisAsReturned(_:) recorded an issue with 1 argument method → .primal at PresolveRoundTripGapTests.swift:60:32: Expectation failed: abs(x[j] - lp.xu[j]) <= 1e-9 * scale
+   7 ✘ Test thePostsolvedBasisIsABasisAsReturned(_:) recorded an issue with 1 argument method → .dual at PresolveRoundTripGapTests.swift:60:32: Expectation failed: abs(x[j] - lp.xu[j]) <= 1e-9 * scale
+   6 ✘ Test netlibRoundTrips() recorded an issue at PresolveRoundTripTests.swift:126:9: Expectation failed: abs(a - b) <= tolerance * Swift.max(1, abs(b))
+   1 ✘ Test thePostsolvedBasisIsABasisAsReturned(_:) with 2 test cases failed after 0.685 seconds with 580 issues.
+   1 ✘ Test run with 9 tests in 2 suites failed after 28.961 seconds with 696 issues.
+   1 ✘ Test presolveKeepsTheObjectivePrimal() failed after 1.360 seconds with 55 issues.
+   1 ✘ Test presolveKeepsTheObjectiveDual() failed after 1.209 seconds with 55 issues.
+   1 ✘ Test netlibRoundTrips() failed after 28.961 seconds with 6 issues.
+   1 ✘ Suite PresolveRoundTripTests failed after 28.961 seconds with 116 issues.
+   1 ✘ Suite PresolveRoundTripGapTests failed after 0.691 seconds with 580 issues.
+   1 ✔ Test thePostsolvedBasisIsOptimalInZeroIterations() passed after 1.229 seconds.
+   1 ✔ Test theOracleOnABasisOneLogicalShort() passed after 0.394 seconds.
+   1 ✔ Test theFamilyIsPlanted() passed after 0.188 seconds.
+   1 ✔ Test hilbertRoundTrips() passed after 0.188 seconds.
+   1 ✔ Test everyDefaultRuleFiresOnTheFamily() passed after 0.357 seconds.
+   1 ↳ /// PRE-19.5. On the 13 netlib instances, for both methods: both solves optimal, objectives
+   1 ↳ /// PRE-19.3. The same as `presolveKeepsTheObjectiveDual` for `Simplex(.primal)`: both
+   1 ↳ /// PRE-19.2. On the family, `Simplex(.dual)` with and without presolve are both optimal
+   1 PRE-19.6 hilbert: 16 models, 32 comparisons, largest relative difference 0.0, presolve removed something on 0 of 16, second solves 0
+   1 PRE-19.5 netlib: 26 solves of 13 instances, largest relative difference 0.0038509802681013366, presolve removed something on 26 of them, second solves 0 (objective test) and 0 (oracle), most iterations from the postsolved basis 0
+   1 PRE-19.4 primal: asked 60, second solves 5, asked of answers without one 55, most iterations 0
+   1 PRE-19.4 dual: asked 60, second solves 5, asked of answers without one 55, most iterations 0
+   1 PRE-19.3 primal: 60 instances, largest relative difference 12.926678334299744, presolve removed something on 60, second solves without presolve 5
+   1 PRE-19.2 dual: 60 instances, largest relative difference 12.92667833429986, presolve removed something on 60, second solves without presolve 5
+   1 PRE-19.1 family: 60 instances, seeds 0 to 60, passed over 1: [12]
+   1 PRE-19 review, one basic logical removed: 17 of 20 still optimal in 0 iterations
+   1 PRE-19 review, firings on the family: ["fixedColumns 14", "singletonRows 42", "emptyRows 9", "emptyColumns 3", "redundantRows 60", "forcingRows 60", "dominatedColumns 59", "slackColumns 59", "freeColumnSingletons 60", "duplicateRows 57", "duplicateCo
+   1 PRE-19 review, basis as returned (primal): 55 checked
+   1 PRE-19 review, basis as returned (dual): 55 checked

@@ -1,0 +1,99 @@
+import Testing
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+
+@Suite struct Pre11Probe {
+    static func plantingBase(_ seed: UInt64) -> ConstructedInstance {
+        var options = ConstructedOptions()
+        options.degenerate = seed % 5 == 1
+        options.freeColumns = seed % 5 == 2
+        options.rangeRows = seed % 5 == 3
+        options.maximize = seed % 5 == 4
+        return InstanceGenerator.constructedOptimum(
+            rows: 8 + Int(seed % 9), columns: 20 + Int(seed % 13), seed: 7_000 + seed, options: options)
+    }
+    @Test func probeCosts() {
+        var updated = 0, exactZero = 0, withinRounding = 0, declined = 0
+        var largestQ = 0.0
+        var records = 0
+        for seed in UInt64(0)..<100 {
+            let base = Self.plantingBase(seed)
+            let planted = InstanceGenerator.planted(base, columns: 4, seed: seed, kinds: [.freeSingleton])
+            let lp = planted.lp
+            // P6 alone: the costs.
+            var w = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: .init(rules: [.freeColumnSingletons]))
+            _ = w.runPasses(stop: { false })
+            for step in w.steps {
+                guard case .freeColumnSingleton(_, let row, let a, let cost, _) = step else { continue }
+                let q = cost / a
+                largestQ = max(largestQ, abs(q))
+                for p in lp.aT.range(ofColumn: row) {
+                    let k = Int(lp.aT.rowIndex[p])
+                    guard w.columnActive[k] else { continue }
+                    updated += 1
+                    let bound = 0x1p-53 * abs(q * lp.aT.values[p]) + 0.5 * w.c[k].ulp
+                    if w.c[k] == 0 { exactZero += 1 } else if abs(w.c[k]) <= bound { withinRounding += 1 }
+                }
+            }
+            declined += (0..<lp.n).filter { w.isFreeSingleton(column: $0) }.count
+            for (name, rules) in [("P6", Presolve.Options.Rules.freeColumnSingletons), ("v01+P6", Presolve.Options.Rules.v01.union(.freeColumnSingletons)), ("all+P6", Presolve.Options.Rules.all.union(.freeColumnSingletons))] {
+                var ws = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: .init(rules: rules))
+                guard ws.runPasses(stop: { false }) == nil else { print("PROBE infeasible", seed, name); continue }
+                if let j = ws.unboundedColumn {
+                    records += 1
+                    var bound = 0.0
+                    for step in ws.steps {
+                        guard case .freeColumnSingleton(_, let row, let a, let cost, _) = step else { continue }
+                        for p in lp.aT.range(ofColumn: row) where Int(lp.aT.rowIndex[p]) == j {
+                            bound += 0x1p-53 * abs(cost / a * lp.aT.values[p]) + 0.5 * ws.c[j].ulp
+                        }
+                    }
+                    print("PROBE accounted \(bound) within \(abs(ws.c[j]) <= bound) seed \(seed) \(name)")
+                    let baseCost = j < base.lp.n ? base.lp.c[j] : .nan
+                    print("PROBE record seed \(seed) \(name) column \(j) working cost \(ws.c[j]) problem cost \(lp.c[j]) base cost \(baseCost) bounds [\(lp.xl[j]), \(lp.xu[j])] direction \(ws.unboundedDirection)")
+                }
+            }
+            let plain = Presolve.run(lp, options: .init(rules: Presolve.Options.Rules.all.subtracting(.freeColumnSingletons)))
+            if plain.unboundedColumn != nil { print("PROBE plain record seed", seed) }
+        }
+        print("PROBE updated \(updated) exactZero \(exactZero) withinRounding \(withinRounding) declined \(declined) largestQ \(largestQ) records \(records)")
+    }
+
+    @Test func probeValues() {
+        var worst = 0.0, largest = 0.0, longest = 0, steps = 0
+        for seed in UInt64(0)..<100 {
+            let planted = InstanceGenerator.planted(Self.plantingBase(seed), columns: 4, seed: seed, kinds: [.freeSingleton])
+            let lp = planted.lp
+            for rules in [Presolve.Options.Rules.freeColumnSingletons, Presolve.Options.Rules.v01.union(.freeColumnSingletons), Presolve.Options.Rules.all.union(.freeColumnSingletons)] {
+                var ws = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: .init(rules: rules))
+                guard ws.runPasses(stop: { false }) == nil else { continue }
+                let pre = ws.assemble()
+                let x = pre.expandPrimal(pre.reducePrimal(planted.primal))
+                for step in ws.steps {
+                    guard case .freeColumnSingleton(let j, let i, _, _, _) = step else { continue }
+                    steps += 1
+                    var activity = 0.0, magnitude = abs(lp.rl[i])
+                    for p in lp.aT.range(ofColumn: i) {
+                        let term = lp.aT.values[p] * x[Int(lp.aT.rowIndex[p])]
+                        activity += term; magnitude += abs(term)
+                    }
+                    worst = max(worst, abs(activity - lp.rl[i]) / magnitude)
+                    largest = max(largest, abs(x[j]))
+                    longest = max(longest, lp.aT.range(ofColumn: i).count)
+                }
+            }
+        }
+        print("PROBE values steps \(steps) worst relative miss \(worst) largest |x_j| \(largest) longest row \(longest)")
+    }
+
+    @Test func probeRays() {
+        var refused = 0, accepted = 0
+        for seed in UInt64(0)..<100 {
+            let planted = InstanceGenerator.planted(Self.plantingBase(seed), columns: 4, seed: seed, kinds: [.freeSingleton])
+            let pre = Presolve.run(planted.lp)
+            guard let ray = pre.unboundedColumnRay() else { continue }
+            if let excess = planted.lp.rayCheck(ray) { refused += 1; print("PROBE ray seed \(seed) refused, excess \(excess)") } else { accepted += 1; print("PROBE ray seed \(seed) accepted") }
+        }
+        print("PROBE rays of the default presolve on the planted family: refused \(refused), accepted \(accepted)")
+    }
+}

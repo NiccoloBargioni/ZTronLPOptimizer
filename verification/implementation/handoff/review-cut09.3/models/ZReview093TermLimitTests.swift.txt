@@ -1,0 +1,37 @@
+// Reviewer's scratch test for CUT-09.3 (not delivered): the extension can push a cover cut
+// past the §6.7 term limit, and the cut is lost where the cover alone would be kept.
+import Testing
+import ZTronLPCore
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+struct Review093TermLimit {
+    @Test func theExtensionLosesTheCutAtTheTermLimit() {
+        // n = 200 binaries, one row 6x0 + 5x1 + 7·(x2 + … + x199) ≤ 10, at x* = (1, 0.8, 0, …, 0).
+        let n = 200
+        var row = [Double](repeating: 7, count: n)
+        row[0] = 6; row[1] = 5
+        let lp = denseMIP(
+            c: [Double](repeating: 0, count: n), rows: [row], rl: [-.infinity], ru: [10],
+            xl: [Double](repeating: 0, count: n), xu: [Double](repeating: 1, count: n), integer: Array(0..<n))
+        var x = [Double](repeating: 0, count: n)
+        x[0] = 1; x[1] = 0.8
+        let k = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true, lp: lp)!
+        let g = KnapsackCoverCuts.greedyCover(k, x: x)!
+        let c = KnapsackCoverCuts.minimalCover(k, cover: g, x: x)!
+        let e = KnapsackCoverCuts.extended(k, cover: c)
+        print("R093L cover \(c) extension count \(e.count)")
+        func cut(_ positions: [Int]) -> Cut {
+            let cols = positions.map { k.items[$0].column }.sorted()
+            return Cut(columns: cols, coefficients: [Double](repeating: 1, count: cols.count),
+                       atMost: Double(c.count - 1), family: .knapsackCover)
+        }
+        let extendedCut = cut(c + e).clean(against: lp, minEfficacy: 1e-5, at: x)
+        let coverOnly = cut(c).clean(against: lp, minEfficacy: 1e-5, at: x)
+        print("R093L extended cut kept: \(extendedCut != nil); cover-only cut kept: \(coverOnly != nil), efficacy \(coverOnly?.efficacy ?? -1)")
+        #expect(c.sorted() == [0, 1])
+        #expect(e.count == 198)
+        #expect(extendedCut == nil)
+        #expect(coverOnly != nil)
+    }
+}

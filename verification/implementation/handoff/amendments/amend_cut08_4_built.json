@@ -1,0 +1,10 @@
+{
+ "step": "CUT-08.4",
+ "cells": [
+  {
+   "old": "`anUnboundedColumnSkipsTheRow` gives `nil`. | Fable 5.2 · high",
+   "add": " Built 2026-12-12 (see row CUT-08.1); 7 more tests, red against the code of step 3 (13 issues). Every product and sum on the capacity is upward (a product of either sign: `KnapsackCoverCuts.productUpward`); a NaN side, coefficient or bound of a column with an entry gives `nil`; K8 of the Lean file is why the bound must be the weakening one. **Found by the author: the example of this row does not survive row CUT-08.5.** `3x + 4y + w ≤ 9` with w in [1, 5] gives `3x + 4y ≤ 8`, and 3 + 4 = 7 fits in 8: the finished function answers `nil` for it. The snapshot of this step tests the example as written; the finished test expects `nil` there and shows the capacity 8 on `3x + 4y + 2z + w ≤ 9`. Kept as a failing test of the row's claim in `CutReviewFindingTests.swift` (see row CUT-08.5); which row changes is open. Filter `CutTests`: 218 of 218 at the apply."
+  }
+ ],
+ "note": "Substitution of the other columns at the weakening bound (K1, K8), every product and sum upward: 7 more tests, red against step 3 (13 issues). The author found this row's example contradicted by row CUT-08.5 (weights 7 fit in capacity 8: nil); the finished test uses another example and the row's claim is kept as a failing test. CutTests 218 of 218."
+}

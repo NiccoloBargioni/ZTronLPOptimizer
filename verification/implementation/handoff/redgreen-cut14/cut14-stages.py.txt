@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""Stage files for CUT-14.1 to 14.5, from the checkout's files (base) to the scratch copy's (final).
+make.py <base-root> <final-root> <out-dir>: writes out/<stage>/{stub,final,tests}/<relative path>."""
+import os, sys
+base_root, final_root, out = sys.argv[1:4]
+BB = 'Sources/ZTronLPBranchAndBound/BranchAndBound.swift'
+CL = 'Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift'
+ST = 'Sources/ZTronLPBranchAndBound/SearchTree.swift'
+TW = 'Tests/ZTronLPBranchAndBoundTests/BranchAndBoundTests+Cuts.swift'
+TL = 'Tests/ZTronLPBranchAndBoundTests/CutTests+LastResolve.swift'
+def read(root, p): return open(os.path.join(root, p)).read()
+def write(stage, kind, p, text):
+    path = os.path.join(out, str(stage), kind, p)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, 'w').write(text)
+def rep(s, old, new):
+    assert s.count(old) == 1, (s.count(old), old[:70])
+    return s.replace(old, new)
+
+bb, cl, st = read(base_root, BB), read(base_root, CL), read(base_root, ST)
+
+# ---------------------------------------------------------------- stage 1
+bb1 = bb
+bb1 = rep(bb1, '''        let nested = context.nested()
+        var warnings: [String] = []
+''', '''        let nested = context.nested()
+        var warnings: [String] = []
+        // What the cut loop did; `.empty` for every answer given before it runs.
+        var cutSummary = CutSummary.empty
+''')
+bb1 = rep(bb1, "incumbentHistory: summary?.incumbentHistory ?? [], cuts: .empty)",
+          "incumbentHistory: summary?.incumbentHistory ?? [], cuts: cutSummary)")
+OPTION_BASE = '''    /// The cutting planes (§6.9); `.none` by default. The search does not read it yet. Ask `cuts.anyFamilyOn`, not `== .none`, whether cuts can run.
+'''
+OPTION_1 = '''    /// The cutting planes (specification v0.2 §6.9); `.none` by default. With a family switched
+    /// on, the cut loop (§6.3) runs once, after the root LP of a model with integer columns
+    /// and before the tree, when the engine's state is a `Basis` (`Simplex` and
+    /// `InteriorPoint` are such engines). The search reports what the loop did; the tree does
+    /// not search the loop's LP yet. Ask `cuts.anyFamilyOn`, not `== .none`, whether cuts can
+    /// run.
+'''
+OPTION_2 = '''    /// The cutting planes (specification v0.2 §6.9); `.none` by default. With a family switched
+    /// on, the cut loop (§6.3) runs once, after the root LP of a model with integer columns
+    /// and before the tree, when the engine's state is a `Basis` (`Simplex` and
+    /// `InteriorPoint` are such engines). The tree then searches the LP with the cuts that
+    /// are binding at the end of the loop as rows, and starts from the loop's bound. Ask
+    /// `cuts.anyFamilyOn`, not `== .none`, whether cuts can run.
+'''
+bb1 = rep(bb1, OPTION_BASE, OPTION_1)
+TREE_BASE = '''        // MARK: Tree search
+
+        let rootState = NodeState(
+            state: rootResult.state, objective: rootObjective,
+            reducedCosts: Array(rootReducedCosts.prefix(lp.n)), values: rootX)
+        var evaluator: (any BatchedActivityEvaluating)? = nil
+        if heuristics.rounding, let provider = context.candidateKernels {
+            evaluator = await provider.activityEvaluator(for: lp, policy: context.metal)
+        }
+        let search = TreeSearch(
+            engine: engine, lp: lp, isInteger: lp.integerMask(), branching: branching, heuristics: heuristics,
+            gap: gap, objectiveStep: Self.objectiveStep(of: lp), integrality: tolerances.integrality,
+            feasibility: tolerances.primalFeasibility, nodeIterationLimit: Swift.max(1_000, 10 * (lp.m + lp.n)),
+            tree: tree, sink: sink, deadline: deadline, rootState: rootState,
+            budget: ConcurrencyBudget(threads: threads, occupied: workerCount), context: nested,
+            evaluator: evaluator, seed: seed, flip: lp.sense == .maximize ? -1 : 1)
+
+        // The root is node 0. Its bound follows the rule of every node (STB-03.5): the smaller
+        // of its objective and the checked bound; with no checked bound, no parent's either.
+        let rootBound = rootResult.nodeBound(objective: rootObjective, parent: -.infinity)
+        let rootNode = Node<Engine.State>('''
+BOUND_LET = '''        // The root is node 0. Its bound follows the rule of every node (STB-03.5): the smaller
+        // of its objective and the checked bound; with no checked bound, no parent's either.
+        let rootBound = rootResult.nodeBound(objective: rootObjective, parent: -.infinity)
+'''
+BOUND_VAR = BOUND_LET.replace('let rootBound', 'var rootBound')
+CUTS_MARK = '''
+        // MARK: Cutting planes (specification v0.2 §6.3, §6.8)
+
+'''
+LOOP_CALL = '''            // The loop starts from the root's checked bound, and a stop inside it ends the loop
+            // and not the search (§6.8): the gate says so again at the root's expansion.
+            let loop = try await CutLoop.runCutLoop(
+                lp: lp, x: rootX, basis: basis, objective: rootBound, options: cuts, tolerances: tolerances,
+                context: nested, gate: &gate)
+            cutSummary = loop.summary
+'''
+TREE_OLD_BODY = TREE_BASE[:TREE_BASE.index('        // The root is node 0.')]
+TREE_1 = (BOUND_LET + CUTS_MARK
+          + '        if cuts.anyFamilyOn, let basis = rootResult.state as? Basis {\n' + LOOP_CALL + '        }\n\n'
+          + TREE_OLD_BODY + '        let rootNode = Node<Engine.State>(')
+bb1 = rep(bb1, TREE_BASE, TREE_1)
+
+# ---------------------------------------------------------------- stage 2
+SEARCH_LP = '''        // What the tree searches: `lp`, or `lp` with the cuts that the loop kept as rows under
+        // its own. The columns are the same, so incumbents, bound changes and reduced costs
+        // mean what they meant.
+        var searchLP = lp
+        var rootBasis = rootResult.state
+'''
+def take(infeasible_guard):
+    cond = '            if loop.summary.rounds > 0, ' + ('!loop.infeasible, ' if infeasible_guard else '') + 'let state = loop.basis as? Engine.State, let objective = loop.objective,\n'
+    if not infeasible_guard:
+        cond = '            if loop.summary.rounds > 0, let state = loop.basis as? Engine.State, let objective = loop.objective,\n'
+    else:
+        cond = ('            if loop.summary.rounds > 0, !loop.infeasible, let state = loop.basis as? Engine.State,\n'
+                '                let objective = loop.objective,\n')
+    return cond + '''                let reducedCosts = loop.reducedCosts
+            {
+                // The root of the tree is the last re-solve of the loop: its objective, point
+                // and reduced costs, the basis that is left of its own, and the loop's bound,
+                // which is checked and never below the root's (§6.8). The engine of the root LP
+                // was built on `lp`; the tree's engines are built on the LP with the cuts.
+                searchLP = loop.lp
+                worker = engine.makeWorker(lp: searchLP, context: nested)
+                (rootBasis, rootObjective, rootX, rootReducedCosts) = (state, objective, loop.x, reducedCosts)
+                rootBound = loop.bound
+            }
+'''
+TREE_NEW_BODY = '''        // MARK: Tree search
+
+        let rootState = NodeState(
+            state: rootBasis, objective: rootObjective,
+            reducedCosts: Array(rootReducedCosts.prefix(searchLP.n)), values: rootX)
+        var evaluator: (any BatchedActivityEvaluating)? = nil
+        if heuristics.rounding, let provider = context.candidateKernels {
+            evaluator = await provider.activityEvaluator(for: searchLP, policy: context.metal)
+        }
+        let search = TreeSearch(
+            engine: engine, lp: searchLP, isInteger: searchLP.integerMask(), branching: branching,
+            heuristics: heuristics, gap: gap, objectiveStep: Self.objectiveStep(of: lp),
+            integrality: tolerances.integrality, feasibility: tolerances.primalFeasibility,
+            nodeIterationLimit: Swift.max(1_000, 10 * (searchLP.m + searchLP.n)),
+            tree: tree, sink: sink, deadline: deadline, rootState: rootState,
+            budget: ConcurrencyBudget(threads: threads, occupied: workerCount), context: nested,
+            evaluator: evaluator, seed: seed, flip: lp.sense == .maximize ? -1 : 1)
+
+'''
+def tree(stage):
+    s = BOUND_VAR + CUTS_MARK + SEARCH_LP
+    s += '        if cuts.anyFamilyOn, let basis = rootResult.state as? Basis {\n'
+    if stage >= 4: s += '            let flip: Double = lp.sense == .maximize ? -1 : 1\n'
+    s += LOOP_CALL
+    if stage >= 4: s += '''            // One event for each round that raised the bound, by the rule of the tree's own
+            // bound events, which go on from the last of these.
+            var reported = rootBound
+            for bound in loop.roundBounds where bound > reported {
+                reported = bound
+                if let event = await tree.boundEvent(bound, flip: flip) { await sink.emit(event) }
+            }
+'''
+    if stage >= 3: s += '''            if loop.infeasible {
+                // The LP with the cuts has no point, and the cuts hold at every integer point
+                // of the problem (`C4` of `verification/lean/CutLoopRounds.lean`).
+                return finished(.infeasible, root: rootAnalysis)
+            }
+'''
+    s += take(stage == 2)
+    s += '        }\n\n' + TREE_NEW_BODY + '        let rootNode = Node<Engine.State>('
+    return s
+def bb_stage(stage):
+    s = rep(bb1, TREE_1, tree(stage))
+    s = rep(s, OPTION_1, OPTION_2)
+    s = rep(s, '''        let rootObjective: Double
+        let rootX: [Double]
+        let rootReducedCosts: [Double]
+''', '''        var rootObjective: Double
+        var rootX: [Double]
+        var rootReducedCosts: [Double]
+''')
+    s = rep(s, '''                reducedCosts: rootReducedCosts,
+                state: rootResult.state, worker: &worker, gate: &gate, scratch: &rootScratch)''', '''                reducedCosts: rootReducedCosts,
+                state: rootBasis, worker: &worker, gate: &gate, scratch: &rootScratch)''')
+    if stage >= 5:
+        s = rep(s, '''    /// The LP iterations of the search: the root, every node LP, the dives and the
+    /// strong-branching probes, each as its engine counted it. The probes of a node engine
+    /// that does not implement `countedProbe` are not counted.
+''', '''    /// The LP iterations of the search: the root, every node LP, the dives and the
+    /// strong-branching probes, each as its engine counted it. The probes of a node engine
+    /// that does not implement `countedProbe` are not counted. The re-solves of the cut loop
+    /// are not in this number: they are `cuts.lpIterations`.
+''')
+        s = rep(s, '''    /// The engine's full analysis of the root LP.
+    public let root: RootAnalysis''', '''    /// The engine's full analysis of the root LP: the relaxation of the problem as given,
+    /// without cutting planes (specification v0.2 §6.8). What the cuts made of its bound is in
+    /// `cuts`.
+    public let root: RootAnalysis''')
+        s = rep(s, '''    /// What the cutting planes did; `.empty` when none ran.
+''', '''    /// What the cutting planes did at the root (specification v0.2 §6.8); `.empty` when no
+    /// family is switched on, when the search ended before the loop (a root LP that is not
+    /// optimal, a model without integer columns) and when the loop made no round, except that
+    /// its seconds and what its separators found and refused are then still counted.
+    /// `rootBoundBefore` is the checked bound of the root LP, the one the tree would have
+    /// started from: `root.objectiveValue` up to rounding.
+''')
+    return s
+
+FIELDS_OLD = '''    /// has none either. `lp` is that LP.
+    var infeasible: Bool
+}'''
+F_OBJ = '''    /// The objective of the last re-solve at its point `x`, in the minimization form; `nil`
+    /// when no round finished. It is the engine's number for the LP with every cut and no
+    /// bound (`bound` is). The search takes it as the objective of the tree's root (§6.8).
+    var objective: Double? = nil
+    /// The reduced costs of the last re-solve for the columns of `lp`: its n structural
+    /// columns, then the logicals of its rows, cut rows included; `nil` when no round
+    /// finished. That re-solve had every cut of the rounds. `CutLoop.droppingSlackCuts` takes
+    /// out the entries of the logicals that go; the others are the reduced costs of the
+    /// smaller LP at `basis` in exact arithmetic, the multiplier of a row with a basic logical
+    /// being 0 (`D2` of `verification/lean/DroppedCuts.lean`). Where `infeasible`, `objective`
+    /// and these are of a run that ended without a point, and say nothing.
+    var reducedCosts: [Double]? = nil
+'''
+F_BOUNDS = '''    /// `bound` as it stood after each round that finished, in their order: never decreasing,
+    /// and its last entry is `bound`. A round that ends infeasible has an entry too, the bound
+    /// of the round before. The search reports the rounds that raised it (§6.8).
+    var roundBounds: [Double] = []
+'''
+def cl_stage(stage, stub=False):
+    s = cl
+    fields = F_OBJ + (F_BOUNDS if stage >= 4 else '')
+    s = rep(s, FIELDS_OLD, FIELDS_OLD[:-1] + fields + '}')
+    if stage == 2 and stub: return s
+    s = rep(s, '''            (result.lp, result.x, result.basis) = (next, outcome.x, outcome.basis)
+''', '''            (result.lp, result.x, result.basis) = (next, outcome.x, outcome.basis)
+            (result.objective, result.reducedCosts) = (outcome.objective, outcome.d)
+''')
+    drop_doc_old = '''    /// `x`, `bound`, `summary` and `infeasible` come back as they are (`runCutLoop` counts
+    /// `summary.kept`). A result with no slack cut comes back as it is, names included.'''
+    names = '`x`, `bound`, `objective`, `roundBounds`, `summary` and `infeasible` come back as they' if stage >= 4 and not stub else None
+    if stage >= 4 and not stub:
+        doc = '''    /// `x`, `bound`, `objective`, `roundBounds`, `summary` and `infeasible` come back as they
+    /// are (`runCutLoop` counts `summary.kept`). **The reduced costs** lose the entries of the
+    /// logicals that went, as the statuses do; a list that has not one entry for each column
+    /// and row of `result.lp` comes back as `nil`. A result with no slack cut comes back as it
+    /// is, names included.'''
+    else:
+        doc = '''    /// `x`, `bound`, `objective`, `summary` and `infeasible` come back as they are
+    /// (`runCutLoop` counts `summary.kept`). **The reduced costs** lose the entries of the
+    /// logicals that went, as the statuses do; a list that has not one entry for each column
+    /// and row of `result.lp` comes back as `nil`. A result with no slack cut comes back as it
+    /// is, names included.'''
+    s = rep(s, drop_doc_old, doc)
+    s = rep(s, '''            basic: result.basis.basic.filter { Int($0) < n + m })
+        return reduced''', '''            basic: result.basis.basic.filter { Int($0) < n + m })
+        reduced.reducedCosts = result.reducedCosts.flatMap { d in
+            d.count == n + result.lp.m ? Array(d[..<(n + m)]) + binding.map { d[n + $0] } : nil
+        }
+        return reduced''')
+    if stage >= 4 and not stub:
+        s = rep(s, '''            if let bound = outcome.dualBound { result.bound = Swift.max(before, bound) }
+''', '''            if let bound = outcome.dualBound { result.bound = Swift.max(before, bound) }
+            result.roundBounds.append(result.bound)
+''')
+    return s
+
+st4 = rep(st, '''        var events: [SolverEvent] = []
+        let bound = provenBound
+        if bound > lastBound + 1e-9 * Swift.max(1, Swift.abs(bound)), bound.isFinite {
+            lastBound = bound
+            events.append(.boundImproved(bound: flip * bound, gap: relativeGap ?? .infinity))
+        }
+''', '''        var events: [SolverEvent] = []
+        if let event = boundEvent(provenBound, flip: flip) { events.append(event) }
+''')
+st4 = rep(st4, '''    /// Events due after a node: an improved bound,''', '''    /// The event for `bound`, a proven bound in the minimization form, when it is finite and
+    /// above the last one reported by more than 1e-9 of it, with a floor of 1; `nil` otherwise.
+    /// It is then the last one reported. The search calls it for the rounds of the cut loop,
+    /// before the tree has a node (specification v0.2 §6.8), and `progressEvents` for the
+    /// tree's own bound, which therefore does not repeat the bound of the last round.
+    func boundEvent(_ bound: Double, flip: Double) -> SolverEvent? {
+        guard bound > lastBound + 1e-9 * Swift.max(1, Swift.abs(bound)), bound.isFinite else { return nil }
+        lastBound = bound
+        return .boundImproved(bound: flip * bound, gap: relativeGap ?? .infinity)
+    }
+
+    /// Events due after a node: an improved bound,''')
+
+# ---------------------------------------------------------------- tests
+tw, tl = read(final_root, TW), read(final_root, TL)
+def sections(text, marks):
+    cuts = [text.index(m) for m in marks] + [text.rindex('}\n')]
+    return text[:cuts[0]], [text[cuts[i]:cuts[i + 1]] for i in range(len(marks))]
+head, parts = sections(tw, ['    // MARK: CUT-14.%d' % k for k in range(1, 6)])
+def tw_stage(stage): return head + ''.join(parts[:stage]).rstrip('\n') + '\n}\n'
+lhead, lparts = sections(tl, ['    // MARK: CUT-14.2', '    // MARK: CUT-14.4'])
+def tl_stage(stage):
+    if stage >= 4: return tl
+    s = lhead + lparts[0].rstrip('\n') + '\n}\n'
+    s = rep(s, ' && none.reducedCosts == nil && none.roundBounds.isEmpty)', ' && none.reducedCosts == nil)')
+    s = rep(s, 'reduced.objective == whole.objective && reduced.roundBounds == whole.roundBounds', 'reduced.objective == whole.objective')
+    return s
+
+# stage 1
+write(1, 'tests', TW, tw_stage(1)); write(1, 'final', BB, bb1)
+# stage 2
+write(2, 'tests', TW, tw_stage(2)); write(2, 'tests', TL, tl_stage(2))
+write(2, 'stub', CL, cl_stage(2, stub=True))
+write(2, 'final', CL, cl_stage(2)); write(2, 'final', BB, bb_stage(2))
+# stage 3
+write(3, 'tests', TW, tw_stage(3)); write(3, 'final', BB, bb_stage(3))
+# stage 4
+write(4, 'tests', TW, tw_stage(4)); write(4, 'tests', TL, tl_stage(4))
+write(4, 'stub', CL, rep(cl_stage(2), FIELDS_OLD[:-1] + F_OBJ + '}', FIELDS_OLD[:-1] + F_OBJ + F_BOUNDS + '}'))
+write(4, 'final', CL, cl_stage(4)); write(4, 'final', ST, st4); write(4, 'final', BB, bb_stage(4))
+# stage 5
+write(5, 'tests', TW, tw_stage(5)); write(5, 'final', BB, bb_stage(5))
+
+for p, text in [(BB, bb_stage(5)), (CL, cl_stage(4)), (ST, st4), (TW, tw_stage(5)), (TL, tl_stage(4))]:
+    same = text == read(final_root, p)
+    print(('same as final  ' if same else 'DIFFERS        ') + p)

@@ -1,0 +1,25 @@
+import Testing
+import ZTronLPBranchAndBound
+import ZTronLPCore
+import ZTronLPInteriorPoint
+import ZTronLPSimplex
+
+@Suite struct Probe146Engines {
+    @Test func probe() async throws {
+        typealias Models = DuplicateRowsCrossedEndsModels
+        let inf = Double.infinity
+        for delta in [5e-8, 9e-8] {
+            let model = Models.Model(
+                name: "x+y = 1, x+y = 1+\(delta)", rows: [[1, 1], [1, 1]], rl: [1, 1 + delta], ru: [1, 1 + delta], c: [1, 1],
+                xl: [0, 0], xu: [inf, inf], answer: "optimal")
+            let lp = Models.lp(model, integer: false)
+            for answer in try await Models.linearAnswers(model) {
+                let violation = answer.point.map { "\(lp.maxViolation(at: $0))" } ?? "-"
+                print("PROBE \(model.name) | \(answer.solve): \(answer.status) \(answer.point.map { "\($0)" } ?? "-") violation \(violation)")
+            }
+            let mixed = Models.lp(model, integer: true)
+            let search = try await BranchAndBound().solve(mixed)
+            print("PROBE \(model.name) | branch and bound: \(search.status) \(search.primal.map { "\($0)" } ?? "-") violation \(search.primal.map { "\(mixed.maxViolation(at: $0))" } ?? "-")")
+        }
+    }
+}

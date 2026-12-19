@@ -12,6 +12,9 @@ struct PresolveWorkspace: Sendable {
     let lp: CompiledLP
     /// `Tolerances.primalFeasibility` of the run.
     let feasibility: Double
+    /// `Tolerances.dualFeasibility` of the run. Read by rule P8 alone, for the costs of a
+    /// pair it merges (`mergeCostsTest(kept:removed:ratio:)`).
+    let dualFeasibility: Double
     /// `Tolerances.integrality` of the run.
     let integrality: Double
     /// True in mode `.full`: rows and columns may be removed. Otherwise only bounds change.
@@ -22,6 +25,15 @@ struct PresolveWorkspace: Sendable {
     let rules: Presolve.Options.Rules
     /// The pass limit (`Presolve.Options.maxPasses`).
     let maxPasses: Int
+    /// When rule P6 writes a cost it computed as 0 (`Presolve.Options.zeroCost`).
+    let zeroCost: Presolve.Options.ZeroCost
+    /// What rule P8 does with a near multiple (`Presolve.Options.nearDuplicateColumns`).
+    let nearDuplicateColumns: Presolve.Options.NearDuplicateColumns
+    /// Whether rule P6 takes a column with bounds that its row implies (PRE-12.3). `false` in
+    /// the second run of `Presolve.run`, after a first run whose implied free removals did
+    /// not keep their promise (`impliedFreePromisesHold()`): the rule is then the one of
+    /// PRE-11, free columns only.
+    var takesImpliedFree = true
 
     /// Working column bounds, indexed by original column. Read by everyone; written by
     /// `setBounds(column:lower:upper:)` alone, which keeps `activity` current with them.
@@ -32,9 +44,11 @@ struct PresolveWorkspace: Sendable {
     /// a working column bound changes. The rows of the original matrix: a reader skips a row
     /// that is not active. Shares the matrix's storage with `lp` (a value type), built once.
     private(set) var activity: RowActivity
-    /// Working row bounds, indexed by original row. Read by everyone; written in two places
+    /// Working row bounds, indexed by original row. Read by everyone; written in four places
     /// of this file and nowhere else, which `private(set)` enforces: arithmetic changes them
-    /// in `substitute(row:coefficient:value:)`, and `relax(row:side:)` sets a side to ∓∞.
+    /// in `substitute(row:coefficient:value:)` and in `widen(row:coefficient:lower:upper:)`
+    /// (rule P5), `relax(row:side:)` sets a side to ∓∞, and `tighten(row:side:to:rounding:)`
+    /// writes a tighter end that a rule computed (rule P7), with its rounding.
     private(set) var rl: [Double]
     private(set) var ru: [Double]
     /// Per row, for `rl` and for `ru`: a bound on what the rounding of substitutions has
@@ -42,8 +56,9 @@ struct PresolveWorkspace: Sendable {
     /// exact products of the substituted entries. 0 for a row nothing was substituted into
     /// and for a row whose substitutions were all exact; `+∞` where a product or a
     /// difference was not finite; never NaN. Written by `substitute(row:coefficient:value:)`,
-    /// which says how it is accumulated, and set back to 0 by `relax(row:side:)` for a side
-    /// that becomes ∓∞. Read by rule P3 (`forcingBoundRounding(row:atMinimum:)`) and by the
+    /// which says how it is accumulated, by `widen(row:coefficient:lower:upper:)` in the
+    /// same way, by `tighten(row:side:to:rounding:)` with the amount its caller hands it,
+    /// and set back to 0 by `relax(row:side:)` for a side that becomes ∓∞. Read by rule P3 (`forcingBoundRounding(row:atMinimum:)`) and by the
     /// singleton-row rule (`singletonBounds(row:coefficient:)`).
     ///
     /// One number per side, not one per row: the two differences round apart, each at the
@@ -64,9 +79,19 @@ struct PresolveWorkspace: Sendable {
     /// column in rows that no singleton-row removal has taken away.
     var rowCount: [Int]
     var columnCount: [Int]
-    /// Magnitude moved into each row's bounds by substituted columns; scales the tolerance
-    /// of the empty-row feasibility check.
+    /// Magnitude moved into both bounds of each row by substituted columns. With the row's
+    /// two numbers below it is the size the empty-row feasibility check and P1's verdict
+    /// read, one side at a time (`shift(row:side:)`): P1 scales its tolerance by it, and the
+    /// empty-row check takes from it the relative limit of its tolerance and the rounding
+    /// floor of the side (`emptyRowTolerance(row:side:)`).
     var rowShift: [Double]
+    /// Magnitude moved into the lower bound alone (`rlWidening`) and into the upper bound
+    /// alone (`ruWidening`) of each row by widenings (rule P5,
+    /// `widen(row:coefficient:lower:upper:)`). A widening takes a different product off each
+    /// side, `a·(the bound of the column that supplies the side)`, and a side is judged at
+    /// the size of what was moved into it, not at the size of what left the other side.
+    private(set) var rlWidening: [Double]
+    private(set) var ruWidening: [Double]
     /// What the rules did, in the order they did it; postsolve walks it in reverse.
     var steps: [Presolve.Step]
     /// The counts of `record`; handed to the `Presolve` by `assemble()`.
@@ -81,6 +106,14 @@ struct PresolveWorkspace: Sendable {
     /// Set by a rule that changed something; the pass loop clears it before each pass and
     /// stops when a pass leaves it clear.
     var changed: Bool
+    /// The passes of this run in which the hashing rules ran (P7, duplicate rows, and P8,
+    /// duplicate columns: each hashes every active row or column). One count for the two
+    /// rules: `runPasses(stop:)` adds one in a pass where at least one of them is on, and
+    /// from `hashingPassLimit` on skips both (§7.4, PRE-17.2). The tests read it.
+    var hashingPasses = 0
+    /// In how many passes of a run the hashing rules P7 and P8 may run (§7.4): two. A pass
+    /// costs them a hash of every row and of every column, whatever the pass before changed.
+    static let hashingPassLimit = 2
 
     /// The workspace of a run that has done nothing yet: copies of the problem's bounds, row
     /// bounds and costs, every row and column active, the counts those of the matrix.
@@ -93,11 +126,14 @@ struct PresolveWorkspace: Sendable {
         let a = lp.a
         self.lp = lp
         feasibility = tolerances.primalFeasibility
+        dualFeasibility = tolerances.dualFeasibility
         integrality = tolerances.integrality
         removing = mode == .full
         isInteger = lp.integerMask()
         rules = options.rules
         maxPasses = options.maxPasses
+        zeroCost = options.zeroCost
+        nearDuplicateColumns = options.nearDuplicateColumns
         xl = lp.xl
         xu = lp.xu
         activity = RowActivity(lp: lp, lower: lp.xl, upper: lp.xu)
@@ -118,6 +154,8 @@ struct PresolveWorkspace: Sendable {
         self.rowCount = rowCount
         self.columnCount = columnCount
         rowShift = [Double](repeating: 0, count: m)
+        rlWidening = [Double](repeating: 0, count: m)
+        ruWidening = [Double](repeating: 0, count: m)
         steps = []
         statistics = Presolve.Statistics()
         usedRulesBeyondV01 = false
@@ -136,7 +174,19 @@ struct PresolveWorkspace: Sendable {
     /// `.integerRounding`, one column of which at least one bound was rounded (no step);
     /// `.redundantRows`, one row removed or one side of a row relaxed to ∓∞ (mode `.full`
     /// only; the relaxed side is a step and removes nothing); `.forcingRows`, one row removed
-    /// together with the columns it fixed (mode `.full` only).
+    /// together with the columns it fixed (mode `.full` only); `.slackColumns`, one column
+    /// removed (mode `.full` only); `.freeColumnSingletons`, one column removed together
+    /// with its row (mode `.full` only); `.duplicateRows`, one row merged into the row it
+    /// is a multiple of and removed (mode `.full` only); `.duplicateColumns`, one column
+    /// removed: fixed at a bound (the domination) or merged into the column it is a
+    /// multiple of (mode `.full` only).
+    ///
+    /// What is counted where: rows and columns removed, from the step; column bounds
+    /// tightened (`Statistics.boundsTightened`), from `boundsTightened`, which the singleton
+    /// rows and the integer rounding pass; the ends a kept row took from its duplicate
+    /// (`Statistics.rowBoundsTightened`), from the flags of the step `.duplicateRow`, so rule
+    /// P7 passes nothing. The merge of rule P8 counts no bound: the kept column takes the
+    /// range of the merged variable, which is not a tighter range of its own.
     mutating func record(_ step: Presolve.Step?, rule: Presolve.Options.Rules, boundsTightened: Int = 0) {
         precondition(rule.rawValue.nonzeroBitCount == 1, "a firing belongs to exactly one rule")
         if let step, removing { steps.append(step) }
@@ -162,7 +212,8 @@ struct PresolveWorkspace: Sendable {
 
     /// Removes column `column` from the problem and from the activity: its contribution to
     /// every row becomes that of the bounds `[0, 0]`, which is nothing. The caller has moved
-    /// the column's value into the bounds of its rows first (`rowShift` records how much), so
+    /// the column's value into the bounds of its rows first (`rowShift` records how much; for
+    /// a column that left with its range, `rlWidening` and `ruWidening` do, side by side), so
     /// that for an active row the activity over the active columns compares with `rl`, `ru`
     /// as they stand. `xl`, `xu` keep the bounds the column left with. The one place where
     /// `columnActive` turns false. O(column length).
@@ -220,7 +271,8 @@ struct PresolveWorkspace: Sendable {
     /// - a difference that overflows with a finite product makes the number of its side
     ///   `+∞`.
     ///
-    /// `+∞` reads "not known": P3 takes no such row. No NaN ever enters the two arrays.
+    /// `+∞` reads "not known": P3 takes no such row, and the empty-row check judges such a
+    /// side by its relative tolerance alone. No NaN ever enters the two arrays.
     ///
     /// **This is the one place where arithmetic changes a row bound.** `fixedColumns()` and
     /// `forcingRows()` call it for every entry of a column they substitute; P2 sets a side
@@ -230,7 +282,10 @@ struct PresolveWorkspace: Sendable {
     /// that changes a row bound by other arithmetic (P5 widens a row by a column's range)
     /// either goes through a method here that accumulates its own remainders in the same
     /// way, or it must keep its rows from P3: a row bound whose rounding is not in these
-    /// arrays makes P3's test blind at the size it judges.
+    /// arrays makes P3's test blind at the size it judges. The empty-row check reads the two
+    /// arrays as well (`emptyRowTolerance(row:side:)`): what a row with no column left may
+    /// miss by is the accounted rounding of its bound and a floor, so a rounding that is not
+    /// accounted here would be read as a violation.
     ///
     /// The bounds, `rowShift` and `rowCount` are bit for bit what the two rules computed
     /// inline before this method existed. Counts nothing and does not set `changed`: the
@@ -297,12 +352,108 @@ struct PresolveWorkspace: Sendable {
         sum = total.isFinite ? total.nextUp : .infinity
     }
 
+    /// Takes a column that leaves the problem with its whole range out of a row (rule P5,
+    /// slack column singletons): the row `row` has the entry `coefficient` in a column whose
+    /// working bounds are `lower ≤ upper`, and the row is widened by that range,
+    ///
+    ///     a > 0:   rl ← fl(rl − fl(a·upper)),   ru ← fl(ru − fl(a·lower))
+    ///     a < 0:   rl ← fl(rl − fl(a·lower)),   ru ← fl(ru − fl(a·upper))
+    ///     rlWidening += |fl(a·bound)| of the lower side,   ruWidening += that of the upper side
+    ///     (each where the side and the product are finite),   rowCount −= 1
+    ///
+    /// Each side is one product and one difference, and their rounding goes into
+    /// `rlRounding[row]`, `ruRounding[row]` exactly as `substitute(row:coefficient:value:)`
+    /// accounts its own (the same code, `subtract`): the remainder of the product by FMA
+    /// (plus the least positive double below `exactRemainderFloor`), the remainder of the
+    /// difference by an error-free sum, in magnitude, the sum rounded up. So rule P3's
+    /// measure E stays true of a widened row. A widening of exact data adds nothing.
+    ///
+    /// Sides and bounds that are not finite, and no NaN from them:
+    ///
+    /// - a side of the row that is not finite stays as it is: no arithmetic is done on it
+    ///   (so no `∞ − ∞`), and its number is not touched;
+    /// - an infinite bound of the column sends a finite side to the infinity that
+    ///   `bound − a·(±∞)` is, the side's own (`rl` to −∞, `ru` to +∞) for `lower < +∞` and
+    ///   `upper > −∞`; the side is then infinite exactly, as after `relax(row:side:)`, and
+    ///   its number becomes 0. `a·(±∞)` is never `0·∞`: the coefficient is not 0;
+    /// - a product of two finite factors that overflows gives the side what the arithmetic
+    ///   gives (∓∞) and makes its number `+∞`, as in `substitute`.
+    ///
+    /// Each side keeps the magnitude of its own product, in `rlWidening[row]` and
+    /// `ruWidening[row]`: what the widening moved into that side, the size the empty-row
+    /// check and P1's verdict read for that side (`shift(row:side:)`: P1 scales its
+    /// tolerance by it; the empty-row check takes its relative limit and the side's rounding
+    /// floor from it, and adds the rounding accounted above). `rowShift`
+    /// is not touched: it is the number of both sides, and a widening by s in [0, 1e10]
+    /// moves 1e10 into one side and nothing into the other, which must go on being judged
+    /// at the size it had (fix cycle of PRE-10, defect A: one number for both sides let
+    /// `0 ≤ −200` pass at a tolerance of 1000). A column with equal bounds moves the same
+    /// product into both sides, and each side then reads what `substitute` would have
+    /// written to `rowShift`. A side that is or becomes infinite keeps nothing: no bound is
+    /// left on it to judge. The row's activity loses the column when the caller removes it
+    /// (`deactivate(column:)`).
+    /// Counts nothing and does not set `changed`: the rule does. O(1), no allocation.
+    ///
+    /// - Precondition: the row is active; `coefficient` is finite and not 0.
+    mutating func widen(row: Int, coefficient: Double, lower: Double, upper: Double) {
+        precondition(rowActive[row], "widen: nothing moves into the bounds of a removed row")
+        precondition(coefficient.isFinite && coefficient != 0, "widen: the entry of a slack is finite and not 0")
+        // The lower side loses the largest a·x of the column's range, the upper side the smallest.
+        let forLower = coefficient > 0 ? upper : lower
+        let forUpper = coefficient > 0 ? lower : upper
+        let movedLower = Self.widen(&rl[row], coefficient: coefficient, columnBound: forLower, accumulated: &rlRounding[row])
+        let movedUpper = Self.widen(&ru[row], coefficient: coefficient, columnBound: forUpper, accumulated: &ruRounding[row])
+        rlWidening[row] += movedLower
+        ruWidening[row] += movedUpper
+        rowCount[row] -= 1
+    }
+
+    /// One side of `widen(row:coefficient:lower:upper:)`: `bound ← fl(bound − fl(a·columnBound))`
+    /// with the rounding of both operations accumulated as `subtract` does. Returns the
+    /// magnitude of the product where it is finite and was taken off a finite side, else 0.
+    private static func widen(
+        _ bound: inout Double, coefficient: Double, columnBound: Double, accumulated: inout Double
+    ) -> Double {
+        // A side that is not finite stays as it is: no arithmetic, so no ∞ − ∞.
+        guard bound.isFinite else { return 0 }
+        guard columnBound.isFinite else {
+            // The column has no bound there: the side is infinite from here on, exactly.
+            bound -= coefficient * columnBound
+            accumulated = 0
+            return 0
+        }
+        let product = coefficient * columnBound
+        guard product.isFinite else {
+            bound -= product
+            accumulated = .infinity
+            return 0
+        }
+        var productRounding = Swift.abs((-product).addingProduct(coefficient, columnBound))
+        if Swift.abs(product) < Self.exactRemainderFloor && columnBound != 0 {
+            productRounding += Double.leastNonzeroMagnitude
+        }
+        Self.subtract(product, rounding: productRounding, from: &bound, accumulated: &accumulated)
+        return Swift.abs(product)
+    }
+
     /// A side of a row.
     enum RowSide: Sendable, Equatable {
         /// The side of `rl`.
         case lower
         /// The side of `ru`.
         case upper
+    }
+
+    /// The magnitude that was moved into one bound of row `row`: what substituted columns
+    /// moved into both bounds (`rowShift`) and what widenings moved into that bound alone
+    /// (`rlWidening` for the lower side, `ruWidening` for the upper side). The size a
+    /// verdict on that side of the row reads: P1's verdict scales its tolerance by it
+    /// (`activityVerdictTolerance(row:atMinimum:)`), and the empty-row check takes from it
+    /// the relative limit of its tolerance and the side's rounding floor
+    /// (`emptyRowTolerance(row:side:)`). For a row that no widening touched it is
+    /// `rowShift[row]`, bit for bit, on both sides. O(1).
+    func shift(row: Int, side: RowSide) -> Double {
+        rowShift[row] + (side == .lower ? rlWidening[row] : ruWidening[row])
     }
 
     /// Relaxes one side of row `row` to its infinity: `rl ← −∞` or `ru ← +∞`. For a rule
@@ -321,6 +472,39 @@ struct PresolveWorkspace: Sendable {
         case .upper:
             ru[row] = .infinity
             ruRounding[row] = 0
+        }
+    }
+
+    /// Tightens one side of row `row` to `bound`: `rl ← bound` or `ru ← bound`, and adds
+    /// `rounding` to that side's rounding number. For a rule that replaces an end of a row
+    /// by a tighter one it computed itself (P7: an end of a duplicate row over the ratio of
+    /// the two rows). `rounding` is a bound on the distance of `bound` from the exact end
+    /// it stands for, so that the side's number goes on being what its readers take it
+    /// for (rule P3, the singleton-row rule, the empty-row check).
+    ///
+    /// It is added as `substitute` adds its remainders: 0 adds nothing, a first term
+    /// enters exactly, a later sum is rounded up, and an amount that is not finite makes
+    /// the number `+∞`. The number the side had before stays in the sum, although the end
+    /// it was the rounding of is gone: the result is an upper bound of what the new end
+    /// carries, not the least one.
+    ///
+    /// The other side and its number, `rowShift`, the widening magnitudes and the counts
+    /// are not touched. Records nothing and does not set `changed`: the rule that calls it
+    /// does. O(1).
+    ///
+    /// - Precondition: the row is active, and `bound` is not looser than the end it
+    ///   replaces (`bound ≥ rl` for the lower side, `bound ≤ ru` for the upper one).
+    mutating func tighten(row: Int, side: RowSide, to bound: Double, rounding: Double) {
+        precondition(rowActive[row], "tighten: a removed row has no end to tighten")
+        switch side {
+        case .lower:
+            precondition(bound >= rl[row], "tighten: the new lower end is below the old one")
+            rl[row] = bound
+            Self.accumulate(rounding, into: &rlRounding[row])
+        case .upper:
+            precondition(bound <= ru[row], "tighten: the new upper end is above the old one")
+            ru[row] = bound
+            Self.accumulate(rounding, into: &ruRounding[row])
         }
     }
 
@@ -356,12 +540,20 @@ struct PresolveWorkspace: Sendable {
             }
         }
         if xl[j] > xu[j] {
-            let gap = xl[j] - xu[j]
-            if (!isInteger[j] || !rules.contains(.integerRounding)) && gap <= feasibility * (1 + Swift.abs(xl[j])) {
-                // Bounds that cross by rounding noise describe a fixed column. The one place
-                // where a working bound loosens: the midpoint is half the gap outside the box
-                // the rules judged before (what that means for a row P2 removed is in
-                // `PresolveRules+RedundantRows.swift`). v0.1's value, pinned bit for bit.
+            let oneValue = !CompiledLP.boundsCross(lower: xl[j], upper: xu[j], tolerance: feasibility)
+            if (!isInteger[j] || !rules.contains(.integerRounding)) && oneValue {
+                // Bounds that cross by no more than the feasibility tolerance, as an absolute
+                // number, describe a fixed column: the package's one definition of crossed
+                // (`CompiledLP.boundsCross`; the rule of HiGHS, since 2026-12-14: until then
+                // the tolerance was relative to the bound). These are bounds the model gives
+                // crossed, or that a rule other than the singleton rows left so: a singleton
+                // row that asks for a value outside the bounds is judged in its own rule and
+                // leaves no crossing (`singletonRows()`). One of the two places where a
+                // working bound loosens (the other is that rule, where the column takes the
+                // row's value): the midpoint is half the gap, at most half the tolerance,
+                // outside the box the rules judged before (what that means for a row P2
+                // removed is in `PresolveRules+RedundantRows.swift`). The midpoint is v0.1's
+                // value.
                 let middle = 0.5 * (xl[j] + xu[j])
                 setBounds(column: j, lower: middle, upper: middle)
             } else {
@@ -508,8 +700,64 @@ struct PresolveWorkspace: Sendable {
     /// removed the row goes and a step remembers which of the column's bounds it tightened,
     /// so that the postsolve can hand the column's reduced cost back to the row; otherwise
     /// the row stays and only the bounds change.
-    mutating func singletonRows() {
-        guard rules.contains(.singletonRows) else { return }
+    ///
+    /// **A row that asks for a value outside the column's bounds** (the pick of HiGHS: the
+    /// owner's decisions of 2026-12-14 on §13.17 items 27 (b) and 37, and, later that day,
+    /// on findings F1 and F2 of the closing review of group PRE-16).
+    ///
+    /// *The column is not fixed* (`xl < xu`). The gap is read in the column's units: the
+    /// row's value less the bound it is beyond.
+    ///
+    /// - Within the feasibility tolerance, as an absolute number, the column takes the
+    ///   row's value: the row holds, and the bound (the model's own, or one a rule made) is
+    ///   missed by the gap, which is what the engines and HiGHS let a bound be missed by.
+    ///   A point within the tolerance of the bounds that holds the row exists exactly then,
+    ///   and the row's value is the one that misses the bound least
+    ///   (`point_within_tolerance_iff`, `rows_value_misses_the_bound_least` in
+    ///   `verification/lean/SingletonRowAgainstABound.lean`). This moves a working bound
+    ///   outward, by the gap (what that means for a row removed before is in
+    ///   `PresolveRules+RedundantRows.swift`).
+    /// - Beyond the tolerance, but within `CompiledLP.roundingFloorUnits` units in the
+    ///   last place of the bound, and the row holds with the column at the end of its
+    ///   bounds as the row with no column left that it is there: the rounding of the data
+    ///   (the rounding floor of §4.3). That is more than the tolerance from 2²⁷ on only:
+    ///   `0.7·z ≥ 7e11` with z ≤ 1e12 asks for one unit more than 1e12. The column is fixed
+    ///   at the end of its bounds, inside them. HiGHS has no such floor and calls that
+    ///   model infeasible.
+    /// - Beyond both: the run is infeasible, with the wording of a column whose bounds
+    ///   cross.
+    ///
+    /// *The column is fixed* (`xl == xu`, by the model or by a row before). The row has no
+    /// column left and is judged as that, in its own units, with the column at its value
+    /// (`singletonRowHolds(row:coefficient:at:)`, `emptyRowViolation`: the feasibility
+    /// tolerance as an absolute number, or the rounding floor of what the row's terms are
+    /// where that is larger, plus the accounted rounding;
+    /// `verification/lean/SingletonRowAtTheBoxEnd.lean`). Where it holds, the column stays
+    /// at its value; where it does not, the run is infeasible. HiGHS does the same: it
+    /// substitutes the fixed column and judges the row that is left.
+    ///
+    /// What the rule was. Until 2026-12-14 crossed bounds were left to `normalizeBounds`,
+    /// which read them as one value, the midpoint, when they crossed by at most
+    /// `feasibility·(1 + |lower|)`: `z = 1e8` and `z = 1e8 + 1` made a fixed column, and
+    /// `1e6·z = 1e6`, `1e6·z = 1e6 + 0.05` one that missed both rows by 0.025. On
+    /// 2026-12-14, for some hours, every such row was judged in its own units with the
+    /// column at the end of its bounds, fixed or not: `1000·z ≥ 1000.000001` with z ≤ 1 was
+    /// infeasible (missed by 1e-6 of the row, the bound by 1e-9), where the simplex without
+    /// presolve and HiGHS answer "optimal", and the interior point and the branch and
+    /// bound, which take the presolve's word, answered "infeasible".
+    ///
+    /// A row whose own bounds cross (`rl > ru`): beyond the package's definition
+    /// (`CompiledLP.boundsCross`, the engines' test) the run is infeasible, with P5's
+    /// wording; within it the row is the equation the engines read, at the midpoint of the
+    /// two bounds it gives.
+    ///
+    /// An integer column under `.integerRounding` keeps the path it had: its bounds are set
+    /// as the row gives them and `normalizeBounds` rounds and judges them.
+    ///
+    /// Returns a reason on failure.
+    @discardableResult
+    mutating func singletonRows() -> String? {
+        guard rules.contains(.singletonRows) else { return nil }
         let m = lp.m
         let aT = lp.aT
         for i in 0..<m where rowActive[i] && rowCount[i] == 1 {
@@ -522,10 +770,62 @@ struct PresolveWorkspace: Sendable {
                 break
             }
             guard column >= 0, coefficient != 0 else { continue }
-            let (impliedLower, impliedUpper) = singletonBounds(row: i, coefficient: coefficient)
+            var (impliedLower, impliedUpper) = singletonBounds(row: i, coefficient: coefficient)
+            // The one value the column takes where the row asks for a value outside its bounds.
+            var takes: Double? = nil
+            if !isInteger[column] || !rules.contains(.integerRounding) {
+                // The row's own bounds.
+                if impliedLower > impliedUpper {
+                    if CompiledLP.boundsCross(lower: rl[i], upper: ru[i], tolerance: feasibility) {
+                        return "row \(lp.names.row(i)) has lower bound \(rl[i]) above upper bound \(ru[i])"
+                    }
+                    let middle = 0.5 * (impliedLower + impliedUpper)
+                    impliedLower = middle
+                    impliedUpper = middle
+                }
+                // The row against the bounds of its column. (An end that is not finite is
+                // left to `normalizeBounds`, as before.)
+                let above = impliedLower > xu[column]
+                if above || impliedUpper < xl[column] {
+                    let end = above ? xu[column] : xl[column]
+                    if end.isFinite {
+                        let asked = above ? impliedLower : impliedUpper
+                        let gap = above ? asked - end : end - asked
+                        if xl[column] < xu[column] && gap <= feasibility {
+                            // A bound that is not a fixed value, missed by no more than the
+                            // tolerance in the column's units: the column takes the row's value.
+                            takes = asked
+                        } else {
+                            // A fixed column: the row has no column left, and is judged so.
+                            // A bound that is not a fixed value, beyond the tolerance: only
+                            // the rounding of the data keeps the row, at most the floor's
+                            // units in the last place of the bound, and then the row must
+                            // hold at the end of the bounds as the row with no column left
+                            // that it is there (so that where the rows stay, mode
+                            // `.boundsOnly`, the next pass over this row agrees).
+                            let rounding = xl[column] == xu[column] || gap <= CompiledLP.roundingFloorUnits * end.ulp
+                            guard rounding, singletonRowHolds(row: i, coefficient: coefficient, at: end) else {
+                                let (lower, upper) = above ? (asked, end) : (end, asked)
+                                return "column \(lp.names.column(column)) has lower bound \(lower) above upper bound \(upper)"
+                            }
+                            takes = end
+                        }
+                    }
+                }
+            }
+            if let takes {
+                impliedLower = takes
+                impliedUpper = takes
+            }
+            // Which of the column's bounds the row made: read before the bounds are written,
+            // so a row that asked for more than the upper bound made the lower one, and the
+            // upper one stays the model's own (missed by the gap where the column took the
+            // row's value).
             let tightenedLower = impliedLower > xl[column]
             let tightenedUpper = impliedUpper < xu[column]
-            if tightenedLower || tightenedUpper {
+            if let takes {
+                if xl[column] != takes || xu[column] != takes { setBounds(column: column, lower: takes, upper: takes) }
+            } else if tightenedLower || tightenedUpper {
                 setBounds(
                     column: column, lower: tightenedLower ? impliedLower : xl[column],
                     upper: tightenedUpper ? impliedUpper : xu[column])
@@ -545,22 +845,111 @@ struct PresolveWorkspace: Sendable {
                 changed = true
             }
         }
+        return nil
+    }
+
+    /// Whether row `row`, whose one active column has the entry `coefficient`, holds with
+    /// that column at `value`: the row as the empty row it is once the value is substituted
+    /// (`substitute(row:coefficient:value:)`, `emptyRowViolation(_:)`), so with the
+    /// tolerance, the rounding floor and the accounted rounding of that check, the product
+    /// and the difference of this substitution included. `singletonRows()` asks it for a row
+    /// whose column is fixed at another value than the row wants, at that value.
+    ///
+    /// Nothing of the workspace is changed on return: the six numbers of the row that
+    /// `substitute` writes are put back. O(1), no allocation where the row holds.
+    ///
+    /// - Precondition: the row is active.
+    mutating func singletonRowHolds(row: Int, coefficient: Double, at value: Double) -> Bool {
+        let saved = (rl[row], ru[row], rlRounding[row], ruRounding[row], rowShift[row], rowCount[row])
+        substitute(row: row, coefficient: coefficient, value: value)
+        let holds = emptyRowViolation(row) == nil
+        (rl[row], ru[row], rlRounding[row], ruRounding[row], rowShift[row], rowCount[row]) = saved
+        return holds
     }
 
     // MARK: - Rule 3: empty rows
 
-    /// The reason row `i`, which has no active column left, cannot hold: `rl ≤ 0 ≤ ru` fails
-    /// within the feasibility tolerance scaled by what substitution moved into the row's bounds.
+    /// The relative tolerance of one side of row `row`: the feasibility tolerance times one
+    /// more than what was moved into that side (`shift(row:side:)`). Until the revision of
+    /// specification v0.2 §4.3 of 2026-12-12 it was the whole tolerance of the empty-row
+    /// check; since then it is the limit that tolerance never exceeds, and the tolerance
+    /// itself where the rounding of the side is not known.
+    func relativeEmptyRowTolerance(row: Int, side: RowSide) -> Double {
+        feasibility * (1 + shift(row: row, side: side))
+    }
+
+    /// What rounding can explain of a miss on one side of row `row` once the row has no
+    /// column left, or `nil` where that is not known:
+    ///
+    ///     max(feasibility, CompiledLP.roundingFloorUnits·ulp(shift)) + E
+    ///
+    /// with `shift = shift(row:side:)`, what was moved into that bound, and E the accounted
+    /// rounding of that bound, `rlRounding[row]` for the lower side and `ruRounding[row]`
+    /// for the upper one: an upper bound of what the presolve's own products and differences
+    /// rounded away of it (`substitute`, `widen`). The floor, four units in the last place of
+    /// what was moved, is the rounding floor of §4.3 for the terms that left the row; it
+    /// covers the representation of the data, which E does not hold: coefficients and values
+    /// that are each off by a relative u move the sum of their products by at most
+    /// (2u + u²) times the sum of the magnitudes (`perturbed_products` in
+    /// `EmptyRowCheck.lean`). `0.1·x + 0.2·y − 0.3·z = 0` with x = y = z = 2³⁴ leaves the
+    /// stored bound −9.5e-7 with E = 4.8e-7, and holds in intent.
+    ///
+    /// `nil` where the number is not finite or not a number: a rounding that is not known
+    /// (`+∞`, after a product that overflowed) or a shift that is not finite.
+    func roundingEmptyRowTolerance(row: Int, side: RowSide) -> Double? {
+        let floor = CompiledLP.roundingFloorUnits * shift(row: row, side: side).ulp
+        let explained = Swift.max(feasibility, floor) + (side == .lower ? rlRounding[row] : ruRounding[row])
+        return floor.isFinite && explained.isFinite ? explained : nil
+    }
+
+    /// The tolerance of the empty-row check on one side of row `row`: what `rl ≤ 0` (the
+    /// lower side) or `0 ≤ ru` (the upper side) may miss by. The smaller of
+    /// `relativeEmptyRowTolerance(row:side:)` and `roundingEmptyRowTolerance(row:side:)`;
+    /// the first alone where the second is not known (specification v0.2 §4.3 as revised
+    /// 2026-12-12, §13.17 item 27).
+    ///
+    /// Until that revision the relative number was the whole tolerance, and a row missed by
+    /// 200 beside a term of 1e10 was let through at 1010: an infeasible problem came back
+    /// solved (closing review of group PRE-10, finding G1). What the check lets through now
+    /// is what rounding can explain: the presolve's own arithmetic, by the accounted
+    /// rounding, and the representation of the data, by the floor.
+    ///
+    /// What the proof gives (`EmptyRowCheck.lean`; exact arithmetic, the stored bound within
+    /// E of the exact one, f = max(feasibility, floor)): the tolerance is never above the
+    /// relative one (`stricter_or_equal`, `never_laxer`); a side that holds in exact
+    /// arithmetic and passed before passes (`exact_side_passes_if_it_passed_before`); a side
+    /// that the second number refuses is missed in exact arithmetic by more than f
+    /// (`refused_by_the_new_term_is_missed`); a side that passes is missed in exact
+    /// arithmetic by at most f + 2E (`passed_side_is_missed_by_at_most`).
+    ///
+    /// This is one verdict of several, and the others keep the relative rule: P1's verdict
+    /// (`activityVerdictTolerance(row:atMinimum:)`) and the collapse of a column's crossed
+    /// bounds (`normalizeBounds`), through which a singleton row is let through at
+    /// feasibility·(1 + the bound's magnitude). The same miss can so be refused where the
+    /// row ends empty and let through where it ends as a singleton row (§13.17 item 27 (b)).
+    func emptyRowTolerance(row: Int, side: RowSide) -> Double {
+        let relative = relativeEmptyRowTolerance(row: row, side: side)
+        guard let explained = roundingEmptyRowTolerance(row: row, side: side) else { return relative }
+        return Swift.min(relative, explained)
+    }
+
+    /// The reason row `i`, which has no active column left, cannot hold: `rl ≤ 0 ≤ ru` fails,
+    /// each side within `emptyRowTolerance(row:side:)`: the feasibility tolerance or the
+    /// rounding floor of what was moved into that side's bound, plus the accounted rounding
+    /// of that bound, and never more than the feasibility tolerance scaled by what was moved
+    /// (substituted columns count for both sides, a widening for each side by its own
+    /// product). `emptyRows()` reads it, and the last check of `runPasses` for a row that the
+    /// rule did not take.
     func emptyRowViolation(_ i: Int) -> String? {
-        let tolerance = feasibility * (1 + rowShift[i])
-        if rl[i] > tolerance || ru[i] < -tolerance {
+        if rl[i] > emptyRowTolerance(row: i, side: .lower) || ru[i] < -emptyRowTolerance(row: i, side: .upper) {
             return "row \(lp.names.row(i)) has no variables left and requires \(rl[i]) <= 0 <= \(ru[i])"
         }
         return nil
     }
 
-    /// A row with no active column left says `rl ≤ 0 ≤ ru`: checked, within the feasibility
-    /// tolerance scaled by what substitution moved into the row's bounds, and removed.
+    /// A row with no active column left says `rl ≤ 0 ≤ ru`: checked, each side within what
+    /// rounding can explain of a miss and never beyond the feasibility tolerance scaled by
+    /// what was moved into that side's bound (`emptyRowTolerance(row:side:)`), and removed.
     /// Nothing to do where rows are kept. Returns a reason on failure.
     mutating func emptyRows() -> String? {
         guard removing, rules.contains(.emptyRows) else { return nil }
@@ -643,8 +1032,15 @@ struct PresolveWorkspace: Sendable {
     /// Runs the rules to a fixed point, at most `maxPasses` passes, asking `stop` before each pass
     /// (rule L1), and then checks the bounds of every column that is left. One pass: integer
     /// rounding and fixed columns, P1's infeasibility test (`activityInfeasibility()`, only
-    /// when `rules` holds a member outside `.v01`), redundant rows (P2), forcing rows (P3), singleton rows, empty
-    /// rows, empty columns.
+    /// when `rules` holds a member outside `.v01`), bound tightening by activity (M1 of §7.3,
+    /// `boundTightening()`: only when `rules` names it, and in mode `.boundsOnly` only; bounds
+    /// it makes cross end the run as infeasible), redundant rows (P2), forcing rows (P3),
+    /// singleton rows, dominated columns (P4), slack columns (P5), free column singletons
+    /// (P6), empty rows, empty columns, duplicate rows (P7, only when `rules` names it),
+    /// duplicate columns (P8: the domination and the merge). That is the order of §7.4,
+    /// with M1 after P1 (rows MPR-01.3 and PRE-22.5 of the specification).
+    /// P7 and P8, the hashing rules, run in the first `hashingPassLimit` passes only;
+    /// `hashingPasses` counts them.
     /// `nil` when the workspace is ready for `assemble()`.
     mutating func runPasses(stop: () -> Bool) -> Halt? {
         let n = lp.n
@@ -663,18 +1059,51 @@ struct PresolveWorkspace: Sendable {
             // over the working bounds. Not a rule; runs only when `rules` goes beyond `.v01`.
             if let reason = activityInfeasibility() { return .infeasible(reason) }
 
+            // M1 (§7.3; after P1: rows MPR-01.3 and PRE-22.5): bound tightening by activity.
+            // Only when `rules` names it, and only where every row and column stays (mode
+            // `.boundsOnly`). Bounds it makes cross beyond the tolerance end the run.
+            if let reason = boundTightening() { return .infeasible(reason) }
+
             // P2 (§7.4: after P1, before the singleton rows): rows that cannot bind.
             redundantRows()
 
             // P3 (§7.4: with P2): rows that hold only with every column at a bound.
             forcingRows()
 
-            // Rules 2 and 3: singleton rows, then empty rows.
-            singletonRows()
+            // Rules 2 and 3: singleton rows, then empty rows. Between them P4 (§7.4: after
+            // the singleton rows, before the empty rows and columns): dominated columns.
+            if let reason = singletonRows() { return .infeasible(reason) }
+            if let reason = dominatedColumns() { return .infeasible(reason) }
+            // P5 (§7.4: after P4, before the empty rows and columns): slack column singletons.
+            if rules.contains(.slackColumns), let reason = slackColumns() { return .infeasible(reason) }
+            // P6 (§7.4: with P5, before the empty rows and columns): free column singletons.
+            if rules.contains(.freeColumnSingletons) { freeColumnSingletons() }
             if let reason = emptyRows() { return .infeasible(reason) }
 
             // Rule 4: empty columns.
             if let reason = emptyColumns() { return .infeasible(reason) }
+
+            // P7: duplicate rows (§7.4: after the empty rows and columns, before P8). The
+            // rules above have taken what they can of the pass: two rows of one column went
+            // to the singleton-row rule, and a column that left changed which rows are
+            // multiples of one another. P2 and P3 judge a merged row by the intersection in
+            // the next pass, which the merge asks for by setting `changed`.
+            //
+            // P8: duplicate columns, the domination (PRE-15) and the merge (PRE-16), among the
+            // default rules since PRE-16.6. §7.4 puts P8 last in a pass.
+            //
+            // Both hash every row or column, so §7.4 gives them two passes of a run
+            // (`hashingPassLimit`): `hashingPasses` counts the passes in which they ran, one
+            // count for the two, and from the third pass on both are skipped. A duplicate that
+            // a later pass makes stays in the reduced problem, which is still the problem.
+            // (Counted only where the run removes rows and columns: in a mode that keeps
+            // them neither rule hashes anything.)
+            let hashing = removing && (rules.contains(.duplicateRows) || rules.contains(.duplicateColumns))
+            if hashing && hashingPasses < Self.hashingPassLimit {
+                hashingPasses += 1
+                if rules.contains(.duplicateRows), let reason = duplicateRows() { return .infeasible(reason) }
+                if rules.contains(.duplicateColumns), let reason = duplicateColumns() { return .infeasible(reason) }
+            }
         }
 
         for j in 0..<n where columnActive[j] {

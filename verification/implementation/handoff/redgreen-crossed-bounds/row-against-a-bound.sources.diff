@@ -1,0 +1,221 @@
+--- a/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift
++++ b/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift
+@@ -241,7 +241,9 @@
+ //
+ // The promise is checked at the end (repair of the closing review's critical finding,
+ // 2026-12-13). The point above rests on the other columns of the row ending inside the box
+-// the test read. One place breaks that box: `normalizeBounds` collapses bounds that cross
++// the test read. Two places break that box, by no more than the feasibility tolerance:
++// a singleton row that asks a column that is not fixed for a value just outside its bounds
++// gives it that value (`singletonRows()`), and `normalizeBounds` collapses bounds that cross
+ // by noise to their midpoint, half the gap outside every box read before, whether they
+ // crossed before the test read them (in the same pass) or in a later pass; the removed
+ // column then comes back outside its bound by the ratio of the two entries times half the
+--- a/Sources/ZTronLPCore/Model/PresolveRules+RedundantRows.swift
++++ b/Sources/ZTronLPCore/Model/PresolveRules+RedundantRows.swift
+@@ -56,15 +56,17 @@
+ //
+ // What the redundancy rests on. A removed row stays redundant, and a relaxed side relaxed,
+ // while the working column bounds only tighten, and that is what the rules up to this one do,
+-// with one exception: `normalizeBounds` collapses bounds that cross by no more than the
+-// feasibility tolerance (a gap g ≤ feasibility, an absolute number since 2026-12-14,
+-// `CompiledLP.boundsCross`) to their midpoint. The midpoint lies g/2 outside the box this
+-// rule judged. So after a collapse of column j a removed row i can be missed by at most
+-// |a_ij|·g/2 ≤ |a_ij|·feasibility/2, at a point that already misses x_j's own bound, as
+-// the model gives it, by g/2. That is within `removalTolerance` only where |a_ij| is
+-// small. Since 2026-12-14 a singleton row no longer makes bounds cross: one that asks for a
+-// value outside the box fixes the column at the end of the box, inside it, or ends the run
+-// (`singletonRows()`). (Until then a singleton row could cross the bounds by
++// with two exceptions, both for a gap g ≤ feasibility, an absolute number since 2026-12-14.
++// `normalizeBounds` collapses bounds that cross by no more than that
++// (`CompiledLP.boundsCross`) to their midpoint, which lies g/2 outside the box this rule
++// judged. And a singleton row that asks a column that is not fixed for a value g outside
++// its bounds gives the column that value (`singletonRows()`, the pick of HiGHS), which lies
++// g outside the box. So after either, a removed row i can be missed by at most
++// |a_ij|·g ≤ |a_ij|·feasibility (`other_row_loses_at_most` in
++// `verification/lean/SingletonRowAgainstABound.lean`), at a point that already misses
++// x_j's own bound, as the model gives it, by as much as g. That is within
++// `removalTolerance` only where |a_ij| is small. A singleton row that asks for more than
++// that ends the run. (Until 2026-12-14 a singleton row could cross the bounds by
+ // g ≤ feasibility·(1 + |bound|): `x − z ≥ 0` with x in [1e6, 2e6], z in [0, 1e6] was
+ // removed (L = 0), a singleton row `x ≤ 1e6 − 0.05` then collapsed x to 999999.975, and
+ // z = 1e6 missed the removed row by 0.025. Now that singleton row makes the problem
+@@ -74,7 +76,7 @@
+ // they are now (`setBounds` keeps the activity current through a collapse too), and between
+ // collapses bounds only tighten. What it may not build on: that every point of the final box
+ // satisfies an earlier removed row, relaxed side or forced fixing within `removalTolerance`;
+-// after a collapse that holds only up to |a_ij|·g/2. A rule that loosens a working bound in
++// after a collapse that holds only up to |a_ij|·g. A rule that loosens a working bound in
+ // any other way has to say why removed rows stay redundant and relaxed sides stay relaxed.
+ 
+ extension PresolveWorkspace {
+--- a/Sources/ZTronLPCore/Model/PresolveRules+SlackColumns.swift
++++ b/Sources/ZTronLPCore/Model/PresolveRules+SlackColumns.swift
+@@ -50,8 +50,8 @@
+ //     cross by rounding noise become one value there, as everywhere;
+ //   - the row's bounds are judged. Nothing else in the presolve judges `rl > ru` on a row
+ //     with two or more columns: P1's test reads the activity, not the two bounds; the row
+-//     is judged once it is a singleton row (against the box of its column, by the check
+-//     of an empty row, since 2026-12-14: `singletonRows()`) or empty (`emptyRowViolation`, each side
++//     is judged once it is a singleton row (its own bounds by the package's definition,
++//     then against the bounds of its column: `singletonRows()`) or empty (`emptyRowViolation`, each side
+ //     within what rounding can explain of a miss: the two are not equally strict, §13.17
+ //     item 27), and otherwise by the engine on the problem it is handed
+ //     (`CompiledLP.firstCrossedBound`). The widening would get there first and leave
+--- a/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
++++ b/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
+@@ -532,9 +532,10 @@
+                 // (`CompiledLP.boundsCross`; the rule of HiGHS, since 2026-12-14: until then
+                 // the tolerance was relative to the bound). These are bounds the model gives
+                 // crossed, or that a rule other than the singleton rows left so: a singleton
+-                // row that asks for a value outside the box is judged in its own rule and
+-                // leaves no crossing (`singletonRows()`). The one place where a working
+-                // bound loosens: the midpoint is half the gap, at most half the tolerance,
++                // row that asks for a value outside the bounds is judged in its own rule and
++                // leaves no crossing (`singletonRows()`). One of the two places where a
++                // working bound loosens (the other is that rule, where the column takes the
++                // row's value): the midpoint is half the gap, at most half the tolerance,
+                 // outside the box the rules judged before (what that means for a row P2
+                 // removed is in `PresolveRules+RedundantRows.swift`). The midpoint is v0.1's
+                 // value.
+@@ -685,22 +686,51 @@
+     /// so that the postsolve can hand the column's reduced cost back to the row; otherwise
+     /// the row stays and only the bounds change.
+     ///
+-    /// **A row that asks for a value outside the column's box** (since 2026-12-14; the
+-    /// owner's decision of that day on §13.17 items 27 (b) and 37: the pick of HiGHS, which
+-    /// fixes the column and judges the row as the empty row it then is). The column can
+-    /// only be at the end of its box nearest to the row, and no point of the box misses the
+-    /// row by less (`verification/lean/SingletonRowAtTheBoxEnd.lean`). So the row is judged
+-    /// there, in its own units, by the check of a row with no column left
++    /// **A row that asks for a value outside the column's bounds** (the pick of HiGHS: the
++    /// owner's decisions of 2026-12-14 on §13.17 items 27 (b) and 37, and, later that day,
++    /// on findings F1 and F2 of the closing review of group PRE-16).
++    ///
++    /// *The column is not fixed* (`xl < xu`). The gap is read in the column's units: the
++    /// row's value less the bound it is beyond.
++    ///
++    /// - Within the feasibility tolerance, as an absolute number, the column takes the
++    ///   row's value: the row holds, and the bound (the model's own, or one a rule made) is
++    ///   missed by the gap, which is what the engines and HiGHS let a bound be missed by.
++    ///   A point within the tolerance of the bounds that holds the row exists exactly then,
++    ///   and the row's value is the one that misses the bound least
++    ///   (`point_within_tolerance_iff`, `rows_value_misses_the_bound_least` in
++    ///   `verification/lean/SingletonRowAgainstABound.lean`). This moves a working bound
++    ///   outward, by the gap (what that means for a row removed before is in
++    ///   `PresolveRules+RedundantRows.swift`).
++    /// - Beyond the tolerance, but within `CompiledLP.roundingFloorUnits` units in the
++    ///   last place of the bound, and the row holds with the column at the end of its
++    ///   bounds as the row with no column left that it is there: the rounding of the data
++    ///   (the rounding floor of §4.3). That is more than the tolerance from 2²⁷ on only:
++    ///   `0.7·z ≥ 7e11` with z ≤ 1e12 asks for one unit more than 1e12. The column is fixed
++    ///   at the end of its bounds, inside them. HiGHS has no such floor and calls that
++    ///   model infeasible.
++    /// - Beyond both: the run is infeasible, with the wording of a column whose bounds
++    ///   cross.
++    ///
++    /// *The column is fixed* (`xl == xu`, by the model or by a row before). The row has no
++    /// column left and is judged as that, in its own units, with the column at its value
+     /// (`singletonRowHolds(row:coefficient:at:)`, `emptyRowViolation`: the feasibility
+     /// tolerance as an absolute number, or the rounding floor of what the row's terms are
+-    /// where that is larger, plus the accounted rounding). Where it holds, the column is
+-    /// fixed at that end: the working bounds do not cross and nothing leaves the box the
+-    /// other rules judged. Where it does not, the run is infeasible, with the wording of a
+-    /// column whose bounds cross. Until then the crossed bounds were left to
+-    /// `normalizeBounds`, which read them as one value, the midpoint, when they crossed by
+-    /// at most `feasibility·(1 + |lower|)`: `z = 1e8` and `z = 1e8 + 1` made a fixed column,
+-    /// and `1e6·z = 1e6`, `1e6·z = 1e6 + 0.05` one that missed both rows by 0.025.
++    /// where that is larger, plus the accounted rounding;
++    /// `verification/lean/SingletonRowAtTheBoxEnd.lean`). Where it holds, the column stays
++    /// at its value; where it does not, the run is infeasible. HiGHS does the same: it
++    /// substitutes the fixed column and judges the row that is left.
+     ///
++    /// What the rule was. Until 2026-12-14 crossed bounds were left to `normalizeBounds`,
++    /// which read them as one value, the midpoint, when they crossed by at most
++    /// `feasibility·(1 + |lower|)`: `z = 1e8` and `z = 1e8 + 1` made a fixed column, and
++    /// `1e6·z = 1e6`, `1e6·z = 1e6 + 0.05` one that missed both rows by 0.025. On
++    /// 2026-12-14, for some hours, every such row was judged in its own units with the
++    /// column at the end of its bounds, fixed or not: `1000·z ≥ 1000.000001` with z ≤ 1 was
++    /// infeasible (missed by 1e-6 of the row, the bound by 1e-9), where the simplex without
++    /// presolve and HiGHS answer "optimal", and the interior point and the branch and
++    /// bound, which take the presolve's word, answered "infeasible".
++    ///
+     /// A row whose own bounds cross (`rl > ru`): beyond the package's definition
+     /// (`CompiledLP.boundsCross`, the engines' test) the run is infeasible, with P5's
+     /// wording; within it the row is the equation the engines read, at the midpoint of the
+@@ -726,6 +756,8 @@
+             }
+             guard column >= 0, coefficient != 0 else { continue }
+             var (impliedLower, impliedUpper) = singletonBounds(row: i, coefficient: coefficient)
++            // The one value the column takes where the row asks for a value outside its bounds.
++            var takes: Double? = nil
+             if !isInteger[column] || !rules.contains(.integerRounding) {
+                 // The row's own bounds.
+                 if impliedLower > impliedUpper {
+@@ -736,24 +768,49 @@
+                     impliedLower = middle
+                     impliedUpper = middle
+                 }
+-                // The row against the box of its column: judged at the end of the box nearest
+-                // to it. (An end that is not finite is left to `normalizeBounds`, as before.)
++                // The row against the bounds of its column. (An end that is not finite is
++                // left to `normalizeBounds`, as before.)
+                 let above = impliedLower > xu[column]
+                 if above || impliedUpper < xl[column] {
+                     let end = above ? xu[column] : xl[column]
+                     if end.isFinite {
+-                        guard singletonRowHolds(row: i, coefficient: coefficient, at: end) else {
+-                            let (lower, upper) = above ? (impliedLower, xu[column]) : (xl[column], impliedUpper)
+-                            return "column \(lp.names.column(column)) has lower bound \(lower) above upper bound \(upper)"
++                        let asked = above ? impliedLower : impliedUpper
++                        let gap = above ? asked - end : end - asked
++                        if xl[column] < xu[column] && gap <= feasibility {
++                            // A bound that is not a fixed value, missed by no more than the
++                            // tolerance in the column's units: the column takes the row's value.
++                            takes = asked
++                        } else {
++                            // A fixed column: the row has no column left, and is judged so.
++                            // A bound that is not a fixed value, beyond the tolerance: only
++                            // the rounding of the data keeps the row, at most the floor's
++                            // units in the last place of the bound, and then the row must
++                            // hold at the end of the bounds as the row with no column left
++                            // that it is there (so that where the rows stay, mode
++                            // `.boundsOnly`, the next pass over this row agrees).
++                            let rounding = xl[column] == xu[column] || gap <= CompiledLP.roundingFloorUnits * end.ulp
++                            guard rounding, singletonRowHolds(row: i, coefficient: coefficient, at: end) else {
++                                let (lower, upper) = above ? (asked, end) : (end, asked)
++                                return "column \(lp.names.column(column)) has lower bound \(lower) above upper bound \(upper)"
++                            }
++                            takes = end
+                         }
+-                        impliedLower = end
+-                        impliedUpper = end
+                     }
+                 }
++            }
++            if let takes {
++                impliedLower = takes
++                impliedUpper = takes
+             }
++            // Which of the column's bounds the row made: read before the bounds are written,
++            // so a row that asked for more than the upper bound made the lower one, and the
++            // upper one stays the model's own (missed by the gap where the column took the
++            // row's value).
+             let tightenedLower = impliedLower > xl[column]
+             let tightenedUpper = impliedUpper < xu[column]
+-            if tightenedLower || tightenedUpper {
++            if let takes {
++                if xl[column] != takes || xu[column] != takes { setBounds(column: column, lower: takes, upper: takes) }
++            } else if tightenedLower || tightenedUpper {
+                 setBounds(
+                     column: column, lower: tightenedLower ? impliedLower : xl[column],
+                     upper: tightenedUpper ? impliedUpper : xu[column])
+@@ -781,7 +838,7 @@
+     /// (`substitute(row:coefficient:value:)`, `emptyRowViolation(_:)`), so with the
+     /// tolerance, the rounding floor and the accounted rounding of that check, the product
+     /// and the difference of this substitution included. `singletonRows()` asks it for a row
+-    /// that wants its column outside the column's box, at the end of the box.
++    /// whose column is fixed at another value than the row wants, at that value.
+     ///
+     /// Nothing of the workspace is changed on return: the six numbers of the row that
+     /// `substitute` writes are put back. O(1), no allocation where the row holds.

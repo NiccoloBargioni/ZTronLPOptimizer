@@ -1,0 +1,192 @@
+// Review probe (scratch): measurements for CUT-11. Not part of the package.
+
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+private func probeLog(_ s: String) {
+    let url = URL(fileURLWithPath: "/private/tmp/claude-501/s/191039533918/scratchpad/review/work/probe.log")
+    if let h = try? FileHandle(forWritingTo: url) {
+        h.seekToEndOfFile()
+        h.write((s + "\n").data(using: .utf8)!)
+        try? h.close()
+    } else {
+        try? (s + "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+}
+
+/// Dual infeasibility left after flips at the start, in the engine's space.
+private func startResidual(lp: CompiledLP, basis: Basis) async throws -> (remaining: Double, tol: Double) {
+    var engine = Simplex(.dual, presolve: false).makeEngine(for: lp, context: SolveContext())
+    engine.prepare(.basis(basis))
+    try engine.refactorize()
+    engine.computePrimals()
+    await engine.computeDualsAsync()
+    let r = engine.restoreDualFeasibilityByFlipping()
+    return (r.remaining, engine.tol.dualFeasibility)
+}
+
+/// Largest violation of rows and bounds of `lp` at `x`, absolute and relative (floor 1).
+private func violation(_ lp: CompiledLP, _ x: [Double]) -> (abs: Double, rel: Double) {
+    var r = [Double](repeating: 0, count: lp.m)
+    for j in 0..<lp.n {
+        for p in lp.a.range(ofColumn: j) { r[Int(lp.a.rowIndex[p])] += lp.a.values[p] * x[j] }
+    }
+    var a = 0.0, rel = 0.0
+    func see(_ v: Double, _ ref: Double) {
+        let v = max(0, v)
+        a = max(a, v)
+        rel = max(rel, v / max(1, abs(ref)))
+    }
+    for i in 0..<lp.m { see(lp.rl[i] - r[i], lp.rl[i]); see(r[i] - lp.ru[i], lp.ru[i]) }
+    for j in 0..<lp.n { see(lp.xl[j] - x[j], lp.xl[j]); see(x[j] - lp.xu[j], lp.xu[j]) }
+    return (a, rel)
+}
+
+extension CutTests {
+    func probeCuts(_ lp: CompiledLP, _ x: [Double], k: Int, colSpread: Double, rng: inout SeededGenerator) async throws -> [Cut] {
+        var cuts: [Cut] = []
+        var tries = 0
+        while cuts.count < k && tries < 4 * k {
+            tries += 1
+            let other = CompiledLP(
+                a: lp.a, c: x.map { _ in rng.uniform(in: -1...1) }, c0: 0, sense: .minimize,
+                xl: zip(lp.xl, x).map { max($0, $1 - 10) }, xu: zip(lp.xu, x).map { min($0, $1 + 10) },
+                rl: lp.rl, ru: lp.ru)
+            let analysis = try await Simplex(.primal, presolve: false).solve(other)
+            guard analysis.status == .optimal, let z = analysis.primal else { continue }
+            var step = zip(z, x).map { abs($0 - $1) > 1e-6 * max(1, abs($1)) ? $0 - $1 : 0 }
+            guard step.contains(where: { $0 != 0 }) else { continue }
+            if colSpread > 0 {
+                step = step.map { $0 * pow(10, rng.uniform(in: -colSpread...colSpread)) }
+            }
+            var middle = 0.0
+            for j in 0..<lp.n { middle += step[j] * (x[j] + z[j]) / 2 }
+            let idx = (0..<lp.n).filter { step[$0] != 0 }
+            cuts.append(Cut(columns: idx.map { Int32($0) }, coefficients: idx.map { step[$0] }, atLeast: middle, family: .gomory))
+        }
+        return cuts
+    }
+
+    @Test func reviewProbeWideScale() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let count = Int(env["PROBE_COUNT"] ?? "") ?? 120
+        let baseSeed = UInt64(env["PROBE_SEED"] ?? "") ?? 0xC11
+        var rng = SeededGenerator(seed: baseSeed)
+        var stats: [String: Int] = [:]
+        func bump(_ s: String) { stats[s, default: 0] += 1 }
+        var worstAbs = 0.0, worstRel = 0.0, worstColdRel = 0.0, worstColdViol = 0.0
+        let detail = Set((env["PROBE_DETAIL"] ?? "").split(separator: ",").compactMap { Int($0) })
+        for t in 0..<count {
+            let m = rng.integer(in: 4...30)
+            let n = rng.integer(in: max(4, m / 2)...45)
+            var options = ConstructedOptions()
+            options.density = max(0.05, min(0.5, 6.0 / Double(m)))
+            options.scaleSpread = [2.0, 3.0, 4.0, 6.0][t % 4]
+            switch t % 5 {
+            case 1: options.degenerate = true
+            case 2: options.freeColumns = true
+            case 3: options.rangeRows = true
+            case 4: options.maximize = true
+            default: break
+            }
+            let seed = rng.next()
+            let lp = InstanceGenerator.constructedOptimum(rows: m, columns: n, seed: seed, options: options).lp
+            let base = try await Simplex(.dual, presolve: false).solve(lp)
+            guard base.status == .optimal, let x = base.primal else { bump("base-not-optimal"); continue }
+            let baseStart = try await startResidual(lp: lp, basis: base.basis)
+            if baseStart.remaining > baseStart.tol { bump("base-start-not-dual-feasible") }
+            for k in [1, 3, 8] {
+                for colSpread in [0.0, 3.0] {
+                    let cuts = try await probeCuts(lp, x, k: k, colSpread: colSpread, rng: &rng)
+                    guard !cuts.isEmpty else { bump("no-cuts"); continue }
+                    let aug = CutLoop.augmented(lp, with: cuts, firstName: 1)
+                    let tag = "t=\(t) seed=\(seed) m=\(m) n=\(n) spread=\(options.scaleSpread) k=\(cuts.count) cs=\(colSpread)"
+                    bump("cases")
+                    let start = try await startResidual(lp: aug, basis: base.basis.extended(byRows: cuts.count))
+                    let notDF = start.remaining > start.tol
+                    if notDF { bump("ext-start-not-dual-feasible") }
+                    var gate = WorkGate(deadline: .none)
+                    let warm = try await CutLoop.resolve(lp: aug, from: base.basis, context: SolveContext(), gate: &gate)
+                    var ctx1 = SolveContext()
+                    ctx1.threads = 1
+                    var gate1 = WorkGate(deadline: .none)
+                    let warm1 = try await CutLoop.resolve(lp: aug, from: base.basis, context: ctx1, gate: &gate1)
+                    let identical = warm1.status == warm.status && warm1.iterations == warm.iterations
+                        && warm1.objective.bitPattern == warm.objective.bitPattern
+                        && zip(warm1.x, warm.x).allSatisfy { $0.bitPattern == $1.bitPattern }
+                        && warm1.basis.status == warm.basis.status
+                    if !identical { bump("threads-differ"); probeLog("THREADS \(tag)") }
+                    if warm.phase1Iterations > 0 { bump("phase1") }
+                    if warm.finalMethod == .primal { bump("final-primal") }
+                    if notDF && warm.phase1Iterations > 0 { bump("notDF-and-phase1") }
+                    if !warm.warnings.isEmpty { bump("warnings") }
+                    let cold = try await Simplex(.dual, presolve: false).solve(aug)
+                    let primal = try await Simplex(.primal, presolve: false).solve(aug)
+                    let sign = lp.sense == .maximize ? -1.0 : 1.0
+                    let ws: String
+                    switch warm.status {
+                    case .optimal: ws = "optimal"
+                    case .infeasible: ws = "infeasible"
+                    case .unbounded: ws = "unbounded"
+                    case .iterationLimit: ws = "iterationLimit"
+                    case .cutoff: ws = "cutoff"
+                    case .stopped: ws = "stopped"
+                    case .numericalFailure(let s): ws = "numericalFailure(\(s))"
+                    }
+                    bump("warm-\(ws.prefix(16))")
+                    let cs = "\(cold.status)", ps = "\(primal.status)"
+                    let agree = (ws == "optimal" && cold.status == .optimal && primal.status == .optimal)
+                        || (ws == "infeasible" && cold.status == .infeasible && primal.status == .infeasible)
+                    if !agree && detail.contains(t) {
+                        probeLog("DETAILM \(tag) warm.it=\(warm.iterations) p1=\(warm.phase1Iterations) final=\(warm.finalMethod) warnings=\(warm.warnings) cold.it=\(cold.iterations) budget=\(CutLoop.resolveBudget(m: aug.m, n: aug.n))")
+                        probeLog("CUTS \(tag) " + cuts.map { c in "[" + zip(c.columns, c.coefficients).map { "\($0.0):\($0.1.bitPattern)" }.joined(separator: ",") + " >= \(c.lower.bitPattern)]" }.joined(separator: " "))
+                    }
+                    if !agree {
+                        bump("status-mismatch")
+                        probeLog("MISMATCH \(tag) warm=\(ws) cold=\(cs) primal=\(ps) notDF=\(notDF) p1=\(warm.phase1Iterations)")
+                        if ws == "infeasible" && (cold.status == .optimal || primal.status == .optimal) {
+                            bump("FALSE-INFEASIBLE")
+                            probeLog("FALSE-INFEASIBLE \(tag)")
+                        }
+                        continue
+                    }
+                    guard ws == "optimal", let co = cold.objectiveValue, let po = primal.objectiveValue else { continue }
+                    let ref = sign * co
+                    let d1 = abs(warm.objective - ref) / max(1, abs(ref))
+                    let d2 = abs(sign * po - ref) / max(1, abs(ref))
+                    if d1 > 1e-9 { bump("obj-off-1e-9"); probeLog("OBJ \(tag) warm=\(warm.objective) cold=\(ref) primal=\(sign * po) rel=\(d1) coldVsPrimal=\(d2) notDF=\(notDF)") }
+                    if d1 > 1e-6 { bump("obj-off-1e-6") }
+                    worstColdRel = max(worstColdRel, d2)
+                    let v = violation(aug, warm.x)
+                    worstAbs = max(worstAbs, v.abs)
+                    worstRel = max(worstRel, v.rel)
+                    if v.rel > 1e-9 { bump("x-viol-rel>1e-9") }
+                    if v.rel > 1e-6 { bump("x-viol-rel>1e-6"); probeLog("VIOL \(tag) abs=\(v.abs) rel=\(v.rel)") }
+                    let cv = violation(aug, cold.primal ?? [])
+                    worstColdViol = max(worstColdViol, cv.rel)
+                    if cv.rel > 1e-9 { bump("cold-x-viol-rel>1e-9") }
+                    if detail.contains(t) {
+                        let wb = warm.dualBound.map { "\($0)" } ?? "nil"
+                        let coldY = cold.dual ?? []
+                        let cb = coldY.count == aug.m ? (aug.dualBound(y: coldY.map { sign * $0 }, tolerance: 1e-9)?.bound).map { "\($0)" } ?? "nil" : "n/a"
+                        probeLog("DETAIL \(tag) warm.obj=\(warm.objective) warm.bound=\(wb) warm.viol=\(v) warm.it=\(warm.iterations) p1=\(warm.phase1Iterations) final=\(warm.finalMethod) dualFeasible=\(warm.dualFeasible) cold=\(ref) cold.bound=\(cold.bound.map { sign * $0 } as Any) cold.viol=\(cv) cold.it=\(cold.iterations) coldYbound=\(cb) primal=\(sign * po) primal.viol=\(violation(aug, primal.primal ?? []))")
+                        probeLog("CUTS \(tag) " + cuts.map { c in "[" + zip(c.columns, c.coefficients).map { "\($0.0):\($0.1.bitPattern)" }.joined(separator: ",") + " >= \(c.lower.bitPattern)]" }.joined(separator: " "))
+                    }
+                    if cv.rel > 1e-6 { bump("cold-x-viol-rel>1e-6") }
+                    if let b = warm.dualBound {
+                        if b > ref + 1e-9 * max(1, abs(ref)) { bump("DUALBOUND-ABOVE-OPT"); probeLog("DUALBOUND \(tag) bound=\(b) opt=\(ref)") }
+                        if ref - b > 1e-6 * max(1, abs(ref)) { bump("dualBound-loose>1e-6") }
+                    } else { bump("dualBound-nil") }
+                    if !warm.dualFeasible { bump("optimal-not-dualFeasible") }
+                }
+            }
+        }
+        probeLog("STATS seed=\(baseSeed) count=\(count) \(stats.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))")
+        probeLog("WORST warm x viol abs=\(worstAbs) rel=\(worstRel); cold-vs-primal obj rel=\(worstColdRel); cold x viol rel=\(worstColdViol)")
+    }
+}

@@ -1,0 +1,82 @@
+// Review probe 3 (scratch): the precondition on the basis and k = 0.
+
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+private func log3(_ s: String) {
+    let url = URL(fileURLWithPath: "/private/tmp/claude-501/s/191039533918/scratchpad/review/work/probe3.log")
+    if let h = try? FileHandle(forWritingTo: url) {
+        h.seekToEndOfFile(); h.write((s + "\n").data(using: .utf8)!); try? h.close()
+    } else { try? (s + "\n").write(to: url, atomically: true, encoding: .utf8) }
+}
+
+extension CutTests {
+    @Test func reviewProbeBases() async throws {
+        // k = 0 on optimal bases: pivots and the start perturbation.
+        var zeroPivots = 0, total = 0, nonzero: [Int] = []
+        for solved in try await solvedLPs(40, seed: 0x5EED) {
+            var gate = WorkGate(deadline: .none)
+            let o = try await CutLoop.resolve(lp: solved.lp, from: solved.basis, context: SolveContext(), gate: &gate)
+            total += 1
+            if o.iterations == 0 { zeroPivots += 1 } else { nonzero.append(o.iterations) }
+            if case .optimal = o.status {} else { log3("k=0 status \(o.status)") }
+        }
+        log3("k=0: \(zeroPivots) of \(total) re-solves take 0 pivots; others \(nonzero)")
+
+        // A basis of another, smaller LP: no precondition fires, no warning.
+        let all = try await solvedLPs(12, seed: 0x5EEE)
+        var silent = 0, tried = 0, wrong = 0
+        for (a, b) in zip(all, all.dropFirst()) where a.lp.n + a.lp.m < b.lp.n + b.lp.m {
+            tried += 1
+            var rng = SeededGenerator(seed: 7)
+            guard let cut = try await loopViolatedRow(of: b, using: &rng) else { continue }
+            let aug = CutLoop.augmented(b.lp, with: [cut], firstName: 1)
+            var gate = WorkGate(deadline: .none)
+            let o = try await CutLoop.resolve(lp: aug, from: a.basis, context: SolveContext(), gate: &gate)
+            let right = try await CutLoop.resolve(lp: aug, from: b.basis, context: SolveContext(), gate: &gate)
+            if o.warnings.isEmpty { silent += 1 }
+            if abs(o.objective - right.objective) > 1e-9 * max(1, abs(right.objective)) { wrong += 1 }
+            log3("foreign basis (\(a.basis.status.count) statuses for \(aug.n)+\(aug.m)): \(o.status) it=\(o.iterations) p1=\(o.phase1Iterations) vs own \(right.iterations); warnings=\(o.warnings)")
+        }
+        log3("foreign: tried \(tried) silent \(silent) wrong \(wrong)")
+
+        // A singular basis: columns 0 and 1 are equal.
+        let lp = denseMIP(c: [1, 2, 3], rows: [[1, 1, 0], [2, 2, 1]], rl: [1, 2], ru: [.infinity, .infinity], xu: [5, 5, 5], integer: [])
+        let singular = Basis(status: [.basic, .basic, .atLower, .atLower, .atLower], basic: [0, 1])
+        let cut = Cut(columns: [0, 2], coefficients: [1, 1], atLeast: 1.5, family: .gomory)
+        let aug = CutLoop.augmented(lp, with: [cut], firstName: 1)
+        var gate = WorkGate(deadline: .none)
+        let s = try await CutLoop.resolve(lp: aug, from: singular, context: SolveContext(), gate: &gate)
+        let cold = try await Simplex(.dual, presolve: false).solve(aug)
+        log3("singular: \(s.status) obj=\(s.objective) cold=\(cold.objectiveValue as Any) warnings=\(s.warnings)")
+        // basic list and statuses disagree.
+        let disagree = Basis(status: [.basic, .atLower, .basic, .atLower, .atLower], basic: [3, 4])
+        let d = try await CutLoop.resolve(lp: aug, from: disagree, context: SolveContext(), gate: &gate)
+        log3("disagree: \(d.status) obj=\(d.objective) warnings=\(d.warnings)")
+        // statuses of length n + m + k already (a basis of the augmented LP): k = 0, nothing appended.
+        let own = try await CutLoop.resolve(lp: aug, from: s.basis, context: SolveContext(), gate: &gate)
+        log3("own augmented basis again: \(own.status) it=\(own.iterations)")
+        // Extreme data: huge and tiny cut coefficients.
+        let huge = Cut(columns: [0, 1, 2], coefficients: [1e15, 1e-15, 1], atLeast: 1.5e15, family: .gomory)
+        let ah = CutLoop.augmented(lp, with: [huge], firstName: 1)
+        let base = try await Simplex(.dual, presolve: false).solve(lp)
+        let h = try await CutLoop.resolve(lp: ah, from: base.basis, context: SolveContext(), gate: &gate)
+        let hc = try await Simplex(.dual, presolve: false).solve(ah)
+        log3("extreme cut: \(h.status) obj=\(h.objective) bound=\(h.dualBound as Any) cold=\(hc.status) \(hc.objectiveValue as Any)")
+        let tiny = Cut(columns: [0, 2], coefficients: [1e-300, 1e-300], atLeast: 1e-299, family: .gomory)
+        let at = CutLoop.augmented(lp, with: [tiny], firstName: 1)
+        let tt = try await CutLoop.resolve(lp: at, from: base.basis, context: SolveContext(), gate: &gate)
+        let tc = try await Simplex(.dual, presolve: false).solve(at)
+        log3("tiny cut: \(tt.status) obj=\(tt.objective) cold=\(tc.status) \(tc.objectiveValue as Any) warnings=\(tt.warnings)")
+        let big = Cut(columns: [0, 2], coefficients: [1e300, 1e300], atLeast: 1e308, family: .gomory)
+        let ab = CutLoop.augmented(lp, with: [big], firstName: 1)
+        let bb = try await CutLoop.resolve(lp: ab, from: base.basis, context: SolveContext(), gate: &gate)
+        let bc = try await Simplex(.dual, presolve: false).solve(ab)
+        log3("big cut: \(bb.status) obj=\(bb.objective) cold=\(bc.status) \(bc.objectiveValue as Any) warnings=\(bb.warnings)")
+    }
+}

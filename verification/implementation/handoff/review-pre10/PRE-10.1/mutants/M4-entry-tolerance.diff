@@ -1,0 +1,11 @@
+--- a/Sources/ZTronLPCore/Model/PresolveRules+SlackColumns.swift
++++ b/Sources/ZTronLPCore/Model/PresolveRules+SlackColumns.swift
+@@ -44,7 +44,7 @@
+         for p in a.range(ofColumn: j) {
+             let i = Int(a.rowIndex[p])
+             // `!(v == 0)`: a NaN is an entry.
+-            guard rowActive[i], !(a.values[p] == 0) else { continue }
++            guard rowActive[i], Swift.abs(a.values[p]) > 1e-12 || a.values[p].isNaN else { continue }
+             if row >= 0 { return nil }
+             row = i
+             coefficient = a.values[p]

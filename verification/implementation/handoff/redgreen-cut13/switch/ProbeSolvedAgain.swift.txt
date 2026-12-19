@@ -1,0 +1,81 @@
+// Throwaway probe (switch of §13.17 item 47): what the solve after the dropping does on the 599
+// loop results of the CUT-13 probes, and what it costs.
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+extension CutTests {
+    @Test func probeSolvedAgain() async throws {
+        var solved = try await solvedRelaxations(300, seed: 0x13_03)
+        for k in 0..<300 {
+            solved.append(
+                try await roundsRoot(
+                    InstanceGenerator.randomMILP(rows: 4 + k % 3, columns: 10 + k % 4, seed: 0x13_03 &+ 1000 &+ UInt64(k))))
+        }
+        let again = Cuts(afterDropping: .solvedAgain)
+        var (results, lost, sameCuts) = (0, 0, 0)
+        var pivots: [Int: Int] = [:]
+        var (leftPivoted, leftPivots, againPivoted, againNotOptimal, leftNotOptimal) = (0, 0, 0, 0, 0)
+        var (moved6, moved9, bitwise) = (0, 0, 0)
+        var (worstBound, boundAbove, worstCold, coldLooser, worstColdLeft, coldLooserLeft) = (-Double.infinity, 0, 0.0, 0, 0.0, 0)
+        var (secondsLeft, secondsAgain, iterationsLeft, iterationsAgain) = (0.0, 0.0, 0, 0)
+        var (worstMiss, misses, worstMissLeft, missesLeft) = (0.0, 0, 0.0, 0)
+        for (k, one) in solved.enumerated() {
+            let l = try await droppingRun(one)
+            guard l.summary.rounds > 0, !l.infeasible else { continue }
+            let a = try await droppingRun(one, again)
+            results += 1
+            secondsLeft += l.summary.seconds
+            secondsAgain += a.summary.seconds
+            iterationsLeft += l.summary.lpIterations
+            iterationsAgain += a.summary.lpIterations
+            if roundsSame(a.cuts, l.cuts) && a.lp.a == l.lp.a && a.bound == l.bound { sameCuts += 1 }
+            let applied = l.summary.applied.values.reduce(0, +)
+            guard l.summary.kept < applied else {
+                if a.x == l.x && a.basis == l.basis { bitwise += 1 }
+                continue
+            }
+            lost += 1
+            pivots[a.summary.lpIterations - l.summary.lpIterations, default: 0] += 1
+            let far = zip(a.x, l.x).map { abs($0 - $1) }.max() ?? 0
+            if far > 1e-6 { moved6 += 1; print("PROBE-C result \(results - 1) (model \(k)): the point moved by \(far), pivots \(a.summary.lpIterations - l.summary.lpIterations)") }
+            if far > 1e-9 { moved9 += 1 }
+            let fromLeft = try await loopRun(l.lp, from: .basis(l.basis))
+            if case .optimal = fromLeft.status { if fromLeft.iterations > 0 { leftPivoted += 1; leftPivots += fromLeft.iterations } } else { leftNotOptimal += 1 }
+            let fromAgain = try await loopRun(a.lp, from: .basis(a.basis))
+            if case .optimal = fromAgain.status { if fromAgain.iterations > 0 { againPivoted += 1 } } else { againNotOptimal += 1 }
+            let sign: Double = one.lp.sense == .maximize ? -1 : 1
+            let cold = sign * ((try await Simplex(.dual, presolve: false).solve(a.lp)).objectiveValue ?? .nan)
+            if let objective = a.objective {
+                let excess = (a.bound - objective) / max(1, abs(objective))
+                worstBound = max(worstBound, excess)
+                if excess > 1e-9 { boundAbove += 1 }
+                let off = abs(objective - cold) / max(1, abs(cold))
+                worstCold = max(worstCold, off)
+                if off > 1e-9 { coldLooser += 1 }
+            }
+            if let objective = l.objective {
+                let off = abs(objective - cold) / max(1, abs(cold))
+                worstColdLeft = max(worstColdLeft, off)
+                if off > 1e-9 { coldLooserLeft += 1 }
+            }
+            // How far each point is from the rows of the LP handed back (absolute, worst row).
+            func miss(_ x: [Double], _ lp: CompiledLP) -> Double { lp.maxViolation(at: x).rows }
+            let (ma, ml) = (miss(a.x, a.lp), miss(l.x, l.lp))
+            worstMiss = max(worstMiss, ma); if ma > 1e-9 { misses += 1 }
+            worstMissLeft = max(worstMissLeft, ml); if ml > 1e-9 { missesLeft += 1 }
+        }
+        print("PROBE-C results \(results); lost a cut \(lost); same LP, cuts and bound under both settings \(sameCuts); no cut lost and the same to the last bit \(bitwise)")
+        print("PROBE-C pivots of the solve after the dropping (pivots: results) \(pivots.sorted { $0.key < $1.key })")
+        print("PROBE-C the point moved by >1e-6 on \(moved6), by >1e-9 on \(moved9)")
+        print("PROBE-C the engine's run from the basis handed back: default pivots on \(leftPivoted) (\(leftPivots) pivots), not optimal \(leftNotOptimal); under the switch pivots on \(againPivoted), not optimal \(againNotOptimal)")
+        print("PROBE-C bound above the objective handed back by >1e-9: \(boundAbove), worst \(worstBound)")
+        print("PROBE-C objective handed back against the cold optimum of the LP handed back: switch worst \(worstCold), >1e-9 on \(coldLooser); default worst \(worstColdLeft), >1e-9 on \(coldLooserLeft)")
+        print("PROBE-C worst row missed by the point handed back: switch \(worstMiss) (>1e-9 on \(misses)); default \(worstMissLeft) (>1e-9 on \(missesLeft))")
+        print("PROBE-C loop seconds: default \(secondsLeft), switch \(secondsAgain); loop pivots: default \(iterationsLeft), switch \(iterationsAgain)")
+    }
+}

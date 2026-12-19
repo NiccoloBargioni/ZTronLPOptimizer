@@ -1,0 +1,18 @@
+
+    /// `CutLoop.propagationPasses`: the passes over the matrix that the propagation of the
+    /// column bounds for the Gomory cuts may take (§6.5 step 2).
+    /// Protects: the root from rows whose bounds creep. The number of §8.8 for a node and of
+    /// `CoreConstants.impliedBoundPasses`; that it suits the root as well is an inference.
+    static let cutPropagationPasses = 10
+//#if 4
+
+    /// `CutLoop.stallTolerance`: how little a round may move the bound, relative to
+    /// max(1, |the bound after it|), to count as stalled (§6.3).
+    /// Protects: the root from rounds that add rows to every later LP and gain nothing.
+    static let cutStallTolerance = 1e-4
+
+    /// `CutLoop.stalledRounds`: how many stalled rounds in a row end the loop (§6.3).
+    /// Protects: the loop from ending on one round that only prepares the next (an inference:
+    /// §6.3 gives the number and not its reason).
+    static let cutStalledRounds = 3
+//#endif

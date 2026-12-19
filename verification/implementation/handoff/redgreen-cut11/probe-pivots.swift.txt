@@ -1,0 +1,49 @@
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZZProbe3 {
+    @Test func pivots() async throws {
+        let t = CutTests()
+        for (name, count, seed) in [("row30", 30, UInt64(0x11_09)), ("half300", 300, 0x11_33)] {
+            var (w, c, i, worse, same, worseInc, pert) = (0, 0, 0, 0, 0, 0, 0)
+            for (k, (s, cut)) in try await t.loopCases(count, seed: seed).enumerated() {
+                let aug = CutLoop.augmented(s.lp, with: [cut], firstName: 1)
+                func go(_ start: WarmStart) async throws -> (SimplexOutcome, Int) {
+                    var gate = WorkGate(deadline: .none)
+                    var e = Simplex(.dual, presolve: false).makeEngine(for: aug, context: SolveContext())
+                    let o = try await e.run(method: .dual, warmStart: start, cutoff: nil, iterationLimit: 4000, gate: &gate)
+                    return (o, e.startPerturbations)
+                }
+                let b = s.basis.extended(byRows: 1)
+                let (warm, p) = try await go(.basis(b)); let (inc, _) = try await go(.incremental(parent: b, changes: []))
+                let cold = try await Simplex(.dual, presolve: false).solve(aug)
+                w += warm.iterations; i += inc.iterations; c += cold.iterations; pert += p
+                if warm.iterations > cold.iterations { worse += 1 }
+                if warm.iterations == cold.iterations { same += 1 }
+                if inc.iterations > cold.iterations { worseInc += 1 }
+                if warm.iterations >= cold.iterations, worse + same <= 6 {
+                    print("P3", name, "LP", k, "m", s.lp.m, "n", s.lp.n, "warm", warm.iterations, "phase1", warm.phase1Iterations, "final", warm.finalMethod, "pert", p, "inc", inc.iterations, "cold", cold.iterations, "coldphase1", cold.phase1Iterations, "viol", cut.violation(at: s.x), "status changes", zip(b.status, warm.basis.status).filter { $0 != $1 }.count)
+                }
+            }
+            print("P3", name, "count", count, "warm", w, "inc", i, "cold", c, "worse", worse, "same", same, "worseInc", worseInc, "perturbed", pert)
+        }
+        // Gomory cuts, one at a time, on relaxations: the rows the loop will see.
+        var (w, c, worse, same, n) = (0, 0, 0, 0, 0); var (rw, rc, rworse, rsame, rn) = (0, 0, 0, 0, 0)
+        for s in try await solvedRelaxations(300, seed: 0x11_44) {
+            let cuts = GomoryCuts.gomoryCuts(lp: s.lp, basis: s.basis, x: s.x, limit: 100, minEfficacy: 1e-5).cuts
+            guard let first = cuts.first else { continue }
+            for (round, set) in [[first], cuts].enumerated() {
+                let aug = CutLoop.augmented(s.lp, with: set, firstName: 1)
+                let warm = try await t.loopResolve(s, with: set); let cold = try await Simplex(.dual, presolve: false).solve(aug)
+                if round == 0 { n += 1; w += warm.iterations; c += cold.iterations; worse += warm.iterations > cold.iterations ? 1 : 0; same += warm.iterations == cold.iterations ? 1 : 0 }
+                else { rn += 1; rw += warm.iterations; rc += cold.iterations; rworse += warm.iterations > cold.iterations ? 1 : 0; rsame += warm.iterations == cold.iterations ? 1 : 0 }
+            }
+        }
+        print("P3 gomory-one", n, "warm", w, "cold", c, "worse", worse, "same", same)
+        print("P3 gomory-round", rn, "warm", rw, "cold", rc, "worse", rworse, "same", rsame)
+    }
+}

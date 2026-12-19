@@ -1,0 +1,14 @@
+{
+ "step": "PRE-21.1",
+ "cells": [
+  {
+   "old": "gated by `.boundTightening`. | `aRowTightensAColumnBound`",
+   "add": " **Built and applied 2026-12-14.** In the new `PresolveRules+MILP.swift`: `tighten(row:column:) -> Int` looks the coefficient up and calls `tighten(row:column:coefficient:) -> Int`; both return how many of the column's two bounds were replaced (0, 1 or 2). Both ends come from one call of `impliedBounds`; an end the row says nothing about is left alone; one `setBounds` call. It counts nothing, does not set `changed` and does not judge bounds that cross: the caller's (21.4). The bounds themselves are proved in `verification/lean/ImpliedFreeColumns.lean`; the group's new exact statements (rounding, threshold, crossing) in `verification/lean/BoundTightening.lean`, written before the code and compiled clean."
+  },
+  {
+   "old": "a row with an unbounded second column tightens nothing. | Fable 5.2 · high | no |",
+   "add": " **Green.** 5 tests: the row's two cases; the gate (without the member nothing changes; the member alone is enough); a negative coefficient (x ≥ −1.5 and x ≤ 5.5); a lower bound from a `≥` row and both ends from an equation; a column outside the row returns 0. Seen red against stubs (5 tests, 23 issues)."
+  }
+ ],
+ "note": "Built by Fable 5.2 at high effort (one author for steps 1 to 4: 187,880 tokens, 13 minutes of wall clock; this step 23:36:08 to 23:38:40 on its clock). The Lean round before it: Opus 5.5 at high effort, 66,981 tokens, 2 minutes; the file compiles clean with the installed 4.36.0 binary (22 axiom lines, the three standard axioms). The agent's call of the `lean` launcher downloaded Lean 4.37.0 (3.3 GB) into ~/.elan/toolchains, which nobody had agreed to; told to the owner; left in place. 3 s in the journal: the session closed the step before its tests had run on the checkout (the journal's `done --no-build` runs none); they were run right after, 5 passed (handoff/redgreen-pre21/filter-checkout-PRE-21.1.log)."
+}

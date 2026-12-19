@@ -1,0 +1,24 @@
+import Testing
+import ZTronLPCore
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+@Suite struct ProbeCut14RootNumbersTests {
+    @Test func table() async throws {
+        var models: [(String, CompiledLP)] = (0..<32).map { ("validity \($0)", CutTests().validityModel($0)) }
+        for seed in UInt64(1)...40 {
+            models.append(("binary \(seed)", InstanceGenerator.randomMILP(rows: 10, columns: 30, seed: seed, upper: 1)))
+            models.append(("mixed \(seed)", InstanceGenerator.randomMILP(rows: 8, columns: 20, seed: 7000 + seed, integerFraction: 0.5, upper: 3, integralData: false)))
+        }
+        for (name, lp) in models {
+            for engine in [Simplex(.primal), Simplex(.dual)] {
+                for heuristics in [Heuristics.none, .default] {
+                    let a = try await BranchAndBound(engine: engine, heuristics: heuristics, cuts: .default, deterministic: true).solve(lp)
+                    guard a.cuts.rounds > 0, a.nodesProcessed > 1 else { continue }
+                    print("ROW \(name) | \(engine.method) | \(heuristics == .none ? "none" : "default") | \(a.status) | \(a.nodesProcessed) | \(a.lpIterations) | \(a.objectiveValue.map { String($0) } ?? "nil")")
+                }
+            }
+        }
+    }
+}

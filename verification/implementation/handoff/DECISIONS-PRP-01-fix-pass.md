@@ -215,12 +215,12 @@ sums once per call over the stored entries, upward; an old term out rounded down
 rounded up; E′ the sums less the entry's terms), E′ of an entry exceeds the one-pass value, per
 side, by at most
 
-  (3r + γ_i)·(n_i + 3k + 1 + j)·ulp(H) + (1 + 3r + γ_i)·τ·(n_i + 1)·ulp(S) + 5·ulp(P),
+  (3r + γ_i)·(n_i + 3k + 1 + j)·ulp(H) + max(τ, 0)·(1 + 3r + γ_i)·(n_i + 1)·ulp(S) + 5·ulp(P),
 
 the factors as E rounds them; H the largest value the magnitude sum of that side held in the
 call so far; k the bounds the call changed before the entry (each entry of the column
 counting); j ≤ k + 1 the terms taken out (the entry's own and the k old ones) whose products
-are below 2⁻⁹⁶⁸; S the running u_i + Σ abs(a_ij) over the continuous entries; P the largest of
+are nonzero and below 2⁻⁹⁶⁸; S the running u_i + Σ abs(a_ij) over the continuous entries; P the largest of
 abs(E′), abs(its τ part) and its magnitude part; an ulp never below 2⁻¹⁰⁷⁴. The derivation:
 both values assemble E from two sums by operations that are monotone and round up, and the
 one-pass sums are at least the exact sums of the same rounded terms, so the excess is at most
@@ -238,7 +238,8 @@ the running sums' own excess times the factors, plus the running E′'s four rou
   not repeat, each less than an ulp of P, and up to 1.5 for a product below 2⁻⁹⁶⁸; so a
   magnitude sum that the stepping left at 2·2⁻¹⁰⁷⁴ gives E′ 2⁻¹⁰⁷⁴ more where the one-pass sum
   is 0 (DM-2: on `5e-324·x ≤ 0`, x in [1, 100], the upper bound 14.000000000000002 against
-  13.000000000000002 at τ = 1e-7, and 13 against 12 for an integer x at τ = 0).
+  13.000000000000002 at τ = 1e-7, and 13 against 12 for an integer x at τ = 0, where the
+  one-pass implied value is 12.000000000000002 and the integer bound that value rounded down).
 
 Where the loosening passes τ: a bound moves by the excess over abs(a_ik), widened by 2r + γ_i,
 and by the last places of its own numerator. With ulp(H) ≤ 2⁻⁵²·H the magnitude part over
@@ -263,7 +264,8 @@ without a τ, against D-U): at τ = ±0 the τ part is 0 (D-U; on the same row x
 S′ = u_i on both paths (x0 ≤ 9.99999900004442e-309 on both at τ = −1e-7).
 
 Measured on the prototype (rule="second", allowance="running" against "onepass", Swift
-rounding, every E′ against the one-pass E′ at the same bounds; scratch `R3-amend/dm_bound.py`;
+rounding, every E′ against the one-pass E′ at the same bounds;
+`evidence-prp01/amend-round3/dm_bound.py`;
 rule="second" has carried D-U since, and a re-run on it gives the same ratios: every instance
 has a finite S or τ ≠ 0),
 the excess over this bound: DM-1 0.909 (n_i = 21, H = 10¹⁹; the bound loosens by 2.73·τ),
@@ -359,7 +361,7 @@ The alternative, the rule's room for bounds as given and 0 for bounds that `tigh
 provenance flag per bound; not taken. The measure of a kept continuous coordinate (PRP-01.8, and
 the tests' helper `keeps`) becomes max(0, τ + r·abs(bound)): with τ + r·abs(bound) it rejects
 F1's admitted points. It is taken at finite bounds only (after the second build's
-verification): an infinite bound keeps every value, since at τ = −∞ its room is −∞ + ∞ = NaN
+verification): a missing bound (−∞ below, +∞ above) keeps every value, since at τ = −∞ its room is −∞ + ∞ = NaN
 and `v >= lower − NaN` is false, which would reject a point on a free column of a problem
 without rows, the only point the rule admits at τ = −∞.
 
@@ -417,15 +419,18 @@ NaN, giving no bound and no row test, where the exact τ·S is 0 (S is a sum of 
 coefficients). Now the τ part at τ = ±0 is 0 whatever S, in E, in E′ and in the running sums.
 Elsewhere a non-finite E stays as built: +∞ (no bound, no failure) when a term is counted
 infinite (an infinite b_j, a coefficient that is not finite, an upward product that
-overflows), at τ = +∞, or when a sum of finite terms overflows at a τ above −∞ (S at τ > 0, a
-magnitude sum at any such τ); at τ = −∞ the τ part is −∞, and E is −∞, or +∞ if a term is
+overflows), at τ = +∞, when a sum of finite terms overflows at a τ above −∞ (S at τ > 0, a
+magnitude sum at any such τ), or when at a finite τ > 0 a product of the τ part overflows (its
+factor times τ, or that times S) or the τ part plus the magnitude part does (the magnitude
+part's own product cannot, its factor being far below 1; CR3-m2: on x0 + x1 ≤ 1, x in [0, 1], τ = 1e308, E and E′ are +∞ with S = 3 and
+S′ = 2); at τ = −∞ the τ part is −∞, and E is −∞, or +∞ if a term is
 counted, or NaN when the magnitude sum overflows too (the rule admits nothing at τ = −∞ in a
 problem with a row); a NaN τ is outside the promise (E NaN, or +∞ when a term is counted).
 §8.2 states these corners once. D-U lets the propagator decide where E was NaN, and it is
 sound there: the τ part it drops is exactly 0. Measured on the prototype with a scratch patch
-of D-U (`R3-amend/du_tests.py`, `du_fuzz.py`), at τ = 0 and at −0:
+of D-U (`evidence-prp01/amend-round3/du_tests.py`, `du_fuzz.py`), at τ = 0 and at −0:
 `1e308·x + 1e308·y ≤ 1e8`, x and y continuous in [1e-300, 2e-300], is `.infeasible(row: 0)` at
-work 0 (E = 0.001332378651852651, minimum activity 2e8 above ru + E = 100000000.00133239; the
+work 0 (E = 0.001332378651852651, minimum activity 2e8 above ru + E rounded up = 100000000.00133239; the
 rule admits no point), `.consistent` at work 2 without D-U; a `tighten` of
 `1e308·x0 + 1e308·x1 ≤ 1`, x0 in [0, ∞), x1 in [0, 1e-300], gives x0 ≤ 1.000000000004442e-308,
 the one-pass value, at work 3 (running E′ 5·2⁻¹⁰⁷⁴; the largest admitted x0 is
@@ -472,7 +477,7 @@ integer).
   bound at 5, x0 integer or continuous (the first build gives [0, 0] and [0, 5e-324]).
 
 **Mutation survivors.** The 42 surviving mutants are test gaps, not defects of the code; the
-mutation tester's 32 killing tests (scratch `mut/PropagationTests+Kills.swift`) pin rounding
+mutation tester's 32 killing tests (`evidence-prp01/mutation/PropagationTests+Kills.round1.swift.txt`) pin rounding
 directions by bit patterns. After the second build they are rewritten where the clause is an
 outward rounding as properties against exact values (computed with Python fractions:
 "E ≥ the exact E", "the bound ≥ the exact bound"), re-derived where D-O moves an instance (the
@@ -587,3 +592,13 @@ taken, text only, by `amendments/amend_prp01_round2_fix4.py`:
   (minor, no change): NaN where §8.2 and Swift's `rowAllowance` give +∞, known since the
   second build's differential; the prototype's running sums, which mirror Swift, match every
   corner of §8.2 and D-U.
+
+## The last wording pass (2026-12-17)
+
+The points left at the pause of 2026-12-04, by `amendments/amend_prp01_round2_fix5.py`; text
+only, no rule changes. D-M's τ term is written with max(τ, 0); the corners where E is +∞ name the
+overflows of the τ part (CR3-m2); D-M's j counts nonzero products; a missing bound
+keeps every value, not any infinite one; PRP-01.5's 100000000.00133239 is the sum rounded up;
+D-M's "13 against 12" says what the one-pass value is; the scripts are cited where they were
+kept. No sentence of §8.2, a row or a decision said that a NaN bound is never reported (CR3-m1):
+only the code's documentation did.

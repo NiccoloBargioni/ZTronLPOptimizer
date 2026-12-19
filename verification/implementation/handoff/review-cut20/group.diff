@@ -1,0 +1,2136 @@
+--- a/Sources/ZTronLPBranchAndBound/Constants.swift
++++ b/Sources/ZTronLPBranchAndBound/Constants.swift
+@@ -126,6 +126,48 @@
+     /// (§6.10 gives the number and not its reason.)
+     static let mirVubTightness = 1e-6
+ 
++    /// `MIRCuts.minFraction` and `MIRCuts.maxFraction`: the window of the fraction f of
++    /// `b′/δ` in which a row is rounded for the divisor δ, `mirMinFraction ≤ f ≤
++    /// mirMaxFraction` (§6.10 step 3).
++    /// Protects: nothing of a cut's validity, which holds for every f in [0, 1); the numbers
++    /// of the cut at the two ends of the formula (an inference: §6.10 gives the window and
++    /// not its reason). The coefficients are divided by `1 − f`: within the window by 0.05
++    /// at least, so that a cut's coefficients are at most 20 times the row's and what the
++    /// row carries of rounding grows by no more; nearer to 1 they grow without bound. Near 0
++    /// the cut takes at most f off the right-hand side.
++    static let mirMinFraction = 0.05
++    static let mirMaxFraction = 0.95
++
++    /// `MIRCuts.maxDivisors`: the most divisors a row is rounded for before the parts of the
++    /// best one (§6.10 step 4).
++    /// Protects: the time of a row. Each divisor is one rounding of the whole row, and the
++    /// complementation pass asks for the list once per integer term strictly between its
++    /// bounds.
++    static let mirMaxDivisors = 6
++
++    /// `MIRCuts.divisorTolerance`: how far two coefficients may be apart, relative to the
++    /// larger, and be one divisor (§6.10 step 4, "distinct").
++    /// Protects: the list of at most `mirMaxDivisors` from holding one divisor several times
++    /// in coefficients that differ by rounding alone, each of which would give the same row
++    /// again (an inference: the specification's row gives the number and not its reason).
++    static let mirDivisorTolerance = 1e-9
++
++    /// `MIRCuts.halvings`: what the best divisor is divided by for three rows more (§6.10
++    /// step 4).
++    /// Protects: nothing; it is the rule. A divisor that is a part of a coefficient makes
++    /// that coefficient a whole number of divisors and can leave the right-hand side a
++    /// fraction where the divisor itself left it none.
++    static let mirHalvings: [Double] = [2, 4, 8]
++
++    /// `MIRCuts.complementationGain`: by how much, in absolute value, the efficacy of the
++    /// best rounding must rise for an integer term to stay complemented the other way (§6.10
++    /// step 4).
++    /// Protects: the pass from keeping a change for the rounding of an efficacy, which is a
++    /// quotient computed to nearest: a term complemented either way can give the same cut,
++    /// and two computations of its efficacy can differ in the last place (an inference: the
++    /// specification's row gives the number and not its reason).
++    static let mirComplementationGain = 1e-9
++
+     // MARK: - Selection (§6.7)
+ 
+     /// `CutPool.identityTolerance`: how far two coefficients or two right-hand sides may be
+--- a/Sources/ZTronLPBranchAndBound/Cuts/Cut.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/Cut.swift
+@@ -196,7 +196,9 @@
+     /// §6.7: after the checks, the right-hand side of a Gomory cut is lowered by this much
+     /// times `1 + |lower|`. Its coefficients come out of a factorized basis with rounding
+     /// errors of that relative order, so the computed inequality can sit that far inside the
+-    /// true one and cut off an integer point on its boundary.
++    /// true one and cut off an integer point on its boundary. A MIR cut is lowered by as
++    /// much (§6.10 step 5): `MIRCuts` rounds each of its numbers to the safe side, and what
++    /// this allows for is a point that the solver admits a little outside a row or a bound.
+     static let gomoryRelaxation = BranchAndBoundConstants.gomoryRelaxation
+ 
+     /// §6.7: a cut may have `max(supportFloor, n / 2)` terms, `n` the structural columns of the
+@@ -264,7 +266,8 @@
+     /// - efficacy at `x` below `minEfficacy`, or NaN. The efficacy is the cleaned cut's and is
+     ///   stored in the result.
+     ///
+-    /// **Part 3: relaxation by family.** A `.gomory` cut that passed gets
++    /// **Part 3: relaxation by family.** A `.gomory` cut that passed, and a `.mir` cut as
++    /// one (§6.10 step 5: its numbers are quotients and sums of the row's, rounded), gets
+     /// `lower − gomoryRelaxation·(1 + |lower|)` as its right-hand side: a smaller `lower` with
+     /// the same terms is implied by the cut (`a·x ≥ lower ≥ lower − δ` for δ ≥ 0, and a
+     /// subtraction of a non-negative double never rounds above its first operand). A
+@@ -335,11 +338,15 @@
+         cleaned.setEfficacy(at: x)
+         guard cleaned.efficacy >= minEfficacy else { return nil }   // false for a NaN as well
+ 
+-        if cleaned.family == .gomory {
++        // Exhaustive: a new family does not compile until it is said whether it is relaxed.
++        switch cleaned.family {
++        case .gomory, .mir:
+             cleaned.lower -= Cut.gomoryRelaxation * (1 + abs(cleaned.lower))
+             guard cleaned.lower.isFinite else { return nil }        // |lower| at the top of the range
+             cleaned.setEfficacy(at: x)
+             guard cleaned.efficacy >= minEfficacy else { return nil }
++        case .knapsackCover:
++            break
+         }
+         return cleaned
+     }
+--- a/Sources/ZTronLPBranchAndBound/Cuts/CutPool.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/CutPool.swift
+@@ -79,6 +79,7 @@
+             switch family {
+             case .gomory: return 0
+             case .knapsackCover: return 1
++            case .mir: return 2
+             }
+         }
+         if a.efficacy != b.efficacy { return a.efficacy > b.efficacy }
+--- a/Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift
+@@ -7,6 +7,8 @@
+     case gomory
+     /// Lifted knapsack cover cuts.
+     case knapsackCover
++    /// Mixed-integer rounding cuts read from the rows of the problem (§6.10).
++    case mir
+ }
+ 
+ /// The cutting-plane options of `BranchAndBound` (§6.9).
+@@ -15,6 +17,9 @@
+     public var gomory: Bool = true
+     /// Separate knapsack cover cuts.
+     public var knapsackCover: Bool = true
++    /// Separate mixed-integer rounding cuts (§6.10). Off by default: the default is decided by
++    /// a measurement (gate G11). Until the cut loop separates them (CUT-22), nothing reads it.
++    public var mir: Bool = false
+     /// The most separation rounds at the root. A value below 0 is read as 0 (see `normalized`).
+     public var maxRounds: Int = 10
+     /// The most cuts added in one round. A value below 0 is read as 0 (see `normalized`).
+@@ -51,11 +56,12 @@
+ 
+     /// Creates options; every parameter defaults to the value of `.default`.
+     public init(
+-        gomory: Bool = true, knapsackCover: Bool = true, maxRounds: Int = 10, maxCutsPerRound: Int = 100,
++        gomory: Bool = true, knapsackCover: Bool = true, mir: Bool = false, maxRounds: Int = 10, maxCutsPerRound: Int = 100,
+         minEfficacy: Double = 1e-5, maxParallelism: Double = 0.9, afterDropping: AfterDropping = .lastResolveStands
+     ) {
+         self.gomory = gomory
+         self.knapsackCover = knapsackCover
++        self.mir = mir
+         self.maxRounds = maxRounds
+         self.maxCutsPerRound = maxCutsPerRound
+         self.minEfficacy = minEfficacy
+@@ -63,13 +69,13 @@
+         self.afterDropping = afterDropping
+     }
+ 
+-    /// Both families on, at most 10 rounds of 100 cuts, efficacy at least 1e-5, parallelism at most
+-    /// 0.9, and no solve after the slack cuts have gone.
++    /// Gomory and cover cuts on and MIR cuts off, at most 10 rounds of 100 cuts, efficacy at least
++    /// 1e-5, parallelism at most 0.9, and no solve after the slack cuts have gone.
+     public static let `default` = Cuts()
+     /// Every family off. Numeric limits and `afterDropping` keep their defaults, so `Cuts(gomory: false,
+     /// knapsackCover: false, maxRounds: 5) != .none`: ask `anyFamilyOn` whether cuts can run. A
+     /// new `CutFamily` must be switched off in this declaration.
+-    public static let none = Cuts(gomory: false, knapsackCover: false)
++    public static let none = Cuts(gomory: false, knapsackCover: false, mir: false)
+ 
+     /// Whether `family` is switched on. The switch is exhaustive: a new family does not compile
+     /// until it is handled here.
+@@ -77,6 +83,7 @@
+         switch family {
+         case .gomory: return gomory
+         case .knapsackCover: return knapsackCover
++        case .mir: return mir
+         }
+     }
+ 
+--- a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+@@ -1,7 +1,9 @@
+ // Mixed-integer rounding cuts (specification v0.2 §6.10): the base inequality of a problem
+-// row and its bound substitution (CUT-19, §6.10 step 1). The rounding formula, the divisors
+-// and the cut itself are CUT-20; nothing here is a cut yet, chooses among cuts or is called
+-// from the search.
++// row and its bound substitution (CUT-19, §6.10 step 1), and after them, each under its own
++// mark, the pieces of §6.10 steps 2 to 5 as group CUT-20 builds them: the relaxation, the
++// rounding for a divisor, the divisors, the best of them, the complementation the other way
++// and the cut on the structural columns. Nothing here is called from the search: the
++// aggregation of rows is CUT-21 and the separator of the cut loop CUT-22.
+ 
+ import ZTronLPCore
+ 
+@@ -536,5 +538,651 @@
+         let sum = Tableau.renormalized(high: high, low: low, error: error)
+         let stored = -Tableau.sumUpward(-sum.value, Tableau.sumUpward(-sum.low, sum.error))
+         return sum.error.isFinite && stored.isFinite ? stored : nil
++    }
++}
++
++// MARK: - CUT-20.1: the relaxation
++
++/// A substituted row after the relaxation (§6.10 step 2), as `MIRCuts.relaxed` returns it:
++///
++///     Σ a′_j·x̄_j  −  s  ≤  rhs,        s = Σ_k weight_k·t_k
++///
++/// At the points of the problem every `x̄_j` is an integer that is at least 0 and every `t_k`
++/// is at least 0, as in the `SubstitutedRow` it comes from. Every weight is above 0, so `s`
++/// is at least 0 there; the one exception is a weight that is a NaN, which `relaxed` keeps
++/// where a coefficient was one and for which `mirRow` gives no row.
++struct RelaxedRow: Sendable, Equatable {
++    /// One continuous term that stays: the distance `t` of a column from a bound, and what it
++    /// weighs.
++    struct SlackTerm: Sendable, Equatable {
++        /// The structural column `x` that `t` is measured on.
++        var column: Int32
++        /// What `t` weighs in `s`: `−c′`, above 0 (a NaN where c′ was one). The row holds
++        /// `−weight·t`.
++        var weight: Double
++        /// The bound `t` is measured from.
++        var kind: ContinuousSubstitution.Kind
++    }
++
++    /// The integer terms, as the substituted row has them.
++    var integerTerms: [SubstitutedRow.IntegerTerm]
++    /// The terms of `s`, in the order of the substituted row.
++    var slackTerms: [SlackTerm]
++    /// `b′`.
++    var rhs: Double
++}
++
++extension MIRCuts {
++    /// `row` without the continuous terms that can only help it (§6.10 step 2): a term
++    /// `c′·t` with `c′ ≥ 0` is dropped, and the others make `s = Σ (−c′)·t`. The integer terms
++    /// and `b′` are the row's own.
++    ///
++    /// **Validity.** A term `c′·t` with `c′ ≥ 0` is at least 0 wherever `t ≥ 0`, so the row
++    /// without it holds wherever the row does (`R1_drop`, `R2_relax` of
++    /// `verification/lean/MIRRounding.lean`). Not conversely: the relaxed row holds at points
++    /// where the row does not (`R4_not_conversely`). Nothing is computed: every number is the
++    /// row's or its negation, exactly.
++    ///
++    /// **Which terms stay** is asked as "not `c′ ≥ 0`": a coefficient below 0, and one that is
++    /// a NaN, which then is a weight that is a NaN and stops the rounding (`mirRow` gives no
++    /// row for it). A coefficient of 0, with either sign, is dropped.
++    ///
++    /// Cost: O(terms).
++    static func relaxed(_ row: SubstitutedRow) -> RelaxedRow {
++        var slackTerms: [RelaxedRow.SlackTerm] = []
++        for term in row.continuousTerms where !(term.coefficient >= 0) {
++            slackTerms.append(.init(column: term.column, weight: -term.coefficient, kind: term.kind))
++        }
++        return RelaxedRow(integerTerms: row.integerTerms, slackTerms: slackTerms, rhs: row.rhs)
++    }
++}
++
++// MARK: - CUT-20.2: the rounding for a divisor
++
++/// A relaxed row rounded for a divisor (§6.10 step 3), as `MIRCuts.mirRow` returns it:
++///
++///     Σ G_j·x̄_j  −  Σ ω_k·t_k  ≤  rhs
++///
++/// in the variables of the relaxed row it was made from, term for term: `integerTerms[p]` is
++/// that row's `integerTerms[p]` with `G_p` as its coefficient (a coefficient of 0 stays a
++/// term, so that the two rows are read with the same point), `slackTerms[q]` its
++/// `slackTerms[q]` with `ω_q` as its weight, and `rhs` is `⌊β⌋`.
++struct MIRRow: Sendable, Equatable {
++    /// The integer terms of the relaxed row; `coefficient` is `G_j`.
++    var integerTerms: [SubstitutedRow.IntegerTerm]
++    /// The slack terms of the relaxed row; `weight` is `ω_k`, at least 0: the row holds
++    /// `−ω_k·t_k`.
++    var slackTerms: [RelaxedRow.SlackTerm]
++    /// `⌊β⌋`, an integer.
++    var rhs: Double
++}
++
++extension MIRCuts {
++    /// The least fraction of `b′/δ` for which a row is rounded (§6.10 step 3; 0.05,
++    /// `BranchAndBoundConstants.mirMinFraction`).
++    static let minFraction = BranchAndBoundConstants.mirMinFraction
++    /// The largest such fraction (0.95, `BranchAndBoundConstants.mirMaxFraction`).
++    static let maxFraction = BranchAndBoundConstants.mirMaxFraction
++
++    /// The mixed-integer rounding of `r` for the divisor `delta` (§6.10 step 3), or `nil`.
++    ///
++    /// **The formula.** With `β = b′/δ`, `f = β − ⌊β⌋`, `ā_j = a′_j/δ` and
++    /// `f_j = ā_j − ⌊ā_j⌋`:
++    ///
++    ///     Σ (⌊ā_j⌋ + max(0, f_j − f)/(1 − f))·x̄_j  −  Σ (weight_k/(δ·(1 − f)))·t_k  ≤  ⌊β⌋
++    ///
++    /// It holds at every point of the relaxed row with every `x̄_j` an integer that is at
++    /// least 0 and every `t_k` at least 0 (`M3_cut` of `verification/lean/MIRRounding.lean`,
++    /// after `D1_divide`). It needs all three: `M5_needs_integers`, `M6a_needs_nonneg_x`,
++    /// `M6b_needs_nonneg_s`.
++    ///
++    /// **`nil`** unless `minFraction ≤ f ≤ maxFraction` (0.05 and 0.95), for the f that is
++    /// computed (below); for a `delta` that is not above 0 or not finite; and where a number
++    /// of the row or of the result is not finite, or a weight is below 0 or a NaN.
++    ///
++    /// **Every number is rounded to the side on which the row stays implied.** The doubles
++    /// stored are not the formula's numbers; they are numbers for which the row stored is
++    /// implied by the relaxed row (`D5_stored_cut_implied`):
++    /// - `β̂`, the quotient `b′/δ` rounded upward (`D2_weaker_row`), `k = ⌊β̂⌋`, and
++    ///   `f = β̂ − k` rounded upward: `b′/δ ≤ k + f`. The difference is a double for `β̂ ≥ 0`;
++    ///   below 0 it can round (`β̂ = −1e-20` has the fraction `1 − 1e-20`);
++    /// - per integer term `â`, the quotient `a′/δ` rounded downward, `n = ⌊â⌋`, and
++    ///   `g = â − n` rounded downward: `n + g ≤ a′/δ` and `0 ≤ g < 1`. To nearest `g` can
++    ///   come to 1, and the coefficient to `n + 1`, above the formula's;
++    /// - the coefficient `G(n, g, f)`: `n` where `g ≤ f`, else `n + (g − f)/(1 − f)` with
++    ///   the difference rounded downward, `1 − f` upward, the quotient downward and the sum
++    ///   downward: not above `G(n, g, f)` (`D3_coefficient_rounded`);
++    /// - per slack term `(weight/δ)/(1 − f)` with both quotients rounded upward and `1 − f`
++    ///   downward: not below the exact one (`D4_slack_rounded`);
++    /// - `rhs = k`, exactly.
++    /// A coefficient of an integer term that is smaller, and a weight that is larger, make a
++    /// weaker row because `x̄ ≥ 0` and `t ≥ 0`.
++    ///
++    /// **What is given away.** Against the formula on the row's own numbers, each stored
++    /// coefficient is not above the formula's and each weight not below it, and they differ
++    /// by rounding, which is not always small beside 1: a unit in the last place of the
++    /// coefficient stored (`(2⁵⁰ + 0.75)x̄ ≤ 0.3` is stored with 2⁵⁰ + 0.5 where the formula
++    /// has 2⁵⁰ + 0.643), and a unit in the last place of `β` or of `ā` taken over `1 − f`
++    /// twice, which is at least 0.05 (5.8e-7 on the coefficient 1e9 of `a′ = 1e9/3`,
++    /// `b′ = 0.25`, `δ = 1/3`). Where every quotient, difference and sum of the formula is a
++    /// double (the exact rows of the tests), the row stored is the formula's, exactly.
++    /// Dyadic data alone does not make it so (`0.5x̄ ≤ 0.25` has the coefficient 1/3), and
++    /// numbers so small that a remainder underflows (a product below 2⁻⁹⁶⁸) are stepped to
++    /// the safe side though their quotient is exact.
++    ///
++    /// **The window is read on the computed f,** which is not below the exact fraction of
++    /// the doubles and is above it by rounding at most (a unit in the last place of `β`).
++    /// What a decimal side loses is more than that and comes from how it is stored: 3.95 is
++    /// a double above 3.95 and its fraction is above the double 0.95, so `x̄ ≤ 3.95` is
++    /// refused, and so are 74 of the 100 rows `x̄ ≤ k + 0.95` with k below 100 and 74 of the
++    /// 100 rows `x̄ ≤ k + 0.05` (§13.17, item 50).
++    ///
++    /// Cost: O(terms); per integer term two divisions and a few additions.
++    ///
++    /// - Parameter delta: the divisor δ.
++    static func mirRow(_ r: RelaxedRow, delta: Double) -> MIRRow? {
++        guard delta > 0, delta.isFinite, r.rhs.isFinite else { return nil }
++        // β̂ is not below b′/δ; f is not below β̂ − k.
++        let beta = quotientUpward(signed: r.rhs, delta)
++        guard beta.isFinite else { return nil }
++        let k = beta.rounded(.down)
++        let f = Tableau.sumUpward(beta, -k)
++        guard f >= minFraction, f <= maxFraction else { return nil }
++        // 1 − f, not below it and not above it.
++        let restUpward = Tableau.sumUpward(1, -f)
++        let restDownward = -Tableau.sumUpward(f, -1)
++        var row = MIRRow(integerTerms: r.integerTerms, slackTerms: r.slackTerms, rhs: k)
++        for (p, term) in r.integerTerms.enumerated() {
++            // â is not above a′/δ; n + g is not above â.
++            let ratio = quotientDownward(signed: term.coefficient, delta)
++            guard ratio.isFinite else { return nil }
++            let n = ratio.rounded(.down)
++            let g = -Tableau.sumUpward(n, -ratio)
++            var coefficient = n
++            if g > f {
++                let excess = -Tableau.sumUpward(f, -g)
++                let share = quotientDownward(excess, restUpward)
++                coefficient = -Tableau.sumUpward(-n, -share)
++            }
++            guard coefficient.isFinite else { return nil }
++            row.integerTerms[p].coefficient = coefficient
++        }
++        for (q, term) in r.slackTerms.enumerated() {
++            guard term.weight >= 0, term.weight.isFinite else { return nil }
++            let weight = Tableau.quotientUpward(Tableau.quotientUpward(term.weight, delta), restDownward)
++            guard weight.isFinite else { return nil }
++            row.slackTerms[q].weight = weight
++        }
++        return row
++    }
++
++    // MARK: Quotients rounded to a side
++
++    /// `x / y` rounded downward, for `x ≥ 0` and `y > 0`: never below 0 and, where it is
++    /// finite, never above the exact quotient. Where the division overflows it is `+∞`,
++    /// which is above: every caller refuses what is not finite. Otherwise the mirror of
++    /// `Tableau.quotientUpward`: the computed quotient where the
++    /// division was exact or rounded down, the next double below it where it rounded up,
++    /// which the remainder `x − q·y` says (one fused multiply-add). A quotient whose product
++    /// with `y` is below `Tableau.smallestCertifiedProduct`, or that is subnormal, is stepped
++    /// down without asking: that remainder is not to be trusted. Infinite or not a number
++    /// where the computed quotient is.
++    static func quotientDownward(_ x: Double, _ y: Double) -> Double {
++        let q = x / y
++        if x == 0 || !q.isFinite || q == 0 { return q }
++        let uncertain = q * y < Tableau.smallestCertifiedProduct || q.isSubnormal
++        return (x.addingProduct(-q, y) < 0 || uncertain) ? q.nextDown : q
++    }
++
++    /// `x / y` rounded downward for `x` of either sign and `y > 0`: below 0 it is the
++    /// quotient of the magnitudes rounded upward, negated.
++    private static func quotientDownward(signed x: Double, _ y: Double) -> Double {
++        x >= 0 ? quotientDownward(x, y) : -Tableau.quotientUpward(-x, y)
++    }
++
++    /// `x / y` rounded upward for `x` of either sign and `y > 0`.
++    private static func quotientUpward(signed x: Double, _ y: Double) -> Double {
++        x >= 0 ? Tableau.quotientUpward(x, y) : -quotientDownward(-x, y)
++    }
++}
++
++// MARK: - CUT-20.3: the divisors
++
++/// A point in the variables of a relaxed row: the value of each `x̄` and of each `t`.
++/// `MIRCuts.point(of:x:lp:)` reads one from a point of the problem.
++struct MIRPoint: Sendable, Equatable {
++    /// `x̄*` of each integer term, in the order of the row's `integerTerms`.
++    var integer: [Double]
++    /// `t*` of each slack term, in the order of the row's `slackTerms`.
++    var slack: [Double]
++}
++
++extension MIRCuts {
++    /// The most divisors `divisors` returns (§6.10 step 4; 6,
++    /// `BranchAndBoundConstants.mirMaxDivisors`).
++    static let maxDivisors = BranchAndBoundConstants.mirMaxDivisors
++    /// How near two coefficients must be, relative to the larger, to be one divisor (1e-9,
++    /// `BranchAndBoundConstants.mirDivisorTolerance`).
++    static let divisorTolerance = BranchAndBoundConstants.mirDivisorTolerance
++
++    /// The divisors δ to round `r` for at `point` (§6.10 step 4): the distinct `|a′_j|` of the
++    /// integer terms whose `x̄*_j` is strictly between 0 and its upper bound, those of the
++    /// largest `x̄*_j` first, at most `maxDivisors`.
++    ///
++    /// **Which terms.** `0 < x̄*_j < upper_j`, by comparisons of doubles and with no
++    /// tolerance: a value of 1e-12 counts as between the bounds, a value of exactly 0 does
++    /// not. A term without an upper bound (`upper` is `+∞`) needs `x̄*_j > 0` alone. A value
++    /// that is a NaN or infinite is not between anything. A coefficient that is 0 or not
++    /// finite gives no divisor.
++    ///
++    /// **The order.** By `x̄*_j`, the largest first; among equal values, by position in the
++    /// row (ascending column).
++    ///
++    /// **Distinct.** A coefficient within `divisorTolerance`, relative to the larger of the
++    /// two, of a divisor already taken is that divisor again, and the one taken first (the
++    /// larger `x̄*`) is the number returned. "Within 1e-9 of" is not transitive: of three
++    /// coefficients in a chain, each within 1e-9 of the next and the ends not of each other,
++    /// both ends are returned unless the middle one is met first, and then it alone is.
++    ///
++    /// **Validity.** None is at stake: every `delta > 0` gives a valid row or none (`mirRow`).
++    /// The list decides which rows are tried.
++    ///
++    /// Cost: O(terms · log terms) for the order; each term is compared with at most
++    /// `maxDivisors` numbers.
++    ///
++    /// - Precondition: `point.integer` has one value per integer term of `r`.
++    static func divisors(_ r: RelaxedRow, at point: MIRPoint) -> [Double] {
++        precondition(
++            point.integer.count == r.integerTerms.count,
++            "MIRCuts: a point of \(point.integer.count) values for \(r.integerTerms.count) integer terms")
++        let eligible = r.integerTerms.indices
++            .filter { p in
++                let (value, term) = (point.integer[p], r.integerTerms[p])
++                return value > 0 && value < term.upper && term.coefficient != 0 && term.coefficient.isFinite
++            }
++            .sorted { point.integer[$0] != point.integer[$1] ? point.integer[$0] > point.integer[$1] : $0 < $1 }
++        var found: [Double] = []
++        for p in eligible {
++            let candidate = abs(r.integerTerms[p].coefficient)
++            if found.contains(where: { abs(candidate - $0) <= divisorTolerance * max(candidate, $0) }) { continue }
++            found.append(candidate)
++            if found.count == maxDivisors { break }
++        }
++        return found
++    }
++}
++
++// MARK: - CUT-20.4: the best divisor
++
++extension MIRRow {
++    /// `Σ G_j·x̄*_j − Σ ω_k·t*_k − rhs`: above 0 where `point` violates the row, by that
++    /// much. Summed to nearest, in the order of the terms: a figure to choose rows by, on
++    /// which nothing of a row's validity rests.
++    ///
++    /// - Precondition: `point` has one value per term of the row.
++    func violation(at point: MIRPoint) -> Double {
++        precondition(
++            point.integer.count == integerTerms.count && point.slack.count == slackTerms.count,
++            "MIRRow: a point of \(point.integer.count) + \(point.slack.count) values for \(integerTerms.count) + \(slackTerms.count) terms")
++        var activity = 0.0
++        for (p, term) in integerTerms.enumerated() { activity += term.coefficient * point.integer[p] }
++        for (q, term) in slackTerms.enumerated() { activity -= term.weight * point.slack[q] }
++        return activity - rhs
++    }
++
++    /// The efficacy of the row at `point` in the substituted space (§6.10 step 4): the
++    /// violation over `√(Σ G_j² + Σ ω_k²)`, the Euclidean norm of the coefficients of the
++    /// `x̄` and the `t`. `nil` where the norm is 0 (a row without a coefficient has no
++    /// distance to measure: it cuts off nothing, or with a side below 0 everything) or the
++    /// norm or the quotient is not finite. The square of a number above 1.34e154 overflows,
++    /// so a row with such a coefficient has no efficacy though its quotient is a double.
++    ///
++    /// - Precondition: as `violation(at:)`.
++    func efficacy(at point: MIRPoint) -> Double? {
++        var squares = 0.0
++        for term in integerTerms { squares += term.coefficient * term.coefficient }
++        for term in slackTerms { squares += term.weight * term.weight }
++        let norm = squares.squareRoot()
++        let efficacy = violation(at: point) / norm
++        return norm > 0 && norm.isFinite && efficacy.isFinite ? efficacy : nil
++    }
++}
++
++extension MIRCuts {
++    /// What the best divisor is divided by for three rows more (§6.10 step 4; 2, 4 and 8,
++    /// `BranchAndBoundConstants.mirHalvings`).
++    static let halvings = BranchAndBoundConstants.mirHalvings
++
++    /// The most efficacious rounding of `r` at `point` (§6.10 step 4) and its divisor, or
++    /// `nil` where no row that is tried is violated.
++    ///
++    /// **The rows tried.** `mirRow(r, delta:)` for each of `divisors(r, at: point)`, in that
++    /// order. The best of them is the one of the highest efficacy, whatever its sign; among
++    /// equal efficacies the one of the larger δ. Then that divisor over 2, over 4 and over
++    /// 8 (each a division of the best divisor itself, exact but for underflow). A divisor
++    /// that gives no row, or a row without an efficacy (`MIRRow.efficacy(at:)`), is passed
++    /// over.
++    ///
++    /// **The answer** is the row of the highest efficacy among all of those, if that
++    /// efficacy is above 0; among equal efficacies the one of the larger δ: a part of the
++    /// best divisor replaces it only where its efficacy is strictly higher. An efficacy of 0
++    /// or below is no answer: the row is not violated at the point.
++    ///
++    /// **Where no divisor of the list gives a row, nothing is divided** and the answer is
++    /// `nil`: there is no best one to take parts of. (The list was empty, or for each of its
++    /// divisors the fraction of `b′/δ` was outside the window, a quotient was not finite, or
++    /// the row had no efficacy; a part of one of them could give a row. §6.10 has "the best
++    /// of them divided by 2, 4 and 8".)
++    ///
++    /// **Validity.** Every row returned is a `mirRow` of `r`, valid by what is said there.
++    /// The efficacies choose among valid rows and are computed to nearest.
++    ///
++    /// Cost: at most `maxDivisors` + 3 roundings of the row and as many efficacies.
++    ///
++    /// - Precondition: `point` has one value per term of `r`.
++    static func bestMIRRow(_ r: RelaxedRow, at point: MIRPoint) -> (row: MIRRow, delta: Double)? {
++        guard let best = bestRounding(r, at: point) else { return nil }
++        return (best.row, best.delta)
+     }
++
++    /// `bestMIRRow` with the efficacy of its answer, which is above 0.
++    static func bestRounding(_ r: RelaxedRow, at point: MIRPoint) -> (row: MIRRow, delta: Double, efficacy: Double)? {
++        precondition(
++            point.integer.count == r.integerTerms.count && point.slack.count == r.slackTerms.count,
++            "MIRCuts: a point of \(point.integer.count) + \(point.slack.count) values for \(r.integerTerms.count) + \(r.slackTerms.count) terms")
++        func rounding(_ delta: Double) -> (row: MIRRow, delta: Double, efficacy: Double)? {
++            guard let row = mirRow(r, delta: delta), let efficacy = row.efficacy(at: point) else { return nil }
++            return (row, delta, efficacy)
++        }
++        var best: (row: MIRRow, delta: Double, efficacy: Double)?
++        for delta in divisors(r, at: point) {
++            guard let tried = rounding(delta) else { continue }
++            if let held = best, !(tried.efficacy > held.efficacy || (tried.efficacy == held.efficacy && tried.delta > held.delta)) {
++                continue
++            }
++            best = tried
++        }
++        guard let first = best else { return nil }
++        var winner = first
++        // The parts come in descending order, so among equal efficacies the larger δ is kept.
++        for part in halvings {
++            guard let tried = rounding(first.delta / part), tried.efficacy > winner.efficacy else { continue }
++            winner = tried
++        }
++        return winner.efficacy > 0 ? winner : nil
++    }
+ }
++
++// MARK: - CUT-20.5: complementing the other way
++
++extension MIRCuts {
++    /// By how much the efficacy must rise for a term to stay complemented the other way
++    /// (§6.10 step 4; 1e-9, `BranchAndBoundConstants.mirComplementationGain`).
++    static let complementationGain = BranchAndBoundConstants.mirComplementationGain
++    /// 2⁵³: below it the `upper` of an integer term is its range `U − L` exactly, and the
++    /// term can be complemented the other way.
++    static let exactRangeLimit = 9_007_199_254_740_992.0
++
++    /// `r` with its integer term `p` substituted the other way (§6.10 step 4), and `point`
++    /// in the variables of that row; or `nil` where the term cannot be turned.
++    ///
++    /// **The change.** With R the term's `upper`, `x̄ = R − x̄′`: the term `a′·x̄` becomes
++    /// `(−a′)·x̄′`, `a′·R` goes off the right-hand side, the term's `complemented` is turned
++    /// over and `upper` stays (`K1_complement` of `verification/lean/MIRRounding.lean`). A
++    /// term that was `x − L` is now `U − x` and the other way round, which is what
++    /// `complemented` says of it; done twice, the row is the first one again (`K4_twice`).
++    /// The point's `x̄*` becomes `R − x̄*`, to nearest.
++    ///
++    /// **Validity.** `x̄′ = R − x̄` is an integer, and at least 0 wherever `x̄ ≤ R`
++    /// (`K2_range`), so the row returned is one a rounding may be built on. That needs R to
++    /// be the range itself. `upper` is `U − L` to nearest: below 2⁵³ that is the range,
++    /// exactly, because a difference of two integers below 2⁵³ is a double. From 2⁵³ on it
++    /// can be a double below the range, and `x̄′` would be below 0 at a point of the problem
++    /// (`K3_range_below_loses`): **`nil`** there, and for an `upper` that is `+∞`, a NaN or
++    /// below 0. The coefficient is negated, exactly; the right-hand side is held to second
++    /// order (`Tableau.addProduct`) and stored not below the exact one, so the row stored is
++    /// implied by `r`. **`nil`** also where it is not finite.
++    ///
++    /// - Precondition: `p` is a term of `r`, and `point.integer` has one value per integer
++    ///   term of `r`.
++    static func complemented(_ r: RelaxedRow, term p: Int, at point: MIRPoint) -> (row: RelaxedRow, point: MIRPoint)? {
++        precondition(r.integerTerms.indices.contains(p), "MIRCuts: term \(p) of \(r.integerTerms.count)")
++        precondition(
++            point.integer.count == r.integerTerms.count,
++            "MIRCuts: a point of \(point.integer.count) values for \(r.integerTerms.count) integer terms")
++        let term = r.integerTerms[p]
++        guard term.upper >= 0, term.upper < exactRangeLimit else { return nil }
++        var (high, low, error) = (r.rhs, 0.0, 0.0)
++        Tableau.addProduct(-term.coefficient, term.upper, high: &high, low: &low, error: &error)
++        guard let rhs = storedUpward(high: high, low: low, error: error) else { return nil }
++        var (row, moved) = (r, point)
++        row.integerTerms[p].coefficient = -term.coefficient
++        row.integerTerms[p].complemented.toggle()
++        row.rhs = rhs
++        moved.integer[p] = term.upper - point.integer[p]
++        return (row, moved)
++    }
++
++    /// The complementation pass (§6.10 step 4): each integer term of `r` whose `x̄*` is
++    /// strictly between its bounds is substituted the other way, one at a time in the order
++    /// of the row (ascending column), and the change is kept when the efficacy of
++    /// `bestMIRRow` rises by more than `complementationGain`.
++    ///
++    /// **Per term,** with the row and the point as the kept changes before it left them:
++    /// `0 < x̄* < upper` (as in `divisors`: exact comparisons) and `complemented(_:term:at:)`
++    /// gives a row. The efficacy of `bestMIRRow` on that row at its point is compared with
++    /// the one held; a row without a violated rounding counts as 0. Above the one held by
++    /// more than `complementationGain` (absolute), the change is kept and is what the next
++    /// term starts from; otherwise the term stays as it was.
++    ///
++    /// **The answer** is the row and the point after the pass, in the variables the kept
++    /// changes left, and the best rounding of that row there: `nil` where it has none, and
++    /// then nothing was kept. The efficacy never goes down: it starts as `bestMIRRow`'s on
++    /// `r` and each kept change raises it.
++    ///
++    /// **Validity.** Every row of the pass is `r` in other variables, with the right-hand
++    /// side stored not below the exact one (`complemented`), and the rounding returned is a
++    /// `mirRow` of the last of them. Which changes are kept decides which valid row comes
++    /// back, and nothing else. A term the first substitution left at a multiple of a divisor
++    /// gives the same cut both ways for that divisor (`K5_multiple`, `K5_cut_coefficient`);
++    /// its change is kept only where another divisor gains by it, as on `x̄₁ + 2x̄₂ ≤ 4.5` at
++    /// (2.25, 1): turning x̄₁ leaves the cut of δ = 1 as it is and raises that of δ = 2.
++    ///
++    /// Cost: one `bestMIRRow` for `r` and one per term strictly between its bounds, each of
++    /// them O(terms·log terms): the square of the number of terms and more, with no cap
++    /// (§13.17, item 50).
++    ///
++    /// - Precondition: `point` has one value per term of `r`.
++    static func complementationPass(
++        _ r: RelaxedRow, at point: MIRPoint
++    ) -> (row: RelaxedRow, point: MIRPoint, best: (row: MIRRow, delta: Double)?) {
++        var (row, moved) = (r, point)
++        var best = bestRounding(row, at: moved)
++        for p in r.integerTerms.indices {
++            let (value, upper) = (moved.integer[p], row.integerTerms[p].upper)
++            guard value > 0, value < upper, let turned = complemented(row, term: p, at: moved) else { continue }
++            let candidate = bestRounding(turned.row, at: turned.point)
++            if (candidate?.efficacy ?? 0) > (best?.efficacy ?? 0) + complementationGain {
++                (row, moved, best) = (turned.row, turned.point, candidate)
++            }
++        }
++        return (row, moved, best.map { ($0.row, $0.delta) })
++    }
++}
++
++// MARK: - CUT-20.6: the cut
++
++extension MIRCuts {
++    /// `x` in the variables of `r`: `x̄* = x_j − L` or `U − x_j` for each integer term, as its
++    /// `complemented` says, with `L = ⌊xl_j⌋` and `U = ⌈xu_j⌉`; `t* = x_j − xl_j`,
++    /// `xu_j − x_j` or `bound·y − x_j` for each slack term, as its kind says. Each to
++    /// nearest. At a point that a solver admits with a tolerance a value can be below 0 by
++    /// that tolerance (and a `t` on a variable upper bound by more: `variableUpperBounds`).
++    ///
++    /// - Precondition: the columns of `r` are columns of `lp`, and `x` has at least `lp.n`
++    ///   values.
++    static func point(of r: RelaxedRow, x: [Double], lp: CompiledLP) -> MIRPoint {
++        precondition(x.count >= lp.n, "MIRCuts: a point of \(x.count) values for \(lp.n) columns")
++        let integer = r.integerTerms.map { term -> Double in
++            let j = Int(term.column)
++            return term.complemented ? lp.xu[j].rounded(.up) - x[j] : x[j] - lp.xl[j].rounded(.down)
++        }
++        let slack = r.slackTerms.map { term -> Double in
++            let j = Int(term.column)
++            switch term.kind {
++            case .lowerBound: return x[j] - lp.xl[j]
++            case .upperBound: return lp.xu[j] - x[j]
++            case .variableUpperBound(let binary, let bound): return bound * x[Int(binary)] - x[j]
++            }
++        }
++        return MIRPoint(integer: integer, slack: slack)
++    }
++
++    /// `row` on the structural columns of `lp` (§6.10 step 5): the substitutions undone, as a
++    /// cut of family `.mir`; or `nil`.
++    ///
++    /// **Per term.** An integer term `G·x̄` is `G·(x − L)` or `G·(U − x)`: `G` or `−G` on its
++    /// column, and `G·L` goes onto the right-hand side or `G·U` off it, with `L = ⌊xl⌋` and
++    /// `U = ⌈xu⌉` read from `lp` again (`U1_integer` of `verification/lean/MIRRounding.lean`).
++    /// A slack term `−ω·t` is `−ω·(x − xl)`, `−ω·(xu − x)` or `−ω·(bound·y − x)`: `−ω` or `ω`
++    /// on its column, `ω·xl` off the right-hand side or `ω·xu` onto it, and for a variable
++    /// upper bound `−ω·bound` on the binary y (`U2_slack`). A term whose coefficient or
++    /// weight is 0 is no term.
++    ///
++    /// **One coefficient per column.** A column with one term has that term's coefficient,
++    /// exactly. A column with more (a binary with its own term and what its variable upper
++    /// bounds give it) has their sum, held to second order (`Tableau.addProduct`) and stored
++    /// not above the exact one. A coefficient stored as exactly 0 is left out.
++    ///
++    /// **Validity.** In exact arithmetic the cut is the row: the same inequality at every
++    /// point, with the same violation (`U3_same_violation`). As stored it is implied by the
++    /// row: the right-hand side is the row's with each product added to second order, stored
++    /// not below the exact one, and a coefficient that is a sum is stored not above it, which
++    /// weakens the cut because its column is at least 0 (`U4_stored`). That the column is at
++    /// least 0 is read from `lp`: a column with several terms whose lower bound in `lp` is
++    /// below 0 or a NaN gives **`nil`**.
++    ///
++    /// **`nil`** also for a cut without a term, and where the right-hand side or a
++    /// coefficient is not finite (a term measured from a bound that `lp` does not have).
++    ///
++    /// The cut's `efficacy` is 0, as for every cut that `Cut.clean` or `setEfficacy` has not
++    /// seen.
++    ///
++    /// Cost: O(terms · log terms); per term at most one `Tableau.addProduct`.
++    ///
++    /// - Precondition: `lp.scaling == nil`, and the columns of `row` are columns of `lp`.
++    static func cut(of row: MIRRow, lp: CompiledLP) -> Cut? {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        // What each column gets: a coefficient of its own (`bound` nil) or a product.
++        var parts: [(column: Int32, coefficient: Double, bound: Double?)] = []
++        var (high, low, error) = (row.rhs, 0.0, 0.0)
++        for term in row.integerTerms where term.coefficient != 0 {
++            let j = Int(term.column)
++            if term.complemented {
++                parts.append((term.column, -term.coefficient, nil))
++                Tableau.addProduct(-term.coefficient, lp.xu[j].rounded(.up), high: &high, low: &low, error: &error)
++            } else {
++                parts.append((term.column, term.coefficient, nil))
++                Tableau.addProduct(term.coefficient, lp.xl[j].rounded(.down), high: &high, low: &low, error: &error)
++            }
++        }
++        for term in row.slackTerms where term.weight != 0 {
++            let j = Int(term.column)
++            switch term.kind {
++            case .lowerBound:
++                parts.append((term.column, -term.weight, nil))
++                Tableau.addProduct(-term.weight, lp.xl[j], high: &high, low: &low, error: &error)
++            case .upperBound:
++                parts.append((term.column, term.weight, nil))
++                Tableau.addProduct(term.weight, lp.xu[j], high: &high, low: &low, error: &error)
++            case .variableUpperBound(let binary, let bound):
++                parts.append((term.column, term.weight, nil))
++                parts.append((binary, -term.weight, bound))
++            }
++        }
++        guard let rhs = storedUpward(high: high, low: low, error: error) else { return nil }
++        // By column; within a column in the order met.
++        let order = parts.indices.sorted { parts[$0].column != parts[$1].column ? parts[$0].column < parts[$1].column : $0 < $1 }
++        var columns: [Int32] = []
++        var coefficients: [Double] = []
++        var p = 0
++        while p < order.count {
++            let column = parts[order[p]].column
++            var end = p + 1
++            while end < order.count, parts[order[end]].column == column { end += 1 }
++            let coefficient: Double
++            if end == p + 1, parts[order[p]].bound == nil {
++                coefficient = parts[order[p]].coefficient
++            } else {
++                // Stored not above the exact sum: valid on a column that is at least 0.
++                guard lp.xl[Int(column)] >= 0 else { return nil }
++                var (high, low, error) = (0.0, 0.0, 0.0)
++                for q in p..<end {
++                    let part = parts[order[q]]
++                    Tableau.addProduct(part.coefficient, part.bound ?? 1, high: &high, low: &low, error: &error)
++                }
++                guard let stored = storedDownward(high: high, low: low, error: error) else { return nil }
++                coefficient = stored
++            }
++            guard coefficient.isFinite else { return nil }
++            if coefficient != 0 {
++                columns.append(column)
++                coefficients.append(coefficient)
++            }
++            p = end
++        }
++        guard !columns.isEmpty else { return nil }
++        return Cut(columns: columns, coefficients: coefficients, atMost: rhs, family: .mir)
++    }
++
++    /// The mixed-integer rounding cut of `base` at `x` (§6.10 steps 1 to 5), or `nil`.
++    ///
++    /// **The steps.** `substituteContinuous` and `substituteIntegers` (step 1); `relaxed`
++    /// (step 2); `complementationPass` at `point(of:x:lp:)`, which rounds the row for each
++    /// divisor and each change it tries and keeps the most efficacious rounding (steps 3 and
++    /// 4); `cut(of:lp:)` (step 5, the way back). **`nil`** where a step gives nothing: a
++    /// column without a bound to be measured from, no rounding that `x` violates, a cut
++    /// without a term or with a number that is not finite.
++    ///
++    /// **Validity.** The cut holds at every point of the problem that satisfies the base,
++    /// its bounds and the rows the variable upper bounds were read from, exactly, with the
++    /// columns flagged integer at integers: each step returns an inequality implied by the
++    /// one before it, in doubles as well (`W5_stored_row_implied` of
++    /// `verification/lean/MIRSubstitution.lean` for the substitutions; `R2_relax`,
++    /// `D5_stored_cut_implied`, `K1_complement`, `U4_stored` of
++    /// `verification/lean/MIRRounding.lean` for the steps here). `x` decides which cut, never
++    /// whether it holds.
++    ///
++    /// **Exact points only.** The rounding takes every `t` as at least 0. At a point that a
++    /// solver admits with a tolerance, a `t` can be below 0 by E and the base missed by τ,
++    /// and the cut can then be missed by `(E + τ)/(1 − f)`, at most 20 times as much
++    /// (`T2_tolerance`, `T3_plain_cut_fails`); for the distance from a variable upper bound E
++    /// is the row's tolerance over the size of the column's coefficient in that row
++    /// (`T1_vub_tolerance`), which nothing here bounds. `Cut.clean` relaxes a `.mir` cut as
++    /// it does a `.gomory` one, by 1e-9·(1 + |rhs|), and that is all that is allowed for it.
++    ///
++    /// The cut is not cleaned and its `efficacy` is 0: `Cut.clean(against:…)` is the
++    /// caller's (CUT-22). The violation of the cut at `x` is the violation of its row in the
++    /// substituted space, up to rounding (`U3_same_violation`), which was above 0 there.
++    ///
++    /// Cost: the substitutions, then at most (terms + 1)·(`maxDivisors` + 3) roundings of the
++    /// row.
++    ///
++    /// - Parameters:
++    ///   - x: the point to cut off, of which the structural values are read.
++    ///   - vubs: the variable upper bounds of `lp`, as `variableUpperBounds(of:)` gives them.
++    ///   - integer: one flag per structural column; `nil` for `lp.integerMask()`. As in
++    ///     `substituteContinuous`.
++    /// - Precondition: as `substituteContinuous`.
++    static func mirCut(
++        base: MIRBase, x: [Double], lp: CompiledLP, vubs: [Int32: (binary: Int32, bound: Double)],
++        integer: [Bool]? = nil
++    ) -> Cut? {
++        guard let continuous = substituteContinuous(base, x: x, lp: lp, vubs: vubs, integer: integer),
++            let row = substituteIntegers(continuous, x: x, lp: lp)
++        else { return nil }
++        let r = relaxed(row)
++        guard let best = complementationPass(r, at: point(of: r, x: x, lp: lp)).best else { return nil }
++        return cut(of: best.row, lp: lp)
++    }
++}
+--- a/Tests/ZTronLPBranchAndBoundTests/BranchAndBoundTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/BranchAndBoundTests.swift
+@@ -360,7 +360,7 @@
+ @Suite struct CutOptionsTests {
+     @Test func cutOptionsHaveTheDocumentedDefaults() {
+         let cuts = Cuts.default
+-        #expect(cuts.gomory && cuts.knapsackCover)
++        #expect(cuts.gomory && cuts.knapsackCover && !cuts.mir)
+         #expect(cuts.maxRounds == 10)
+         #expect(cuts.maxCutsPerRound == 100)
+         #expect(cuts.minEfficacy == 1e-5)
+@@ -373,7 +373,8 @@
+     @Test func noneHasEveryFamilyOff() {
+         for family in CutFamily.allCases {
+             #expect(!Cuts.none.isOn(family))
+-            #expect(Cuts.default.isOn(family))
++            // MIR cuts are off until a measurement decides their default (CUT-20.6, gate G11).
++            #expect(Cuts.default.isOn(family) == (family != .mir))
+         }
+         #expect(!Cuts.none.anyFamilyOn && Cuts.default.anyFamilyOn)
+         #expect(Cuts(gomory: false, knapsackCover: false, maxRounds: 5) != .none)
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutReviewFindingTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutReviewFindingTests.swift
+@@ -1,10 +1,12 @@
+-// Open findings of the reviews of group CUT-19 (specification v0.2 §6.10: the mixed enumeration
+-// oracle, the base inequalities, the bound substitution). Each test states what should hold and
++// Open findings of the reviews of groups CUT-19 and CUT-20 (specification v0.2 §6.10: the mixed
++// enumeration oracle, the base inequalities, the bound substitution; the rounding, the divisors,
++// the complementation, the cut). Each test states what should hold and
+ // FAILS on the code as it stands: the suite is red on purpose, and it is kept apart from
+ // `MIRCutTests` so that the group's filter stays green. A test leaves this file when the owner
+ // has decided its finding and the code or the specification has changed with it.
+-// Reports: `verification/implementation/handoff/review-cut19.*/report.md` (one a step) and
+-// `handoff/review-cut19/report.md` (the closing review of the group).
++// Reports: `verification/implementation/handoff/review-cut19.*/report.md` and
++// `handoff/review-cut20.*/report.md` (one a step), `handoff/review-cut19/report.md` and
++// `handoff/review-cut20/report.md` (the closing reviews of the groups).
+ 
+ import Testing
+ import ZTronLPCore
+@@ -249,4 +251,165 @@
+         let labels = found.map { Mirror(reflecting: $0).children.compactMap(\.label) } ?? []
+         #expect(labels.contains("row"), "an entry holds \(labels)")
+     }
++
++    // MARK: Review of CUT-20.1 (and the session's own finding of the same kind)
++
++    /// Finding 1 (medium). A cut of `mirCut` holds at the exact points of the problem, and a
++    /// point that the problem admits with a tolerance can miss it by many times that
++    /// tolerance: the distance of a continuous column from its bound, taken as at least 0, is
++    /// below 0 there by some E, and the cut is missed by c′·E for a term that the relaxation
++    /// dropped and by E·w/(δ(1 − f)) for one that it kept (`T1_vub_tolerance`, `T2_tolerance`,
++    /// `T3_plain_cut_fails` of `verification/lean/MIRRounding.lean`). The cover cuts keep a
++    /// margin for the points that the enumeration oracle admits (`coverOracleFeasibility`: a
++    /// column within 1e-9 of its bounds, a row within 1e-9·max(1, Σ|a·x|, |bound|)); these
++    /// cuts keep none. Three points admitted that way, and the cut read as a row with the
++    /// same allowance:
++    ///  - `z − x ≤ 0.9`, x ≥ 0: the cut `z − 10x ≤ 0` at (0, −1e-9) is missed by 1e-8, where
++    ///    1e-9 is allowed;
++    ///  - `z + 1e9·x ≤ 0.5`, x ≥ 0: the cut `z ≤ 0` at (1, −1e-9), where the row is `0 ≤ 0.5`,
++    ///    is missed by 1;
++    ///  - `z + x ≤ 4.9` with `x ≤ 4y`: the cut `z + 10x − 36y ≤ 4` at (4, 1e-9, 0), where the
++    ///    bound's row is missed by 1e-9, is missed by 1e-8, where 4e-9 is allowed.
++    @Test func aPointAdmittedWithAToleranceIsNotCutOffByMoreThanThat() throws {
++        /// What the oracle lets a row be missed by at a point.
++        func allowance(_ cut: Cut, at point: [Double]) -> Double {
++            let activity = zip(cut.columns, cut.coefficients).reduce(0.0) { $0 + abs($1.1 * point[Int($1.0)]) }
++            return 1e-9 * max(1, activity, abs(cut.lower))
++        }
++        let kept = denseMIP(c: [-1, 0], rows: [[1, -1]], rl: [-inf], ru: [0.9], xu: [3, 4], integer: [0])
++        let dropped = denseMIP(c: [-1, 0], rows: [[1, 1e9]], rl: [-inf], ru: [0.5], xu: [1, 1], integer: [0])
++        let bound = denseMIP(
++            c: [-1, -1, 0], rows: [[1, 1, 0], [0, 1, -4]], rl: [-inf, -inf], ru: [4.9, 0], xu: [5, inf, 1],
++            integer: [0, 2])
++        let cases: [(lp: CompiledLP, x: [Double], admitted: [Double])] = [
++            (kept, [0.9, 0], [0, -1e-9]), (dropped, [0.5, 0], [1, -1e-9]), (bound, [0.9, 4, 1], [4, 1e-9, 0]),
++        ]
++        for (k, this) in cases.enumerated() {
++            let base = try #require(MIRCuts.mirBases(row: 0, lp: this.lp).first)
++            let vubs = MIRCuts.variableUpperBounds(of: this.lp)
++            let cut = try #require(MIRCuts.mirCut(base: base, x: this.x, lp: this.lp, vubs: vubs), "case \(k)")
++            #expect(cut.violation(at: this.x) > 0.1, "case \(k): violated where it is separated; this holds today")
++            let (missed, allowed) = (cut.violation(at: this.admitted), allowance(cut, at: this.admitted))
++            #expect(missed <= allowed, "case \(k): missed by \(missed), allowed \(allowed)")
++        }
++    }
++
++    // MARK: Review of CUT-20.2
++
++    /// Finding 3 (medium by the reviewer, "or low"). Row CUT-20.2 gives no row "unless
++    /// 0.05 ≤ f ≤ 0.95", and a side whose fraction is the window's end in decimals is inside
++    /// it. Read on the fraction of the double, 74 of the 100 rows `x̄ ≤ k + 0.95` with k below
++    /// 100 are refused, and 74 of the 100 rows `x̄ ≤ k + 0.05`: which of them, the last bit of
++    /// the stored side decides (`decimalSidesAtTheWindowsEndsAreMostlyRefused` has what is
++    /// built). A window taken with a relative hair, 1e-9, would keep them all.
++    @Test func aDecimalSideAtTheWindowsEndIsRounded() {
++        for end in [0.05, 0.95] {
++            let refused = (0..<100).filter {
++                MIRCuts.mirRow(MIRCutTests.relaxedRow([1], rhs: Double($0) + end), delta: 1) == nil
++            }
++            #expect(refused.isEmpty, "x̄ ≤ k + \(end): \(refused.count) of 100 refused")
++        }
++    }
++
++    // MARK: Review of CUT-20.3
++
++    /// Finding 3 (low). "Strictly between its bounds" is read with no tolerance, as row
++    /// CUT-20.3 has it, so a column that sits on a bound with the noise of an LP solve, 1e-12
++    /// off it, gives a divisor: it comes last in the list and costs a rounding there, and in
++    /// the complementation pass a whole search of the divisors for each such term. HiGHS asks
++    /// for a value above its feasibility tolerance (`HighsCutGeneration.cpp`, read on
++    /// 2026-12-18). `2x̄₁ + 3x̄₂` at (0.5, 1e-12) has the divisors 2 and 3, where 2 alone is
++    /// what the point has to say. (`whichTermsGiveADivisor` has what is built.)
++    @Test func aValueThatIsNoiseAtABoundGivesNoDivisor() {
++        let relaxed = MIRCutTests.relaxedRow([2, 3], uppers: [1, 1], rhs: 1.5)
++        #expect(MIRCuts.divisors(relaxed, at: MIRPoint(integer: [0.5, 1e-12], slack: [])) == [2])
++        #expect(MIRCuts.divisors(relaxed, at: MIRPoint(integer: [0.5, 1 - 1e-12], slack: [])) == [2])
++    }
++
++    // MARK: Review of CUT-20.4
++
++    /// Finding 1 (medium). "Ties to the larger δ" is decided by the last bit. The divisors
++    /// 1.2 and 1 round `0.9x̄₁ − x̄₂ + 1.2x̄₃ ≤ 1.8` to the same row in decimals,
++    /// `0.5x̄₁ − x̄₂ + x̄₃ ≤ 1`: a tie, and the larger is 1.2, whose parts give no row, so the
++    /// rule's answer is δ = 1.2. In doubles the first coefficient comes out as
++    /// 0.4999999999999997 for 1.2 and 0.5 for 1, the efficacies as 1.5833333333333328 and
++    /// 1.5833333333333333, and δ = 1 is "the best one": its part 0.25 is the answer. (Here the
++    /// rounding picked the more efficacious row, 1.9114 against 1.5833; what is found is that
++    /// the rule as written does not decide.) A tie read to a tolerance passes; so does any
++    /// rule the owner puts in its place, with this test changed to it.
++    @Test func divisorsThatGiveOneRowAreATie() throws {
++        let relaxed = MIRCutTests.relaxedRow([0.9, -1, 1.2], uppers: [5, 5, 5], rhs: 1.8)
++        let point = MIRPoint(integer: [3.5, 0.875, 2.5], slack: [])
++        #expect(MIRCuts.divisors(relaxed, at: point) == [0.9, 1.2, 1], "this holds today")
++        let wide = try #require(MIRCuts.mirRow(relaxed, delta: 1.2))
++        let unit = try #require(MIRCuts.mirRow(relaxed, delta: 1))
++        for (a, b) in zip(wide.integerTerms, unit.integerTerms) {
++            #expect(abs(a.coefficient - b.coefficient) <= 1e-12, "one row; this holds today")
++        }
++        let efficacies = (wide.efficacy(at: point) ?? .nan, unit.efficacy(at: point) ?? .nan)
++        #expect(abs(efficacies.0 - efficacies.1) <= 1e-12 && efficacies.0 != efficacies.1, "this holds today")
++        let best = try #require(MIRCuts.bestMIRRow(relaxed, at: point))
++        #expect(best.delta == 1.2, "the answer is δ = \(best.delta)")
++    }
++
++    /// Finding 2 (medium). A row that needs two terms turned before a rounding of it is
++    /// violated gets no cut. §6.10 step 4 keeps a change "when the efficacy rises"; row
++    /// CUT-20.5 has "the efficacy of `bestMIRRow`", which is no number where no rounding is
++    /// violated, and the pass counts that as 0: the first of the two changes, which raises a
++    /// rounding that is not violated towards one that is, is not kept. On
++    /// `−0.5x̄₁ + 1.3x̄₂ + 3x̄₃ ≤ 2.6` at (1.75, 0.875, 0.5) with the ranges 2, 1, 1 the best
++    /// rounding has the efficacy −0.2376; with x̄₁ turned −0.0559; with x̄₂ turned as well
++    /// 0.2652, the cut of δ = 3. The pass returns nothing. (28 of 60,000 random rows of three
++    /// terms are lost this way. HiGHS does not turn anything unless a divisor gave a violated
++    /// row first: `HighsCutGeneration.cpp`, read on 2026-12-18.)
++    @Test func aRowThatNeedsTwoTermsTurnedGetsItsCut() throws {
++        let relaxed = MIRCutTests.relaxedRow([-0.5, 1.3, 3], uppers: [2, 1, 1], rhs: 2.6)
++        let point = MIRPoint(integer: [1.75, 0.875, 0.5], slack: [])
++        let first = try #require(MIRCuts.complemented(relaxed, term: 0, at: point))
++        let second = try #require(MIRCuts.complemented(first.row, term: 1, at: first.point))
++        let there = try #require(MIRCuts.bestMIRRow(second.row, at: second.point))
++        let efficacy = there.row.efficacy(at: second.point) ?? .nan
++        #expect(there.delta == 3 && abs(efficacy - 0.2651650429449553) <= 1e-12, "this holds today")
++        #expect(MIRCuts.bestMIRRow(relaxed, at: point) == nil, "this holds today")
++        #expect(MIRCuts.bestMIRRow(first.row, at: first.point) == nil, "this holds today")
++        let passed = MIRCuts.complementationPass(relaxed, at: point)
++        #expect(passed.best != nil, "the pass turned \(passed.row.integerTerms.map(\.complemented))")
++    }
++
++    /// Finding 5 (low). A row with a coefficient above 1.34e154 has no efficacy, because the
++    /// square overflows, and `bestMIRRow` passes it over. The quotient is a double:
++    /// `x̄₁ + 1e160·x̄₂ ≤ 0` at (0.5, 0) is violated by 0.5 and its norm is 1e160, so the
++    /// efficacy is 5e-161. (A norm taken after dividing by the largest coefficient has it.)
++    @Test func aRowWithAHugeCoefficientHasAnEfficacy() throws {
++        let relaxed = MIRCutTests.relaxedRow([1, 1e160], uppers: [3, 3], rhs: 0.5)
++        let point = MIRPoint(integer: [0.5, 0], slack: [])
++        let row = try #require(MIRCuts.mirRow(relaxed, delta: 1))
++        #expect(row.integerTerms.map(\.coefficient) == [1, 1e160] && row.violation(at: point) == 0.5, "this holds today")
++        let efficacy = row.efficacy(at: point)
++        #expect(efficacy != nil && abs((efficacy ?? 0) - 5e-161) <= 1e-170, "\(String(describing: efficacy))")
++    }
++
++    // MARK: Review of CUT-20.5
++
++    /// Finding 1 (medium). The pass costs the square of the number of terms and more, with
++    /// no cap: one `bestMIRRow`, which sorts the terms and rounds the row up to nine times,
++    /// for every term strictly between its bounds. Four times the terms should cost about
++    /// four times as much; measured in a debug build, 100 terms take 0.11 s and 400 take
++    /// 1.4 s, twelve times as much (800 take 7 s). HiGHS tries each term at the best divisor
++    /// already found, one rounding a term (`HighsCutGeneration.cpp`, read on 2026-12-18).
++    /// The test allows eight times. It times the long run first and takes the least of three
++    /// short ones after it, so that other tests running beside it at the start can make the
++    /// short run look slow only where the long one is slowed as well.
++    @Test func thePassIsNotQuadraticInTheTerms() {
++        func seconds(_ n: Int) -> Double {
++            let coefficients = (0..<n).map { 1 + Double($0 % 97) * 0.37 + Double($0) * 1e-3 }
++            let relaxed = MIRCutTests.relaxedRow(coefficients, uppers: [Double](repeating: 10, count: n), rhs: 1234.56)
++            let point = MIRPoint(integer: (0..<n).map { 0.5 + Double($0 % 7) }, slack: [])
++            let elapsed = ContinuousClock().measure { _ = MIRCuts.complementationPass(relaxed, at: point) }
++            return Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) * 1e-18
++        }
++        let large = seconds(400)
++        let small = min(seconds(100), seconds(100), seconds(100))
++        #expect(large <= 8 * small, "100 terms: \(small) s; 400 terms: \(large) s")
++    }
+ }
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests+ReviewGaps.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests+ReviewGaps.swift
+@@ -1,7 +1,8 @@
+-// Tests that close the gaps which the reviews of group CUT-19 found in `MIRCutTests`: places
+-// where the code was right and no test would have failed had it been wrong. Each test names
+-// the review's finding and the change to the source (the mutant) that it fails on; the runs
+-// against those mutants are in `verification/implementation/handoff/redgreen-cut19/`.
++// Tests that close the gaps which the reviews of groups CUT-19 and CUT-20 found in
++// `MIRCutTests`: places where the code was right and no test would have failed had it been
++// wrong. Each test names the review's finding and the change to the source (the mutant) that it
++// fails on; the runs against those mutants are in
++// `verification/implementation/handoff/redgreen-cut19/` and `handoff/redgreen-cut20/`.
+ 
+ import Testing
+ import ZTronLPCore
+@@ -987,5 +988,159 @@
+             #expect(Self.slack(of: own, at: point, lp: lp) == 4.5)
+             #expect(Self.slack(of: flagged, at: point, lp: lp) == 4.5)
+         }
++    }
++
++    // MARK: Review of CUT-20.1 (the relaxation)
++
++    /// Finding 4: a coefficient below 0 stays however small, down to the smallest double there
++    /// is, and the smallest one above 0 is dropped. Mutant: "not c′ ≥ −1e-310" for "not
++    /// c′ ≥ 0", which drops the subnormal ones and leaves a row that its base does not imply.
++    @Test func theSmallestNegativeCoefficientStays() {
++        let tiny = Double.leastNonzeroMagnitude
++        let row = SubstitutedRow(
++            integerTerms: [.init(column: 0, coefficient: 1, complemented: false, upper: 3)],
++            continuousTerms: [
++                .init(column: 1, coefficient: -tiny, kind: .lowerBound),
++                .init(column: 2, coefficient: tiny, kind: .lowerBound),
++                .init(column: 3, coefficient: -1e-310, kind: .upperBound),
++            ], rhs: 2.5)
++        #expect(
++            MIRCuts.relaxed(row).slackTerms == [
++                .init(column: 1, weight: tiny, kind: .lowerBound),
++                .init(column: 3, weight: 1e-310, kind: .upperBound),
++            ])
+     }
++
++    // MARK: Review of CUT-20.2 (the rounding)
++
++    /// Finding 1: each rounding of `mirRow` is on its own side. On each of these rows
++    /// `a′·x̄ − s ≤ b′` one rounding decides: turned the other way, or taken to nearest, it
++    /// puts the coefficient above the formula's or the weight below it. The formula's numbers
++    /// are computed in exact fractions of the doubles (`handoff/redgreen-cut20/model/gaps.py`)
++    /// and written as the largest double not above the coefficient and the least double not
++    /// below the weight. Mutants, one a row and in this order: f to nearest; f downward; the
++    /// ratio a′/δ to nearest; the excess g − f upward; the share to nearest; n + share to
++    /// nearest; 1 − f downward in the share; 1 − f upward in the weight.
++    @Test func eachRoundingOfTheRowIsOnItsOwnSide() throws {
++        // (a′, δ, b′; the coefficient rounded down, the weight rounded up, ⌊β⌋)
++        let witnesses: [(a: Double, delta: Double, rhs: Double, g: Double, w: Double, k: Double)] = [
++            (-4, 1, -0.3, -4, 3.3333333333333335, -1),
++            (-1.45, 1, -0.45, -2, 2.2222222222222223, -1),
++            (-3.6, 3, -3.95, -1.6315789473684212, 1.0526315789473684, -2),
++            (-3.05, 1, 0.1, -3.055555555555556, 1.1111111111111112, 0),
++            (-3.05, 1, -3.9, -3.055555555555556, 1.1111111111111114, -4),
++            (-3.3, 1, -3.9, -3.3333333333333335, 1.1111111111111114, -4),
++            (0.1, 1, 0.05, 0.05263157894736842, 1.0526315789473686, 0),
++            (-4, 1, 0.05, -4, 1.0526315789473686, 0),
++        ]
++        for witness in witnesses {
++            let relaxed = Self.relaxedRow([witness.a], weights: [1], rhs: witness.rhs)
++            let row = try #require(MIRCuts.mirRow(relaxed, delta: witness.delta), "\(witness)")
++            let (coefficient, weight) = (row.integerTerms[0].coefficient, row.slackTerms[0].weight)
++            #expect(coefficient <= witness.g && coefficient >= witness.g - 1e-12, "\(witness): \(coefficient)")
++            #expect(weight >= witness.w && weight <= witness.w + 1e-12, "\(witness): \(weight)")
++            #expect(row.rhs == witness.k)
++        }
++    }
++
++    /// Finding 2: a quotient whose remainder cannot be trusted is stepped down. Here x/y is
++    /// about 8.43e-195 and its product with y is below 2⁻⁹⁶⁸: the remainder `x − q·y` comes
++    /// out as 0 and says nothing, and the quotient to nearest is above the exact one (exact
++    /// fractions: the reviewer's `qd.py`). Mutant: `|| uncertain` left out.
++    @Test func aQuotientWhoseRemainderUnderflowsIsSteppedDown() {
++        let (x, y) = (1.4551804149449e-310, 1.726160611769185e-116)
++        let nearest = x / y
++        #expect(nearest == 8.43015652786489e-195)
++        #expect(nearest * y < Tableau.smallestCertifiedProduct && x.addingProduct(-nearest, y) >= 0)
++        #expect(MIRCuts.quotientDownward(x, y) == nearest.nextDown)
++    }
++
++    /// Finding 3, what is built: the window is read on the fraction of the double. Of the
++    /// rows `x̄ ≤ k + 0.05` and of the rows `x̄ ≤ k + 0.95` with k from 0 to 99, 74 of each
++    /// hundred are refused: for those k the double nearest to k + 0.95 has a fraction above
++    /// the double 0.95, and the one nearest to k + 0.05 a fraction below the double 0.05. In
++    /// decimals every one of them is at the window's end, which is inside it; the test that
++    /// asks for them is in `MIRCutReviewFindingTests`.
++    @Test func decimalSidesAtTheWindowsEndsAreMostlyRefused() {
++        for end in [0.05, 0.95] {
++            let refused = (0..<100).filter {
++                MIRCuts.mirRow(Self.relaxedRow([1], rhs: Double($0) + end), delta: 1) == nil
++            }
++            #expect(refused.count == 74 && Array(refused.prefix(6)) == [2, 3, 4, 5, 6, 7], "\(end): \(refused)")
++        }
++        #expect(MIRCuts.mirRow(Self.relaxedRow([1], rhs: 3.05), delta: 1) == nil)
++        #expect(MIRCuts.mirRow(Self.relaxedRow([1], rhs: 1.05), delta: 1) != nil)
++    }
++
++    // MARK: Review of CUT-20.3 (the divisors)
++
++    /// Finding 4: the tolerance is relative to the larger of the two. The reviewer held that
++    /// no test can tell it from "relative to the smaller", the two differing by 1e-18 of the
++    /// coefficient; a search found pairs of doubles on which the computed comparisons differ
++    /// (2,649 of 2,800,000 tried: `handoff/redgreen-cut20/model/tolerance_side.py`). On this
++    /// pair `|c − d| ≤ 1e-9·max(c, d)` holds and `|c − d| ≤ 1e-9·min(c, d)` does not: they are
++    /// one divisor, the one met first. Mutant: `min` for `max`.
++    @Test func theDivisorToleranceIsRelativeToTheLarger() {
++        let (c, d) = (3.9404164371577934, 3.94041644109821)
++        #expect(abs(c - d) <= 1e-9 * max(c, d) && !(abs(c - d) <= 1e-9 * min(c, d)))
++        let relaxed = Self.relaxedRow([c, d], uppers: [4, 4], rhs: 1.5)
++        #expect(MIRCuts.divisors(relaxed, at: MIRPoint(integer: [2, 1], slack: [])) == [c])
++        #expect(MIRCuts.divisors(relaxed, at: MIRPoint(integer: [1, 2], slack: [])) == [d])
++    }
++
++    // MARK: Review of CUT-20.4 (the best rounding)
++
++    /// Finding 3: which divisor is divided, and by what. `3x̄₁ + 0.75x̄₂ + 1.25x̄₃ ≤ 1` at
++    /// (0, 3.125, 2.625) has the list 0.75, 1.25. The best of the list is 0.75 (1.3818 against
++    /// 1.1739); its parts 0.375, 0.1875 and 0.09375 give 1.3818, 1.3856 and 1.3856 again, and
++    /// the answer is δ = 0.1875, `16x̄₁ + 4x̄₂ + 6.5x̄₃ ≤ 5`: the larger of two parts that are
++    /// level. Mutants: each part taken of the last holder (δ/2, δ/8, δ/64 = 0.01171875, with
++    /// 1.3866); the last divisor of the list divided, or the largest (0.625, with 1.4677).
++    /// Both mutants find a more efficacious row than the rule does (§13.17, item 50).
++    @Test func theBestOfTheListIsDividedByTwoFourAndEight() throws {
++        let relaxed = Self.relaxedRow([3, 0.75, 1.25], uppers: [3, 5, 5], rhs: 1)
++        let point = MIRPoint(integer: [0, 3.125, 2.625], slack: [])
++        #expect(MIRCuts.divisors(relaxed, at: point) == [0.75, 1.25])
++        let best = try #require(MIRCuts.bestMIRRow(relaxed, at: point))
++        #expect(best.delta == 0.1875 && best.row.rhs == 5)
++        let coefficients = best.row.integerTerms.map(\.coefficient)
++        #expect(coefficients[0] == 16 && coefficients[1] == 4 && abs(coefficients[2] - 6.5) <= 1e-12)
++        func efficacy(_ delta: Double) -> Double {
++            MIRCuts.mirRow(relaxed, delta: delta)?.efficacy(at: point) ?? .nan
++        }
++        #expect(efficacy(0.75) > efficacy(1.25) && efficacy(0.1875) > efficacy(0.75))
++        #expect(efficacy(0.09375) == efficacy(0.1875), "two parts that are level")
++        #expect(efficacy(0.625) > efficacy(0.1875) && efficacy(0.01171875) > efficacy(0.1875), "what the rule passes over")
++    }
++
++    // MARK: Review of CUT-20.5 (the complementation pass)
++
++    /// Finding 3: the side of a turned row is not below the exact one where one fused
++    /// rounding to nearest is. `0.1x̄ ≤ 1` with R = 3: the exact side `1 − 3·0.1`, of the
++    /// doubles, is 0.69999999999999998335…; to nearest, fused or not, it is the double 0.7,
++    /// which is 0.69999999999999995559…, below it; stored, it is the next double above 0.7.
++    /// Mutant: `rhs.addingProduct(−a′, R)` for the sum held to second order and stored upward.
++    @Test func theSideOfATurnedRowIsAboveOneFusedRounding() throws {
++        let relaxed = Self.relaxedRow([0.1], uppers: [3], rhs: 1)
++        let turned = try #require(MIRCuts.complemented(relaxed, term: 0, at: MIRPoint(integer: [1], slack: [])))
++        #expect(turned.row.rhs == (0.7).nextUp)
++        #expect((1.0).addingProduct(-0.1, 3) == 0.7 && 1.0 - 0.1 * 3 == 0.7)
++    }
++
++    /// Finding 4: a rise that is rounding is not a gain. `0.7x̄₁ + 1.1x̄₂ ≤ 0.3` at
++    /// (2.375, 0.375) with the ranges 4 and 1: the best rounding has the efficacy
++    /// 1.7764765414828938, and with x̄₁ turned 1.7764765414828945: the same cut, as K5 says of
++    /// a term at a multiple of the divisor, and 7e-16 more by rounding. The pass leaves the
++    /// term as it is. Mutant: `> held` for `> held + complementationGain`. (863 of 60,000
++    /// random rows of this kind have such a rise in their first term.)
++    @Test func aRiseWithinTheGainIsNotKept() throws {
++        let relaxed = Self.relaxedRow([0.7, 1.1], uppers: [4, 1], rhs: 0.3)
++        let point = MIRPoint(integer: [2.375, 0.375], slack: [])
++        let held = try #require(MIRCuts.bestMIRRow(relaxed, at: point)?.row.efficacy(at: point))
++        let turned = try #require(MIRCuts.complemented(relaxed, term: 0, at: point))
++        let other = try #require(MIRCuts.bestMIRRow(turned.row, at: turned.point)?.row.efficacy(at: turned.point))
++        #expect(other > held && other - held <= 1e-12, "\(held) and \(other)")
++        let passed = MIRCuts.complementationPass(relaxed, at: point)
++        #expect(passed.row.integerTerms[0].complemented == false && passed.point.integer[0] == 2.375)
++    }
+ }
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -1,8 +1,10 @@
+-// Mixed-integer rounding cuts (specification v0.2 §6.10), group CUT-19: the mixed enumeration
++// Mixed-integer rounding cuts (specification v0.2 §6.10). Group CUT-19: the mixed enumeration
+ // oracle of the test support (`IntegerEnumeration.mixedOptimum`, `worstCutViolation`), the base
+ // inequalities of a row (`MIRCuts.mirBases`), its variable upper bounds and its bound
+-// substitution. Every expected number is worked in the comment of its test, in exact
+-// arithmetic; none is taken from the functions.
++// substitution. Group CUT-20, from its own marks on: the relaxation, the rounding for a
++// divisor, the divisors, the best of them, the complementation the other way and the cut.
++// Every expected number is worked in the comment of its test, in exact arithmetic; none is
++// taken from the functions.
+ 
+ import Testing
+ import ZTronLPCore
+@@ -991,6 +993,910 @@
+         // Every kind of term is in the sample, many times.
+         for kind in ["shifted", "complemented", "one bound", "lower", "upper", "variable"] {
+             #expect(seen[kind, default: 0] >= 20, "\(kind): \(seen[kind, default: 0])")
++        }
++    }
++
++    // MARK: CUT-20.1: the relaxation
++
++    /// Row CUT-20.1: `2x̄ + 3t₁ − 4t₂ ≤ 5` keeps `2x̄`, the weight 4 on t₂ and b′. At 1,000
++    /// random points with x̄ a nonnegative integer and t₁, t₂ ≥ 0 (multiples of 1/8, so that
++    /// every sum below is exact) the relaxed row `2x̄ − 4t₂ ≤ 5` holds wherever the row does
++    /// (`R3_example`), and at some points where the row does not (`R4_not_conversely`).
++    @Test func nonnegativeContinuousTermsAreDropped() {
++        let row = SubstitutedRow(
++            integerTerms: [.init(column: 0, coefficient: 2, complemented: false, upper: inf)],
++            continuousTerms: [
++                .init(column: 1, coefficient: 3, kind: .lowerBound),
++                .init(column: 2, coefficient: -4, kind: .upperBound),
++            ], rhs: 5)
++        let relaxed = MIRCuts.relaxed(row)
++        #expect(relaxed.integerTerms == row.integerTerms)
++        #expect(relaxed.slackTerms == [.init(column: 2, weight: 4, kind: .upperBound)])
++        #expect(relaxed.rhs == 5)
++        var rng = SeededGenerator(seed: 0x20_01)
++        var (holding, relaxedOnly) = (0, 0)
++        for _ in 0..<1000 {
++            let x = Double(rng.integer(in: 0...4))
++            // The distances by column: column 0 is the integer one.
++            let t = [0, Double(rng.integer(in: 0...16)) / 8, Double(rng.integer(in: 0...16)) / 8]
++            let rowHolds = 2 * x + 3 * t[1] - 4 * t[2] <= 5
++            // The relaxed row as it is stored.
++            var activity = 0.0
++            for term in relaxed.integerTerms { activity += term.coefficient * x }
++            for term in relaxed.slackTerms { activity -= term.weight * t[Int(term.column)] }
++            let relaxedHolds = activity <= relaxed.rhs
++            if rowHolds {
++                holding += 1
++                #expect(relaxedHolds, "x̄ = \(x), t = \(t)")
++            } else if relaxedHolds {
++                relaxedOnly += 1
++            }
++        }
++        // Measured: 667 points of the row, and 227 of the relaxed row alone.
++        #expect(holding >= 500 && relaxedOnly >= 100, "\(holding) and \(relaxedOnly)")
++    }
++
++    /// What stays is asked as "not c′ ≥ 0": a coefficient of 0, with either sign, is dropped
++    /// and a small one above 0 too; a negative one stays (−1e-300 here, and the smallest of
++    /// all in `theSmallestNegativeCoefficientStays`), in the order of
++    /// the row and with its kind; a NaN stays as a weight that is a NaN (the rounding gives no
++    /// row for it). The integer terms and b′ are the row's.
++    @Test func whatTheRelaxationKeeps() {
++        let vub = ContinuousSubstitution.Kind.variableUpperBound(binary: 7, bound: 2.5)
++        let row = SubstitutedRow(
++            integerTerms: [
++                .init(column: 0, coefficient: -3, complemented: true, upper: 4),
++                .init(column: 7, coefficient: 1.5, complemented: false, upper: 1),
++            ],
++            continuousTerms: [
++                .init(column: 1, coefficient: -0.5, kind: vub),
++                .init(column: 2, coefficient: 0, kind: .lowerBound),
++                .init(column: 3, coefficient: -0.0, kind: .lowerBound),
++                .init(column: 4, coefficient: 1e-300, kind: .upperBound),
++                .init(column: 5, coefficient: -1e-300, kind: .upperBound),
++                .init(column: 6, coefficient: -2, kind: .lowerBound),
++            ], rhs: -1.25)
++        let relaxed = MIRCuts.relaxed(row)
++        #expect(relaxed.integerTerms == row.integerTerms)
++        #expect(
++            relaxed.slackTerms == [
++                .init(column: 1, weight: 0.5, kind: vub), .init(column: 5, weight: 1e-300, kind: .upperBound),
++                .init(column: 6, weight: 2, kind: .lowerBound),
++            ])
++        #expect(relaxed.rhs == -1.25)
++        let bare = MIRCuts.relaxed(SubstitutedRow(integerTerms: row.integerTerms, continuousTerms: [], rhs: 3))
++        #expect(bare.slackTerms.isEmpty && bare.integerTerms == row.integerTerms && bare.rhs == 3)
++        let unknown = MIRCuts.relaxed(
++            SubstitutedRow(
++                integerTerms: [], continuousTerms: [.init(column: 0, coefficient: .nan, kind: .lowerBound)], rhs: 1))
++        #expect(unknown.slackTerms.count == 1 && unknown.slackTerms.first?.weight.isNaN == true && unknown.rhs == 1)
++    }
++
++    // MARK: CUT-20.2: the rounding for a divisor
++
++    /// A relaxed row from its numbers: shifted integer terms on columns 0, 1, … (with the
++    /// upper bounds given, or none), then slack terms on the columns after them, each
++    /// measured from its lower bound.
++    static func relaxedRow(
++        _ coefficients: [Double], uppers: [Double]? = nil, weights: [Double] = [], rhs: Double
++    ) -> RelaxedRow {
++        RelaxedRow(
++            integerTerms: coefficients.indices.map {
++                .init(column: Int32($0), coefficient: coefficients[$0], complemented: false, upper: uppers?[$0] ?? inf)
++            },
++            slackTerms: weights.indices.map {
++                .init(column: Int32(coefficients.count + $0), weight: weights[$0], kind: .lowerBound)
++            }, rhs: rhs)
++    }
++
++    /// Row CUT-20.2 (`M4_example`): `1.9x̄₁ + 2.25x̄₂ − s ≤ 3.75` with δ = 1. β = 3.75, so
++    /// ⌊β⌋ = 3, f = 0.75 and 1 − f = 0.25. x̄₁: ⌊1.9⌋ = 1 and f₁ = 0.9 > f: 1 + 0.15/0.25 =
++    /// 1.6. x̄₂: ⌊2.25⌋ = 2 and f₂ = 0.25 ≤ f: 2. s: 1/(1·0.25) = 4. So `1.6x̄₁ + 2x̄₂ − 4s ≤ 3`.
++    /// With b′ = 3.99 the fraction is 0.99, above 0.95: no row.
++    @Test func theFormulaMatchesTheWorkedExample() throws {
++        let relaxed = Self.relaxedRow([1.9, 2.25], weights: [1], rhs: 3.75)
++        let row = try #require(MIRCuts.mirRow(relaxed, delta: 1))
++        #expect(row.integerTerms.count == 2 && row.slackTerms.count == 1)
++        #expect(abs((row.integerTerms.first?.coefficient ?? .nan) - 1.6) <= 1e-12)
++        #expect(abs((row.integerTerms.last?.coefficient ?? .nan) - 2) <= 1e-12)
++        #expect(abs((row.slackTerms.first?.weight ?? .nan) - 4) <= 1e-12)
++        #expect(row.rhs == 3)
++        #expect(MIRCuts.mirRow(Self.relaxedRow([1.9, 2.25], weights: [1], rhs: 3.99), delta: 1) == nil)
++    }
++
++    /// A divisor other than 1, coefficients below 0 and a right-hand side below 0, on numbers
++    /// whose quotients are doubles, so that the row stored is the formula's exactly.
++    /// `3x̄₁ + 5.25x̄₂ − 2.25x̄₃ − 0.75x̄₄ − 1.5s ≤ 7.5` with δ = 3: β = 2.5, ⌊β⌋ = 2, f = 0.5.
++    /// ā = 1, 1.75, −0.75, −0.25. x̄₁: 1. x̄₂: 1 + (0.75 − 0.5)/0.5 = 1.5. x̄₃: ⌊−0.75⌋ = −1
++    /// and the fraction 0.25 ≤ f: −1. x̄₄: ⌊−0.25⌋ = −1 and the fraction 0.75: −1 + 0.25/0.5 =
++    /// −0.5. s: 1.5/(3·0.5) = 1. The terms keep their column, their side and their upper bound.
++    /// `1.5x̄ − s ≤ −2.25` with δ = 1: β = −2.25, ⌊β⌋ = −3, f = 0.75: x̄ gets 1 (0.5 ≤ f),
++    /// s gets 1/0.25 = 4.
++    @Test func theDivisorScalesTheRow() throws {
++        var relaxed = Self.relaxedRow([3, 5.25, -2.25, -0.75], uppers: [4, 1, inf, 7], weights: [1.5], rhs: 7.5)
++        relaxed.integerTerms[2].complemented = true
++        relaxed.slackTerms[0].kind = .variableUpperBound(binary: 1, bound: 2)
++        let row = try #require(MIRCuts.mirRow(relaxed, delta: 3))
++        #expect(row.integerTerms.map(\.coefficient) == [1, 1.5, -1, -0.5])
++        #expect(row.slackTerms.map(\.weight) == [1] && row.rhs == 2)
++        var expected = relaxed.integerTerms
++        for (p, coefficient) in [1, 1.5, -1, -0.5].enumerated() { expected[p].coefficient = coefficient }
++        #expect(row.integerTerms == expected)
++        #expect(row.slackTerms.first?.column == 4 && row.slackTerms.first?.kind == relaxed.slackTerms[0].kind)
++        let below = try #require(MIRCuts.mirRow(Self.relaxedRow([1.5], weights: [1], rhs: -2.25), delta: 1))
++        #expect(below.integerTerms.map(\.coefficient) == [1] && below.slackTerms.map(\.weight) == [4] && below.rhs == -3)
++    }
++
++    /// The window: a row for a fraction of 0.05 to 0.95, none outside it, on `x̄ ≤ b′` with
++    /// δ = 1. And none for a divisor that is not above 0 or not finite, a right-hand side, a
++    /// coefficient or a weight that is not finite, or a weight below 0.
++    @Test func outsideTheWindowThereIsNoRow() {
++        func rounds(_ rhs: Double, delta: Double = 1) -> Bool {
++            MIRCuts.mirRow(Self.relaxedRow([1], rhs: rhs), delta: delta) != nil
++        }
++        for rhs in [0.05, 0.0625, 0.5, 0.95, 3.0625, 3.9375, -0.0625, -3.5] { #expect(rounds(rhs), "\(rhs)") }
++        for rhs in [0, 0.04, 0.96, 3, 3.03125, 3.99, -0.03125, -4, 1e300, -1e300] { #expect(!rounds(rhs), "\(rhs)") }
++        // 3.95 is a double above 3.95, and its fraction is above the double 0.95.
++        #expect(!rounds(3.95) && 3.95 - 3 > 0.95)
++        for delta in [0, -1, inf, .nan] { #expect(!rounds(0.5, delta: delta), "\(delta)") }
++        for rhs in [inf, -inf, .nan] { #expect(!rounds(rhs), "\(rhs)") }
++        for coefficient in [inf, -inf, .nan] {
++            #expect(MIRCuts.mirRow(Self.relaxedRow([coefficient], rhs: 0.5), delta: 1) == nil)
++        }
++        for weight in [-1, inf, .nan] {
++            #expect(MIRCuts.mirRow(Self.relaxedRow([1], weights: [weight], rhs: 0.5), delta: 1) == nil)
++        }
++        // A quotient that overflows: no row. One that underflows: a row.
++        #expect(MIRCuts.mirRow(Self.relaxedRow([1e300], rhs: 0.5e-300), delta: 1e-300) == nil)
++        #expect(MIRCuts.mirRow(Self.relaxedRow([1e-300], weights: [1e-300], rhs: 0.5e300), delta: 1e300) != nil)
++    }
++
++    /// The row stored is not stronger than the formula on the row's own numbers: each
++    /// coefficient of an integer term is not above the formula's and each weight not below
++    /// it, with ⌊β⌋ the same. The formula's numbers are computed in exact fractions of the
++    /// doubles (`handoff/redgreen-cut20/witness.py`) and written here as the largest double
++    /// not above the coefficient and the least double not below the weight. On each of these
++    /// rows the formula evaluated to nearest lands on the wrong side in one number at least:
++    /// its coefficient is above the formula's (the first four rows) or its weight below it
++    /// (the last three). What the directed rounding gives away is bounded here by 1e-12.
++    @Test func theStoredRowIsNotStrongerThanTheFormula() throws {
++        // (a′, δ, b′, weight; the coefficient rounded down, the weight rounded up, ⌊β⌋)
++        let witnesses: [(a: Double, delta: Double, rhs: Double, weight: Double, g: Double, w: Double, k: Double)] = [
++            (-1, 3, 0.5, 2, -0.4, 0.8, 0),
++            (2.3, 3, 2, 2, 0.2999999999999998, 2.0, 0),
++            (5, 3, 2, 1, 1.0, 1.0, 0),
++            (-2, 6, 1, 0.7, -0.4, 0.14, 0),
++            (1.1, 0.9, 5, 0.7, 1.0, 1.7499999999999993, 5),
++            (4.1, 6, 4.4, 2, 0.0, 1.2500000000000004, 0),
++            (4.1, 7, 1, 0.7, 0.5166666666666666, 0.11666666666666667, 0),
++        ]
++        for witness in witnesses {
++            let relaxed = Self.relaxedRow([witness.a], weights: [witness.weight], rhs: witness.rhs)
++            let row = try #require(MIRCuts.mirRow(relaxed, delta: witness.delta), "\(witness)")
++            let (coefficient, weight) = (row.integerTerms[0].coefficient, row.slackTerms[0].weight)
++            #expect(coefficient <= witness.g && coefficient >= witness.g - 1e-12, "\(witness): \(coefficient)")
++            #expect(weight >= witness.w && weight <= witness.w + 1e-12, "\(witness): \(weight)")
++            #expect(row.rhs == witness.k)
++        }
++        // To nearest, on the first: −1/3 has the fraction 2/3, f is 1/6, and
++        // −1 + (2/3 − 1/6)/(5/6) comes to −0.3999999999999999, above −0.4.
++        let (ratio, f) = (-1.0 / 3, 0.5 / 3)
++        let n = ratio.rounded(.down)
++        #expect(n + ((ratio - n) - f) / (1 - f) > -0.4)
++    }
++
++    /// The fraction of a quotient below 0 can be no double: `−1e-20·x̄₁ + x̄₂ ≤ 2.5` with δ = 1
++    /// has ⌊−1e-20⌋ = −1 and the fraction 1 − 1e-20, which rounds to 1 to nearest and makes
++    /// the coefficient −1 + (1 − 0.5)/0.5 = 0. The formula's is −2e-20, below 0, and the cut
++    /// `x̄₂ ≤ 2` that a coefficient of 0 leaves is not valid: x̄₁ = 1e20, x̄₂ = 3 is a point of
++    /// the row. The fraction is rounded downward, and the coefficient stays below the formula's.
++    /// And a right-hand side just below 0 has a fraction that rounds upward to 1: no row.
++    @Test func aFractionThatIsNoDoubleIsRoundedDown() throws {
++        let row = try #require(MIRCuts.mirRow(Self.relaxedRow([-1e-20, 1], rhs: 2.5), delta: 1))
++        let coefficient = try #require(row.integerTerms.first?.coefficient)
++        #expect(coefficient <= -2e-20 && coefficient >= -1e-15, "\(coefficient)")
++        #expect(row.integerTerms.last?.coefficient == 1 && row.rhs == 2)
++        #expect(-1.0 + (1 - 1e-20) == 0)
++        #expect(MIRCuts.mirRow(Self.relaxedRow([1], rhs: -1e-20), delta: 1) == nil)
++    }
++
++    /// `quotientDownward` is the greatest double not above the quotient: on 2,000 random
++    /// pairs `q·y ≤ x < (q.nextUp)·y`, each read from the sign of a fused multiply-add, which
++    /// is exact. 5/3 to nearest is above 5/3; rounded downward it is the double below.
++    @Test func theQuotientRoundedDownwardIsNeverAboveTheQuotient() {
++        var rng = SeededGenerator(seed: 0x20_02)
++        var stepped = 0
++        for _ in 0..<2000 {
++            let (x, y) = (rng.uniform(in: 0.001...1000), rng.uniform(in: 0.001...1000))
++            let q = MIRCuts.quotientDownward(x, y)
++            #expect(x.addingProduct(-q, y) >= 0 && x.addingProduct(-q.nextUp, y) < 0, "\(x) / \(y)")
++            if q != x / y { stepped += 1 }
++        }
++        // Measured: 997 of the 2,000 quotients round upward to nearest and are stepped down.
++        #expect(stepped >= 500, "\(stepped)")
++        #expect(5.0 / 3 == 1.6666666666666667 && MIRCuts.quotientDownward(5, 3) == 1.6666666666666665)
++        #expect(MIRCuts.quotientDownward(6, 3) == 2 && MIRCuts.quotientDownward(0, 3) == 0)
++        #expect(MIRCuts.quotientDownward(1e-320, 1e10) == 0 && MIRCuts.quotientDownward(1e300, 1e-300) == inf)
++        #expect(MIRCuts.quotientDownward(.nan, 1).isNaN)
++    }
++
++    // MARK: CUT-20.3: the divisors
++
++    /// Row CUT-20.3. Nine terms strictly between their bounds with the nine coefficients
++    /// 1 to 9 in magnitude: the divisors are the six of the largest x̄*, in that order. The
++    /// values are 8.5 (coefficient 4), 7.5 (6), 6.5 (2), 5.5 (5), 4.5 (−7), 3.5 (8), and then
++    /// 2.5, 1.5 and 0.5, which are left out. Then a row of six terms: the coefficient 2 twice
++    /// and 3 as 3 and −3, a term at 0 and one at its upper bound; by x̄* the terms come as 3
++    /// (coefficient 2), 2 (3), 1 (2 again), 0.5 (−3 again): the divisors are 2 and 3.
++    @Test func theDivisorListIsBoundedAndOrdered() {
++        let nine = Self.relaxedRow(
++            [3, -7, 1, 9, 4, 2, 8, 6, 5], uppers: [Double](repeating: 10, count: 9), weights: [1], rhs: 20)
++        let values = MIRPoint(integer: [0.5, 4.5, 2.5, 1.5, 8.5, 6.5, 3.5, 7.5, 5.5], slack: [0])
++        #expect(MIRCuts.divisors(nine, at: values) == [4, 6, 2, 5, 7, 8])
++        let six = Self.relaxedRow([2, 3, 2, -3, 5, 7], uppers: [4, 4, 4, 4, 4, 1], rhs: 9)
++        #expect(MIRCuts.divisors(six, at: MIRPoint(integer: [1, 2, 3, 0.5, 0, 1], slack: [])) == [2, 3])
++        // With the two terms at a bound moved inside, their coefficients are divisors too.
++        #expect(MIRCuts.divisors(six, at: MIRPoint(integer: [1, 2, 3, 0.5, 3.5, 0.25], slack: [])) == [5, 2, 3, 7])
++        #expect(MIRCuts.divisors(Self.relaxedRow([], rhs: 1), at: MIRPoint(integer: [], slack: [])) == [])
++    }
++
++    /// "Strictly between" is read by exact comparisons: a value of 1e-12 counts and 0 does
++    /// not; a value above the upper bound, below 0 or a NaN does not. A term without an upper
++    /// bound needs a value above 0 alone. A coefficient of 0, an infinite one and a NaN give
++    /// no divisor. Among equal values the term that comes first in the row is first.
++    @Test func whichTermsGiveADivisor() {
++        func divisors(_ coefficients: [Double], uppers: [Double], at values: [Double]) -> [Double] {
++            MIRCuts.divisors(
++                Self.relaxedRow(coefficients, uppers: uppers, rhs: 1), at: MIRPoint(integer: values, slack: []))
++        }
++        #expect(divisors([2, 3, 5, 7], uppers: [4, 4, 4, 4], at: [1e-12, 0, 4, 4 - 1e-12]) == [7, 2])
++        #expect(divisors([2, 3, 5, 7], uppers: [4, 4, 4, 4], at: [4.5, -0.5, .nan, 2]) == [7])
++        #expect(divisors([2, 3, 5], uppers: [inf, inf, inf], at: [1e6, 0, 0.5]) == [2, 5])
++        #expect(divisors([0, inf, .nan, -inf, 6], uppers: [4, 4, 4, 4, 4], at: [1, 2, 3, 1.5, 0.5]) == [6])
++        #expect(divisors([2, 3, 5], uppers: [4, 4, 4], at: [1.5, 1.5, 1.5]) == [2, 3, 5])
++        // Bounds that cross leave nothing between them.
++        #expect(divisors([2], uppers: [-1], at: [0.5]) == [])
++    }
++
++    /// "Distinct" is within 1e-9, relative to the larger of the two: 1 and 1 + 5e-10 are one
++    /// divisor, and the number returned is the one met first; 1 and 1 + 4e-9 are two. The
++    /// relation is not transitive: with 1, 1 + 0.8e-9 and 1 + 1.6e-9, the two ends are both
++    /// returned when the middle one comes last, and the middle one alone when it comes first.
++    @Test func whatCountsAsOneDivisor() {
++        func divisors(_ coefficients: [Double], at values: [Double]) -> [Double] {
++            let uppers = [Double](repeating: 10, count: coefficients.count)
++            return MIRCuts.divisors(
++                Self.relaxedRow(coefficients, uppers: uppers, rhs: 1), at: MIRPoint(integer: values, slack: []))
++        }
++        #expect(divisors([1, 1 + 5e-10, 1 + 4e-9], at: [3, 2, 1]) == [1, 1 + 4e-9])
++        #expect(divisors([1, 1 + 5e-10, 1 + 4e-9], at: [2, 3, 1]) == [1 + 5e-10, 1 + 4e-9])
++        #expect(divisors([1000, -(1000 + 5e-7), 1000 + 4e-6], at: [3, 2, 1]) == [1000, 1000 + 4e-6])
++        let (middle, end) = (1 + 0.8e-9, 1 + 1.6e-9)
++        #expect(divisors([1, middle, end], at: [3, 1, 2]) == [1, end])
++        #expect(divisors([1, middle, end], at: [2, 3, 1]) == [middle])
++    }
++
++    // MARK: CUT-20.4: the best divisor
++
++    /// The measures of a rounded row: `3x̄₁ + 4x̄₂ − 12t ≤ 2` at x̄ = (1, 1.5), t = 0.25 has the
++    /// activity 3 + 6 − 3 = 6, the violation 4 and the norm √(9 + 16 + 144) = 13: the efficacy
++    /// is 4/13. A row whose coefficients are all 0 has no efficacy, and neither has one whose
++    /// norm overflows.
++    @Test func theEfficacyIsTheViolationOverTheNorm() {
++        let relaxed = Self.relaxedRow([3, 4], weights: [12], rhs: 2)
++        let row = MIRRow(integerTerms: relaxed.integerTerms, slackTerms: relaxed.slackTerms, rhs: 2)
++        let point = MIRPoint(integer: [1, 1.5], slack: [0.25])
++        #expect(row.violation(at: point) == 4)
++        #expect(row.efficacy(at: point) == 4.0 / 13)
++        #expect(row.violation(at: MIRPoint(integer: [0, 0.25], slack: [1])) == -13)
++        #expect(row.efficacy(at: MIRPoint(integer: [0, 0.25], slack: [1])) == -1)
++        let empty = Self.relaxedRow([0, 0], weights: [0], rhs: -1)
++        #expect(MIRRow(integerTerms: empty.integerTerms, slackTerms: empty.slackTerms, rhs: -1).efficacy(at: point) == nil)
++        let huge = Self.relaxedRow([1e200, 1], rhs: 0)
++        #expect(MIRRow(integerTerms: huge.integerTerms, slackTerms: [], rhs: 0).efficacy(at: MIRPoint(integer: [1, 1], slack: [])) == nil)
++    }
++
++    /// Row CUT-20.4: `x̄₁ − 0.5x̄₂ ≤ 0.25` with x̄₁ in [0, 5] at 5/8 and x̄₂ in [0, 1] at 1, its
++    /// upper bound, so that the one divisor is 1.
++    /// - δ = 1: β = 0.25, f = 0.25. x̄₁: 1. x̄₂: ⌊−0.5⌋ = −1 and the fraction 0.5 > f:
++    ///   −1 + 0.25/0.75 = −2/3. `x̄₁ − (2/3)x̄₂ ≤ 0` has 5/8 − 2/3 = −1/24 at the point: not
++    ///   violated.
++    /// - δ/2 = 0.5: β = 0.5, f = 0.5; ā = 2 and −1: `2x̄₁ − x̄₂ ≤ 0`, with 5/4 − 1 = 1/4 at the
++    ///   point: violated, the efficacy is 0.25/√5.
++    /// - δ/4 and δ/8: β = 1 and 2, no fraction, no row.
++    /// At x̄₁ = 1/4 the two rows have 1/4 − 2/3 and 1/2 − 1, both below 0: no row is returned.
++    @Test func halvingIsTried() throws {
++        let relaxed = Self.relaxedRow([1, -0.5], uppers: [5, 1], rhs: 0.25)
++        let point = MIRPoint(integer: [0.625, 1], slack: [])
++        #expect(MIRCuts.divisors(relaxed, at: point) == [1])
++        let whole = try #require(MIRCuts.mirRow(relaxed, delta: 1))
++        #expect(whole.violation(at: point) < 0 && abs(whole.violation(at: point) + 1.0 / 24) <= 1e-12)
++        #expect(MIRCuts.mirRow(relaxed, delta: 0.25) == nil && MIRCuts.mirRow(relaxed, delta: 0.125) == nil)
++        let best = try #require(MIRCuts.bestMIRRow(relaxed, at: point))
++        #expect(best.delta == 0.5)
++        #expect(best.row.integerTerms.map(\.coefficient) == [2, -1] && best.row.rhs == 0)
++        #expect(best.row == MIRCuts.mirRow(relaxed, delta: 0.5))
++        #expect(best.row.violation(at: point) == 0.25 && best.row.efficacy(at: point) == 0.25 / 5.0.squareRoot())
++        #expect(MIRCuts.bestMIRRow(relaxed, at: MIRPoint(integer: [0.25, 1], slack: [])) == nil)
++        // A row without a divisor, and a row whose point is on the cut and not beyond it:
++        // nothing is returned for an efficacy of 0.
++        #expect(MIRCuts.bestMIRRow(relaxed, at: MIRPoint(integer: [0, 1], slack: [])) == nil)
++        #expect(MIRCuts.bestMIRRow(relaxed, at: MIRPoint(integer: [0.5, 1], slack: [])) == nil)
++        #expect(MIRCuts.mirRow(relaxed, delta: 0.5)?.violation(at: MIRPoint(integer: [0.5, 1], slack: [])) == 0)
++    }
++
++    /// Of two divisors the more efficacious wins, wherever it is in the list.
++    /// `1.75x̄₁ + 1.25x̄₂ ≤ 2.25` at (0.75, 0.5), both strictly inside [0, 2] and [0, 3]; the
++    /// list is 1.75, 1.25.
++    /// - δ = 1.75: β = 9/7, f = 2/7; x̄₁: 1; x̄₂: 5/7 > f: (3/7)/(5/7) = 0.6. `x̄₁ + 0.6x̄₂ ≤ 1`
++    ///   has 0.75 + 0.3 − 1 = 0.05: efficacy 0.05/√1.36 = 0.0429.
++    /// - δ = 1.25: β = 1.8, f = 0.8; x̄₁: ⌊1.4⌋ = 1 and 0.4 ≤ f: 1; x̄₂: 1. `x̄₁ + x̄₂ ≤ 1` has
++    ///   0.25: efficacy 0.25/√2 = 0.1768. This one wins.
++    /// - its parts 0.625, 0.3125, 0.15625 give `2.5x̄₁ + 2x̄₂ ≤ 3`, `5.5x̄₁ + 4x̄₂ ≤ 7` and
++    ///   `11x̄₁ + 8x̄₂ ≤ 14`, which the point does not violate.
++    /// With the two values exchanged, (0.5, 0.75), the list is 1.25, 1.75 and the rows have
++    /// 0.5 + 0.45 − 1 < 0 and 0.25: the same row wins from the other place.
++    @Test func theMostEfficaciousDivisorWins() throws {
++        let relaxed = Self.relaxedRow([1.75, 1.25], uppers: [2, 3], rhs: 2.25)
++        let point = MIRPoint(integer: [0.75, 0.5], slack: [])
++        #expect(MIRCuts.divisors(relaxed, at: point) == [1.75, 1.25])
++        let first = try #require(MIRCuts.mirRow(relaxed, delta: 1.75))
++        #expect(abs((first.efficacy(at: point) ?? .nan) - 0.05 / 1.36.squareRoot()) <= 1e-12)
++        let best = try #require(MIRCuts.bestMIRRow(relaxed, at: point))
++        #expect(best.delta == 1.25 && best.row.integerTerms.map(\.coefficient) == [1, 1] && best.row.rhs == 1)
++        #expect(abs((best.row.efficacy(at: point) ?? .nan) - 0.25 / 2.0.squareRoot()) <= 1e-12)
++        for part in [2.0, 4, 8] {
++            let row = try #require(MIRCuts.mirRow(relaxed, delta: 1.25 / part))
++            #expect(row.violation(at: point) < 0, "δ = \(1.25 / part)")
++        }
++        let exchanged = MIRPoint(integer: [0.5, 0.75], slack: [])
++        #expect(MIRCuts.divisors(relaxed, at: exchanged) == [1.25, 1.75])
++        let again = try #require(MIRCuts.bestMIRRow(relaxed, at: exchanged))
++        #expect(again.delta == 1.25 && again.row == best.row)
++    }
++
++    /// Among equal efficacies the larger δ wins.
++    ///
++    /// **Two divisors of the list.** `−x̄₁ + 1.5x̄₂ + 1.75x̄₃ ≤ 0.75` is rounded to the same
++    /// row by 1 and by 1.5. δ = 1: β = 0.75, f = 0.75; ā = −1, 1.5, 1.75 give −1, 1 (0.5 ≤ f)
++    /// and 1 (0.75 ≤ f); ⌊β⌋ = 0. δ = 1.5: β = 0.5, f = 0.5; ā = −2/3, 1, 7/6 give −1 (the
++    /// fraction 1/3 ≤ f), 1 and 1 (1/6 ≤ f); ⌊β⌋ = 0. Both are `−x̄₁ + x̄₂ + x̄₃ ≤ 0`. At
++    /// (1.25, 0.5, 1), with x̄₃ at its upper bound, the list is 1 (x̄₁ is the larger), then
++    /// 1.5, and the violation is −1.25 + 0.5 + 1 = 0.25 for both: the answer is δ = 1.5, the
++    /// second of the list. At (0.5, 0.75, 1) the list is 1.5, then 1, and the violation is
++    /// 1.25: the answer is δ = 1.5, the first. (The points are not points of the row: the
++    /// choice does not ask that.)
++    ///
++    /// **A divisor and its part.** `2x̄₁ + 4x̄₂ ≤ 4.5` with x̄₂ at its upper bound 1 and x̄₁
++    /// at 0.25. δ = 2: β = 2.25, f = 0.25: `x̄₁ + 2x̄₂ ≤ 2`, violated by 0.25 with the norm √5.
++    /// δ/2 = 1: β = 4.5, f = 0.5: `2x̄₁ + 4x̄₂ ≤ 4`, violated by 0.5 with the norm 2√5: the
++    /// same efficacy, to the last bit. The answer is δ = 2.
++    @Test func amongEqualEfficaciesTheLargerDivisorWins() throws {
++        let relaxed = Self.relaxedRow([-1, 1.5, 1.75], uppers: [3, 3, 1], rhs: 0.75)
++        #expect(MIRCuts.mirRow(relaxed, delta: 1) == MIRCuts.mirRow(relaxed, delta: 1.5))
++        #expect(MIRCuts.mirRow(relaxed, delta: 1)?.integerTerms.map(\.coefficient) == [-1, 1, 1])
++        for (values, list, violation) in [([1.25, 0.5, 1], [1, 1.5], 0.25), ([0.5, 0.75, 1], [1.5, 1], 1.25)] {
++            let point = MIRPoint(integer: values, slack: [])
++            #expect(MIRCuts.divisors(relaxed, at: point) == list)
++            let best = try #require(MIRCuts.bestMIRRow(relaxed, at: point))
++            #expect(best.delta == 1.5 && best.row.violation(at: point) == violation, "\(values): δ = \(best.delta)")
++        }
++        let doubled = Self.relaxedRow([2, 4], uppers: [3, 1], rhs: 4.5)
++        let point = MIRPoint(integer: [0.25, 1], slack: [])
++        let whole = try #require(MIRCuts.mirRow(doubled, delta: 2))
++        let half = try #require(MIRCuts.mirRow(doubled, delta: 1))
++        #expect(whole.efficacy(at: point) == half.efficacy(at: point) && whole.efficacy(at: point) == 0.25 / 5.0.squareRoot())
++        #expect(MIRCuts.divisors(doubled, at: point) == [2])
++        #expect(MIRCuts.bestMIRRow(doubled, at: point)?.delta == 2)
++    }
++
++    /// Where no divisor of the list gives a row, nothing is divided and there is no answer,
++    /// though a part of the divisor would give a violated row. `4x̄ ≤ 4.125` at x̄ = 1.03125:
++    /// δ = 4 has β = 1.03125, a fraction of 0.03125, outside the window. δ = 2 has β = 2.0625,
++    /// f = 0.0625, and gives `2x̄ ≤ 2`, which the point violates by 0.0625. This is the reading
++    /// of "the best of them divided by 2, 4 and 8" that is built (specification §13.17).
++    @Test func whenNoDivisorGivesARowNothingIsHalved() throws {
++        let relaxed = Self.relaxedRow([4], uppers: [3], rhs: 4.125)
++        let point = MIRPoint(integer: [1.03125], slack: [])
++        #expect(MIRCuts.divisors(relaxed, at: point) == [4] && MIRCuts.mirRow(relaxed, delta: 4) == nil)
++        let half = try #require(MIRCuts.mirRow(relaxed, delta: 2))
++        #expect(half.integerTerms.map(\.coefficient) == [2] && half.rhs == 2 && half.violation(at: point) == 0.0625)
++        #expect(MIRCuts.bestMIRRow(relaxed, at: point) == nil)
++    }
++
++    // MARK: CUT-20.5: complementing the other way
++
++    /// One term substituted the other way (`K1_complement`): in `3x̄₁ − 2x̄₂ − 4s ≤ 7.5` with
++    /// x̄₁ in [0, 4] at 1.5, x̄₁ = 4 − x̄₁′ gives `−3x̄₁′ − 2x̄₂ − 4s ≤ 7.5 − 12`, x̄₁′ at 2.5,
++    /// and the term says the other side. Done twice it is the row again (`K4_twice`). A term
++    /// whose range is not known exactly cannot be turned: no upper bound, a NaN, a range
++    /// from 2⁵³ on (`K3_range_below_loses`), bounds that cross.
++    @Test func oneTermIsSubstitutedTheOtherWay() throws {
++        let relaxed = Self.relaxedRow([3, -2], uppers: [4, 6], weights: [4], rhs: 7.5)
++        let point = MIRPoint(integer: [1.5, 2], slack: [0.25])
++        let turned = try #require(MIRCuts.complemented(relaxed, term: 0, at: point))
++        var expected = relaxed
++        expected.integerTerms[0] = .init(column: 0, coefficient: -3, complemented: true, upper: 4)
++        expected.rhs = -4.5
++        #expect(turned.row == expected)
++        #expect(turned.point == MIRPoint(integer: [2.5, 2], slack: [0.25]))
++        let back = try #require(MIRCuts.complemented(turned.row, term: 0, at: turned.point))
++        #expect(back.row == relaxed && back.point == point)
++        // The second term: −2x̄₂ with x̄₂ = 6 − x̄₂′ is 2x̄₂′ − 12, so the side is 7.5 + 12.
++        let second = try #require(MIRCuts.complemented(relaxed, term: 1, at: point))
++        #expect(second.row.integerTerms[1] == .init(column: 1, coefficient: 2, complemented: true, upper: 6))
++        #expect(second.row.rhs == 19.5 && second.point.integer == [1.5, 4] && second.row.integerTerms[0] == relaxed.integerTerms[0])
++        for upper in [inf, .nan, 9_007_199_254_740_992, -1] {
++            let row = Self.relaxedRow([3], uppers: [upper], rhs: 1)
++            #expect(MIRCuts.complemented(row, term: 0, at: MIRPoint(integer: [0.5], slack: [])) == nil, "\(upper)")
++        }
++        // The largest range that is taken, and a side that does not come to a finite number.
++        let wide = Self.relaxedRow([3], uppers: [9_007_199_254_740_991], rhs: 1)
++        #expect(MIRCuts.complemented(wide, term: 0, at: MIRPoint(integer: [0.5], slack: [])) != nil)
++        let overflowing = Self.relaxedRow([-1e300], uppers: [1e15], rhs: 1e300)
++        #expect(MIRCuts.complemented(overflowing, term: 0, at: MIRPoint(integer: [0.5], slack: [])) == nil)
++    }
++
++    /// The right-hand side of a turned row is not below the exact one: `0.1x̄ ≤ 0.3` with x̄ in
++    /// [0, 3] gives the side 0.3 − 0.1·3. The double 0.3 is 10808639105689190·2⁻⁵⁵ and three
++    /// times the double 0.1 is 10808639105689191·2⁻⁵⁵, so the side is −2⁻⁵⁵ exactly,
++    /// −2.7755575615628914e-17. To nearest the product rounds up to 0.30000000000000004 and
++    /// the side comes to −2⁻⁵⁴, below it: a stronger row. Stored: the exact side.
++    @Test func theSideOfATurnedRowIsRoundedUpward() throws {
++        let relaxed = Self.relaxedRow([0.1], uppers: [3], rhs: 0.3)
++        let turned = try #require(MIRCuts.complemented(relaxed, term: 0, at: MIRPoint(integer: [1], slack: [])))
++        #expect(0.3 - 0.1 * 3 == -5.551115123125783e-17)
++        #expect(turned.row.rhs == -2.7755575615628914e-17, "\(turned.row.rhs)")
++    }
++
++    /// Random relaxed row k with a point that satisfies it: 2 to 5 integer terms with
++    /// coefficients of 0.5 to 9.5 in magnitude, upper bounds of 1, 2, 3, 5 or none, and values
++    /// in [0, upper], one in four at a bound; 0 to 2 slack terms of weight 0.5 to 4 at 0 or at
++    /// a distance up to 0.2; the right-hand side is the activity at the point plus 0 to 0.5.
++    static func roundingCase(_ k: Int) -> (row: RelaxedRow, point: MIRPoint) {
++        var rng = SeededGenerator(seed: UInt64(0x20_05_00 + k))
++        var terms: [SubstitutedRow.IntegerTerm] = []
++        var values: [Double] = []
++        for j in 0..<rng.integer(in: 2...5) {
++            let upper = [1, 2, 3, 5, inf][rng.integer(in: 0...4)]
++            let value: Double
++            switch rng.integer(in: 0...7) {
++            case 0: value = 0
++            case 1: value = upper.isFinite ? upper : 0
++            default: value = (upper.isFinite ? upper : 6) * rng.uniform()
++            }
++            let coefficient = rng.uniform(in: 0.5...9.5) * (rng.chance(0.5) ? 1 : -1)
++            terms.append(.init(column: Int32(j), coefficient: coefficient, complemented: rng.chance(0.5), upper: upper))
++            values.append(value)
+         }
++        var slackTerms: [RelaxedRow.SlackTerm] = []
++        var distances: [Double] = []
++        for q in 0..<rng.integer(in: 0...2) {
++            slackTerms.append(.init(column: Int32(terms.count + q), weight: rng.uniform(in: 0.5...4), kind: .lowerBound))
++            distances.append(rng.chance(0.5) ? 0 : rng.uniform(in: 0...0.2))
++        }
++        var activity = 0.0
++        for (p, term) in terms.enumerated() { activity += term.coefficient * values[p] }
++        for (q, term) in slackTerms.enumerated() { activity -= term.weight * distances[q] }
++        return (
++            RelaxedRow(integerTerms: terms, slackTerms: slackTerms, rhs: activity + rng.uniform(in: 0...0.5)),
++            MIRPoint(integer: values, slack: distances)
++        )
+     }
++
++    /// Row CUT-20.5. On 200 random rows (50 in a debug build) the pass never lowers the
++    /// efficacy of `bestMIRRow`; what it returns is the best rounding of the row it returns at
++    /// the point it returns; a term it turned was strictly between its bounds, has its
++    /// coefficient negated and its value mirrored, and every other term is as it was; and
++    /// where it turned a term, the efficacy rose by more than 1e-9.
++    ///
++    /// The hand-built row: `x̄₁ + 2x̄₂ ≤ 4.5`, both in [0, 3], at (2.25, 1).
++    /// - As it is: δ = 1 gives `x̄₁ + 2x̄₂ ≤ 4` (f = 0.5), violated by 0.25 with the norm √5;
++    ///   δ = 2 gives `(1/3)x̄₁ + x̄₂ ≤ 2` (f = 0.25), not violated. Efficacy 0.25/√5 = 0.1118.
++    /// - Column 0 turned: `−x̄₁′ + 2x̄₂ ≤ 1.5` at (0.75, 1). δ = 2: β = 0.75, f = 0.75,
++    ///   ā = −0.5 and 1 give −1 (0.5 ≤ f) and 1: `−x̄₁′ + x̄₂ ≤ 0`, violated by 0.25 with the
++    ///   norm √2. Efficacy 0.1768: it rose, the change is kept.
++    /// - Then column 1 turned as well: `−x̄₁′ − 2x̄₂′ ≤ −4.5` at (0.75, 2). δ = 2: β = −2.25,
++    ///   ⌊β⌋ = −3, f = 0.75: `−x̄₁′ − x̄₂′ ≤ −3`, violated by 0.25 with the norm √2. The same
++    ///   efficacy: not kept.
++    @Test func complementingNeverLowersTheEfficacy() throws {
++        #if DEBUG
++            let rows = 50
++        #else
++            let rows = 200
++        #endif
++        var (withRounding, turnedTerms, gained) = (0, 0, 0)
++        for k in 0..<rows {
++            let (row, point) = Self.roundingCase(k)
++            let before = MIRCuts.bestMIRRow(row, at: point).flatMap { $0.row.efficacy(at: point) } ?? 0
++            let passed = MIRCuts.complementationPass(row, at: point)
++            let after = passed.best.flatMap { $0.row.efficacy(at: passed.point) } ?? 0
++            #expect(after >= before, "row \(k): from \(before) to \(after)")
++            let again = MIRCuts.bestMIRRow(passed.row, at: passed.point)
++            #expect(again?.row == passed.best?.row && again?.delta == passed.best?.delta, "row \(k)")
++            #expect(passed.row.integerTerms.count == row.integerTerms.count && passed.point.integer.count == point.integer.count)
++            guard passed.row.integerTerms.count == row.integerTerms.count, passed.point.integer.count == point.integer.count
++            else { continue }
++            var turned = 0
++            for p in row.integerTerms.indices {
++                let (was, now) = (row.integerTerms[p], passed.row.integerTerms[p])
++                if now.complemented == was.complemented {
++                    #expect(now == was && passed.point.integer[p] == point.integer[p], "row \(k), term \(p)")
++                } else {
++                    turned += 1
++                    #expect(point.integer[p] > 0 && point.integer[p] < was.upper, "row \(k), term \(p)")
++                    #expect(now.coefficient == -was.coefficient && now.upper == was.upper && now.column == was.column)
++                    #expect(passed.point.integer[p] == was.upper - point.integer[p], "row \(k), term \(p)")
++                }
++            }
++            #expect(passed.row.slackTerms == row.slackTerms && passed.point.slack == point.slack, "row \(k)")
++            if turned == 0 {
++                #expect(passed.row == row && passed.point == point && after == before, "row \(k)")
++            } else {
++                #expect(after > before + 1e-9, "row \(k): from \(before) to \(after)")
++                gained += 1
++            }
++            if passed.best != nil { withRounding += 1 }
++            turnedTerms += turned
++        }
++        // Measured: of the first 50 rows 31 have a violated rounding after the pass, 13 gained
++        // from it and 18 terms were turned; of the 200, 127, 57 and 72.
++        #expect(withRounding >= rows / 4 && gained >= rows / 10 && turnedTerms >= gained, "\(withRounding), \(gained), \(turnedTerms)")
++
++        let relaxed = Self.relaxedRow([1, 2], uppers: [3, 3], rhs: 4.5)
++        let point = MIRPoint(integer: [2.25, 1], slack: [])
++        let before = try #require(MIRCuts.bestMIRRow(relaxed, at: point))
++        #expect(before.delta == 1 && before.row.efficacy(at: point) == 0.25 / 5.0.squareRoot())
++        let passed = MIRCuts.complementationPass(relaxed, at: point)
++        #expect(passed.row.integerTerms.map(\.complemented) == [true, false])
++        #expect(passed.row.integerTerms.map(\.coefficient) == [-1, 2] && passed.row.rhs == 1.5)
++        #expect(passed.point == MIRPoint(integer: [0.75, 1], slack: []))
++        let best = try #require(passed.best)
++        #expect(best.delta == 2 && best.row.integerTerms.map(\.coefficient) == [-1, 1] && best.row.rhs == 0)
++        #expect(best.row.efficacy(at: passed.point) == 0.25 / 2.0.squareRoot())
++        // Column 1 turned as well gives the same efficacy, which is no rise.
++        let both = try #require(MIRCuts.complemented(passed.row, term: 1, at: passed.point))
++        let other = try #require(MIRCuts.bestMIRRow(both.row, at: both.point))
++        #expect(other.row.integerTerms.map(\.coefficient) == [-1, -1] && other.row.rhs == -3)
++        #expect(other.row.efficacy(at: both.point) == best.row.efficacy(at: passed.point))
++    }
++
++    /// The pass leaves alone what it cannot turn or need not: a term at a bound, a term
++    /// without an upper bound, and a row whose best rounding no change raises. `2x̄ ≤ 1` with
++    /// x̄ in [0, 1] at 1/6 (the fixed-charge row of CUT-20.6 on one column): δ = 2 gives
++    /// `x̄ ≤ 0`; turned, `−2x̄′ ≤ −1` gives `−x̄′ ≤ −1`, the same cut with the same efficacy
++    /// (`K5_multiple`): not kept.
++    @Test func whatThePassLeavesAlone() throws {
++        let same = Self.relaxedRow([2], uppers: [1], rhs: 1)
++        let sixth = MIRPoint(integer: [1.0 / 6], slack: [])
++        let passed = MIRCuts.complementationPass(same, at: sixth)
++        #expect(passed.row == same && passed.point == sixth)
++        #expect(passed.best?.delta == 2 && passed.best?.row.integerTerms.map(\.coefficient) == [1] && passed.best?.row.rhs == 0)
++        let turned = try #require(MIRCuts.complemented(same, term: 0, at: sixth))
++        let other = try #require(MIRCuts.bestMIRRow(turned.row, at: turned.point))
++        #expect(other.row.integerTerms.map(\.coefficient) == [-1] && other.row.rhs == -1)
++        #expect(abs((other.row.efficacy(at: turned.point) ?? .nan) - 1.0 / 6) <= 1e-12)
++        // The hand-built row of the test above with x̄₁ without an upper bound, and with x̄₁
++        // at its upper bound 2.25: the term that gained there is not turned.
++        for upper in [inf, 2.25] {
++            let relaxed = Self.relaxedRow([1, 2], uppers: [upper, 3], rhs: 4.5)
++            let point = MIRPoint(integer: [2.25, 1], slack: [])
++            let left = MIRCuts.complementationPass(relaxed, at: point)
++            #expect(left.row.integerTerms.first?.complemented == false && left.point.integer.first == 2.25, "\(upper)")
++        }
++        // A row without a rounding, and without a term to turn: nothing comes back.
++        let none = MIRCuts.complementationPass(Self.relaxedRow([2], uppers: [1], rhs: 4), at: MIRPoint(integer: [0], slack: []))
++        #expect(none.best == nil && none.row == Self.relaxedRow([2], uppers: [1], rhs: 4))
++    }
++
++    // MARK: CUT-20.6: the cut
++
++    /// Row CUT-20.6 (`U3_same_violation`): on 100 random rows, each on both sides, a rounded
++    /// row and its cut on the structural columns are violated by the same amount, to 1e-9.
++    /// Each side is taken twice: as it is, at the case's point, which is up to 5 inside it
++    /// with its continuous columns anywhere; and at that point with every continuous column
++    /// put on a bound (its variable bound, else its lower bound, else its upper bound), with
++    /// the right-hand side moved to the activity there, as at a vertex of the relaxation, so
++    /// that roundings are violated. Every rounding that the choice of the divisor tries is
++    /// compared, whether the point violates it or not: each divisor of the list and its
++    /// parts. And where the whole process gives a cut, the cut is violated at the point by
++    /// what its row is violated by in the substituted space, which is above 0.
++    @Test func theCutIsEquallyViolatedInBothSpaces() {
++        var (compared, violated, cuts, onBinaries) = (0, 0, 0, 0)
++        for k in 0..<100 {
++            let (lp, inside) = Self.substitutionCase(k)
++            let vubs = MIRCuts.variableUpperBounds(of: lp)
++            let isInteger = lp.integerMask()
++            var vertex = inside
++            for j in 0..<lp.n where !isInteger[j] {
++                if let vub = vubs[Int32(j)] {
++                    vertex[j] = vub.bound * inside[Int(vub.binary)]
++                } else {
++                    vertex[j] = lp.xl[j].isFinite ? lp.xl[j] : lp.xu[j]
++                }
++            }
++            for (side, given) in MIRCuts.mirBases(row: 0, lp: lp).enumerated() {
++                var tight = given
++                tight.rhs = 0
++                for (t, column) in given.columns.enumerated() { tight.rhs += given.coefficients[t] * vertex[Int(column)] }
++                for (moved, (base, x)) in [(given, inside), (tight, vertex)].enumerated() {
++                    let name = "case \(k), side \(side)\(moved == 1 ? ", at the vertex" : "")"
++                    guard let row = Self.substituted(base, at: x, lp: lp, vubs: vubs) else {
++                        Issue.record("\(name): the row has no substituted form")
++                        continue
++                    }
++                    let relaxed = MIRCuts.relaxed(row)
++                    let point = MIRCuts.point(of: relaxed, x: x, lp: lp)
++                    for divisor in MIRCuts.divisors(relaxed, at: point) {
++                        for part in [1.0, 2, 4, 8] {
++                            guard let rounded = MIRCuts.mirRow(relaxed, delta: divisor / part) else { continue }
++                            guard let cut = MIRCuts.cut(of: rounded, lp: lp) else {
++                                Issue.record("\(name), δ = \(divisor / part): a row without a cut")
++                                continue
++                            }
++                            compared += 1
++                            #expect(cut.family == .mir && cut.isFinite && cut.efficacy == 0)
++                            let (inRow, inCut) = (rounded.violation(at: point), cut.violation(at: x))
++                            #expect(abs(inRow - inCut) <= 1e-9, "\(name), δ = \(divisor / part): \(inRow) and \(inCut)")
++                            if inRow > 0 { violated += 1 }
++                            if rounded.slackTerms.contains(where: { $0.weight != 0 && $0.kind != .lowerBound && $0.kind != .upperBound }) {
++                                onBinaries += 1
++                            }
++                        }
++                    }
++                    let passed = MIRCuts.complementationPass(relaxed, at: point)
++                    let cut = MIRCuts.mirCut(base: base, x: x, lp: lp, vubs: vubs)
++                    #expect((cut == nil) == (passed.best == nil), "\(name)")
++                    if let cut, let best = passed.best {
++                        cuts += 1
++                        let inRow = best.row.violation(at: passed.point)
++                        #expect(inRow > 0 && abs(cut.violation(at: x) - inRow) <= 1e-9, "\(name)")
++                        let direct = MIRCuts.cut(of: best.row, lp: lp)
++                        #expect(cut.columns == direct?.columns && cut.coefficients == direct?.coefficients && cut.lower == direct?.lower)
++                    }
++                }
++            }
++        }
++        // Measured: 4,932 roundings compared, 1,258 of them violated at their point and 1,602
++        // with a slack on a variable bound; 185 cuts of the whole process on the 400 rows.
++        #expect(compared >= 2000 && violated >= 100 && cuts >= 40 && onBinaries >= 200, "\(compared), \(violated), \(cuts), \(onBinaries)")
++    }
++
++    /// The fixed-charge model of row CUT-20.6: x₁, x₂, x₃ ≥ 0 continuous with
++    /// `x₁ + x₂ + x₃ ≥ 5` and `x_i ≤ 2y_i` for binaries y₁, y₂, y₃ (columns 3 to 5).
++    static func fixedChargeModel() -> CompiledLP {
++        denseMIP(
++            c: [0, 0, 0, 1, 1, 1],
++            rows: [[1, 1, 1, 0, 0, 0], [1, 0, 0, -2, 0, 0], [0, 1, 0, 0, -2, 0], [0, 0, 1, 0, 0, -2]],
++            rl: [5, -inf, -inf, -inf], ru: [inf, 0, 0, 0], xu: [inf, inf, inf, 1, 1, 1], integer: [3, 4, 5])
++    }
++
++    /// Row CUT-20.6 (`U5a_direct` to `U5d_violation`). At y* = 5/6 and x* = 5/3 the base is
++    /// `−x₁ − x₂ − x₃ ≤ −5`. Each x_i is on its variable bound: `x_i = 2y_i − t_i` gives
++    /// `−2y₁ − 2y₂ − 2y₃ + t₁ + t₂ + t₃ ≤ −5`. Each y_i is nearer to 1: `y_i = 1 − ȳ_i` gives
++    /// `2ȳ₁ + 2ȳ₂ + 2ȳ₃ + t₁ + t₂ + t₃ ≤ 1`. The t have coefficients above 0 and are dropped.
++    /// δ = 2: β = 0.5, f = 0.5, ā = 1: `ȳ₁ + ȳ₂ + ȳ₃ ≤ 0`, violated by 3·(1/6) at the point.
++    /// Back: `3 − y₁ − y₂ − y₃ ≤ 0`, which is `y₁ + y₂ + y₃ ≥ 3`: two of the three cannot
++    /// carry 5. Every number is exact.
++    @Test func theFixedChargeRowGivesItsCover() throws {
++        let lp = Self.fixedChargeModel()
++        let x = [Double](repeating: 5.0 / 3, count: 3) + [Double](repeating: 5.0 / 6, count: 3)
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        #expect(vubs.count == 3 && vubs[0]?.binary == 3 && vubs[0]?.bound == 2)
++        let bases = MIRCuts.mirBases(row: 0, lp: lp)
++        #expect(bases == [MIRBase(columns: [0, 1, 2], coefficients: [-1, -1, -1], rhs: -5)])
++        let base = try #require(bases.first)
++        let cut = try #require(MIRCuts.mirCut(base: base, x: x, lp: lp, vubs: vubs))
++        #expect(cut.columns == [3, 4, 5] && cut.coefficients == [1, 1, 1] && cut.lower == 3 && cut.family == .mir)
++        #expect(abs(cut.violation(at: x) - 0.5) <= 1e-12)
++        // At a point with every y at 1 the row is satisfied and nothing is cut off.
++        #expect(MIRCuts.mirCut(base: base, x: [2, 2, 1, 1, 1, 1], lp: lp, vubs: vubs) == nil)
++    }
++
++    /// A slack that stays goes back onto its column and, from a variable upper bound, onto
++    /// the binary. x ≥ 0 continuous with `x ≤ 3y`, y binary, z an integer in [0, 3], and the
++    /// row `x + 2z ≤ 4.5`, at (x, y, z) = (1.5, 0.5, 1.5).
++    /// - Substituted: `x = 3y − t` gives `3y + 2z − t ≤ 4.5`; y and z are at the middle of
++    ///   their ranges and are shifted: `3ȳ + 2z̄ − t ≤ 4.5` at (0.5, 1.5), t = 0.
++    /// - As it is, the best rounding is δ = 1 (the part of the divisor 2): f = 0.5,
++    ///   `3ȳ + 2z̄ − 2t ≤ 4`, violated by 0.5 with the norm √17: 0.1213.
++    /// - ȳ turned: `−3ȳ′ + 2z̄ − t ≤ 1.5` at ȳ′ = 0.5. δ = 2: β = 0.75, f = 0.75; ā = −1.5 gives
++    ///   −2 (0.5 ≤ f), ā = 1 gives 1, t gets 1/(2·0.25) = 2: `−2ȳ′ + z̄ − 2t ≤ 0`, violated by
++    ///   −1 + 1.5 = 0.5 with the norm 3: 1/6. Kept.
++    /// - z̄ turned as well gives `−2ȳ′ − z̄′ − 2t ≤ −3`, the same 1/6: not kept.
++    /// - Back: `−2(1 − y) + z − 2(3y − x) ≤ 0` is `2x − 4y + z ≤ 2`: y gets 2 of its own and
++    ///   −6 from the bound. It holds with equality at (0, 0, 2), (3, 1, 0), (2.5, 1, 1).
++    @Test func aSlackGoesBackOntoItsColumnAndItsBinary() async throws {
++        let lp = denseMIP(
++            c: [-2, 1, -1], rows: [[1, 0, 2], [1, -3, 0]], rl: [-inf, -inf], ru: [4.5, 0], xu: [inf, 1, 3],
++            integer: [1, 2])
++        let x = [1.5, 0.5, 1.5]
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        let base = try #require(MIRCuts.mirBases(row: 0, lp: lp).first)
++        let substituted = try #require(Self.substituted(base, at: x, lp: lp, vubs: vubs))
++        let relaxed = MIRCuts.relaxed(substituted)
++        #expect(relaxed.integerTerms.map(\.coefficient) == [3, 2] && relaxed.slackTerms.map(\.weight) == [1] && relaxed.rhs == 4.5)
++        let point = MIRCuts.point(of: relaxed, x: x, lp: lp)
++        #expect(point == MIRPoint(integer: [0.5, 1.5], slack: [0]))
++        let asItIs = try #require(MIRCuts.bestMIRRow(relaxed, at: point))
++        #expect(asItIs.delta == 1 && asItIs.row.efficacy(at: point) == 0.5 / 17.0.squareRoot())
++        let passed = MIRCuts.complementationPass(relaxed, at: point)
++        #expect(passed.row.integerTerms.map(\.complemented) == [true, false])
++        let best = try #require(passed.best)
++        #expect(best.delta == 2 && best.row.integerTerms.map(\.coefficient) == [-2, 1])
++        #expect(best.row.slackTerms.map(\.weight) == [2] && best.row.rhs == 0)
++        #expect(best.row.efficacy(at: passed.point) == 0.5 / 3)
++        let cut = try #require(MIRCuts.mirCut(base: base, x: x, lp: lp, vubs: vubs))
++        // 2x − 4y + z ≤ 2, stored as −2x + 4y − z ≥ −2.
++        #expect(cut.columns == [0, 1, 2] && cut.coefficients == [-2, 4, -1] && cut.lower == -2)
++        #expect(cut.violation(at: x) == 0.5)
++        let worst = try await IntegerEnumeration.worstCutViolation(
++            columns: cut.columns, coefficients: cut.coefficients, atLeast: cut.lower, on: lp, lp: Self.solveLP)
++        #expect(worst != nil && abs(worst!) <= 1e-9, "\(String(describing: worst))")
++    }
++
++    /// The way back, term by term (`U1_integer`, `U2_slack`), on a row built by hand over
++    /// x₀ in [1, 4] and x₁ in [−2, 5] integer, x₂ in [0.5, 6] and x₃ in [−1, 2.5] continuous:
++    /// `3x̄₀ − 2x̄₁ − 4t₂ − 0.5t₃ ≤ 7` with x̄₀ = x₀ − 1, x̄₁ = 5 − x₁, t₂ = x₂ − 0.5 and
++    /// t₃ = 2.5 − x₃ is `3x₀ + 2x₁ − 4x₂ + 0.5x₃ ≤ 7 + 3 + 10 − 2 + 1.25 = 19.25`. A term with
++    /// a coefficient of 0 leaves nothing; a row whose terms are all 0 gives no cut, and so
++    /// does a row measured from a bound the problem does not have.
++    @Test func theWayBackTermByTerm() throws {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, 1, 1, 1]], rl: [-inf], ru: [100], xl: [1, -2, 0.5, -1], xu: [4, 5, 6, 2.5],
++            integer: [0, 1])
++        var row = MIRRow(
++            integerTerms: [
++                .init(column: 0, coefficient: 3, complemented: false, upper: 3),
++                .init(column: 1, coefficient: -2, complemented: true, upper: 7),
++            ],
++            slackTerms: [
++                .init(column: 2, weight: 4, kind: .lowerBound), .init(column: 3, weight: 0.5, kind: .upperBound),
++            ], rhs: 7)
++        let cut = try #require(MIRCuts.cut(of: row, lp: lp))
++        #expect(cut.columns == [0, 1, 2, 3] && cut.coefficients == [-3, -2, 4, -0.5] && cut.lower == -19.25)
++        #expect(cut.family == .mir && cut.efficacy == 0)
++        // The same violation at a point: x = (2, 3, 1.5, 2) has x̄ = (1, 2), t = (1, 0.5).
++        let x = [2.0, 3, 1.5, 2]
++        let point = MIRCuts.point(of: RelaxedRow(integerTerms: row.integerTerms, slackTerms: row.slackTerms, rhs: 7), x: x, lp: lp)
++        #expect(point == MIRPoint(integer: [1, 2], slack: [1, 0.5]))
++        #expect(row.violation(at: point) == 3 - 4 - 4 - 0.25 - 7 && cut.violation(at: x) == row.violation(at: point))
++        row.integerTerms[1].coefficient = 0
++        row.slackTerms[0].weight = 0
++        let fewer = try #require(MIRCuts.cut(of: row, lp: lp))
++        // 3x̄₀ − 0.5t₃ ≤ 7 is 3x₀ + 0.5x₃ ≤ 7 + 3 + 1.25.
++        #expect(fewer.columns == [0, 3] && fewer.coefficients == [-3, -0.5] && fewer.lower == -11.25)
++        row.integerTerms[0].coefficient = 0
++        row.slackTerms[1].weight = 0
++        #expect(MIRCuts.cut(of: row, lp: lp) == nil)
++        // An integer column without an upper bound cannot be the complemented one.
++        let open = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [9], xl: [0], xu: [inf], integer: [0])
++        let complemented = MIRRow(
++            integerTerms: [.init(column: 0, coefficient: 1, complemented: true, upper: inf)], slackTerms: [], rhs: 2)
++        #expect(MIRCuts.cut(of: complemented, lp: open) == nil)
++    }
++
++    /// The coefficient of a binary that several terms reach is stored not above their exact
++    /// sum (`U4_stored`). y binary with `x₁ ≤ 0.1y` and `x₂ ≤ 0.6y`; the row
++    /// `−0.1t₁ − 0.4t₂ ≤ 1` with t_i the distance below the variable bound puts
++    /// −0.1·0.1 − 0.4·0.6 on y: in exact fractions of the doubles that is −0.25 − 5.6e-18,
++    /// and summed to nearest it is −0.25, above it: a stronger cut. Stored: the double below
++    /// −0.25.
++    @Test func theCoefficientOfABinaryIsRoundedDownward() throws {
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, 0, -0.1], [0, 1, -0.6]], rl: [-inf, -inf], ru: [0, 0], xu: [inf, inf, 1],
++            integer: [2])
++        let row = MIRRow(
++            integerTerms: [],
++            slackTerms: [
++                .init(column: 0, weight: 0.1, kind: .variableUpperBound(binary: 2, bound: 0.1)),
++                .init(column: 1, weight: 0.4, kind: .variableUpperBound(binary: 2, bound: 0.6)),
++            ], rhs: 1)
++        let cut = try #require(MIRCuts.cut(of: row, lp: lp))
++        // 0.1x₁ + 0.4x₂ + g·y ≤ 1, stored as −0.1x₁ − 0.4x₂ − g·y ≥ −1.
++        #expect(cut.columns == [0, 1, 2] && cut.coefficients[0] == -0.1 && cut.coefficients[1] == -0.4 && cut.lower == -1)
++        #expect(-0.1 * 0.1 + -0.4 * 0.6 == -0.25)
++        #expect(-cut.coefficients[2] == (-0.25).nextDown, "\(-cut.coefficients[2])")
++        // A column that several terms reach and that can be below 0 has no safe side: no cut.
++        let signed = denseMIP(
++            c: [0, 0, 0], rows: [[1, 0, -0.1], [0, 1, -0.6]], rl: [-inf, -inf], ru: [0, 0], xl: [0, 0, -1],
++            xu: [inf, inf, 1], integer: [2])
++        #expect(MIRCuts.cut(of: row, lp: signed) == nil)
++    }
++
++    /// What gives no cut: a continuous column without a bound to be measured from; a row
++    /// that the point satisfies with room, where no rounding is violated.
++    @Test func whatGivesNoCut() throws {
++        let free = denseMIP(
++            c: [0, 0], rows: [[1, 1]], rl: [-inf], ru: [2.5], xl: [0, -inf], xu: [3, inf], integer: [0])
++        let base = try #require(MIRCuts.mirBases(row: 0, lp: free).first)
++        #expect(MIRCuts.mirCut(base: base, x: [2.5, 0], lp: free, vubs: [:]) == nil)
++        let lp = Self.twoColumnModel()
++        let bounded = try #require(MIRCuts.mirBases(row: 0, lp: lp).first)
++        #expect(MIRCuts.mirCut(base: bounded, x: [1, 0.5], lp: lp, vubs: [:]) == nil)
++        // `x + t ≤ 2.5` at (2.5, 0): t is at its lower bound and stays out (its coefficient is
++        // above 0); x is nearer to 3: `−x̄ ≤ −0.5`, δ = 1, f = 0.5: `−x̄ ≤ −1`, which is `x ≤ 2`.
++        let cut = try #require(MIRCuts.mirCut(base: bounded, x: [2.5, 0], lp: lp, vubs: [:]))
++        #expect(cut.columns == [0] && cut.coefficients == [-1] && cut.lower == -2)
++    }
++
++    /// Validity by enumeration (§6.10, last paragraph, with the oracle of CUT-19.2): on the
++    /// small mixed models of CUT-19.1 that have a point, every cut `mirCut` gives for a row at
++    /// the optimum of the LP relaxation is violated there and by no point of the model: for
++    /// every assignment of the integer columns the largest violation over the continuous
++    /// columns is at most 1e-7. 12 models in a debug build, 40 in a release build.
++    @Test func mirCutsHoldAtEveryPointOfSmallMixedModels() async throws {
++        #if DEBUG
++            let models = 12
++        #else
++            let models = 40
++        #endif
++        var (cuts, tight, worst) = (0, 0, -inf)
++        for k in 0..<models where k % 6 != 5 {
++            let lp = Self.mixedModel(k)
++            let relaxation = try await Self.simplex.solve(lp)
++            guard relaxation.status == .optimal, let x = relaxation.primal else {
++                Issue.record("model \(k): the relaxation is \(relaxation.status)")
++                continue
++            }
++            let vubs = MIRCuts.variableUpperBounds(of: lp)
++            for i in 0..<lp.m {
++                for base in MIRCuts.mirBases(row: i, lp: lp) {
++                    guard let cut = MIRCuts.mirCut(base: base, x: x, lp: lp, vubs: vubs) else { continue }
++                    cuts += 1
++                    #expect(cut.violation(at: x) > 0, "model \(k), row \(i)")
++                    let violation = try await IntegerEnumeration.worstCutViolation(
++                        columns: cut.columns, coefficients: cut.coefficients, atLeast: cut.lower, on: lp, lp: Self.solveLP)
++                    guard let violation else {
++                        Issue.record("model \(k), row \(i): the oracle gives no number")
++                        continue
++                    }
++                    #expect(violation <= 1e-7, "model \(k), row \(i): violated by \(violation) at a point of the model")
++                    worst = max(worst, violation)
++                    if violation >= -1e-7 { tight += 1 }
++                }
++            }
++        }
++        // Measured: 12 cuts on the 10 models of the first 12 that have a point, 7 of them with
++        // equality at a point of the model; 30 and 23 on the 34 of the 40. The largest violation
++        // at a point of a model is 8.9e-16.
++        #expect(cuts >= models / 2 && tight >= 1, "\(cuts) cuts, \(tight) tight, the worst \(worst)")
++    }
++
++    /// `.mir` is a family of its own, switched by `Cuts.mir`, which is off by default (G11
++    /// decides) and off in `.none`; the other fields are as they were.
++    @Test func mirIsAFamilyThatIsOffByDefault() {
++        #expect(CutFamily.allCases == [.gomory, .knapsackCover, .mir])
++        #expect(!Cuts.default.mir && !Cuts.default.isOn(.mir) && !Cuts().mir && !Cuts.none.mir && !Cuts.none.isOn(.mir))
++        #expect(Cuts(mir: true).mir && Cuts(mir: true).isOn(.mir) && Cuts(mir: true) != .default)
++        #expect(Cuts(gomory: false, knapsackCover: false, mir: true).anyFamilyOn && !Cuts.none.anyFamilyOn)
++        var options = Cuts.none
++        options.mir = true
++        #expect(options.isOn(.mir) && !options.isOn(.gomory) && options.normalized.mir)
++        // In the order of selection a MIR cut comes after a cover cut of the same efficacy.
++        let gomory = Cut(columns: [0], coefficients: [1], atLeast: 1, family: .gomory)
++        let cover = Cut(columns: [0], coefficients: [1], atLeast: 1, family: .knapsackCover)
++        let mir = Cut(columns: [0], coefficients: [1], atLeast: 1, family: .mir)
++        #expect(CutPool.precedes(gomory, mir) && CutPool.precedes(cover, mir) && !CutPool.precedes(mir, cover))
++    }
++
++    /// Row CUT-20.6: `clean` relaxes a `.mir` cut as it does a `.gomory` one, by
++    /// 1e-9·(1 + |lower|), and leaves a cover cut as it is. `x₀ + x₁ ≥ 3` at (1, 1) on a
++    /// model whose columns are in [0, 4]: the relaxed side is 3 − 4e-9.
++    @Test func aMIRCutIsRelaxedAsAGomoryCutIs() throws {
++        let lp = denseMIP(c: [0, 0], rows: [[1, 1]], rl: [-inf], ru: [8], xu: [4, 4], integer: [0, 1])
++        func cleaned(_ family: CutFamily) throws -> Cut {
++            let cut = Cut(columns: [0, 1], coefficients: [1, 1], atLeast: 3, family: family)
++            return try #require(cut.clean(against: lp, minEfficacy: 1e-5, at: [1, 1]))
++        }
++        let (gomory, mir, cover) = (try cleaned(.gomory), try cleaned(.mir), try cleaned(.knapsackCover))
++        #expect(gomory.lower == 3 - Cut.gomoryRelaxation * 4 && gomory.lower < 3)
++        #expect(mir.lower == gomory.lower && mir.efficacy == gomory.efficacy && mir.family == .mir)
++        #expect(mir.columns == gomory.columns && mir.coefficients == gomory.coefficients)
++        #expect(cover.lower == 3 && cover.efficacy > mir.efficacy)
++        // A cut that the relaxation leaves violated by less than the least efficacy is dropped.
++        let near = Cut(columns: [0, 1], coefficients: [1, 1], atLeast: 2 + 2e-9, family: .mir)
++        #expect(near.clean(against: lp, minEfficacy: 0, at: [1, 1]) == nil)
++        #expect(Cut(columns: [0, 1], coefficients: [1, 1], atLeast: 2 + 2e-9, family: .knapsackCover).clean(against: lp, minEfficacy: 0, at: [1, 1]) != nil)
++    }
+ }

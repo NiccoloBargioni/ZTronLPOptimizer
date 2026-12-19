@@ -1,0 +1,20 @@
+{
+ "step": "PRE-09.2",
+ "replace": [
+  {
+   "old": "by the condition, nothing to repair.",
+   "new": "by the condition, nothing to repair, when the column's own bounds do not cross: the rule judges them (the workspace's bound check, as the empty-column rule does) before it takes a column, because a singleton row of the same pass can have crossed them and a column that has left is never judged again (`verification/lean/DominatedColumns.lean`: `postsolve_counterexample` refutes the sentence without that; `postsolve_nothing_to_repair`, `postsolve_nothing_to_repair_up`). The sign of d_j also needs the dual of a row whose two bounds are infinite to be 0 (`rc_by_kind_counterexample`). An integer column is fixed at a whole value: at a stored bound that is not whole the fixing is wrong (`fix_at_fractional_l_wrong`)."
+  }
+ ],
+ "cells": [
+  {
+   "old": "gated by `.dominatedColumns`. | `plantedDominatedColumnsAreFixed`",
+   "add": " Before a column is taken its own bounds are judged with `normalizeBounds`, and a reason ends the run as infeasible (amended 2026-12-12, before the build, from the proof: `verification/lean/DominatedColumns.lean` refutes the rule for a column whose bounds cross, and the singleton rows run just before P4 in a pass)."
+  },
+  {
+   "old": "every column of kind `.dominated` is removed at value 0. | Fable 5.2 · high",
+   "add": " `aDominatedColumnWithCrossedBoundsIsInfeasible`: the singleton rows `x ≥ 2` and `x ≤ 1` on a column of cost 1 that is also in `x + y ≤ 10` give `.infeasible` (without the check the column is fixed at 2 and the problem comes out feasible), and the mirror."
+  }
+ ],
+ "note": "Section 7.2 P4 and row PRE-09.2 amended before the build, from the proof (verification/lean/DominatedColumns.lean, Opus 5.5 at high effort, compiled by the session in the repository: exit 0, 79 axiom lines, standard axioms only; 120k tokens and 8 minutes, plus 5k for the upper mirror of S8). S1 to S7, S9, S10 proved as worded. S8, the specification's 'nothing to repair', is false as worded: a column whose own bounds cross (xl = 1, xu = 0, no rows, cost 0) gives a feasible reduced problem for an infeasible one. In a pass the singleton rows run just before P4 and can cross a column's bounds; normalizeBounds judges only active columns. The rule therefore judges a column's bounds before it takes it. Also from the proof: the sign of d_j needs y_i = 0 on a row with both bounds infinite; an integer column is fixed at a whole value."
+}

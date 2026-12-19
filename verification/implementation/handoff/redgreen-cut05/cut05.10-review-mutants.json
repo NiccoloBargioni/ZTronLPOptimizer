@@ -1,0 +1,32 @@
+[
+ {
+  "name": "pivotsign: ε divided by the coefficient, not its magnitude",
+  "old": "let epsilon = Tableau.quotientUpward(numerator, abs(pivot))",
+  "new": "let epsilon = Tableau.quotientUpward(numerator, pivot)"
+ },
+ {
+  "name": "remsign: the remainder without its magnitude",
+  "old": "Tableau.sumUpward(abs(remainder), remainderIsExact ? 0 : Double.leastNonzeroMagnitude)",
+  "new": "Tableau.sumUpward(remainder, remainderIsExact ? 0 : Double.leastNonzeroMagnitude)"
+ },
+ {
+  "name": "lowsign: the low part of the eliminated entry without its magnitude",
+  "old": "numerator = Tableau.sumUpward(numerator, abs(eliminated.low))",
+  "new": "numerator = Tableau.sumUpward(numerator, eliminated.low)"
+ },
+ {
+  "name": "norenorm: the moved pair not renormalized",
+  "old": "let result = Tableau.renormalized(high: high, low: low, error: Tableau.sumUpward(error, slack))",
+  "new": "let result = (value: high, low: low, error: Tableau.sumUpward(error, slack))"
+ },
+ {
+  "name": "logicalappend: the logical of row i appended at the end",
+  "old": "logical.insert((Int32(i), after.entry, after.low, after.error), at: position)",
+  "new": "logical.append((Int32(i), after.entry, after.low, after.error))"
+ },
+ {
+  "name": "isnormal: the remainder taken as exact for any normal quotient",
+  "old": "let remainderIsExact = abs(q * pivot) >= Tableau.smallestCertifiedProduct && !q.isSubnormal",
+  "new": "let remainderIsExact = q.isNormal"
+ }
+]

@@ -1,0 +1,46 @@
+import sys
+p = sys.argv[1]
+s = open(p).read()
+def rep(old, new):
+    global s
+    assert s.count(old) == 1, old[:70]
+    s = s.replace(old, new)
+rep("""**The cuts lane was resumed on 2026-12-17 and has closed groups CUT-09 to CUT-13 (CUT-13 on
+2026-12-18), and group PRP-01 (the propagator), which CUT-12 needs. Next in the lane: CUT-14. Start
+at "Restart here".**""",
+"""**The cuts lane was resumed on 2026-12-17 and has closed groups CUT-09 to CUT-14 (CUT-13 and
+CUT-14 on 2026-12-18), and group PRP-01 (the propagator), which CUT-12 needs. Next in the lane:
+CUT-15, CUT-16 or CUT-17 (each needs CUT-14 only). One high finding of CUT-14's review is open
+and waits for the owner (§13.17 item 48). Start at "Restart here".**""")
+rep("""Specification-v0.2.md"; "From specification-v0.2.md implement CUT-13"). **Groups CUT-09 to CUT-13 and
+PRP-01 are built, applied and reviewed.**""",
+"""Specification-v0.2.md"; "From specification-v0.2.md implement CUT-13"; "From specification-v0.2.md
+implement CUT-14"). **Groups CUT-09 to CUT-14 and PRP-01 are built, applied and reviewed.**""")
+rep("""- **Next: CUT-14** (needs CUT-13). Read first `NOTES.md`, "Dropping slack cuts (CUT-13.1 to CUT-13.4)
+  and its review", and before it "The cut loop (CUT-12.1 to CUT-12.6) and its review": the loop's
+  result has no multipliers, no reduced costs and no bound per round, its point is that of the LP
+  with every cut, and an engine run from its basis can take a pivot or two. **PRP-02** can start
+  too:""",
+"""- **Next: CUT-15, CUT-16 or CUT-17** (each needs CUT-14). Read first `NOTES.md`, "The cut loop in
+  the search (CUT-14.1 to CUT-14.6) and its review": where the loop sits in `search`, what the tree
+  is handed, that the rounds' bound events are sent after the loop and not during it (CUT-16), and
+  that an engine whose state is not a `Basis` skips the block (CUT-15). **PRP-02** can start
+  too:""")
+rep("""- **CUT-13.1 to 13.4 applied and reviewed on 2026-12-18** (`CutLoop.bindingCuts`""",
+"""- **CUT-14.1 to 14.6 applied and reviewed on 2026-12-18** (`BranchAndBound.search` runs
+  `runCutLoop` after an optimal root LP and searches the LP with the binding cuts from the loop's
+  basis, bound and last re-solve; `CutLoopResult.objective`, `.reducedCosts`, `.roundBounds` and
+  `SearchTree.boundEvent` are new; tests in `BranchAndBoundTests+Cuts.swift` and
+  `CutTests+LastResolve.swift`; the older `theSearchRunsNoCutLoop` was brought up to date; logs in
+  `handoff/redgreen-cut14/`; review `handoff/review-cut14/`: 6 findings, 1 high, 5 settled).
+  **Open, high, §13.17 item 48, told to the owner once on 2026-12-18:** with `cuts: .default` two
+  of 40 mixed models with fractional data end `.numericalFailure` where the search without cuts
+  is optimal (`CutWiringReviewFindingTests.cutsLoseNoAnswerOnAMixedModel`, red on purpose). The
+  mechanism is the tree's rule for a rounded point (`TreeSearch.expand`), older than the group;
+  not repaired, since the repair is outside the group's files and changes the search without
+  cuts. Cuts stay off by default.
+- **Checks on the checkout, 2026-12-18, after CUT-14:** RESULTS-AFTER-CUT-14
+- **CUT-13.1 to 13.4 applied and reviewed on 2026-12-18** (`CutLoop.bindingCuts`""")
+rep("""(e) CUT-14 to CUT-23 as the rows say (CUT-13 is closed).""", """(e) CUT-15 to CUT-23 as the rows say (CUT-13 and CUT-14 are closed).""")
+s = s.replace("RESULTS-AFTER-CUT-14", sys.argv[2])
+open(p, 'w').write(s)

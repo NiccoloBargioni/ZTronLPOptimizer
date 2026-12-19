@@ -1,0 +1,10 @@
+{
+ "step": "CUT-11.3",
+ "cells": [
+  {
+   "old": "(500, 1,500) gives 80,000. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 (see row CUT-11.1). The 4 is `BranchAndBoundConstants.resolveNodeBudgets` in the registry; the node's own max(1,000, 10·(m + n)) is a literal in `BranchAndBound.search` and is written again here: a change there has to be made here. 2 tests: the row's with the sizes around the floor, and that the engine's own cap on a run's iterations is never below the budget (`E7`). Red against one node budget: 5 issues. Filter `CutTests`: 328 of 328 at the apply (`handoff/redgreen-cut11/cut11.3-*`)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): CutLoop.resolveBudget, resolveNodeBudgets in the registry. 2 tests, red against one node budget (5 issues). CutTests 328 of 328."
+}

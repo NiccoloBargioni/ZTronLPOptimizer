@@ -1,0 +1,11 @@
+--- pkg/Sources/ZTronLPCore/Model/PresolveRules+DuplicateColumns.swift	2026-12-14 02:32:46
++++ pkg/Sources/ZTronLPCore/Model/PresolveRules+DuplicateColumns.swift	2026-12-14 02:49:14
+@@ -447,7 +447,7 @@
+                 var inside = true
+                 for residual in test.residuals {
+                     var moved = residual.magnitude * range
+-                    if fixed == j { moved /= Swift.abs(ratio) }
++                    // mutant: no division by abs(ratio)
+                     if !(moved <= removalTolerance(row: residual.row)) {
+                         inside = false
+                         break

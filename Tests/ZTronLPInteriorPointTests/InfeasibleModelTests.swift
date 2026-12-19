@@ -121,7 +121,14 @@ private func infeasibleCases() -> [InfeasibleCase] {
         do {
             let analysis = try await InteriorPoint().solve(lp)
             #expect(analysis.status == .infeasible, "\(analysis.status)")
-            let ray = try #require(analysis.crossover?.dualRay)
+            // Since rule P8 is among the default rules (PRE-16.6, 2026-12-14) the presolve makes
+            // one column of the two and finds the two rows on it contradictory itself: the
+            // verdict comes without a crossover, so without a ray, like any verdict of the
+            // presolve. The ray is the engine's, without presolve.
+            #expect(analysis.crossover == nil)
+            let engine = try await InteriorPoint(presolve: false).solve(lp)
+            #expect(engine.status == .infeasible, "\(engine.status)")
+            let ray = try #require(engine.crossover?.dualRay)
             #expect(farkasValue(lp, ray) > 0)
         }
     }

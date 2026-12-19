@@ -1,0 +1,11 @@
+--- sources.orig/ZTronLPCore/Model/Presolve.swift	2026-12-14 14:29:01
++++ pkg/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-14 14:43:38
+@@ -520,7 +520,7 @@
+         }
+         // 2. x_k on its finite bound nearest zero, x_j the rest.
+         let removed = boundNearestZero(lower: removedLower, upper: removedUpper)
+-        let kept = z - ratio * removed
++        let kept = z + ratio * removed
+         // 3. x_j on the bound it left through, x_k the quotient, inside its bounds.
+         func insideTheBounds(_ quotient: Double) -> Double {
+             if quotient < removedLower { return removedLower }

@@ -1,0 +1,13 @@
+--- ../mutants/Presolve.swift.orig	2026-12-12 22:55:58
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 22:55:58
+@@ -1237,7 +1237,9 @@
+                 // (PRE-08.4): the logical basic, a hint where the row binds.
+                 if y != nil {
+                     // The row's dual, from the vector `expandDual` builds: the same bits.
+-                    let (dual, attaining) = forcingDual(row: row, atUpper: atUpper, columns: columns, y: full)
++                    var probe = full
++                    for case .freeColumnSingleton(_, let r, _, _, _) in steps { probe[r] = 0 }
++                    let (dual, attaining) = forcingDual(row: row, atUpper: atUpper, columns: columns, y: probe)
+                     full[row] = dual
+                     // The exchange. The logical has the reduced cost y_i and is nonbasic
+                     // where that is not 0; the column that attains y_i has the reduced cost

@@ -1,0 +1,215 @@
+--- a/Sources/ZTronLPTestSupport/Generators.swift
++++ b/Sources/ZTronLPTestSupport/Generators.swift
+@@ -155,6 +155,21 @@
+     }
+ }
+ 
++/// A planted problem with one more piece appended that decides it: `InstanceGenerator.plantedInfeasible`,
++/// `plantedUnbounded` and `plantedUnboundedBySlack` (specification v0.2 §7.5, PRE-18.1).
++public struct CertificatePlant: Sendable {
++    /// The problem: the base's, then the plant's columns and rows at the end.
++    public let lp: CompiledLP
++    /// The plant's columns in the order of its letters: a, b of the infeasible plant; u, v, w
++    /// (u, v by slack) of the unbounded one. The seed chose which appended column has which letter.
++    public let columns: [Int]
++    /// The plant's rows in the order they are written in the plant's description. The seed
++    /// chose which appended row is which.
++    public let rows: [Int]
++    /// The seed that placed the plant.
++    public let seed: UInt64
++}
++
+ /// The shapes of `InstanceGenerator.hilbert(order:form:integer:)`.
+ public enum HilbertForm: String, Sendable, CaseIterable {
+     /// min cᵀx, H·x = b, x ≥ 0: one feasible point.
+@@ -1279,5 +1294,100 @@
+         return PlantedInstance(
+             lp: problem, primal: work.x, dual: work.y, objective: base.objective, seed: seed,
+             plantedRows: base.plantedRows, plantedColumns: planted)
++    }
++
++    // MARK: - Planted certificates (specification v0.2 §7.5)
++
++    /// The base of the certificate tests of PRE-18: a constructed optimum (8 to 16 rows, 20 to
++    /// 32 columns; by `seed % 5` plain, degenerate, with free columns, with range rows,
++    /// maximizing) with 5 to 10 planted columns of the default kinds, on which rules of the
++    /// presolve beyond v0.1 fire. Everything is a function of `seed`.
++    public static func certificateBase(_ seed: UInt64) -> PlantedInstance {
++        var options = ConstructedOptions()
++        options.degenerate = seed % 5 == 1
++        options.freeColumns = seed % 5 == 2
++        options.rangeRows = seed % 5 == 3
++        options.maximize = seed % 5 == 4
++        let base = constructedOptimum(
++            rows: 8 + Int(seed % 9), columns: 20 + Int(seed % 13), seed: 7_000 + seed, options: options)
++        return planted(base, columns: 5 + Int(seed % 6), seed: seed)
++    }
++
++    /// `base.lp` with `costs.count` new columns ≥ 0 and `rows.count` new rows appended, the
++    /// plant of a certificate. Reads the base's matrix by rows and writes each new row over
++    /// the new columns only, so the base and the plant share nothing but the objective.
++    ///
++    /// The seed places the plant and scales nothing: it draws which appended column has which
++    /// letter and which appended row is which. `costs` is in the minimization form, one per
++    /// letter, as `CompiledLP.c` stores it also for a base that maximizes. `rows` names the
++    /// letters of each row.
++    private static func certificatePlant(
++        _ base: PlantedInstance, seed: UInt64, costs: [Double],
++        rows: [(entries: [(letter: Int, value: Double)], lower: Double, upper: Double)]
++    ) -> CertificatePlant {
++        let lp = base.lp
++        var rng = SeededGenerator(seed: seed)
++        let columns = (lp.n..<(lp.n + costs.count)).shuffled(using: &rng)
++        let places = (lp.m..<(lp.m + rows.count)).shuffled(using: &rng)
++        var entries: [(row: Int, col: Int, value: Double)] = []
++        for i in 0..<lp.m {
++            for k in lp.aT.range(ofColumn: i) { entries.append((i, Int(lp.aT.rowIndex[k]), lp.aT.values[k])) }
++        }
++        var c = lp.c + [Double](repeating: 0, count: costs.count)
++        for (letter, cost) in costs.enumerated() { c[columns[letter]] = cost }
++        var rl = lp.rl + [Double](repeating: 0, count: rows.count)
++        var ru = lp.ru + [Double](repeating: 0, count: rows.count)
++        for (k, row) in rows.enumerated() {
++            for entry in row.entries { entries.append((places[k], columns[entry.letter], entry.value)) }
++            rl[places[k]] = row.lower
++            ru[places[k]] = row.upper
++        }
++        let problem = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: lp.m + rows.count, cols: lp.n + costs.count, entries), c: c,
++            c0: lp.c0, sense: lp.sense, xl: lp.xl + [Double](repeating: 0, count: costs.count),
++            xu: lp.xu + [Double](repeating: .infinity, count: costs.count), rl: rl, ru: ru,
++            integerColumns: lp.integerColumns)
++        return CertificatePlant(lp: problem, columns: columns, rows: places, seed: seed)
+     }
++
++    /// `base` made infeasible: two new columns a, b ≥ 0 of cost 0 and the rows `a + b ≥ 3`
++    /// and `a + 2·b ≤ 1` (the second gives `a + b ≤ 1`). The multipliers (1, −1) on the two
++    /// rows are a proof. No rule of the presolve decides it (measured, PRE-18.1): an engine
++    /// has to. The seed places the plant (see `CertificatePlant`) and scales nothing.
++    public static func plantedInfeasible(_ base: PlantedInstance, seed: UInt64) -> CertificatePlant {
++        certificatePlant(
++            base, seed: seed, costs: [0, 0],
++            rows: [
++                (entries: [(letter: 0, value: 1), (letter: 1, value: 1)], lower: 3, upper: .infinity),
++                (entries: [(letter: 0, value: 1), (letter: 1, value: 2)], lower: -.infinity, upper: 1),
++            ])
++    }
++
++    /// `base` made unbounded in a way the presolve leaves to the engine: three new columns
++    /// u, v, w ≥ 0, the cost −1 on u in the minimization form, and the rows `u − v ≤ 5`,
++    /// `v − w ≤ 5`, `w − u ≤ 5`. The direction (1, 1, 1) on u, v, w keeps every row and
++    /// improves forever. No column stands in one row alone, none is dominated and no two rows
++    /// are multiples, so the rules take none of it (measured, PRE-18.1). The seed places the
++    /// plant and scales nothing.
++    public static func plantedUnbounded(_ base: PlantedInstance, seed: UInt64) -> CertificatePlant {
++        certificatePlant(
++            base, seed: seed, costs: [-1, 0, 0],
++            rows: [
++                (entries: [(letter: 0, value: 1), (letter: 1, value: -1)], lower: -.infinity, upper: 5),
++                (entries: [(letter: 1, value: 1), (letter: 2, value: -1)], lower: -.infinity, upper: 5),
++                (entries: [(letter: 2, value: 1), (letter: 0, value: -1)], lower: -.infinity, upper: 5),
++            ])
++    }
++
++    /// `base` made unbounded as row PRE-18.1 of the specification writes it: two new columns
++    /// u, v ≥ 0, the cost −1 on u in the minimization form, and the row `u − v ≤ 5`. This one
++    /// the presolve decides itself: v stands in that row alone, the slack rule takes it and
++    /// the row, and u is recorded as a column that improves forever (`Presolve.unboundedColumn`;
++    /// measured, PRE-18.1). The engine then answers from that record and no reduced problem
++    /// ends unbounded; `plantedUnbounded` is the plant that reaches the engine.
++    public static func plantedUnboundedBySlack(_ base: PlantedInstance, seed: UInt64) -> CertificatePlant {
++        certificatePlant(
++            base, seed: seed, costs: [-1, 0],
++            rows: [(entries: [(letter: 0, value: 1), (letter: 1, value: -1)], lower: -.infinity, upper: 5)])
++    }
+ }
+--- a/Tests/ZTronLPTestSupportTests/FixtureTests.swift
++++ b/Tests/ZTronLPTestSupportTests/FixtureTests.swift
+@@ -1064,6 +1064,87 @@
+         #expect(total.contestedRows > 0 && total.contestedSources > 0, "\(total.contestedRows) and \(total.contestedSources)")
+         for (k, kind) in PlantedColumnKind.allCases.enumerated() {
+             #expect(total.occurrences[k] > 1_000, "\(kind): \(total.occurrences[k]) columns")
++        }
++    }
++
++    /// The first `count` seeds whose certificate base the presolve reduces without recording a
++    /// column of the base itself as improving forever, and the seeds left out before them. A
++    /// base with such a record (the open finding `noColumnOfAPlantedProblemIsRecordedAsImprovingForever`)
++    /// is answered from the record whatever is planted on it, so it cannot show a plant.
++    private static func certificateBases(_ count: Int) -> (kept: [(seed: UInt64, base: PlantedInstance)], leftOut: [UInt64]) {
++        var kept: [(seed: UInt64, base: PlantedInstance)] = []
++        var leftOut: [UInt64] = []
++        var seed: UInt64 = 0
++        while kept.count < count && seed < UInt64(4 * count) {
++            let base = InstanceGenerator.certificateBase(seed)
++            if Presolve.run(base.lp).unboundedColumn == nil { kept.append((seed, base)) } else { leftOut.append(seed) }
++            seed += 1
+         }
++        return (kept, leftOut)
+     }
++
++    /// PRE-18.1: the two plants reach the engine. On planted bases (rules beyond v0.1 fire)
++    /// the presolve reduces, records no column that improves forever, and leaves every row
++    /// and column of the plant in the reduced problem.
++    @Test func plantedCertificateInstancesSurvivePresolve() {
++        var maximizations = 0
++        var roles: Set<[Int]> = []
++        let bases = Self.certificateBases(50)
++        print("PRE-18.1 bases: seeds left out, the presolve records a column of the base itself as improving forever: \(bases.leftOut)")
++        #expect(bases.kept.count == 50)
++        for (seed, base) in bases.kept {
++            if base.lp.sense == .maximize { maximizations += 1 }
++            let plants = [
++                ("infeasible", InstanceGenerator.plantedInfeasible(base, seed: seed), 2, 2),
++                ("unbounded", InstanceGenerator.plantedUnbounded(base, seed: seed), 3, 3),
++            ]
++            for (name, plant, columns, rows) in plants {
++                let lp = plant.lp
++                #expect(lp.n == base.lp.n + columns && lp.m == base.lp.m + rows, "\(name), seed \(seed)")
++                #expect(plant.columns.sorted() == Array(base.lp.n..<lp.n) && plant.rows.sorted() == Array(base.lp.m..<lp.m))
++                // The seed places and scales nothing: the same seed gives the same problem.
++                let again = name == "infeasible"
++                    ? InstanceGenerator.plantedInfeasible(base, seed: seed) : InstanceGenerator.plantedUnbounded(base, seed: seed)
++                #expect(again.lp == lp)
++                if name == "unbounded" {
++                    roles.insert(plant.columns.map { $0 - base.lp.n })
++                    // The cost −1 on u in the minimization form, and the direction (1, 1, 1) keeps the rows.
++                    #expect(lp.c[plant.columns[0]] == -1 && lp.c[plant.columns[1]] == 0 && lp.c[plant.columns[2]] == 0)
++                    for i in plant.rows {
++                        let entries = Self.rowEntries(lp, i)
++                        #expect(entries.count == 2 && entries.reduce(0) { $0 + $1.value } == 0 && lp.ru[i] == 5)
++                    }
++                }
++                let pre = Presolve.run(lp)
++                #expect(pre.outcome == .reduced, "\(name), seed \(seed): \(pre.outcome)")
++                #expect(pre.usedRulesBeyondV01, "\(name), seed \(seed)")
++                #expect(pre.unboundedColumn == nil, "\(name), seed \(seed)")
++                let keptColumns = Set(pre.columnOrigin.map { Int($0) })
++                let keptRows = Set(pre.rowOrigin.map { Int($0) })
++                #expect(plant.columns.allSatisfy { keptColumns.contains($0) }, "\(name), seed \(seed): a column of the plant is gone")
++                #expect(plant.rows.allSatisfy { keptRows.contains($0) }, "\(name), seed \(seed): a row of the plant is gone")
++            }
++        }
++        // The loop is not empty of what it names: bases that maximize, and the seed moves the letters.
++        #expect(maximizations > 0 && roles.count > 1, "\(maximizations) maximizations, \(roles.count) placings")
++    }
++
++    /// PRE-18.1, the row's own unbounded plant (`u − v ≤ 5`, cost −1 on u): the presolve
++    /// decides it by its own record. Row PRE-18.1 says "neither is decided by presolve";
++    /// for this plant that is false, and this test holds what was measured.
++    @Test func theUnboundedPlantOfTheRowIsDecidedByThePresolveItself() {
++        var recorded = 0
++        var outcomes: [String: Int] = [:]
++        for (seed, base) in Self.certificateBases(50).kept {
++            let plant = InstanceGenerator.plantedUnboundedBySlack(base, seed: seed)
++            #expect(plant.lp.n == base.lp.n + 2 && plant.lp.m == base.lp.m + 1)
++            let pre = Presolve.run(plant.lp)
++            outcomes["\(pre.outcome)", default: 0] += 1
++            if pre.unboundedColumn != nil { recorded += 1 }
++            #expect(pre.unboundedColumn == plant.columns[0], "seed \(seed): \(String(describing: pre.unboundedColumn))")
++            #expect(!pre.rowOrigin.contains(Int32(plant.rows[0])), "seed \(seed): the row of the plant is still there")
++        }
++        print("PRE-18.1 plantedUnboundedBySlack: unboundedColumn set on \(recorded) of 50 seeds; outcomes \(outcomes.sorted { $0.key < $1.key })")
++        #expect(recorded == 50)
++    }
+ }

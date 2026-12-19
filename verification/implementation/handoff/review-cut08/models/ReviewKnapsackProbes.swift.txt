@@ -1,0 +1,59 @@
+// Reviewer's probes (CUT-08 review). Each #expect states the reviewer's reading of §6.6.
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+struct ReviewKnapsackProbes {
+    func lp(_ row: [Double], ru: Double, rl: Double = -.infinity, xl: [Double], xu: [Double], integer: [Int]) -> CompiledLP {
+        denseMIP(c: [Double](repeating: 0, count: row.count), rows: [row], rl: [rl], ru: [ru], xl: xl, xu: xu, integer: integer)
+    }
+    @Test func facilityLocation() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("ZTronLPCoreTests/Golden/facility-location.mps")
+        let p = try MPSFormat.read(contentsOf: url)
+        var lines: [String] = []
+        for i in 0..<p.m {
+            for s in [true, false] {
+                let k = KnapsackCoverCuts.knapsackRow(row: i, upperSide: s, lp: p)
+                lines.append("row \(i) upper \(s): \(k.map { "cap \($0.capacity) items \($0.items)" } ?? "nil")")
+            }
+        }
+        print("FAC m=\(p.m) n=\(p.n) ints=\(p.integerColumns) xu=\(p.integerColumns.map { p.xu[Int($0)] })\n" + lines.joined(separator: "\n"))
+    }
+    @Test func nanBoundNotRead() {
+        // 3x + 4y + w ≤ 5, w in [1, NaN]: the weakening bound is 1 → 3x + 4y ≤ 4, 7 > 4.
+        let k = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true,
+            lp: lp([3, 4, 1], ru: 5, xl: [0, 0, 1], xu: [1, 1, .nan], integer: [0, 1]))
+        #expect(k?.capacity == 4)
+    }
+    @Test func integerInZeroOneAndAHalf() {
+        // 3x + 4y + 5z ≤ 8, z integer in [0, 1.5] (so z ∈ {0, 1}): §6.6 reading weights 3, 4, 5, cap 8.
+        let k = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true,
+            lp: lp([3, 4, 5], ru: 8, xl: [0, 0, 0], xu: [1, 1, 1.5], integer: [0, 1, 2]))
+        #expect(k?.items.count == 3)
+        let k2 = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true,
+            lp: lp([3, 4, -5], ru: 3, xl: [0, 0, -0.5], xu: [1, 1, 1], integer: [0, 1, 2]))
+        // 3x + 4y − 5z ≤ 3, z integer in [−0.5, 1]: as binary, 3x + 4y + 5z̄ ≤ 8; code substitutes u = 1: 3x + 4y ≤ 8 → nil.
+        #expect(k2?.items.count == 3)
+    }
+    @Test func overflowingCapacity() {
+        // 1e308·x + 1e308·z − 1e308·y ≤ 1.5e308: capacity 2.5e308 (not a double), weights 3e308 > it.
+        let k = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true,
+            lp: lp([1e308, 1e308, -1e308], ru: 1.5e308, xl: [0, 0, 0], xu: [1, 1, 1], integer: [0, 1, 2]))
+        #expect(k != nil)
+    }
+    @Test func returnedWithoutCover() {
+        // x + 2⁻⁵³y + 2⁻⁵³z ≤ 1 + 2⁻⁵²: exact weights sum to the capacity: no cover.
+        let k = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true,
+            lp: lp([1, 0x1p-53, 0x1p-53], ru: 1 + 0x1p-52, xl: [0, 0, 0], xu: [1, 1, 1], integer: [0, 1, 2]))
+        #expect(k == nil)
+    }
+    @Test func lostCoverByCapacityRounding() {
+        // lower side of 1e-300 ≤ 0.3x: 0.3x̄ ≤ 0.3 − 1e-300 exactly; x̄ alone is a cover (cut x ≥ 1).
+        let k = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: false,
+            lp: lp([0.3], ru: .infinity, rl: 1e-300, xl: [0], xu: [1], integer: [0]))
+        #expect(k != nil)
+    }
+}

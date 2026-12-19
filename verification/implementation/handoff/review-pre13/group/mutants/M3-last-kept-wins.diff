@@ -1,0 +1,11 @@
+--- PresolveRules+DuplicateRows.swift
++++ PresolveRules+DuplicateRows.swift
+@@ -344,7 +344,7 @@
+             guard Self.canPair(row) else { continue }
+             let key = Self.key(of: row)
+             var paired = false
+-            for kept in buckets[key] ?? [] {
++            for kept in (buckets[key] ?? []).reversed() {
+                 guard let ratio = Self.ratio(from: normalizedRow(row: kept), to: row) else { continue }
+                 pairs.append((kept: kept, removed: i, ratio: ratio))
+                 paired = true

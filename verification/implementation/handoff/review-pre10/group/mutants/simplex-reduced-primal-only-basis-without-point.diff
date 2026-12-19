@@ -1,0 +1,11 @@
+--- Sources/ZTronLPSimplex/Simplex.swift
++++ Sources/ZTronLPSimplex/Simplex.swift
+@@ -810,7 +810,7 @@
+         switch (outcome.hasDualPoint, outcome.hasPrimalPoint) {
+         case (true, true): basis = pre.expandBasis(outcome.basis, duals: outcome.y, primal: outcome.x)
+         case (true, false): basis = pre.expandBasis(outcome.basis, duals: outcome.y)
+-        case (false, true): basis = pre.expandBasis(outcome.basis, primal: outcome.x)
++        case (false, true): basis = pre.expandBasis(outcome.basis)
+         case (false, false): basis = pre.expandBasis(outcome.basis)
+         }
+         var status = outcome.publicStatus

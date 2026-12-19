@@ -1,0 +1,60 @@
+"""The five mutants that the review of the switch found alive: each against the three gap tests
+and the eight tests of the switch. Scratch copy only. usage: mutants.py <package root> <out.jsonl>"""
+import json, pathlib, re, subprocess, sys
+
+root, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+src = root / "Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift"
+original = src.read_text()
+NAMES = ("anInfeasibleSolveAfterTheDroppingProvesNothing|aStopIsSeenBeforeTheSolveWhateverTheGatesCountdown|"
+         "theSolveRunsOnlyWhereACutWent|theLastResolveStandsUnlessAsked|solvingAgainLeavesTheLPTheCutsAndTheBound|"
+         "afterTheSolveTheEngineHasNothingToPivot|theSolveEndsAtTheOptimumOfTheSmallerLP|"
+         "theRootThatMovesUnderTheDefaultIsSettledByTheSolve|aSolveThatDoesNotEndOptimalLeavesTheDefaultsResult|"
+         "aStopInTheSolveAfterTheDroppingIsNotThrown|theSearchFindsTheSameOptimumUnderBothSettings")
+GAPS = {"anInfeasibleSolveAfterTheDroppingProvesNothing", "aStopIsSeenBeforeTheSolveWhateverTheGatesCountdown",
+        "theSolveRunsOnlyWhereACutWent"}
+CALL = "result = try await solvedAgain(result, context: context, iterationLimit: iterationLimit, gate: &gate)"
+MUTANTS = {
+    "nogate (no check of the gate before the solve)": [(
+        "            try await gate.check()\n            let outcome = try await resolve(\n                lp: result.lp, from: result.basis,",
+        "            let outcome = try await resolve(\n                lp: result.lp, from: result.basis,")],
+    "infeas (an infeasible solve sets `infeasible`)": [(
+        "            case .infeasible, .iterationLimit, .numericalFailure, .unbounded, .cutoff, .stopped: break\n            }\n        } catch is StopSignal {\n            // The result of the dropping stands",
+        "            case .infeasible: result.infeasible = true\n            case .iterationLimit, .numericalFailure, .unbounded, .cutoff, .stopped: break\n            }\n        } catch is StopSignal {\n            // The result of the dropping stands")],
+    "always (the solve whether or not a row went)": [("                if result.lp.m < rows {\n", "                if result.lp.m <= rows {\n")],
+    "keepall (the solve with keepingSlackCuts too)": [(
+        "        result.summary.kept = result.cuts.count\n        result.summary.seconds",
+        "        if keepingSlackCuts && options.afterDropping == .solvedAgain && !result.infeasible && !result.cuts.isEmpty {\n            " + CALL + "\n        }\n        result.summary.kept = result.cuts.count\n        result.summary.seconds")],
+    "infeasrun (the solve on an infeasible result)": [("                if result.lp.m < rows {\n", "                if result.lp.m < rows || result.infeasible {\n")],
+}
+
+def run_tests():
+    build = subprocess.run(["swift", "build", "--build-tests"], cwd=root, capture_output=True, text=True)
+    if build.returncode != 0:
+        return {"build": "failed", "tail": build.stdout[-600:]}
+    test = subprocess.run(["swift", "test", "--skip-build", "--filter", r"\.CutTests/(" + NAMES + ")"],
+                          cwd=root, capture_output=True, text=True)
+    text = test.stdout + test.stderr
+    failed = sorted(set(re.findall(r"✘ Test (\w+)\(\) failed", text)))
+    passed = sorted(set(re.findall(r"✔ Test (\w+)\(\) passed", text)))
+    return {"failed": failed, "passed": len(passed), "issues": len(re.findall(r"recorded an issue", text))}
+
+rows = []
+try:
+    base = run_tests()
+    rows.append({"mutant": "none (the code as built)", **base})
+    for name, pairs in MUTANTS.items():
+        text = original
+        for old, new in pairs:
+            assert text.count(old) == 1, (name, text.count(old))
+            text = text.replace(old, new)
+        src.write_text(text)
+        r = run_tests()
+        r["killed by the gap tests"] = sorted(GAPS & set(r.get("failed", [])))
+        r["killed by the eight alone"] = sorted(set(r.get("failed", [])) - GAPS)
+        rows.append({"mutant": name, **r})
+finally:
+    src.write_text(original)
+with out.open("w") as f:
+    for r in rows:
+        f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        print(r["mutant"], "| failed:", r.get("failed"), "| passed:", r.get("passed"), r.get("build", ""))

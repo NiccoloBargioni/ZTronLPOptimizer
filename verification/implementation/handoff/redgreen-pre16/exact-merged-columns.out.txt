@@ -1,0 +1,45 @@
+== Part 1. The merged bounds are the range of z over the box, and the split of row PRE-16.3 stays in both boxes ==
+197930 pairs of boxes with a ratio of either sign; 0 points of the box outside the merged range;
+423076 values of z split (175762 of them an end of the range): 0 outside a box, 0 with x_j + lam*x_k != z; branches {'k at its bound': 268291, 'j at upper': 78019, 'j at lower': 76766}
+
+== Part 2. At an end of the merged range the split is the pair of bounds that compose it ==
+88401 ends: 0 where the split is not (bound of j, the bound of k that composes the end)
+
+== Part 3. Rows, objective and reduced costs for an exact multiple with exactly proportional costs ==
+49479 cases: 0 where a row, the objective or d_k = lam*d_j fails
+
+== Part 4. Costs proportional only to 1e-10 (the band of PRE-15.3): what the merge does ==
+c_j = 10000.0, c_k = 9999.9999991, lam = 1: |c_k - fl(lam*c_j)| = 8.999995770864189e-07, inside the band: True; exact c_k - lam*c_j = -8.999995770864189e-07
+true optimum at (x_j, x_k) = (0.0, 1.0), objective 9999.9999991; through the merge (x_j, x_k) = (1.0, 0.0), objective 10000.0
+  objective off by 8.999995770864189e-07 (8.999995771674187e-11 of it); reduced cost of x_k at its lower bound -8.999995770864189e-07 against a dual tolerance of 1e-7
+  the same pair with x_j <= 10 without a lower bound and x_k >= 0 without an upper bound: the direction (-1, +1) keeps the row
+  and changes the objective by -8.999995770864189e-07 per unit: the problem as given is unbounded; the merged z is free with cost c_j and z >= 1: optimal at z = 1
+how often, for costs of each size (lam in {2, 0.5, 3, -7, 1}, c_k inside the band but not the rounded product):
+  |c_j| near 1: 0 of 20000 pairs inside the band have |c_k - lam*c_j| above 1e-7*min(1, |lam|)
+  |c_j| near 100: 236 of 20000 pairs inside the band have |c_k - lam*c_j| above 1e-7*min(1, |lam|)
+  |c_j| near 1000: 10000 of 20000 pairs inside the band have |c_k - lam*c_j| above 1e-7*min(1, |lam|)
+  |c_j| near 10000: 18877 of 20000 pairs inside the band have |c_k - lam*c_j| above 1e-7*min(1, |lam|)
+  |c_j| near 1e+06: 19993 of 20000 pairs inside the band have |c_k - lam*c_j| above 1e-7*min(1, |lam|)
+  |c_j| near 1e+08: 20000 of 20000 pairs inside the band have |c_k - lam*c_j| above 1e-7*min(1, |lam|)
+and the rounded product c_k = fl(lam*c_j) (the planted copies): |c_k - lam*c_j| in units of 2^-53*|lam*c_j|:
+  worst 0.9998410529066992 (at most 1 by the rounding of one product)
+
+== Part 5. A pair that is a multiple only to 1e-10, merged ==
+columns (1, 1) and (1, 1 + 9e-11), lam = 1: residuals [0.0, 9.000000744663339e-11]
+rows x_j + x_k = 0 and x_j + (1 + 9e-11)*x_k >= 5e-5, x_j free, x_k in [0, 1e6], costs equal:
+  the problem has the point x_k = 555555.5095886866, x_j = -555555.5095886866 (x_k <= 1e6: True); merged, the rows say z = 0 and z >= 5e-5: infeasible by 5e-5
+  a row of the merged problem is off the problem's own by r_i*x_k: at most |r_i|*max(|xl_k|, |xu_k|)
+    x_k in [0, 100]: 9.000000744663339e-09 against a removal tolerance of 1e-7
+    x_k in [0, 1100]: 9.900000819129673e-08 against a removal tolerance of 1e-7
+    x_k in [0, 1e+06]: 9.000000744663339e-05 against a removal tolerance of 1e-7
+  several merged into one kept column add up: three columns k with [0, 1100] each move the row by up to 2.970000245738902e-07
+
+== Part 6. The split in doubles (x_k at its bound, x_j = z - lam*x_k; else x_k = (z - x_j)/lam) ==
+  values up to 1: 60000 splits; worst |x_j + lam*x_k - z| = 8.882e-16; 1110 with a value outside its box, worst by 1.110e-15
+  values up to 100: 60000 splits; worst |x_j + lam*x_k - z| = 1.137e-13; 1418 with a value outside its box, worst by 8.527e-14
+  values up to 10000: 60000 splits; worst |x_j + lam*x_k - z| = 1.364e-11; 1460 with a value outside its box, worst by 9.095e-12
+  values up to 1e+08: 60000 splits; worst |x_j + lam*x_k - z| = 1.192e-07; 1439 with a value outside its box, worst by 7.451e-08
+
+== Part 7. Statuses: z nonbasic and free (both merged ends infinite), z = 0 ==
+35565 free merged columns at z = 0: 2790 where both values of the split are a bound (or 0 on a free column), 32775 where one is neither
+  the split of a free variable, x_j >= 0, x_k >= 0, lam = -1, z = 0: (0.0, 0.0) (both at their lower bounds)

@@ -1,0 +1,46 @@
+import Testing
+import ZTronLPCore
+import ZTronLPInteriorPoint
+import ZTronLPSimplex
+
+private let inf = Double.infinity
+private func lpOf(c: [Double], rows: [[Double]], rl: [Double], ru: [Double]) -> CompiledLP {
+    var entries: [(row: Int, col: Int, value: Double)] = []
+    for (i, row) in rows.enumerated() { for (j, v) in row.enumerated() where v != 0 { entries.append((i, j, v)) } }
+    return CompiledLP(a: SparseCSC.fromTriplets(rows: rows.count, cols: c.count, entries), c: c,
+        xl: [Double](repeating: 0, count: c.count), xu: [Double](repeating: inf, count: c.count), rl: rl, ru: ru)
+}
+
+@Suite struct ZZProbe166IPTests {
+    @Test func whoCallsAnInfeasibleModelOptimal() async throws {
+        typealias Rules = Presolve.Options.Rules
+        var cases: [(String, CompiledLP)] = []
+        for (big, delta) in [(1e8, 1.0), (1e6, 1e-2)] {
+            cases.append(("two columns, x+y=\(big), x+y=\(big)+\(delta)", lpOf(c: [1, 1], rows: [[1, 1], [1, 1]], rl: [big, big + delta], ru: [big, big + delta])))
+            cases.append(("ONE column, z=\(big), z=\(big)+\(delta)", lpOf(c: [1], rows: [[1], [1]], rl: [big, big + delta], ru: [big, big + delta])))
+            cases.append(("x+2y<=\(big), x+2y>=\(big)+\(delta), x-y<=\(big)", lpOf(c: [1, 1], rows: [[1, 2], [1, 2], [1, -1]], rl: [-inf, big + delta, -inf], ru: [big, inf, big])))
+        }
+        for big in [1e6, 1e9] {
+            cases.append(("unit rows infeasible by 1e-3 beside a row of \(big)", lpOf(c: [1, 1, 1, 1], rows: [[1, 1, 0, 0], [0, 0, 1, 1], [0, 0, 1, 2]], rl: [big, 1, -inf], ru: [inf, inf, 1 - 1e-3])))
+        }
+        cases.append(("empty improving column", lpOf(c: [1, 1, -1], rows: [[1, 1, 0], [1, 1, 0]], rl: [1e8, 1e8 + 1], ru: [1e8, 1e8 + 1])))
+        for (name, lp) in cases {
+            var line = "PROBE-IP \(name):"
+            for (label, rules) in [("now", Rules.all), ("before", Rules.all.subtracting(.duplicateColumns))] {
+                let pre = Presolve.run(lp, options: Presolve.Options(rules: rules))
+                var outcome = "\(pre.outcome)"
+                if pre.outcome == .solved { let x = pre.expandPrimal([]); outcome += " x=\(x) violation=\(lp.maxViolation(at: x))" }
+                line += " presolve[\(label)] \(outcome.prefix(150));"
+            }
+            let ip = try await InteriorPoint().solve(lp)
+            line += " IP default: \(ip.status) warnings \(ip.warnings.count);"
+            let ipNone = try await InteriorPoint(crossover: .none).solve(lp)
+            line += " IP no crossover: \(ipNone.status);"
+            for method in [Simplex.Method.dual, .primal] {
+                let s = try await Simplex(method).solve(lp)
+                line += " simplex \(method): \(s.status);"
+            }
+            print(line)
+        }
+    }
+}

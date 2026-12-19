@@ -1,0 +1,17 @@
+mutant (one change in MIRCuts.swift, scratch copy)	tests of MIRCutTests that fail on it	the tests before the review	the new test
+21.1 L1: the tolerance without the absolute value	theToleranceOfASideBelowZeroReadsItsSize	the tests before the review pass	killed by theToleranceOfASideBelowZeroReadsItsSize
+21.1 L2: tight is strictly below the tolerance	aSlackOfExactlyTheToleranceIsTight	the tests before the review pass	killed by aSlackOfExactlyTheToleranceIsTight
+21.1 L3: fractional from the tolerance on	aDistanceOfExactlyTheToleranceIsNotFractional	the tests before the review pass	killed by aDistanceOfExactlyTheToleranceIsNotFractional
+21.1 L4: a row counted by its first fractional integer column	theColumnARowCountsByNeedNotBeItsFirst	the tests before the review pass	killed by theColumnARowCountsByNeedNotBeItsFirst
+21.1 L4: a row counted by its last integer column	theColumnARowCountsByNeedNotBeItsFirst, theRowCountsByItsMostFractionalColumn	the tests before the review fail: theRowCountsByItsMostFractionalColumn	killed by theColumnARowCountsByNeedNotBeItsFirst
+21.2 L1: between from the distance on, below	aDistanceOfExactlyTheToleranceIsNotBetweenTheBounds	the tests before the review pass	killed by aDistanceOfExactlyTheToleranceIsNotBetweenTheBounds
+21.2 L1: between from the distance on, above	aDistanceOfExactlyTheToleranceIsNotBetweenTheBounds	the tests before the review pass	killed by aDistanceOfExactlyTheToleranceIsNotBetweenTheBounds
+21.3 L2: a multiplier of 0 kept	aMultiplierThatUnderflowsGivesNoPartner	the tests before the review pass	killed by aMultiplierThatUnderflowsGivesNoPartner
+21.3 L2: a coefficient of 0 in the base not refused	none	the tests before the review pass	NOT killed by aMultiplierThatUnderflowsGivesNoPartner
+21.3 L2: an infinite coefficient in the base not refused	none	the tests before the review pass	NOT killed by aMultiplierThatUnderflowsGivesNoPartner
+21.3 L2: an entry that is not finite not refused	none	the tests before the review pass	NOT killed by aMultiplierThatUnderflowsGivesNoPartner
+21.4 M1: the price of a coefficient without max(0, .) on the lower bound	aLowerBoundAboveZeroIsOwedNothing	the tests before the review pass	killed by aLowerBoundAboveZeroIsOwedNothing
+21.4 M1: the price of a coefficient with the size of the lower bound	aLowerBoundAboveZeroIsOwedNothing	the tests before the review pass	killed by aLowerBoundAboveZeroIsOwedNothing
+21.4 M2: the side stored to nearest	theSideIsStoredNotBelowASumThatIsNoDouble	the tests before the review pass	killed by theSideIsStoredNotBelowASumThatIsNoDouble
+21.5 L2: a cut returned from the threshold on	aCutViolatedByExactlyTheThresholdIsNotReturned	the tests before the review pass	killed by aCutViolatedByExactlyTheThresholdIsNotReturned
+21.5 L3: the start row not among the rows used	theStartRowIsNotAddedToItself	the tests before the review pass	killed by theStartRowIsNotAddedToItself

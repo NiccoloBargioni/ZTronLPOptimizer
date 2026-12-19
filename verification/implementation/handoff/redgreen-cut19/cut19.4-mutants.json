@@ -1,0 +1,68 @@
+{
+ "file": "Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift",
+ "new": [
+  "eachSideIsReadWithOnePairOfSigns",
+  "aSideBelowZeroIsLeftUnread",
+  "entriesThatAreNotFiniteAndAQuotientThatOverflowsGiveNoBound",
+  "aStoredZeroIsNoEntryOfTheRow",
+  "theVariableUpperBoundsOfAScaledProblemStopTheProcess",
+  "atAPointAdmittedWithAToleranceTheDistanceIsBelowZero"
+ ],
+ "mutants": [
+  {
+   "name": "finding 1a: the sign of a_x is not looked at on the upper side",
+   "old": "                let upperSide = lp.ru[i] == 0 && x.value > 0 && y.value < 0\n",
+   "new": "                let upperSide = lp.ru[i] == 0 && y.value < 0\n"
+  },
+  {
+   "name": "finding 1b: the sign of a_x is not looked at on the lower side",
+   "old": "                let lowerSide = lp.rl[i] == 0 && x.value < 0 && y.value > 0\n",
+   "new": "                let lowerSide = lp.rl[i] == 0 && y.value > 0\n"
+  },
+  {
+   "name": "finding 1c: the sign of a_y is not looked at on the lower side",
+   "old": "                let lowerSide = lp.rl[i] == 0 && x.value < 0 && y.value > 0\n",
+   "new": "                let lowerSide = lp.rl[i] == 0 && x.value < 0\n"
+  },
+  {
+   "name": "finding 1 (the fourth of the kind): the sign of a_y is not looked at on the upper side",
+   "old": "                let upperSide = lp.ru[i] == 0 && x.value > 0 && y.value < 0\n",
+   "new": "                let upperSide = lp.ru[i] == 0 && x.value > 0\n"
+  },
+  {
+   "name": "finding 3: an upper side below 0 is read",
+   "old": "                let upperSide = lp.ru[i] == 0 && x.value > 0 && y.value < 0\n",
+   "new": "                let upperSide = lp.ru[i] <= 0 && x.value > 0 && y.value < 0\n"
+  },
+  {
+   "name": "finding 3: a lower side above 0 is read",
+   "old": "                let lowerSide = lp.rl[i] == 0 && x.value < 0 && y.value > 0\n",
+   "new": "                let lowerSide = lp.rl[i] >= 0 && x.value < 0 && y.value > 0\n"
+  },
+  {
+   "name": "finding 5a: entries that are not finite are not left out",
+   "old": "                guard x.value.isFinite, y.value.isFinite else { continue }\n",
+   "new": ""
+  },
+  {
+   "name": "finding 5b: a quotient that is not finite is stored",
+   "old": "                guard bound.isFinite, bound > 0 else { continue }\n",
+   "new": "                guard bound > 0 else { continue }\n"
+  },
+  {
+   "name": "finding 6a: every stored entry is counted, a zero too",
+   "old": "            for k in lp.aT.colStart[i]..<lp.aT.colStart[i + 1] where lp.aT.values[k] != 0 {\n                let entry = (column: lp.aT.rowIndex[k], value: lp.aT.values[k])\n                if first == nil {",
+   "new": "            for k in lp.aT.colStart[i]..<lp.aT.colStart[i + 1] {\n                let entry = (column: lp.aT.rowIndex[k], value: lp.aT.values[k])\n                if first == nil {"
+  },
+  {
+   "name": "finding 6b: a scaled problem is not refused",
+   "old": "    static func variableUpperBounds(of lp: CompiledLP) -> [Int32: (binary: Int32, bound: Double)] {\n        precondition(lp.scaling == nil, \"MIRCuts: the problem must be the unscaled one\")\n",
+   "new": "    static func variableUpperBounds(of lp: CompiledLP) -> [Int32: (binary: Int32, bound: Double)] {\n"
+  },
+  {
+   "name": "finding 5a with the next guard: entries that are not finite are not left out and a bound of 0 is stored",
+   "old": "                guard x.value.isFinite, y.value.isFinite else { continue }\n                let bound = Tableau.quotientUpward(abs(y.value), abs(x.value))\n                guard bound.isFinite, bound > 0 else { continue }\n",
+   "new": "                let bound = Tableau.quotientUpward(abs(y.value), abs(x.value))\n                guard bound.isFinite else { continue }\n"
+  }
+ ]
+}

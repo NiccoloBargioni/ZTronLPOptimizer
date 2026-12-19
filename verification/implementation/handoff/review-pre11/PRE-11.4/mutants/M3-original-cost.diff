@@ -1,0 +1,13 @@
+--- Presolve.orig.swift	2026-12-12 22:57:25
++++ Presolve.M3.swift	2026-12-12 22:58:31
+@@ -859,8 +859,8 @@
+     /// would find 0 here if the dual were written in the walk.
+     private func writeFreeSingletonDuals(into full: inout [Double]) {
+         for step in steps {
+-            if case .freeColumnSingleton(_, let row, let coefficient, let cost, _) = step {
+-                full[row] = cost / coefficient
++            if case .freeColumnSingleton(let column, let row, let coefficient, _, _) = step {
++                full[row] = original.c[column] / coefficient
+             }
+         }
+     }

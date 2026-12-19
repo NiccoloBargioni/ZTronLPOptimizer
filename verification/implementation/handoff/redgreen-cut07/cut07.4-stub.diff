@@ -1,0 +1,11 @@
+--- ../orig/GomorySeparation.swift	2026-12-12 12:18:32
++++ Sources/ZTronLPBranchAndBound/Cuts/GomorySeparation.swift	2026-12-12 12:18:57
+@@ -126,7 +126,7 @@
+             switch gomoryCut(
+                 fromRow: row, lp: lp, basis: basis, x: x, bounds: bounds, integer: flags, minEfficacy: minEfficacy)
+             {
+-            case .success(let cut): cuts.append(cut)
++            case .success: refused.append(.cleaned)
+             case .failure(let refusal): refused.append(refusal)
+             }
+         }

@@ -1,0 +1,10 @@
+{
+ "step": "PRE-14.5",
+ "cells": [
+  {
+   "old": "in ascending order; statistics count each. | `threeCopiesOfARowLeaveOne`",
+   "add": " **Amended 2026-12-13, before the build.** Each merge passes the test of step 2 on its own, against the kept row's entries. The postsolve undoes the merges in reverse: a later merge that supplied the active end takes the dual, and the earlier one then sees dual 0 and a basic logical and gives its removed row the same (`DuplicateRowsMerge.lean`, statement 2, three rows)."
+  }
+ ],
+ "note": "PRE-14.5 amended before the build: each merge is tested on its own; the postsolve undoes them in reverse and an earlier merge sees dual 0 and a basic logical when a later one took the dual."
+}

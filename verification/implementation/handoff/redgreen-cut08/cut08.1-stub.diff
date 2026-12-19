@@ -1,0 +1,69 @@
+# stub.diff of CUT-08.1: what turns the step's code (-) into the code its tests were shown red against (+):
+# a function that answers nil
+--- /private/tmp/claude-501/s/496794050816/scratchpad/kits/CUT-08.1/files/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 12:43:01
++++ /private/tmp/claude-501/s/496794050816/scratchpad/kits/CUT-08/gen/stub/KnapsackCoverCuts.swift	2026-12-12 12:43:01
+@@ -29,61 +29,11 @@
+ /// **Validity.** As in `GomoryCuts`: what is returned holds at every point the problem row
+ /// and the bounds admit, or nothing is returned. `nil` is always valid.
+ enum KnapsackCoverCuts {
+-    /// The upper side of row i of `lp`, `Σ a_j·x_j ≤ ru_i`, as a knapsack row, or `nil` where it
+-    /// gives none. (The state after CUT-08.1 of §6.6: the lower side, the complementing, the
+-    /// substitution of the other columns and the rows without a cover are CUT-08.2 to 08.5.)
+-    ///
+-    /// **The columns**, in the order of the row's entries in the matrix (ascending column):
+-    /// - a stored entry that is exactly 0, of either sign, is no item and needs no bound: its
+-    ///   column is not looked at;
+-    /// - a **binary** column, which is an integer column (`integer`) whose bounds (`bounds`)
+-    ///   are exactly 0 and 1, is the item `(j, a_j, false)`, the weight the stored entry. A
+-    ///   weight below 0 is not complemented yet (CUT-08.3).
+-    ///
+-    /// The capacity is `ru_i`, exactly. The row returned is the row itself: it holds wherever
+-    /// the row does.
+-    ///
+-    /// **`nil`**: `upperSide` is `false` (CUT-08.2); `ru_i` has no bound or is a NaN; a stored
+-    /// coefficient that is not 0 is infinite or a NaN; a column with such a coefficient is not
+-    /// binary (CUT-08.4).
+-    ///
+-    /// **Assumes** that `lp.aT` is the transpose of `lp.a` with each row's entries in ascending
+-    /// column order and no column twice, as `CompiledLP` builds it, and that `integer` flags
+-    /// integer columns of `lp`.
+-    ///
+-    /// Cost: O(length of row i), and O(n) for the flags when they are not handed in.
+-    ///
+-    /// - Parameters:
+-    ///   - bounds: the bounds of the columns, of which the first `lp.n` (the structural
+-    ///     columns) are read; `nil` for the problem's own, `lp.xl` and `lp.xu`.
+-    ///   - integer: one flag per structural column, of which the first `lp.n` are read
+-    ///     (`GomoryCuts.integerFlags(of:)` can be handed in); `nil` for `lp.integerMask()`.
+-    /// - Precondition: `lp.scaling == nil` (a scaled column is `x_j / s_j`, which is not
+-    ///   binary where `x_j` is); `0 ≤ i < lp.m`; `bounds` and `integer`, when given, have at
+-    ///   least `lp.n` entries.
++    /// The stub the tests of CUT-08.1 are shown red against: no row gives a knapsack row.
+     static func knapsackRow(
+         row i: Int, upperSide: Bool, lp: CompiledLP, bounds: GomoryCuts.Bounds? = nil, integer: [Bool]? = nil
+     ) -> KnapsackRow? {
+-        precondition(lp.scaling == nil, "KnapsackCoverCuts: the problem must be the unscaled one")
+-        precondition(i >= 0 && i < lp.m, "KnapsackCoverCuts: no such row")
+-        let (lower, upper) = (bounds?.lower ?? lp.xl, bounds?.upper ?? lp.xu)
+-        let flags = integer ?? lp.integerMask()
+-        precondition(
+-            lower.count >= lp.n && upper.count >= lp.n, "KnapsackCoverCuts: one pair of bounds per structural column")
+-        precondition(flags.count >= lp.n, "KnapsackCoverCuts: one integer flag per structural column")
+-        // The lower side: CUT-08.2.
+-        guard upperSide else { return nil }
+-        let capacity = lp.ru[i]
+-        guard capacity.isFinite else { return nil }
+-        var items: [(column: Int32, weight: Double, complemented: Bool)] = []
+-        for p in lp.aT.range(ofColumn: i) {
+-            let j = Int(lp.aT.rowIndex[p])
+-            let a = lp.aT.values[p]
+-            if a == 0 { continue }
+-            // A column that is not binary: CUT-08.4.
+-            guard a.isFinite, flags[j] && lower[j] == 0 && upper[j] == 1 else { return nil }
+-            items.append((Int32(j), a, false))
+-        }
+-        return KnapsackRow(items: items, capacity: capacity)
++        _ = (i, upperSide, lp, bounds, integer)
++        return nil
+     }
+ }

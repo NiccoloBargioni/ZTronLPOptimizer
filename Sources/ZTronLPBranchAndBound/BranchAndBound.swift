@@ -95,7 +95,9 @@ public struct IncumbentEvent: Sendable, Hashable {
 public struct BranchAndBoundAnalysis<RootAnalysis: SolutionAnalysis>: AnalysisDecorator, BasisProviding {
     /// MIP status, incumbent objective, proven bound.
     public let base: SolveRecord
-    /// The engine's full analysis of the root LP.
+    /// The engine's full analysis of the root LP: the relaxation of the problem as given,
+    /// without cutting planes (specification v0.2 §6.8). What the cuts made of its bound is in
+    /// `cuts`.
     public let root: RootAnalysis
     /// The relative gap between incumbent and bound; `nil` without an incumbent.
     public let gap: Double?
@@ -103,12 +105,22 @@ public struct BranchAndBoundAnalysis<RootAnalysis: SolutionAnalysis>: AnalysisDe
     public let nodesOpen: Int
     /// The LP iterations of the search: the root, every node LP, the dives and the
     /// strong-branching probes, each as its engine counted it. The probes of a node engine
-    /// that does not implement `countedProbe` are not counted.
+    /// that does not implement `countedProbe` are not counted. The re-solves of the cut loop
+    /// are not in this number: they are `cuts.lpIterations`. An answer given before the tree
+    /// without an optimum (a root LP that is infeasible, unbounded or unfinished; a model that
+    /// the bounds or the cut loop prove infeasible) has 0 here: the root's iterations are then
+    /// in `root` alone.
     public let lpIterations: Int
     public let incumbents: Int
     /// Objective, node, seconds, source.
     public let incumbentHistory: [IncumbentEvent]
-    /// What the cutting planes did; `.empty` when none ran.
+    /// What the cutting planes did at the root (specification v0.2 §6.8); `.empty` when no
+    /// family is switched on, when the search ended
+    /// before the loop (a root LP that is not optimal, a model without integer columns) and
+    /// when the loop made no round, except that its seconds and what its separators found and
+    /// refused are then still counted. `rootBoundBefore` is the checked bound of the root LP,
+    /// the one the tree would have started from: `root.objectiveValue` up to rounding, and
+    /// infinite where the engine gives no checked bound.
     public let cuts: CutSummary
 
     public init(
@@ -151,7 +163,12 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
     public let branching: BranchingRule
     public let nodeSelection: NodeSelection
     public let heuristics: Heuristics
-    /// The cutting planes (§6.9); `.none` by default. The search does not read it yet. Ask `cuts.anyFamilyOn`, not `== .none`, whether cuts can run.
+    /// The cutting planes (specification v0.2 §6.9); `.none` by default. With a family switched
+    /// on, the cut loop (§6.3) runs once, after the root LP of a model with integer columns
+    /// and before the tree. An engine whose state is not a `Basis` has the LP solved by the loop
+    /// itself and the LP with the cuts solved again by the engine (§6.4). The tree then searches the LP with the cuts that
+    /// are binding at the end of the loop as rows, and starts from the loop's bound. Ask
+    /// `cuts.anyFamilyOn`, not `== .none`, whether cuts can run.
     public let cuts: Cuts
     public let gap: Gap
     /// The most nodes the search processes; the root always counts as one. Reaching the limit
@@ -171,6 +188,11 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
         branching: BranchingRule = .pseudocost(reliability: 4),
         nodeSelection: NodeSelection = .bestBoundWithPlunging(maxDepth: 32),
         heuristics: Heuristics = .default,
+        // `.none` by the verdict of specification v0.2 §11 (row CUT-18.3, `ZTronLPBenchmarks mip-cuts`
+        // in a release build on 2026-12-18, 8 cores): primal nodes, optimal 10/10, nodes halved on
+        // 4 of 10 (5 needed), worst slowdown 3.95x (1.25x allowed), seconds 19.4 -> 28.6; dual
+        // nodes, optimal 9/10 (`egout` ended in a numerical failure), nodes halved on 4, worst
+        // slowdown 1.81x, seconds 18.2 -> 18.8.
         cuts: Cuts = .none,
         gap: Gap = Gap(relative: 1e-4, absolute: 1e-6),
         nodeLimit: Int? = nil,
@@ -212,6 +234,8 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
         let deadline = Deadline.after(seconds: context.timeLimit)
         let nested = context.nested()
         var warnings: [String] = []
+        // What the cut loop did; `.empty` for every answer given before it runs.
+        var cutSummary = CutSummary.empty
 
         // Bound-only presolve: integer bounds rounded inward and singleton rows turned into
         // bounds, with every row and column kept so that node LPs, bases and bound changes
@@ -243,7 +267,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
                 root: root, gap: gap, nodesProcessed: summary?.nodesProcessed ?? 0,
                 nodesOpen: summary?.nodesOpen ?? 0, lpIterations: summary?.lpIterations ?? 0,
                 incumbents: summary?.incumbentHistory.count ?? 0,
-                incumbentHistory: summary?.incumbentHistory ?? [], cuts: .empty)
+                incumbentHistory: summary?.incumbentHistory ?? [], cuts: cutSummary)
         }
 
         // MARK: Root LP
@@ -270,9 +294,9 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
             warnings.append("bound tightening found the model infeasible: \(reason)")
             return finished(.infeasible, root: rootAnalysis)
         }
-        let rootObjective: Double
-        let rootX: [Double]
-        let rootReducedCosts: [Double]
+        var rootObjective: Double
+        var rootX: [Double]
+        var rootReducedCosts: [Double]
         switch rootResult.outcome {
         case .infeasible:
             return finished(.infeasible, root: rootAnalysis)
@@ -304,26 +328,114 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
             return finished(.optimal, root: rootAnalysis, objective: objective, bound: objective, primal: rootX, gap: 0, summary: only)
         }
 
+        // The root is node 0. Its bound follows the rule of every node (STB-03.5): the smaller
+        // of its objective and the checked bound; with no checked bound, no parent's either.
+        var rootBound = rootResult.nodeBound(objective: rootObjective, parent: -.infinity)
+
+        // MARK: Cutting planes (specification v0.2 §6.3, §6.8)
+
+        // What the tree searches: `lp`, or `lp` with the cuts that the loop kept as rows under
+        // its own. The columns are the same, so incumbents, bound changes and reduced costs
+        // mean what they meant.
+        var searchLP = lp
+        var rootBasis = rootResult.state
+        if cuts.anyFamilyOn {
+            let flip: Double = lp.sense == .maximize ? -1 : 1
+            // The loop works on a basis. An engine whose state is one hands over its root's; for
+            // any other state type the loop solves the LP itself, by the dual simplex without
+            // presolve, and the engine solves the LP with the cuts once more (§6.4).
+            var start: (x: [Double], basis: Basis, bound: Double, iterations: Int)?
+            if let basis = rootResult.state as? Basis {
+                start = (rootX, basis, rootBound, 0)
+            } else {
+                var own = Simplex(.dual, presolve: false).makeEngine(for: lp, context: nested)
+                let outcome = try await own.run(
+                    method: .dual, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+                // Anything but an optimum, a stop included, leaves the search without cuts: the
+                // gate says a stop again at the root's expansion.
+                if case .optimal = outcome.status {
+                    let checked = CutLoop.bound(on: lp, y: outcome.y, near: outcome.x)
+                    let own = checked.map { Swift.min(outcome.objective, $0) } ?? -.infinity
+                    start = (outcome.x, outcome.basis, Swift.max(rootBound, own), outcome.iterations)
+                }
+            }
+            if let start {
+                // The loop starts from the root's checked bound, and a stop inside it ends the loop
+                // and not the search (§6.8): the gate says so again at its next check, which is an
+                // engine run of the root's expansion (a dive, a probe) or the worker's first node.
+                let loop = try await CutLoop.runCutLoop(
+                    lp: lp, x: start.x, basis: start.basis, objective: start.bound, options: cuts,
+                    tolerances: tolerances, context: nested, gate: &gate)
+                cutSummary = loop.summary
+                cutSummary.lpIterations += start.iterations
+                // One event for each round that raised the bound, by the rule of the tree's own
+                // bound events, which go on from the last of these.
+                var reported = rootBound
+                for bound in loop.roundBounds where bound > reported {
+                    reported = bound
+                    if let event = await tree.boundEvent(bound, flip: flip) { await sink.emit(event) }
+                }
+                if loop.infeasible {
+                    // The LP with the cuts has no point, and the cuts hold at every integer point
+                    // of the problem (`C4` of `verification/lean/CutLoopRounds.lean`).
+                    return finished(.infeasible, root: rootAnalysis)
+                }
+                if loop.summary.rounds > 0 {
+                    // The root of the tree is the root of the LP with the cuts: the last re-solve of
+                    // the loop for a basis state, the engine's own solve of it otherwise. The engine
+                    // of the root LP was built on `lp`; the tree's engines are built on the LP with
+                    // the cuts. The loop's bound is checked and never below the root's (§6.8).
+                    if let state = loop.basis as? Engine.State, let objective = loop.objective,
+                        let reducedCosts = loop.reducedCosts
+                    {
+                        searchLP = loop.lp
+                        worker = engine.makeWorker(lp: searchLP, context: nested)
+                        (rootBasis, rootObjective, rootX, rootReducedCosts) = (state, objective, loop.x, reducedCosts)
+                        rootBound = loop.bound
+                    } else if !(rootResult.state is Basis) {
+                        var cutWorker = engine.makeWorker(lp: loop.lp, context: nested)
+                        do {
+                            let again = try await engine.solveRoot(&cutWorker, gate: &gate)
+                            cutSummary.lpIterations += again.iterations
+                            switch again.outcome {
+                            case .optimal(let objective, let x, let reducedCosts):
+                                searchLP = loop.lp
+                                worker = cutWorker
+                                (rootBasis, rootObjective, rootX, rootReducedCosts) = (again.state, objective, x, reducedCosts)
+                                rootBound = Swift.max(loop.bound, again.nodeBound(objective: objective, parent: rootBound))
+                            case .infeasible:
+                                return finished(.infeasible, root: rootAnalysis)
+                            default:
+                                // No answer of the engine on the LP with the cuts: the search goes on
+                                // without them, on the root it has.
+                                cutSummary.kept = 0
+                            }
+                        } catch is StopSignal {
+                            cutSummary.kept = 0
+                        }
+                    }
+                }
+            }
+        }
+
         // MARK: Tree search
 
         let rootState = NodeState(
-            state: rootResult.state, objective: rootObjective,
-            reducedCosts: Array(rootReducedCosts.prefix(lp.n)), values: rootX)
+            state: rootBasis, objective: rootObjective,
+            reducedCosts: Array(rootReducedCosts.prefix(searchLP.n)), values: rootX)
         var evaluator: (any BatchedActivityEvaluating)? = nil
         if heuristics.rounding, let provider = context.candidateKernels {
-            evaluator = await provider.activityEvaluator(for: lp, policy: context.metal)
+            evaluator = await provider.activityEvaluator(for: searchLP, policy: context.metal)
         }
         let search = TreeSearch(
-            engine: engine, lp: lp, isInteger: lp.integerMask(), branching: branching, heuristics: heuristics,
-            gap: gap, objectiveStep: Self.objectiveStep(of: lp), integrality: tolerances.integrality,
-            feasibility: tolerances.primalFeasibility, nodeIterationLimit: Swift.max(1_000, 10 * (lp.m + lp.n)),
+            engine: engine, lp: searchLP, isInteger: searchLP.integerMask(), branching: branching,
+            heuristics: heuristics, gap: gap, objectiveStep: Self.objectiveStep(of: lp),
+            integrality: tolerances.integrality, feasibility: tolerances.primalFeasibility,
+            nodeIterationLimit: Swift.max(1_000, 10 * (searchLP.m + searchLP.n)),
             tree: tree, sink: sink, deadline: deadline, rootState: rootState,
             budget: ConcurrencyBudget(threads: threads, occupied: workerCount), context: nested,
             evaluator: evaluator, seed: seed, flip: lp.sense == .maximize ? -1 : 1)
 
-        // The root is node 0. Its bound follows the rule of every node (STB-03.5): the smaller
-        // of its objective and the checked bound; with no checked bound, no parent's either.
-        let rootBound = rootResult.nodeBound(objective: rootObjective, parent: -.infinity)
         let rootNode = Node<Engine.State>(
             id: 0, changes: [], bound: rootBound, depth: 0, estimate: rootObjective, parentState: nil,
             branch: nil, attempt: 0)
@@ -336,7 +448,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
             let expansion = try await search.expand(
                 node: rootNode, changes: [], objective: rootObjective, bound: rootBound, x: rootX,
                 reducedCosts: rootReducedCosts,
-                state: rootResult.state, worker: &worker, gate: &gate, scratch: &rootScratch)
+                state: rootBasis, worker: &worker, gate: &gate, scratch: &rootScratch)
             rootChildren = expansion.children
             rootPruned = expansion.pruned
             rootIterationsTotal += expansion.iterations
@@ -466,6 +578,7 @@ extension BranchAndBound where Engine == Simplex {
         branching: BranchingRule = .pseudocost(reliability: 4),
         nodeSelection: NodeSelection = .bestBoundWithPlunging(maxDepth: 32),
         heuristics: Heuristics = .default,
+        // `.none`: the verdict of row CUT-18.3, with its figures, is at the other initializer.
         cuts: Cuts = .none,
         gap: Gap = Gap(relative: 1e-4, absolute: 1e-6),
         nodeLimit: Int? = nil,
@@ -475,6 +588,37 @@ extension BranchAndBound where Engine == Simplex {
         self.init(
             engine: Simplex(.primal), branching: branching, nodeSelection: nodeSelection, heuristics: heuristics,
             cuts: cuts, gap: gap, nodeLimit: nodeLimit, deterministic: deterministic, seed: seed)
+    }
+}
+
+extension BranchAndBound where Engine == Simplex {
+    /// The cuts that a search with `cuts` would hand to its tree: the bounds-only presolve, the
+    /// root LP by `engine`, and the cut loop, as `search` runs them (specification v0.2 §6.8;
+    /// row CUT-17.3). A test reads them to check them against a known optimum. `[]` where the
+    /// model has no integer column, the presolve or the root LP does not end with a point, or
+    /// the loop makes no round.
+    ///
+    /// The cuts are those of the problem after the bounds-only presolve, which keeps every row
+    /// and column: they hold at every integer point of `problem` that the presolve keeps (all
+    /// of the feasible ones).
+    static func rootCuts(
+        _ problem: CompiledLP, context: SolveContext, cuts: Cuts = .default, engine: Simplex = Simplex(.primal)
+    ) async throws -> [Cut] {
+        let tolerances = engine.searchTolerances
+        let pre = Presolve.run(problem, tolerances: tolerances, mode: .boundsOnly)
+        if case .infeasible = pre.outcome { return [] }
+        let lp = pre.reduced
+        guard lp.hasIntegerColumns, cuts.anyFamilyOn else { return [] }
+        let nested = context.nested()
+        var worker = engine.makeWorker(lp: lp, context: nested)
+        var gate = WorkGate(deadline: Deadline.after(seconds: context.timeLimit))
+        let root = try await engine.solveRoot(&worker, gate: &gate)
+        guard case .optimal(let objective, let x, _) = root.outcome else { return [] }
+        let bound = root.nodeBound(objective: objective, parent: -.infinity)
+        let loop = try await CutLoop.runCutLoop(
+            lp: lp, x: x, basis: root.state, objective: bound, options: cuts, tolerances: tolerances,
+            context: nested, gate: &gate)
+        return loop.infeasible ? [] : loop.cuts
     }
 }
 

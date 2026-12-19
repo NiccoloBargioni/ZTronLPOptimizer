@@ -1,0 +1,59 @@
+CUT-05.15: tests removed and tests ported (CutTests.swift: 96 -> 89 tests; filter CutTests 126 -> 119 with the 30 of CutTests+ReviewGaps.swift)
+
+REMOVED, named by the row (the claim was about the error of the row; proved again in CUT-05.8 and CUT-05.16):
+  theRowErrorWeighsABasicColumnByItsBounds
+  aCorrectlyFactoredBasisKeepsItsRowsWhateverTheBounds
+  theRowErrorCoversAMissAtEveryFeasiblePoint
+
+REMOVED, not named by the row (each is about rowError, weight or the refusal of a row for a status, which left):
+  aRowWhoseSolveIsOffCarriesItsError
+  theRowErrorWeighsAMissByTheBasicValue
+  theRowErrorIsInTheUnitsOfTheProblem
+  aStatusWithoutAFiniteBoundDisqualifiesTheRow   (what stands of it: everyColumnOfTheRowIsShifted, aRowThatCannotBeShiftedSaysWhy)
+
+PORTED, named by the row, same name:
+  tableauRowsMatchTheDenseComputation            -> Tableau.row(ofBasicColumn:) (every column of [A -I])
+  anExactSumCarriesNoBound                       -> Tableau.row, GomoryCuts.shifted(_:lp:basis:x:)
+  theTableauRowCarriesTheBasicValue              -> Tableau.row
+  theShiftFlipsColumnsAtUpper                    -> GomoryCuts.shifted(_:lp:basis:x:)
+  anEntryWithinItsRoundingBoundIsKeptWithItsBound -> GomoryCuts.shifted(_:lp:basis:x:)
+  theRightHandSideComesFromTheBounds             -> GomoryCuts.shifted(_:lp:basis:x:)
+  theRaisedCoefficientCoversTheEntrysRounding    -> GomoryCuts.coefficients(of:)
+  theCutOfARowCarriesItsFractionAndItsError      -> GomoryCuts.gomoryRow(_:lp:basis:x:), coefficients(of:)
+  gammaForIntegerColumnsMatchesTheFormula        -> GomoryCuts.gammaUpward(integer:f0:)
+  gammaForContinuousColumnsMatchesTheFormula     -> GomoryCuts.gammaUpward(continuous:f0:)
+
+PORTED, named by the row, new name:
+  theTextbookExampleGivesThePublishedCut -> theTextbookExampleGivesItsCut
+  aFreeNonbasicColumnDisqualifiesTheRow  -> aFreeNonbasicColumnIsEliminatedOrRefused
+
+PORTED, not named by the row, same name (they called the first design's row or shift):
+  aBadlyScaledBasisIsFactored
+  aTableauRowOnAHandComputedBasis
+  aStructuralEntryCarriesItsRoundingBound
+  anEntryThatOverflowedIsHandedOut
+  theExactnessOfASumIsAProof                     -> Tableau.measuredDot
+  aProductThatUnderflowsIsNotAnExactZero
+  theValueIsThePointsCoordinateNotTheRowsRightHandSide
+  fixedAndFreeColumnsAndBothLogicalSidesAreNonbasic
+  theSparseQRTableauMatchesTheDenseComputation
+  theErrorOfTheRightHandSideCoversAnUnderflowAndIsSummedUpward
+  integerLogicalsAreRecognized
+  aLogicalOfAnIntegerRowIsShiftedAsAnInteger
+
+PORTED, not named by the row, new name:
+  anEntryThatIsRoundingNoiseIsHandedOutWithinItsBound -> anEntryThatIsRoundingNoiseIsHandedOut
+  theRowErrorIsSummedUpward -> sumsAndProductsAreRoundedUpward   (its sumUpward and productUpward cases; the cases on weight and the row error removed)
+
+KEPT, with a test-local copy of removed code as the reference they measure against:
+  theDotProductIsMeasuredToSecondOrder, everyLossOfAMeasuredSumReachesItsError   (firstOrderDot: the body of Tableau.dot)
+  theRoundingOfGammaIsMeasured, everyOperationOfGammaIsRoundedTowardTheWeakerCut (nearestGamma(integer:f0:), nearestGamma(continuous:f0:): the bodies of gamma(integer:f0:), gamma(continuous:f0:))
+
+HELPERS of CutTests.swift:
+  removed: valueError(terms:...), rowValue, shiftedValue, dot
+  changed: expectRowsMatchDense (no maxError, no return value), expectValuesMatchDense, expectShiftMatchesDense, integerInverseModel (rl:), shiftRow (a Tableau.Row), sameTerms
+  added:   firstOrderDot (2), nearestGamma (2), shiftPoint, parts, coefficients(_:onLogical:), refusal(_:) for the result of the coefficients
+
+CALLS RENAMED in the coordinator's files (tableau.wholeRow(ofBasicColumn: -> tableau.row(ofBasicColumn:), nothing else):
+  CutTests+ReviewGaps.swift: lines 65, 561, 598
+  CutReviewFindingTests.swift: line 497

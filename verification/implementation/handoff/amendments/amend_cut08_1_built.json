@@ -1,0 +1,10 @@
+{
+ "step": "CUT-08.1",
+ "cells": [
+  {
+   "old": "gives weights 3, 4, 5 and capacity 8. | Fable 5.2 · high",
+   "add": " Built 2026-12-12 with the other four steps of the group by one fresh author (Fable 5.2 · high; 175,878 tokens, 26 tool calls, 23.4 minutes for five steps of 8) in a scratch copy and applied by the session, step by step from the author's snapshots. `struct KnapsackRow` and `KnapsackCoverCuts.knapsackRow(row:upperSide:lp:bounds:integer:)` in the new file `Cuts/KnapsackCoverCuts.swift`; tests in the new file `CutTests+Knapsack.swift` (4 at this step, red against a function that answers `nil`: 5 issues). The mathematics was proved first: `verification/lean/KnapsackRow.lean` (K1 to K8; Opus 5.5 · high, 145,847 tokens, 2.1 minutes; compiled in the repository, exit 0: `handoff/redgreen-cut08/lean-KnapsackRow-compile.txt`). The author's choices where the row is silent: the bounds and the integer flags can be handed in (a node's bounds give a row of that node); a binary is an integer flag with bounds exactly 0 and 1; a stored 0 is no item; the items keep the matrix's order of the row (ascending column); a problem that is scaled is a precondition failure. Filter `CutTests`: 204 of 204 at the apply (`handoff/redgreen-cut08/cut08.1-*`)."
+  }
+ ],
+ "note": "Built with CUT-08.2 to 08.5 by one fresh author agent (Fable 5.2 at high effort, as the rows name it; 175,878 tokens, 26 tool calls, 23.4 minutes for the five) after the Lean proof KnapsackRow.lean (K1 to K8, Opus 5.5 at high effort): KnapsackRow and knapsackRow in the new file KnapsackCoverCuts.swift, 4 tests, red against a function answering nil (5 issues). CutTests 204 of 204."
+}

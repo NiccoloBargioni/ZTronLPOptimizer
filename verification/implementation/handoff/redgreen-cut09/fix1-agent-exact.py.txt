@@ -1,0 +1,46 @@
+from fractions import Fraction as F
+import math
+u52 = F(1, 2**52); tiny = F(1, 2**1074)
+f = F(1e-7); f0 = F(1e-9); r = F(10000) * u52
+def rho(n):
+    g = n * u52
+    return g + max(r, f0) * (1 + g)
+def K(n, b, largest, compl=(), subs=(), feas=f):
+    # subs: list of (a, beta)
+    p = rho(n); unit = min(F(1), largest) if largest > 0 else F(1)
+    alpha = max(feas * unit, f0 * max(F(1), abs(b))) + 2 * n * tiny
+    cap = b + alpha + (1 + p) * sum(compl, F(0)) - sum((a * be - p * abs(a) * abs(be) for a, be in subs), F(0))
+    return cap / (1 - p), cap, p, alpha
+def tol(bound, feas=f):
+    return max(feas + r * abs(F(bound)), f0)
+def show(name, k):
+    lo = math.nextafter(float(k), -math.inf) if F(float(k)) > k else float(k)
+    print(name, "K_exact≈%.20g" % float(k), "lo=%r" % lo, "hi(8 ulp)=%r" % (lo + 8 * math.ulp(lo)))
+# (a) 3x+4y+5z <= 8, n=3
+show("a upper", K(3, F(8), F(5))[0])
+# (b) 3x+4y+5z >= 4: b=-4, complemented 3,4,5
+show("b lower", K(3, F(-4), F(5), compl=(F(3), F(4), F(5)))[0])
+# (c) 3x - 2y <= 2: complemented 2
+show("c compl", K(2, F(2), F(3), compl=(F(2),))[0])
+# (d) 3x+4y+5z+w <= 9, w in [1,5] cont: a=1, beta = 1 - tol(1)
+be = F(1) - tol(1); show("d lower bound", K(4, F(9), F(5), subs=((F(1), be),))[0]); print("  beta", float(be))
+# (e) 3x+4y+5z-w <= 6, w in [0,2]: a=-1, beta = 2 + tol(2)
+be = F(2) + tol(2); show("e upper bound", K(4, F(6), F(5), subs=((F(-1), be),))[0]); print("  beta", float(be))
+# (f) sum of 1000 x <= 500.5
+show("f many", K(1000, F(500.5), F(1))[0])
+print("rho(3)=%r rho(1000)=%r" % (float(rho(3)), float(rho(1000))))
+# T9c: 0.8x+1.1y<=1.9
+k = K(2, F(1.9), F(1.1))[0]; print("0.8+1.1 =", float(F(0.8)+F(1.1)), "K", float(k), F(0.8)+F(1.1) <= k)
+# search-not-oracle: x+y <= 2-5e-8
+k = K(2, F(2-5e-8), F(1))[0]; print("2-5e-8: K", float(k), 2 > k)
+# oracle-not-search: 1000x+1000y <= 2000-1e-6
+k = K(2, F(2000-1e-6), F(1000))[0]; print("2000-1e-6: K", float(k), 2000 > k)
+# larger feasibility: x+y <= 2-5e-6
+print("2-5e-6 f=1e-7: K", float(K(2, F(2-5e-6), F(1))[0]), " f=1e-5:", float(K(2, F(2-5e-6), F(1), feas=F(1e-5))[0]))
+print("--- whole data: two items, weights summing to b + 1, capacity b")
+for b in [10**8, 4*10**8, 49*10**7, 499999999, 5*10**8, 501*10**6, 6*10**8, 10**9]:
+    k = K(2, F(b), F(b // 2 + 1))[0]
+    print(b, "W=b+1 certified" if F(b + 1) > k else "W=b+1 LOST", "K-b=%.6f" % float(k - b))
+for b in [490000000, 500000000]:
+    k = K(2, F(b), F(b // 2 + 1))[0]
+    print(b, "K - b = %.12f" % float(k - b))

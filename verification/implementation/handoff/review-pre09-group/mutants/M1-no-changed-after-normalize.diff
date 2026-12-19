@@ -1,0 +1,11 @@
+--- /private/tmp/claude-501/s/917492272677/scratchpad/review-pre09/mutants/orig-DominatedColumns.swift	2026-12-12 18:26:25
++++ /private/tmp/claude-501/s/917492272677/scratchpad/review-pre09/pkg/Sources/ZTronLPCore/Model/PresolveRules+DominatedColumns.swift	2026-12-12 18:26:56
+@@ -151,7 +151,7 @@
+             // bounds first, where that rule is on; bounds that cross by noise become one value.
+             let before = (xl[j], xu[j])
+             if let reason = normalizeBounds(j) { return reason }
+-            if before != (xl[j], xu[j]) { changed = true }
++            // MUTANT M1
+             // The lower-bound case first (a cost of 0 or −0.0 passes both).
+             let value: Double
+             let atUpper: Bool

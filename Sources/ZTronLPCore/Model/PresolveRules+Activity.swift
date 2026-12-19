@@ -47,6 +47,16 @@ extension PresolveWorkspace {
     /// plain quotients: rounding inward for an integer column and the rule that a bound is
     /// replaced only when it improves enough are the caller's (M1).
     ///
+    /// `L'` and `U'` are read rounded outward (`RowActivity.minActivityBelow`,
+    /// `maxActivityAbove`; PRE-12.1), so that the residual never claims more than the data:
+    /// a bound from an outward residual is never inside the bound from the exact one
+    /// (`ImpliedFreeColumns.lean`: `outward_upper_pos`, `outward_lower_pos`,
+    /// `outward_lower_neg`, `outward_upper_neg`). Where the sums are exact and the residual
+    /// is a double (integer data of moderate size) it is the same double as before. The
+    /// difference and the quotient are rounded to nearest, each by up to half a unit in the
+    /// last place, in either direction: the bound as a double can lie up to one unit in the
+    /// last place inside the exact implied bound.
+    ///
     /// Looks the coefficient up in the column: O(column length). A rule that walks a row has
     /// the coefficient at hand and calls `impliedBounds(column:row:coefficient:)`.
     ///
@@ -73,17 +83,101 @@ extension PresolveWorkspace {
         var fromUpperSide: Double?
         var fromLowerSide: Double?
         if ru[row] < .infinity {
-            let rest = activity.minActivity(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
+            let rest = activity.minActivityBelow(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
             let bound = (ru[row] - rest) / coefficient
             if rest.isFinite && bound.isFinite { fromUpperSide = bound }
         }
         if rl[row] > -.infinity {
-            let rest = activity.maxActivity(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
+            let rest = activity.maxActivityAbove(row, withoutEntry: coefficient, lower: xl[column], upper: xu[column])
             let bound = (rl[row] - rest) / coefficient
             if rest.isFinite && bound.isFinite { fromLowerSide = bound }
         }
         // Dividing by a negative coefficient turns the inequality round.
         return coefficient > 0 ? (fromLowerSide, fromUpperSide) : (fromUpperSide, fromLowerSide)
+    }
+
+    // MARK: - Implied free columns (PRE-12.1)
+
+    /// Whether the bounds of column `column` are implied by row `row` ("implied free", rule
+    /// P6 of §7.2 as PRE-12 extends it): each finite working bound of the column lies at or
+    /// beyond the bound `impliedBounds(column:row:)` gives for that end, within τ,
+    ///
+    ///     xl > −∞:   xl − τ ≤ implied lower          xu < +∞:   implied upper ≤ xu + τ,
+    ///
+    /// and an end the row does not bound (`nil` there) makes it false when the column has a
+    /// finite bound at that end. Every value the row leaves the column, over the working
+    /// bounds of the row's other columns, is then within τ of the column's own bounds: for
+    /// an equation the value the postsolve of P6 gives the column, `(b − Σ a_ik·x_k) / a`,
+    /// lies in `[xl − τ, xu + τ]` at every point of the box of the other columns
+    /// (`ImpliedFreeColumns.lean`: `expanded_within_bounds_of_box_pos`,
+    /// `expanded_within_bounds_of_box_neg`, with the residual range read outward,
+    /// `minAct_le_residual`, `residual_le_maxAct`; a row bounds its column by
+    /// `implied_upper_pos` and its three siblings).
+    ///
+    /// - **τ compares two values of the column and is in the column's units:**
+    ///   `impliedFreeTolerance(coefficient:)`, the feasibility tolerance over the larger of 1
+    ///   and `|a|`. It is the smaller of the two tolerances §7.2 gives that apply here: P2's
+    ///   τ of the row (`removalTolerance(row:)`, an activity of the row) carried into the
+    ///   column's units by the entry, τ_row / |a|, and the feasibility tolerance itself, what
+    ///   an engine allows a column outside its bound. So the value the postsolve gives the
+    ///   column lies outside a bound by at most `feasibility / max(1, |a|)` in exact
+    ///   arithmetic, which is at most the feasibility tolerance as a value of the column
+    ///   and, times `|a|`, at most P2's τ as an activity of the row.
+    /// - A column with both bounds infinite is implied free whatever the row says (also by a
+    ///   row it has no entry in).
+    /// - A NaN anywhere answers false: a bound of the column, the entry, a bound of the row.
+    ///   A NaN bound of another column is counted by the activity, which leaves that side
+    ///   of the row unknown.
+    /// - Bounds that cross (`xl > xu`) are implied by nothing, however close: such a column
+    ///   is the bound check's (`normalizeBounds`), and stays for it.
+    /// - The implied bounds are those of `impliedBounds`, with the residuals rounded
+    ///   outward. Where the sums are not exact that refuses a column whose bound is the
+    ///   implied bound to the last place; τ is many orders above that rounding unless the
+    ///   bound is of the order of 1e8 or more.
+    ///
+    /// Looks the coefficient up in the column: O(column length).
+    ///
+    /// - Precondition: the row and the column are active (as for `impliedBounds`), unless
+    ///   the column has both bounds infinite.
+    func isImpliedFree(column: Int, row: Int) -> Bool {
+        let a = lp.a
+        for p in a.range(ofColumn: column) where Int(a.rowIndex[p]) == row {
+            return isImpliedFree(column: column, row: row, coefficient: a.values[p])
+        }
+        // No entry: the row says nothing about the column.
+        return xl[column] == -.infinity && xu[column] == .infinity
+    }
+
+    /// `isImpliedFree(column:row:)` for a caller that has the coefficient. O(1).
+    ///
+    /// - Precondition: as for `impliedBounds(column:row:coefficient:)`, unless the column has
+    ///   both bounds infinite.
+    func isImpliedFree(column: Int, row: Int, coefficient: Double) -> Bool {
+        let lower = xl[column]
+        let upper = xu[column]
+        if lower.isNaN || upper.isNaN || coefficient.isNaN || rl[row].isNaN || ru[row].isNaN { return false }
+        if lower == -.infinity && upper == .infinity { return true }
+        // Crossed bounds are the bound check's.
+        guard lower <= upper else { return false }
+        let implied = impliedBounds(column: column, row: row, coefficient: coefficient)
+        let tolerance = impliedFreeTolerance(coefficient: coefficient)
+        if lower > -.infinity {
+            guard let impliedLower = implied.lower, lower - tolerance <= impliedLower else { return false }
+        }
+        if upper < .infinity {
+            guard let impliedUpper = implied.upper, impliedUpper <= upper + tolerance else { return false }
+        }
+        return true
+    }
+
+    /// τ of `isImpliedFree`, in the units of the column: the feasibility tolerance over the
+    /// larger of 1 and `|coefficient|`. That is `min(feasibility, removalTolerance(row) / |a|)`
+    /// for every row the column has the entry `a` in: `removalTolerance` is the feasibility
+    /// tolerance times `min(1, largest |a_ik|)`, and the largest is at least `|a|`, so for
+    /// `|a| ≥ 1` the quotient is `feasibility / |a|` and for `|a| < 1` it is at least
+    /// `feasibility`. No walk of the row.
+    func impliedFreeTolerance(coefficient: Double) -> Double {
+        feasibility / Swift.max(1.0, Swift.abs(coefficient))
     }
 
     // MARK: - P1's test
@@ -165,8 +259,10 @@ extension PresolveWorkspace {
 
     /// τ of P1's *verdict* on one side of row `row` (`atMinimum`: the test `L_i > ru + τ`;
     /// otherwise `U_i < rl − τ`): the largest of `rowMagnitudeTolerance(row:)`, the feasibility
-    /// tolerance times `rowShift[row]` (the magnitude that substituted columns moved into the
-    /// row's bounds: their rounding is in the bounds even where the values cancel), and the
+    /// tolerance times `shift(row:side:)` of the side the test reads (`ru` for the minimum,
+    /// `rl` for the maximum: the magnitude that substituted columns moved into the row's
+    /// bounds, whose rounding is in the bounds even where the values cancel, and what a
+    /// widening moved into that side alone), and the
     /// feasibility tolerance times the sum of the magnitudes `|a_ij·bound_j|` of the summed
     /// contributions of the active columns to that side (the bound that attains L_i or U_i).
     ///
@@ -194,7 +290,8 @@ extension PresolveWorkspace {
             let magnitude = Swift.abs(a * ((a > 0) == atMinimum ? xl[j] : xu[j]))
             if magnitude <= RowActivity.largestSummedContribution { contributions += magnitude }
         }
-        return Swift.max(rowMagnitudeTolerance(row: row), feasibility * rowShift[row], feasibility * contributions)
+        let moved = shift(row: row, side: atMinimum ? .upper : .lower)
+        return Swift.max(rowMagnitudeTolerance(row: row), feasibility * moved, feasibility * contributions)
     }
 
     /// P1's test: the first active row with at least two active columns that no point within

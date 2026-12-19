@@ -1,0 +1,6 @@
+$ grep -rn -E "rowError[^a-zA-Z]" Sources/ZTronLPBranchAndBound
+(exit 1: nothing printed)
+$ grep -rn -E "hopelessRowError[^a-zA-Z]" Sources/ZTronLPBranchAndBound
+(exit 1: nothing printed)
+$ grep -rn -E "rowError|hopelessRowError|wholeRow|TableauRow|ShiftedRow|fractionRounding|formulaRounding|gamma\((integer|continuous):" Sources
+(exit 1: nothing printed)

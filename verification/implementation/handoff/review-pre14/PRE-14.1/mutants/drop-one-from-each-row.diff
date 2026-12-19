@@ -1,0 +1,11 @@
+--- a/Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift	2026-12-13 15:17:20
++++ b/Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift	2026-12-13 15:17:20
+@@ -430,7 +430,7 @@
+         /// range that does not cross, and one whose crossing ends are both of one row
+         /// (that row is crossed in itself), come back as they are.
+         func movedOntoTheKeptEnd() -> MergedRange {
+-            guard gap > 0, lowerFromRemoved != upperFromRemoved else { return self }
++            guard gap > 0 else { return self }
+             var moved = self
+             if lowerFromRemoved { moved.lower = upper } else { moved.upper = lower }
+             moved.gap = 0

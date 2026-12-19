@@ -1,0 +1,20 @@
+struct KnapsackRow { var items: [(column: Int32, weight: Double, complemented: Bool)]; var capacity: Double }
+@inline(never) func extended(_ k: KnapsackRow, cover: [Int]) -> [Int] {
+    guard !cover.isEmpty else { return [] }
+    var inCover = [Bool](repeating: false, count: k.items.count)
+    var heaviest = -Double.infinity
+    for position in cover {
+        inCover[position] = true
+        heaviest = max(heaviest, k.items[position].weight)
+    }
+    return k.items.indices.filter { !inCover[$0] && k.items[$0].weight >= heaviest }
+}
+let n = 1_000_000
+for heavyFrac in [1000, 2] {
+let k = KnapsackRow(items: (0..<n).map { (Int32($0), Double(1 + $0 % heavyFrac), false) }, capacity: 5000)
+let cover = (0..<10).map { $0 * 997 + 1 }
+let clock = ContinuousClock()
+var total = 0
+let t = clock.measure { for _ in 0..<100 { total &+= extended(k, cover: cover).count } }
+print("weights 1...\(heavyFrac): 100 calls: \(t); returned \(total / 100) each")
+}

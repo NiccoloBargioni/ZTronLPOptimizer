@@ -77,7 +77,9 @@ struct PresolveBasisTests {
 
         // An equality singleton that alone fixes its column: min x + y, 2x = 3, x + y ≥ 4.
         let equality = denseLP(rows: [[2, 0], [1, 1]], rl: [3, 4], ru: [3, inf], c: [1, 1], xl: [0, 0], xu: [inf, inf])
-        let third = Presolve.run(equality)
+        // (The rules before P8, PRE-16.6: with P8 the answer is the same and the basis another
+        // one, `duplicateColumnsAreInTheDefaultRules` of `PresolveTests`.)
+        let third = Presolve.run(equality, options: .init(rules: Presolve.Options.Rules.all.subtracting(.duplicateColumns)))
         #expect(third.expandBasis(nothing, duals: []).status == [.basic, .basic, .fixed, .atLower])
         #expect(third.expandBasis(nothing, duals: []) == third.expandBasis(nothing))
     }

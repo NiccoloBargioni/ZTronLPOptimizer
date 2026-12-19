@@ -1,0 +1,43 @@
+test_sweep_dry_run_lists_the_jobs_smallest_first_and_the_large_ones_last_and_alone (__main__.DriverTests) ... ERROR
+test_sweep_records_a_memory_kill_for_what_was_not_reported (__main__.DriverTests) ... ok
+test_sweep_records_no_kill_for_a_runner_that_ends (__main__.DriverTests) ... ok
+test_the_limit_is_the_budget_and_2_GB (__main__.DriverTests) ... ok
+test_a_process_below_the_limit_runs_to_its_end (__main__.WatchdogTests) ... ok
+test_a_process_growing_past_the_limit_is_killed_within_10_s (__main__.WatchdogTests) ... ok
+test_a_process_that_is_gone_reads_none (__main__.WatchdogTests) ... ok
+test_a_reading_is_in_bytes (__main__.WatchdogTests) ... ok
+test_stop_called_from_on_kill_is_harmless (__main__.WatchdogTests) ... ok
+test_stop_ends_the_thread_and_leaves_the_process_alone (__main__.WatchdogTests) ... ok
+test_the_thread_ends_by_itself_with_the_process (__main__.WatchdogTests) ... ok
+
+======================================================================
+ERROR: test_sweep_dry_run_lists_the_jobs_smallest_first_and_the_large_ones_last_and_alone (__main__.DriverTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 262, in test_sweep_dry_run_lists_the_jobs_smallest_first_and_the_large_ones_last_and_alone
+    code = sweep.main(["--dry-run", "--limit", "5"])
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/sweep.py", line 202, in main
+    f.result()
+  File "/Users/admin/.pyenv/versions/3.10.12/lib/python3.10/concurrent/futures/_base.py", line 458, in result
+    return self.__get_result()
+  File "/Users/admin/.pyenv/versions/3.10.12/lib/python3.10/concurrent/futures/_base.py", line 403, in __get_result
+    raise self._exception
+  File "/Users/admin/.pyenv/versions/3.10.12/lib/python3.10/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/sweep.py", line 142, in job
+    shutil.copyfileobj(unzipped, out, 1 << 20)
+  File "/Users/admin/.pyenv/versions/3.10.12/lib/python3.10/shutil.py", line 195, in copyfileobj
+    buf = fsrc_read(length)
+  File "/Users/admin/.pyenv/versions/3.10.12/lib/python3.10/gzip.py", line 301, in read
+    return self._buffer.read(size)
+  File "/Users/admin/.pyenv/versions/3.10.12/lib/python3.10/_compression.py", line 68, in readinto
+    data = self.read(len(byte_view))
+  File "/Users/admin/.pyenv/versions/3.10.12/lib/python3.10/gzip.py", line 507, in read
+    raise EOFError("Compressed file ended before the "
+EOFError: Compressed file ended before the end-of-stream marker was reached
+
+----------------------------------------------------------------------
+Ran 11 tests in 11.605s
+
+FAILED (errors=1)
+exit 1

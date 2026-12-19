@@ -1,0 +1,10 @@
+{
+ "step": "PRE-11.2",
+ "cells": [
+  {
+   "old": "step `.freeColumnSingleton(column:row:coefficient:cost:rhs:)`. | `plantedFreeSingletonsAreRemovedWithTheirRow`:",
+   "add": " Built and applied 2026-12-12. As built: q = fl(c_j / a_ij) once, each cost and the constant by one fused operation; a column is declined, and nothing written, where q, the new constant or a new cost is not a finite number (0 of 400 on the planted family); the step records the working cost and the working bound; no row bound is written. **The finding of the step (the author's, confirmed by the reviewer as high): a cost that is 0 in exact arithmetic is written as its rounding, and rule 4 and P4, which read a cost's sign with no tolerance, then record a column as improving forever on a problem that has an optimum.** Smallest case `min x + t`, `3x + 3t = 6`, x ≤ 5, t free: the cost of x comes out as 2⁻⁵⁴. On the planted family 12 of 300 runs record such a column, none without the rule. Not repaired: put to the owner before PRE-11.6. Review (Opus 5.5 at high effort): 0 critical, 1 high, 0 medium, 3 low; recorded as 5 findings, 2 settled, 3 open. Settled: the constant's single rounding had no test (one added, its mutant run by the session); what the dual postsolve must read after a firing (built in PRE-11.4, test `aForcingRowReadsTheDualOfARemovedEquation`). Open: the finding above (three failing tests, one of them the family); the test's bound on the objective is relative, looser than this row's 1e-9 (measured by the reviewer: the largest error is 5.7e-14, so the row's bound holds; no test states it yet); the header cites the two-firing theorems for a chain, which they do not cover (a failing test states it; the chain itself is right). The step took the author about 8 minutes 20 seconds, over its 8."
+  }
+ ],
+ "note": "PRE-11.2 built and applied; the author's finding (a cost that is 0 exactly written as rounding, then read as a column that improves forever: 12 of 300 planted runs) confirmed by the review as high and put to the owner; review Opus 5.5 high: 5 findings, 2 settled, 3 open. Author's step time about 8 min 20 s, over 8."
+}

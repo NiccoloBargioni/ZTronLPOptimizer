@@ -1,0 +1,132 @@
+// The cut loop's linear programs (specification v0.2 §6.3, §6.4): the problem with a round's
+// cuts as rows, the basis it is solved again from, and that solve.
+
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+
+extension Basis {
+    /// The basis of the problem with `k` more rows, from this basis of the problem without
+    /// them (§6.4): the logicals of the new rows follow the columns there were, all basic, and
+    /// nothing else changes.
+    ///
+    /// **What it is good for**, in exact arithmetic (`verification/lean/ExtendedBasis.lean`),
+    /// whatever the new rows are: it is a basis when this one is (`E1`); the row duals of this
+    /// basis with a 0 for each new row are its duals, and they give every old column the
+    /// reduced cost it had (`E2`), so a dual feasible basis stays dual feasible (`E3`); its
+    /// point is the point there was (`E4`). What it can miss are the bounds of the new rows
+    /// alone, which is where the dual simplex starts from.
+    ///
+    /// - Precondition: `k ≥ 0`, or the process stops. `self` has the `n + m` statuses of the problem without the rows:
+    ///   the new logicals are numbered from there.
+    func extended(byRows k: Int) -> Basis {
+        let columns = status.count
+        return Basis(
+            status: status + [BasisStatus](repeating: .basic, count: k),
+            basic: basic + (0..<k).map { Int32(columns + $0) })
+    }
+}
+
+/// What the cut loop (§6.3) does to the LP in a round: rows in (`augmented`), a solve from the
+/// basis at hand (`resolve`) and the bound that solve gives (`bound`).
+enum CutLoop {
+    /// `lp` with one row for each cut, in the order given, under the rows it has (§6.4): the
+    /// cut `Σ aⱼ·xⱼ ≥ lower` is the row `lower ≤ Σ aⱼ·xⱼ ≤ +∞`. `lp` is not changed.
+    ///
+    /// - Parameter firstName: the number in the name of the first cut's row, `cut<firstName>`;
+    ///   the others count on from it. A loop that appends in several rounds hands in one more
+    ///   than the cuts it has appended, or two rows have one name.
+    /// - Precondition: what `Cut.clean` leaves of a cut: columns of `lp`, finite coefficients, a
+    ///   right-hand side that is neither NaN nor +∞. Anything else stops the process in
+    ///   `appendingRows`. `lp` is the problem as compiled, not a scaled copy of it.
+    static func augmented(_ lp: CompiledLP, with cuts: [Cut], firstName: Int) -> CompiledLP {
+        lp.appendingRows(
+            cuts.map { (columns: $0.columns, coefficients: $0.coefficients, lower: $0.lower, upper: .infinity) },
+            names: cuts.indices.map { "cut\(firstName + $0)" })
+    }
+
+    /// The iterations one re-solve of the loop may take on `m` rows and `n` columns (§6.3):
+    /// `resolveNodeBudgets` times the budget of a node LP of the search, which is
+    /// max(1,000, 10·(m + n)) (`BranchAndBound.search`).
+    static func resolveBudget(m: Int, n: Int) -> Int {
+        resolveNodeBudgets * Swift.max(1_000, 10 * (m + n))
+    }
+
+    /// How many node budgets one re-solve has (§6.3).
+    static let resolveNodeBudgets = BranchAndBoundConstants.resolveNodeBudgets
+
+    /// How far the box of `bound` reaches, in multiples of the point (§6.3).
+    static let boundBox = BranchAndBoundConstants.boundBox
+
+    /// A lower bound on the optimum of `lp`, in its minimization form, from the row multipliers
+    /// `y` and the point `x` of a solve that ended optimal (§6.3). `nil` where the numbers give
+    /// none: one that is not finite, or not one for each row and column.
+    ///
+    /// It is `CompiledLP.dualBound(y:near:missing:)`, which leaves no term out: a row's
+    /// multiplier that leans on a side the row does not have is 0, and a column's bound that is
+    /// missing is read as `boundBox` times the point, or times 1 where the point is nearer to 0.
+    /// The bounds that the rows imply are read for the nodes of the search and not here.
+    ///
+    /// **What it stands on:** some optimal solution lies in the box (`L4`). Nothing here
+    /// proves that, and without one the bound can be above the optimum (`L6`): on 3 of 4,831
+    /// LPs of wide scale, by 5e-5 of it at worst, where the engine ends at a point that is
+    /// optimal within its tolerance and the optimum is farther out than the box
+    /// (`CutReviewFindingTests`, "outside the box"; §13.17, item 44 (a)).
+    static func bound(on lp: CompiledLP, y: [Double], near x: [Double]) -> Double? {
+        lp.dualBound(y: y, near: x, missing: MissingColumnBounds(reach: boundBox))
+    }
+
+    /// Solves `lp`, a problem to which rows were appended, by the dual simplex from a basis of
+    /// the problem before them (§6.3).
+    ///
+    /// The start is `basis.extended(byRows:)`. In exact arithmetic it is dual feasible when
+    /// `basis` is (`E3`). The engine scales `lp` anew, so within its tolerance the start can
+    /// miss that (27 of 679 on LPs of wide scale); it then begins with a phase 1. The engine is
+    /// `Simplex(.dual, presolve: false)` whatever engine the search uses: the basis it ends on
+    /// and its point are then of `lp` as given, which is what the separators read and the next
+    /// round starts from.
+    ///
+    /// **Every way the run ends comes back as the outcome's `status`**, and the caller decides:
+    /// `.optimal`; `.infeasible` (the engine has checked its proof), and then the integer
+    /// problem is infeasible too, the rows being cuts; `.iterationLimit` at the budget;
+    /// `.numericalFailure`; `.unbounded`, which a problem that was bounded before the rows
+    /// cannot be. **A stop is thrown**: a cancellation, a raised stop flag or the deadline
+    /// leaves as the `StopSignal` the gate gave, so that the loop ends on it as it does on one
+    /// of its own checks; the count of the run's iterations is lost with the outcome. The one
+    /// other error is the engine's `SolverError.internalInconsistency`, a defect of the package.
+    ///
+    /// **What the numbers of an optimal outcome are good for.** It has had neither the second
+    /// look at tighter tolerances nor the solve on the problem before scaling that end a whole
+    /// solve (`Simplex.solve`). Measured on LPs of wide scale after the step was built
+    /// (`CutReviewFindingTests`, group CUT-11):
+    /// - `x` meets `lp` within the engine's tolerances on its scaled copy, which can be loose on
+    ///   `lp`: the worst row of 791 re-solves missed by 9.7, 1.6e-3 of its largest term. It is a
+    ///   point to separate, not one to accept.
+    /// - `objective` is that of the basis, up to 1e-8 (relative) off, and no bound.
+    /// - `dualBound` is the bound to use, and is not the engine's: it is `bound(on:y:near:)` of
+    ///   the run's multipliers and point. An outcome that is not optimal has none, whatever
+    ///   the engine gave: the box is laid around an optimal point.
+    ///
+    /// - Parameters:
+    ///   - basis: a basis of `lp` without its last k rows, k ≥ 0; its count of statuses,
+    ///     `n + m` of that problem, says what k is. A basis of some other problem with no more
+    ///     statuses is not noticed: the run then starts from an arbitrary basis.
+    ///   - iterationLimit: `nil` for `resolveBudget(m:n:)` of `lp`.
+    /// - Precondition: `basis` has no more statuses than `lp` has columns and rows.
+    static func resolve(
+        lp: CompiledLP, from basis: Basis, context: SolveContext, iterationLimit: Int? = nil,
+        gate: inout WorkGate
+    ) async throws -> SimplexOutcome {
+        let appended = lp.n + lp.m - basis.status.count
+        precondition(
+            appended >= 0,
+            "CutLoop: the basis has \(basis.status.count) statuses, the problem \(lp.n) + \(lp.m) columns")
+        var engine = Simplex(.dual, presolve: false).makeEngine(for: lp, context: context)
+        var outcome = try await engine.run(
+            method: .dual, warmStart: .basis(basis.extended(byRows: appended)), cutoff: nil,
+            iterationLimit: iterationLimit ?? resolveBudget(m: lp.m, n: lp.n), gate: &gate)
+        if case .stopped(let signal) = outcome.status { throw signal }
+        outcome.dualBound = outcome.status == .optimal ? bound(on: lp, y: outcome.y, near: outcome.x) : nil
+        return outcome
+    }
+}

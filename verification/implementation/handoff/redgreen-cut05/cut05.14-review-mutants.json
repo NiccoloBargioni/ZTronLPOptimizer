@@ -1,0 +1,22 @@
+[
+ {
+  "name": "M19 raise moved in one step by the rounded a − raised",
+  "old": "                cleaned.lower = Cut.loweredBound(\n                    Cut.loweredBound(cleaned.lower, dropping: a, at: raiseAt), dropping: -raised, at: raiseAt)",
+  "new": "                cleaned.lower = Cut.loweredBound(cleaned.lower, dropping: a - raised, at: raiseAt)"
+ },
+ {
+  "name": "M9 both costs in magnitude",
+  "old": "            let dropCost = abs(a) * (a > 0 ? dropAt - x[j] : x[j] - dropAt)\n            let raiseCost = (floor - abs(a)) * (a > 0 ? x[j] - raiseAt : raiseAt - x[j])",
+  "new": "            let dropCost = abs(a) * abs(dropAt - x[j])\n            let raiseCost = (floor - abs(a)) * abs(x[j] - raiseAt)"
+ },
+ {
+  "name": "M27 raise cost as floor × distance",
+  "old": "            let raiseCost = (floor - abs(a)) * (a > 0",
+  "new": "            let raiseCost = floor * (a > 0"
+ },
+ {
+  "name": "M31 a cost that is not a number raises",
+  "old": "            if dropAt.isFinite && !(raiseAt.isFinite && raiseCost < dropCost) {",
+  "new": "            if dropAt.isFinite && (!raiseAt.isFinite || dropCost <= raiseCost) {"
+ }
+]

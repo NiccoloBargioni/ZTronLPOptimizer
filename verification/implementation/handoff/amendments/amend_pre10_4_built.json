@@ -1,0 +1,10 @@
+{
+ "step": "PRE-10.4",
+ "cells": [
+  {
+   "old": "Dual postsolve: `y_i` is unchanged; no other dual moves. | `slackColumnsKeepTheRowDual`",
+   "add": " Built (2026-12-12): the case `.slackColumn` of `expandDual` does nothing (`slack_postsolve_kkt`, `free_widened_dual_zero`): the row's entry is the reduced problem's, or what the step that later removed the widened row gave it. The step's code is that empty case, which PRE-10.2 had put in as a placeholder, and its comments; so the step's tests passed on the code as PRE-10.3 left it, and were seen red on a mutant instead (`full[row] = 0` for the slack's row: 2 tests, 1,125 issues). `expandPrimal` and `expandDual` do not see each other: where the activity of an equation is a rounding inside its widened bound the slack is off the supplying bound by that rounding over a, and the pair misses complementarity by the size of d_j times that distance. Measured on the 100 instances with their known pairs: 0 with P5 alone and beside v0.1, 3.1e-15 beside the default rules (239 of 451 slacks with a reduced cost above 1e-9). Not measured on points from an engine. No threshold closes it. Further test: `aSlackKeepsTheDualOfItsRow` (four models by hand, the ray form)."
+  }
+ ],
+ "note": "PRE-10.4 built and applied (139 PresolveTests in the checkout, 22 s). The step's code is an empty case and comments; its tests were green before the step and were seen red on a mutant by the author. The step's review (Opus 5.5 at high effort) was started on the kit before the application. The PRE-10 author handed back at 43 minutes (344,982 tokens, 61 tool calls) with all six kits and reported that step 6 turns nine tests of other files red, among them a wrong unbounded ray; its smallest model is filed as a failing test (aColumnThatImprovesForeverAfterItsSlackWasTakenHasARayOfTheProblemAsGiven: ray [1, 0], excess 1.0)."
+}

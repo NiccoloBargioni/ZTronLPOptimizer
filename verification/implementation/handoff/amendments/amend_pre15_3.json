@@ -1,0 +1,10 @@
+{
+ "step": "PRE-15.3",
+ "cells": [
+  {
+   "old": "(`c_j` against `c_k/λ`). | `duplicatePairsAreClassified`",
+   "add": " **Amended 2026-12-14, before the build.** j is the kept column, k the removed one, λ the pair's ratio; the working costs are read. In doubles, with `p = fl(λ·c_j)`: `.proportional` when the difference of `c_k` and p is at most 1e-10 times the larger of their magnitudes; otherwise k is the cheaper column when λ > 0 and `c_k < p`, or λ < 0 and `c_k > p`, else j. No quotient is formed: exact arithmetic (`handoff/redgreen-pre15/exact-duplicate-columns.py`, part 5) has the comparison by `c_k/λ` in doubles name the wrong column for 31,689 of 200,000 costs within three units in the last place of `λ·c_j`, and for none of 79,878 outside the band. A cost that is not finite: no class, the pair is left. For λ < 0 which column is called the cheaper depends on which is called j; either fixing is sound. Proof: `verification/lean/DuplicateColumns.lean`, statements 7 and 8."
+  }
+ ],
+ "note": "PRE-15.3 amended before the build: the comparison in doubles without a quotient, the band, costs that are not finite, the naming for a negative ratio."
+}

@@ -1,0 +1,22 @@
+{
+ "step": "CUT-05.11",
+ "replace": [
+  {
+   "old": "`enum GomoryCuts.Refusal: Hashable` (`fraction`, `unbounded(column: Int32)`, `notFinite`, `trivial`, `noTerm`, `continuousBasicColumn`, `cleaned`);",
+   "new": "`enum GomoryCuts.Refusal: Hashable` (`fraction`, `unbounded(column: Int32)`, `crossedBounds(column: Int32)`, `notFinite`, `trivial`, `noTerm`, `continuousBasicColumn`, `cleaned`);"
+  },
+  {
+   "old": "a nonbasic one is measured from the bound its status names, from the other where that is infinite;",
+   "new": "a nonbasic one is measured from the bound its status names, from the other where that is not finite (a NaN is no bound, as `RowActivity` and `bounds(of:)` read it); a column of the row whose pair in `bounds` is crossed (lower above upper, which `bounds(of:)` hands out as it is) gives `.failure(.crossedBounds(column:))` before anything else is built: no point within the bounds given satisfies the row the pair comes from, a range below 0 would let a dropped term raise the right-hand side, and infeasibility is not for a separator to conclude;"
+  },
+  {
+   "old": "with a low part of 2⁻⁶⁰ and no row that qualifies it gives `.unbounded` with its column;",
+   "new": "with a low part of 2⁻⁶⁰ and no row that qualifies it gives `.unbounded` with its column; a column whose pair is [5, 2] gives `.crossedBounds` with its column; a column `.atLower` whose lower bound is a NaN and upper 5 is measured from 5;"
+  },
+  {
+   "old": "`trivial` (the right-hand side is 0 or\n   less) and `noTerm`",
+   "new": "`trivial` (the right-hand side is 0 or\n   less), `crossedBounds` (a column of the row has its lower bound above its upper one in\n   the bounds given: nothing feasible is left to cut) and `noTerm`"
+  }
+ ],
+ "note": "Row CUT-05.11 and §6.5 step 3 amended on two points the author of CUT-05.9 raised (handoff/amendments/amend_cut05_11_crossed.json; the session's decision, no mathematical claim added: both are refusals or the weaker reading): a column of the row whose pair in the bounds given is crossed refuses the row with the new reason crossedBounds(column:) (bounds(of:) hands a crossed pair out as it is, e.g. [5, 2] for the logical of x + y ≥ 5 over [0, 1]²; a range below 0 would let a dropped term raise the right-hand side); 'from the other where that is infinite' reads 'where that is not finite', so a NaN bound is no bound."
+}

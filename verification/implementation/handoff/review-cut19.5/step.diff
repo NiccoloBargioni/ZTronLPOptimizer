@@ -1,0 +1,397 @@
+diff --git a/Sources/ZTronLPBranchAndBound/Constants.swift b/Sources/ZTronLPBranchAndBound/Constants.swift
+index 92be8c47..76697cd9 100644
+--- a/Sources/ZTronLPBranchAndBound/Constants.swift
++++ b/Sources/ZTronLPBranchAndBound/Constants.swift
+@@ -112,6 +112,17 @@ enum BranchAndBoundConstants {
+     /// rule as it is computed, then `T8_oracle` of `verification/lean/KnapsackTolerance.lean`).
+     static let coverOracleFeasibility = 1e-9
+ 
++    // MARK: - Mixed-integer rounding cuts (§6.10)
++
++    /// `MIRCuts.vubTightness`: how near to its variable upper bound `u·y` a continuous column
++    /// must be at the point, in absolute value, for that bound to be the one it is measured
++    /// from in the bound substitution (§6.10 step 1, "tight at x*").
++    /// Protects: nothing of a cut's validity, which holds for either bound; it keeps the
++    /// substitution through the binary for the columns that sit on their variable bound up to
++    /// the feasibility tolerance of the LP solve behind the point (an inference: §6.10 gives
++    /// the number and not its reason).
++    static let mirVubTightness = 1e-6
++
+     // MARK: - Selection (§6.7)
+ 
+     /// `CutPool.identityTolerance`: how far two coefficients or two right-hand sides may be
+diff --git a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+index d2cab4af..56582be6 100644
+--- a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+@@ -27,6 +27,47 @@ struct MIRBase: Sendable, Equatable {
+     }
+ }
+ 
++/// A base inequality whose continuous columns are replaced by their distances from a bound
++/// (§6.10 step 1, first half), as `MIRCuts.substituteContinuous` returns it:
++///
++///     Σ_p integerCoefficients[p]·x[integerColumns[p]]  +  Σ_q c′_q·t_q  ≤  rhs
++///
++/// with every `t_q ≥ 0` at the points that keep the bound it is measured from. The integer
++/// columns are still the problem's own; `MIRCuts.substituteIntegers` replaces them.
++struct ContinuousSubstitution: Sendable, Equatable {
++    /// What a continuous column was replaced by.
++    enum Kind: Sendable, Equatable {
++        /// `x = xl + t`: t is the distance above the lower bound.
++        case lowerBound
++        /// `x = xu − t`: t is the distance below the upper bound.
++        case upperBound
++        /// `x = bound·y − t` for the binary column `binary`: t is the distance below the
++        /// variable upper bound.
++        case variableUpperBound(binary: Int32, bound: Double)
++    }
++
++    /// One continuous column of the row, as its distance `t` from a bound.
++    struct Term: Sendable, Equatable {
++        /// The structural column `x` that `t` is measured on.
++        var column: Int32
++        /// `c′`, the coefficient of `t`: the column's own for `.lowerBound`, its negation for
++        /// the other two kinds.
++        var coefficient: Double
++        /// The bound `t` is measured from.
++        var kind: Kind
++    }
++
++    /// The integer columns of the row, strictly ascending: those of the base, and the binary
++    /// of every variable upper bound used.
++    var integerColumns: [Int32]
++    /// Their coefficients; none is exactly 0.
++    var integerCoefficients: [Double]
++    /// One term per continuous column of the base, in the order of the base.
++    var continuousTerms: [Term]
++    /// The right-hand side, with the constants of the simple bounds taken off.
++    var rhs: Double
++}
++
+ /// From a problem row to its base inequalities and their substituted form (§6.10 step 1).
+ ///
+ /// **Validity.** `mirBases` returns the sides of a row as they are stored;
+@@ -38,6 +79,11 @@ struct MIRBase: Sendable, Equatable {
+ /// the base up to rounding. The relaxation that pays for that rounding belongs to the cut
+ /// (§6.10 step 5).
+ enum MIRCuts {
++    /// How near to its variable upper bound a continuous column must be at the point for the
++    /// bound to be the one substituted: `|u·y* − x*| ≤ vubTightness`, absolute (§6.10 step 1,
++    /// "tight at x*"; 1e-6, `BranchAndBoundConstants.mirVubTightness`).
++    static let vubTightness = BranchAndBoundConstants.mirVubTightness
++
+     // MARK: CUT-19.3: the base inequalities of a row
+ 
+     /// The base inequalities of row i of `lp`: `Σ a_j·x_j ≤ ru_i` when `ru_i` is finite, then
+@@ -168,4 +214,113 @@ enum MIRCuts {
+         }
+         return found
+     }
++
++    // MARK: CUT-19.5: the continuous columns
++
++    /// `base` with every continuous column replaced by its distance from a bound (§6.10 step
++    /// 1), or `nil` where a continuous column has no bound to be measured from.
++    ///
++    /// **Per term `a_j·x_j` of a continuous column,** in the order of the base:
++    /// - **a variable upper bound** `x_j ≤ u·y` (`vubs[j]`) that is tight at the point,
++    ///   `|u·y* − x*_j| ≤ vubTightness`: `x_j = u·y − t`. The term becomes `(a_j·u)·y − a_j·t`:
++    ///   the binary y gains `a_j·u`, t gets `−a_j`, and `rhs` is unchanged (`C3_vub` of
++    ///   `verification/lean/MIRSubstitution.lean`);
++    /// - otherwise **the nearer simple bound**: `x_j = xl_j + t` when `x*_j − xl_j` is at most
++    ///   `xu_j − x*_j` or the upper bound is infinite: t gets `a_j` and `a_j·xl_j` goes off
++    ///   `rhs` (`C1_lower`); else `x_j = xu_j − t`: t gets `−a_j` and `a_j·xu_j` goes off `rhs`
++    ///   (`C2_upper`). A bound that is infinite or a NaN is no bound; a tie goes to the lower one;
++    /// - a column with **no finite bound** and no tight variable upper bound: `nil`.
++    ///
++    /// **The integer columns** keep their terms. The binary of a variable upper bound that is
++    /// used is one of them whether the base holds it or not; its coefficient is its own, if
++    /// it has one, plus the gains in the order of the base, summed to nearest. A coefficient
++    /// that comes to exactly 0 is not stored: `0·y` says nothing of y.
++    ///
++    /// **Validity.** In exact arithmetic the row returned has the slack of the base at every
++    /// point (`S1_continuous`), and every t is at least 0 at the points that keep the bound it
++    /// is measured from (the second halves of `C1_lower`, `C2_upper`, `C3_vub`; for a variable upper bound that is `x_j ≤ u·y`, which
++    /// `variableUpperBounds` reads from a row of the problem). Whichever bound is taken, the
++    /// row is the same inequality: the point decides only which form, never whether it holds.
++    /// As computed, the products `a_j·u`, `a_j·xl_j`, `a_j·xu_j` and the sums are to nearest.
++    ///
++    /// **`nil`** also where the right-hand side or a gained coefficient is not finite.
++    ///
++    /// Cost: O(terms · log terms), and O(n) for the flags when they are not handed in.
++    ///
++    /// - Parameters:
++    ///   - x: the point the row is wanted for, of which the structural values are read.
++    ///   - vubs: the variable upper bounds of `lp`, as `variableUpperBounds(of:)` gives them.
++    ///   - integer: one flag per structural column, of which the first `lp.n` are read; `nil`
++    ///     for `lp.integerMask()`.
++    /// - Precondition: `lp.scaling == nil`; `base.isWellFormed` and its columns are columns of
++    ///   `lp`; `x` has at least `lp.n` values; `integer`, when given, has at least `lp.n`.
++    static func substituteContinuous(
++        _ base: MIRBase, x: [Double], lp: CompiledLP, vubs: [Int32: (binary: Int32, bound: Double)],
++        integer: [Bool]? = nil
++    ) -> ContinuousSubstitution? {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        precondition(base.isWellFormed, "MIRCuts: a base with its columns out of order")
++        precondition(x.count >= lp.n, "MIRCuts: a point of \(x.count) values for \(lp.n) columns")
++        let isInteger = integer ?? lp.integerMask()
++        precondition(isInteger.count >= lp.n, "MIRCuts: \(isInteger.count) flags for \(lp.n) columns")
++        // The integer terms as they come: a column's own from the base, a gain where it arises.
++        var integerTerms: [(column: Int32, coefficient: Double, gained: Bool)] = []
++        var continuousTerms: [ContinuousSubstitution.Term] = []
++        var rhs = base.rhs
++        for (t, column) in base.columns.enumerated() {
++            let (j, a) = (Int(column), base.coefficients[t])
++            if a == 0 { continue }
++            if isInteger[j] {
++                integerTerms.append((column, a, false))
++                continue
++            }
++            if let vub = vubs[column], abs(vub.bound * x[Int(vub.binary)] - x[j]) <= vubTightness {
++                integerTerms.append((vub.binary, a * vub.bound, true))
++                continuousTerms.append(
++                    .init(
++                        column: column, coefficient: -a,
++                        kind: .variableUpperBound(binary: vub.binary, bound: vub.bound)))
++                continue
++            }
++            let (lower, upper) = (lp.xl[j], lp.xu[j])
++            if lower.isFinite && (!upper.isFinite || x[j] - lower <= upper - x[j]) {
++                continuousTerms.append(.init(column: column, coefficient: a, kind: .lowerBound))
++                rhs -= a * lower
++            } else if upper.isFinite {
++                continuousTerms.append(.init(column: column, coefficient: -a, kind: .upperBound))
++                rhs -= a * upper
++            } else {
++                return nil
++            }
++        }
++        guard rhs.isFinite else { return nil }
++        // One term per integer column: by column; within a column its own coefficient first
++        // (the base has it once at most), then its gains by position, the base's order.
++        let order = integerTerms.indices.sorted {
++            let (first, second) = (integerTerms[$0], integerTerms[$1])
++            if first.column != second.column { return first.column < second.column }
++            if first.gained != second.gained { return second.gained }
++            return $0 < $1
++        }
++        var integerColumns: [Int32] = []
++        var integerCoefficients: [Double] = []
++        var p = 0
++        while p < order.count {
++            let column = integerTerms[order[p]].column
++            var sum = integerTerms[order[p]].coefficient
++            p += 1
++            while p < order.count, integerTerms[order[p]].column == column {
++                sum += integerTerms[order[p]].coefficient
++                p += 1
++            }
++            guard sum.isFinite else { return nil }
++            if sum != 0 {
++                integerColumns.append(column)
++                integerCoefficients.append(sum)
++            }
++        }
++        return ContinuousSubstitution(
++            integerColumns: integerColumns, integerCoefficients: integerCoefficients,
++            continuousTerms: continuousTerms, rhs: rhs)
++    }
+ }
+diff --git a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+index 90ba5b22..655f8e7e 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -543,4 +543,192 @@ private let inf = Double.infinity
+         let other = MIRCuts.variableUpperBounds(of: reversed)
+         #expect(other.count == 1 && other[0]?.binary == 2 && other[0]?.bound == 2)
+     }
++
++    // MARK: CUT-19.5: the continuous columns
++
++    /// The model of the tests of the continuous substitution. Columns: 0 x in [1, 9], 1 w in
++    /// [−4, 6], 2 v in [0, 20] with the row `v − 8y ≤ 0`, 3 f free, 4 z an integer in [0, 5],
++    /// 5 y binary; all but z and y continuous.
++    static func continuousModel() -> CompiledLP {
++        denseMIP(
++            c: [0, 0, 0, 0, 0, 0], rows: [[0, 0, 1, 0, 0, -8]], rl: [-inf], ru: [0],
++            xl: [1, -4, 0, -inf, 0, 0], xu: [9, 6, 20, inf, 5, 1], integer: [4, 5])
++    }
++
++    /// True when the two rows have the same terms, each coefficient and `rhs` to 1e-12.
++    static func agree(_ row: ContinuousSubstitution?, _ expected: ContinuousSubstitution) -> Bool {
++        guard let row else { return false }
++        return row.integerColumns == expected.integerColumns
++            && row.continuousTerms.map(\.column) == expected.continuousTerms.map(\.column)
++            && row.continuousTerms.map(\.kind) == expected.continuousTerms.map(\.kind)
++            && zip(row.integerCoefficients, expected.integerCoefficients).allSatisfy { abs($0 - $1) <= 1e-12 }
++            && zip(row.continuousTerms, expected.continuousTerms).allSatisfy {
++                abs($0.coefficient - $1.coefficient) <= 1e-12
++            }
++            && abs(row.rhs - expected.rhs) <= 1e-12
++    }
++
++    /// Row CUT-19.5: one hand-built row per kind, and a free column.
++    @Test func continuousColumnsAreSubstituted() {
++        let lp = Self.continuousModel()
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        #expect(vubs.count == 1 && vubs[2]?.binary == 5 && vubs[2]?.bound == 8)
++        let point: [Double] = [2, 5, 4, 0, 1.5, 0.5]
++        // The lower bound. 2x + 3z ≤ 10 at x* = 2, which is 1 from its lower bound 1 and 7
++        // from 9: x = 1 + t, 2t + 3z ≤ 10 − 2·1 = 8.
++        let lower = MIRCuts.substituteContinuous(
++            MIRBase(columns: [0, 4], coefficients: [2, 3], rhs: 10), x: point, lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                lower,
++                ContinuousSubstitution(
++                    integerColumns: [4], integerCoefficients: [3],
++                    continuousTerms: [.init(column: 0, coefficient: 2, kind: .lowerBound)], rhs: 8)))
++        // The upper bound. 2w + 3z ≤ 10 at w* = 5, which is 1 from its upper bound 6 and 9
++        // from −4: w = 6 − t, −2t + 3z ≤ 10 − 2·6 = −2.
++        let upper = MIRCuts.substituteContinuous(
++            MIRBase(columns: [1, 4], coefficients: [2, 3], rhs: 10), x: point, lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                upper,
++                ContinuousSubstitution(
++                    integerColumns: [4], integerCoefficients: [3],
++                    continuousTerms: [.init(column: 1, coefficient: -2, kind: .upperBound)], rhs: -2)))
++        // The variable upper bound. 0.5v + 3z − y ≤ 10 at v* = 4, y* = 0.5: 8·0.5 = 4, tight.
++        // v = 8y − t: y gains 0.5·8 = 4 and has −1 + 4 = 3; t gets −0.5; 10 stays.
++        let variable = MIRCuts.substituteContinuous(
++            MIRBase(columns: [2, 4, 5], coefficients: [0.5, 3, -1], rhs: 10), x: point, lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                variable,
++                ContinuousSubstitution(
++                    integerColumns: [4, 5], integerCoefficients: [3, 3],
++                    continuousTerms: [
++                        .init(column: 2, coefficient: -0.5, kind: .variableUpperBound(binary: 5, bound: 8))
++                    ], rhs: 10)))
++        // A free continuous column: f + z ≤ 1 has no substituted form.
++        #expect(
++            MIRCuts.substituteContinuous(
++                MIRBase(columns: [3, 4], coefficients: [1, 1], rhs: 1), x: point, lp: lp, vubs: vubs) == nil)
++        // The same row without the free column keeps its integer term and its side.
++        #expect(
++            MIRCuts.substituteContinuous(
++                MIRBase(columns: [4], coefficients: [1], rhs: 1), x: point, lp: lp, vubs: vubs)
++                == ContinuousSubstitution(integerColumns: [4], integerCoefficients: [1], continuousTerms: [], rhs: 1))
++    }
++
++    /// The variable upper bound is taken only where the point is within `vubTightness` of it;
++    /// otherwise the nearer simple bound is.
++    @Test func aVariableBoundThatIsNotTightIsNotUsed() {
++        let lp = Self.continuousModel()
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        let base = MIRBase(columns: [2, 4, 5], coefficients: [0.5, 3, -1], rhs: 10)
++        #expect(MIRCuts.vubTightness == 1e-6)
++        func kind(v: Double, y: Double) -> ContinuousSubstitution.Kind? {
++            MIRCuts.substituteContinuous(base, x: [2, 5, v, 0, 1.5, y], lp: lp, vubs: vubs)?.continuousTerms.first?.kind
++        }
++        // 8·0.5 = 4. At v* = 3 the bound is 1 away: v is 3 from its lower bound 0 and 17 from
++        // 20, so v = 0 + t: 0.5t + 3z − y ≤ 10 − 0.5·0 = 10.
++        let loose = MIRCuts.substituteContinuous(base, x: [2, 5, 3, 0, 1.5, 0.5], lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                loose,
++                ContinuousSubstitution(
++                    integerColumns: [4, 5], integerCoefficients: [3, -1],
++                    continuousTerms: [.init(column: 2, coefficient: 0.5, kind: .lowerBound)], rhs: 10)))
++        // Half the tolerance away, on either side, is tight; twice the tolerance is not.
++        #expect(kind(v: 4 - 5e-7, y: 0.5) == .variableUpperBound(binary: 5, bound: 8))
++        #expect(kind(v: 4 + 5e-7, y: 0.5) == .variableUpperBound(binary: 5, bound: 8))
++        #expect(kind(v: 4 - 2e-6, y: 0.5) == .lowerBound)
++        #expect(kind(v: 4 + 2e-6, y: 0.5) == .lowerBound)
++        // Tight at 0, with the binary at 0: the variable bound comes before the lower bound.
++        #expect(kind(v: 0, y: 0) == .variableUpperBound(binary: 5, bound: 8))
++        // Without the table of bounds it is the simple bound, tight or not.
++        let plain = MIRCuts.substituteContinuous(base, x: [2, 5, 4, 0, 1.5, 0.5], lp: lp, vubs: [:])
++        #expect(plain?.continuousTerms.first?.kind == .lowerBound)
++        // Nearer to 20 than to 0, and the variable bound far: v = 20 − t, 10 − 0.5·20 = 0.
++        let high = MIRCuts.substituteContinuous(base, x: [2, 5, 15, 0, 1.5, 0.5], lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                high,
++                ContinuousSubstitution(
++                    integerColumns: [4, 5], integerCoefficients: [3, -1],
++                    continuousTerms: [.init(column: 2, coefficient: -0.5, kind: .upperBound)], rhs: 0)))
++    }
++
++    /// The nearer simple bound: a tie goes to the lower one, and a column with one bound is
++    /// measured from that one wherever the point is.
++    @Test func theNearerSimpleBoundIsTaken() {
++        // Columns: 0 in [1, 9], 1 in [1, +∞), 2 in (−∞, 6], 3 fixed at 4.
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, 1, 1, 1]], rl: [-inf], ru: [100], xl: [1, 1, -inf, 4], xu: [9, inf, 6, 4],
++            integer: [])
++        func term(_ column: Int32, at value: Double) -> (kind: ContinuousSubstitution.Kind?, rhs: Double?) {
++            var point: [Double] = [5, 5, 5, 4]
++            point[Int(column)] = value
++            let row = MIRCuts.substituteContinuous(
++                MIRBase(columns: [column], coefficients: [2], rhs: 10), x: point, lp: lp, vubs: [:])
++            return (row?.continuousTerms.first?.kind, row?.rhs)
++        }
++        // [1, 9]: 5 is 4 from both, the lower bound takes it (10 − 2·1 = 8); 5.5 is nearer to
++        // 9 (10 − 2·9 = −8); a point outside the bounds is still nearer to one of them.
++        #expect(term(0, at: 5).kind == .lowerBound && term(0, at: 5).rhs == 8)
++        #expect(term(0, at: 5.5).kind == .upperBound && term(0, at: 5.5).rhs == -8)
++        #expect(term(0, at: 0.5).kind == .lowerBound && term(0, at: 9.5).kind == .upperBound)
++        // [1, +∞): the lower bound, however far the point is.
++        #expect(term(1, at: 1e6).kind == .lowerBound && term(1, at: 1e6).rhs == 8)
++        // (−∞, 6]: the upper bound, 10 − 2·6 = −2.
++        #expect(term(2, at: -1e6).kind == .upperBound && term(2, at: -1e6).rhs == -2)
++        // A fixed column is at distance 0 from both: the lower bound, 10 − 2·4 = 2.
++        #expect(term(3, at: 4).kind == .lowerBound && term(3, at: 4).rhs == 2)
++    }
++
++    /// The binary of a variable upper bound is an integer term of the row whether the base
++    /// holds it or not; gains through one binary are summed; a coefficient that comes to 0 is
++    /// not stored.
++    @Test func theBinaryGainsItsCoefficient() {
++        // Columns: 0 v₁ with v₁ ≤ 3y, 1 y binary, 2 v₂ with v₂ ≤ 5y, 3 z an integer in [0, 9].
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, -3, 0, 0], [0, -5, 1, 0]], rl: [-inf, -inf], ru: [0, 0],
++            xu: [inf, 1, inf, 9], integer: [1, 3])
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        #expect(vubs.count == 2)
++        let point: [Double] = [3, 1, 5, 2]     // both bounds tight at y* = 1
++        // v₁ + 2v₂ + 4z ≤ 7, y not in it: y gains 1·3 + 2·5 = 13, between v₁'s column and z's.
++        let gained = MIRCuts.substituteContinuous(
++            MIRBase(columns: [0, 2, 3], coefficients: [1, 2, 4], rhs: 7), x: point, lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                gained,
++                ContinuousSubstitution(
++                    integerColumns: [1, 3], integerCoefficients: [13, 4],
++                    continuousTerms: [
++                        .init(column: 0, coefficient: -1, kind: .variableUpperBound(binary: 1, bound: 3)),
++                        .init(column: 2, coefficient: -2, kind: .variableUpperBound(binary: 1, bound: 5)),
++                    ], rhs: 7)))
++        // The row of the bound itself, v₁ − 3y ≤ 0: y has −3 + 1·3 = 0 and is not stored.
++        // What is left is −t ≤ 0.
++        let own = MIRCuts.substituteContinuous(MIRCuts.mirBases(row: 0, lp: lp)[0], x: point, lp: lp, vubs: vubs)
++        #expect(
++            own
++                == ContinuousSubstitution(
++                    integerColumns: [], integerCoefficients: [],
++                    continuousTerms: [
++                        .init(column: 0, coefficient: -1, kind: .variableUpperBound(binary: 1, bound: 3))
++                    ], rhs: 0))
++        // The flags handed in are the ones read: with every column called continuous, y and z
++        // are measured from their bounds like the others (y* = 1 is at its upper bound 1,
++        // z* = 2 is nearer to 0): −3y − 4z ≤ −7 gives 3t_y − 4t_z ≤ −7 + 3·1 + 4·0 = −4.
++        let flagged = MIRCuts.substituteContinuous(
++            MIRBase(columns: [1, 3], coefficients: [-3, -4], rhs: -7), x: point, lp: lp, vubs: [:],
++            integer: [false, false, false, false])
++        #expect(
++            flagged
++                == ContinuousSubstitution(
++                    integerColumns: [], integerCoefficients: [],
++                    continuousTerms: [
++                        .init(column: 1, coefficient: 3, kind: .upperBound),
++                        .init(column: 3, coefficient: -4, kind: .lowerBound),
++                    ], rhs: -4))
++    }
+ }

@@ -1,0 +1,824 @@
+diff --git a/Sources/ZTronLPCore/Model/Propagation.swift b/Sources/ZTronLPCore/Model/Propagation.swift
+index 826851da..f31789ef 100644
+--- a/Sources/ZTronLPCore/Model/Propagation.swift
++++ b/Sources/ZTronLPCore/Model/Propagation.swift
+@@ -8,6 +8,10 @@
+ // another row or by a caller that sets or fixes the column's bounds, and when its own
+ // tightening has left it more to find (`tighten(row:)` says when).
+ //
++// It also keeps a trail (group PRP-02): every change of a column's bounds is noted with the
++// bounds as they were, `mark()` gives the height of the trail, and `undo(to:)` takes the
++// changes above a mark back: the bounds, the activities and the queue.
++//
+ // It answers to the incumbent test of §4.1, `IncumbentRule.admits` (module
+ // ZTronLPBranchAndBound), as that test computes in doubles: no bound it sets excludes a point
+ // the test admits, and `.infeasible` says that the test admits none. Every implied bound and
+@@ -46,8 +50,10 @@
+ /// bound is infinite the wrong way (lower +∞, or upper −∞).
+ ///
+ /// Bounds are tightened by the rows (`tighten(row:)`, `propagate(workLimit:)`) and by the
+-/// caller (`setBounds(column:lower:upper:)`, `fix(column:value:)`); nothing loosens one, and
+-/// nothing is clamped: a bound that passes the column's other bound is set as it is.
++/// caller (`setBounds(column:lower:upper:)`, `fix(column:value:)`); nothing but `undo(to:)`
++/// loosens one, and nothing is clamped: a bound that passes the column's other bound is set
++/// as it is. Every change is noted on the trail (`trail`, `mark()`), and `undo(to:)` takes
++/// the changes above a mark back.
+ ///
+ /// A value type, `Sendable` by its stored properties, and deterministic: the same calls give
+ /// the same bounds, the same queue order and the same work count. A copy shares the storage
+@@ -142,6 +148,11 @@ public struct LinearPropagator: Sendable {
+             count -= 1
+             return row
+         }
++
++        /// Takes every row off the queue and clears its flag. O(count).
++        mutating func removeAll() {
++            while dequeue() != nil {}
++        }
+     }
+ 
+     /// The incumbent rule's allowance for rounding (§4.1), relative to the magnitudes a value
+@@ -191,11 +202,27 @@ public struct LinearPropagator: Sendable {
+     /// crossed.
+     private var crossedColumns: Int
+     /// The row whose tightening crossed a column, as `propagate(workLimit:)` reported it, so
+-    /// that a later call names the same row. `nil` while no tightening has crossed one. It
+-    /// is never taken back: nothing loosens a bound, so a column that is crossed stays
+-    /// crossed, but for a continuous one at the very edge of its room, where a bound moved by
+-    /// one place can lose a place of `lower − ρ(lower)`; `crossedColumns` follows that.
++    /// that a later call names the same row. `nil` while no tightening has crossed one.
++    /// Between two calls of `undo(to:)` it is never taken back: nothing else loosens a
++    /// bound, so a column that is crossed stays crossed, but for a continuous one at the very
++    /// edge of its room, where a bound moved by one place can lose a place of
++    /// `lower − ρ(lower)`; `crossedColumns` follows that. `undo(to:)` forgets the row when no
++    /// column is crossed after it.
+     private var crossingRow: Int?
++    /// The trail (§8.2; PRP-02.1): one entry for every change of a column's working bounds,
++    /// in the order of the changes, with the column and both of its bounds as they were
++    /// before the change. A change is one call of `install`: a tightening that moves both
++    /// sides of a column is one entry, and so is a `fix`, so the height counts the changes
++    /// and not the sides moved. A call that changes nothing leaves no entry.
++    public private(set) var trail: [(column: Int32, lower: Double, upper: Double)] = []
++    /// The queues that `mark()` found with rows on them, each with the height of the trail
++    /// it was taken at: ascending in height, at most one a height. `undo(to:)` puts the one
++    /// of its mark back.
++    private var savedQueues: [(height: Int, rows: [Int])] = []
++    /// What `activity` held for the rows of a changed column before the change (PRP-02.3):
++    /// beside each entry of the trail, one saved row for each stored entry of its column, in
++    /// the column's order. `undo(to:)` writes them back, the last first.
++    private var savedActivities: [RowActivity.SavedRow] = []
+ 
+     /// A propagator over the rows of `lp` that starts from the problem's own column bounds.
+     ///
+@@ -987,12 +1014,26 @@ public struct LinearPropagator: Sendable {
+     /// Puts new working bounds on one column and keeps `activity` and the number of
+     /// crossed columns current with them: the activity by an update from the bounds as they
+     /// were (`RowActivity.update` trusts its `from`). The one place where a working bound
+-    /// changes. The queue is the caller's business.
++    /// is tightened. The bounds as they were go on the trail first, and beside them what
++    /// `activity` holds for each row of the column, for `undo(to:)` to write back. The queue
++    /// is the caller's business.
+     private mutating func install(column: Int, lower newLower: Double, upper newUpper: Double) {
++        let old = (lower: lower[column], upper: upper[column])
++        trail.append((Int32(column), old.lower, old.upper))
++        for p in lp.a.range(ofColumn: column) {
++            savedActivities.append(activity.saved(row: Int(lp.a.rowIndex[p])))
++        }
++        write(column: column, lower: newLower, upper: newUpper)
++        activity.update(column: column, from: old, to: (newLower, newUpper))
++    }
++
++    /// Writes the working bounds of one column and keeps the number of crossed columns
++    /// current: the one place that does (PRP-01.5), for a tightening and for an undo alike.
++    /// The activity and the trail are the caller's business.
++    private mutating func write(column: Int, lower newLower: Double, upper newUpper: Double) {
+         let old = (lower: lower[column], upper: upper[column])
+         lower[column] = newLower
+         upper[column] = newUpper
+-        activity.update(column: column, from: old, to: (newLower, newUpper))
+         let integer = isInteger[column]
+         let feasibility = tolerances.primalFeasibility
+         let wasCrossed = Self.crosses(lower: old.lower, upper: old.upper, integer: integer, tolerance: feasibility)
+@@ -1156,6 +1197,10 @@ public struct LinearPropagator: Sendable {
+                 return .infeasible(row: row)
+             }
+         }
++        // Every row has now been looked at with the bounds of this height of the trail, so a
++        // queue that `mark()` saved at this height holds nothing an undo would have to bring
++        // back.
++        if savedQueues.last?.height == trail.count { savedQueues.removeLast() }
+         return .consistent
+     }
+ 
+@@ -1192,6 +1237,68 @@ public struct LinearPropagator: Sendable {
+         return nil
+     }
+ 
++    // MARK: - The trail and undo (PRP-02)
++
++    /// The height of the trail: the number of changes of bounds that have been made and not
++    /// undone. Hand it to `undo(to:)` to take back what comes after.
++    ///
++    /// When rows are queued, the queue is saved with the mark: those rows have not been
++    /// looked at with the bounds of this height (a new propagator, a column set or fixed
++    /// since the last propagation, a propagation that ended `.limit` or `.infeasible`), and
++    /// `undo(to:)` has to leave them queued. That is why the function is mutating. With an
++    /// empty queue, the case after `.consistent`, nothing is saved and nothing changes. Of
++    /// two marks at one height the queue of the first is kept: at one height rows only leave
++    /// the queue, so it holds the queue of the second. A propagation that ends `.consistent`
++    /// at the height of a saved queue drops it: its rows have been looked at.
++    ///
++    /// - Returns: `trail.count`.
++    public mutating func mark() -> Int {
++        let height = trail.count
++        if !queue.isEmpty && savedQueues.last?.height != height {
++            savedQueues.append((height, queue.rows))
++        }
++        return height
++    }
++
++    /// Takes back every change of bounds above `mark`, the last one first: after it the
++    /// working bounds are those the propagator had when `mark()` returned `mark`, bit for
++    /// bit, the trail has that height again, and the same mark can be undone to again.
++    /// The activities of the rows of each column put back are written back as they were
++    /// saved beside its entry of the trail, and not derived again (PRP-02.3): an update
++    /// there and back leaves other low parts and larger error allowances than there were,
++    /// and what the propagator finds next would then depend on what was undone before.
++    ///
++    /// The queue is emptied: what was queued since the mark was queued for changes that are
++    /// gone. When `mark()` saved a queue at this height, its rows are queued again, in their
++    /// order, because nobody has looked at them with these bounds. A crossing row that
++    /// `propagate(workLimit:)` reported is forgotten when no column is crossed any more.
++    /// `work` grows by the stored entries of each column put back.
++    ///
++    /// - Parameter mark: A value that `mark()` returned and that is not above the height of
++    ///   the trail (a mark is spent once the trail has been undone below it). Anything else
++    ///   stops the process: it is a mistake of the caller's that no answer would repair.
++    public mutating func undo(to mark: Int) {
++        precondition(
++            mark >= 0 && mark <= trail.count,
++            "LinearPropagator.undo: \(mark) is not a mark of this trail (its height is \(trail.count))")
++        while trail.count > mark {
++            let entry = trail.removeLast()
++            let column = Int(entry.column)
++            let entries = lp.a.range(ofColumn: column)
++            work += entries.count
++            write(column: column, lower: entry.lower, upper: entry.upper)
++            for p in entries.reversed() {
++                activity.restore(row: Int(lp.a.rowIndex[p]), to: savedActivities.removeLast())
++            }
++        }
++        queue.removeAll()
++        while let saved = savedQueues.last, saved.height > mark { savedQueues.removeLast() }
++        if let saved = savedQueues.last, saved.height == mark {
++            for row in saved.rows { queue.enqueue(row) }
++        }
++        if crossedColumns == 0 { crossingRow = nil }
++    }
++
+     // MARK: - Bounds given by the caller
+ 
+     /// Intersects the working bounds of one column with bounds given by the caller: the
+diff --git a/Sources/ZTronLPCore/Model/RowActivity.swift b/Sources/ZTronLPCore/Model/RowActivity.swift
+index df94829e..18aa20b7 100644
+--- a/Sources/ZTronLPCore/Model/RowActivity.swift
++++ b/Sources/ZTronLPCore/Model/RowActivity.swift
+@@ -327,6 +327,45 @@ public struct RowActivity: Sendable, Equatable {
+         maxActivityAbove(row, withoutEntry: 0, lower: 0, upper: 0)
+     }
+ 
++    // MARK: - One row saved and written back (PRP-02.3)
++
++    /// Everything the structure holds for one row: the finite parts with their low parts,
++    /// the numbers of contributions that are counted and not summed, and the error
++    /// allowances.
++    struct SavedRow: Sendable {
++        var minFinite: Double
++        var maxFinite: Double
++        var minInfinite: Int
++        var maxInfinite: Int
++        var minFiniteLow: Double
++        var maxFiniteLow: Double
++        var minFiniteError: Double
++        var maxFiniteError: Double
++    }
++
++    /// What the structure holds for `row`, for `restore(row:to:)` to write back.
++    func saved(row: Int) -> SavedRow {
++        SavedRow(
++            minFinite: minFinite[row], maxFinite: maxFinite[row], minInfinite: minInfinite[row],
++            maxInfinite: maxInfinite[row], minFiniteLow: minFiniteLow[row], maxFiniteLow: maxFiniteLow[row],
++            minFiniteError: minFiniteError[row], maxFiniteError: maxFiniteError[row])
++    }
++
++    /// Writes back what `saved(row:)` returned. The row is then what it was, bit for bit,
++    /// the error allowances included. An update there and back does not give that: each
++    /// update can only add to an allowance, and taking a contribution out and putting one in
++    /// leaves other low parts than the sum had.
++    mutating func restore(row: Int, to saved: SavedRow) {
++        minFinite[row] = saved.minFinite
++        maxFinite[row] = saved.maxFinite
++        minInfinite[row] = saved.minInfinite
++        maxInfinite[row] = saved.maxInfinite
++        minFiniteLow[row] = saved.minFiniteLow
++        maxFiniteLow[row] = saved.maxFiniteLow
++        minFiniteError[row] = saved.minFiniteError
++        maxFiniteError[row] = saved.maxFiniteError
++    }
++
+     // MARK: - Equality
+ 
+     /// Whether two values measure the same matrix and hold the same sums and counts: the
+diff --git a/Tests/ZTronLPCoreTests/PropagationTests.swift b/Tests/ZTronLPCoreTests/PropagationTests.swift
+index 87b8f187..311c1bdd 100644
+--- a/Tests/ZTronLPCoreTests/PropagationTests.swift
++++ b/Tests/ZTronLPCoreTests/PropagationTests.swift
+@@ -12,6 +12,7 @@
+ // γ₂ = 5.6e-16), E the allowance of a row (§8.2), E′ that of an implied bound.
+ 
+ import Testing
++import ZTronLPTestSupport
+ @testable import ZTronLPCore
+ 
+ @Suite("LinearPropagator")
+@@ -2930,3 +2931,580 @@ struct PropagationTests {
+         }
+     }
+ }
++
++// MARK: - PRP-02: the trail and undo
++
++extension PropagationTests {
++    /// The number of sides (the lower or the upper bound of a column) on which two sets of
++    /// bounds differ, bit for bit.
++    private static func sidesChanged(
++        from before: (lower: [Double], upper: [Double]), to after: (lower: [Double], upper: [Double])
++    ) -> Int {
++        zip(before.lower, after.lower).filter { $0.bitPattern != $1.bitPattern }.count
++            + zip(before.upper, after.upper).filter { $0.bitPattern != $1.bitPattern }.count
++    }
++
++    /// The trail of `propagator` walked back from its working bounds to the height `mark`:
++    /// the bounds that gives, and whether every entry on the way was a change (the bounds of
++    /// its column after it differ from the ones it holds).
++    private static func walkedBack(
++        _ propagator: LinearPropagator, to mark: Int
++    ) -> (lower: [Double], upper: [Double], everyEntryIsAChange: Bool) {
++        var lower = propagator.lower
++        var upper = propagator.upper
++        var changes = true
++        for entry in propagator.trail[mark...].reversed() {
++            let j = Int(entry.column)
++            if lower[j].bitPattern == entry.lower.bitPattern && upper[j].bitPattern == entry.upper.bitPattern {
++                changes = false
++            }
++            lower[j] = entry.lower
++            upper[j] = entry.upper
++        }
++        return (lower, upper, changes)
++    }
++
++    /// The chain of `propagationReachesAFixedPoint`: a − b ≥ 0, b − c ≥ 0, a ≤ 5 over
++    /// continuous a, b, c in [0, 100]. One propagation lowers the three upper bounds once
++    /// each, a first, then b, then c.
++    private static func chain() -> CompiledLP {
++        let inf = Double.infinity
++        return problem(
++            [[1, -1, 0], [0, 1, -1], [1, 0, 0]], rl: [0, 0, -inf], ru: [inf, inf, 5], xl: [0, 0, 0],
++            xu: [100, 100, 100])
++    }
++
++    /// Row PRP-02.1: every change of bounds is on the trail, and `mark()` is its height. In
++    /// the propagation of the chain three bounds change, one a change, and the height grows
++    /// by exactly three; each entry holds its column's bounds as they were, so walking the
++    /// trail back gives the bounds from before the propagation.
++    @Test func everyBoundChangeIsTrailed() {
++        var propagator = LinearPropagator(Self.chain())
++        #expect(propagator.trail.isEmpty)
++        #expect(propagator.mark() == 0)
++        let before = (lower: propagator.lower, upper: propagator.upper)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(Self.sidesChanged(from: before, to: (propagator.lower, propagator.upper)) == 3)
++        #expect(propagator.trail.count == 3)
++        #expect(propagator.mark() == 3)
++        #expect(propagator.trail.map(\.column) == [0, 1, 2])
++        #expect(propagator.trail.allSatisfy { $0.lower == 0 && $0.upper == 100 })
++        let back = Self.walkedBack(propagator, to: 0)
++        #expect(back.everyEntryIsAChange)
++        #expect(back.lower == before.lower && back.upper == before.upper)
++        // A second propagation finds nothing and leaves the trail as it is.
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(propagator.trail.count == 3)
++    }
++
++    /// The row says "in `tighten`, `setBounds` and `fix`": one entry from each, with the
++    /// bounds as they were before it, a column that changes twice having two.
++    @Test func tightenSetBoundsAndFixEachPushTheOldBounds() throws {
++        // 2x + 3y ≤ 6 over integers in [0, 10]: `tighten` gives x ≤ 3 and y ≤ 2.
++        let lp = Self.problem([[2, 3]], rl: [-.infinity], ru: [6], xl: [0, 0], xu: [10, 10], integerColumns: [0, 1])
++        var propagator = LinearPropagator(lp)
++        propagator.tighten(row: 0)
++        #expect(propagator.upper == [3, 2])
++        #expect(propagator.trail.count == 2)
++        #expect(propagator.trail.map(\.column) == [0, 1])
++        #expect(propagator.trail.allSatisfy { $0.lower == 0 && $0.upper == 10 })
++        propagator.setBounds(column: 0, lower: 1, upper: 10)
++        try #require(propagator.trail.count == 3)
++        #expect(propagator.trail[2].column == 0 && propagator.trail[2].lower == 0 && propagator.trail[2].upper == 3)
++        propagator.fix(column: 1, value: 2)
++        try #require(propagator.trail.count == 4)
++        #expect(propagator.trail[3].column == 1 && propagator.trail[3].lower == 0 && propagator.trail[3].upper == 2)
++        #expect(propagator.mark() == 4)
++        let back = Self.walkedBack(propagator, to: 0)
++        #expect(back.everyEntryIsAChange && back.lower == [0, 0] && back.upper == [10, 10])
++        // To the height 2: the bounds after the tightening.
++        let partly = Self.walkedBack(propagator, to: 2)
++        #expect(partly.lower == [0, 0] && partly.upper == [3, 2])
++    }
++
++    /// A point of the review of PRP-01 that the row leaves open, as it is built: an entry
++    /// holds both bounds of its column, and a change that moves both sides is one entry. So
++    /// the height counts changes; it is the number of changed bounds only where each change
++    /// moves one side, as in the chain. One tightening of 0.05 ≤ x ≤ 1 moves both sides of
++    /// x, and so does a `fix` strictly inside the bounds.
++    @Test func aChangeOfBothSidesIsOneEntry() throws {
++        let ranged = Self.problem([[1]], rl: [0.05], ru: [1], xl: [0], xu: [100])
++        var narrowed = LinearPropagator(ranged)
++        let before = (lower: narrowed.lower, upper: narrowed.upper)
++        #expect(narrowed.propagate(workLimit: .max) == .consistent)
++        #expect(Self.sidesChanged(from: before, to: (narrowed.lower, narrowed.upper)) == 2)
++        try #require(narrowed.trail.count == 1)
++        #expect(narrowed.trail[0].column == 0 && narrowed.trail[0].lower == 0 && narrowed.trail[0].upper == 100)
++
++        var fixed = LinearPropagator(Self.chain())
++        fixed.fix(column: 1, value: 40)
++        #expect(fixed.lower[1] == 40 && fixed.upper[1] == 40)
++        try #require(fixed.trail.count == 1)
++        #expect(fixed.trail[0].column == 1 && fixed.trail[0].lower == 0 && fixed.trail[0].upper == 100)
++        // One side alone is one entry too.
++        fixed.setBounds(column: 2, lower: 0, upper: 60)
++        #expect(fixed.trail.count == 2)
++    }
++
++    /// A call that changes no bound leaves no entry: bounds no tighter than the working
++    /// ones, a NaN, a column fixed again at its value, a row with nothing to find.
++    @Test func aCallThatChangesNothingLeavesNoEntry() {
++        var propagator = LinearPropagator(Self.chain())
++        propagator.setBounds(column: 0, lower: -5, upper: 200)
++        propagator.setBounds(column: 0, lower: 0, upper: 100)
++        propagator.setBounds(column: 1, lower: .nan, upper: .nan)
++        propagator.tighten(row: 0)
++        #expect(propagator.trail.isEmpty && propagator.mark() == 0)
++        propagator.fix(column: 2, value: 7)
++        #expect(propagator.trail.count == 1)
++        propagator.fix(column: 2, value: 7)
++        propagator.setBounds(column: 2, lower: 7, upper: 7)
++        #expect(propagator.trail.count == 1)
++    }
++
++    /// The trail belongs to the value: a copy goes its own way.
++    @Test func aCopyHasItsOwnTrail() {
++        var first = LinearPropagator(Self.chain())
++        first.fix(column: 0, value: 3)
++        var second = first
++        second.fix(column: 1, value: 2)
++        #expect(first.trail.count == 1 && second.trail.count == 2)
++        #expect(first.mark() == 1 && second.mark() == 2)
++    }
++
++    /// Row PRP-02.2: after `fix`, `propagate` and `undo` the bounds equal their saved copies
++    /// with `==`. On the example the first propagation gives x2 a finite upper bound; the
++    /// fix of x0 then moves bounds of two columns. After the undo the trail has the height
++    /// of the mark, the queue is empty as it was at the mark, a propagation finds nothing,
++    /// and the work has grown by the stored entries of the columns put back.
++    @Test func undoRestoresTheBounds() {
++        var propagator = LinearPropagator(Self.example())
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        let lower = propagator.lower
++        let upper = propagator.upper
++        let mark = propagator.mark()
++        propagator.fix(column: 0, value: 1)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(propagator.trail.count >= mark + 2)
++        #expect(propagator.lower != lower || propagator.upper != upper)
++        let entriesPutBack = propagator.trail[mark...].reduce(0) {
++            $0 + propagator.lp.a.range(ofColumn: Int($1.column)).count
++        }
++        let workBefore = propagator.work
++        propagator.undo(to: mark)
++        #expect(propagator.lower == lower)
++        #expect(propagator.upper == upper)
++        #expect(propagator.trail.count == mark && propagator.mark() == mark)
++        #expect(propagator.queue.isEmpty)
++        #expect(propagator.work == workBefore + entriesPutBack)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(propagator.lower == lower && propagator.upper == upper)
++        #expect(Self.isAtAFixedPoint(propagator))
++    }
++
++    /// `2x − y = 0` with x an integer in [0, 1] and y an integer in [0, 2], and beside it
++    /// `z ≤ 5` with z continuous in [0, 10], which the row's example does not need and the
++    /// last lines of the test do.
++    private static func crossingModel() -> CompiledLP {
++        problem(
++            [[2, -1, 0], [0, 0, 1]], rl: [0, -.infinity], ru: [0, 5], xl: [0, 0, 0], xu: [1, 2, 10],
++            integerColumns: [0, 1])
++    }
++
++    /// Row PRP-02.2: `fix(y, 1)` and `propagate` give `.infeasible(row: 0)` with x in [1, 0];
++    /// after `undo` a `propagate` is `.consistent` at the saved bounds. And the crossing row
++    /// is forgotten: a column that is then crossed from outside is reported on its own row,
++    /// row 1, where a propagator that still remembered would name row 0.
++    @Test func anUndoneCrossingIsForgotten() {
++        var propagator = LinearPropagator(Self.crossingModel())
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        let lower = propagator.lower
++        let upper = propagator.upper
++        let mark = propagator.mark()
++        propagator.fix(column: 1, value: 1)
++        #expect(propagator.propagate(workLimit: .max) == .infeasible(row: 0))
++        #expect(propagator.lower[0] == 1 && propagator.upper[0] == 0)
++        // It is reported again while the crossing stands.
++        #expect(propagator.propagate(workLimit: .max) == .infeasible(row: 0))
++        propagator.undo(to: mark)
++        #expect(propagator.lower == lower && propagator.upper == upper)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(propagator.lower == lower && propagator.upper == upper)
++        // z crossed by the caller: the first row of the crossed column is named.
++        propagator.setBounds(column: 2, lower: 8, upper: 3)
++        #expect(propagator.propagate(workLimit: .max) == .infeasible(row: 1))
++    }
++
++    /// The same when the mark is taken on the new propagator, with its rows still queued:
++    /// the undo leaves them queued, and the propagation that follows is the first one.
++    @Test func anUndoneCrossingIsForgottenWithRowsQueuedAtTheMark() {
++        var propagator = LinearPropagator(Self.crossingModel())
++        let lower = propagator.lower
++        let upper = propagator.upper
++        let mark = propagator.mark()
++        #expect(mark == 0 && propagator.queue.rows == [0, 1])
++        propagator.fix(column: 1, value: 1)
++        #expect(propagator.propagate(workLimit: .max) == .infeasible(row: 0))
++        propagator.undo(to: mark)
++        #expect(propagator.lower == lower && propagator.upper == upper)
++        #expect(propagator.queue.rows == [0, 1])
++        var fresh = LinearPropagator(Self.crossingModel())
++        #expect(fresh.propagate(workLimit: .max) == .consistent)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(Self.sameBits(propagator.lower, fresh.lower) && Self.sameBits(propagator.upper, fresh.upper))
++    }
++
++    /// x + y ≤ 4 and z − x ≤ 0 over continuous columns in [0, 10]: a first propagation
++    /// brings the three upper bounds to 4 and a little.
++    private static func queuedModel() -> CompiledLP {
++        problem([[1, 1, 0], [-1, 0, 1]], rl: [-.infinity, -.infinity], ru: [4, 0], xl: [0, 0, 0], xu: [10, 10, 10])
++    }
++
++    /// The first point of the review of PRP-01 that the row leaves open, as it is built: a
++    /// mark taken while rows are queued keeps them. On a new propagator every row is queued.
++    /// After mark, fix, propagate and undo the rows are queued again in their order, and a
++    /// propagation gives the bounds of a new propagator, bit for bit. An undo that only
++    /// emptied the queue would answer `.consistent` at the problem's own bounds, about rows
++    /// nobody has looked at.
++    @Test func aMarkWithRowsQueuedKeepsThem() {
++        let lp = Self.queuedModel()
++        var fresh = LinearPropagator(lp)
++        #expect(fresh.propagate(workLimit: .max) == .consistent)
++        #expect(fresh.upper.allSatisfy { $0 > 4 && $0 < 4.001 })
++
++        var propagator = LinearPropagator(lp)
++        let mark = propagator.mark()
++        propagator.fix(column: 1, value: 1)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(propagator.upper[0] < 3.001 && propagator.upper[2] < 3.001)
++        propagator.undo(to: mark)
++        #expect(propagator.lower == lp.xl && propagator.upper == lp.xu)
++        #expect(propagator.queue.rows == [0, 1])
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(Self.sameBits(propagator.lower, fresh.lower) && Self.sameBits(propagator.upper, fresh.upper))
++    }
++
++    /// The same after a propagation that ended `.limit`: the rows it left are queued again
++    /// after the undo, and the propagation ends where one without a limit ends.
++    @Test func aMarkAfterALimitKeepsTheRowsLeft() {
++        var full = LinearPropagator(Self.chain())
++        #expect(full.propagate(workLimit: .max) == .consistent)
++
++        var propagator = LinearPropagator(Self.chain())
++        #expect(propagator.propagate(workLimit: 1) == .limit)
++        #expect(propagator.queue.rows == [1, 2])
++        let mark = propagator.mark()
++        propagator.fix(column: 2, value: 2)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(propagator.trail.count > mark + 1)
++        propagator.undo(to: mark)
++        #expect(propagator.upper == [100, 100, 100] && propagator.lower == [0, 0, 0])
++        #expect(propagator.queue.rows == [1, 2])
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(Self.sameBits(propagator.upper, full.upper) && Self.sameBits(propagator.lower, full.lower))
++    }
++
++    /// The row's "empty the queue": what was queued since the mark is gone after the undo,
++    /// and a queue saved by a mark is dropped once a propagation has looked at its rows. On
++    /// x + y ≤ 100 over [0, 10] nothing is to be found: the first mark saves row 0, the
++    /// propagation ends `.consistent` at the same height, and from then on an undo to that
++    /// height leaves the queue empty and does not make every later undo look at row 0 again.
++    @Test func undoEmptiesTheQueue() {
++        let lp = Self.problem([[1, 1]], rl: [-.infinity], ru: [100], xl: [0, 0], xu: [10, 10])
++        var propagator = LinearPropagator(lp)
++        #expect(propagator.mark() == 0)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        let mark = propagator.mark()
++        #expect(mark == 0)
++        propagator.fix(column: 0, value: 2)
++        #expect(propagator.queue.rows == [0])
++        propagator.undo(to: mark)
++        #expect(propagator.queue.isEmpty && !propagator.queue.contains(0))
++        #expect(propagator.lower == [0, 0] && propagator.upper == [10, 10])
++        // An undo to the height the trail has: no bound moves, the queue is emptied.
++        propagator.fix(column: 1, value: 3)
++        let higher = propagator.mark()
++        #expect(higher == 1 && propagator.queue.rows == [0])
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        propagator.undo(to: higher)
++        #expect(propagator.lower == [0, 3] && propagator.upper == [10, 3] && propagator.queue.isEmpty)
++    }
++
++    /// A probe at both values of a binary: two undos to one mark. `y − 5x ≤ 2` with x binary
++    /// and y continuous in [0, 10]: at x = 0, y ≤ 2; at x = 1, y ≤ 7, which the first
++    /// propagation has found already.
++    @Test func aMarkCanBeUndoneToTwice() {
++        let lp = Self.problem([[-5, 1]], rl: [-.infinity], ru: [2], xl: [0, 0], xu: [1, 10], integerColumns: [0])
++        var propagator = LinearPropagator(lp)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(Self.near(propagator.upper[1], 7, within: 1e-5))
++        let lower = propagator.lower
++        let upper = propagator.upper
++        let mark = propagator.mark()
++        propagator.fix(column: 0, value: 1)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(propagator.upper[1] == upper[1])
++        propagator.undo(to: mark)
++        #expect(propagator.lower == lower && propagator.upper == upper)
++        propagator.fix(column: 0, value: 0)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(Self.near(propagator.upper[1], 2, within: 1e-5))
++        propagator.undo(to: mark)
++        #expect(propagator.lower == lower && propagator.upper == upper)
++        #expect(propagator.trail.count == mark && propagator.queue.isEmpty)
++    }
++
++    /// Two marks with rows queued at each, one above the other: each undo brings back the
++    /// queue of its own mark, and the saved queue of the upper mark goes with it.
++    @Test func eachMarkHasItsOwnQueue() {
++        var propagator = LinearPropagator(Self.chain())
++        let outer = propagator.mark()
++        #expect(propagator.queue.rows == [0, 1, 2])
++        #expect(propagator.propagate(workLimit: 1) == .limit)
++        propagator.fix(column: 2, value: 2)
++        #expect(propagator.queue.rows == [1, 2])
++        let inner = propagator.mark()
++        #expect(inner == 1)
++        propagator.fix(column: 0, value: 4)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        #expect(propagator.trail.count > inner + 1)
++        propagator.undo(to: inner)
++        #expect(propagator.queue.rows == [1, 2])
++        #expect(propagator.lower == [0, 0, 2] && propagator.upper == [100, 100, 2])
++        propagator.undo(to: outer)
++        #expect(propagator.queue.rows == [0, 1, 2])
++        #expect(propagator.lower == [0, 0, 0] && propagator.upper == [100, 100, 100])
++        // The inner mark is spent; a new one at its height starts afresh.
++        propagator.fix(column: 1, value: 10)
++        #expect(propagator.mark() == 1)
++        propagator.fix(column: 0, value: 20)
++        propagator.undo(to: 1)
++        #expect(propagator.queue.rows == [0, 1, 2])
++        #expect(propagator.lower == [0, 10, 0] && propagator.upper == [100, 10, 100])
++    }
++
++    /// A whole number in `range`, from the generator.
++    private static func pick(_ rng: inout SeededGenerator, _ range: ClosedRange<Int>) -> Int {
++        range.lowerBound + Int(rng.next() % UInt64(range.count))
++    }
++
++    /// A small model whose numbers do not sum exactly: 2 to 5 rows over 3 to 6 columns,
++    /// coefficients in tenths, bounds in sevenths with one in eight of them infinite, a
++    /// column in three an integer, and row sides around the activity of a point of the box.
++    private static func undoModel(_ rng: inout SeededGenerator) -> CompiledLP {
++        let inf = Double.infinity
++        let n = pick(&rng, 3...6)
++        let m = pick(&rng, 2...5)
++        var xl: [Double] = []
++        var xu: [Double] = []
++        var point: [Double] = []
++        var integers: [Int32] = []
++        for j in 0..<n {
++            let low = Double(pick(&rng, -35...35)) / 7
++            let width = Double(pick(&rng, 1...70)) / 7
++            point.append(low + width * Double(pick(&rng, 0...8)) / 8)
++            xl.append(pick(&rng, 0...7) == 0 ? -inf : low)
++            xu.append(pick(&rng, 0...7) == 0 ? inf : low + width)
++            if pick(&rng, 0...2) == 0 { integers.append(Int32(j)) }
++        }
++        var rows: [[Double]] = []
++        var rl: [Double] = []
++        var ru: [Double] = []
++        for _ in 0..<m {
++            var row = [Double](repeating: 0, count: n)
++            var activity = 0.0
++            for j in 0..<n where pick(&rng, 0...2) > 0 {
++                row[j] = Double(pick(&rng, 1...99)) / 10 * (pick(&rng, 0...1) == 0 ? 1 : -1)
++                activity += row[j] * point[j]
++            }
++            rows.append(row)
++            rl.append(pick(&rng, 0...2) == 0 ? -inf : activity - Double(pick(&rng, 0...30)) / 10)
++            ru.append(pick(&rng, 0...2) == 0 ? inf : activity + Double(pick(&rng, 0...30)) / 10)
++        }
++        return problem(rows, rl: rl, ru: ru, xl: xl, xu: xu, integerColumns: integers)
++    }
++
++    /// Whether two activities are the same bit for bit: the eight arrays of each row, the
++    /// error allowances among them, which `==` of `RowActivity` leaves out.
++    private static func sameActivity(_ a: RowActivity, _ b: RowActivity) -> Bool {
++        a == b && sameBits(a.minFinite, b.minFinite) && sameBits(a.maxFinite, b.maxFinite)
++            && sameBits(a.minFiniteLow, b.minFiniteLow) && sameBits(a.maxFiniteLow, b.maxFiniteLow)
++            && sameErrors(a, b)
++    }
++
++    /// The comparison of the error allowances alone.
++    private static func sameErrors(_ a: RowActivity, _ b: RowActivity) -> Bool {
++        sameBits(a.minFiniteError, b.minFiniteError) && sameBits(a.maxFiniteError, b.maxFiniteError)
++    }
++
++    /// Row PRP-02.3: after 1,000 random sequences of `fix`, `propagate` and `undo` the
++    /// activity arrays equal their saved copies with `==`, and the error allowances, which
++    /// `==` leaves out, equal theirs bit for bit in a comparison of their own. The bounds and
++    /// the queue are those of the mark as well. The mark is taken after a propagation with a
++    /// random limit, so that some marks have rows queued; one to three columns are fixed,
++    /// each followed by a propagation with a random limit. The counts at the end keep the
++    /// test from passing on sequences that change nothing.
++    @Test func undoRestoresActivitiesBitForBit() {
++        var rng = SeededGenerator(seed: 0x5052_5002)
++        var (changed, withRowsQueued, endedInfeasible, deepest) = (0, 0, 0, 0)
++        for sequence in 0..<1_000 {
++            let lp = Self.undoModel(&rng)
++            var propagator = LinearPropagator(lp)
++            _ = propagator.propagate(workLimit: Self.pick(&rng, 0...3) == 0 ? Self.pick(&rng, 0...6) : .max)
++            let activity = propagator.activity
++            let lower = propagator.lower
++            let upper = propagator.upper
++            let queued = propagator.queue.rows
++            if !queued.isEmpty { withRowsQueued += 1 }
++            let mark = propagator.mark()
++            var lookedAt = false
++            for _ in 0..<Self.pick(&rng, 1...3) {
++                let j = Self.pick(&rng, 0...(lp.n - 1))
++                let low = propagator.lower[j].isFinite ? propagator.lower[j] : -5
++                let high = propagator.upper[j].isFinite ? propagator.upper[j] : low + 10
++                propagator.fix(column: j, value: low + (high - low) * Double(Self.pick(&rng, 0...4)) / 4)
++                let result = propagator.propagate(workLimit: Self.pick(&rng, 0...3) == 0 ? Self.pick(&rng, 0...6) : .max)
++                if case .infeasible = result { endedInfeasible += 1 }
++                // A propagation that ends `.consistent` at the height of the mark has looked
++                // at the rows that were queued there: they are not queued again.
++                if result == .consistent && propagator.trail.count == mark { lookedAt = true }
++            }
++            let height = propagator.trail.count - mark
++            if height > 0 { changed += 1 }
++            deepest = max(deepest, height)
++            propagator.undo(to: mark)
++            #expect(propagator.activity == activity, "sequence \(sequence): the activity arrays")
++            #expect(Self.sameErrors(propagator.activity, activity), "sequence \(sequence): the error allowances")
++            #expect(Self.sameActivity(propagator.activity, activity), "sequence \(sequence): the arrays bit for bit")
++            #expect(
++                Self.sameBits(propagator.lower, lower) && Self.sameBits(propagator.upper, upper),
++                "sequence \(sequence): the bounds")
++            #expect(propagator.queue.rows == (lookedAt ? [] : queued), "sequence \(sequence): the queue")
++            #expect(propagator.trail.count == mark, "sequence \(sequence): the height")
++        }
++        print(
++            "undoRestoresActivitiesBitForBit: 1000 sequences, \(changed) with a change above the mark (the deepest \(deepest)), \(withRowsQueued) marks with rows queued, \(endedInfeasible) propagations ended infeasible"
++        )
++        #expect(changed >= 900 && withRowsQueued >= 100 && endedInfeasible >= 50 && deepest >= 5)
++    }
++
++    /// What the saved rows are for, on one column: `0.1·x + 0.7·y ≤ 5` with x fixed at 0.3
++    /// and undone. Written back, the row is what it was; derived again by an update there
++    /// and back it would carry an error allowance that it did not have, or other low parts.
++    @Test func anUndoneFixLeavesTheActivityAsItWas() {
++        let lp = Self.problem([[0.1, 0.7]], rl: [-.infinity], ru: [5], xl: [0.2, 0.1], xu: [3.3, 2.9])
++        var propagator = LinearPropagator(lp)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        let activity = propagator.activity
++        let mark = propagator.mark()
++        propagator.fix(column: 0, value: 0.3)
++        #expect(propagator.trail.count == mark + 1)
++        #expect(!Self.sameActivity(propagator.activity, activity))
++        propagator.undo(to: mark)
++        #expect(Self.sameActivity(propagator.activity, activity))
++        // The same from a new propagator: what `init` measured is what is there again.
++        var fresh = LinearPropagator(lp)
++        let measured = fresh.activity
++        let start = fresh.mark()
++        fresh.fix(column: 1, value: 1.7)
++        _ = fresh.propagate(workLimit: .max)
++        fresh.undo(to: start)
++        #expect(Self.sameActivity(fresh.activity, measured))
++        #expect(fresh.activity == RowActivity(lp: lp, lower: fresh.lower, upper: fresh.upper))
++    }
++
++
++    /// Row PRP-02.4: five marks nested one inside the other, undone in reverse order, the
++    /// last level ended `.infeasible`. Columns x0 to x3 are integer, x4 is continuous, all in
++    /// [0, 10]; the rows are r0: x0 + x1 ≤ 8, r1: x1 + x2 = 6, r2: x2 + x3 ≤ 5,
++    /// r3: x3 + x4 ≥ 3, r4: x0 + x4 ≤ 9. By hand the first propagation gives x0 ∈ [0, 7],
++    /// x1 ∈ [1, 6], x2 ∈ [0, 5], x3 ∈ [0, 5], x4 ∈ [0, 9]. The five decisions, each with a mark
++    /// before it: 1 fix x1 = 4 (r0: x0 ≤ 4; r1: x2 = 2; r2: x3 ≤ 3); 2 set x3 to [0, 1] (r3:
++    /// x4 ≥ 2); 3 fix x0 = 3 (r4: x4 ≤ 6); 4 set x4 to [4, 6]; 5 set x4 to [7, 10], which
++    /// leaves x4 ∈ [7, 6] (the lower bound 7 is above the upper 6; also r4 at its least is
++    /// 3 + 7 = 10 > 9), so level 5 ends `.infeasible`. After each `undo(to:)` the bounds are
++    /// those recorded at the mark, the trail has the height of the mark, and a propagation
++    /// of a copy gives what a fresh propagator gives when it is handed those bounds.
++    @Test func nestedMarksUnwindInOrder() {
++        let inf = Double.infinity
++        let lp = Self.problem(
++            [[1, 1, 0, 0, 0], [0, 1, 1, 0, 0], [0, 0, 1, 1, 0], [0, 0, 0, 1, 1], [1, 0, 0, 0, 1]],
++            rl: [-inf, 6, -inf, 3, -inf], ru: [8, 6, 5, inf, 9],
++            xl: [0, 0, 0, 0, 0], xu: [10, 10, 10, 10, 10], integerColumns: [0, 1, 2, 3])
++        var propagator = LinearPropagator(lp)
++        #expect(propagator.propagate(workLimit: .max) == .consistent)
++        let initialActivity = propagator.activity
++
++        // The bounds that the hand arithmetic gives before each of the five decisions; x4 is
++        // continuous and carries the allowance of its row, so it is compared within 1e-5.
++        let expectedLower: [[Double]] = [
++            [0, 1, 0, 0, 0], [0, 4, 2, 0, 0], [0, 4, 2, 0, 2], [3, 4, 2, 0, 2], [3, 4, 2, 0, 4],
++        ]
++        let expectedUpper: [[Double]] = [
++            [7, 6, 5, 5, 9], [4, 4, 2, 3, 9], [4, 4, 2, 1, 9], [3, 4, 2, 1, 6], [3, 4, 2, 1, 6],
++        ]
++        let decisions: [(column: Int, lower: Double, upper: Double)] = [
++            (1, 4, 4), (3, 0, 1), (0, 3, 3), (4, 4, 6), (4, 7, 10),
++        ]
++
++        var marks: [Int] = []
++        var recordedLower: [[Double]] = []
++        var recordedUpper: [[Double]] = []
++        for (level, decision) in decisions.enumerated() {
++            marks.append(propagator.mark())
++            recordedLower.append(propagator.lower)
++            recordedUpper.append(propagator.upper)
++            for j in 0..<5 {
++                #expect(
++                    Self.near(propagator.lower[j], expectedLower[level][j], within: 1e-5)
++                        && Self.near(propagator.upper[j], expectedUpper[level][j], within: 1e-5),
++                    "level \(level + 1), column \(j): the bounds before the decision")
++            }
++            if decision.lower == decision.upper {
++                propagator.fix(column: decision.column, value: decision.lower)
++            } else {
++                propagator.setBounds(column: decision.column, lower: decision.lower, upper: decision.upper)
++            }
++            let result = propagator.propagate(workLimit: .max)
++            if level < 4 {
++                #expect(result == .consistent, "level \(level + 1)")
++            } else {
++                // Level 5: x4 ∈ [7, 6].
++                if case .infeasible = result {} else { #expect(Bool(false), "level 5 ended \(result), not infeasible") }
++            }
++            #expect(propagator.trail.count > marks[level], "level \(level + 1) changed nothing")
++        }
++        for level in 1..<5 {
++            #expect(marks[level - 1] < marks[level], "the marks \(level) and \(level + 1) are not increasing")
++        }
++
++        for level in stride(from: 4, through: 0, by: -1) {
++            propagator.undo(to: marks[level])
++            #expect(propagator.lower == recordedLower[level], "undo to mark \(level + 1): the lower bounds")
++            #expect(propagator.upper == recordedUpper[level], "undo to mark \(level + 1): the upper bounds")
++            #expect(
++                Self.sameBits(propagator.lower, recordedLower[level])
++                    && Self.sameBits(propagator.upper, recordedUpper[level]),
++                "undo to mark \(level + 1): the bounds bit for bit")
++            #expect(propagator.trail.count == marks[level], "undo to mark \(level + 1): the height")
++
++            var copy = propagator
++            var fresh = LinearPropagator(lp)
++            for j in 0..<5 {
++                fresh.setBounds(column: j, lower: recordedLower[level][j], upper: recordedUpper[level][j])
++            }
++            let fromCopy = copy.propagate(workLimit: .max)
++            let fromFresh = fresh.propagate(workLimit: .max)
++            #expect(fromCopy == fromFresh, "undo to mark \(level + 1): \(fromCopy) against \(fromFresh)")
++            #expect(copy.lower == fresh.lower && copy.upper == fresh.upper, "undo to mark \(level + 1): the bounds after a propagation")
++            #expect(
++                Self.sameBits(copy.lower, fresh.lower) && Self.sameBits(copy.upper, fresh.upper),
++                "undo to mark \(level + 1): the bounds after a propagation, bit for bit")
++        }
++        // The last undo is at the first mark: the propagator is where it was after its first
++        // propagation.
++        #expect(propagator.trail.count == marks[0])
++        #expect(propagator.activity == initialActivity)
++    }
++
++}

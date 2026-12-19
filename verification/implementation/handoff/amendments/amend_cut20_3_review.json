@@ -1,0 +1,9 @@
+{
+ "step": "CUT-20.3",
+ "cells": [
+  {
+   "old": "(`cut20.3-*`). The step took 125 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 94,416 tokens, 2.5 minutes; `handoff/review-cut20.3/report.md`): 4 findings, all low; 3 settled, 1 open. The reviewer read the step's own cut of the files before it was applied (the same bytes as `refs/steps/CUT-20.3`); the findings were settled after step 6 was in, with no code line changed (`handoff/review-cut20/SETTLED-steps.md`, mutants in `handoff/redgreen-cut20/cut20-review-mutants.tsv`). Settled: the example of \"not transitive\" and the sentence on a term without an upper bound corrected; `point(of:x:lp:)`, named by a doc here, exists since step 6; the mutant `min` for `max` in the tolerance, which the reviewer held no test can tell apart, is told apart by `theDivisorToleranceIsRelativeToTheLarger` (a search found 2,649 pairs of doubles in 2,800,000). **Open (3, low):** read with no tolerance, a column that sits 1e-12 off a bound gives a divisor, and costs a search of the divisors in step 5's pass. `aValueThatIsNoiseAtABoundGivesNoDivisor` fails on purpose; §13.17, item 50."
+  }
+ ]
+}

@@ -1,0 +1,252 @@
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.2/files/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 14:56:11
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.3/files/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 15:00:15
+@@ -47,8 +47,10 @@
+ //
+ //   P7. Duplicate rows (`PresolveRules+DuplicateRows.swift`): a row that is a multiple of
+ //       an earlier one is merged into it (the tighter end on each side) and removed. Not
+-//       in `Options.Rules.all` yet: it runs where `Options.rules` names it. As of
+-//       PRE-14.2 the removed row comes back with the dual 0 and a basic logical.
++//       in `Options.Rules.all` yet: it runs where `Options.rules` names it. The merged
++//       row's dual goes to the row that supplied the end it leans on, over the ratio for
++//       the removed row (PRE-14.3); the removed row's logical is basic (the exchange of
++//       the two logicals is PRE-14.4).
+ //
+ // Duplicate columns, bound
+ // tightening by activity, integer rows, coefficient tightening and doubleton equations have
+@@ -355,7 +357,9 @@
+         /// the tighter end on each side, and the removed row left. `lowerFromRemoved`,
+         /// `upperFromRemoved`: whether the lower, the upper end of the merged row is the
+         /// removed row's (its bound over `ratio`; for a negative ratio its upper bound
+-        /// makes the lower end).
++        /// makes the lower end). Postsolve: nothing for the values; the merged row's dual
++        /// y goes to the removed row as `y / ratio` where the end it leans on was the
++        /// removed row's, and stays on the kept row otherwise.
+         case duplicateRow(kept: Int, removed: Int, ratio: Double, lowerFromRemoved: Bool, upperFromRemoved: Bool)
+     }
+ 
+@@ -845,6 +849,16 @@
+     /// (`writeFreeSingletonDuals(into:)`). In a dual ray the row gets 0: the singleton is
+     /// free, and its only entry must carry nothing.
+     ///
++    /// A row that rule P7 merged into another (a duplicate row) gets the merged row's dual
++    /// over the ratio of the two rows where the end that dual leans on, the lower one for
++    /// y > 0 and the upper one for y < 0, was the removed row's, and the kept row then
++    /// gets 0; otherwise the kept row keeps the dual and the removed row gets 0
++    /// (`duplicateDualGoesToRemoved(_:lowerFromRemoved:upperFromRemoved:)`). The reduced
++    /// cost of every column is the same either way for an exact pair, so the steps
++    /// undone later read what they would have read. Several rows merged into one are
++    /// undone last first: a later merge that supplied the end takes the dual, and the
++    /// earlier ones then see 0.
++    ///
+     /// Duals that are not finite stay visible on the row that has them: a NaN among the
+     /// duals read for a forcing row makes that row's dual NaN, and an infinite ratio on
+     /// the binding side makes it infinite (`forcingDual`). A singleton row claims nothing
+@@ -896,12 +910,22 @@
+                 // y_i = 0, for a dual point and for a ray. It is the 0 the vector starts with
+                 // (the row is not in the reduced problem and no other step writes its entry).
+                 full[row] = 0
+-            case .duplicateRow(_, let removed, _, _, _):
+-                // Rule P7, as far as PRE-14.2 goes: the removed row gets 0 and the merged
+-                // row's dual stays on the kept row. That is the answer where the kept row
+-                // supplied the end the dual leans on. Where the removed row supplied it,
+-                // the dual belongs to the removed row, over the ratio: PRE-14.3.
+-                full[removed] = 0
++            case .duplicateRow(let kept, let removed, let ratio, let lowerFromRemoved, let upperFromRemoved):
++                // Rule P7: the dual of the merged row goes to the row that supplied the end
++                // it leans on (`duplicateDualGoesToRemoved` has the rule and the proofs).
++                // `full[kept]` is the merged row's dual here: the reduced problem's, or
++                // what a step recorded after the merge and undone before it left there (a
++                // later merge into the same row that took the dual leaves 0). For a dual
++                // point and for a ray.
++                let merged = full[kept]
++                if Self.duplicateDualGoesToRemoved(
++                    merged, lowerFromRemoved: lowerFromRemoved, upperFromRemoved: upperFromRemoved)
++                {
++                    full[removed] = merged / ratio
++                    full[kept] = 0
++                } else {
++                    full[removed] = 0
++                }
+             case .forcingRow(let row, let atUpper, let columns):
+                 // The dual of §7.2 P3, from the reduced costs of the forced columns under the
+                 // duals restored so far: those of the kept rows and of the rows removed after
+@@ -926,6 +950,31 @@
+         return full
+     }
+ 
++    /// Whether the dual `y` of a merged row (rule P7) belongs to the removed row of the
++    /// pair: the end it leans on, the lower one for y > 0 and the upper one for y < 0 (the
++    /// sign convention of the minimization form, as for every row), is the removed row's.
++    /// Then `y_removed = y / ratio` and `y_kept = 0`; otherwise `y_kept = y` and
++    /// `y_removed = 0`. `expandDual` applies it, to a dual point and to a dual ray alike.
++    ///
++    /// What is proved (`DuplicateRowsMerge.lean`, over the rationals): the dual objective
++    /// keeps its term, `y·(B/λ) = (y/λ)·B` for the bound B of the removed row that made
++    /// the end (`dual_objective`); `y/λ` has the sign the removed row's bound asks for,
++    /// the same sign for λ > 0 and the other for λ < 0, where its other bound made the end
++    /// (`dual_sign_pos_pos`, `dual_sign_pos_neg`, `dual_sign_neg_pos`, `dual_sign_neg_neg`);
++    /// a merged row on that end has the removed row on its bound (`complementarity`); and
++    /// the reduced cost of column j moves by `(y/λ)·r_j` with `r_j = λ·a_ij − a_kj`
++    /// (`dual_reduced_cost`): by nothing for an exact pair, by at most 4 rounding units of
++    /// `|y_removed·a_kj|` for a rounded multiple, and by up to 1e-10 of it for a near
++    /// multiple inside its box. Measured in doubles (`exact-merge.py` part 5): the
++    /// rounding of `y/λ` adds at most 0.89 units of `|y·a_ij|`.
++    ///
++    /// A dual of 0 leans on nothing and stays (the removed row gets 0). A NaN compares
++    /// false both ways and stays on the kept row, where it is visible; an infinite dual
++    /// moves like any other and stays infinite.
++    static func duplicateDualGoesToRemoved(_ y: Double, lowerFromRemoved: Bool, upperFromRemoved: Bool) -> Bool {
++        (y > 0 && lowerFromRemoved) || (y < 0 && upperFromRemoved)
++    }
++
+     /// Writes the dual of every equation that rule P6 removed with a free column singleton
+     /// into `full` (one entry per original row): `y_i = c_j / a_ij`, with the cost and the
+     /// entry of the step. The cost is the working cost the column had when the rule fired:
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.2/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 14:56:12
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.3/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 15:00:15
+@@ -7969,5 +7969,145 @@
+             return
+         }
+         #expect(reason.contains(exact.names.row(0)) && reason.contains(exact.names.row(1)), "\(reason)")
++    }
++
++    // MARK: - PRE-14.3: duplicate rows, the dual postsolve
++
++    /// A pair by hand for the postsolve of P7: two rows over x, y in [0, 10], row 1 a
++    /// multiple of row 0; the range of the merged row; the optimum of the reduced problem
++    /// (one row) with its dual; and the duals of the two rows that must come back.
++    private struct PairByHand {
++        let name: String
++        let lp: CompiledLP
++        let merged: (lower: Double, upper: Double)
++        let x: [Double]
++        let dual: Double
++        let duals: [Double]
++    }
++
++    /// The pairs by hand. `min x + 2y` over `x + y ≥ 3` has the optimum (3, 0) with the dual
++    /// 1 (x is basic: 1 − 1 = 0; y rests on 0 with the reduced cost 2 − 1 = 1), objective 3.
++    /// `min −x − 2y` over `x + y ≤ 5` has the optimum (0, 5) with the dual −2 (y is basic:
++    /// −2 + 2 = 0; x rests on 0 with −1 + 2 = 1), objective −10.
++    ///
++    /// 0. Lower end from row 1, λ = 2: `x + y ≥ 1`, `2x + 2y ≥ 6`. y_1 = 1/2, on its lower
++    ///    bound 6 (dual objective 0.5·6 = 3).
++    /// 1. Lower end from row 1, λ = −2: `x + y ≥ 1`, `−2x − 2y ≤ −6`. y_1 = 1/(−2), on its
++    ///    upper bound −6 (dual objective (−0.5)·(−6) = 3).
++    /// 2. Upper end from row 1, λ = 2: `x + y ≤ 8`, `2x + 2y ≤ 10`. y_1 = −2/2, on its
++    ///    upper bound 10 (dual objective −10).
++    /// 3. Upper end from row 1, λ = −2: `x + y ≤ 8`, `−2x − 2y ≥ −10`. y_1 = −2/(−2), on
++    ///    its lower bound −10 (dual objective −10).
++    /// 4. No end from row 1: `x + y ≥ 3`, `2x + 2y ≥ 2`. y_0 = 1.
++    /// 5. Row 1 supplies the end the dual does not lean on: `x + y ≥ 3`, `2x + 2y ≤ 16`,
++    ///    merged [3, 8], the optimum on 3. y_0 = 1.
++    private static let pairsByHand: [PairByHand] = {
++        let up: [Double] = [1, 2]
++        let down: [Double] = [-1, -2]
++        let atThree: [Double] = [3, 0]
++        let atFive: [Double] = [0, 5]
++        var pairs: [PairByHand] = []
++        func add(
++            _ name: String, factor: Double, rl: [Double], ru: [Double], c: [Double], lower: Double, upper: Double,
++            x: [Double], dual: Double, duals: [Double]
++        ) {
++            let rows: [[Double]] = [[1, 1], [factor, factor]]
++            let lp = denseLP(rows: rows, rl: rl, ru: ru, c: c, xl: [0, 0], xu: [10, 10])
++            pairs.append(PairByHand(name: name, lp: lp, merged: (lower, upper), x: x, dual: dual, duals: duals))
++        }
++        add("lower from row 1, λ = 2", factor: 2, rl: [1, 6], ru: [inf, inf], c: up, lower: 3, upper: inf, x: atThree, dual: 1, duals: [0, 0.5])
++        add("lower from row 1, λ = −2", factor: -2, rl: [1, -inf], ru: [inf, -6], c: up, lower: 3, upper: inf, x: atThree, dual: 1, duals: [0, -0.5])
++        add("upper from row 1, λ = 2", factor: 2, rl: [-inf, -inf], ru: [8, 10], c: down, lower: -inf, upper: 5, x: atFive, dual: -2, duals: [0, -1])
++        add("upper from row 1, λ = −2", factor: -2, rl: [-inf, -10], ru: [8, inf], c: down, lower: -inf, upper: 5, x: atFive, dual: -2, duals: [0, 1])
++        add("no end from row 1", factor: 2, rl: [3, 2], ru: [inf, inf], c: up, lower: 3, upper: inf, x: atThree, dual: 1, duals: [1, 0])
++        add("the other end from row 1", factor: 2, rl: [3, -inf], ru: [inf, 16], c: up, lower: 3, upper: 8, x: atThree, dual: 1, duals: [1, 0])
++        return pairs
++    }()
++
++    /// PRE-14.3. The dual of the merged row goes to the row that supplied the end it leans
++    /// on: to the removed row, over the ratio, where that end was the removed row's, with
++    /// λ > 0 and λ < 0 and at either end; to the kept row otherwise. On each pair by hand
++    /// (`pairsByHand` has the arithmetic) the pair that comes back is optimal exactly
++    /// and its dual objective is the optimum; a dual ray takes the same path; a dual of 0
++    /// gives two zeros.
++    ///
++    /// On the 100 planted instances (P7 alone, beside v0.1, beside the default rules) the
++    /// known pair goes through the presolve and comes back feasible and complementary to
++    /// 1e-7. The dual of a merged row in the reduced problem is `y_kept + λ·y_removed` of
++    /// the known duals (0 for a planted row; a pair among the base's own rows can carry
++    /// one). Which row supplied an end is not asserted there. The brief's sentence that a
++    /// planted duplicate never supplies an end is not what the merge finds: the count of
++    /// merges with an end from the removed row is printed, with how many of them took a
++    /// dual. For every merge: where the removed row has a dual, the kept row has 0 and
++    /// the sign is the one the flag of that end allows.
++    @Test func theDualGoesToTheRowThatSuppliedTheBound() {
++        for pair in Self.pairsByHand {
++            let lp = pair.lp
++            guard let (pre, workspace) = Self.duplicateRun(lp, options: Self.withDuplicateRows) else {
++                Issue.record("\(pair.name): declared infeasible")
++                continue
++            }
++            #expect(pre.rowOrigin == [0] && Self.merges(workspace.steps).count == 1, "\(pair.name): rows \(pre.rowOrigin)")
++            #expect(pre.reduced.rl == [pair.merged.lower] && pre.reduced.ru == [pair.merged.upper], "\(pair.name): [\(pre.reduced.rl), \(pre.reduced.ru)]")
++            #expect(optimalityViolation(pre.reduced, x: pair.x, y: [pair.dual]) == 0, "\(pair.name): the reduced optimum")
++            let x = pre.expandPrimal(pair.x)
++            let y = pre.expandDual([pair.dual])
++            #expect(x == pair.x && y == pair.duals, "\(pair.name): duals \(y), expected \(pair.duals)")
++            #expect(optimalityViolation(lp, x: x, y: y) == 0, "\(pair.name): \(optimalityViolation(lp, x: x, y: y))")
++            #expect(dualObjective(lp, y) == lp.internalObjective(at: x), "\(pair.name): dual objective \(dualObjective(lp, y))")
++            #expect(pre.expandDual([pair.dual], objective: false) == pair.duals, "\(pair.name): as a ray")
++            #expect(pre.expandDual([0]) == [0, 0], "\(pair.name): a dual of 0")
++        }
++
++        for (name, options) in [("P7", Self.onlyDuplicateRows), ("v01+P7", Self.withDuplicateRows), ("all+P7", Self.allAndDuplicateRows)] {
++            var merges = 0
++            var endsFromRemoved = 0
++            var dualsOnRemoved = 0
++            var worst = 0.0
++            for seed in UInt64(0)..<100 {
++                let planted = Self.duplicateInstance(seed)
++                let lp = planted.lp
++                guard let (pre, workspace) = Self.duplicateRun(lp, options: options) else {
++                    Issue.record("\(name), seed \(seed): a feasible problem was declared infeasible")
++                    continue
++                }
++                let steps = Self.merges(workspace.steps)
++                // The known duals as duals of the reduced problem: a merged row carries
++                // both rows' duals, in its own units; a side P2 relaxed carries none.
++                var known = planted.dual
++                for merge in steps {
++                    known[merge.kept] += merge.ratio * known[merge.removed]
++                    known[merge.removed] = 0
++                }
++                var reducedY = pre.rowOrigin.map { known[Int($0)] }
++                for k in 0..<pre.reduced.m {
++                    let onARelaxedSide = (reducedY[k] > 0 && pre.reduced.rl[k] == -inf) || (reducedY[k] < 0 && pre.reduced.ru[k] == inf)
++                    if onARelaxedSide { reducedY[k] = 0 }
++                }
++                let reducedX = pre.reducePrimal(planted.primal)
++                let reducedViolation = optimalityViolation(pre.reduced, x: reducedX, y: reducedY)
++                #expect(reducedViolation <= 1e-7, "\(name), seed \(seed): the reduced pair misses by \(reducedViolation)")
++                let x = pre.expandPrimal(reducedX)
++                let y = pre.expandDual(reducedY)
++                let violation = optimalityViolation(lp, x: x, y: y)
++                worst = max(worst, violation)
++                #expect(violation <= 1e-7, "\(name), seed \(seed): the postsolved pair misses by \(violation)")
++                for merge in steps {
++                    merges += 1
++                    if merge.lowerFromRemoved || merge.upperFromRemoved { endsFromRemoved += 1 }
++                    let dual = y[merge.removed]
++                    guard dual != 0 else { continue }
++                    dualsOnRemoved += 1
++                    // In the kept row's units the dual has the sign of dual·λ.
++                    let leansOnLower = dual * merge.ratio > 0
++                    #expect(y[merge.kept] == 0, "\(name), seed \(seed), rows \(merge.kept), \(merge.removed): both have a dual")
++                    #expect(leansOnLower ? merge.lowerFromRemoved : merge.upperFromRemoved, "\(name), seed \(seed), row \(merge.removed): dual \(dual)")
++                }
++            }
++            #expect(merges >= 600, "\(name): \(merges) merges")
++            print(
++                "PRE-14.3 \(name): \(merges) merges, \(endsFromRemoved) with an end from the removed row, \(dualsOnRemoved) "
++                    + "removed rows with a dual; worst optimality violation of a postsolved pair \(worst)")
++        }
+     }
+ }

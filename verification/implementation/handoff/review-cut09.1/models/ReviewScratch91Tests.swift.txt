@@ -1,0 +1,50 @@
+import Foundation
+import Testing
+@testable import ZTronLPBranchAndBound
+
+@Suite struct ReviewScratch91 {
+    static let dir = "/private/tmp/claude-501/s/496794050816/scratchpad/review/CUT-09.1/work/"
+    @Test func runGreedy() throws {
+        let text = try String(contentsOfFile: Self.dir + "instances.txt", encoding: .utf8)
+        var out = ""
+        for line in text.split(separator: "\n") {
+            let parts = line.split(separator: ";", omittingEmptySubsequences: false)
+            let cap = Double(String(parts[0]))!
+            let items = parts[1].split(separator: " ").map { s -> (column: Int32, weight: Double, complemented: Bool) in
+                let f = s.split(separator: ",")
+                return (Int32(String(f[0]))!, Double(String(f[1]))!, f[2] == "1")
+            }
+            let x = parts[2].split(separator: " ").map { Double(String($0))! }
+            let r = KnapsackCoverCuts.greedyCover(KnapsackRow(items: items, capacity: cap), x: x)
+            out += r.map { $0.map(String.init).joined(separator: " ") } ?? "nil"
+            out += "\n"
+        }
+        try out.write(toFile: Self.dir + "greedy.out", atomically: true, encoding: .utf8)
+    }
+    @Test func runPairs() throws {
+        let text = try String(contentsOfFile: Self.dir + "pairs.txt", encoding: .utf8)
+        var out = ""
+        for line in text.split(separator: "\n") {
+            let f = line.split(separator: " ")
+            let s = KnapsackCoverCuts.sumDownward(Double(String(f[0]))!, Double(String(f[1]))!)
+            out += s.isNaN ? "nan\n" : (s.isInfinite ? (s > 0 ? "inf\n" : "-inf\n") : "\(s.bitPattern)\n")
+        }
+        try out.write(toFile: Self.dir + "pairs.out", atomically: true, encoding: .utf8)
+    }
+}
+
+import ZTronLPCore
+import ZTronLPTestSupport
+extension ReviewScratch91 {
+    @Test func decimalRow() {
+        let lp = denseMIP(c: [0, 0], rows: [[0.8, 1.1]], rl: [-.infinity], ru: [1.9], xl: [0, 0], xu: [1, 1], integer: [0, 1])
+        let k = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true, lp: lp)
+        print("REVIEW91 row", k.map { "\($0.items) cap \($0.capacity)" } ?? "nil")
+        if let k { print("REVIEW91 cover at (1,1):", KnapsackCoverCuts.greedyCover(k, x: [1, 1]) as Any,
+                         " at (0.9, 1):", KnapsackCoverCuts.greedyCover(k, x: [0.9, 1]) as Any) }
+        print("REVIEW91 feasible points", IntegerEnumeration.feasiblePoints(of: lp) as Any)
+        let lp2 = denseMIP(c: [0, 0], rows: [[0.1, 0.2]], rl: [-.infinity], ru: [0.3], xl: [0, 0], xu: [1, 1], integer: [0, 1])
+        let k2 = KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true, lp: lp2)
+        print("REVIEW91 row2", k2.map { "\($0.items) cap \($0.capacity)" } ?? "nil", k2.map { KnapsackCoverCuts.greedyCover($0, x: [1, 1]) as Any } as Any)
+    }
+}

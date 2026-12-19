@@ -1,0 +1,174 @@
+diff --git a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+new file mode 100644
+index 00000000..951db788
+--- /dev/null
++++ b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+@@ -0,0 +1,79 @@
++// Mixed-integer rounding cuts (specification v0.2 §6.10): the base inequality of a problem
++// row and its bound substitution (CUT-19, §6.10 step 1). The rounding formula, the divisors
++// and the cut itself are CUT-20; nothing here is a cut yet, chooses among cuts or is called
++// from the search.
++
++import ZTronLPCore
++
++/// A base inequality `Σ_t coefficients[t]·x[columns[t]] ≤ rhs` over structural columns
++/// (§6.10): one side of a problem row, as `MIRCuts.mirBases(row:lp:)` returns it.
++///
++/// **Form.** `columns` is strictly ascending (so no column twice), `coefficients[t]` belongs
++/// to `columns[t]`, and no coefficient is exactly 0. `mirBases` establishes that; a base
++/// built by hand must keep it, because the substitutions read one term per column.
++struct MIRBase: Sendable, Equatable {
++    /// Structural columns, strictly ascending.
++    var columns: [Int32]
++    /// `coefficients[t]` multiplies `x[columns[t]]`; as many as `columns`.
++    var coefficients: [Double]
++    /// The right-hand side: the base is read as `Σ a_j·x_j ≤ rhs`.
++    var rhs: Double
++
++    /// The form the type promises: as many coefficients as columns, columns strictly ascending.
++    var isWellFormed: Bool {
++        columns.count == coefficients.count && zip(columns, columns.dropFirst()).allSatisfy { $0 < $1 }
++    }
++}
++
++/// From a problem row to its base inequalities and their substituted form (§6.10 step 1).
++///
++/// **Validity.** Each function returns the inequality it was given in other variables, or
++/// nothing; `nil` and an empty list are always valid. Nothing here rounds a coefficient or a
++/// right-hand side towards a stronger inequality on purpose, and nothing rounds it away from
++/// one either: the sums and products are to nearest, so a substituted row is the base up to
++/// rounding. The relaxation that pays for that rounding belongs to the cut (§6.10 step 5).
++enum MIRCuts {
++    // MARK: CUT-19.3: the base inequalities of a row
++
++    /// The base inequalities of row i of `lp`: `Σ a_j·x_j ≤ ru_i` when `ru_i` is finite, then
++    /// `Σ (−a_j)·x_j ≤ −rl_i` when `rl_i` is finite. A ranged row and an equality row give
++    /// both, a row with one side one, a free row none.
++    ///
++    /// **Validity.** Both hold at every point that satisfies the row exactly, and together
++    /// they are the row (`B1_bases_hold`, `B2_bases_give_row` of
++    /// `verification/lean/MIRSubstitution.lean`). The
++    /// coefficients are the stored entries or their negations and the right-hand side is the
++    /// side or its negation: every number is exact.
++    ///
++    /// **The terms** are the row's stored entries that are not exactly 0, in the order of the
++    /// matrix (ascending column). A row whose entries are all 0, or that has none, gives its
++    /// bases without a term. A row with an entry that is infinite or a NaN gives none: what
++    /// such a row says of a point is not an inequality between numbers.
++    ///
++    /// **Assumes** that `lp.aT` is the transpose of `lp.a` with each row's entries in
++    /// ascending column order and no column twice, as `CompiledLP` builds it.
++    ///
++    /// Cost: O(length of row i).
++    ///
++    /// - Precondition: `0 ≤ i < lp.m`.
++    static func mirBases(row i: Int, lp: CompiledLP) -> [MIRBase] {
++        precondition(0 <= i && i < lp.m, "MIRCuts: row \(i) of \(lp.m)")
++        var columns: [Int32] = []
++        var coefficients: [Double] = []
++        for k in lp.aT.colStart[i]..<lp.aT.colStart[i + 1] {
++            let a = lp.aT.values[k]
++            if a == 0 { continue }
++            guard a.isFinite else { return [] }
++            columns.append(lp.aT.rowIndex[k])
++            coefficients.append(a)
++        }
++        var bases: [MIRBase] = []
++        if lp.ru[i].isFinite {
++            bases.append(MIRBase(columns: columns, coefficients: coefficients, rhs: lp.ru[i]))
++        }
++        if lp.rl[i].isFinite {
++            bases.append(MIRBase(columns: columns, coefficients: coefficients.map { -$0 }, rhs: -lp.rl[i]))
++        }
++        return bases
++    }
++}
+diff --git a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+index 65165ce8..092650d9 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -364,4 +364,84 @@ private let inf = Double.infinity
+             #expect(listed != nil && worst != nil && abs(listed! - worst!) <= 1e-9, "model \(k)")
+         }
+     }
++
++    // MARK: CUT-19.3: the base inequalities of a row
++
++    /// Row CUT-19.3: a ranged row gives two bases, a free row none, an equality two.
++    @Test func aRangedRowGivesTwoBases() {
++        let lp = denseMIP(
++            c: [0, 0], rows: [[1, 2], [3, -1], [2, 5], [0, 4], [6, 0]],
++            rl: [1, -inf, 7, -inf, -2], ru: [4, inf, 7, 9, inf], integer: [])
++        // 1 ≤ x + 2y ≤ 4: x + 2y ≤ 4 and −x − 2y ≤ −1, the upper side first.
++        #expect(
++            MIRCuts.mirBases(row: 0, lp: lp) == [
++                MIRBase(columns: [0, 1], coefficients: [1, 2], rhs: 4),
++                MIRBase(columns: [0, 1], coefficients: [-1, -2], rhs: -1),
++            ])
++        // A free row says nothing.
++        #expect(MIRCuts.mirBases(row: 1, lp: lp).isEmpty)
++        // 2x + 5y = 7: 2x + 5y ≤ 7 and −2x − 5y ≤ −7.
++        #expect(
++            MIRCuts.mirBases(row: 2, lp: lp) == [
++                MIRBase(columns: [0, 1], coefficients: [2, 5], rhs: 7),
++                MIRBase(columns: [0, 1], coefficients: [-2, -5], rhs: -7),
++            ])
++        // One side each: 4y ≤ 9, and −2 ≤ 6x as −6x ≤ 2.
++        #expect(MIRCuts.mirBases(row: 3, lp: lp) == [MIRBase(columns: [1], coefficients: [4], rhs: 9)])
++        #expect(MIRCuts.mirBases(row: 4, lp: lp) == [MIRBase(columns: [0], coefficients: [-6], rhs: 2)])
++        for i in 0..<lp.m {
++            let wellFormed = MIRCuts.mirBases(row: i, lp: lp).allSatisfy { $0.isWellFormed }
++            #expect(wellFormed, "row \(i)")
++        }
++    }
++
++    /// A stored entry that is exactly 0 is no term; a row with an entry that is not a finite
++    /// number gives no base; a side that is a NaN is no side.
++    @Test func whatARowDoesNotGiveABaseFor() {
++        // Row 0: 0·x + 3y ≤ 5 with the zero stored. Row 1: ∞·x + y ≤ 5. Row 2: NaN·x + y ≤ 5.
++        // Row 3: x + y with rl a NaN and ru = 2. Row 4: no entry, 0 ≤ 3.
++        let a = SparseCSC.fromTriplets(
++            rows: 5, cols: 2,
++            [
++                (0, 0, 0), (0, 1, 3), (1, 0, .infinity), (1, 1, 1), (2, 0, .nan), (2, 1, 1), (3, 0, 1), (3, 1, 1),
++            ])
++        let lp = CompiledLP(
++            a: a, c: [0, 0], xl: [0, 0], xu: [1, 1], rl: [-inf, -inf, -inf, .nan, -inf], ru: [5, 5, 5, 2, 3],
++            integerColumns: [])
++        #expect(MIRCuts.mirBases(row: 0, lp: lp) == [MIRBase(columns: [1], coefficients: [3], rhs: 5)])
++        #expect(MIRCuts.mirBases(row: 1, lp: lp).isEmpty)
++        #expect(MIRCuts.mirBases(row: 2, lp: lp).isEmpty)
++        #expect(MIRCuts.mirBases(row: 3, lp: lp) == [MIRBase(columns: [0, 1], coefficients: [1, 1], rhs: 2)])
++        // A row without a term keeps its side: 0 ≤ 3, which holds and gives no cut.
++        #expect(MIRCuts.mirBases(row: 4, lp: lp) == [MIRBase(columns: [], coefficients: [], rhs: 3)])
++    }
++
++    /// The bases of a row hold exactly where the row does (`B1_bases_hold`, `B2_bases_give_row`
++    /// of `verification/lean/MIRSubstitution.lean`), on integer data, where every sum is exact.
++    @Test func theBasesHoldExactlyWhereTheRowDoes() {
++        var rng = SeededGenerator(seed: 0x19_03_01)
++        var (held, failed) = (0, 0)
++        for _ in 0..<200 {
++            let row = (0..<4).map { _ in Double(rng.integer(in: -5...5)) }
++            let low = Double(rng.integer(in: -12...6))
++            let high = low + Double(rng.integer(in: 0...8))
++            let sided = rng.integer(in: 0...2)
++            let lp = denseMIP(
++                c: [0, 0, 0, 0], rows: [row], rl: [sided == 1 ? -inf : low], ru: [sided == 2 ? inf : high],
++                integer: [])
++            let point = (0..<4).map { _ in Double(rng.integer(in: -3...3)) }
++            let activity = zip(row, point).reduce(0) { $0 + $1.0 * $1.1 }
++            let rowHolds = lp.rl[0] <= activity && activity <= lp.ru[0]
++            let bases = MIRCuts.mirBases(row: 0, lp: lp)
++            #expect(bases.count == (sided == 0 ? 2 : 1))
++            let basesHold = bases.allSatisfy { base in
++                var sum = 0.0
++                for (t, column) in base.columns.enumerated() { sum += base.coefficients[t] * point[Int(column)] }
++                return sum <= base.rhs
++            }
++            #expect(rowHolds == basesHold)
++            if rowHolds { held += 1 } else { failed += 1 }
++        }
++        #expect(held > 20 && failed > 20, "both outcomes are in the sample: \(held) held, \(failed) failed")
++    }
+ }

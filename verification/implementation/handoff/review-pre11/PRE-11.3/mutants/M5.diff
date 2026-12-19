@@ -1,0 +1,11 @@
+--- a/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 22:57:00
++++ b/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 22:58:09
+@@ -524,7 +524,7 @@
+     ///
+     /// - Precondition: `a` is finite and not 0 (the entry of a free singleton).
+     static func freeSingletonValue(activity r: Double, coefficient a: Double, rhs b: Double) -> Double {
+-        (b - r) / a
++        b / a - r / a
+     }
+ 
+     /// The direction a free column singleton that rule P6 removed takes in a ray: `−rho / a`,

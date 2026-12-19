@@ -1,0 +1,9 @@
+{
+ "step": "CUT-20.5",
+ "cells": [
+  {
+   "old": "with the 200 rows (`cut20-release.log`). The step took 143 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 120,875 tokens, 5.2 minutes; `handoff/review-cut20.5/report.md`): 4 findings, none critical or high; 3 settled, 1 open. The reviewer read the step's own cut of the files before it was applied (the same bytes as `refs/steps/CUT-20.5`); the findings were settled after step 6 was in, with no code line changed (`handoff/review-cut20/SETTLED-steps.md`, mutants in `handoff/redgreen-cut20/cut20-review-mutants.tsv`). Settled: the sentence that a term at a multiple of the divisor is not kept (this row's own example keeps one); `theSideOfATurnedRowIsAboveOneFusedRounding` (`0.1x̄ ≤ 1` with R = 3 is stored with 0.7000000000000001; the older test passed for one fused rounding to nearest); finding 4 was measured and is no gap: without the 1e-9 the row's own test fails (863 of 60,000 random rows rise by rounding alone), and `aRiseWithinTheGainIsNotKept` holds one such row by hand. **Open (1, medium):** the pass costs the square of the number of terms and has no cap: in a debug build 100 terms take 0.11 s, 400 take 1.4 s, 800 take 7 s. `thePassIsNotQuadraticInTheTerms` fails on purpose; §13.17, item 50."
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+// Session probe, scratch only (2026-12-14): the engines' answers on the planted instances of
+// PRE-15 and PRE-16 with `.duplicateColumns` among the default rules (the state of step 16.5
+// with the one line of step 16.6 added).
+import Testing
+import ZTronLPCore
+import ZTronLPSimplex
+import ZTronLPTestSupport
+
+@Suite struct ZZDefaultProbeTests {
+    static func base(_ seed: UInt64) -> ConstructedInstance {
+        var options = ConstructedOptions()
+        options.degenerate = seed % 5 == 1
+        options.freeColumns = seed % 5 == 2
+        options.rangeRows = seed % 5 == 3
+        options.maximize = seed % 5 == 4
+        return InstanceGenerator.constructedOptimum(
+            rows: 8 + Int(seed % 9), columns: 20 + Int(seed % 13), seed: 7_000 + seed, options: options)
+    }
+
+    @Test func plantedInstancesThroughTheEngineWithTheRuleAmongTheDefaults() async throws {
+        #expect(Presolve.Options.Rules.all.contains(.duplicateColumns))
+        for method in [Simplex.Method.dual, .primal] {
+            var optimal = 0, other: [String] = [], refused: [UInt64] = [], worstGap = 0.0, worstViolation = 0.0, warned = 0, fired = 0
+            for seed in UInt64(0)..<100 {
+                let planted = InstanceGenerator.planted(
+                    Self.base(seed), columns: 6, seed: seed, kinds: [.duplicateProportional, .duplicateDominated])
+                let lp = planted.lp
+                fired += Presolve.run(lp).statistics.fired(.duplicateColumns)
+                let answer = try await Simplex(method).solve(lp)
+                if answer.status == .optimal, let objective = answer.objectiveValue, let x = answer.primal {
+                    optimal += 1
+                    worstGap = max(worstGap, abs(objective - planted.objective) / (1 + abs(planted.objective)))
+                    let v = lp.maxViolation(at: x)
+                    worstViolation = max(worstViolation, max(v.bounds, v.rows))
+                } else {
+                    other.append("seed \(seed): \(answer.status)")
+                }
+                if !answer.warnings.isEmpty { warned += 1 }
+                if answer.warnings.contains(where: { $0.contains("presolve recorded a column that improves forever") }) { refused.append(seed) }
+                if seed == 29 { print("DEFAULTPROBE \(method) seed 29: status \(answer.status) objective \(String(describing: answer.objectiveValue)) planted \(planted.objective) iterations \(answer.iterations) warnings \(answer.warnings)") }
+            }
+            print("DEFAULTPROBE \(method): P8 firings \(fired); optimal \(optimal) of 100; other \(other); worst relative gap \(worstGap); worst violation \(worstViolation); runs with a warning \(warned); record refused and solved again without presolve on seeds \(refused)")
+        }
+    }
+}

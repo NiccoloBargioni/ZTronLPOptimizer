@@ -1,0 +1,17 @@
+[
+ {
+  "name": "stub (finding 2: the frozen tests against a stub that returns NaN arrays of the right length)",
+  "old": "        var bounds = Bounds(lower: lower ?? lp.xl, upper: upper ?? lp.xu)\n",
+  "new": "        if n >= 0 { return Bounds(lower: [Double](repeating: .nan, count: n + m), upper: [Double](repeating: .nan, count: n + m)) }\n        var bounds = Bounds(lower: lower ?? lp.xl, upper: upper ?? lp.xu)\n"
+ },
+ {
+  "name": "bothornone (finding 1: a pair given on one side is ignored)",
+  "old": "        var bounds = Bounds(lower: lower ?? lp.xl, upper: upper ?? lp.xu)\n",
+  "new": "        var bounds = (lower == nil || upper == nil) ? Bounds(lower: lp.xl, upper: lp.xu) : Bounds(lower: lower!, upper: upper!)\n"
+ },
+ {
+  "name": "wrongdefault (finding 1: with lower alone given, the upper bounds default to lp.xl)",
+  "old": "        var bounds = Bounds(lower: lower ?? lp.xl, upper: upper ?? lp.xu)\n",
+  "new": "        var bounds = Bounds(lower: lower ?? lp.xl, upper: upper ?? (lower != nil ? lp.xl : lp.xu))\n"
+ }
+]

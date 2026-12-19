@@ -1,0 +1,10 @@
+{
+ "step": "CUT-10.5",
+ "cells": [
+  {
+   "old": "an empty pool selects `[]`. | Sonnet 5.5 · high",
+   "add": " Built 2026-12-17 by Sonnet 5.5 · high (68,087 tokens, 2.3 minutes) in the scratch copy. The test compares every field of the selections under the default options (50 of the 60 cuts chosen, 10 skipped by the filter) and under a limit of 0.5 with a cap of 10 (4 of the first 14 skipped, the cap reached), and asserts those numbers, so that a `select` that filters nothing or caps nothing fails it. **The name of the test claims more than holds:** the selection is free of the order of insertion where no two different cuts of the round are identical (`S7_isort`), which these 60 satisfy, and not in general (row CUT-10.1). The finding has its failing test, `theSelectionDoesNotDependOnTheOrderWhereCutsAreNearlyIdentical` in `CutReviewFindingTests.swift` (2 issues). Red against an unsorted `ordered()`: 41 issues. Filter `CutTests`: 309 of 309 at the apply (`handoff/redgreen-cut10/cut10.5-*`)."
+  }
+ ],
+ "note": "Built by Sonnet 5.5 at high effort (68,087 tokens, 2.3 minutes); read and applied by the session. Red against an unsorted ordered() (41 issues). CutTests 309 of 309. The order dependence of S4 is kept as a failing test in CutReviewFindingTests."
+}

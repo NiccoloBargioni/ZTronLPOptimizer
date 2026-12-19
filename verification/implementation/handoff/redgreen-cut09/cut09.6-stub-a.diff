@@ -1,0 +1,11 @@
+--- /private/tmp/claude-501/s/759367450788/scratchpad/kits/CUT-09.6/Knapsack.orig.swift	2026-12-17 12:12:18
++++ Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-17 12:12:29
+@@ -645,7 +645,7 @@
+             if item.complemented { complemented += 1 }
+         }
+         return Cut(
+-            columns: columns, coefficients: coefficients, atMost: Double(cover.count - 1 - complemented),
++            columns: columns, coefficients: coefficients, atMost: Double(cover.count - 2 - complemented),
+             family: .knapsackCover)
+     }
+ 

@@ -1,0 +1,41 @@
+{
+ "file": "Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift",
+ "new": [
+  "aStoredNegativeZeroIsNoTerm",
+  "whatAWellFormedBaseIs",
+  "aSideThatIsInfiniteEitherWayIsNoSide",
+  "whatARowDoesNotGiveABaseFor"
+ ],
+ "mutants": [
+  {
+   "name": "finding 2: a stored zero is kept as a term (whatARowDoesNotGiveABaseFor is the row's test with its zero now stored)",
+   "old": "            if a == 0 { continue }\n            guard a.isFinite else { return [] }\n",
+   "new": "            guard a.isFinite else { return [] }\n"
+  },
+  {
+   "name": "finding 3: isWellFormed is always true",
+   "old": "        columns.count == coefficients.count && zip(columns, columns.dropFirst()).allSatisfy { $0 < $1 }\n",
+   "new": "        true\n"
+  },
+  {
+   "name": "finding 3: isWellFormed does not look at the order",
+   "old": "        columns.count == coefficients.count && zip(columns, columns.dropFirst()).allSatisfy { $0 < $1 }\n",
+   "new": "        columns.count == coefficients.count\n"
+  },
+  {
+   "name": "finding 3: isWellFormed does not look at the counts",
+   "old": "        columns.count == coefficients.count && zip(columns, columns.dropFirst()).allSatisfy { $0 < $1 }\n",
+   "new": "        zip(columns, columns.dropFirst()).allSatisfy { $0 < $1 }\n"
+  },
+  {
+   "name": "finding 4: the lower side is taken when it is above minus infinity",
+   "old": "        if lp.rl[i].isFinite {\n",
+   "new": "        if lp.rl[i] > -.infinity {\n"
+  },
+  {
+   "name": "finding 4: the upper side is taken when it is below plus infinity",
+   "old": "        if lp.ru[i].isFinite {\n",
+   "new": "        if lp.ru[i] < .infinity {\n"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "step": "CUT-19.3",
+ "cells": [
+  {
+   "old": "(`cut19.3-*`). The step took 56 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 89,029 tokens, 2.2 minutes; `handoff/review-cut19.3/report.md`): 6 findings, none critical or high; 4 settled, 2 open. Settled without a code line changed: the row's test `whatARowDoesNotGiveABaseFor` said its zero was stored and `fromTriplets` drops zeros, so the branch was never run: the matrix is now given by its arrays; 3 tests more in `MIRCutTests+ReviewGaps.swift` (a stored −0.0, `isWellFormed` on bases built by hand, a side that is infinite the wrong way round), each failing on its mutant where the older tests pass (6 mutants, `cut19.3-mutants.txt`); five sentences of the docs corrected. Open, each with a failing exit test in `MIRCutReviewFindingTests`: (1; the reviewer medium, the session low) `mirBases` does not stop on a scaled working copy as the sibling functions do; the substitutions of steps 5 and 6 and `variableUpperBounds` do, so no rounded row comes of such a base; (6, a note) the result's form is not asserted in a debug build. `MIRCutTests`: 26 of 26 (`cut19.3-after-review.log`)."
+  }
+ ],
+ "note": "Review of CUT-19.3 recorded (Opus 5.5 high, 89,029 tokens, 2.2 min): 6 findings, none critical or high. 4 settled without a code line changed (the row's test now stores its zero; 3 gap tests, 6 mutants; 5 doc sentences). 2 open with failing exit tests: mirBases does not stop on a scaled copy (reviewer medium, session low: the substitutions do); the result's form is not asserted in a debug build."
+}

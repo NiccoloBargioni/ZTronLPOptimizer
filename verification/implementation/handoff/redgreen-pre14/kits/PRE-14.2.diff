@@ -1,0 +1,714 @@
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/base-Sources/ZTronLPCore/Constants.swift	2026-12-13 12:18:48
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.2/files/Sources/ZTronLPCore/Constants.swift	2026-12-13 14:56:11
+@@ -108,6 +108,22 @@
+     /// while rows that differ by 1e-6 in one coefficient stay two rows.
+     static let duplicateRowRatioTolerance = 1e-10
+ 
++    /// `PresolveWorkspace.duplicateResidualUnits`: how many rounding units (2⁻⁵³) of an entry
++    /// of the removed row the residual `λ·a_ij − a_kj` of that entry may have for a pair of
++    /// duplicate rows to be merged whatever the bounds of its columns (rule P7 of §7.2).
++    /// Protects: a row and its multiple, computed in doubles, from staying two rows for the
++    /// rounding of the products and of the ratio (proved at most 4 units, measured at most
++    /// 2.77) where a column has no bound to measure the residual against; a pair further
++    /// off is merged only inside its box.
++    static let duplicateRowResidualUnits = 4.0
++
++    /// `PresolveWorkspace.duplicateSmallestEntry`: 2⁻⁹⁶⁹, the smallest magnitude of an entry
++    /// of either row of a pair that the merge of duplicate rows judges (rule P7 of §7.2).
++    /// Protects: the merge test from a residual that underflowed. One rounding unit of a
++    /// smaller entry is below the smallest normal double, and the fused residual of such
++    /// an entry could be rounded a second time, or come out 0 where the residual is not.
++    static let duplicateRowSmallestEntry = 0x1p-969
++
+     // MARK: - Modelling
+ 
+     /// `LinearExpr._indexThreshold`: the length above which an expression keeps a dictionary
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/base-Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 11:12:46
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.2/files/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 14:56:11
+@@ -45,7 +45,12 @@
+ //       (the value from the row in postsolve, basic; the row's dual c_j / a_ij, its logical
+ //       nonbasic and fixed).
+ //
+-// Duplicate rows and columns, bound
++//   P7. Duplicate rows (`PresolveRules+DuplicateRows.swift`): a row that is a multiple of
++//       an earlier one is merged into it (the tighter end on each side) and removed. Not
++//       in `Options.Rules.all` yet: it runs where `Options.rules` names it. As of
++//       PRE-14.2 the removed row comes back with the dual 0 and a basic logical.
++//
++// Duplicate columns, bound
+ // tightening by activity, integer rows, coefficient tightening and doubleton equations have
+ // their members in `Options.Rules` and no rule behind them yet.
+ //
+@@ -146,7 +151,11 @@
+             /// `c_j·b / a`. A cost that comes out within the rounding of its own update is
+             /// written as 0 (`Options.zeroCost`). Mode `.full` only.
+             public static let freeColumnSingletons = Rules(rawValue: 1 << 9)
+-            /// Parallel rows (reserved).
++            /// Rule P7 (v0.2 §7.2): a row that is a multiple of an earlier row (to the merge
++            /// test of `PresolveRules+DuplicateRows.swift`) is merged into it: the earlier
++            /// row takes the tighter end on each side and the multiple is removed; ranges
++            /// that do not meet end the run as infeasible. Mode `.full` only. Not in `all`:
++            /// it fires only where `rules` names it (group PRE-14, steps 1 to 5).
+             public static let duplicateRows = Rules(rawValue: 1 << 10)
+             /// Parallel columns (reserved).
+             public static let duplicateColumns = Rules(rawValue: 1 << 11)
+@@ -252,7 +261,7 @@
+             boundsTightened += tightened
+             switch step {
+             case .fixedColumn?, .emptyColumn?, .dominatedColumn?, .slackColumn?: columnsRemoved += 1
+-            case .emptyRow?, .singletonRow?, .redundantRow?: rowsRemoved += 1
++            case .emptyRow?, .singletonRow?, .redundantRow?, .duplicateRow?: rowsRemoved += 1
+             case .forcingRow(_, _, let columns)?:
+                 // One firing of `.forcingRows`: the row, and every column it fixed.
+                 rowsRemoved += 1
+@@ -340,6 +349,14 @@
+         /// cost, and earlier substitutions the bound.
+         /// `PresolveRules+FreeColumnSingletons.swift` has the rule.
+         case freeColumnSingleton(column: Int, row: Int, coefficient: Double, cost: Double, rhs: Double)
++        /// Rule P7: row `removed` was `ratio` times row `kept` over the columns the two had
++        /// (`ratio` finite and not 0; to the merge test of
++        /// `PresolveRules+DuplicateRows.swift`) and was merged into it: the kept row took
++        /// the tighter end on each side, and the removed row left. `lowerFromRemoved`,
++        /// `upperFromRemoved`: whether the lower, the upper end of the merged row is the
++        /// removed row's (its bound over `ratio`; for a negative ratio its upper bound
++        /// makes the lower end).
++        case duplicateRow(kept: Int, removed: Int, ratio: Double, lowerFromRemoved: Bool, upperFromRemoved: Bool)
+     }
+ 
+     /// One column that a forcing row fixed (rule P3), as the postsolve needs it.
+@@ -549,7 +566,7 @@
+                 present[column] = true
+             case .forcingRow(_, _, let columns):
+                 for forced in columns { present[forced.column] = true }
+-            case .emptyRow, .singletonRow, .redundantRow, .relaxedRowSide:
++            case .emptyRow, .singletonRow, .redundantRow, .relaxedRowSide, .duplicateRow:
+                 continue
+             case .slackColumn(let column, let row, let coefficient, let lower, let upper, let rowLower, let rowUpper):
+                 // r: the row without the slack, over the columns it had then. (The slack
+@@ -879,6 +896,12 @@
+                 // y_i = 0, for a dual point and for a ray. It is the 0 the vector starts with
+                 // (the row is not in the reduced problem and no other step writes its entry).
+                 full[row] = 0
++            case .duplicateRow(_, let removed, _, _, _):
++                // Rule P7, as far as PRE-14.2 goes: the removed row gets 0 and the merged
++                // row's dual stays on the kept row. That is the answer where the kept row
++                // supplied the end the dual leans on. Where the removed row supplied it,
++                // the dual belongs to the removed row, over the ratio: PRE-14.3.
++                full[removed] = 0
+             case .forcingRow(let row, let atUpper, let columns):
+                 // The dual of §7.2 P3, from the reduced costs of the forced columns under the
+                 // duals restored so far: those of the kept rows and of the rows removed after
+@@ -1294,6 +1317,11 @@
+                 // The row cannot bind: its logical is basic, and its dual (`full[row]`) is the
+                 // 0 the vector starts with.
+                 status[n + row] = .basic
++            case .duplicateRow(_, let removed, _, _, _):
++                // Rule P7, as far as PRE-14.2 goes: the logical of the removed row is basic
++                // (one basic column more for one row more) and the kept row's keeps its
++                // status. The exchange where the removed row supplied the end: PRE-14.4.
++                status[n + removed] = .basic
+             case .forcingRow(let row, let atUpper, let columns):
+                 // Each forced column is nonbasic at the bound it took: the original problem
+                 // does not fix it, so never `.fixed`. The row's logical is basic unless the
+@@ -1432,10 +1460,11 @@
+         for step in steps {
+             switch step {
+             case .fixedColumn, .emptyColumn, .emptyRow, .redundantRow, .forcingRow, .dominatedColumn,
+-                .freeColumnSingleton:
++                .freeColumnSingleton, .duplicateRow:
+                 // The column or the row is not in the reduced problem: its status is dropped.
+                 // (A forcing row: the row and every column it fixed. A free column singleton:
+-                // the column and its row.)
++                // the column and its row. A duplicate row: the removed row; the kept row's
++                // logical keeps its status until PRE-14.4.)
+                 continue
+             case .slackColumn(let column, let row, let a, let lower, let upper, _, _):
+                 // The inverse of `expandBasis` for rule P5: the column is dropped, and the
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.1/files/Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift	2026-12-13 14:50:06
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.2/files/Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift	2026-12-13 14:56:11
+@@ -2,12 +2,14 @@
+ //
+ // Rows i and k are duplicates when a_k = λ·a_i for a λ that is not 0: the same columns, and
+ // one ratio across the entries. Row k then says `rl_k/λ ≤ a_iᵀx ≤ ru_k/λ` (ends swapped for
+-// λ < 0) and can be merged into row i. This file finds such pairs (group PRE-13) and, at
+-// its end, computes the range the kept row of a pair would have (PRE-14.1,
+-// `mergedRange(kept:removed:ratio:)`; `DuplicateRowsMerge.lean`). So far no row is removed,
+-// nothing is recorded and no rule of `runPasses` calls any of it: the merge and its
+-// postsolve are the later steps of group PRE-14. The exact statements of the detection are
+-// `DuplicateRows.lean` (Lean 4, over the rationals).
++// λ < 0) and can be merged into row i. This file finds such pairs (group PRE-13: the
++// detection removes nothing and records nothing) and, at its end, merges them (group
++// PRE-14): the range the kept row of a pair takes (PRE-14.1,
++// `mergedRange(kept:removed:ratio:)`) and the reduction (PRE-14.2, `duplicateRows()`, which
++// has the merge test, the verdict and what is proved in `DuplicateRowsMerge.lean`). The
++// reduction runs in `runPasses` only where `Presolve.Options.rules` holds `.duplicateRows`,
++// which is not in `.all`; the postsolve is in `Presolve.swift`. The exact statements of the
++// detection are `DuplicateRows.lean` (Lean 4, over the rationals).
+ //
+ // What a row is here (PRE-13.1). Its active entries: the stored entries of the row that are
+ // not 0, in columns that are still in the problem (`columnActive`). A column that left has
+@@ -472,4 +474,205 @@
+             lower: lower, upper: upper, lowerFromRemoved: lowerFromRemoved, upperFromRemoved: upperFromRemoved,
+             gap: lower > upper ? lower - upper : 0)
+     }
++
++    // MARK: - The reduction (PRE-14.2)
++
++    /// How many rounding units (2⁻⁵³) of `|a_kj|` the residual of an entry may have for a
++    /// pair to be a rounded multiple: 4. Proved (`rounded_multiple` in
++    /// `DuplicateRowsMerge.lean`): a row `fl(λ0·a)`, with λ taken as the quotient of the
++    /// first entries, has every exact residual within 4 units; measured at most 2.77.
++    static let duplicateResidualUnits = CoreConstants.duplicateRowResidualUnits
++
++    /// The smallest magnitude of an entry of a pair that the merge judges: 2⁻⁹⁶⁹. From it
++    /// on the fused residual is the exact residual rounded once, and is 0 exactly when
++    /// the residual is 0 (exact arithmetic, `exact-merge.py` part 1: 0 mismatches; an
++    /// argument and a measurement, not in Lean).
++    static let duplicateSmallestEntry = CoreConstants.duplicateRowSmallestEntry
++
++    /// The active entries of row `row` as the detection reads them (`normalizedRow(row:)`):
++    /// column active, stored value not 0, sorted by column, and by position among the
++    /// entries of one column. The values as stored, not divided.
++    func activeEntries(row: Int) -> [(column: Int32, value: Double)] {
++        let aT = lp.aT
++        var entries: [(column: Int32, value: Double)] = []
++        entries.reserveCapacity(aT.count(inColumn: row))
++        var ascending = true
++        for p in aT.range(ofColumn: row) {
++            let column = aT.rowIndex[p]
++            let value = aT.values[p]
++            guard columnActive[Int(column)], value != 0 else { continue }
++            if let last = entries.last, last.column > column { ascending = false }
++            entries.append((column, value))
++        }
++        guard !ascending else { return entries }
++        let order = entries.indices.sorted {
++            entries[$0].column != entries[$1].column ? entries[$0].column < entries[$1].column : $0 < $1
++        }
++        return order.map { entries[$0] }
++    }
++
++    /// How far row `removed` is from `ratio` times row `kept`, entry by entry, or `nil`
++    /// where the pair cannot be judged: the two rows do not have the same columns in the
++    /// same places, or an entry of either is below `duplicateSmallestEntry` in magnitude
++    /// or is not a number.
++    ///
++    /// For each entry j the residual `r_j = fl(λ·a_ij − a_kj)`, one rounding, by a fused
++    /// product. `rounded`: every `|r_j| ≤ duplicateResidualUnits·2⁻⁵³·|a_kj|` (the right
++    /// side is exact: a power of two times an entry of 2⁻⁹⁶⁹ or more). `deviation`:
++    /// `E = Σ_j |r_j|·max(|xl_j|, |xu_j|)`, summed in doubles in column order; an entry
++    /// with `r_j = 0` adds nothing whatever its bounds, so `0·∞` is never formed, and one
++    /// with a residual and no finite bound makes E infinite.
++    ///
++    /// What E is (`box_deviation`): over the working bounds, `|λ·a_iᵀx − a_kᵀx| ≤ E` in
++    /// exact arithmetic with exact residuals. As computed, the exact sum was at most
++    /// (1 + 3.4e-16)·E on 20,000 pairs (`exact-merge.py` part 2): measured, not proved.
++    /// O(the two rows), two arrays.
++    func mergeResiduals(kept: Int, removed: Int, ratio: Double) -> (rounded: Bool, deviation: Double)? {
++        let a = activeEntries(row: kept)
++        let b = activeEntries(row: removed)
++        guard !a.isEmpty, a.count == b.count else { return nil }
++        let allowed = Self.duplicateResidualUnits * (Double.ulpOfOne / 2)
++        var rounded = true
++        var deviation = 0.0
++        for p in a.indices {
++            guard a[p].column == b[p].column else { return nil }
++            let entry = a[p].value
++            let multiple = b[p].value
++            guard Swift.abs(entry) >= Self.duplicateSmallestEntry, Swift.abs(multiple) >= Self.duplicateSmallestEntry
++            else { return nil }
++            let residual = Swift.abs((-multiple).addingProduct(ratio, entry))
++            if residual == 0 { continue }
++            if !(residual <= allowed * Swift.abs(multiple)) { rounded = false }
++            let j = Int(a[p].column)
++            deviation += residual * Swift.max(Swift.abs(xl[j]), Swift.abs(xu[j]))
++        }
++        return (rounded, deviation)
++    }
++
++    /// A bound on the distance of an end that the kept row takes from the removed row
++    /// from the exact end it stands for, in the kept row's units: the sum of
++    ///
++    /// - what the quotient `fl(bound/ratio)` rounds away, `|fl(bound/ratio)·ratio − bound|`
++    ///   over `|ratio|`. The remainder of a division is a double and a fused product gives
++    ///   it; where `|bound|` is below `exactRemainderFloor` the fused product may round it,
++    ///   and the least positive double is added, as `substitute` does for its products;
++    /// - `record`, the removed row's own rounding number of that bound, over `|ratio|`;
++    /// - `moved`, what the end was moved by onto the kept row's end where the ends crossed.
++    ///
++    /// Each part that is not 0 and each sum is rounded up, so the result is not below the
++    /// sum of the three. 0 where all three are (λ = 2 and exact bounds add nothing); `+∞`
++    /// where the removed row's number is. Not covered: a quotient below the normal range,
++    /// whose remainder the fused product may round by more than the amount added.
++    static func mergedEndRounding(bound: Double, ratio: Double, record: Double, moved: Double) -> Double {
++        let quotient = bound / ratio
++        var remainder = Swift.abs((-bound).addingProduct(quotient, ratio))
++        if Swift.abs(bound) < exactRemainderFloor && bound != 0 { remainder += Double.leastNonzeroMagnitude }
++        var total = 0.0
++        func add(_ part: Double) {
++            if part != 0 { total = (total + part.nextUp).nextUp }
++        }
++        add(remainder / Swift.abs(ratio))
++        add(record / Swift.abs(ratio))
++        add(moved)
++        return total
++    }
++
++    /// Rule P7, the reduction (PRE-14.2): every pair of `duplicateRowPairs()`, in the order
++    /// returned, that passes the merge test is merged: the kept row takes the tighter end
++    /// on each side and the removed row leaves the problem. Returns the reason of an
++    /// infeasible result, or `nil`.
++    ///
++    /// 1. **The merge test** (`mergeResiduals(kept:removed:ratio:)`). A pair of the
++    ///    detection is a multiple only to 1e-10, and the merged row then says something
++    ///    else than the removed one, by `Σ_j r_j·x_j` (`dev_eq_sum`). A pair is merged when
++    ///    it is a **rounded multiple** (every residual within 4 rounding units of its
++    ///    entry, whatever the bounds), or a **near multiple inside its box**
++    ///    (`E ≤ removalTolerance(row: removed)`). Any other pair is left: both rows stay
++    ///    and nothing is recorded, and no verdict is given on it either. What a merge
++    ///    means for the removed row (`removed_lower_pos` and its three siblings): a point
++    ///    within τ of the merged row is within `|λ|·τ + E` of the removed row; for a
++    ///    rounded multiple within `|λ|·τ + 4·2⁻⁵³·Σ|a_kj|·|x_j|` (`residual_deviation`),
++    ///    which has no bound where a column has none (specification §13.17 item 33).
++    /// 2. **Rows this rule leaves alone:** a pair of which a row has its own ends crossed
++    ///    (`rl > ru`, or a NaN: another check's), and a pair in which an end the kept row
++    ///    would take is not finite (a quotient that overflowed).
++    /// 3. **The verdict.** Where the ends cross by a gap g (then one end is of each row):
++    ///    with g at most `rowMagnitudeTolerance(row: kept)`, the wide tolerance of a
++    ///    verdict, the removed row's end is moved onto the kept row's and the merged row
++    ///    is an equality there. With g beyond it the pair is not merged, and the run is
++    ///    infeasible only when E is finite and `g > tolerance + E/|λ|`
++    ///    (`infeasible_pos_upper` and its three siblings: no point of the box satisfies
++    ///    both rows; `gap_alone_not_enough`: without E/|λ| that is false).
++    /// 4. **The merge.** An end taken from the removed row is written through
++    ///    `tighten(row:side:to:rounding:)` with `mergedEndRounding(…)`. The removed row
++    ///    goes as a redundant row does: `rowActive` false, `columnCount` of each of its
++    ///    active columns one less, its activity not read again. The step is
++    ///    `.duplicateRow(kept:removed:ratio:lowerFromRemoved:upperFromRemoved:)`.
++    ///
++    /// Several multiples of one row are merged into it one after another, each against
++    /// the kept row's entries and the ends it has by then. One firing of `.duplicateRows`
++    /// is one row removed. No column bound changes. What the rule rests on, as P2 does: E
++    /// is taken over the working bounds as they are now, and holds while they only tighten
++    /// (`PresolveRules+RedundantRows.swift` has the one exception, the midpoint of bounds
++    /// crossed by noise).
++    ///
++    /// - Gate: `rules` holds `.duplicateRows`, and rows may be removed (mode `.full`).
++    ///
++    /// The cost of `duplicateRowPairs()`, once per pass, and O(the two rows) per pair.
++    mutating func duplicateRows() -> String? {
++        guard removing, rules.contains(.duplicateRows) else { return nil }
++        let aT = lp.aT
++        for pair in duplicateRowPairs() {
++            let kept = pair.kept
++            let removed = pair.removed
++            let ratio = pair.ratio
++            guard rowActive[kept], rowActive[removed] else { continue }
++            // 1. The merge test.
++            guard let residuals = mergeResiduals(kept: kept, removed: removed, ratio: ratio) else { continue }
++            guard residuals.rounded || residuals.deviation <= removalTolerance(row: removed) else { continue }
++            // 2. A row crossed in itself, an end that is not finite: not this rule's.
++            guard rl[kept] <= ru[kept], rl[removed] <= ru[removed] else { continue }
++            var range = mergedRange(kept: kept, removed: removed, ratio: ratio)
++            guard !range.lowerFromRemoved || range.lower.isFinite, !range.upperFromRemoved || range.upper.isFinite
++            else { continue }
++            // 3. The verdict.
++            let gap = range.gap
++            if gap > 0 {
++                let tolerance = rowMagnitudeTolerance(row: kept)
++                guard gap <= tolerance else {
++                    if residuals.deviation.isFinite && gap > tolerance + residuals.deviation / Swift.abs(ratio) {
++                        return "rows \(lp.names.row(kept)) and \(lp.names.row(removed)) are multiples of one another "
++                            + "(factor \(ratio)) and their ranges do not meet: \(rl[kept]) to \(ru[kept]) and "
++                            + "\(rl[removed]) to \(ru[removed]), a gap of \(gap) in the units of \(lp.names.row(kept))"
++                    }
++                    continue
++                }
++                range = range.movedOntoTheKeptEnd()
++            }
++            // 4. The merge.
++            if range.lowerFromRemoved {
++                let rounding = Self.mergedEndRounding(
++                    bound: ratio > 0 ? rl[removed] : ru[removed], ratio: ratio,
++                    record: ratio > 0 ? rlRounding[removed] : ruRounding[removed], moved: gap)
++                tighten(row: kept, side: .lower, to: range.lower, rounding: rounding)
++            }
++            if range.upperFromRemoved {
++                let rounding = Self.mergedEndRounding(
++                    bound: ratio > 0 ? ru[removed] : rl[removed], ratio: ratio,
++                    record: ratio > 0 ? ruRounding[removed] : rlRounding[removed], moved: gap)
++                tighten(row: kept, side: .upper, to: range.upper, rounding: rounding)
++            }
++            rowActive[removed] = false
++            for p in aT.range(ofColumn: removed) where columnActive[Int(aT.rowIndex[p])] {
++                columnCount[Int(aT.rowIndex[p])] -= 1
++            }
++            record(
++                .duplicateRow(
++                    kept: kept, removed: removed, ratio: ratio, lowerFromRemoved: range.lowerFromRemoved,
++                    upperFromRemoved: range.upperFromRemoved),
++                rule: .duplicateRows)
++            changed = true
++        }
++        return nil
++    }
+ }
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/base-Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 11:12:46
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.2/files/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 14:56:11
+@@ -298,7 +298,7 @@
+                 present[column] = true
+             case .forcingRow(_, _, let columns):
+                 for forced in columns { present[forced.column] = true }
+-            case .emptyRow, .singletonRow, .redundantRow, .relaxedRowSide:
++            case .emptyRow, .singletonRow, .redundantRow, .relaxedRowSide, .duplicateRow:
+                 continue
+             case .slackColumn(let column, _, _, _, _, _, _):
+                 present[column] = true
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/base-Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-13 11:12:46
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.2/files/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-13 14:56:11
+@@ -39,10 +39,11 @@
+     /// a working column bound changes. The rows of the original matrix: a reader skips a row
+     /// that is not active. Shares the matrix's storage with `lp` (a value type), built once.
+     private(set) var activity: RowActivity
+-    /// Working row bounds, indexed by original row. Read by everyone; written in three places
++    /// Working row bounds, indexed by original row. Read by everyone; written in four places
+     /// of this file and nowhere else, which `private(set)` enforces: arithmetic changes them
+     /// in `substitute(row:coefficient:value:)` and in `widen(row:coefficient:lower:upper:)`
+-    /// (rule P5), and `relax(row:side:)` sets a side to ∓∞.
++    /// (rule P5), `relax(row:side:)` sets a side to ∓∞, and `tighten(row:side:to:rounding:)`
++    /// writes a tighter end that a rule computed (rule P7), with its rounding.
+     private(set) var rl: [Double]
+     private(set) var ru: [Double]
+     /// Per row, for `rl` and for `ru`: a bound on what the rounding of substitutions has
+@@ -51,7 +52,8 @@
+     /// and for a row whose substitutions were all exact; `+∞` where a product or a
+     /// difference was not finite; never NaN. Written by `substitute(row:coefficient:value:)`,
+     /// which says how it is accumulated, by `widen(row:coefficient:lower:upper:)` in the
+-    /// same way, and set back to 0 by `relax(row:side:)` for a side that becomes ∓∞. Read by rule P3 (`forcingBoundRounding(row:atMinimum:)`) and by the
++    /// same way, by `tighten(row:side:to:rounding:)` with the amount its caller hands it,
++    /// and set back to 0 by `relax(row:side:)` for a side that becomes ∓∞. Read by rule P3 (`forcingBoundRounding(row:atMinimum:)`) and by the
+     /// singleton-row rule (`singletonBounds(row:coefficient:)`).
+     ///
+     /// One number per side, not one per row: the two differences round apart, each at the
+@@ -159,7 +161,8 @@
+     /// only; the relaxed side is a step and removes nothing); `.forcingRows`, one row removed
+     /// together with the columns it fixed (mode `.full` only); `.slackColumns`, one column
+     /// removed (mode `.full` only); `.freeColumnSingletons`, one column removed together
+-    /// with its row (mode `.full` only).
++    /// with its row (mode `.full` only); `.duplicateRows`, one row merged into the row it
++    /// is a multiple of and removed (mode `.full` only).
+     mutating func record(_ step: Presolve.Step?, rule: Presolve.Options.Rules, boundsTightened: Int = 0) {
+         precondition(rule.rawValue.nonzeroBitCount == 1, "a firing belongs to exactly one rule")
+         if let step, removing { steps.append(step) }
+@@ -445,6 +448,39 @@
+         case .upper:
+             ru[row] = .infinity
+             ruRounding[row] = 0
++        }
++    }
++
++    /// Tightens one side of row `row` to `bound`: `rl ← bound` or `ru ← bound`, and adds
++    /// `rounding` to that side's rounding number. For a rule that replaces an end of a row
++    /// by a tighter one it computed itself (P7: an end of a duplicate row over the ratio of
++    /// the two rows). `rounding` is a bound on the distance of `bound` from the exact end
++    /// it stands for, so that the side's number goes on being what its readers take it
++    /// for (rule P3, the singleton-row rule, the empty-row check).
++    ///
++    /// It is added as `substitute` adds its remainders: 0 adds nothing, a first term
++    /// enters exactly, a later sum is rounded up, and an amount that is not finite makes
++    /// the number `+∞`. The number the side had before stays in the sum, although the end
++    /// it was the rounding of is gone: the result is an upper bound of what the new end
++    /// carries, not the least one.
++    ///
++    /// The other side and its number, `rowShift`, the widening magnitudes and the counts
++    /// are not touched. Records nothing and does not set `changed`: the rule that calls it
++    /// does. O(1).
++    ///
++    /// - Precondition: the row is active, and `bound` is not looser than the end it
++    ///   replaces (`bound ≥ rl` for the lower side, `bound ≤ ru` for the upper one).
++    mutating func tighten(row: Int, side: RowSide, to bound: Double, rounding: Double) {
++        precondition(rowActive[row], "tighten: a removed row has no end to tighten")
++        switch side {
++        case .lower:
++            precondition(bound >= rl[row], "tighten: the new lower end is below the old one")
++            rl[row] = bound
++            Self.accumulate(rounding, into: &rlRounding[row])
++        case .upper:
++            precondition(bound <= ru[row], "tighten: the new upper end is above the old one")
++            ru[row] = bound
++            Self.accumulate(rounding, into: &ruRounding[row])
+         }
+     }
+ 
+@@ -836,7 +872,8 @@
+     /// Runs the rules to a fixed point, at most `maxPasses` passes, asking `stop` before each pass
+     /// (rule L1), and then checks the bounds of every column that is left. One pass: integer
+     /// rounding and fixed columns, P1's infeasibility test (`activityInfeasibility()`, only
+-    /// when `rules` holds a member outside `.v01`), redundant rows (P2), forcing rows (P3), singleton rows,
++    /// when `rules` holds a member outside `.v01`), duplicate rows (P7, only when `rules`
++    /// names it), redundant rows (P2), forcing rows (P3), singleton rows,
+     /// dominated columns (P4), slack columns (P5), free column singletons (P6), empty rows,
+     /// empty columns.
+     /// `nil` when the workspace is ready for `assemble()`.
+@@ -857,6 +894,11 @@
+             // over the working bounds. Not a rule; runs only when `rules` goes beyond `.v01`.
+             if let reason = activityInfeasibility() { return .infeasible(reason) }
+ 
++            // P7: duplicate rows. After the fixed columns of the pass (a column that leaves
++            // changes which rows are multiples of one another) and before P2 and P3, which
++            // then judge a merged row by the intersection.
++            if rules.contains(.duplicateRows), let reason = duplicateRows() { return .infeasible(reason) }
++
+             // P2 (§7.4: after P1, before the singleton rows): rows that cannot bind.
+             redundantRows()
+ 
+--- /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.1/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 14:50:06
++++ /private/tmp/claude-501/s/917492272677/scratchpad/pre14/kits/PRE-14.2/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 14:56:12
+@@ -1733,6 +1733,9 @@
+             case .fixedColumn, .emptyColumn, .relaxedRowSide, .dominatedColumn, .slackColumn: break
+             // Rule P6: the dual of its row does not depend on the walk and stays as given.
+             case .freeColumnSingleton: break
++            // Rule P7 (PRE-14.2): no run that asks for this helper names the rule, so no
++            // such step reaches it; the case is here because the switch is exhaustive.
++            case .duplicateRow: break
+             }
+         }
+         var ratios: [Double] = []
+@@ -7734,5 +7737,237 @@
+         print(
+             "PRE-14.1: λ = 2 \(double.range); λ = −1 \(minus.range); two equalities: the ends cross by \(equal.range.gap) "
+                 + "(fl(fl(3·0.1)/3) = \(back)), moved onto the kept end [\(moved.lower), \(moved.upper)]")
++    }
++
++    // MARK: - PRE-14.2: duplicate rows, the reduction
++
++    /// Rule P7 alone (and P1's test, which any rule beyond v0.1 switches on).
++    private static let onlyDuplicateRows = Presolve.Options(rules: [.duplicateRows])
++    /// The rules of v0.1 and P7.
++    private static let withDuplicateRows = Presolve.Options(rules: Presolve.Options.Rules.v01.union(.duplicateRows))
++    /// The default rules and P7, which is not among them (PRE-14.6 is not built).
++    private static let allAndDuplicateRows = Presolve.Options(rules: Presolve.Options.Rules.all.union(.duplicateRows))
++
++    /// One merge, as its step has it.
++    private typealias Merge = (kept: Int, removed: Int, ratio: Double, lowerFromRemoved: Bool, upperFromRemoved: Bool)
++
++    /// The whole run of the presolve on `lp` with `options`, as `Presolve.run` does it (the
++    /// second run without implied free columns included), with the workspace it ends in:
++    /// the steps, which a `Presolve` keeps to itself, the row ends and their rounding
++    /// numbers. `nil` when the run ends as infeasible.
++    private static func duplicateRun(
++        _ lp: CompiledLP, options: Presolve.Options
++    ) -> (pre: Presolve, workspace: PresolveWorkspace)? {
++        var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: options)
++        guard workspace.runPasses(stop: { false }) == nil else { return nil }
++        if !workspace.impliedFreePromisesHold() {
++            workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: options)
++            workspace.takesImpliedFree = false
++            guard workspace.runPasses(stop: { false }) == nil else { return nil }
++        }
++        return (workspace.assemble(), workspace)
+     }
++
++    /// The merges among `steps`, in the order they were made.
++    private static func merges(_ steps: [Presolve.Step]) -> [Merge] {
++        steps.compactMap { step -> Merge? in
++            if case .duplicateRow(let kept, let removed, let ratio, let lower, let upper) = step {
++                return (kept, removed, ratio, lower, upper)
++            }
++            return nil
++        }
++    }
++
++    /// PRE-14.2. An exact pair whose ranges do not meet ends the run as infeasible, and the
++    /// reason names both rows: `x + y ≤ 4` and `2x + 2y ≥ 10` (that is ≥ 5), x, y in
++    /// [0, 10]. Neither row is infeasible by itself (P1 has no verdict: 0 ≤ 4, 40 ≥ 10).
++    /// The rule is off by default and does nothing in `.boundsOnly`.
++    ///
++    /// Beside it, what is no infeasibility: ends that cross inside the tolerance. The two
++    /// equalities of PRE-14.1, `x + y = 0.1` and `3x + 3y = fl(3·0.1)`, cross by 2⁻⁵⁶ and
++    /// merge into the equality at 0.1, the kept row's end, with what was moved in the
++    /// row's rounding number. And a merge that does not cross: `1 ≤ x + y ≤ 10` with
++    /// `1 ≤ 3x + 3y ≤ 30` gives [fl(1/3), 10], the lower end from the removed row with the
++    /// rounding of the quotient recorded (at most half a unit in its last place, and not
++    /// 0); with `4 ≤ 2x + 2y ≤ 30` it gives [2, 10] and records no rounding.
++    @Test func duplicateRowsWithDisjointRangesAreInfeasible() {
++        let lp = denseLP(rows: [[1, 1], [2, 2]], rl: [-inf, 10], ru: [4, inf], c: [1, 1], xl: [0, 0], xu: [10, 10])
++        for options in [Self.onlyDuplicateRows, Self.withDuplicateRows, Self.allAndDuplicateRows] {
++            let pre = Presolve.run(lp, options: options)
++            guard case .infeasible(let reason) = pre.outcome else {
++                Issue.record("rules \(options.rules.rawValue): the outcome is \(pre.outcome)")
++                continue
++            }
++            #expect(reason.contains(lp.names.row(0)) && reason.contains(lp.names.row(1)), "\(reason)")
++            #expect(reason.contains("multiples of one another"), "\(reason)")
++        }
++        // Off by default; nothing in `.boundsOnly`.
++        #expect(!Presolve.Options.Rules.all.contains(.duplicateRows))
++        let byDefault = Presolve.run(lp)
++        #expect(byDefault.outcome == .reduced && byDefault.statistics.fired(.duplicateRows) == 0, "\(byDefault.outcome)")
++        let boundsOnly = Presolve.run(lp, mode: .boundsOnly, options: Self.withDuplicateRows)
++        #expect(boundsOnly.outcome == .reduced && boundsOnly.isIdentityMapping && boundsOnly.statistics.fired(.duplicateRows) == 0)
++        #expect(boundsOnly.reduced.rl == lp.rl && boundsOnly.reduced.ru == lp.ru)
++
++        // Ends that cross inside the tolerance: an equality at the kept row's end.
++        let tenth = 0.1
++        let tripled = 3 * tenth
++        let equalities = denseLP(
++            rows: [[1, 1], [3, 3]], rl: [tenth, tripled], ru: [tenth, tripled], c: [1, 1], xl: [0, 0], xu: [9, 9])
++        if let (pre, workspace) = Self.duplicateRun(equalities, options: Self.withDuplicateRows) {
++            #expect(pre.outcome == .reduced && pre.rowOrigin == [0], "\(pre.outcome), rows \(pre.rowOrigin)")
++            #expect(pre.reduced.rl == [tenth] && pre.reduced.ru == [tenth], "[\(pre.reduced.rl), \(pre.reduced.ru)]")
++            #expect(pre.statistics.fired(.duplicateRows) == 1 && pre.statistics.rowsRemoved == 1 && pre.usedRulesBeyondV01)
++            let merged = Self.merges(workspace.steps)
++            #expect(merged.count == 1 && merged[0].kept == 0 && merged[0].removed == 1 && merged[0].ratio == 3)
++            #expect(merged.first?.lowerFromRemoved == true && merged.first?.upperFromRemoved == false)
++            // What was moved, 2⁻⁵⁶, and the rounding of the quotient, a third of that
++            // (fl(0.3)/3 lies 2⁻⁵⁶/3 below the double it rounds to), each rounded up.
++            #expect(
++                workspace.rlRounding[0] >= 0x1p-56 && workspace.rlRounding[0] <= 0x1p-55 && workspace.ruRounding[0] == 0,
++                "rounding numbers \(workspace.rlRounding[0]), \(workspace.ruRounding[0])")
++            #expect(workspace.columnCount == [1, 1] && workspace.rowActive == [true, false])
++        } else {
++            Issue.record("two equalities a rounding apart were declared infeasible")
++        }
++
++        // A merge that does not cross, with and without rounding in the quotient.
++        let third = denseLP(rows: [[1, 1], [3, 3]], rl: [0, 1], ru: [10, 30], c: [1, 1], xl: [0, 0], xu: [9, 9])
++        if let (pre, workspace) = Self.duplicateRun(third, options: Self.withDuplicateRows) {
++            #expect(pre.rowOrigin == [0] && pre.reduced.rl == [1.0 / 3.0] && pre.reduced.ru == [10])
++            let rounding = workspace.rlRounding[0]
++            #expect(rounding > 0 && rounding <= (1.0 / 3.0).ulp / 2 * (1 + 4 * Double.ulpOfOne), "rounding number \(rounding)")
++            #expect(workspace.ruRounding[0] == 0)
++        } else {
++            Issue.record("1 ≤ x + y ≤ 10 with 1 ≤ 3x + 3y ≤ 30 was declared infeasible")
++        }
++        let double = denseLP(rows: [[1, 1], [2, 2]], rl: [1, 4], ru: [10, 30], c: [1, 1], xl: [0, 0], xu: [9, 9])
++        if let (pre, workspace) = Self.duplicateRun(double, options: Self.withDuplicateRows) {
++            #expect(pre.rowOrigin == [0] && pre.reduced.rl == [2] && pre.reduced.ru == [10])
++            #expect(workspace.rlRounding[0] == 0 && workspace.ruRounding[0] == 0)
++        } else {
++            Issue.record("1 ≤ x + y ≤ 10 with 4 ≤ 2x + 2y ≤ 30 was declared infeasible")
++        }
++    }
++
++    /// PRE-14.2. On the 100 instances with six planted duplicate rows, with the rule
++    /// named in `rules`: every planted duplicate is gone from the reduced problem.
++    ///
++    /// With P7 alone nothing else removes a row, and every one of the 600 is removed by a
++    /// merge (the measurement before the build: 329 exact in every entry, 271 rounded
++    /// multiples). Beside the rules of v0.1 and beside the default rules a planted row
++    /// can leave by another rule (a row whose columns were all fixed is an empty row): it
++    /// is counted and printed, not judged, and merged + otherwise is 600.
++    ///
++    /// Each merge is one firing and one row removed. The default rules do not merge.
++    @Test func plantedDuplicateRowsAreMerged() {
++        for (name, options) in [("P7", Self.onlyDuplicateRows), ("v01+P7", Self.withDuplicateRows), ("all+P7", Self.allAndDuplicateRows)] {
++            var planted = 0
++            var merged = 0
++            var goneOtherwise = 0
++            var fired = 0
++            var endsFromRemoved = 0
++            for seed in UInt64(0)..<100 {
++                let instance = Self.duplicateInstance(seed)
++                guard let (pre, workspace) = Self.duplicateRun(instance.lp, options: options) else {
++                    Issue.record("\(name), seed \(seed): a feasible problem was declared infeasible")
++                    continue
++                }
++                let kept = Set(pre.rowOrigin)
++                let steps = Self.merges(workspace.steps)
++                let removedByAMerge = Set(steps.map { $0.removed })
++                fired += steps.count
++                endsFromRemoved += steps.filter { $0.lowerFromRemoved || $0.upperFromRemoved }.count
++                #expect(pre.statistics.fired(.duplicateRows) == steps.count && removedByAMerge.count == steps.count, "\(name), seed \(seed)")
++                #expect(pre.statistics.rowsRemoved == pre.removedRows, "\(name), seed \(seed)")
++                #expect(steps.allSatisfy { !kept.contains(Int32($0.removed)) && $0.kept < $0.removed }, "\(name), seed \(seed)")
++                for row in instance.plantedRows where row.kind == .duplicate {
++                    planted += 1
++                    #expect(!kept.contains(Int32(row.index)), "\(name), seed \(seed): planted row \(row.index) is still there")
++                    if removedByAMerge.contains(row.index) {
++                        merged += 1
++                    } else if !kept.contains(Int32(row.index)) {
++                        goneOtherwise += 1
++                    }
++                }
++            }
++            #expect(planted == 600, "\(name): \(planted) planted duplicates")
++            #expect(merged + goneOtherwise == 600, "\(name): \(merged) merged, \(goneOtherwise) gone by another rule")
++            if options == Self.onlyDuplicateRows {
++                #expect(merged == 600 && goneOtherwise == 0, "\(name): \(merged) merged, \(goneOtherwise) gone by another rule")
++            }
++            print(
++                "PRE-14.2 \(name): \(planted) planted duplicates, \(merged) removed by a merge, \(goneOtherwise) by another "
++                    + "rule first; \(fired) merges in all, \(endsFromRemoved) of them with an end from the removed row")
++        }
++        var byDefault = 0
++        for seed in UInt64(0)..<100 {
++            byDefault += Presolve.run(Self.duplicateInstance(seed).lp).statistics.fired(.duplicateRows)
++        }
++        #expect(byDefault == 0, "the default rules merged \(byDefault) rows")
++    }
++
++    /// PRE-14.2. The pair of the closing review of PRE-13: `x1 + x2 ≤ 2000` and
++    /// `x1 + (1 + 9e-11)·x2 ≤ 2000`, a pair of the detection with ratio 1 that is not a
++    /// rounded multiple (the second residual is 9e-11, 4e5 rounding units). On [0, 2000]²
++    /// E = 1.8e-7 is above the removal tolerance 1e-7: both rows stay. On [0, 1000]²
++    /// E = 9e-8: the second row is merged into the first.
++    @Test func aNearMultipleIsMergedOnlyInsideItsBox() {
++        let tau = Tolerances.default.primalFeasibility
++        for (side, mergedExpected) in [(2000.0, false), (1000.0, true)] {
++            let lp = denseLP(
++                rows: [[1, 1], [1, 1 + 9e-11]], rl: [-inf, -inf], ru: [2000, 2000], c: [1, 1], xl: [0, 0], xu: [side, side])
++            let fresh = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Self.withDuplicateRows)
++            let pairs = fresh.duplicateRowPairs()
++            #expect(pairs.count == 1 && pairs.first?.ratio == 1, "side \(side): \(pairs)")
++            guard let residuals = fresh.mergeResiduals(kept: 0, removed: 1, ratio: 1) else {
++                Issue.record("side \(side): the pair cannot be judged")
++                continue
++            }
++            #expect(!residuals.rounded && fresh.removalTolerance(row: 1) == tau, "side \(side): \(residuals)")
++            #expect((residuals.deviation <= tau) == mergedExpected, "side \(side): E = \(residuals.deviation)")
++            #expect(abs(residuals.deviation - 9e-11 * side) <= 1e-15 * side, "side \(side): E = \(residuals.deviation)")
++            let pre = Presolve.run(lp, options: Self.withDuplicateRows)
++            #expect(pre.outcome == .reduced, "side \(side): \(pre.outcome)")
++            #expect(pre.rowOrigin == (mergedExpected ? [0] : [0, 1]), "side \(side): rows \(pre.rowOrigin), E = \(residuals.deviation)")
++            #expect(pre.statistics.fired(.duplicateRows) == (mergedExpected ? 1 : 0), "side \(side)")
++            #expect(pre.reduced.ru.first == 2000 && pre.reduced.rl.first == -inf, "side \(side)")
++        }
++    }
++
++    /// PRE-14.2. A gap alone proves nothing for a pair that is not exact. The near pair
++    /// of the test above on [0, 1000]² (E = 9e-8, inside the removal tolerance), with the
++    /// ranges `x1 + x2 ≤ 1000` and `x1 + (1 + 9e-11)·x2 ≥ 1000 + 1.0005e-4`: the ends
++    /// cross by 1.0005e-4, beyond the verdict tolerance of the kept row (1e-7·1000 = 1e-4)
++    /// and inside tolerance + E/|λ| = 1.0009e-4. The pair is left alone: not merged, not
++    /// infeasible. Why: the point (0.9998e-4, 1000) is in the box, misses the kept row by
++    /// less than that tolerance and satisfies the removed row (asserted).
++    ///
++    /// The same ranges on the exact pair (`x1 + x2` twice) have E = 0, and the run is
++    /// infeasible.
++    @Test func aNearMultipleWithAGapIsNotCalledInfeasible() {
++        let lower = 1000 + 1.0005e-4
++        let near = denseLP(
++            rows: [[1, 1], [1, 1 + 9e-11]], rl: [-inf, lower], ru: [1000, inf], c: [1, 1], xl: [0, 0], xu: [1000, 1000])
++        let fresh = PresolveWorkspace(near, tolerances: .default, mode: .full, options: Self.withDuplicateRows)
++        let range = fresh.mergedRange(kept: 0, removed: 1, ratio: 1)
++        let tolerance = fresh.rowMagnitudeTolerance(row: 0)
++        let deviation = fresh.mergeResiduals(kept: 0, removed: 1, ratio: 1)?.deviation ?? .nan
++        #expect(fresh.duplicateRowPairs().count == 1 && deviation <= fresh.removalTolerance(row: 1), "E = \(deviation)")
++        #expect(range.gap > tolerance && range.gap <= tolerance + deviation, "gap \(range.gap), tolerance \(tolerance), E \(deviation)")
++        let point = [0.9998e-4, 1000.0]
++        #expect(point[0] + point[1] - 1000 < tolerance && point[0] + (1 + 9e-11) * point[1] >= lower)
++        let pre = Presolve.run(near, options: Self.withDuplicateRows)
++        #expect(pre.outcome == .reduced && pre.rowOrigin == [0, 1], "\(pre.outcome), rows \(pre.rowOrigin), gap \(range.gap)")
++        #expect(pre.statistics.fired(.duplicateRows) == 0 && pre.reduced.ru == [1000, inf] && pre.reduced.rl == [-inf, lower])
++
++        let exact = denseLP(
++            rows: [[1, 1], [1, 1]], rl: [-inf, lower], ru: [1000, inf], c: [1, 1], xl: [0, 0], xu: [1000, 1000])
++        let verdict = Presolve.run(exact, options: Self.withDuplicateRows)
++        guard case .infeasible(let reason) = verdict.outcome else {
++            Issue.record("the exact pair with the same gap: \(verdict.outcome)")
++            return
++        }
++        #expect(reason.contains(exact.names.row(0)) && reason.contains(exact.names.row(1)), "\(reason)")
++    }
+ }

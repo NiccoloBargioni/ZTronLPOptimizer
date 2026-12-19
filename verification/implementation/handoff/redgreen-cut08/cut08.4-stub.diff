@@ -1,0 +1,110 @@
+# stub.diff of CUT-08.4: what turns the step's code (-) into the code its tests were shown red against (+):
+# the code of CUT-08.3
+--- /private/tmp/claude-501/s/496794050816/scratchpad/kits/CUT-08.4/files/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 12:43:01
++++ /private/tmp/claude-501/s/496794050816/scratchpad/kits/CUT-08.3/files/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 12:43:01
+@@ -28,7 +28,9 @@
+ /// **Validity.** As in `GomoryCuts`: what is returned holds at every point the problem row
+ /// and the bounds admit, or nothing is returned. `nil` is always valid.
+ enum KnapsackCoverCuts {
+-    /// One side of row i of `lp` as a knapsack row, or `nil` where it gives none.
++    /// One side of row i of `lp` as a knapsack row, or `nil` where it gives none. (The state
++    /// after CUT-08.3 of §6.6: the substitution of the other columns and the rows without a
++    /// cover are CUT-08.4 and 08.5.)
+     ///
+     /// **The side.** `upperSide`: `Σ a_j·x_j ≤ ru_i`, taken as it is. Otherwise
+     /// `rl_i ≤ Σ a_j·x_j`, negated: `Σ (−a_j)·x_j ≤ −rl_i` (`K2_lower_side_negated` of
+@@ -42,36 +44,23 @@
+     /// - a **binary** column, which is an integer column (`integer`) whose bounds (`bounds`)
+     ///   are exactly 0 and 1: with `a_j > 0` the item `(j, a_j, false)`; with `a_j < 0` the
+     ///   item `(j, −a_j, true)` on `1 − x_j`, and `a_j` taken off the capacity (§6.6:
+-    ///   `x → 1 − x̄`; an identity, `(−a)·(1 − x) = a·x − a`);
+-    /// - **every other column** (a continuous one, an integer column with other bounds, a
+-    ///   binary that the bounds handed in have fixed) is replaced by the bound that weakens
+-    ///   the row: `a_j·l_j` off the capacity for `a_j > 0`, `a_j·u_j` for `a_j < 0`. Not the
+-    ///   other bound: `K8_other_bound_fails`.
++    ///   `x → 1 − x̄`; an identity, `(−a)·(1 − x) = a·x − a`).
+     ///
+-    /// **Guarantees.** At every point that satisfies the side of the row and has each
+-    /// substituted column within the bound used, `Σ w_j·x̂_j ≤ capacity` holds
+-    /// (`K1_upper_side` for the upper side, `K2_lower_side_knapsack` for the lower). The
+-    /// proof uses neither the bounds of the binaries nor their being integers. The weights
+-    /// are stored entries or their negations, exact. The capacity is a sum of products,
+-    /// every product (`productUpward`) and every sum (`Tableau.sumUpward`) rounded upward:
+-    /// it is never below the exact one, and a larger capacity is a weaker row
+-    /// (`K3_larger_capacity`). It is never rounded to nearest.
++    /// **Guarantees.** At every point that satisfies the side of the row,
++    /// `Σ w_j·x̂_j ≤ capacity` holds (`K1_upper_side` for the upper side,
++    /// `K2_lower_side_knapsack` for the lower, with no column substituted). The weights are
++    /// stored entries or their negations, exact. The capacity is a sum, every addition
++    /// rounded upward (`Tableau.sumUpward`): it is never below the exact one, and a larger
++    /// capacity is a weaker row (`K3_larger_capacity`). It is never rounded to nearest.
+     ///
+-    /// **`nil`**, each a row without a knapsack, not an error:
+-    /// - the side has no bound, or is a NaN;
+-    /// - a stored coefficient that is not 0 is infinite or a NaN, or a bound of its column
+-    ///   is a NaN (either bound, read or not);
+-    /// - a column to be substituted has no finite bound on the side that weakens the row;
+-    /// - the capacity is not finite.
++    /// **`nil`**: the side has no bound or is a NaN; a stored coefficient that is not 0 is
++    /// infinite or a NaN; a column with such a coefficient is not binary (CUT-08.4); the
++    /// capacity is not finite.
+     ///
+-    /// A row without a binary, with a capacity below 0 or whose weights fit is still returned
+-    /// (the state after CUT-08.4 of §6.6: those are CUT-08.5).
++    /// **Assumes** that `lp.aT` is the transpose of `lp.a` with each row's entries in ascending
++    /// column order and no column twice, as `CompiledLP` builds it, and that `integer` flags
++    /// integer columns of `lp`.
+     ///
+-    /// **Assumes** that the bounds handed in hold at the points the row is wanted for (a
+-    /// node's bounds give a row of that node, not of the tree), that `lp.aT` is the
+-    /// transpose of `lp.a` with each row's entries in ascending column order and no column
+-    /// twice, as `CompiledLP` builds it, and that `integer` flags integer columns of `lp`.
+-    ///
+     /// Cost: O(length of row i), and O(n) for the flags when they are not handed in.
+     ///
+     /// - Parameters:
+@@ -100,37 +89,17 @@
+             let j = Int(lp.aT.rowIndex[p])
+             let a = upperSide ? lp.aT.values[p] : -lp.aT.values[p]
+             if a == 0 { continue }
+-            let (l, u) = (lower[j], upper[j])
+-            guard a.isFinite, !l.isNaN, !u.isNaN else { return nil }
+-            if flags[j] && l == 0 && u == 1 {
+-                if a > 0 {
+-                    items.append((Int32(j), a, false))
+-                } else {
+-                    // x_j = 1 − x̄_j: a_j·x_j = a_j + (−a_j)·x̄_j, and a_j goes to the right.
+-                    items.append((Int32(j), -a, true))
+-                    capacity = Tableau.sumUpward(capacity, -a)
+-                }
++            // A column that is not binary: CUT-08.4.
++            guard a.isFinite, flags[j] && lower[j] == 0 && upper[j] == 1 else { return nil }
++            if a > 0 {
++                items.append((Int32(j), a, false))
+             } else {
+-                let bound = a > 0 ? l : u
+-                guard bound.isFinite else { return nil }
+-                capacity = Tableau.sumUpward(capacity, productUpward(-a, bound))
++                // x_j = 1 − x̄_j: a_j·x_j = a_j + (−a_j)·x̄_j, and a_j goes to the right.
++                items.append((Int32(j), -a, true))
++                capacity = Tableau.sumUpward(capacity, -a)
+             }
+         }
+-        // What is not finite stays so through every later sum: one test, here.
+         guard capacity.isFinite else { return nil }
+         return KnapsackRow(items: items, capacity: capacity)
+     }
+-
+-    /// `x·y` rounded upward, for finite factors of either sign: never below the exact
+-    /// product. `Tableau.productUpward` with the sign: the computed product where the
+-    /// multiplication was exact or rounded up, the next double above it where it rounded
+-    /// down, which the remainder says (one fused multiply-add). A product whose magnitude is
+-    /// below `Tableau.smallestCertifiedProduct` and whose factors are not zero is stepped up
+-    /// without asking. A product that overflowed is `+∞`, or the most negative finite
+-    /// double; not a number where the computed product is.
+-    static func productUpward(_ x: Double, _ y: Double) -> Double {
+-        let p = x * y
+-        if x == 0 || y == 0 { return p }
+-        return ((-p).addingProduct(x, y) > 0 || p.magnitude < Tableau.smallestCertifiedProduct) ? p.nextUp : p
+-    }
+ }

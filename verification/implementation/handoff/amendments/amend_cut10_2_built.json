@@ -1,0 +1,10 @@
+{
+ "step": "CUT-10.2",
+ "cells": [
+  {
+   "old": "come out in the same order from 20 shuffled insertions. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 (see row CUT-10.1). The order is strict and total on cuts that differ in one of the five fields (`S1_irrefl`, `S1_trans`, `S1_total`), so the sorted pool is determined by the cuts stored (`S2_sorted_perm_eq`); the model is exact, and the one number it leaves out, a NaN, is kept out of the pool by step 1. `ordered()` and `precedes(_:_:)`; the family by its place in `CutFamily`'s declaration (an exhaustive switch), the right-hand side ascending, of two lists of columns of which one begins the other the shorter first. 2 tests: the row's, and one that the order is the row's and not only a total one (twelve cuts of one efficacy whose neighbours tie down to each field in turn). Red against the order of insertion: 22 issues. Filter `CutTests`: 302 of 302 at the apply (`handoff/redgreen-cut10/cut10.2-*`)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): CutPool.ordered and precedes (S1, S2 of CutSelection.lean). 2 tests, red against the order of insertion (22 issues). CutTests 302 of 302."
+}

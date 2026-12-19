@@ -1,0 +1,10 @@
+{
+ "step": "CUT-12.3",
+ "cells": [
+  {
+   "old": "`aResolveAtItsBudgetKeepsThePreviousRound`. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 (see row CUT-12.1). A re-solve that ends in a numerical failure (or `.unbounded`, `.cutoff`, which cannot come of a bounded LP solved without a cutoff) is treated like one at its budget. An infeasible round did finish: `lp`, `cuts`, `x` and `basis` are those of the infeasible LP, and the bound stays that of the round before. How the loop ended is not in the result. A parameter `iterationLimit`, `nil` for `resolveBudget`, is added for the test. 4 tests: the row's three, and that LP, basis, point, cuts and bound belong together after many rounds. Red against a loop of one round that keeps every outcome: 3 issues in 3. Filter `CutTests`: 361 of 361 at the apply (`handoff/redgreen-cut12/cut12.3-*`)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): the stops at maxRounds, infeasible, budget and numerical failure. 4 tests, red 3 issues in 3."
+}

@@ -119,6 +119,8 @@ public struct CompiledLP: Sendable, Equatable {
     /// The scale factors applied to this problem, when it is the scaled working copy of
     /// another one (§5.4); `nil` for a problem as compiled or read.
     public let scaling: Scaling?
+    /// What `impliedColumnBounds` computed, shared by the copies of this problem.
+    let impliedColumnBoundsCache = ImpliedColumnBounds.Cache()
 
     public init(
         a: SparseCSC, c: [Double], c0: Double = 0, sense: ObjectiveSense = .minimize,

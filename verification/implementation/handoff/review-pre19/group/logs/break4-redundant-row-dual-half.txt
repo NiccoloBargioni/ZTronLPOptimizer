@@ -1,0 +1,30 @@
+ 115 ✘ Test theExpandedDualsAreFeasibleAndComplementary(_:) recorded an issue with 1 argument method → .primal at PresolveRoundTripGapTests.swift:116:17: Expectation failed: abs(d[j]) <= 1e-9 || produc
+ 115 ✘ Test theExpandedDualsAreFeasibleAndComplementary(_:) recorded an issue with 1 argument method → .dual at PresolveRoundTripGapTests.swift:116:17: Expectation failed: abs(d[j]) <= 1e-9 || product 
+ 109 ✘ Test theExpandedDualsAreFeasibleAndComplementary(_:) recorded an issue with 1 argument method → .dual at PresolveRoundTripGapTests.swift:122:17: Expectation failed: abs(y[i]) <= 1e-9 || product 
+ 105 ✘ Test theExpandedDualsAreFeasibleAndComplementary(_:) recorded an issue with 1 argument method → .primal at PresolveRoundTripGapTests.swift:122:17: Expectation failed: abs(y[i]) <= 1e-9 || produc
+   1 ✘ Test theExpandedDualsAreFeasibleAndComplementary(_:) with 2 test cases failed after 0.679 seconds with 453 issues.
+   1 ✘ Test run with 10 tests in 2 suites failed after 21.298 seconds with 453 issues.
+   1 ✘ Suite PresolveRoundTripGapTests failed after 0.788 seconds with 453 issues.
+   1 ✔ Test thePostsolvedBasisIsOptimalInZeroIterations() passed after 1.298 seconds.
+   1 ✔ Test thePostsolvedBasisIsABasisAsReturned(_:) with 2 test cases passed after 0.788 seconds.
+   1 ✔ Test theOracleOnABasisOneLogicalShort() passed after 0.496 seconds.
+   1 ✔ Test theFamilyIsPlanted() passed after 0.264 seconds.
+   1 ✔ Test presolveKeepsTheObjectivePrimal() passed after 1.459 seconds.
+   1 ✔ Test presolveKeepsTheObjectiveDual() passed after 1.345 seconds.
+   1 ✔ Test netlibRoundTrips() passed after 21.298 seconds.
+   1 ✔ Test hilbertRoundTrips() passed after 0.264 seconds.
+   1 ✔ Test everyDefaultRuleFiresOnTheFamily() passed after 0.677 seconds.
+   1 ✔ Suite PresolveRoundTripTests passed after 21.298 seconds.
+   1 PRE-19.6 hilbert: 16 models, 32 comparisons, largest relative difference 0.0, presolve removed something on 0 of 16, second solves 0
+   1 PRE-19.5 netlib: 26 solves of 13 instances, largest relative difference 7.743985953897119e-16, presolve removed something on 26 of them, second solves 0 (objective test) and 0 (oracle), most iteration
+   1 PRE-19.4 primal: asked 60, second solves 5, asked of answers without one 55, most iterations 0
+   1 PRE-19.4 dual: asked 60, second solves 5, asked of answers without one 55, most iterations 0
+   1 PRE-19.3 primal: 60 instances, largest relative difference 3.455673169654064e-15, presolve removed something on 60, second solves without presolve 5
+   1 PRE-19.2 dual: 60 instances, largest relative difference 6.872488323072907e-15, presolve removed something on 60, second solves without presolve 5
+   1 PRE-19.1 family: 60 instances, seeds 0 to 60, passed over 1: [12]
+   1 PRE-19 review, one basic logical removed: 17 of 20 still optimal in 0 iterations
+   1 PRE-19 review, firings on the family: ["fixedColumns 14", "singletonRows 42", "emptyRows 9", "emptyColumns 3", "redundantRows 60", "forcingRows 60", "dominatedColumns 59", "slackColumns 59", "freeColu
+   1 PRE-19 review, expanded duals (primal): 48 checked, largest product inf
+   1 PRE-19 review, expanded duals (dual): 48 checked, largest product inf
+   1 PRE-19 review, basis as returned (primal): 55 checked
+   1 PRE-19 review, basis as returned (dual): 55 checked

@@ -1,0 +1,13 @@
+--- ../mutants/Presolve.swift.orig	2026-12-12 18:56:55
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 18:59:54
+@@ -496,8 +496,8 @@
+             if quotient > upper { return upper }
+             return quotient
+         }
+-        if rowLower.isFinite { return insideTheBounds((rowLower - r) / a) }
+-        if rowUpper.isFinite { return insideTheBounds((rowUpper - r) / a) }
++        if rowLower.isFinite { return (rowLower - r) / a }
++        if rowUpper.isFinite { return (rowUpper - r) / a }
+         // Stage 4: nothing is finite. (With a NaN among the numbers: a finite bound first.)
+         if lower.isFinite { return lower }
+         if upper.isFinite { return upper }

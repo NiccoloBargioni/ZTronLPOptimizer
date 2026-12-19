@@ -1,0 +1,11 @@
+--- /private/tmp/claude-501/s/917492272677/scratchpad/review-pre09/mutants/orig-DominatedColumns.swift	2026-12-12 18:26:25
++++ /private/tmp/claude-501/s/917492272677/scratchpad/review-pre09/pkg/Sources/ZTronLPCore/Model/PresolveRules+DominatedColumns.swift	2026-12-12 18:27:14
+@@ -170,7 +170,7 @@
+                 // the problem. Not a firing: no step, no count, no `changed` (nothing changed,
+                 // and the same column would be found again on every pass). Without a cost
+                 // the rule does not apply.
+-                let fallsForever = mayFall && cost > 0 && xl[j] == -.infinity
++                let fallsForever = mayFall && cost >= 0 && xl[j] == -.infinity
+                 let risesForever = mayRise && cost < 0 && xu[j] == .infinity
+                 if (fallsForever || risesForever) && unboundedColumn == nil {
+                     unboundedColumn = j

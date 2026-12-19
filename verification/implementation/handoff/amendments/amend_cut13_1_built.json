@@ -1,0 +1,10 @@
+{
+ "step": "CUT-13.1",
+ "cells": [
+  {
+   "old": "on a loop result with one binding and one slack cut only the binding index is returned. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 by the session (Fable 5.2) with steps 2 and 4, in a scratch copy, tests first, and applied step by step. The mathematics was proved before (`verification/lean/DroppedCuts.lean`, D1 to D9; Opus 5.5 · high, 160,453 tokens, 11.3 minutes; compiled again by the session, exit 0: `handoff/redgreen-cut13/lean-DroppedCuts-compile.txt`): without a row whose logical is basic the basis is still one (`D1`), that row's multiplier is zero and the reduced costs of the others do not move (`D2`), the point is the basic solution of the smaller basis (`D4`), and an optimal basis stays optimal with the same optimum (`D5`); a row whose logical is not basic cannot go that way (`D7`), and from a basis that is not feasible the smaller LP can have a point where the larger has none (`D8`). One statement asked for was refuted: reduced costs that are right within a tolerance δ > 0 need not stay so (`d3_refuted_positive_delta`); they do for δ = 0. As built, where the row is silent: the indices are rows of `result.lp` (m and above, ascending), not places in `cuts`; a cut is binding by its status alone, whatever its slack, as in HiGHS (`HighsLpRelaxation::removeObsoleteRows` asks for `row_status == kBasic` and nothing else; the source was read on 2026-12-17); the function stops on a basis of another size. 4 tests in the new file `CutTests+Dropping.swift`. Red against a function that returns every appended row: 13 issues in the 4. Filter `CutTests`: 378 of 378 at the apply (`handoff/redgreen-cut13/cut13.1-*`). The step took 99 s."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): CutLoop.bindingCuts(of:originalRows:), rows of result.lp whose logical is not basic (D1 to D9 of DroppedCuts.lean, Opus 5.5 high, 160,453 tokens, 11.3 minutes; D3 refuted for a tolerance above 0). Red against every appended row: 13 issues in 4. CutTests 378 of 378."
+}

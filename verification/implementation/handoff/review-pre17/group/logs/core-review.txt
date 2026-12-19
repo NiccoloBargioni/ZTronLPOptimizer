@@ -1,0 +1,56 @@
+Building for debugging...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 5]
+[2 / 5] ZTronLPCoreTests-product
+[4 / 7] ZTronLPCoreTests-product
+[11 / 13] ZTronLPCoreTests-product
+[13 / 13] ZTronLPCoreTests-product
+Build complete! (6,70 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ReviewPRE17FindingTests started.
+◇ Suite ReviewPRE17GapTests started.
+◇ Test everyInstanceOfEveryPlantAtOnceHoldsEveryKind() started.
+◇ Test oneCallOfPresolveRunHashesInAtMostTwoPasses() started.
+◇ Test theStatisticsOfAWithdrawnRunAreTheSecondRunsAndAddUp() started.
+◇ Test theStatisticsAddUpUnderEveryRuleSetAndPassLimit() started.
+◇ Test aVerdictOfTheHashingRulesInTheirPassesIsReturned() started.
+◇ Test anotherPassOverTheFinishedWorkspaceChangesNothing() started.
+✔ Test theStatisticsOfAWithdrawnRunAreTheSecondRunsAndAddUp() passed after 0.001 seconds.
+✔ Test aVerdictOfTheHashingRulesInTheirPassesIsReturned() passed after 0.001 seconds.
+PRE-17 review M1: hashing passes, first workspace 2, second 2, one call 4
+✘ Test oneCallOfPresolveRunHashesInAtMostTwoPasses() recorded an issue at ReviewPRE17FindingTests.swift:42:9: Expectation failed: total <= PresolveWorkspace.hashingPassLimit
+↳ one call of Presolve.run hashed in 4 passes
+↳ total <= PresolveWorkspace.hashingPassLimit → false
+↳   total → 4
+↳   PresolveWorkspace.hashingPassLimit → 2
+✘ Test oneCallOfPresolveRunHashesInAtMostTwoPasses() failed after 0.002 seconds with 1 issue.
+↳ /// Finding M1 (PRE-17.2 against its row and §7.4): "P7 and P8 ... run at most twice per
+↳ /// solve" / "in at most two passes of a solve". The count lives on the workspace, and
+↳ /// `Presolve.run` builds a second workspace with a fresh count where an implied-free
+↳ /// promise fails: one call of `Presolve.run` (one solve) then hashes in the passes of
+↳ /// both workspaces. This test replays what `Presolve.run` does, step for step, and sums
+↳ /// the two counts. Red: measured 2 + 2 = 4.
+PRE-17 review L1: instances missing a kind: ["seed 12: column duplicateDominated"]
+✘ Test everyInstanceOfEveryPlantAtOnceHoldsEveryKind() recorded an issue at ReviewPRE17FindingTests.swift:73:9: Expectation failed: missing.isEmpty
+↳ 1 kinds missing: ["seed 12: column duplicateDominated"]
+↳ missing.isEmpty → false
+↳   missing → ["seed 12: column duplicateDominated"]
+↳   isEmpty → false
+✘ Test everyInstanceOfEveryPlantAtOnceHoldsEveryKind() failed after 0.095 seconds with 1 issue.
+↳ /// Finding L1 (PRE-17.3 against its row): "50 instances with every row and column kind".
+↳ /// The instances are drawn by the seed from every kind, six rows and fourteen columns,
+↳ /// and the test asserts each kind over the 50 only ("planted > 0 on the 50 instances").
+↳ /// Per instance, some kinds are missing (the author measured `duplicateDominated` on 49
+↳ /// of 50). Red: the instances without a kind are listed.
+✘ Suite ReviewPRE17FindingTests failed after 0.095 seconds with 2 issues.
+PRE-17 review G4: a fresh run on the reduced problem fired 1 times: ["seed 37: P7 0, P8 1, all P 1"]
+✔ Test anotherPassOverTheFinishedWorkspaceChangesNothing() passed after 0.218 seconds.
+PRE-17 review G1: 3200 runs checked
+✔ Test theStatisticsAddUpUnderEveryRuleSetAndPassLimit() passed after 3.023 seconds.
+✔ Suite ReviewPRE17GapTests passed after 3.024 seconds.
+✘ Test run with 6 tests in 2 suites failed after 3.024 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - ZTronLPCoreTests (Swift Testing)

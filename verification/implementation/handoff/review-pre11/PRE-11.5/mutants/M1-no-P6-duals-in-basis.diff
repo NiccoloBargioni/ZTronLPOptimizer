@@ -1,0 +1,12 @@
+--- ../mutants/Presolve.swift.orig	2026-12-12 22:55:58
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 22:56:56
+@@ -1085,9 +1085,6 @@
+         var full = [Double](repeating: 0, count: m)
+         if let y {
+             for (k, origin) in rowOrigin.enumerated() { full[Int(origin)] = y[k] }
+-            // Rule P6, before the walk, as in `expandDual`: the claims of the singleton rows
+-            // and the forcing duals below read reduced costs that these duals are part of.
+-            writeFreeSingletonDuals(into: &full)
+         }
+         var status = [BasisStatus](repeating: .basic, count: n + m)
+         var placed = [Bool](repeating: false, count: n + m)

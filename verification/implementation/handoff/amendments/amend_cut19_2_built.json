@@ -1,0 +1,10 @@
+{
+ "step": "CUT-19.2",
+ "cells": [
+  {
+   "old": "and `−x − t ≥ −2.4` gives 0.1 to 1e-9. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2), as step 1. Stands on `O1_valid_iff` (the cut holds on the model exactly when the largest of `atLeast − minimum` is not positive, every feasible assignment's LP having an optimum) and `O2_needs_attains` (without an optimum that fails). As built, where the row is silent: generic over the closure's `SolutionAnalysis`, returns `Double?`; a column listed twice counts with the sum of its coefficients, as a `Cut` stores one; a maximization model is given `−a` (`withObjective` takes coefficients in the model's own sense); the minimum is `a·x` at the point returned, summed here, not the solver's figure; **an assignment on which the activity has no minimum gives `+∞` at once**; `nil` where a coefficient or `atLeast` is not finite, where the box cannot be listed, where an LP has no answer, or where no assignment is feasible. The number carries the solver's tolerances. 4 tests more: a repeated column, the LP each assignment is given, the cases without a number, pure-integer models against the listed points. Red against a function that returns `nil`: 17 issues in the step's 5 tests; green: 15 of 15 with the 4 tests of step 1's review (`cut19.2-*`). The step took 35 s."
+  }
+ ],
+ "note": "IntegerEnumeration.worstCutViolation built (O1_valid_iff, O2_needs_attains): +infinity where an assignment's activity has no minimum; nil where there is no number."
+}

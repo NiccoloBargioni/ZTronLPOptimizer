@@ -1,0 +1,11 @@
+--- Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-13 02:12:52
++++ Sources/ZTronLPCore/Model/PresolveRules+Activity.swift	2026-12-13 02:13:09
+@@ -162,7 +162,7 @@
+         let implied = impliedBounds(column: column, row: row, coefficient: coefficient)
+         let tolerance = impliedFreeTolerance(coefficient: coefficient)
+         if lower > -.infinity {
+-            guard let impliedLower = implied.lower, lower - tolerance <= impliedLower else { return false }
++            if let impliedLower = implied.lower { guard lower - tolerance <= impliedLower else { return false } }
+         }
+         if upper < .infinity {
+             guard let impliedUpper = implied.upper, impliedUpper <= upper + tolerance else { return false }

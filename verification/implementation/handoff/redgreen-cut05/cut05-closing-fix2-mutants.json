@@ -1,0 +1,102 @@
+[
+ {
+  "name": "F1 the bound is divided by |v| and not by the certified L",
+  "old": "let least = -Tableau.sumUpward(Tableau.sumUpward(-abs(v), abs(l)), e)",
+  "new": "let least = abs(v)"
+ },
+ {
+  "name": "F2 L to nearest and not downward",
+  "old": "let least = -Tableau.sumUpward(Tableau.sumUpward(-abs(v), abs(l)), e)",
+  "new": "let least = abs(v) - abs(l) - e"
+ },
+ {
+  "name": "F3 a row whose own entry cannot be told from 0 is scaled",
+  "old": "        guard least > 0 else { return nil }\n",
+  "new": "        guard least > -1 else { return nil }\n"
+ },
+ {
+  "name": "F4 the residual without the product of the quotient and the low part of the own entry",
+  "old": "                    Tableau.addProduct(-c, l, high: &high, low: &rest, error: &lost)\n",
+  "new": ""
+ },
+ {
+  "name": "F5 the own entry's error is not charged",
+  "old": "            numerator = Tableau.sumUpward(numerator, Tableau.productUpward(size, e))\n",
+  "new": ""
+ },
+ {
+  "name": "F6 the error of the measured residual is not charged",
+  "old": "            numerator = Tableau.sumUpward(numerator, remainder.error)\n",
+  "new": ""
+ },
+ {
+  "name": "F7 the low part of the residual is not charged",
+  "old": "Tableau.sumUpward(error, Tableau.sumUpward(abs(remainder.value), abs(remainder.low)))",
+  "new": "Tableau.sumUpward(error, abs(remainder.value))"
+ },
+ {
+  "name": "F8 the bound divided to nearest",
+  "old": "let bound = Tableau.quotientUpward(numerator, least)",
+  "new": "let bound = numerator / least"
+ },
+ {
+  "name": "F9 the own entry keeps its numbers",
+  "old": "                structural.append((column, 1, 0, 0))",
+  "new": "                structural.append((column, entry, low, error))"
+ },
+ {
+  "name": "F10 the logicals are not scaled",
+  "old": "logical.append((i, next.entry, next.low, next.error))",
+  "new": "logical.append((i, entry, low, error))"
+ },
+ {
+  "name": "F11 the cut is built from the row as it came",
+  "old": "let cut = cutOf(scaled ?? row, lp: lp, basis: basis, x: x, bounds: bounds, integer: integer)",
+  "new": "let cut = cutOf(row, lp: lp, basis: basis, x: x, bounds: bounds, integer: integer)"
+ },
+ {
+  "name": "F12 a row with a negative error is scaled",
+  "old": "        guard (row.structural.map(\\.error) + row.logical.map(\\.error)).allSatisfy({ $0 >= 0 }) else { return nil }\n",
+  "new": ""
+ },
+ {
+  "name": "F13 the stored quotient without its second order",
+  "old": "let quotient = Tableau.renormalized(high: first, low: residual([first]).value / v, error: 0)",
+  "new": "let quotient = Tableau.renormalized(high: first, low: 0, error: 0)"
+ },
+ {
+  "name": "F14 the entry's own error is not carried",
+  "old": "var numerator = Tableau.sumUpward(error, Tableau.sumUpward(abs(remainder.value), abs(remainder.low)))",
+  "new": "var numerator = Tableau.sumUpward(abs(remainder.value), abs(remainder.low))"
+ },
+ {
+  "name": "F15 the own logical keeps its numbers",
+  "old": "                logical.append((i, 1, 0, 0))",
+  "new": "                logical.append((i, entry, low, error))"
+ },
+ {
+  "name": "F16 a row whose own entry is exactly 1 is scaled all the same",
+  "old": "        if v == 1 && l == 0 && e == 0 { return nil }\n",
+  "new": ""
+ },
+ {
+  "name": "B1 no second try: the scaled row's refusal is final",
+  "old": "guard scaled != nil, case .failure(.unbounded) = cut else { return cut }",
+  "new": "guard scaled != nil, case .failure(.unbounded) = cut, x.isEmpty else { return cut }"
+ },
+ {
+  "name": "B2 any refusal of the scaled row is tried again as it came",
+  "old": "guard scaled != nil, case .failure(.unbounded) = cut else { return cut }",
+  "new": "guard scaled != nil, case .failure = cut else { return cut }"
+ },
+ {
+  "name": "B3 both refused: the refusal of the row as it came is returned",
+  "old": "            return .success(asItCame)\n        }\n        return cut\n",
+  "new": "            return .success(asItCame)\n        }\n        return cutOf(row, lp: lp, basis: basis, x: x, bounds: bounds, integer: integer)\n"
+ },
+ {
+  "name": "B4 the second try is the scaled row again",
+  "old": "if case .success(let asItCame) = cutOf(row, lp: lp, basis: basis, x: x, bounds: bounds, integer: integer) {",
+  "new": "if case .success(let asItCame) = cutOf(scaled ?? row, lp: lp, basis: basis, x: x, bounds: bounds, integer: integer) {"
+ }
+]

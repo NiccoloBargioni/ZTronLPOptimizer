@@ -1,0 +1,16 @@
+--- ../work064/GomoryCuts.before.swift	2026-12-12 09:53:56
++++ Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 09:53:56
+@@ -1548,5 +1548,13 @@
+             cut.setEfficacy(at: x)
+             return cut
+         }
++    }
++
++    /// STUB
++    static func weakenedCut(of substitution: Substitution, row gomory: GomoryRow, bounds: Bounds) -> Result<Cut, Refusal> {
++        let columns = substitution.columns
++        return .success(Cut(
++            columns: columns, coefficients: columns.map { substitution.coefficient[Int($0)] },
++            atLeast: 1 + substitution.constant, family: .gomory))
+     }
+ }

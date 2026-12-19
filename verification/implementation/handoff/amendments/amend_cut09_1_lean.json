@@ -1,0 +1,10 @@
+{
+ "step": "CUT-09.1",
+ "cells": [
+  {
+   "old": "the cover is {x, y, z}. | Fable 5.2 · xhigh",
+   "add": " Amended 2026-12-12 before the step was built, from the proof `verification/lean/KnapsackCover.lean` (Opus 5.5 · high; 5.3 minutes; compiled in the repository, exit 0: `handoff/redgreen-cut09/lean-KnapsackCover-compile.txt`). \"Until the weights exceed the capacity\" is decided with the weights taken summed downward at every addition, against the stored capacity (`V4_certified_cover`): a sum to nearest or upward can call a cover what is not one (`V4_nearest_is_not_enough`, `V4_upward_is_not_enough`), and the cut of such a set is not valid. Any order gives a cover where one exists (`V6_grow_is_cover`); `nil` when the items run out first. The example is `V9a_example`."
+  }
+ ],
+ "note": "Amended before the step was built, from the Lean proof KnapsackCover.lean (V1 to V9; Opus 5.5 at high effort, 7 tool calls, 5.3 minutes; compiled in the repository, exit 0): the cover test is decided with the weights summed downward against the stored capacity (V4); a sum to nearest or upward can certify a set that is no cover."
+}

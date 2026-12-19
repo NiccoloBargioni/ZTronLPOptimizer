@@ -1,0 +1,49 @@
+test_a_process_below_the_limit_runs_to_its_end (__main__.WatchdogTests) ... ok
+test_a_process_growing_past_the_limit_is_killed_within_10_s (__main__.WatchdogTests) ... FAIL
+test_a_process_that_is_gone_reads_none (__main__.WatchdogTests) ... ok
+test_a_reading_is_in_bytes (__main__.WatchdogTests) ... FAIL
+test_stop_called_from_on_kill_is_harmless (__main__.WatchdogTests) ... ERROR
+test_stop_ends_the_thread_and_leaves_the_process_alone (__main__.WatchdogTests) ... FAIL
+test_the_thread_ends_by_itself_with_the_process (__main__.WatchdogTests) ... ok
+
+======================================================================
+ERROR: test_stop_called_from_on_kill_is_harmless (__main__.WatchdogTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 147, in test_stop_called_from_on_kill_is_harmless
+    self.assertEqual(proc.wait(timeout=12), -9)
+  File "/Users/admin/.pyenv/versions/3.10.12/lib/python3.10/subprocess.py", line 1209, in wait
+    return self._wait(timeout=timeout)
+  File "/Users/admin/.pyenv/versions/3.10.12/lib/python3.10/subprocess.py", line 1951, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['/Users/admin/.pyenv/versions/3.10.12/bin/python3', '-I', '-c', '\nimport random, time\nblocks = []\nfor _ in range(6):\n    blocks.append(random.randbytes(50 * 1024 * 1024))\n    time.sleep(0.5)\ntime.sleep(30)\n']' timed out after 12 seconds
+
+======================================================================
+FAIL: test_a_process_growing_past_the_limit_is_killed_within_10_s (__main__.WatchdogTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 85, in test_a_process_growing_past_the_limit_is_killed_within_10_s
+    self.assertEqual(code, -9, "the stand-in was not killed (SIGKILL)")
+AssertionError: None != -9 : the stand-in was not killed (SIGKILL)
+
+======================================================================
+FAIL: test_a_reading_is_in_bytes (__main__.WatchdogTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 106, in test_a_reading_is_in_bytes
+    self.assertIsNotNone(rss)
+AssertionError: unexpectedly None
+
+======================================================================
+FAIL: test_stop_ends_the_thread_and_leaves_the_process_alone (__main__.WatchdogTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/admin/Documents/ZTronLPOptimizer/Scripts/miplib/test_watchdog.py", line 120, in test_stop_ends_the_thread_and_leaves_the_process_alone
+    self.assertEqual(len(watchdog_threads(proc.pid)), 1)
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 7 tests in 27.411s
+
+FAILED (failures=3, errors=1)
+exit 1

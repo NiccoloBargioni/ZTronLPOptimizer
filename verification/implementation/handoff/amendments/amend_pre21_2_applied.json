@@ -1,0 +1,14 @@
+{
+ "step": "PRE-21.2",
+ "cells": [
+  {
+   "old": "lower `ceil(v − 1e-9)`. | `integerBoundsRoundInward`",
+   "add": " **Built and applied 2026-12-14, as written:** the snap is the new constant `CoreConstants.boundTighteningIntegerSnap` (1e-9, absolute), read through `PresolveWorkspace.boundTighteningIntegerSnap`; not gated by `.integerRounding` (it is M1's own rounding). **A defect of the row's rule, measured by the session in exact arithmetic before the code and kept as failing tests (§13.17 item 42):** the rounding keeps every integer point only where the computed value is within the snap of the exact one (`BoundTightening.lean`: `floor_round_valid`, `floor_round_invalid_beyond_eps`), and from integer values of about 1e7 on the rounding of the quotient is larger than 1e-9, so a feasible integer point can be cut off."
+  },
+  {
+   "old": "a value of 3 − 1e-12 stays 3. | Fable 5.2 · high | no |",
+   "add": " **Green.** 7 tests in the suite: the row's cases and their mirror on the lower side (`2x ≥ 5` gives 3; 2 + 1e-12 stays 2); the snap from both sides (3 − 5e-10 gives 3, 3 − 2e-9 gives 2); negative coefficients; a continuous column keeps 3.5; an integer column in a row of two (floor 3.75, ceil 1.5). Seen red against step 1's code (2 tests, 16 issues)."
+  }
+ ],
+ "note": "Built by the author of step 1 (23:39:10 to 23:40:21 on its clock). 19 s in the journal."
+}

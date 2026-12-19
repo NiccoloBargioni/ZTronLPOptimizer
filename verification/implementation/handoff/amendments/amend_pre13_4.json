@@ -1,0 +1,10 @@
+{
+ "step": "PRE-13.4",
+ "cells": [
+  {
+   "old": "is paired with its source, with the planted factor to 1e-10. | Fable 5.2 · high",
+   "add": " **Built and applied 2026-12-13; green.** Rows are visited in ascending index; a row is compared with the kept rows of its key in ascending order and paired with the first it is proportional to, else it becomes a kept row; the result is in ascending order of `removed`. The dictionary of buckets is looked up, never walked, so the result does not depend on its order. Rows that can pair with nothing (no active entry, an entry or a normalized value that is not finite or is 0) are skipped. Cost: one normalization per row and one per comparison; r rows of one key that are pairwise not proportional cost r·(r−1)/2 comparisons, and no cap is built (§7.4 promises O(z + m + n) expected; whether a cap is owed before PRE-14 puts the rule into the passes is the owner's choice). Measured on the 100 instances of six planted duplicates: 600 of 600 found with their source, factor within 1.48e-16, 1 pair among rows that were not planted, 0 cases of a source that was itself removed (that branch of the test is written and never ran)."
+  }
+ ],
+ "note": "PRE-13.4: built and applied, green; the row gains the order of the walk, the cost without a cap and the measured numbers (600 of 600; the branch for a removed source never ran)."
+}

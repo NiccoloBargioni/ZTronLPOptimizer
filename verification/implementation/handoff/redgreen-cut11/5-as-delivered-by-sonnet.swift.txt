@@ -1,0 +1,42 @@
+
+    // MARK: CUT-11.5: the re-solve against a cold solve
+
+    /// Row CUT-11.5. On each of 10 solved LPs (30 in release) one violated row is appended. The
+    /// re-solve from the extended basis and a cold `Simplex(.dual, presolve: false)` solve of
+    /// the LP with the row, appended here with `appendingRows` from the cut and not with
+    /// `CutLoop.augmented`, are both optimal and have the same objective to 1e-9 (relative,
+    /// with a floor of 1; the cold one in the model's own sense is turned to the minimization
+    /// form the outcome has), and the re-solve takes strictly fewer pivots on every LP, not in
+    /// total. At least one LP is a maximization. Measured at seed 0x11_09 in debug: 10 LPs (one a
+    /// maximization), 21 pivots warm against 53 cold, fewer on every one. On the 30 LPs of a release
+    /// build (68 warm against 166 cold in all) LP 10 takes 4 pivots warm against 3 cold.
+    @Test func theResolveEqualsAColdSolve() async throws {
+        #if DEBUG
+            let count = 10
+        #else
+            let count = 30
+        #endif
+        let cases = try await loopCases(count, seed: 0x11_09)
+        #expect(cases.count == count)
+        var maximizations = 0
+        for (k, (solved, cut)) in cases.enumerated() {
+            let warm = try await loopResolve(solved, with: [cut])
+            let row = (columns: cut.columns, coefficients: cut.coefficients, lower: cut.lower, upper: Double.infinity)
+            let augmented = solved.lp.appendingRows([row], names: nil)
+            let cold = try await Simplex(.dual, presolve: false).solve(augmented)
+            guard case .optimal = warm.status, cold.status == .optimal else {
+                Issue.record("LP \(k): re-solve \(warm.status), cold \(cold.status)")
+                continue
+            }
+            let isMaximization = solved.lp.sense == .maximize
+            if isMaximization { maximizations += 1 }
+            let reference = isMaximization ? -(try #require(cold.objectiveValue)) : try #require(cold.objectiveValue)
+            #expect(
+                abs(warm.objective - reference) <= 1e-9 * max(1, abs(reference)),
+                "LP \(k): \(warm.objective) against \(reference)")
+            #expect(
+                warm.iterations < cold.iterations,
+                "LP \(k): \(warm.iterations) pivots against \(cold.iterations) cold")
+        }
+        #expect(maximizations >= 1, "\(maximizations) maximizations")
+    }

@@ -1,0 +1,104 @@
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+@Suite struct ZProbe {
+    /// Four rules for the bounds: A the row's (propagated for the Gomory cuts only), B the own
+    /// bounds, C the propagated ones for the LP too (root solved again), and per loop the bound.
+    @Test func boundsCompared() async throws {
+        let t = CutTests()
+        #if DEBUG
+        let count = 60
+        #else
+        let count = 400
+        #endif
+        for (name, upper, m0, n0, frac) in [("ints to 3", 3, 3, 6, 1.0), ("ints to 10", 10, 3, 6, 1.0), ("binary", 1, 5, 12, 1.0), ("mixed", 10, 4, 10, 0.5), ("ints to 5, larger", 5, 15, 30, 1.0)] {
+            var (n, differ) = (0, 0)
+            var gain = [0.0, 0.0, 0.0], versusOwn = [[0, 0], [0, 0], [0, 0]], outside = 0, fraction = [0, 0, 0]
+            for k in 0..<count {
+                let lp = InstanceGenerator.randomMILP(rows: m0 + k % 4, columns: n0 + k % 5, seed: 77_000 &+ UInt64(k), integerFraction: frac, upper: upper)
+                let s = try await t.roundsRoot(lp)
+                let z = t.loopObjective(s)
+                let p = CutLoop.propagatedBounds(of: lp, tolerances: .default)
+                if zip(s.x, zip(p.lower, p.upper)).contains(where: { $0 < $1.0 - 1e-6 || $0 > $1.1 + 1e-6 }) { outside += 1 }
+                let a = try await t.roundsRun(s)
+                let b = try await t.roundsRun(s) { r in
+                    CutLoop.separate(lp: r.lp, x: r.x, basis: r.basis, propagated: nil, options: .default, tolerances: .default) }
+                let mask = lp.integerMask()
+                let tight = CompiledLP(a: lp.a, c: lp.c, c0: lp.c0, sense: lp.sense,
+                    xl: (0..<lp.n).map { mask[$0] ? max(lp.xl[$0], p.lower[$0]) : lp.xl[$0] }, xu: (0..<lp.n).map { mask[$0] ? min(lp.xu[$0], p.upper[$0]) : lp.xu[$0] },
+                    rl: lp.rl, ru: lp.ru, integerColumns: lp.integerColumns)
+                let c = try await t.roundsRun(try await t.roundsRoot(tight))
+                n += 1
+                if p.upper != lp.xu || p.lower != lp.xl { differ += 1 }
+                for (i, r) in [a, b, c].enumerated() {
+                    gain[i] += (r.bound - z) / abs(z)
+                    if r.bound > b.bound + 1e-9 * abs(z) { versusOwn[i][0] += 1 }
+                    if r.bound < b.bound - 1e-9 * abs(z) { versusOwn[i][1] += 1 }
+                    fraction[i] += r.summary.gomoryRowsRefused[.fraction, default: 0]
+                }
+            }
+            print("PROBE \(name): \(n) models, bounds moved \(differ), LP point outside them \(outside); mean gain A \(gain[0] / Double(n)) B \(gain[1] / Double(n)) C \(gain[2] / Double(n)); against B better/worse: A \(versusOwn[0]) C \(versusOwn[2]); refused for the fraction A \(fraction[0]) B \(fraction[1]) C \(fraction[2])")
+        }
+    }
+
+    /// Real problems: the bound of the loop against the known optimum, under the three rules.
+    @Test func realProblems() async throws {
+        let t = CutTests(); let inf = Double.infinity
+        let dir = ProcessInfo.processInfo.environment["ZPROBE_DIR"]!
+        let list = try String(contentsOfFile: dir + "/list.txt", encoding: .utf8).split(separator: "\n").map { $0.split(separator: " ").map(String.init) }
+        for item in list {
+            let (name, optimum) = (item[0], Double(item[1])!)
+            do {
+                let given = try MPSFormat.read(contentsOf: URL(fileURLWithPath: dir + "/" + name + ".mps"))
+                let pre = Presolve.run(given, tolerances: .default, mode: .boundsOnly)
+                if case .infeasible = pre.outcome { print("REAL \(name): presolve infeasible"); continue }
+                let lp = pre.reduced
+                var context = SolveContext(); context.timeLimit = 20
+                let root = try await Simplex(.dual, presolve: false).solve(lp, context: context)
+                guard root.status == .optimal, let x = root.primal else { print("REAL \(name): root \(root.status)"); continue }
+                let z = zip(lp.c, x).reduce(lp.c0) { $0 + $1.0 * $1.1 }
+                let best = lp.sense == .maximize ? -optimum : optimum
+                func run(_ lp: CompiledLP, _ x: [Double], _ basis: Basis, _ z: Double, own: Bool) async throws -> CutLoopResult {
+                    var gate = WorkGate(deadline: Deadline.after(seconds: 30))
+                    let plain: @Sendable (CutLoopResult) -> CutLoop.Separation = { r in
+                        CutLoop.separate(lp: r.lp, x: r.x, basis: r.basis, propagated: nil, options: .default, tolerances: .default)
+                    }
+                    let chosen: (@Sendable (CutLoopResult) -> CutLoop.Separation)? = own ? plain : nil
+                    return try await CutLoop.runCutLoop(
+                        lp: lp, x: x, basis: basis, objective: z, options: .default, tolerances: .default, context: SolveContext(),
+                        separator: chosen, gate: &gate)
+                }
+                let a = try await run(lp, x, root.basis, z, own: false)
+                let b = try await run(lp, x, root.basis, z, own: true)
+                let p = CutLoop.propagatedBounds(of: lp, tolerances: .default), mask = lp.integerMask()
+                var (tl, tu): ([Double], [Double]) = (lp.xl, lp.xu)
+                for j in 0..<lp.n where mask[j] { tl[j] = max(tl[j], p.lower[j]); tu[j] = min(tu[j], p.upper[j]) }
+                let tight = lp.withColumnBounds(xl: tl, xu: tu)
+                let tr = try await Simplex(.dual, presolve: false).solve(tight, context: context)
+                var c: CutLoopResult? = nil
+                if tr.status == .optimal, let tx = tr.primal { c = try await run(tight, tx, tr.basis, zip(lp.c, tx).reduce(lp.c0) { $0 + $1.0 * $1.1 }, own: false) }
+                func closed(_ r: CutLoopResult?) -> String {
+                    guard let r else { return "none" }
+                    return best - z <= 1e-9 * max(1, abs(best)) ? "0 gap" : String(format: "%.4f", (r.bound - z) / (best - z))
+                }
+                var bad = false
+                let limit: Double = best + 1e-6 * max(1, abs(best))
+                for r in [Optional(a), Optional(b), c] { if let r { if r.bound > limit || r.infeasible { bad = true } } }
+                let (sep, ref): (Int, Int) = (a.summary.separated.values.reduce(0, +), a.summary.gomoryRowsRefused.values.reduce(0, +))
+                let (fa, fb): (Int, Int) = (a.summary.gomoryRowsRefused[.fraction, default: 0], b.summary.gomoryRowsRefused[.fraction, default: 0])
+                let moved: Bool = p.lower != lp.xl || p.upper != lp.xu
+                let covers: Int = a.summary.applied[.knapsackCover, default: 0]
+                let seconds = String(format: "%.3f", a.summary.seconds)
+                var line = "REAL \(name): m \(lp.m) n \(lp.n) z \(z) optimum \(best) closed A \(closed(a)) B \(closed(b)) C \(closed(c))"
+                line += " rounds \(a.summary.rounds) sep \(sep) applied \(a.cuts.count) covers \(covers) it \(a.summary.lpIterations) s \(seconds)"
+                line += " refused \(ref) frac \(fa) vs \(fb) moved \(moved)"
+                if bad { line += " BOUND-ABOVE-OPTIMUM" }
+                print(line)
+            } catch { print("REAL \(name): \(error)") }
+        }
+    }
+}

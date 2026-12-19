@@ -1,0 +1,269 @@
+// Scratch of the closing review of CUT-05: dumps problems, rows and cuts for an exact check.
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+struct SM64 {
+    var s: UInt64
+    mutating func next() -> UInt64 {
+        s &+= 0x9E3779B97F4A7C15
+        var z = s
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+    mutating func int(_ lo: Int, _ hi: Int) -> Int { lo + Int(next() % UInt64(hi - lo + 1)) }
+    mutating func unit() -> Double { Double(next() >> 11) * 0x1p-53 }
+    mutating func chance(_ p: Double) -> Bool { unit() < p }
+    mutating func pick<T>(_ a: [T]) -> T { a[int(0, a.count - 1)] }
+}
+
+private func bits(_ d: Double) -> String { String(d.bitPattern) }
+private func list(_ a: [Double]) -> String { "[" + a.map(bits).joined(separator: ",") + "]" }
+
+struct ScratchProblem {
+    var lp: CompiledLP
+    var rows: [[Double]]
+    var isInt: [Bool]
+}
+
+func scratchProblem(_ g: inout SM64) -> ScratchProblem {
+    let n = g.int(2, 6), m = g.int(1, 4)
+    let profile = g.int(0, 9)
+    let bigBounds = profile == 6 || profile == 7 || profile == 9
+    let bigCoef = profile == 8 || profile == 9
+    var isInt = [Bool](repeating: false, count: n)
+    var z = [Double](repeating: 0, count: n)
+    var xl = z, xu = z
+    for j in 0..<n {
+        isInt[j] = g.chance(0.6)
+        z[j] = isInt[j] ? Double(g.int(-3, 8)) : Double(g.int(-12, 32)) / 4
+        let kind = g.pick([0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4])
+        var a = isInt[j] ? Double(g.int(0, 5)) : Double(g.int(0, 20)) / 4
+        var b = isInt[j] ? Double(g.int(0, 5)) : Double(g.int(0, 20)) / 4
+        if bigBounds && g.chance(0.6) {
+            let big: Double = g.pick([1e9, 1e12, 1e15, 3e10, 123456789012])
+            if g.chance(0.5) { a = big } else { b = big }
+            if g.chance(0.3) { a = big; b = big }
+        }
+        (xl[j], xu[j]) = (z[j] - a, z[j] + b)
+        if isInt[j] && g.chance(0.1) { xl[j] -= 0.5 }
+        if isInt[j] && g.chance(0.05) { xu[j] += 0.25 }
+        switch kind {
+        case 1: xu[j] = .infinity
+        case 2: xl[j] = -.infinity
+        case 3: (xl[j], xu[j]) = (-.infinity, .infinity)
+        case 4: xu[j] = xl[j]
+        default: break
+        }
+    }
+    var rows: [[Double]] = []
+    var rl: [Double] = [], ru: [Double] = []
+    for i in 0..<m {
+        var row = [Double](repeating: 0, count: n)
+        if i > 0 && g.chance(0.15) {
+            row = rows[i - 1]
+            let j = g.int(0, n - 1)
+            row[j] += g.pick([1, -1, 0.5, 1e-3, 2])
+        } else {
+            for j in 0..<n where g.chance(0.7) {
+                var v: Double
+                switch g.int(0, 9) {
+                case 0...5: v = Double(g.pick([-4, -3, -2, -1, 1, 2, 3, 4, 5]))
+                case 6, 7: v = Double(g.pick([-12, -7, -5, -3, -1, 1, 3, 5, 7, 12])) / 8
+                case 8: v = 0.1 * Double(g.pick([-20, -7, -3, -1, 1, 3, 7, 20]))
+                default: v = Double(g.pick([-9, -5, -2, -1, 1, 2, 5, 9])) / 3
+                }
+                if bigCoef && g.chance(0.5) {
+                    let e = g.int(-6, 6)
+                    var p = 1.0
+                    for _ in 0..<abs(e) { p *= 10 }
+                    v = e >= 0 ? v * p : v / p
+                }
+                row[j] = v
+            }
+            if row.allSatisfy({ $0 == 0 }) { row[g.int(0, n - 1)] = 1 }
+        }
+        var act = 0.0
+        for j in 0..<n { act += row[j] * z[j] }
+        let offsets: [Double] = [0, 0.01, 0.99, 0.5, 0.25, 1.0 / 3, 0.0100000001, 0.98999, 2.5, 1, 3, 7]
+        let hasContinuous = (0..<n).contains { row[$0] != 0 && !isInt[$0] && xl[$0] < xu[$0] }
+        switch g.int(0, 9) {
+        case 0, 1, 2:
+            let o = hasContinuous && g.chance(0.5) ? g.pick(offsets) : 0
+            rl.append(act + o); ru.append(act + o)
+        case 3, 4:
+            rl.append(act - g.pick(offsets)); ru.append(act + g.pick(offsets))
+        case 5, 6:
+            rl.append(-.infinity); ru.append(act + g.pick(offsets))
+        case 7, 8:
+            rl.append(act - g.pick(offsets)); ru.append(.infinity)
+        default:
+            if g.chance(0.3) { rl.append(-.infinity); ru.append(.infinity) } else {
+                rl.append(-.infinity); ru.append(act + g.pick(offsets))
+            }
+        }
+        rows.append(row)
+    }
+    let c = (0..<n).map { _ in Double(g.int(-5, 5)) }
+    let lp = denseMIP(
+        c: c, rows: rows, rl: rl, ru: ru, xl: xl, xu: xu, integer: (0..<n).filter { isInt[$0] })
+    return ScratchProblem(lp: lp, rows: rows, isInt: isInt)
+}
+
+/// The same pattern with every entry moved by a relative `delta`.
+func perturbed(_ rows: [[Double]], lp: CompiledLP, delta: Double, _ g: inout SM64) -> CompiledLP {
+    let moved = rows.map { row in row.map { v in v == 0 ? 0 : v * (1 + delta * (2 * g.unit() - 1)) } }
+    return denseMIP(
+        c: lp.c, rows: moved, rl: lp.rl, ru: lp.ru, xl: lp.xl, xu: lp.xu, integer: lp.integerColumns.map { Int($0) })
+}
+
+func nonbasicStatus(lower: Double, upper: Double, _ g: inout SM64) -> (BasisStatus, Double) {
+    if lower == upper && lower.isFinite { return g.chance(0.7) ? (.fixed, lower) : (g.chance(0.5) ? (.atLower, lower) : (.atUpper, upper)) }
+    if lower.isFinite && upper.isFinite { return g.chance(0.5) ? (.atLower, lower) : (.atUpper, upper) }
+    if lower.isFinite { return (.atLower, lower) }
+    if upper.isFinite { return (.atUpper, upper) }
+    return (.free, 0)
+}
+
+func dumpCuts(tableau: Tableau, lp: CompiledLP, basis: Basis, x: [Double], flags: [Bool]) -> String {
+    var out: [String] = []
+    for j in 0..<(lp.n + lp.m) where basis.status[j] == .basic && flags[j] {
+        let row = tableau.row(ofBasicColumn: j)
+        let s = row.structural.map { "[\($0.column),\(bits($0.entry)),\(bits($0.low)),\(bits($0.error))]" }.joined(separator: ",")
+        let l = row.logical.map { "[\($0.row),\(bits($0.entry)),\(bits($0.low)),\(bits($0.error))]" }.joined(separator: ",")
+        var res: String
+        switch GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x) {
+        case .failure(let refusal):
+            res = "\"refusal\":\"\(refusal)\""
+        case .success(let cut):
+            let terms = cut.terms.map { "[\($0.column),\(bits($0.gamma)),\($0.atUpper ? 1 : 0),\(bits($0.bound))]" }.joined(separator: ",")
+            res = "\"terms\":[\(terms)],\"f0\":\(bits(cut.fraction)),\"ve\":\(bits(cut.valueError)),\"dropped\":\(bits(cut.dropped)),\"relax\":\(bits(cut.relaxation))"
+        }
+        // What the shift and the coefficients give, for the diagnosis of a refusal.
+        var shiftInfo = ""
+        if case .success(let sh) = GomoryCuts.shifted(row, lp: lp, basis: basis, x: x) {
+            let t = sh.terms.map { "[\($0.column),\(bits($0.coefficient)),\(bits($0.error)),\(bits($0.bound)),\($0.atUpper ? 1 : 0),\($0.isInteger ? 1 : 0),\($0.isBasic ? 1 : 0),\(bits($0.range)),\(bits($0.distance))]" }.joined(separator: ",")
+            shiftInfo = ",\"shift\":{\"terms\":[\(t)],\"f0\":\(bits(sh.fraction)),\"ve\":\(bits(sh.valueError))}"
+        }
+        // The finished cut over the structural columns (CUT-06.4), whatever its efficacy.
+        var fin: String
+        switch GomoryCuts.gomoryCut(fromRow: row, lp: lp, basis: basis, x: x, minEfficacy: -.infinity) {
+        case .failure(let refusal): fin = ",\"finalRefusal\":\"\(refusal)\""
+        case .success(let cut):
+            fin = ",\"final\":{\"cols\":[\(cut.columns.map { String($0) }.joined(separator: ","))],\"coef\":\(list(cut.coefficients)),\"lower\":\(bits(cut.lower))}"
+        }
+        out.append("{\"col\":\(j),\"value\":\(bits(row.value)),\"s\":[\(s)],\"l\":[\(l)],\(res)\(shiftInfo)\(fin)}")
+    }
+    return "[" + out.joined(separator: ",") + "]"
+}
+
+@Suite struct ClosingScratchTests {
+    @Test func dumpEndToEnd() async throws {
+        let path = ProcessInfo.processInfo.environment["SCRATCH_PATH"] ?? "/private/tmp/claude-501/s/496794050816/scratchpad/review/CUT-05-closing/work/dump.jsonl"
+        FileManager.default.createFile(atPath: path, contents: nil)
+        let handle = try #require(FileHandle(forWritingAtPath: path))
+        defer { try? handle.close() }
+        let count = Int(ProcessInfo.processInfo.environment["SCRATCH_COUNT"] ?? "") ?? 3000
+        let seed = UInt64(ProcessInfo.processInfo.environment["SCRATCH_SEED"] ?? "") ?? 20261212
+        var g = SM64(s: seed)
+        var (problems, basesCount, cuts) = (0, 0, 0)
+        for id in 0..<count {
+            let p = scratchProblem(&g)
+            let lp = p.lp
+            let (n, m) = (lp.n, lp.m)
+            let flags = GomoryCuts.integerFlags(of: lp)
+            let bounds = GomoryCuts.bounds(of: lp)
+            var bases: [(kind: String, basis: Basis, x: [Double])] = []
+            // (a) the product's own optimum.
+            if let analysis = try? await Simplex(presolve: false).solve(lp), analysis.status == .optimal,
+                let primal = analysis.primal
+            {
+                bases.append(("simplex", analysis.basis, primal))
+            }
+            // (b) random bases, the point of the basis by the product's ftran.
+            for _ in 0..<2 {
+                var columns = Array(0..<(n + m))
+                for k in 0..<m { columns.swapAt(k, g.int(k, n + m - 1)) }
+                let basic = columns[0..<m].sorted()
+                var status = [BasisStatus](repeating: .atLower, count: n + m)
+                var value = [Double](repeating: 0, count: n + m)
+                for c in 0..<(n + m) {
+                    if basic.contains(c) { status[c] = .basic; continue }
+                    (status[c], value[c]) = nonbasicStatus(
+                        lower: c < n ? lp.xl[c] : lp.rl[c - n], upper: c < n ? lp.xu[c] : lp.ru[c - n], &g)
+                }
+                let basis = Basis(status: status, basic: basic.map { Int32($0) })
+                guard let probe = try? Tableau(lp: lp, basis: basis, x: [Double](repeating: 0, count: n)) else { continue }
+                var rhs = [Double](repeating: 0, count: m)
+                for c in 0..<(n + m) where status[c] != .basic && value[c] != 0 {
+                    if c < n {
+                        for i in 0..<m { rhs[i] -= p.rows[i][c] * value[c] }
+                    } else {
+                        rhs[c - n] += value[c]
+                    }
+                }
+                probe.ftran(&rhs)
+                var x = Array(value[0..<n])
+                for (k, c) in basic.enumerated() where c < n { x[c] = rhs[k] }
+                guard x.allSatisfy(\.isFinite) else { continue }
+                bases.append(("random", basis, x))
+            }
+            if let rowsText = ProcessInfo.processInfo.environment["SCRATCH_ROWS"] {
+                let wanted = rowsText.split(separator: ",").map { item -> (Int, Int) in
+                    let parts = item.split(separator: ":"); return (Int(parts[0])!, Int(parts[1])!)
+                }
+                for (kind, basis, x) in bases where kind == "simplex" {
+                    for (wantedID, column) in wanted where wantedID == id {
+                        guard let tableau = try? Tableau(lp: lp, basis: basis, x: x), let row = try? tableau.row(ofBasicColumn: column) else { continue }
+                        let scaled = GomoryCuts.scaledToOwnColumn(row, structuralColumns: n) ?? row
+                        print("REPLAY \(id):\(column) x \(x)")
+                        print("REPLAY raw    s \(row.structural) l \(row.logical)")
+                        print("REPLAY scaled s \(scaled.structural) l \(scaled.logical)")
+                        for (name, r) in [("raw", row), ("scaled", scaled)] {
+                            switch GomoryCuts.shifted(r, lp: lp, basis: basis, x: x) {
+                            case .success(let shifted):
+                                print("REPLAY \(name) shifted fraction \(shifted.fraction) valueError \(shifted.valueError)")
+                                for term in shifted.terms { print("REPLAY \(name)    \(term)") }
+                            case .failure(let refusal): print("REPLAY \(name) shifted REFUSED \(refusal)")
+                            }
+                        }
+                        print("REPLAY gomoryRow \(GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x))")
+                    }
+                }
+            }
+            var dumped: [String] = []
+            for (kind, basis, x) in bases {
+                let basic = (0..<(n + m)).filter { basis.status[$0] == .basic }.map { Int32($0) }
+                guard basic.count == m else { continue }
+                if let own = try? Tableau(lp: lp, basis: basis, x: x) {
+                    let text = dumpCuts(tableau: own, lp: lp, basis: basis, x: x, flags: flags)
+                    dumped.append("{\"kind\":\"\(kind)\",\"off\":0,\"status\":[\(basis.status.map { String($0.rawValue) }.joined(separator: ","))],\"x\":\(list(x)),\"cuts\":\(text)}")
+                    basesCount += 1
+                }
+                for delta in [1e-13, 1e-8, 1e-3, 0.3] {
+                    let other = perturbed(p.rows, lp: lp, delta: delta, &g)
+                    guard other.nnz == lp.nnz else { continue }
+                    var factorization = Simplex().makeFactorization(rows: m)
+                    do { try factorization.refactor(basic: basic, lp: other) } catch { continue }
+                    guard let off = try? Tableau(
+                        lp: lp, basis: basis, x: x, scaled: Scaler.scale(lp, mode: .none), factorization: factorization)
+                    else { continue }
+                    let text = dumpCuts(tableau: off, lp: lp, basis: basis, x: x, flags: flags)
+                    dumped.append("{\"kind\":\"\(kind)\",\"off\":\(delta),\"status\":[\(basis.status.map { String($0.rawValue) }.joined(separator: ","))],\"x\":\(list(x)),\"cuts\":\(text)}")
+                    basesCount += 1
+                }
+            }
+            let a = "[" + p.rows.map(list).joined(separator: ",") + "]"
+            let line = "{\"id\":\(id),\"n\":\(n),\"m\":\(m),\"A\":\(a),\"xl\":\(list(lp.xl)),\"xu\":\(list(lp.xu)),\"rl\":\(list(lp.rl)),\"ru\":\(list(lp.ru)),\"bl\":\(list(bounds.lower)),\"bu\":\(list(bounds.upper)),\"int\":[\(p.isInt.map { $0 ? "1" : "0" }.joined(separator: ","))],\"flags\":[\(flags.map { $0 ? "1" : "0" }.joined(separator: ","))],\"bases\":[\(dumped.joined(separator: ","))]}\n"
+            handle.write(line.data(using: .utf8)!)
+            problems += 1
+            cuts += dumped.count
+        }
+        print("SCRATCH problems \(problems) bases \(basesCount)")
+    }
+}

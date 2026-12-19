@@ -1,0 +1,161 @@
+--- a/Sources/ZTronLPBranchAndBound/Constants.swift
++++ b/Sources/ZTronLPBranchAndBound/Constants.swift
+@@ -138,6 +138,20 @@
+     static let mirMinFraction = 0.05
+     static let mirMaxFraction = 0.95
+ 
++    /// `MIRCuts.maxDivisors`: the most divisors a row is rounded for before the parts of the
++    /// best one (§6.10 step 4).
++    /// Protects: the time of a row. Each divisor is one rounding of the whole row, and the
++    /// complementation pass asks for the list once per integer term strictly between its
++    /// bounds.
++    static let mirMaxDivisors = 6
++
++    /// `MIRCuts.divisorTolerance`: how far two coefficients may be apart, relative to the
++    /// larger, and be one divisor (§6.10 step 4, "distinct").
++    /// Protects: the list of at most `mirMaxDivisors` from holding one divisor several times
++    /// in coefficients that differ by rounding alone, each of which would give the same row
++    /// again (an inference: the specification's row gives the number and not its reason).
++    static let mirDivisorTolerance = 1e-9
++
+     // MARK: - Selection (§6.7)
+ 
+     /// `CutPool.identityTolerance`: how far two coefficients or two right-hand sides may be
+--- a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+@@ -730,5 +730,71 @@
+     /// `x / y` rounded upward for `x` of either sign and `y > 0`.
+     private static func quotientUpward(signed x: Double, _ y: Double) -> Double {
+         x >= 0 ? Tableau.quotientUpward(x, y) : -quotientDownward(-x, y)
++    }
++}
++
++// MARK: - CUT-20.3: the divisors
++
++/// A point in the variables of a relaxed row: the value of each `x̄` and of each `t`.
++/// `MIRCuts.point(of:x:lp:)` reads one from a point of the problem.
++struct MIRPoint: Sendable, Equatable {
++    /// `x̄*` of each integer term, in the order of the row's `integerTerms`.
++    var integer: [Double]
++    /// `t*` of each slack term, in the order of the row's `slackTerms`.
++    var slack: [Double]
++}
++
++extension MIRCuts {
++    /// The most divisors `divisors` returns (§6.10 step 4; 6,
++    /// `BranchAndBoundConstants.mirMaxDivisors`).
++    static let maxDivisors = BranchAndBoundConstants.mirMaxDivisors
++    /// How near two coefficients must be, relative to the larger, to be one divisor (1e-9,
++    /// `BranchAndBoundConstants.mirDivisorTolerance`).
++    static let divisorTolerance = BranchAndBoundConstants.mirDivisorTolerance
++
++    /// The divisors δ to round `r` for at `point` (§6.10 step 4): the distinct `|a′_j|` of the
++    /// integer terms whose `x̄*_j` is strictly between 0 and its upper bound, those of the
++    /// largest `x̄*_j` first, at most `maxDivisors`.
++    ///
++    /// **Which terms.** `0 < x̄*_j < upper_j`, by comparisons of doubles and with no
++    /// tolerance: a value of 1e-12 counts as between the bounds, a value of exactly 0 does
++    /// not. A term without an upper bound (`upper` is `+∞`) needs `x̄*_j > 0` alone. A value
++    /// that is a NaN is not between anything. A coefficient that is 0 or not finite gives no
++    /// divisor.
++    ///
++    /// **The order.** By `x̄*_j`, the largest first; among equal values, by position in the
++    /// row (ascending column).
++    ///
++    /// **Distinct.** A coefficient within `divisorTolerance`, relative to the larger of the
++    /// two, of a divisor already taken is that divisor again, and the one taken first (the
++    /// larger `x̄*`) is the number returned. "Within 1e-9 of" is not transitive: of three
++    /// coefficients 1e-9 apart in a chain, the first and the third are both returned when
++    /// the first is met before the second, and only one of them when the second is met first.
++    ///
++    /// **Validity.** None is at stake: every `delta > 0` gives a valid row or none (`mirRow`).
++    /// The list decides which rows are tried.
++    ///
++    /// Cost: O(terms · log terms) for the order; each term is compared with at most
++    /// `maxDivisors` numbers.
++    ///
++    /// - Precondition: `point.integer` has one value per integer term of `r`.
++    static func divisors(_ r: RelaxedRow, at point: MIRPoint) -> [Double] {
++        precondition(
++            point.integer.count == r.integerTerms.count,
++            "MIRCuts: a point of \(point.integer.count) values for \(r.integerTerms.count) integer terms")
++        let eligible = r.integerTerms.indices
++            .filter { p in
++                let (value, term) = (point.integer[p], r.integerTerms[p])
++                return value > 0 && value < term.upper && term.coefficient != 0 && term.coefficient.isFinite
++            }
++            .sorted { point.integer[$0] != point.integer[$1] ? point.integer[$0] > point.integer[$1] : $0 < $1 }
++        var found: [Double] = []
++        for p in eligible {
++            let candidate = abs(r.integerTerms[p].coefficient)
++            if found.contains(where: { abs(candidate - $0) <= divisorTolerance * max(candidate, $0) }) { continue }
++            found.append(candidate)
++            if found.count == maxDivisors { break }
++        }
++        return found
+     }
+ }
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -1217,5 +1217,61 @@
+         #expect(MIRCuts.quotientDownward(6, 3) == 2 && MIRCuts.quotientDownward(0, 3) == 0)
+         #expect(MIRCuts.quotientDownward(1e-320, 1e10) == 0 && MIRCuts.quotientDownward(1e300, 1e-300) == inf)
+         #expect(MIRCuts.quotientDownward(.nan, 1).isNaN)
++    }
++
++    // MARK: CUT-20.3: the divisors
++
++    /// Row CUT-20.3. Nine terms strictly between their bounds with the nine coefficients
++    /// 1 to 9 in magnitude: the divisors are the six of the largest x̄*, in that order. The
++    /// values are 8.5 (coefficient 4), 7.5 (6), 6.5 (2), 5.5 (5), 4.5 (−7), 3.5 (8), and then
++    /// 2.5, 1.5 and 0.5, which are left out. Then a row of six terms: the coefficient 2 twice
++    /// and 3 as 3 and −3, a term at 0 and one at its upper bound; by x̄* the terms come as 3
++    /// (coefficient 2), 2 (3), 1 (2 again), 0.5 (−3 again): the divisors are 2 and 3.
++    @Test func theDivisorListIsBoundedAndOrdered() {
++        let nine = Self.relaxedRow(
++            [3, -7, 1, 9, 4, 2, 8, 6, 5], uppers: [Double](repeating: 10, count: 9), weights: [1], rhs: 20)
++        let values = MIRPoint(integer: [0.5, 4.5, 2.5, 1.5, 8.5, 6.5, 3.5, 7.5, 5.5], slack: [0])
++        #expect(MIRCuts.divisors(nine, at: values) == [4, 6, 2, 5, 7, 8])
++        let six = Self.relaxedRow([2, 3, 2, -3, 5, 7], uppers: [4, 4, 4, 4, 4, 1], rhs: 9)
++        #expect(MIRCuts.divisors(six, at: MIRPoint(integer: [1, 2, 3, 0.5, 0, 1], slack: [])) == [2, 3])
++        // With the two terms at a bound moved inside, their coefficients are divisors too.
++        #expect(MIRCuts.divisors(six, at: MIRPoint(integer: [1, 2, 3, 0.5, 3.5, 0.25], slack: [])) == [5, 2, 3, 7])
++        #expect(MIRCuts.divisors(Self.relaxedRow([], rhs: 1), at: MIRPoint(integer: [], slack: [])) == [])
++    }
++
++    /// "Strictly between" is read by exact comparisons: a value of 1e-12 counts and 0 does
++    /// not; a value above the upper bound, below 0 or a NaN does not. A term without an upper
++    /// bound needs a value above 0 alone. A coefficient of 0, an infinite one and a NaN give
++    /// no divisor. Among equal values the term that comes first in the row is first.
++    @Test func whichTermsGiveADivisor() {
++        func divisors(_ coefficients: [Double], uppers: [Double], at values: [Double]) -> [Double] {
++            MIRCuts.divisors(
++                Self.relaxedRow(coefficients, uppers: uppers, rhs: 1), at: MIRPoint(integer: values, slack: []))
++        }
++        #expect(divisors([2, 3, 5, 7], uppers: [4, 4, 4, 4], at: [1e-12, 0, 4, 4 - 1e-12]) == [7, 2])
++        #expect(divisors([2, 3, 5, 7], uppers: [4, 4, 4, 4], at: [4.5, -0.5, .nan, 2]) == [7])
++        #expect(divisors([2, 3, 5], uppers: [inf, inf, inf], at: [1e6, 0, 0.5]) == [2, 5])
++        #expect(divisors([0, inf, .nan, -inf, 6], uppers: [4, 4, 4, 4, 4], at: [1, 2, 3, 1.5, 0.5]) == [6])
++        #expect(divisors([2, 3, 5], uppers: [4, 4, 4], at: [1.5, 1.5, 1.5]) == [2, 3, 5])
++        // Bounds that cross leave nothing between them.
++        #expect(divisors([2], uppers: [-1], at: [0.5]) == [])
+     }
++
++    /// "Distinct" is within 1e-9, relative to the larger of the two: 1 and 1 + 5e-10 are one
++    /// divisor, and the number returned is the one met first; 1 and 1 + 4e-9 are two. The
++    /// relation is not transitive: with 1, 1 + 0.8e-9 and 1 + 1.6e-9, the two ends are both
++    /// returned when the middle one comes last, and the middle one alone when it comes first.
++    @Test func whatCountsAsOneDivisor() {
++        func divisors(_ coefficients: [Double], at values: [Double]) -> [Double] {
++            let uppers = [Double](repeating: 10, count: coefficients.count)
++            return MIRCuts.divisors(
++                Self.relaxedRow(coefficients, uppers: uppers, rhs: 1), at: MIRPoint(integer: values, slack: []))
++        }
++        #expect(divisors([1, 1 + 5e-10, 1 + 4e-9], at: [3, 2, 1]) == [1, 1 + 4e-9])
++        #expect(divisors([1, 1 + 5e-10, 1 + 4e-9], at: [2, 3, 1]) == [1 + 5e-10, 1 + 4e-9])
++        #expect(divisors([1000, -(1000 + 5e-7), 1000 + 4e-6], at: [3, 2, 1]) == [1000, 1000 + 4e-6])
++        let (middle, end) = (1 + 0.8e-9, 1 + 1.6e-9)
++        #expect(divisors([1, middle, end], at: [3, 1, 2]) == [1, end])
++        #expect(divisors([1, middle, end], at: [2, 3, 1]) == [middle])
++    }
+ }

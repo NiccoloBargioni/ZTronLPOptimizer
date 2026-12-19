@@ -1,0 +1,78 @@
+== aPresolveThatRunsHandsOnAProblemWithoutFactors (ZTronLPSimplexTests)
+✘ Test aPresolveThatRunsHandsOnAProblemWithoutFactors() recorded an issue at UnboundedClaimTests.swift:1527:9: Expectation failed: ran.isIdentityMapping
+↳ ran.isIdentityMapping → false
+↳   ran → Presolve(outcome: ZTronLPCore.Presolve.Outcome.solved, original: ZTronLPCore.CompiledLP(m: 1, n: 2, a: ZTronLPCore.SparseCSC(rows: 1, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 0], values: [-1.0, 1.0]), aT: ZTronLPCore.SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [0, 1], values: [-1.0, 1.0]), c: [-0.03125, 0.0], c0: 0.0, sense: ZTronLPCore.ObjectiveSense.minimize, xl: [0.
+--
+✘ Test aPresolveThatRunsHandsOnAProblemWithoutFactors() recorded an issue at UnboundedClaimTests.swift:1528:9: Expectation failed: ran.reduced.m == arrived.m && ran.reduced.n == arrived.n
+↳ ran.reduced.m == arrived.m && ran.reduced.n == arrived.n → false
+↳   ran.reduced.m == arrived.m → false
+--
+✘ Test aPresolveThatRunsHandsOnAProblemWithoutFactors() recorded an issue at UnboundedClaimTests.swift:1530:9: Expectation failed: ran.reduced.a == arrived.a && ran.reduced.c == arrived.c
+== findingAColumnThatMayNotEnterIsReadAsOptimality (ZTronLPSimplexTests)
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .primal at UnenterableColumnTests.swift:63:31: Known issue was not recorded
+↳ a column whose only pivot is below 1e-11 is set aside, and the primal loop answers optimal
+━ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded a known issue with 1 argument method → .primal at UnenterableColumnTests.swift:29:9: Expectation failed: abs(objective + 1 / e) <= 1e-6 / e
+--
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .primal at UnenterableColumnTests.swift:63:31: Known issue was not recorded
+↳ a column whose only pivot is below 1e-11 is set aside, and the primal loop answers optimal
+◇ Test case passing 1 argument method → .dual to findingAColumnThatMayNotEnterIsReadAsOptimality(_:) started.
+✘ Test findingAColumnThatMayNotEnterIsReadAsOptimality(_:) recorded an issue with 1 argument method → .dual at UnenterableColumnTests.swift:63:31: Known issue was not recorded
+↳ a column whose only pivot is below 1e-11 is set aside, and the primal loop answers optimal
+== findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace (ZTronLPSimplexTests)
+✘ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) recorded an issue with 1 argument method → .dual at ScaledInputTests.swift:69:9: Expectation failed: arrived.rayCheck(ray) == nil
+↳ presolve on: ray [1.0, 0.0], excess Optional(1.0)
+↳ arrived.rayCheck(ray) == nil → false
+--
+✘ Test findingAScaledInputWithoutPresolveReturnsARayOfAnotherSpace(_:) recorded an issue with 1 argument method → .primal at ScaledInputTests.swift:69:9: Expectation failed: arrived.rayCheck(ray) == nil
+↳ presolve on: ray [1.0, 0.0], excess Optional(1.0)
+↳ arrived.rayCheck(ray) == nil → false
+== findingF2AToleratedCrossingIsAnEnginesOwnClaim (ZTronLPSimplexTests)
+✘ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1488:27: Known issue was not recorded
+↳ STB-01 findings F2 and F3 at the engine (m7b_passes_reduced): a direction that crosses a bound within the tolerance is verified
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded a known issue with 1 argument method → .primal at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+--
+✘ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1488:27: Known issue was not recorded
+↳ STB-01 findings F2 and F3 at the engine (m7b_passes_reduced): a direction that crosses a bound within the tolerance is verified
+━ Test findingF2AToleratedCrossingIsAnEnginesOwnClaim(_:) recorded a known issue with 1 argument method → .dual at UnboundedClaimTests.swift:459:9: Expectation failed: status != .unbounded
+== findingF5APublicRayIsNotCheckedOnTheProblemAsGiven (ZTronLPSimplexTests)
+✘ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1465:23: Known issue was not recorded
+↳ STB-01 finding F5 (m7h_instance_below_the_floor): the public ray is not checked on the problem as given
+◇ Test case passing 1 argument method → .dual to findingF4AnUnboundedClaimIsVerifiedWithoutItsPoint(_:) started.
+--
+✘ Test findingF5APublicRayIsNotCheckedOnTheProblemAsGiven(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1465:23: Known issue was not recorded
+↳ STB-01 finding F5 (m7h_instance_below_the_floor): the public ray is not checked on the problem as given
+◇ Test case passing 1 argument method → .primal to publicUnboundedAnswersCarryACheckedRay(_:) started.
+== theRayOfAnOrdinaryModelHolds (ZTronLPSimplexTests)
+✘ Test theRayOfAnOrdinaryModelHolds(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:76:13: Expectation failed: Self.isATrueRay(lp, ray)
+↳ ray [1.0, 0.0]
+↳ Self.isATrueRay(lp, ray) → false
+--
+✘ Test theRayOfAnOrdinaryModelHolds(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:64:9: Expectation failed: lp.rayCheck(ray) == nil
+↳ presolve true: ray [1.0, 0.0]
+↳ lp.rayCheck(ray) == nil → false
+--
+✘ Test theRayOfAnOrdinaryModelHolds(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:76:13: Expectation failed: Self.isATrueRay(lp, ray)
+== theRuleDoesNotCarryOverFromWhatPresolveLeaves (ZTronLPSimplexTests)
+✘ Test theRuleDoesNotCarryOverFromWhatPresolveLeaves() recorded an issue at UnboundedClaimTests.swift:1399:9: Expectation failed: pre.statistics.fired(.singletonRows) == 1
+↳ pre.statistics.fired(.singletonRows) == 1 → false
+↳   pre.statistics.fired(.singletonRows) → 2
+✘ Test theRuleDoesNotCarryOverFromWhatPresolveLeaves() recorded an issue at UnboundedClaimTests.swift:1400:9: Expectation failed: pre.reduced.m == 1 && pre.reduced.n == 2
+↳ pre.reduced.m == 1 && pre.reduced.n == 2 → false
+↳   pre.reduced.m == 1 → false
+--
+✘ Test theRuleDoesNotCarryOverFromWhatPresolveLeaves() recorded an issue at UnboundedClaimTests.swift:1403:9: Expectation failed: pre.reduced.rayCheck(direction) == nil
+↳ pre.reduced.rayCheck(direction) == nil → false
+== findingF1TheInteriorPointWithdrawsATrueClaim (ZTronLPInteriorPointTests)
+✘ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded an issue at CrossoverUnboundedClaimTests.swift:140:31: Known issue was not recorded
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+aCrossoverVertexHoldsOnTheProblemBeforeScaling: optimal at [-5e-05, 5e-10], 1 iterations, warnings ["the basis that is optimal for the scaled problem is not optimal for the problem as given: unscaled, a bound is exceeded by 5e-05 and a reduced cost has the wrong sign by 0.0, beyond the tolerances; solved again without scaling, from that basis"]
+--
+✘ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded an issue at CrossoverUnboundedClaimTests.swift:140:31: Known issue was not recorded
+↳ STB-01 finding F1 (c3_incomplete): §4.1 refuses a true ray of the crossover's engine, and the claim is withdrawn
+━ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded a known issue at CrossoverUnboundedClaimTests.swift:115:9: Expectation failed: status == .unbounded
+--
+✘ Test findingF1TheInteriorPointWithdrawsATrueClaim() recorded an issue at CrossoverUnboundedClaimTests.swift:140:31: Known issue was not recorded
+== onTheReviewsModelTheInteriorPointAnswersUnbounded (ZTronLPInteriorPointTests)
+✘ Test onTheReviewsModelTheInteriorPointAnswersUnbounded() recorded an issue at CrossoverUnboundedClaimTests.swift:223:35: Expectation failed: analysis.crossover.primalRay
+↳ costs 100000000.0 and -0.001, presolve true
+↳ analysis.crossover.primalRay → nil

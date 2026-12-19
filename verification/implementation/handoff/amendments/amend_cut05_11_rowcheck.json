@@ -1,0 +1,10 @@
+{
+ "step": "CUT-05.11",
+ "replace": [
+  {
+   "old": "`.failure(.notFinite)` for an entry, an error, a product or a sum that is not finite.",
+   "new": "`.failure(.notFinite)` for an entry, a low part, an error, a product or a sum that is not finite, and for an error below 0 (it bounds nothing): the whole row is checked for both before the first elimination, because `eliminate` looks only at what it moves and takes every error for a bound."
+  }
+ ],
+ "note": "Row CUT-05.11 amended on a point the author of CUT-05.10 raised (handoff/amendments/amend_cut05_11_rowcheck.json; the session's decision, a refusal and no mathematical claim): the whole row is checked before the first elimination, every entry, low part and error finite and every error at least 0, and fails as .notFinite; eliminate checks only what it moves."
+}

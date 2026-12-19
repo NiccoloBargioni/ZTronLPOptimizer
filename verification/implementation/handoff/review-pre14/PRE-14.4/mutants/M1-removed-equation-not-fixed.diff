@@ -1,0 +1,11 @@
+--- ../Presolve.swift.orig	2026-12-13 15:19:26
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 15:19:26
+@@ -1417,7 +1417,7 @@
+                     // exchanged and the removed one scaled by the ratio: nonsingular where
+                     // the reduced basis is (an argument; the tests factor it, no Lean).
+                     let side: BasisStatus = (onLower == (ratio > 0)) ? .atLower : .atUpper
+-                    status[n + removed] = original.rl[removed] == original.ru[removed] ? .fixed : side
++                    status[n + removed] = side
+                     status[n + kept] = .basic
+                 } else {
+                     // The kept row supplied it, or the merged row does not bind: the removed

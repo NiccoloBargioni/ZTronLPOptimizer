@@ -1,0 +1,39 @@
+Part 1. The claim on random rationals: with u < p <= q and l < u, a point within t of the
+        bounds that holds the row exists exactly where p - u <= t; p is such a point.
+  20000 cases: the claim fails on 0
+Part 2. The grid of models run on HiGHS 1.16.1, the five families with a column that is not fixed
+  360 models
+  the rule and HiGHS's presolve give the same verdict on 360
+  the reading built before (row units at the end of the bounds) and HiGHS's presolve: 235;
+    it refused 76 that HiGHS's presolve reads as one value, and read 49 as one value that HiGHS's presolve refuses
+  the rule and HiGHS's answer with its presolve: 346; without its presolve: 336
+  the 14 where HiGHS's answer with its presolve is another one (all in one family, the verdict there is its simplex's):
+    le_lower  bound 1 coefficient 2: gap 9.00e-08 in column units, 1.80e-07 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 1 coefficient 1000: gap 1.00e-09 in column units, 1.00e-06 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 1 coefficient 1000: gap 5.00e-08 in column units, 5.00e-05 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 1 coefficient 1000: gap 9.00e-08 in column units, 9.00e-05 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 1 coefficient 1e+06: gap 1.00e-09 in column units, 1.00e-03 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 1 coefficient 1e+06: gap 5.00e-08 in column units, 5.00e-02 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 1 coefficient 1e+06: gap 9.00e-08 in column units, 9.00e-02 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 10000 coefficient 2: gap 9.00e-08 in column units, 1.80e-07 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 10000 coefficient 1000: gap 1.00e-09 in column units, 1.00e-06 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 10000 coefficient 1000: gap 5.00e-08 in column units, 5.00e-05 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 10000 coefficient 1000: gap 9.00e-08 in column units, 9.00e-05 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 10000 coefficient 1e+06: gap 9.99e-10 in column units, 9.99e-04 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 10000 coefficient 1e+06: gap 5.00e-08 in column units, 5.00e-02 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+    le_lower  bound 10000 coefficient 1e+06: gap 9.00e-08 in column units, 9.00e-02 in row units; the rule: one value; HiGHS: Infeasible (from the engine), without presolve Infeasible
+Part 3. Large magnitudes (highs/between/run-large.py)
+  feasible in intent, 0.7 z >= fl(0.7·1e+09), z <= 1e+09: the rule: one value (gap +1 units in the last place)
+  feasible in intent, 0.7 z >= fl(0.7·1e+12), z <= 1e+12: the rule: one value (gap +1 units in the last place)
+  z >= 1e+06 + k units in the last place, z <= 1e+06 (one unit is 1.164e-10): 1: one value; 2: one value; 4: one value; 5: one value; 8: one value
+  z >= 1e+08 + k units in the last place, z <= 1e+08 (one unit is 1.490e-08): 1: one value; 2: one value; 4: one value; 5: one value; 8: infeasible
+  z >= 1e+09 + k units in the last place, z <= 1e+09 (one unit is 1.192e-07): 1: one value; 2: one value; 4: one value; 5: infeasible; 8: infeasible
+  z >= 1e+12 + k units in the last place, z <= 1e+12 (one unit is 1.221e-04): 1: one value; 2: one value; 4: one value; 5: infeasible; 8: infeasible
+Part 4. The rule in doubles against the rule in exact arithmetic, near the tolerance
+  200000 cases with the gap between half and one and a half times the allowance:
+  the doubles and the exact rule disagree on 5043; the exact gap is then within 1.88 units in the last place of the allowance
+Part 5. Data that is feasible in intent is not refused: a z >= fl(a U) with z <= U, and the mirror
+  200000 rows; 8709 ask for a value outside the bounds by rounding (at most 1 units in the last place)
+  refused by the rule: 0
+  refused with the plain tolerance and no floor (gap > 1e-7): 4094
+  refused in the form HiGHS evaluates (value > fl(bound + 1e-7)): 3860

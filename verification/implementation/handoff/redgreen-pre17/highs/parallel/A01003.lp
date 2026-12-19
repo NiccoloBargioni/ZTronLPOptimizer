@@ -1,0 +1,9 @@
+Minimize
+ obj: 2.0 x + 1.0 y
+Subject To
+ lo: 2.0 x + 1.0 y >= 1000000.00000009
+ up: 2.0 x + 1.0 y <= 1000000.0
+Bounds
+ -10 <= x <= 10
+ -10 <= y <= 10
+End

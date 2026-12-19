@@ -1,0 +1,465 @@
+--- a/Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift
+@@ -1383,10 +1383,15 @@
+     /// O(1) per structural term and the length of its row per term on a logical.
+     ///
+     /// **After the two substitutions** (`substituteStructurals`, then `substituteLogicals`),
+-    /// `payFreeColumns` makes the coefficient of every column without a finite bound exact,
+-    /// by adding sides of rows that hold those columns, at the price of errors on the other
+-    /// columns of those rows and on the constant (CUT-06.4, fix cycle 1). The numbers are
+-    /// then those of a cut that the cut before and those sides imply, in the sense above.
++    /// `payFreeColumns` makes exact the coefficient of each column without a finite bound
++    /// that carries an error, or refuses the cut, by adding sides of rows that hold those
++    /// columns, at the price of errors on the other columns of those rows and on the constant
++    /// (CUT-06.4, fix cycle 1); a free column whose coefficient is exact already is left as
++    /// it is, unless a pay charges it. `payFreeColumnsBringingExactOnesToZero` does the same
++    /// and then brings to exactly 0 each free column still exact, not 0 and below the floor
++    /// that a usable side of the direction toward 0 holds (fix cycle 1 of finding 1 of the
++    /// closing review of CUT-06). The numbers are then those of a cut that the cut before and
++    /// those sides imply, in the sense above.
+     struct Substitution: Sendable {
+         /// c_k for every structural column k, as far as the terms substituted give it.
+         var coefficient: [Double]
+@@ -1559,13 +1564,18 @@
+         ///    tight at the point of the LP where that logical is nonbasic, where the pay then
+         ///    costs no violation: `R6_no_cost_at_the_side`), then the larger |a|, then the lower
+         ///    row, then the lower side.
+-        /// 3. A coefficient that `Cut.clean` would refuse on a free column, |ĉ_k| + E_k upward
+-        ///    below `Cut.floorRatio` times the largest |`coefficient`| before the step, is brought
+-        ///    to exactly 0 where the rows allow it, and leaves the cut: when 0 lies outside
++        /// 3. k's coefficient, when `Cut.clean` would refuse it on a free column (|ĉ_k| + E_k
++        ///    upward below the floor, `Cut.floorRatio` times the largest |`coefficient`| before
++        ///    the step), is brought to exactly 0 where the usable sides of step 2 offer the
++        ///    directions it needs, and leaves the cut: when 0 lies outside
+         ///    [ĉ_k − E_k, ĉ_k + E_k], by a side of the direction toward 0
+         ///    (`R11_known_sign_reaches_zero`); when it lies inside, by a side of direction +1 to
+         ///    H = ĉ_k + E_k upward and then by a side of direction −1 from H, now exact, to 0
+-        ///    (`R12_two_pays_reach_zero`; the two may be the sides of one equality row).
++        ///    (`R12_two_pays_reach_zero`; the two may be the sides of one equality row). These
++        ///    steps take up only the columns with an error: a free column whose coefficient is
++        ///    exact and below the floor is left to `clean`, which refuses it, unless a pay
++        ///    charges it; `payFreeColumnsBringingExactOnesToZero` takes such columns up after
++        ///    step 5 (its step 6).
+         /// 4. Otherwise one pay by the preferred side, to ĉ_k + E_k upward for s = +1 and to
+         ///    ĉ_k − E_k downward for s = −1. A small coefficient no row brings to 0 is kept so,
+         ///    and `clean` decides on it.
+@@ -1595,6 +1605,42 @@
+         /// - Precondition: `coefficient.count == lp.n`, and each side of `bounds` has
+         ///   `lp.n + lp.m` entries.
+         mutating func payFreeColumns(of gomory: GomoryRow, lp: CompiledLP, bounds: Bounds) -> Refusal? {
++            payFreeColumns(of: gomory, lp: lp, bounds: bounds, bringingExactOnesToZero: false)
++        }
++
++        /// `payFreeColumns(of:lp:bounds:)`, then a second phase for the free columns that are
++        /// exact (fix cycle 1 of finding 1 of the closing review of CUT-06): `gomoryCut` calls it
++        /// only for a row whose cut by `payFreeColumns` `Cut.clean` refuses.
++        ///
++        /// **The second phase**, after the pays of `payFreeColumns`, which leave every free
++        /// column exact or refuse: 6. k is the lowest free column not paid by a step before,
++        /// whose coefficient is not 0 and whose |ĉ_k| is below the floor of step 3 (computed
++        /// before any change, as there); none left: `nil`. Its E_k is 0, so its sign is known:
++        /// above 0 it is brought to exactly 0 by a side of direction −1, below 0 by a side of
++        /// direction +1, the preferred among the usable sides of that direction (as in step 2);
++        /// the pay is `R11_known_sign_reaches_zero` with E = 0, δ = |ĉ_k| / |a| ≥ 0 and Δ the same
++        /// upward, each other column of the row charged Δ·|a_ij| and the constant Δ·|b| as in
++        /// every pay. k is paid. With no usable side of that direction k is left as it is, and
++        /// `clean` decides on it. 7. The steps 1 to 5 then pay every free column that the pay
++        /// charged, and may refuse as they do (`.unbounded` for a charged column that no row
++        /// can pay); then 6 again, from the column after k.
++        ///
++        /// **Guarantees** those of `payFreeColumns` for `nil`, the pays of 6 among those used: each
++        /// is `R11_known_sign_reaches_zero` applied to the exact cut after the pays before it.
++        /// The pays of steps 1 to 5 come first and are the pays of `payFreeColumns`, bit for bit.
++        /// A column paid in steps 1 to 5 is not taken up again, nor a row holding a paid column.
++        ///
++        /// Cost: that of `payFreeColumns`, and a scan of the columns for each column brought to 0.
++        ///
++        /// - Precondition: as `payFreeColumns`.
++        mutating func payFreeColumnsBringingExactOnesToZero(of gomory: GomoryRow, lp: CompiledLP, bounds: Bounds) -> Refusal? {
++            payFreeColumns(of: gomory, lp: lp, bounds: bounds, bringingExactOnesToZero: true)
++        }
++
++        /// The steps of the two functions above: 1 to 5, then 6 and 7 where `bringingExactOnesToZero`.
++        private mutating func payFreeColumns(
++            of gomory: GomoryRow, lp: CompiledLP, bounds: Bounds, bringingExactOnesToZero: Bool
++        ) -> Refusal? {
+             let n = lp.n
+             precondition(coefficient.count == n, "Substitution: \(coefficient.count) columns for a problem of \(n)")
+             precondition(
+@@ -1649,34 +1695,53 @@
+                 if s.row != t.row { return s.row < t.row }
+                 return s.sigma > t.sigma
+             }
+-            while let k = (0..<n).first(where: { isFree($0) && coefficientError[$0] != 0 }) {
+-                let (c, error) = (coefficient[k], coefficientError[k])
+-                // Written so that a NaN does not pass.
+-                guard c.isFinite, error.isFinite, error >= 0 else { return .notFinite }
+-                let usable = sides(holding: k)
+-                guard let preferred = usable.min(by: before) else { return .unbounded(column: Int32(k)) }
+-                let up = usable.filter(\.raises).min(by: before)
+-                let down = usable.filter { !$0.raises }.min(by: before)
+-                let high = Tableau.sumUpward(c, error)          // ≥ ĉ_k + E_k
+-                let low = -Tableau.sumUpward(-c, error)         // ≤ ĉ_k − E_k
+-                var atZero = false
+-                if Tableau.sumUpward(abs(c), error) < floor {
+-                    if low >= 0, let down {
+-                        pay(column: k, by: down, to: 0, lp: lp)
+-                        atZero = true
+-                    } else if high <= 0, let up {
+-                        pay(column: k, by: up, to: 0, lp: lp)
+-                        atZero = true
+-                    } else if low < 0, high > 0, let up, let down {
+-                        pay(column: k, by: up, to: high, lp: lp)
+-                        pay(column: k, by: down, to: 0, lp: lp)
+-                        atZero = true
++            // Step 6: the columns below `next` are done.
++            var next = 0
++            while true {
++                while let k = (0..<n).first(where: { isFree($0) && coefficientError[$0] != 0 }) {
++                    let (c, error) = (coefficient[k], coefficientError[k])
++                    // Written so that a NaN does not pass.
++                    guard c.isFinite, error.isFinite, error >= 0 else { return .notFinite }
++                    let usable = sides(holding: k)
++                    guard let preferred = usable.min(by: before) else { return .unbounded(column: Int32(k)) }
++                    let up = usable.filter(\.raises).min(by: before)
++                    let down = usable.filter { !$0.raises }.min(by: before)
++                    let high = Tableau.sumUpward(c, error)          // ≥ ĉ_k + E_k
++                    let low = -Tableau.sumUpward(-c, error)         // ≤ ĉ_k − E_k
++                    var atZero = false
++                    if Tableau.sumUpward(abs(c), error) < floor {
++                        if low >= 0, let down {
++                            pay(column: k, by: down, to: 0, lp: lp)
++                            atZero = true
++                        } else if high <= 0, let up {
++                            pay(column: k, by: up, to: 0, lp: lp)
++                            atZero = true
++                        } else if low < 0, high > 0, let up, let down {
++                            pay(column: k, by: up, to: high, lp: lp)
++                            pay(column: k, by: down, to: 0, lp: lp)
++                            atZero = true
++                        }
+                     }
++                    if !atZero { pay(column: k, by: preferred, to: preferred.raises ? high : low, lp: lp) }
++                    paid[k] = true
+                 }
+-                if !atZero { pay(column: k, by: preferred, to: preferred.raises ? high : low, lp: lp) }
+-                paid[k] = true
++                guard bringingExactOnesToZero else { return nil }
++                // Step 6. Every free column is exact here (the loop above leaves none with an
++                // error); a NaN or an infinity is not below a finite floor.
++                var zeroed = false
++                while !zeroed, let k = (next..<n).first(where: {
++                    isFree($0) && !paid[$0] && coefficient[$0] != 0 && abs(coefficient[$0]) < floor
++                }) {
++                    next = k + 1
++                    // Above 0 it needs a side that lowers it, below 0 one that raises it.
++                    let toward = sides(holding: k).filter { $0.raises == (coefficient[k] < 0) }
++                    if let side = toward.min(by: before) {
++                        pay(column: k, by: side, to: 0, lp: lp)
++                        (paid[k], zeroed) = (true, true)
++                    }
++                }
++                if !zeroed { return nil }
+             }
+-            return nil
+         }
+ 
+         /// One pay of `payFreeColumns`: column k by `side` to the stored coefficient `target`,
+@@ -1730,8 +1795,18 @@
+     /// on it is paid by raising the multiplier of a row that holds it instead
+     /// (`Substitution.payFreeColumns`). Its stored coefficient becomes the exact one of a cut
+     /// that the cut and a side of that row imply, and the other columns of the row and the
+-    /// constant take the price as errors; a coefficient that `Cut.clean` would refuse on such
+-    /// a column is brought to exactly 0 where the rows allow it.
++    /// constant take the price as errors; a coefficient with an error that `Cut.clean` would
++    /// refuse on such a column is brought to exactly 0 where the usable sides offer the
++    /// directions it needs. **A second try** (fix cycle 1 of finding 1 of the closing review
++    /// of CUT-06): where `Cut.clean` refuses the cut so made, the row is cut once more, with
++    /// the same substitution and the same pays followed by a second phase that brings each
++    /// free column still exact, not 0 and below that floor to exactly 0 by a usable side of
++    /// the direction its sign needs, the pays of the first phase then paying any free column
++    /// it charges (`Substitution.payFreeColumnsBringingExactOnesToZero`;
++    /// `R11_known_sign_reaches_zero` with E = 0). That cut is returned where `Cut.clean` gives
++    /// one; otherwise the answer is `.cleaned`, as without the second try. A row whose first
++    /// cut `Cut.clean` does not refuse keeps that cut, bit for bit, and every other refusal
++    /// is as it was.
+     ///
+     /// **The errors go to the weak side** (CUT-06.4): `weakenedCut(of:row:bounds:)` moves
+     /// every coefficient by the error of its substitution and lowers the right-hand side by
+@@ -1767,7 +1842,8 @@
+     /// it is; `.unbounded(column:)` when a free column carries an error that no row can pay,
+     /// and `.notFinite` for such a column's numbers, from `Substitution.payFreeColumns`;
+     /// `.unbounded(column:)` and `.notFinite` of `weakenedCut`; `.cleaned` when `Cut.clean`
+-    /// gives no cut.
++    /// gives no cut, on the first try and on the second (whose own refusals, `.unbounded`
++    /// for a column it charged that no row can pay among them, are not reported).
+     ///
+     /// - Parameters:
+     ///   - row: a row of the tableau of `basis` (`Tableau.row(ofBasicColumn:)`).
+@@ -1784,7 +1860,7 @@
+         guard flags[Int(row.basicColumn)] else { return .failure(.continuousBasicColumn) }
+         let bounds = bounds ?? GomoryCuts.bounds(of: lp)
+         let cutOfTheRow = gomoryRow(row, lp: lp, basis: basis, x: x, bounds: bounds, integer: flags)
+-        return cutOfTheRow.flatMap { gomory -> Result<Cut, Refusal> in
++        let first = cutOfTheRow.flatMap { gomory -> Result<Cut, Refusal> in
+             var substitution = Substitution(structuralColumns: lp.n)
+             substitution.substituteStructurals(of: gomory)
+             substitution.substituteLogicals(of: gomory, lp: lp)
+@@ -1798,6 +1874,19 @@
+                 upper: Array(bounds.upper[..<lp.n]))
+             return cleaned.map { .success($0) } ?? .failure(.cleaned)
+         }
++        // The second try, for a cut that `clean` refused only: the same substitution, the same
++        // pays, then the exact free columns below the floor brought to 0. Taken only if it is a cut.
++        guard case .failure(.cleaned) = first, case .success(let gomory) = cutOfTheRow else { return first }
++        var substitution = Substitution(structuralColumns: lp.n)
++        substitution.substituteStructurals(of: gomory)
++        substitution.substituteLogicals(of: gomory, lp: lp)
++        guard substitution.payFreeColumnsBringingExactOnesToZero(of: gomory, lp: lp, bounds: bounds) == nil,
++            case .success(let cut) = weakenedCut(of: substitution, row: gomory, bounds: bounds),
++            let cleaned = cut.clean(
++                against: lp, minEfficacy: minEfficacy, at: x, lower: Array(bounds.lower[..<lp.n]),
++                upper: Array(bounds.upper[..<lp.n]))
++        else { return first }
++        return .success(cleaned)
+     }
+ 
+     /// The substituted cut of a row with everything that was measured on its weak side
+--- a/Tests/ZTronLPBranchAndBoundTests/CutTests+FreeColumns.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/CutTests+FreeColumns.swift
+@@ -637,5 +637,235 @@
+     private func freeRefusedAsCleaned(_ result: Result<Cut, GomoryCuts.Refusal>) -> Bool {
+         if case .failure(.cleaned) = result { return true }
+         return false
++    }
++
++    // MARK: An exact small coefficient on a free column (fix cycle 1 of finding 1 of the closing
++    // review of CUT-06): brought to 0 by a row where the cut of today is refused as `.cleaned`
++
++    /// The row of y₁ in a problem of the shape of the finding's instance: y₀ ≤ −7 continuous,
++    /// y₁ integer in [−3, 2], the other columns free, max y₁; the statuses name the basis and
++    /// `point` is its vertex. With the problem, the cut of the row on the shifted variables, the
++    /// substitution before the step, the bounds `gomoryCut` reads, and what `gomoryCut` answers.
++    private func freeExactRow(
++        _ rows: [[Double]], rl: [Double], ru: [Double], status: [BasisStatus], point: [Double]
++    ) throws -> (
++        lp: CompiledLP, gomory: GomoryCuts.GomoryRow, unpaid: GomoryCuts.Substitution, bounds: GomoryCuts.Bounds,
++        result: Result<Cut, GomoryCuts.Refusal>
++    ) {
++        let n = rows[0].count
++        let free = [Double](repeating: .infinity, count: n - 2)
++        let lp = denseMIP(
++            c: [0, 1] + [Double](repeating: 0, count: n - 2), rows: rows, rl: rl, ru: ru, xl: [-.infinity, -3] + free.map { -$0 },
++            xu: [-7, 2] + free, integer: [1], sense: .maximize)
++        let basis = Basis(status: status, basic: status.indices.filter { status[$0] == .basic }.map { Int32($0) })
++        let row = try Tableau(lp: lp, basis: basis, x: point).row(ofBasicColumn: 1)
++        let gomory = try GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: point).get()
++        var unpaid = GomoryCuts.Substitution(structuralColumns: lp.n)
++        unpaid.substituteStructurals(of: gomory)
++        unpaid.substituteLogicals(of: gomory, lp: lp)
++        let result = GomoryCuts.gomoryCut(fromRow: row, lp: lp, basis: basis, x: point, minEfficacy: 0)
++        return (lp, gomory, unpaid, GomoryCuts.bounds(of: lp), result)
++    }
++
++    /// The cut `gomoryCut` makes of a substitution after the step: `weakenedCut`, then `clean`
++    /// against the structural bounds with `minEfficacy` 0, as `gomoryCut` composes them.
++    private func freeCleanedCut(
++        of substitution: GomoryCuts.Substitution, gomory: GomoryCuts.GomoryRow, lp: CompiledLP, bounds: GomoryCuts.Bounds,
++        at point: [Double]
++    ) -> Cut? {
++        guard case .success(let cut) = GomoryCuts.weakenedCut(of: substitution, row: gomory, bounds: bounds) else { return nil }
++        return cut.clean(
++            against: lp, minEfficacy: 0, at: point, lower: Array(bounds.lower[..<lp.n]), upper: Array(bounds.upper[..<lp.n]))
++    }
++
++    /// Whether two cuts are the same, bit for bit: columns, coefficients, right-hand side, efficacy.
++    private func freeSameCut(_ a: Cut, _ b: Cut) -> Bool {
++        a.columns == b.columns && a.coefficients.map(\.bitPattern) == b.coefficients.map(\.bitPattern)
++            && a.lower.bitPattern == b.lower.bitPattern && a.efficacy.bitPattern == b.efficacy.bitPattern
++            && a.family == b.family
++    }
++
++    /// Points of these problems with y₁ integer, y₀ from −7 to −256 and y₂ = ±y₀/2 (exact in
++    /// doubles), extra columns as `rest` gives them: every row holds (the first row leaves
++    /// y₁ ≤ 1 for every y₀ ≥ −1e24, as in the finding's test).
++    private func freeExactFeasible(sign: Double, rest: (Double) -> [Double] = { _ in [] }) -> [[Double]] {
++        [-7.0, -8, -100, -256].flatMap { y0 in [-3.0, -1, 0, 1].map { y1 in [y0, y1, sign * y0 / 2] + rest(y0) } }
++    }
++
++    @Test func anExactSmallCoefficientIsBroughtToZeroByTheSideItsSignNeeds() throws {
++        // The finding's instance with a third row on y₂ alone whose logical is basic:
++        // −5.000000000000004e-10·y₀ + y₁ + 1e-9·y₂ ≤ 1.5, −0.5·y₀ + y₂ = 0 and 2·y₂ ≥ −256 or
++        // 2·y₂ ≤ 256; y₁, y₂ and the third logical basic, at (−7, 1.5, −3.5). The third row is
++        // no term of the cut, which is the finding's: before the step (1e-9, −2, −2e-9), every
++        // error 0 (pinned below), the constant −3 with an error of some 5.8e-24 from the term
++        // on y₀. y₂ is exact and below the floor of the step, `Cut.floorRatio`·2 (about 4e-6),
++        // and below 0: it needs a side that raises it, s = sign(σ·a) = +1
++        // (`R11_known_sign_reaches_zero` with E = 0). Today no column has an error, nothing is
++        // paid, and `clean` refuses the free column: `.cleaned`.
++        // - 2·y₂ ≥ −256 (σ = +1, a = 2: raises, b = −256) and the lower side of the equality
++        //   (σ = +1, a = 1: raises, b = 0); neither is of the cut, and the larger |a| comes
++        //   first: the third row. Δ = |ĉ| / |a| = 2e-9 / 2 = 1e-9, exact (the coefficient is
++        //   2 × the double 1e-9); the row holds nothing else; the constant's error grows by
++        //   Δ·256 = 2.56e-7, exact, upward: the double above it, the 5.8e-24 being below its
++        //   unit in the last place (5.3e-23).
++        // - 2·y₂ ≤ 256 (σ = −1, a = 2: lowers) is not of the direction, though its |a| is the
++        //   larger: the equality's lower side pays, Δ = 2e-9 / 1 = 2e-9, y₀ gets Δ·0.5 = 1e-9,
++        //   exact, and the constant Δ·0 = 0.
++        // The mirror, y₂ replaced by −y₂ in every row (ĉ = +2e-9, s = −1 needed): −2·y₂ ≥ −256
++        // (σ = +1, a = −2: lowers) pays as the first; −2·y₂ ≤ 256 (σ = −1, a = −2: raises) is
++        // not used, and the equality's lower side (σ = +1, a = −1: lowers) pays as the second.
++        // The same numbers. The cut is then what `weakenedCut` and `clean` make of them: y₀,
++        // with its error 1e-9 and the upper bound −7 only, moves to 1e-9 − 1e-9 = 0 and leaves,
++        // or keeps 1e-9 and is dropped at −7; −2·y₁ ≥ about −2: y₁ ≤ 1.
++        let c0 = -5.000000000000004e-10
++        let (none, d) = (Double.infinity, 2 * 1e-9)
++        for sign in [1.0, -1] {
++            for (third, byTheThird) in [((-256.0, none), true), ((-none, 256.0), false)] {
++                let (cut, why) = try freeExactRowPaid(
++                    rows: [[c0, 1, sign * 1e-9], [-0.5, 0, sign], [0, 0, sign * 2]], rl: [-none, 0, third.0],
++                    ru: [1.5, 0, third.1], sign: sign,
++                    paid: { unpaid in
++                        var after = unpaid
++                        after.coefficient[2] = 0
++                        if byTheThird {
++                            #expect(Tableau.sumUpward(unpaid.constantError, 0x1p8 * (d / 2)) == (0x1p8 * (d / 2)).nextUp)
++                            after.constantError = (0x1p8 * (d / 2)).nextUp
++                        } else {
++                            after.coefficientError[0] = d / 2
++                        }
++                        return after
++                    })
++                #expect(cut != nil, "\(why)")
++            }
++        }
++    }
++
++    /// The finding's instance with `rows` (three columns, the third row's logical basic, the
++    /// sign of y₂ as `sign`): the substitution before the step is pinned, and `gomoryCut` gives
++    /// exactly the cut of the substitution that `paid` derives from it, which is violated at
++    /// the vertex by more than 0.99 and holds at the points of `freeExactFeasible`.
++    private func freeExactRowPaid(
++        rows: [[Double]], rl: [Double], ru: [Double], sign: Double,
++        paid: (GomoryCuts.Substitution) -> GomoryCuts.Substitution
++    ) throws -> (cut: Cut?, why: String) {
++        let point: [Double] = [-7, 1.5, sign * -3.5]
++        let status: [BasisStatus] = [.atUpper, .basic, .basic, .atUpper, .fixed, .basic]
++        let (lp, gomory, unpaid, bounds, result) = try freeExactRow(rows, rl: rl, ru: ru, status: status, point: point)
++        let why = "rows \(rows), sides \(rl) \(ru)"
++        try #require(unpaid.coefficient == [1e-9, -2, -sign * 2e-9] && unpaid.coefficientError == [0, 0, 0], "this holds today: \(why)")
++        try #require(unpaid.constant == -3 && unpaid.constantError > 0 && unpaid.constantError < 1e-23, "this holds today: \(why)")
++        try #require(2e-9 + 0 < Cut.floorRatio * 2, "below the floor of the step")
++        let expected = try #require(
++            freeCleanedCut(of: paid(unpaid), gomory: gomory, lp: lp, bounds: bounds, at: point), "the derived cut: \(why)")
++        guard case .success(let cut) = result else {
++            Issue.record("\(why): \(result), expected \(expected)")
++            return (nil, why)
++        }
++        #expect(freeSameCut(cut, expected), "\(why): \(cut), expected \(expected)")
++        #expect(cut.violation(at: point) > 0.99, "\(why): \(cut)")
++        for x in freeExactFeasible(sign: sign) {
++            #expect(cut.violation(at: x) <= 1e-9 * max(1, abs(x[0])), "\(why): \(x), \(cut)")
++        }
++        return (cut, why)
+     }
++
++    @Test func anExactSmallCoefficientWithoutASideOfItsDirectionKeepsTheAnswerOfToday() throws {
++        // −2⁻²¹·y₀ + y₁ + 2⁻²⁰·y₂ ≤ 1.5 and −2⁻⁵·y₀ + 2⁻⁴·y₂ ≤ 0, both at their upper sides,
++        // y₁ and y₂ basic, at (−7, 1.5, −3.5). The row of y₁ is y₁ = 1.5 − t₀ + 2⁻¹⁶·t₁ (t₀ and t₁
++        // the two slacks, y₀'s entry 2⁻²¹ − 2⁻²⁰·0.5 = 0), f₀ = 0.5, γ₀ = 1 / (1 − f₀) = 2 and
++        // γ₁ = 2⁻¹⁶ / f₀ = 2⁻¹⁵ (no small term: 2⁻¹⁵ is above 2e-6 × 2). y₂ gets −2·2⁻²⁰ − 2⁻¹⁵·2⁻⁴
++        // = −2⁻¹⁸, about −3.81e-6: exact, below the floor (about 4e-6) and below 0. Both sides
++        // that hold it lower it (σ = −1, a = 2⁻²⁰ and 2⁻⁴ > 0): no side raises it, nothing can
++        // bring it to 0, and the answer is today's, `.cleaned`.
++        let none = Double.infinity
++        let (_, _, unpaid, _, result) = try freeExactRow(
++            [[-0x1p-21, 1, 0x1p-20], [-0x1p-5, 0, 0x1p-4]], rl: [-none, -none], ru: [1.5, 0],
++            status: [.atUpper, .basic, .basic, .atUpper, .atUpper], point: [-7, 1.5, -3.5])
++        try #require(unpaid.coefficient == [0x1p-19, -2, -0x1p-18] && unpaid.coefficientError == [0, 0, 0], "\(unpaid)")
++        try #require(0x1p-18 < Cut.floorRatio * 2)
++        #expect(freeRefusedAsCleaned(result), "\(result)")
++    }
++
++    @Test func aSecondFreeColumnChargedByTheZeroingIsPaidByARowOfItsOwn() throws {
++        // The finding's instance with a fourth column y₃, free, in the equality row, and a row of
++        // its own: −0.5·y₀ + y₂ + y₃ = 4 and y₃ = 4, both fixed, y₁, y₂ and y₃ basic, at
++        // (−7, 1.5, −3.5, 4). The row of y₁ and its cut are the finding's: before the step
++        // (1e-9, −2, −2e-9, 0), every error 0, the constant −3 with its error of 5.8e-24.
++        // y₂ is brought to 0 by the lower side of the equality row (σ = +1, a = 1, b = 4; the
++        // first row lowers it): Δ = 2e-9, y₀ gets Δ·0.5 = 1e-9, y₃ gets Δ·1 = 2e-9 and the
++        // constant Δ·4 = 8e-9, each exact and the sum upward. y₃ now carries an error, and the
++        // pays of today take it (step 3: 0 within ±2e-9, below the floor): the equality row holds
++        // the paid y₂, so y₃'s own row, both of its sides (`R12_two_pays_reach_zero`): up to
++        // H = 2e-9, Δ₁ = (2e-9 + 2e-9) / 1 = 4e-9 and the constant 4·Δ₁ = 1.6e-8; then from H, now
++        // exact, to 0, Δ₂ = 2e-9 and the constant 4·Δ₂ = 8e-9. y₃ leaves the cut, y₀ keeps its
++        // error 1e-9, the constant's error is 5.8e-24 + 8e-9 + 1.6e-8 + 8e-9, each sum upward.
++        let c0 = -5.000000000000004e-10
++        let (none, d) = (Double.infinity, 2 * 1e-9)
++        let point: [Double] = [-7, 1.5, -3.5, 4]
++        let (lp, gomory, unpaid, bounds, result) = try freeExactRow(
++            [[c0, 1, 1e-9, 0], [-0.5, 0, 1, 1], [0, 0, 0, 1]], rl: [-none, 4, 4], ru: [1.5, 4, 4],
++            status: [.atUpper, .basic, .basic, .basic, .atUpper, .fixed, .fixed], point: point)
++        try #require(unpaid.coefficient == [1e-9, -2, -d, 0] && unpaid.coefficientError == [0, 0, 0, 0], "\(unpaid)")
++        var paid = unpaid
++        (paid.coefficient[2], paid.coefficientError[0]) = (0, d / 2)
++        paid.constantError = Tableau.sumUpward(Tableau.sumUpward(Tableau.sumUpward(unpaid.constantError, 4 * d), 8 * d), 4 * d)
++        let expected = try #require(freeCleanedCut(of: paid, gomory: gomory, lp: lp, bounds: bounds, at: point))
++        // Without the pays of y₃ the cut is refused: y₃ keeps its error 2e-9 and no bound.
++        var unpaidY3 = paid
++        (unpaidY3.coefficientError[3], unpaidY3.constantError) = (d, Tableau.sumUpward(unpaid.constantError, 4 * d))
++        #expect(GomoryCuts.weakenedCut(of: unpaidY3, row: gomory, bounds: bounds).map { _ in 0 } == .failure(.unbounded(column: 3)))
++        guard case .success(let cut) = result else {
++            Issue.record("\(result), expected \(expected)")
++            return
++        }
++        #expect(freeSameCut(cut, expected), "\(cut), expected \(expected)")
++        #expect(cut.violation(at: point) > 0.99, "\(cut)")
++        for x in freeExactFeasible(sign: 1, rest: { _ in [4] }) {
++            #expect(cut.violation(at: x) <= 1e-9 * max(1, abs(x[0])), "\(x), \(cut)")
++        }
++    }
++
++    @Test func aSecondFreeColumnChargedByTheZeroingWithoutARowKeepsTheAnswerOfToday() throws {
++        // The finding's instance with y₃ free in two equality rows that both hold y₂:
++        // −y₀ + y₂ + y₃ = 0 and y₂ − y₃ = 0, both fixed, y₁, y₂ and y₃ basic, at
++        // (−7, 1.5, −3.5, −3.5); the row of y₁ and its cut are the finding's, (1e-9, −2, −2e-9, 0)
++        // before the step, every error 0. Either row raises y₂ (σ = +1, a = 1); the lower row
++        // pays it to 0 and charges y₃ with 2e-9; then every row that holds y₃ holds the paid y₂,
++        // and y₃ keeps its error: the step gives no cut, and the answer is today's, `.cleaned`
++        // (not `.unbounded`, which is the step's and not the row's).
++        let c0 = -5.000000000000004e-10
++        let none = Double.infinity
++        let (_, _, unpaid, _, result) = try freeExactRow(
++            [[c0, 1, 1e-9, 0], [-1, 0, 1, 1], [0, 0, 1, -1]], rl: [-none, 0, 0], ru: [1.5, 0, 0],
++            status: [.atUpper, .basic, .basic, .basic, .atUpper, .fixed, .fixed], point: [-7, 1.5, -3.5, -3.5])
++        try #require(unpaid.coefficient == [1e-9, -2, -2e-9, 0] && unpaid.coefficientError == [0, 0, 0, 0], "\(unpaid)")
++        #expect(freeRefusedAsCleaned(result), "\(result)")
++    }
++
++    @Test func aRowThatHasACutTodayKeepsItBitForBit() throws {
++        // A row with a cut today whose substitution holds an exact coefficient below the floor
++        // of the step on a free column. −2⁻²¹·y₀ + y₁ + 2⁻²⁰·y₂ + 0.5·y₃ ≤ 1.5 and
++        // −2⁻⁵·y₀ + 2⁻⁴·y₂ + 2⁻⁴⁵·y₃ ≤ 0 at their upper sides, y₃ = 0 fixed, 2·y₂ ≥ −256 with
++        // its logical basic; y₁, y₂, y₃ basic, at (−7, 1.5, −3.5, 0). The row of y₁ is that of
++        // `anExactSmallCoefficientWithoutASideOfItsDirectionKeepsTheAnswerOfToday` (γ₀ = 2,
++        // γ₁ = 2⁻¹⁵); y₂ gets the exact −2⁻¹⁸, below the floor, and y₃ gets −2·0.5 − 2⁻¹⁵·2⁻⁴⁵
++        // = −1 − 2⁻⁶⁰, stored −1 with the error 2⁻⁶⁰. Today's pays: y₃ by the first row's side
++        // (of the cut, the larger |a|), which charges y₂; y₂ then carries an error and is
++        // brought to 0 by 2·y₂ ≥ −256 (step 3). Bringing the exact y₂ to 0 first, as the
++        // reviewer's experiment did for every row, takes that row for y₂ and leaves y₃ to
++        // y₃ = 0: another cut. The cut of today, pinned from the code before the repair:
++        // columns [1, 3], (−1.9999999999999993, −1.0000000000000002), the right-hand side
++        // −2.00047493281005 and the efficacy 0.4470011990903542, bit for bit.
++        let none = Double.infinity
++        let (_, _, unpaid, _, result) = try freeExactRow(
++            [[-0x1p-21, 1, 0x1p-20, 0.5], [-0x1p-5, 0, 0x1p-4, 0x1p-45], [0, 0, 0, 1], [0, 0, 2, 0]],
++            rl: [-none, -none, 0, -256], ru: [1.5, 0, 0, none],
++            status: [.atUpper, .basic, .basic, .basic, .atUpper, .atUpper, .fixed, .basic], point: [-7, 1.5, -3.5, 0])
++        try #require(unpaid.coefficient == [0x1p-19, -2, -0x1p-18, -1] && unpaid.coefficientError == [0, 0, 0, 0x1p-60], "\(unpaid)")
++        try #require(0x1p-18 < Cut.floorRatio * 2)
++        let cut = try #require(try? result.get(), "\(result)")
++        #expect(cut.columns == [1, 3] && cut.family == .gomory, "\(cut)")
++        #expect(cut.coefficients.map(\.bitPattern) == [0xbfff_ffff_ffff_fffd, 0xbff0_0000_0000_0001], "\(cut)")
++        #expect(cut.lower.bitPattern == 0xc000_00f9_0067_1880 && cut.efficacy.bitPattern == 0x3fdc_9baa_ead7_6a30, "\(cut)")
++    }
+ }

@@ -1,0 +1,10 @@
+{
+ "step": "CUT-21.4",
+ "cells": [
+  {
+   "old": "The step took 110 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 133,928 tokens, 5.7 minutes; `handoff/review-cut21.4/report.md`): 3 findings, none critical or high; all settled. The reviewer read the step's own cut of the files (the same bytes as `refs/steps/CUT-21.4`, compared before the review was recorded); the findings were settled after step 6 was in, with no code line changed (`handoff/review-cut21/SETTLED-steps.md`, mutants in `handoff/redgreen-cut21/cut21-review-mutants.tsv`). `aLowerBoundAboveZeroIsOwedNothing` (the price of a coefficient without its `max(0, …)` passed every earlier test and cuts off the point (0, 1, −0.3) of the reviewer's model: two mutants) and `theSideIsStoredNotBelowASumThatIsNoDouble` (the side stored to nearest: one mutant); a note for CUT-22 that a rounded number on a free column ends a chain (item 51 (e)). The reviewer's own 20,000 cases in exact fractions, with subnormal and huge numbers and bounds on either side of 0: 9,390 aggregated, none not implied."
+  }
+ ],
+ "note": "aggregate built (returns MIRBase?; every number stored on the side on which the base is implied, a bound of the column paying; nil on a free column that would need a price). Review of CUT-21.4 (Opus 5.5 high, 133,928 tokens, 5.7 min): 3 findings, none critical or high, all settled: aLowerBoundAboveZeroIsOwedNothing (two mutants, one of them cuts off a point), theSideIsStoredNotBelowASumThatIsNoDouble (one mutant), a note for CUT-22."
+}

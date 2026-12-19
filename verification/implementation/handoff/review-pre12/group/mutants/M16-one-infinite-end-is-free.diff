@@ -1,0 +1,11 @@
+--- Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 02:07:45
++++ Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 02:14:17
+@@ -253,7 +253,7 @@
+     /// column), and it stops at the second entry; no allocation.
+     func freeSingletonEntry(column j: Int) -> (row: Int, coefficient: Double)? {
+         guard columnActive[j], !isInteger[j] else { return nil }
+-        let free = xl[j] == -.infinity && xu[j] == .infinity
++        let free = xl[j] == -.infinity || xu[j] == .infinity
+         let a = lp.a
+         var row = -1
+         var coefficient = 0.0

@@ -1,0 +1,2479 @@
+diff --git a/Sources/ZTronLPBranchAndBound/Constants.swift b/Sources/ZTronLPBranchAndBound/Constants.swift
+index 92be8c47..c9513de8 100644
+--- a/Sources/ZTronLPBranchAndBound/Constants.swift
++++ b/Sources/ZTronLPBranchAndBound/Constants.swift
+@@ -112,6 +112,20 @@ enum BranchAndBoundConstants {
+     /// rule as it is computed, then `T8_oracle` of `verification/lean/KnapsackTolerance.lean`).
+     static let coverOracleFeasibility = 1e-9
+ 
++    // MARK: - Mixed-integer rounding cuts (§6.10)
++
++    /// `MIRCuts.vubTightness`: how near to its variable upper bound `u·y` a continuous column
++    /// must be at the point, in absolute value, for that bound to be the one it is measured
++    /// from in the bound substitution (§6.10 step 1, "tight at x*").
++    /// Protects: nothing of a cut's validity, which holds for either bound; it decides which
++    /// columns are substituted through their binary: those within this distance of `u·y`, in
++    /// the column's own unit. It is not the tolerance of the LP solve behind the point: a row
++    /// missed by τ puts the column τ over the size of its coefficient from `u·y`, and where
++    /// `u·y` is above 2³³ one unit in the last place is more than this number. A column that
++    /// misses the test is measured from a simple bound, which costs the cut strength alone.
++    /// (§6.10 gives the number and not its reason.)
++    static let mirVubTightness = 1e-6
++
+     // MARK: - Selection (§6.7)
+ 
+     /// `CutPool.identityTolerance`: how far two coefficients or two right-hand sides may be
+diff --git a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+new file mode 100644
+index 00000000..f87c7c7e
+--- /dev/null
++++ b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+@@ -0,0 +1,442 @@
++// Mixed-integer rounding cuts (specification v0.2 §6.10): the base inequality of a problem
++// row and its bound substitution (CUT-19, §6.10 step 1). The rounding formula, the divisors
++// and the cut itself are CUT-20; nothing here is a cut yet, chooses among cuts or is called
++// from the search.
++
++import ZTronLPCore
++
++/// A base inequality `Σ_t coefficients[t]·x[columns[t]] ≤ rhs` over structural columns
++/// (§6.10): one side of a problem row, as `MIRCuts.mirBases(row:lp:)` returns it.
++///
++/// **Form.** `columns` is strictly ascending (so no column twice), `coefficients[t]` belongs
++/// to `columns[t]`, and no coefficient is exactly 0. `mirBases` establishes that, and returns
++/// finite coefficients and a finite `rhs`; a base built by hand must keep all of it, because
++/// the substitutions read one term per column and take the numbers as finite.
++struct MIRBase: Sendable, Equatable {
++    /// Structural columns, strictly ascending.
++    var columns: [Int32]
++    /// `coefficients[t]` multiplies `x[columns[t]]`; as many as `columns`.
++    var coefficients: [Double]
++    /// The right-hand side: the base is read as `Σ a_j·x_j ≤ rhs`.
++    var rhs: Double
++
++    /// The part of the form that is checked: as many coefficients as columns, and columns
++    /// strictly ascending. That no coefficient is exactly 0 is promised and not looked at here.
++    var isWellFormed: Bool {
++        columns.count == coefficients.count && zip(columns, columns.dropFirst()).allSatisfy { $0 < $1 }
++    }
++}
++
++/// A base inequality whose continuous columns are replaced by their distances from a bound
++/// (§6.10 step 1, first half), as `MIRCuts.substituteContinuous` returns it:
++///
++///     Σ_p integerCoefficients[p]·x[integerColumns[p]]  +  Σ_q c′_q·t_q  ≤  rhs
++///
++/// with every `t_q ≥ 0` at the points that keep the bound it is measured from. The integer
++/// columns are still the problem's own; `MIRCuts.substituteIntegers` replaces them.
++struct ContinuousSubstitution: Sendable, Equatable {
++    /// What a continuous column was replaced by.
++    enum Kind: Sendable, Equatable {
++        /// `x = xl + t`: t is the distance above the lower bound.
++        case lowerBound
++        /// `x = xu − t`: t is the distance below the upper bound.
++        case upperBound
++        /// `x = bound·y − t` for the binary column `binary`: t is the distance below the
++        /// variable upper bound.
++        case variableUpperBound(binary: Int32, bound: Double)
++    }
++
++    /// One continuous column of the row, as its distance `t` from a bound.
++    struct Term: Sendable, Equatable {
++        /// The structural column `x` that `t` is measured on.
++        var column: Int32
++        /// `c′`, the coefficient of `t`: the column's own for `.lowerBound`, its negation for
++        /// the other two kinds.
++        var coefficient: Double
++        /// The bound `t` is measured from.
++        var kind: Kind
++    }
++
++    /// The integer columns of the row, strictly ascending: those of the base, and the binary
++    /// of every variable upper bound used, less the columns whose coefficient comes to 0.
++    var integerColumns: [Int32]
++    /// Their coefficients; none is exactly 0.
++    var integerCoefficients: [Double]
++    /// One term per continuous column of the base whose coefficient is not 0, in the order of
++    /// the base.
++    var continuousTerms: [Term]
++    /// The right-hand side, with the constants of the simple bounds taken off.
++    var rhs: Double
++}
++
++/// A base inequality after bound substitution (§6.10 step 1), as
++/// `MIRCuts.substituteIntegers` returns it:
++///
++///     Σ a′_j·x̄_j  +  Σ c′_j·t_j  ≤  rhs        (rhs is b′)
++///
++/// with every `x̄_j` an integer that is at least 0, and every `t_j` at least 0, at the points
++/// of the problem (`I3_integer`, `I4_shift_nonneg`, `I4_complement_nonneg`, `C1_lower`,
++/// `C2_upper`, `C3_vub` of `verification/lean/MIRSubstitution.lean`).
++/// In exact arithmetic it is the base inequality itself, with the same slack at every point
++/// (`S3_slack_kept`, which takes as given that the terms of one integer column are summed
++/// into one); as stored, each coefficient is the base's or its negation, exactly, or a sum of
++/// products rounded to nearest (the coefficient of a binary that gained from a variable upper
++/// bound), and `rhs` is the base's less a sum of products rounded to nearest.
++struct SubstitutedRow: Sendable, Equatable {
++    /// One integer column of the row, as `x̄`.
++    struct IntegerTerm: Sendable, Equatable {
++        /// The structural column `x` that `x̄` stands for.
++        var column: Int32
++        /// `a′`, the coefficient of `x̄`: the column's own where it is shifted, its negation
++        /// where it is complemented.
++        var coefficient: Double
++        /// `false`: `x̄ = x − L`, L the column's lower bound rounded down to an integer.
++        /// `true`: `x̄ = U − x`, U its upper bound rounded up to an integer.
++        var complemented: Bool
++        /// The upper bound of `x̄`: `U − L`, or `+∞` where the column has no bound on the
++        /// other side.
++        var upper: Double
++    }
++
++    /// The integer terms, in ascending order of column.
++    var integerTerms: [IntegerTerm]
++    /// The continuous terms, in the order of the base (ascending column): the column, `c′`
++    /// and the bound its `t` is measured from, as `substituteContinuous` left them.
++    var continuousTerms: [ContinuousSubstitution.Term]
++    /// `b′`.
++    var rhs: Double
++}
++
++/// From a problem row to its base inequalities and their substituted form (§6.10 step 1).
++///
++/// **Validity.** `mirBases` returns the sides of a row as they are stored;
++/// `variableUpperBounds` reads bounds that rows of the problem state, each rounded to the side
++/// on which it stays a bound; the two substitutions return the inequality they were given in
++/// other variables, or nothing. `nil` and an empty list are always valid. The substitutions
++/// round no coefficient and no right-hand side towards a stronger inequality on purpose, and
++/// none away from one either: their sums and products are to nearest, so a substituted row is
++/// the base up to rounding. The relaxation that pays for that rounding belongs to the cut
++/// (§6.10 step 5).
++enum MIRCuts {
++    /// How near to its variable upper bound a continuous column must be at the point for the
++    /// bound to be the one substituted: `|u·y* − x*| ≤ vubTightness`, absolute (§6.10 step 1,
++    /// "tight at x*"; 1e-6, `BranchAndBoundConstants.mirVubTightness`).
++    static let vubTightness = BranchAndBoundConstants.mirVubTightness
++
++    // MARK: CUT-19.3: the base inequalities of a row
++
++    /// The base inequalities of row i of `lp`: `Σ a_j·x_j ≤ ru_i` when `ru_i` is finite, then
++    /// `Σ (−a_j)·x_j ≤ −rl_i` when `rl_i` is finite. A ranged row and an equality row give
++    /// both, a row with one side one, a free row none.
++    ///
++    /// **Validity.** Both hold at every point that satisfies the row exactly, and together
++    /// they are the row (`B1_bases_hold`, `B2_bases_give_row` of
++    /// `verification/lean/MIRSubstitution.lean`). Where fewer bases are returned than the row
++    /// has sides (a side that is a NaN, an entry that is not finite), what is returned is a
++    /// relaxation of the row. The
++    /// coefficients are the stored entries or their negations and the right-hand side is the
++    /// side or its negation: every number is exact.
++    ///
++    /// **The terms** are the row's stored entries that are not exactly 0, in the order of the
++    /// matrix (ascending column). A row whose entries are all 0, or that has none, gives its
++    /// bases without a term. A row with an entry that is infinite or a NaN gives none: what
++    /// such a row says of a point is not an inequality between numbers.
++    ///
++    /// **Assumes** that `lp.aT` is the transpose of `lp.a` with each row's entries in
++    /// ascending column order and no column twice, which `CompiledLP` builds itself unless it
++    /// is handed one. A scaled working copy is not refused here: it gives the bases of the
++    /// scaled rows, over the scaled columns. The substitutions refuse one (their
++    /// precondition), so no rounded row comes of it.
++    ///
++    /// Cost: O(length of row i).
++    ///
++    /// - Precondition: `0 ≤ i < lp.m`.
++    static func mirBases(row i: Int, lp: CompiledLP) -> [MIRBase] {
++        precondition(0 <= i && i < lp.m, "MIRCuts: row \(i) of \(lp.m)")
++        var columns: [Int32] = []
++        var coefficients: [Double] = []
++        for k in lp.aT.colStart[i]..<lp.aT.colStart[i + 1] {
++            let a = lp.aT.values[k]
++            if a == 0 { continue }
++            guard a.isFinite else { return [] }
++            columns.append(lp.aT.rowIndex[k])
++            coefficients.append(a)
++        }
++        var bases: [MIRBase] = []
++        if lp.ru[i].isFinite {
++            bases.append(MIRBase(columns: columns, coefficients: coefficients, rhs: lp.ru[i]))
++        }
++        if lp.rl[i].isFinite {
++            bases.append(MIRBase(columns: columns, coefficients: coefficients.map { -$0 }, rhs: -lp.rl[i]))
++        }
++        return bases
++    }
++
++    // MARK: CUT-19.4: variable upper bounds
++
++    /// The variable upper bounds of `lp`: for a continuous column x, a binary column y and a
++    /// bound u > 0 with `x ≤ u·y` at every point of the problem, read from the rows that say
++    /// exactly that. Keyed by the continuous column.
++    ///
++    /// **The rows read** have exactly two stored entries that are not 0, `a_x` on a
++    /// continuous column and `a_y` on a binary one, and say `x − u·y ≤ 0` on either side:
++    /// - the upper side, `a_x·x + a_y·y ≤ 0` (`ru_i` is 0), with `a_x > 0` and `a_y < 0`; or
++    /// - the lower side, `0 ≤ a_x·x + a_y·y` (`rl_i` is 0), with `a_x < 0` and `a_y > 0`.
++    /// In both `u = |a_y| / |a_x|` (`V1_positive`, `V2_negative` of
++    /// `verification/lean/MIRSubstitution.lean`).
++    /// An equality row at 0 is read on the one side whose signs fit. No bound is read from:
++    /// - a side that is not 0. Above 0 the row states no bound of this form
++    ///   (`V6_nonzero_side`); below 0 it states a stronger one, `x ≤ u·y − c`, which is left
++    ///   unread because the specification's row reads sides of 0 alone;
++    /// - the other signs on either side: they say `x ≤ −u·y` (a bound that is not above 0), or
++    ///   bound x from below, or say nothing of x from above;
++    /// - two continuous columns, or an integer column that is not binary.
++    ///
++    /// **Binary** is what it is for the cover cuts: an integer column whose bounds in `lp` are
++    /// exactly 0 and 1. **Continuous** is every column that is not an integer column.
++    ///
++    /// **The bound is rounded upward** (`Tableau.quotientUpward`): never below `|a_y| / |a_x|`.
++    /// A larger bound is still one, because y is at least 0 (`V3_round_up`, and `C4_vub_rounded`
++    /// for the substitution through it); the quotient to nearest can
++    /// be below the exact one, and then `x ≤ u·y` fails at a point of the row with y = 1
++    /// (`V4_round_down_fails`). A quotient that overflows gives no bound.
++    ///
++    /// **Exact points only.** `x ≤ u·y` holds at the points that satisfy the row exactly. At a
++    /// point that a solver admits with a tolerance τ on the row, x can be above `u·y` by
++    /// `τ / |a_x|`, which is large where `a_x` is small, and rounding u upward does not help
++    /// where y is 0. The distance `t = u·y − x` of the substitution is then below 0 by as
++    /// much, and the cut built on it has to carry that (CUT-20).
++    ///
++    /// **One bound per column:** the row of lowest index that gives one. The rows are scanned
++    /// once, in order. A column with several such rows keeps the first, whichever of them a
++    /// point is tight on.
++    ///
++    /// Cost: O(n + m + nnz).
++    ///
++    /// - Precondition: `lp.scaling == nil` (a scaled column is `x_j / s_j`, which is not
++    ///   binary where `x_j` is).
++    static func variableUpperBounds(of lp: CompiledLP) -> [Int32: (binary: Int32, bound: Double)] {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        let isInteger = lp.integerMask()
++        var found: [Int32: (binary: Int32, bound: Double)] = [:]
++        for i in 0..<lp.m {
++            // The first two entries that are not 0, and whether there is a third.
++            var first: (column: Int32, value: Double)?
++            var second: (column: Int32, value: Double)?
++            var others = false
++            for k in lp.aT.colStart[i]..<lp.aT.colStart[i + 1] where lp.aT.values[k] != 0 {
++                let entry = (column: lp.aT.rowIndex[k], value: lp.aT.values[k])
++                if first == nil {
++                    first = entry
++                } else if second == nil {
++                    second = entry
++                } else {
++                    others = true
++                    break
++                }
++            }
++            guard !others, let first, let second else { continue }
++            // At most one of the two orders has a continuous column and then a binary one.
++            for (x, y) in [(first, second), (second, first)] {
++                let (j, b) = (Int(x.column), Int(y.column))
++                guard !isInteger[j], isInteger[b], lp.xl[b] == 0, lp.xu[b] == 1 else { continue }
++                guard found[x.column] == nil else { continue }
++                let upperSide = lp.ru[i] == 0 && x.value > 0 && y.value < 0
++                let lowerSide = lp.rl[i] == 0 && x.value < 0 && y.value > 0
++                guard upperSide || lowerSide else { continue }
++                // A NaN entry fails both sign tests above; an infinite one is left out here.
++                guard x.value.isFinite, y.value.isFinite else { continue }
++                let bound = Tableau.quotientUpward(abs(y.value), abs(x.value))
++                guard bound.isFinite, bound > 0 else { continue }
++                found[x.column] = (binary: y.column, bound: bound)
++            }
++        }
++        return found
++    }
++
++    // MARK: CUT-19.5: the continuous columns
++
++    /// `base` with every continuous column replaced by its distance from a bound (§6.10 step
++    /// 1), or `nil` where a continuous column has no bound to be measured from.
++    ///
++    /// **Per term `a_j·x_j` of a continuous column,** in the order of the base:
++    /// - **a variable upper bound** `x_j ≤ u·y` (`vubs[j]`) that is tight at the point,
++    ///   `|u·y* − x*_j| ≤ vubTightness`: `x_j = u·y − t`. The term becomes `(a_j·u)·y − a_j·t`:
++    ///   the binary y gains `a_j·u`, t gets `−a_j`, and `rhs` is unchanged (`C3_vub` of
++    ///   `verification/lean/MIRSubstitution.lean`);
++    /// - otherwise **the nearer simple bound**: `x_j = xl_j + t` when `x*_j − xl_j` is at most
++    ///   `xu_j − x*_j` or the upper bound is infinite: t gets `a_j` and `a_j·xl_j` goes off
++    ///   `rhs` (`C1_lower`); else `x_j = xu_j − t`: t gets `−a_j` and `a_j·xu_j` goes off `rhs`
++    ///   (`C2_upper`). A bound that is infinite or a NaN is no bound; a tie goes to the lower one;
++    /// - a column with **no finite bound** and no tight variable upper bound: `nil`.
++    ///
++    /// **The integer columns** keep their terms. The binary of a variable upper bound that is
++    /// used is one of them whether the base holds it or not; its coefficient is its own, if
++    /// it has one, plus the gains in the order of the base, summed to nearest. A coefficient
++    /// that comes to exactly 0 is not stored: `0·y` says nothing of y.
++    ///
++    /// **Validity.** In exact arithmetic the row returned has the slack of the base at every
++    /// point (`S1_continuous`), and every t is at least 0 at the points that keep the bound it
++    /// is measured from (the second halves of `C1_lower`, `C2_upper`, `C3_vub`; for a variable upper bound that is `x_j ≤ u·y`, which
++    /// `variableUpperBounds` reads from a row of the problem). Whichever bound is taken, the
++    /// row is the same inequality: the point decides only which form, never whether it holds.
++    /// As computed, the products `a_j·u`, `a_j·xl_j`, `a_j·xu_j` and the sums are to nearest.
++    /// **The size of that rounding** is that of the summands, not of what is left of them: a
++    /// right-hand side that comes to nearly 0 from products of size 1e6 is off by the rounding
++    /// of 1e6, and a coefficient whose gains cancel can come to 0 and be left out where the
++    /// exact one is not 0. The row returned does not say how large its summands were; the cut
++    /// that relaxes it reads them again from the base, the bounds and the problem (CUT-20).
++    ///
++    /// **`nil`** also where the right-hand side or the coefficient of an integer column does
++    /// not come to a finite number, which an entry of the base that is not finite brings about.
++    ///
++    /// Cost: O(terms · log terms), and O(n) for the flags when they are not handed in.
++    ///
++    /// - Parameters:
++    ///   - x: the point the row is wanted for, of which the structural values are read.
++    ///   - vubs: the variable upper bounds of `lp`, as `variableUpperBounds(of:)` gives them.
++    ///   - integer: one flag per structural column, of which the first `lp.n` are read; `nil`
++    ///     for `lp.integerMask()`. The flags must agree with the mask `vubs` was read with on
++    ///     the columns of `vubs`, and nothing checks it: the binary of a bound that is used
++    ///     comes out among the integer columns whatever its flag says, and a column flagged
++    ///     integer is never measured from its variable bound.
++    /// - Precondition: `lp.scaling == nil`; `base.isWellFormed` and its columns are columns of
++    ///   `lp`; `x` has at least `lp.n` values; `integer`, when given, has at least `lp.n`.
++    static func substituteContinuous(
++        _ base: MIRBase, x: [Double], lp: CompiledLP, vubs: [Int32: (binary: Int32, bound: Double)],
++        integer: [Bool]? = nil
++    ) -> ContinuousSubstitution? {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        precondition(base.isWellFormed, "MIRCuts: a base with its columns out of order")
++        precondition(x.count >= lp.n, "MIRCuts: a point of \(x.count) values for \(lp.n) columns")
++        let isInteger = integer ?? lp.integerMask()
++        precondition(isInteger.count >= lp.n, "MIRCuts: \(isInteger.count) flags for \(lp.n) columns")
++        // The integer terms as they come: a column's own from the base, a gain where it arises.
++        var integerTerms: [(column: Int32, coefficient: Double, gained: Bool)] = []
++        var continuousTerms: [ContinuousSubstitution.Term] = []
++        var rhs = base.rhs
++        for (t, column) in base.columns.enumerated() {
++            let (j, a) = (Int(column), base.coefficients[t])
++            if a == 0 { continue }
++            if isInteger[j] {
++                integerTerms.append((column, a, false))
++                continue
++            }
++            if let vub = vubs[column], abs(vub.bound * x[Int(vub.binary)] - x[j]) <= vubTightness {
++                integerTerms.append((vub.binary, a * vub.bound, true))
++                continuousTerms.append(
++                    .init(
++                        column: column, coefficient: -a,
++                        kind: .variableUpperBound(binary: vub.binary, bound: vub.bound)))
++                continue
++            }
++            let (lower, upper) = (lp.xl[j], lp.xu[j])
++            if lower.isFinite && (!upper.isFinite || x[j] - lower <= upper - x[j]) {
++                continuousTerms.append(.init(column: column, coefficient: a, kind: .lowerBound))
++                rhs -= a * lower
++            } else if upper.isFinite {
++                continuousTerms.append(.init(column: column, coefficient: -a, kind: .upperBound))
++                rhs -= a * upper
++            } else {
++                return nil
++            }
++        }
++        guard rhs.isFinite else { return nil }
++        // One term per integer column: by column; within a column its own coefficient first
++        // (the base has it once at most), then its gains by position, the base's order.
++        let order = integerTerms.indices.sorted {
++            let (first, second) = (integerTerms[$0], integerTerms[$1])
++            if first.column != second.column { return first.column < second.column }
++            if first.gained != second.gained { return second.gained }
++            return $0 < $1
++        }
++        var integerColumns: [Int32] = []
++        var integerCoefficients: [Double] = []
++        var p = 0
++        while p < order.count {
++            let column = integerTerms[order[p]].column
++            var sum = integerTerms[order[p]].coefficient
++            p += 1
++            while p < order.count, integerTerms[order[p]].column == column {
++                sum += integerTerms[order[p]].coefficient
++                p += 1
++            }
++            guard sum.isFinite else { return nil }
++            if sum != 0 {
++                integerColumns.append(column)
++                integerCoefficients.append(sum)
++            }
++        }
++        return ContinuousSubstitution(
++            integerColumns: integerColumns, integerCoefficients: integerCoefficients,
++            continuousTerms: continuousTerms, rhs: rhs)
++    }
++
++    // MARK: CUT-19.6: the integer columns
++
++    /// `row` with every integer column replaced by `x̄ ≥ 0` (§6.10 step 1), or `nil` where an
++    /// integer column has no bound to be measured from.
++    ///
++    /// **Per term `a_j·x_j`,** in the order of the row, with `L = ⌊xl_j⌋` and `U = ⌈xu_j⌉`:
++    /// - **complemented**, `x_j = U − x̄`, when the point is nearer to the upper bound,
++    ///   `U − x*_j < x*_j − L`, or the lower bound is infinite: x̄ gets `−a_j` and `a_j·U` goes
++    ///   off `rhs` (`I2_complement` of `verification/lean/MIRSubstitution.lean`);
++    /// - **shifted**, `x_j = L + x̄`, otherwise (a tie too): x̄ gets `a_j` and `a_j·L` goes off
++    ///   `rhs` (`I1_shift`);
++    /// - a column with **no finite bound**: `nil`. A bound that is infinite or a NaN is no
++    ///   bound. A column with one bound is measured from that one, wherever the point is
++    ///   (§6.10: only a column "with no finite bound on the side needed" disqualifies the row).
++    ///
++    /// **The bounds are rounded outward to integers.** On integer bounds, which is what an
++    /// integer column has but for dirt, that changes nothing: `x_j = xl_j + x̄` and
++    /// `x_j = xu_j − x̄` as §6.10 has them. On a bound that is not an integer it is what keeps
++    /// x̄ an integer, which the rounding of CUT-20 needs: `x − xl` is none for an integer x
++    /// (`I5_fractional_bound`), `x − ⌊xl⌋` is one (`I3_integer`). And it keeps `x̄ ≥ 0` at every
++    /// integer point within less than 1 of the bound (`I4_shift_nonneg`,
++    /// `I4_complement_nonneg`), the points a solver admits with a tolerance; rounding inward
++    /// would not (`I6_inward_rounding_loses`: a lower bound of 3.0000000001 admits 3, and
++    /// 3 − 4 < 0).
++    ///
++    /// **`upper`** of a term is `U − L` to nearest, the upper bound of x̄ (`I7_range`), or `+∞` where
++    /// the other bound is none.
++    ///
++    /// **Validity.** In exact arithmetic the row returned has the slack of `row` at every
++    /// point (`S2_integer`), so with `substituteContinuous` before it, that of the base
++    /// (`S3_slack_kept`). The
++    /// coefficients are the row's or their negations, exactly; the products `a_j·L`, `a_j·U`
++    /// and the differences that take them off `rhs` are to nearest.
++    ///
++    /// **`nil`** also where the right-hand side is not finite.
++    ///
++    /// Cost: O(terms).
++    ///
++    /// - Parameter x: the point the row is wanted for, of which the structural values are read.
++    /// - Precondition: `lp.scaling == nil` (a scaled column is not an integer where the
++    ///   problem's is); the integer columns of `row` are columns of `lp`; `x` has at least
++    ///   `lp.n` values.
++    static func substituteIntegers(_ row: ContinuousSubstitution, x: [Double], lp: CompiledLP) -> SubstitutedRow? {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        precondition(x.count >= lp.n, "MIRCuts: a point of \(x.count) values for \(lp.n) columns")
++        var terms: [SubstitutedRow.IntegerTerm] = []
++        terms.reserveCapacity(row.integerColumns.count)
++        var rhs = row.rhs
++        for (p, column) in row.integerColumns.enumerated() {
++            let (j, a) = (Int(column), row.integerCoefficients[p])
++            if a == 0 { continue }
++            // Rounding leaves an infinity and a NaN as they are.
++            let (lower, upper) = (lp.xl[j].rounded(.down), lp.xu[j].rounded(.up))
++            let range = lower.isFinite && upper.isFinite ? upper - lower : Double.infinity
++            if upper.isFinite && (!lower.isFinite || upper - x[j] < x[j] - lower) {
++                terms.append(.init(column: column, coefficient: -a, complemented: true, upper: range))
++                rhs -= a * upper
++            } else if lower.isFinite {
++                terms.append(.init(column: column, coefficient: a, complemented: false, upper: range))
++                rhs -= a * lower
++            } else {
++                return nil
++            }
++        }
++        guard rhs.isFinite else { return nil }
++        return SubstitutedRow(integerTerms: terms, continuousTerms: row.continuousTerms, rhs: rhs)
++    }
++}
+diff --git a/Sources/ZTronLPTestSupport/Enumeration.swift b/Sources/ZTronLPTestSupport/Enumeration.swift
+index 3ac184b7..b9e05926 100644
+--- a/Sources/ZTronLPTestSupport/Enumeration.swift
++++ b/Sources/ZTronLPTestSupport/Enumeration.swift
+@@ -5,6 +5,11 @@
+ // is clever, so that nothing here needs an oracle of its own. It computes its own row
+ // activities and its own violations, so that it shares nothing with the package's checker
+ // (`CompiledLP.maxViolation(at:)`) either.
++//
++// A small mixed model has few enough integer assignments to list those (§6.10, CUT-19): the
++// continuous columns of each are left to an LP solver that the caller hands in as a closure,
++// so that this target imports no engine. That part does rest on something else: the solver's
++// answers are taken as they come.
+ 
+ import ZTronLPCore
+ 
+@@ -171,4 +176,232 @@ public enum IntegerEnumeration {
+         }
+         return best
+     }
++
++    // MARK: Mixed models (CUT-19, §6.10)
++
++    /// The integer columns of a model, in ascending order, with the values each may take and
++    /// the number of assignments, `size`: the product of the counts, 1 for a model without
++    /// integer columns (the empty assignment) and 0 when an integer column has no value.
++    ///
++    /// The values of an integer column are those `box(of:)` gives a column of a pure-integer
++    /// model: the integers of `[xl_j − feasibilityTolerance, xu_j + feasibilityTolerance]`. The
++    /// continuous columns are not looked at.
++    ///
++    /// `nil` when an integer column has a bound that is infinite, NaN or beyond 2⁵³ in
++    /// magnitude, when the product overflows `Int`, or when it is above `limit`.
++    private static func integerBox(
++        of lp: CompiledLP, limit: Int
++    ) -> (columns: [Int], lower: [Int], count: [Int], size: Int)? {
++        let isInteger = lp.integerMask()
++        var columns: [Int] = []
++        var lower: [Int] = []
++        var count: [Int] = []
++        for j in 0..<lp.n where isInteger[j] {
++            guard lp.xl[j].isFinite, lp.xu[j].isFinite else { return nil }
++            guard abs(lp.xl[j]) <= largestExactInteger, abs(lp.xu[j]) <= largestExactInteger else { return nil }
++            let low = Int((lp.xl[j] - feasibilityTolerance).rounded(.up))
++            let high = Int((lp.xu[j] + feasibilityTolerance).rounded(.down))
++            columns.append(j)
++            lower.append(low)
++            count.append(high < low ? 0 : high - low + 1)
++        }
++        if count.contains(0) { return (columns, lower, count, 0) }
++        var size = 1
++        for values in count {
++            let (product, overflows) = size.multipliedReportingOverflow(by: values)
++            if overflows { return nil }
++            size = product
++        }
++        return size <= limit ? (columns, lower, count, size) : nil
++    }
++
++    /// The next assignment of the odometer: the last position that can still step does, and
++    /// those after it restart at 0. After the last assignment every position is 0 again.
++    private static func advance(_ digit: inout [Int], over count: [Int]) {
++        var p = digit.count - 1
++        while p >= 0 && digit[p] == count[p] - 1 {
++            digit[p] = 0
++            p -= 1
++        }
++        if p >= 0 { digit[p] += 1 }
++    }
++
++    /// The optimum of a small mixed model by enumeration of its integer columns: for every
++    /// integer assignment the LP over the continuous columns is solved by `solve`, and the best
++    /// of those optima is returned — the largest for a maximization model, the smallest for a
++    /// minimization model — with the point that has it.
++    ///
++    /// **The assignments** are listed by an odometer over the integer columns, in ascending
++    /// order of column, the last one turning fastest; an integer column runs over the integers
++    /// of `[xl_j − feasibilityTolerance, xu_j + feasibilityTolerance]`, as in
++    /// `feasiblePoints(of:limit:)`. A model without integer columns has one assignment, the
++    /// empty one: its LP is the model.
++    ///
++    /// **The LP of an assignment** is the model with each integer column fixed at its value
++    /// (`withColumnBounds`, both bounds at the value: a value within the tolerance of a bound
++    /// moves that bound by as much) and no integer column left (`relaxed()`); `solve` is
++    /// called once for each, in the order of the list, and nothing else is asked of it.
++    /// - `.infeasible`: the assignment has no point.
++    /// - `.optimal` with a point of `lp.n` values: the assignment's optimum. Its objective is
++    ///   `lp.objective(at:)` of that point, in the model's own sense and with its constant; the
++    ///   solver's own figure is not read. The point is the solver's, as it came.
++    /// - anything else (unbounded, stopped, a numerical failure, an optimal answer without a
++    ///   point or with an objective that is not finite): no optimum is established, and the
++    ///   answer is `nil` at once.
++    /// Among assignments of equal objective the first one listed is returned.
++    ///
++    /// **What it rests on.** That `solve` answers each LP truly: whether an assignment is
++    /// feasible is the solver's judgement, with the solver's tolerances, not
++    /// `feasibilityTolerance`. Given that, the best of the assignments' optima is the optimum
++    /// over the assignments listed (`O3_optimum` of `verification/lean/MIRSubstitution.lean`,
++    /// which is stated for a minimum: for a maximization model it is read of the negated
++    /// objective, and that reading has no proof of its own). The assignments listed are the
++    /// model's own and, where a bound is not an integer, those the tolerance admits beside
++    /// them.
++    ///
++    /// - Returns: `nil` means "no optimum from here": an integer column cannot be listed (a
++    ///   bound that is infinite, a NaN or beyond 2⁵³), the number of assignments overflows or
++    ///   is above `limit`, an LP was answered with neither "optimal" nor "infeasible", or
++    ///   with "optimal" and no point of `lp.n` values or an objective that is not finite, or
++    ///   no assignment has a point (an integer column without an integer within its bounds,
++    ///   or every LP infeasible: the model is infeasible, as far as `solve` says). It is a
++    ///   refusal in every case but the last; this function does not tell them apart.
++    /// - Throws: what `solve` throws, at once.
++    public static func mixedOptimum<Analysis: SolutionAnalysis>(
++        of lp: CompiledLP, limit: Int = 20_000,
++        lp solve: (CompiledLP) async throws -> Analysis
++    ) async rethrows -> (objective: Double, point: [Double])? {
++        guard let box = integerBox(of: lp, limit: limit) else { return nil }
++        let relaxation = lp.relaxed()
++        var best: (objective: Double, point: [Double])?
++        var digit = [Int](repeating: 0, count: box.columns.count)
++        var xl = lp.xl
++        var xu = lp.xu
++        for _ in 0..<box.size {
++            for (p, j) in box.columns.enumerated() {
++                let value = Double(box.lower[p] + digit[p])
++                xl[j] = value
++                xu[j] = value
++            }
++            let analysis = try await solve(relaxation.withColumnBounds(xl: xl, xu: xu))
++            switch analysis.status {
++            case .infeasible:
++                break
++            case .optimal:
++                guard let point = analysis.primal, point.count == lp.n else { return nil }
++                let objective = lp.objective(at: point)
++                guard objective.isFinite else { return nil }
++                if let incumbent = best {
++                    let improves =
++                        lp.sense == .maximize ? objective > incumbent.objective : objective < incumbent.objective
++                    if improves { best = (objective, point) }
++                } else {
++                    best = (objective, point)
++                }
++            default:
++                return nil
++            }
++            advance(&digit, over: box.count)
++        }
++        return best
++    }
++
++    /// How far the cut `Σ_t coefficients[t]·x[columns[t]] ≥ lower` is violated on a small mixed
++    /// model, at worst: for every integer assignment the LP that minimizes `a·x` over the
++    /// continuous columns is solved by `solve`, and the largest `lower − minimum` over the
++    /// feasible assignments is returned. The cut is valid for the model exactly when that is
++    /// not positive (`O1_valid_iff` of `verification/lean/MIRSubstitution.lean`,
++    /// which assumes that every feasible assignment's LP has an optimum; `O2_needs_attains`
++    /// shows that the statement fails without that). An LP that has a point and no optimum is
++    /// unbounded below, so the cut fails on that assignment by any amount: the `+∞` below,
++    /// which is a fact about LPs and none of the theorems.
++    ///
++    /// **The cut** is given as `Cut` stores one (§6.2), which this target cannot name: columns
++    /// in any order, a column listed more than once counting with the sum of its coefficients.
++    ///
++    /// **The assignments and their LPs** are those of `mixedOptimum(of:limit:lp:)`, with the
++    /// objective replaced by the cut's `a` (`withObjective`; for a maximization model by `−a`,
++    /// which that model maximizes). The minimum of an assignment is `a·x` at the point the
++    /// solver returned, summed here over the model's columns in ascending order (not in the
++    /// order the cut lists them); the solver's own figure is not read.
++    /// - `.infeasible`: the assignment has no point and counts for nothing.
++    /// - `.optimal` with a point of `lp.n` values: `lower − a·x` at that point.
++    /// - `.unbounded`: the cut's activity has no minimum on that assignment, and the answer
++    ///   is `+∞` at once.
++    /// - anything else (a stopped or failed solve, "optimal" without a point of `lp.n` values,
++    ///   an activity that is a NaN): no number is established, and the answer is `nil` at once.
++    /// The assignments are met in the order of the list, and the first of the last two cases
++    /// that is met decides: a model with an unbounded assignment and an unsettled one answers
++    /// `+∞` or `nil` by which of them comes first.
++    ///
++    /// **What it rests on.** That `solve` answers each LP truly, as in `mixedOptimum`. The
++    /// number carries the solver's tolerances, and in no fixed direction: a point that the
++    /// solver admits a little outside a row or a bound gives a violation above the exact one; a
++    /// point that the solver takes for optimal within its tolerance on reduced costs has an
++    /// activity above the minimum, and gives a violation below the exact one by as much (with
++    /// the simplex this is measured for cuts whose coefficients are at or below that
++    /// tolerance, 1e-7, on columns with wide ranges; `MIRCutReviewFindingTests` has one); an
++    /// assignment whose feasibility the solver judges wrongly is counted, or lost, whole.
++    ///
++    /// - Returns: the largest violation, which is negative when every feasible assignment has
++    ///   slack. `nil` means "no number": a coefficient, the sum of the coefficients of one
++    ///   column, or `lower` is infinite or a NaN; an integer column cannot be listed (a bound
++    ///   that is infinite, a NaN or beyond 2⁵³); the number of assignments overflows or is
++    ///   above `limit`; an LP was answered with none of the three statuses above, or with
++    ///   "optimal" and no point of `lp.n` values, or with a point at which the activity is a
++    ///   NaN; or no assignment is feasible. This function does not tell them apart.
++    /// - Throws: what `solve` throws, at once.
++    /// - Precondition: `columns.count == coefficients.count`, and every column is one of `lp`.
++    public static func worstCutViolation<Analysis: SolutionAnalysis>(
++        columns: [Int32], coefficients: [Double], atLeast lower: Double, on lp: CompiledLP,
++        limit: Int = 20_000,
++        lp solve: (CompiledLP) async throws -> Analysis
++    ) async rethrows -> Double? {
++        precondition(
++            columns.count == coefficients.count,
++            "worstCutViolation: \(columns.count) columns and \(coefficients.count) coefficients")
++        precondition(
++            columns.allSatisfy { 0 <= $0 && Int($0) < lp.n }, "worstCutViolation: a column is not one of the model")
++        guard lower.isFinite, coefficients.allSatisfy(\.isFinite) else { return nil }
++        guard let box = integerBox(of: lp, limit: limit) else { return nil }
++        var a = [Double](repeating: 0, count: lp.n)
++        for (t, column) in columns.enumerated() { a[Int(column)] += coefficients[t] }
++        guard a.allSatisfy(\.isFinite) else { return nil }
++        // `withObjective` takes the coefficients in the model's own sense: a maximization model
++        // maximizes what it is given, so it is given −a.
++        let minimizing = lp.withObjective(lp.sense == .maximize ? a.map { -$0 } : a).relaxed()
++        var worst: Double?
++        var digit = [Int](repeating: 0, count: box.columns.count)
++        var xl = lp.xl
++        var xu = lp.xu
++        for _ in 0..<box.size {
++            for (p, j) in box.columns.enumerated() {
++                let value = Double(box.lower[p] + digit[p])
++                xl[j] = value
++                xu[j] = value
++            }
++            let analysis = try await solve(minimizing.withColumnBounds(xl: xl, xu: xu))
++            switch analysis.status {
++            case .infeasible:
++                break
++            case .unbounded:
++                return .infinity
++            case .optimal:
++                guard let point = analysis.primal, point.count == lp.n else { return nil }
++                var activity = 0.0
++                for j in 0..<lp.n where a[j] != 0 { activity += a[j] * point[j] }
++                let violation = lower - activity
++                guard !violation.isNaN else { return nil }
++                if let incumbent = worst {
++                    if violation > incumbent { worst = violation }
++                } else {
++                    worst = violation
++                }
++            default:
++                return nil
++            }
++            advance(&digit, over: box.count)
++        }
++        return worst
++    }
+ }
+diff --git a/Tests/ZTronLPBranchAndBoundTests/MIRCutReviewFindingTests.swift b/Tests/ZTronLPBranchAndBoundTests/MIRCutReviewFindingTests.swift
+new file mode 100644
+index 00000000..99519fab
+--- /dev/null
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutReviewFindingTests.swift
+@@ -0,0 +1,186 @@
++// Open findings of the reviews of group CUT-19 (specification v0.2 §6.10: the mixed enumeration
++// oracle, the base inequalities, the bound substitution). Each test states what should hold and
++// FAILS on the code as it stands: the suite is red on purpose, and it is kept apart from
++// `MIRCutTests` so that the group's filter stays green. A test leaves this file when the owner
++// has decided its finding and the code or the specification has changed with it.
++// Reports: `verification/implementation/handoff/review-cut19.*/report.md`.
++
++import Testing
++import ZTronLPCore
++import ZTronLPSimplex
++import ZTronLPTestSupport
++@testable import ZTronLPBranchAndBound
++
++private let inf = Double.infinity
++
++@Suite struct MIRCutReviewFindingTests {
++    static let simplex = Simplex(.dual, presolve: false)
++    static func solveLP(_ lp: CompiledLP) async throws -> SimplexAnalysis { try await simplex.solve(lp) }
++
++    // MARK: Review of CUT-19.1
++
++    /// Finding 1 (medium). `mixedOptimum` answers `nil` for a model without a point and for
++    /// every refusal alike, so a caller cannot tell "there is nothing" from "I cannot say":
++    /// read as the first, a refusal lets a wrong claim about the model pass. Three situations
++    /// that a caller must keep apart, and one answer for all three.
++    @Test func theMixedOptimumTellsARefusalFromAModelWithoutAPoint() async throws {
++        // No point: x + t ≥ 5 with x an integer in [0, 3] and t in [0, 1].
++        let empty = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [5], ru: [inf], xu: [3, 1], integer: [0])
++        // A model with the optimum 2.5 (maximize x + t over x + t ≤ 2.5), refused because it
++        // has 4 assignments and the limit is 3.
++        let feasible = denseMIP(
++            c: [1, 1], rows: [[1, 1]], rl: [-inf], ru: [2.5], xu: [3, 1], integer: [0], sense: .maximize)
++        // A model without a minimum: minimize −t with t unbounded above.
++        let unbounded = denseMIP(c: [0, -1], rows: [[1, -1]], rl: [-inf], ru: [2], xu: [3, inf], integer: [0])
++        let nothing = try await IntegerEnumeration.mixedOptimum(of: empty, lp: Self.solveLP)
++        let overTheLimit = try await IntegerEnumeration.mixedOptimum(of: feasible, limit: 3, lp: Self.solveLP)
++        let noMinimum = try await IntegerEnumeration.mixedOptimum(of: unbounded, lp: Self.solveLP)
++        let answers = [nothing, overTheLimit, noMinimum].map { String(describing: $0) }
++        #expect(Set(answers).count == 3, "infeasible, over the limit, unbounded: \(answers)")
++    }
++
++    /// Finding 2 (b) (low). The doc of the list says "the integers of [xl − 1e-9, xu + 1e-9]".
++    /// From 2²³ on, one step of a double is more than 1e-9, and `xl − 1e-9` rounds back onto
++    /// the integer below: an integer 1.86e-9 outside the bound is listed. (The older `box(of:)`
++    /// has the same rule.) The error is on the strict side: one assignment more is looked at.
++    @Test func theToleranceOfAnIntegerBoundIsTheStatedOneAtEveryMagnitude() async throws {
++        let low = 8_388_608.0  // 2²³
++        var asked: [Double] = []
++        let stub: (CompiledLP) async throws -> SolveRecord = { assignment in
++            asked.append(assignment.xl[0])
++            return SolveRecord(status: .optimal, primal: assignment.xl)
++        }
++        // x an integer in [the double after 2²³, 2²³ + 2]: 2²³ is further than 1e-9 below.
++        #expect(low.nextUp - low > IntegerEnumeration.feasibilityTolerance)
++        let lp = denseMIP(c: [1], rows: [[1]], rl: [-inf], ru: [inf], xl: [low.nextUp], xu: [low + 2], integer: [0])
++        _ = try await IntegerEnumeration.mixedOptimum(of: lp, lp: stub)
++        #expect(asked == [low + 1, low + 2], "listed: \(asked)")
++    }
++
++    // MARK: Review of CUT-19.2
++
++    /// Finding 1 (medium). The worst violation is `lower − a·x` at the point the solver
++    /// returned, and the simplex takes a point for optimal when its reduced costs are within
++    /// 1e-7 of their sign. For a cut whose coefficients are below that, on columns with wide
++    /// ranges, the point can be far from the minimum, and a violated cut is called valid.
++    ///
++    /// The LP is case 16 of 3,000 random ones (84 of them stop above the minimum; none of
++    /// 3,000 with coefficients of size 1 and ranges up to 4). In exact arithmetic the minimum
++    /// of `a·x` is 4.7878232198e-05, at (997.99…, −0.0988…, 100001.56…, 29003.70…), the vertex
++    /// of row 0 with three bounds. The simplex returns a point with the activity
++    /// 7.7395972224e-05. So the cut `a·x ≥ 6e-05` is violated by 1.2121767802e-05, and the
++    /// oracle answers −1.74e-05.
++    @Test func theWorstViolationIsNotBelowTheExactOne() async throws {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0],
++            rows: [
++                [-1.0588011819059306, 0.9173094137309779, -0.9259309446964465, -1.2330674945955091],
++                [-8.60166498006798e-05, 0.8171569305514983, -1.621147872136906, -0.46832317285871516],
++            ],
++            rl: [-inf, -inf], ru: [-129414.8324220489, -94691.22967395376],
++            xl: [-2.0072128167495036, -0.09886587170055616, 1.5651275758198526, -0.38945461823664385],
++            xu: [997.9927871832505, 99.90113412829945, 100001.56512757581, 99999.61054538176],
++            integer: [])
++        let a = [-2.1789472171012022e-10, 3.7860585521214437e-10, 2.180648428920524e-10, 9.063981360375366e-10]
++        let worst = try await IntegerEnumeration.worstCutViolation(
++            columns: [0, 1, 2, 3], coefficients: a, atLeast: 6e-05, on: lp, lp: Self.solveLP)
++        #expect(worst != nil)
++        if let worst {
++            #expect(worst >= 1.2e-05, "the cut is violated by 1.2121767802e-05; the oracle says \(worst)")
++        }
++    }
++
++    /// Finding 2 (medium). On a model without a feasible assignment every cut is valid
++    /// (`O1_valid_iff` holds with nothing to check), and the function answers `nil`, as it
++    /// does when it refuses. A caller that requires a number fails on a healthy model; a
++    /// caller that lets `nil` pass lets every refusal pass.
++    @Test func theWorstViolationTellsAModelWithoutAPointFromARefusal() async throws {
++        // No point: x + t ≥ 5 with x an integer in [0, 3] and t in [0, 1].
++        let empty = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [5], ru: [inf], xu: [3, 1], integer: [0])
++        // The row's model, x + t ≤ 2.5, refused because it has 4 assignments and the limit is 3.
++        let feasible = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [-inf], ru: [2.5], xu: [3, 1], integer: [0])
++        let nothing = try await IntegerEnumeration.worstCutViolation(
++            columns: [0], coefficients: [-1], atLeast: -2, on: empty, lp: Self.solveLP)
++        let refused = try await IntegerEnumeration.worstCutViolation(
++            columns: [0], coefficients: [-1], atLeast: -2, on: feasible, limit: 3, lp: Self.solveLP)
++        #expect(nothing != refused, "without a point: \(String(describing: nothing)); refused: \(String(describing: refused))")
++    }
++
++    // MARK: Review of CUT-19.3
++
++    /// Finding 1 (the reviewer: medium; the session: low). `mirBases` takes a scaled working
++    /// copy without a word, where the sibling functions of the Gomory and cover cuts stop on
++    /// one (`precondition(lp.scaling == nil)`): the bases it returns are over the scaled
++    /// columns. The substitutions of CUT-19.5 and CUT-19.6 do stop, so no rounded row comes of
++    /// such a base; the stop would name the mistake where it is made.
++    @Test func theBasesOfAScaledProblemAreRefused() async {
++        // The premise: the copy made in the exit test below is a scaled one.
++        let lp = denseMIP(c: [1, 1], rows: [[4, 2]], rl: [-inf], ru: [6], xu: [1, 3], integer: [0])
++        #expect(Scaler.scale(lp, mode: .equilibration).scaling != nil)
++        await #expect(processExitsWith: .failure) {
++            let lp = denseMIP(
++                c: [1, 1], rows: [[4, 2]], rl: [-Double.infinity], ru: [6], xu: [1, 3], integer: [0])
++            _ = MIRCuts.mirBases(row: 0, lp: Scaler.scale(lp, mode: .equilibration))
++        }
++    }
++
++    #if DEBUG
++        /// Finding 6 (a note of the reviewer's, low). `mirBases` assumes a transpose with each
++        /// row in ascending column order and checks nothing of what it returns; the sibling
++        /// functions assert the form of their result in a debug build. With a transpose handed
++        /// in out of order, a base that is not well formed comes back.
++        @Test func aTransposeOutOfOrderStopsADebugBuild() async {
++            await #expect(processExitsWith: .failure) {
++                // x + 2y ≤ 4, the transpose handed in with y before x.
++                let a = SparseCSC.fromTriplets(rows: 1, cols: 2, [(0, 0, 1), (0, 1, 2)])
++                let unsorted = SparseCSC(rows: 2, cols: 1, colStart: [0, 2], rowIndex: [1, 0], values: [2, 1])
++                let lp = CompiledLP(
++                    a: a, c: [0, 0], xl: [0, 0], xu: [1, 1], rl: [-Double.infinity], ru: [4],
++                    integerColumns: [], transpose: unsorted)
++                _ = MIRCuts.mirBases(row: 0, lp: lp)
++            }
++        }
++    #endif
++
++    // MARK: Review of CUT-19.4
++
++    /// Finding 7 (low, a note for CUT-20). The row keeps one bound per column, the row of
++    /// lowest index. §6.10 step 1 substitutes through a variable upper bound that "is tight at
++    /// x*"; with two such rows on a column and a point tight on the later one, the bound kept
++    /// is not the tight one and the tight one is not to be had.
++    @Test func theBoundAPointIsTightOnIsToBeHad() {
++        // x ≤ 7·y₁ (row 0) and x ≤ 2·y₂ (row 1). Columns x, y₁, y₂.
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, -7, 0], [1, 0, -2]], rl: [-inf, -inf], ru: [0, 0], xu: [10, 1, 1],
++            integer: [1, 2])
++        let kept = MIRCuts.variableUpperBounds(of: lp)[0]
++        // This holds today: a point tight on row 0 finds its bound.
++        let onTheFirst = [7.0, 1, 1]
++        if let kept { #expect(kept.bound * onTheFirst[Int(kept.binary)] - onTheFirst[0] == 0) }
++        // The finding: (2, 1, 1) satisfies both rows and is tight on row 1 alone.
++        let onTheSecond = [2.0, 1, 1]
++        #expect(lp.maxViolation(at: onTheSecond).rows == 0)
++        #expect(kept != nil)
++        if let kept {
++            #expect(kept.bound * onTheSecond[Int(kept.binary)] - onTheSecond[0] == 0, "the bound kept is 7·y₁, 5 away")
++        }
++    }
++
++    // MARK: Review of CUT-19.5
++
++    /// Finding 7 (low). "Its columns are columns of `lp`" is a precondition of
++    /// `substituteContinuous` that nothing checks. A column outside the problem stops the
++    /// process on an array index where the point or the flags end at the problem's columns;
++    /// where they are longer and the flag is true, it comes out as an integer column of the
++    /// row, of a problem that has no such column.
++    @Test func aBaseColumnOutsideTheProblemStopsTheProcess() async {
++        await #expect(processExitsWith: .failure) {
++            let lp = denseMIP(
++                c: [0, 0], rows: [[1, 1]], rl: [-Double.infinity], ru: [4], xu: [1, 1], integer: [0])
++            // Column 2 is no column of the problem; the point and the flags have three entries.
++            _ = MIRCuts.substituteContinuous(
++                MIRBase(columns: [0, 2], coefficients: [1, 1], rhs: 3), x: [0, 0, 0], lp: lp, vubs: [:],
++                integer: [true, false, true])
++        }
++    }
++}
+diff --git a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests+ReviewGaps.swift b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests+ReviewGaps.swift
+new file mode 100644
+index 00000000..e93e8d68
+--- /dev/null
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests+ReviewGaps.swift
+@@ -0,0 +1,575 @@
++// Tests that close the gaps which the reviews of group CUT-19 found in `MIRCutTests`: places
++// where the code was right and no test would have failed had it been wrong. Each test names
++// the review's finding and the change to the source (the mutant) that it fails on; the runs
++// against those mutants are in `verification/implementation/handoff/redgreen-cut19/`.
++
++import Testing
++import ZTronLPCore
++import ZTronLPSimplex
++import ZTronLPTestSupport
++@testable import ZTronLPBranchAndBound
++
++private let inf = Double.infinity
++
++extension MIRCutTests {
++    // MARK: Review of CUT-19.1 (the mixed optimum)
++
++    /// Finding 2 (a): an integer within 1e-9 outside a bound that is not an integer is listed,
++    /// one that is 2e-9 outside is not. Mutant: the tolerance left out of `integerBox`.
++    @Test func anIntegerWithinTheToleranceOfABoundIsListed() async throws {
++        var asked: [Double] = []
++        let record: (CompiledLP) async throws -> SimplexAnalysis = { assignment in
++            asked.append(assignment.xl[0])
++            #expect(assignment.xl[0] == assignment.xu[0], "the integer column is fixed")
++            return try await Self.simplex.solve(assignment)
++        }
++        // maximize x over x ≤ 10, x an integer in [0.0000000005, 2.9999999995]: 0 and 3 are
++        // 5e-10 outside the bounds, so 0, 1, 2 and 3 are listed and the optimum is 3.
++        let near = denseMIP(
++            c: [1], rows: [[1]], rl: [-inf], ru: [10], xl: [0.000_000_000_5], xu: [2.999_999_999_5],
++            integer: [0], sense: .maximize)
++        let widest = try await IntegerEnumeration.mixedOptimum(of: near, lp: record)
++        #expect(asked == [0, 1, 2, 3])
++        #expect(widest != nil && abs(widest!.objective - 3) <= 1e-9 && widest!.point == [3])
++        // In [0.000000002, 2.999999998] they are 2e-9 outside: 1 and 2 are listed, optimum 2.
++        asked = []
++        let far = denseMIP(
++            c: [1], rows: [[1]], rl: [-inf], ru: [10], xl: [0.000_000_002], xu: [2.999_999_998],
++            integer: [0], sense: .maximize)
++        let inner = try await IntegerEnumeration.mixedOptimum(of: far, lp: record)
++        #expect(asked == [1, 2])
++        #expect(inner != nil && abs(inner!.objective - 2) <= 1e-9 && inner!.point == [2])
++    }
++
++    /// Finding 3: with two integer columns the last one turns fastest, and among equal optima
++    /// the first assignment in that order is returned. Mutant: `advance` stepping the first
++    /// position first.
++    @Test func theLastIntegerColumnTurnsFastest() async throws {
++        var asked: [[Double]] = []
++        let record: (CompiledLP) async throws -> SimplexAnalysis = { assignment in
++            asked.append([assignment.xl[0], assignment.xl[1]])
++            return try await Self.simplex.solve(assignment)
++        }
++        // minimize x + y + t over x + y ≥ 1, x an integer in [0, 1], y an integer in [0, 2],
++        // t in [0, 1]. (0, 0) has no point; (0, 1) and (1, 0) both give 1 with t = 0, and
++        // (0, 1) is listed first.
++        let lp = denseMIP(
++            c: [1, 1, 1], rows: [[1, 1, 0]], rl: [1], ru: [inf], xu: [1, 2, 1], integer: [0, 1])
++        let best = try await IntegerEnumeration.mixedOptimum(of: lp, lp: record)
++        #expect(asked == [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]])
++        #expect(best != nil && abs(best!.objective - 1) <= 1e-9)
++        #expect(best?.point[0] == 0 && best?.point[1] == 1)
++    }
++
++    /// Finding 4: what the closure answers decides. A stub answers in place of a solver, by
++    /// the value x is fixed at, on the model `maximize x + t`, x in 0…3. Mutants: the
++    /// objective guard removed; an optimal answer without a point passed over; the length of
++    /// the point not looked at; the solver's own objective read; a status without an answer
++    /// passed over.
++    @Test func onlyAnOptimalAnswerWithItsPointIsAnOptimum() async throws {
++        let lp = Self.twoColumnModel()
++        var calls = 0
++        func answering(_ answer: @escaping (Double) -> SolveRecord) -> (CompiledLP) async throws -> SolveRecord {
++            { assignment in
++                calls += 1
++                return answer(assignment.xl[0])
++            }
++        }
++        func optimal(_ point: [Double]?, objective: Double? = nil) -> SolveRecord {
++            SolveRecord(status: .optimal, objectiveValue: objective, primal: point)
++        }
++
++        // The objective is the model's at the point returned, not the solver's own figure:
++        // every assignment answers (x, 0) and claims 999; the best is 3 at (3, 0).
++        let figure = try await IntegerEnumeration.mixedOptimum(
++            of: lp, lp: answering { x in optimal([x, 0], objective: 999) })
++        #expect(figure?.objective == 3 && figure?.point == [3, 0])
++        #expect(calls == 4)
++
++        // An infeasible assignment is passed over, wherever it comes: only x = 2 has a point.
++        calls = 0
++        let one = try await IntegerEnumeration.mixedOptimum(
++            of: lp, lp: answering { x in x == 2 ? optimal([2, 0.5]) : SolveRecord(status: .infeasible) })
++        #expect(one?.objective == 2.5 && one?.point == [2, 0.5])
++        #expect(calls == 4)
++
++        // An objective that is not a finite number, at the first assignment: no optimum, at
++        // once. (A NaN that became the incumbent would never be replaced.)
++        for bad in [Double.nan, .infinity, -.infinity] {
++            calls = 0
++            let answer = try await IntegerEnumeration.mixedOptimum(
++                of: lp, lp: answering { x in optimal([x, x == 0 ? bad : 0]) })
++            #expect(answer == nil, "t = \(bad)")
++            #expect(calls == 1, "t = \(bad)")
++        }
++
++        // "Optimal" without a point, or with a point of another length: no optimum, at once,
++        // though the assignments after it have one.
++        for point in [nil, [1], [1, 0, 0]] as [[Double]?] {
++            calls = 0
++            let answer = try await IntegerEnumeration.mixedOptimum(
++                of: lp, lp: answering { x in x == 1 ? optimal(point) : optimal([x, 0]) })
++            #expect(answer == nil, "\(String(describing: point))")
++            #expect(calls == 2, "\(String(describing: point))")
++        }
++
++        // Every status that is neither "optimal" nor "infeasible" ends the list with `nil`,
++        // a stopped solve with a feasible point too.
++        let unsettled: [SolveRecord] = [
++            SolveRecord(status: .unbounded),
++            SolveRecord(status: .infeasibleOrUnbounded),
++            SolveRecord(status: .feasible(stoppedBy: .timeLimit), objectiveValue: 1, primal: [1, 0]),
++            SolveRecord(status: .noSolution(stoppedBy: .iterationLimit)),
++            SolveRecord(status: .numericalFailure("stub")),
++        ]
++        for record in unsettled {
++            calls = 0
++            let answer = try await IntegerEnumeration.mixedOptimum(
++                of: lp, lp: answering { x in x == 1 ? record : optimal([x, 0]) })
++            #expect(answer == nil, "\(record.status)")
++            #expect(calls == 2, "\(record.status)")
++        }
++    }
++
++    /// Finding 5: a bound of an integer column beyond 2⁵³, and a box whose number of
++    /// assignments overflows, are refused and trap nothing. Mutants: the 2⁵³ guard removed;
++    /// the product taken without its overflow check.
++    @Test func aBoxThatCannotBeCountedIsRefused() async throws {
++        var asked: [Double] = []
++        // A stub: the first column as it is fixed, the others at their lower bounds.
++        let stub: (CompiledLP) async throws -> SolveRecord = { assignment in
++            asked.append(assignment.xl[0])
++            return SolveRecord(status: .optimal, primal: assignment.xl)
++        }
++        let top = 9_007_199_254_740_992.0  // 2⁵³
++        func model(xl: Double, xu: Double) -> CompiledLP {
++            denseMIP(c: [0, 1], rows: [[0, 1]], rl: [-inf], ru: [2.5], xl: [xl, 0], xu: [xu, 1], integer: [0])
++        }
++        // A bound that no `Int` holds, and the first double beyond 2⁵³: refused, no LP.
++        #expect(try await IntegerEnumeration.mixedOptimum(of: model(xl: 0, xu: 1e300), lp: stub) == nil)
++        #expect(try await IntegerEnumeration.mixedOptimum(of: model(xl: -1e300, xu: 0), lp: stub) == nil)
++        #expect(try await IntegerEnumeration.mixedOptimum(of: model(xl: top - 1, xu: top + 2), lp: stub) == nil)
++        #expect(asked.isEmpty)
++        // At 2⁵³ itself the column is listed: 2⁵³ − 1 and 2⁵³.
++        let edge = try await IntegerEnumeration.mixedOptimum(of: model(xl: top - 1, xu: top), lp: stub)
++        #expect(asked == [top - 1, top])
++        #expect(edge?.objective == 0 && edge?.point == [top - 1, 0])
++        // Two integer columns of 2⁵⁴ + 1 values each: their product is beyond `Int`.
++        asked = []
++        let wide = denseMIP(
++            c: [0, 0, 1], rows: [[0, 0, 1]], rl: [-inf], ru: [1], xl: [-top, -top, 0], xu: [top, top, 1],
++            integer: [0, 1])
++        #expect(try await IntegerEnumeration.mixedOptimum(of: wide, limit: .max, lp: stub) == nil)
++        #expect(asked.isEmpty)
++    }
++}
++
++extension MIRCutTests {
++    // MARK: Review of CUT-19.2 (the worst violation)
++
++    /// A stub in place of the solver for `worstCutViolation` on `x + t ≤ 2.5`, x in 0…3: it
++    /// answers by the value x is fixed at and counts its calls.
++    private static func worst(
++        _ calls: inout Int, columns: [Int32] = [0], coefficients: [Double] = [-1], atLeast: Double = -2,
++        answer: @escaping (Double) throws -> SolveRecord
++    ) async throws -> Double? {
++        var count = 0
++        defer { calls = count }
++        return try await IntegerEnumeration.worstCutViolation(
++            columns: columns, coefficients: coefficients, atLeast: atLeast, on: twoColumnModel()
++        ) { assignment in
++            count += 1
++            return try answer(assignment.xl[0])
++        }
++    }
++
++    private static func optimalAt(_ point: [Double]?) -> SolveRecord { SolveRecord(status: .optimal, primal: point) }
++
++    /// Finding 3: a solve that is stopped or fails settles nothing, and the answer is `nil` at
++    /// once, though the assignments after it have a number. Mutant: `default: break`, which
++    /// counts such an assignment as infeasible.
++    @Test func aSolveWithoutAnAnswerGivesNoWorstViolation() async throws {
++        let unsettled: [SolveRecord] = [
++            SolveRecord(status: .infeasibleOrUnbounded),
++            SolveRecord(status: .feasible(stoppedBy: .timeLimit), objectiveValue: -1, primal: [1, 0]),
++            SolveRecord(status: .noSolution(stoppedBy: .iterationLimit)),
++            SolveRecord(status: .numericalFailure("stub")),
++        ]
++        for record in unsettled {
++            var calls = 0
++            // The cut −x ≥ −2: the stub answers (x, 0), which gives −2, …; x = 1 is unsettled.
++            let answer = try await Self.worst(&calls) { x in x == 1 ? record : Self.optimalAt([x, 0]) }
++            #expect(answer == nil, "\(record.status)")
++            #expect(calls == 2, "\(record.status)")
++        }
++        // With every assignment settled the same stub gives the number: −2 + x at x = 3.
++        var calls = 0
++        let settled = try await Self.worst(&calls) { x in Self.optimalAt([x, 0]) }
++        #expect(settled == 1 && calls == 4)
++    }
++
++    /// Finding 4 (a) and (b): "optimal" without a point of the model's length, or with a point
++    /// at which the activity is a NaN, gives `nil` at once, first or later in the list.
++    /// Mutants: the length not looked at; such an answer passed over; the NaN guard removed.
++    @Test func anOptimalAnswerWithoutAUsablePointGivesNoWorstViolation() async throws {
++        for point in [nil, [1], [1, 0, 0], [.nan, 0]] as [[Double]?] {
++            for at in [0.0, 1.0] {
++                var calls = 0
++                let answer = try await Self.worst(&calls) { x in
++                    x == at ? Self.optimalAt(point) : Self.optimalAt([x, 0])
++                }
++                #expect(answer == nil, "\(String(describing: point)) at x = \(at)")
++                #expect(calls == Int(at) + 1, "\(String(describing: point)) at x = \(at)")
++            }
++        }
++    }
++
++    /// Finding 4 (c): the coefficients of one column are summed before anything is solved, and
++    /// a sum that is not finite gives `nil` without an LP. Mutant: the guard on the summed
++    /// coefficients removed.
++    @Test func coefficientsThatSumToInfinityGiveNoWorstViolation() async throws {
++        var calls = 0
++        let answer = try await Self.worst(
++            &calls, columns: [1, 1], coefficients: [1e308, 1e308], atLeast: 0
++        ) { x in Self.optimalAt([x, 0]) }
++        #expect(answer == nil)
++        #expect(calls == 0)
++        // Two that cancel are a column the cut does not hold: −x + 1e308·t − 1e308·t ≥ −2.
++        let cancelled = try await Self.worst(
++            &calls, columns: [0, 1, 1], coefficients: [-1, 1e308, -1e308], atLeast: -2
++        ) { x in Self.optimalAt([x, 1]) }
++        #expect(cancelled == 1 && calls == 4)
++    }
++
++    /// Finding 4 (d): what the closure throws comes out, at the assignment that threw.
++    /// Mutant: `try?` with `nil` for a throw.
++    @Test func theWorstViolationRethrows() async {
++        struct Stop: Error {}
++        var calls = 0
++        await #expect(throws: Stop.self) {
++            _ = try await Self.worst(&calls) { x in
++                if x == 1 { throw Stop() }
++                return Self.optimalAt([x, 0])
++            }
++        }
++        #expect(calls == 2)
++    }
++
++    /// Findings 4 (e) and 5: the first assignment that ends the list decides. An unbounded one
++    /// gives `+∞` at once, whatever comes after it; an unsettled one before it gives `nil`.
++    /// Mutant: `+∞` kept as the worst so far and the list gone on with.
++    @Test func theFirstAssignmentThatEndsTheListDecides() async throws {
++        let unbounded = SolveRecord(status: .unbounded)
++        let failed = SolveRecord(status: .numericalFailure("stub"))
++        var calls = 0
++        let first = try await Self.worst(&calls) { x in x == 0 ? unbounded : failed }
++        #expect(first == .infinity && calls == 1)
++        let second = try await Self.worst(&calls) { x in x == 0 ? failed : unbounded }
++        #expect(second == nil && calls == 1)
++        // After a settled assignment too: (0, 0) gives −2, then x = 1 is unbounded.
++        let later = try await Self.worst(&calls) { x in
++            x == 0 ? Self.optimalAt([0, 0]) : x == 1 ? unbounded : failed
++        }
++        #expect(later == .infinity && calls == 2)
++    }
++}
++
++extension MIRCutTests {
++    // MARK: Review of CUT-19.3 (the base inequalities)
++
++    /// Finding 2: a stored −0.0 is no term either, on both sides of a row. Mutant: the test for
++    /// a zero entry removed from `mirBases` (with the row's own test, whose zero is now stored).
++    @Test func aStoredNegativeZeroIsNoTerm() {
++        // Row 0: −0.0·x + 3y ≤ 5. Row 1: 1 ≤ 2x + 0·y, as −2x ≤ −1. Column by column.
++        let a = SparseCSC(rows: 2, cols: 2, colStart: [0, 2, 4], rowIndex: [0, 1, 0, 1], values: [-0.0, 2, 3, 0])
++        let lp = CompiledLP(
++            a: a, c: [0, 0], xl: [0, 0], xu: [1, 1], rl: [-inf, 1], ru: [5, inf], integerColumns: [])
++        #expect(lp.aT.values.count == 4, "both zeros are stored")
++        #expect(MIRCuts.mirBases(row: 0, lp: lp) == [MIRBase(columns: [1], coefficients: [3], rhs: 5)])
++        #expect(MIRCuts.mirBases(row: 1, lp: lp) == [MIRBase(columns: [0], coefficients: [-2], rhs: -1)])
++    }
++
++    /// Finding 3: what `isWellFormed` checks, on bases built by hand. Mutants: the property
++    /// always true; the order not looked at; the counts not looked at.
++    @Test func whatAWellFormedBaseIs() {
++        #expect(MIRBase(columns: [0, 2], coefficients: [1, -1], rhs: 0).isWellFormed)
++        #expect(MIRBase(columns: [], coefficients: [], rhs: 0).isWellFormed)
++        // Columns out of order, a column twice, more columns than coefficients, and fewer.
++        #expect(!MIRBase(columns: [1, 0], coefficients: [1, 1], rhs: 0).isWellFormed)
++        #expect(!MIRBase(columns: [1, 1], coefficients: [1, 1], rhs: 0).isWellFormed)
++        #expect(!MIRBase(columns: [0, 1], coefficients: [1], rhs: 0).isWellFormed)
++        #expect(!MIRBase(columns: [0], coefficients: [1, 1], rhs: 0).isWellFormed)
++        // A zero coefficient is promised away by the type and not looked for by the property.
++        #expect(MIRBase(columns: [0], coefficients: [0], rhs: 0).isWellFormed)
++    }
++
++    /// Finding 4: a side that is infinite the wrong way round is no side, like one that is
++    /// infinite the usual way. Mutants: `rl > −∞` and `ru < +∞` in place of "finite".
++    @Test func aSideThatIsInfiniteEitherWayIsNoSide() {
++        // x + y with rl = +∞, ru = 2; with rl = 1, ru = −∞; with rl = +∞, ru = −∞.
++        let lp = denseMIP(
++            c: [0, 0], rows: [[1, 1], [1, 1], [1, 1]], rl: [inf, 1, inf], ru: [2, -inf, -inf], xu: [1, 1],
++            integer: [])
++        #expect(MIRCuts.mirBases(row: 0, lp: lp) == [MIRBase(columns: [0, 1], coefficients: [1, 1], rhs: 2)])
++        #expect(MIRCuts.mirBases(row: 1, lp: lp) == [MIRBase(columns: [0, 1], coefficients: [-1, -1], rhs: -1)])
++        #expect(MIRCuts.mirBases(row: 2, lp: lp).isEmpty)
++    }
++}
++
++extension MIRCutTests {
++    // MARK: Review of CUT-19.4 (the variable upper bounds)
++
++    /// The bounds read from one row on a continuous column (0, in [0, 10]) and a binary (1).
++    private static func vub(_ row: [Double], rl: Double, ru: Double) -> [Int32: (binary: Int32, bound: Double)] {
++        MIRCuts.variableUpperBounds(
++            of: denseMIP(c: [0, 0], rows: [row], rl: [rl], ru: [ru], xu: [10, 1], integer: [1]))
++    }
++
++    /// Finding 1: each side is read with one pair of signs, and the other three give nothing.
++    /// Mutants: the sign of `a_x` not looked at on the upper side; the sign of `a_x`, and that
++    /// of `a_y`, not looked at on the lower side.
++    @Test func eachSideIsReadWithOnePairOfSigns() {
++        // The upper side, a_x·x + a_y·y ≤ 0.
++        #expect(Self.vub([1, -5], rl: -inf, ru: 0)[0]?.bound == 5)  // x ≤ 5y
++        #expect(Self.vub([1, 5], rl: -inf, ru: 0).isEmpty)  // x ≤ −5y: not above 0
++        #expect(Self.vub([-1, 5], rl: -inf, ru: 0).isEmpty)  // x ≥ 5y: a bound from below
++        #expect(Self.vub([-1, -5], rl: -inf, ru: 0).isEmpty)  // x ≥ −5y: (10, 0) is a point, x ≤ 5y fails there
++        // The lower side, 0 ≤ a_x·x + a_y·y.
++        #expect(Self.vub([-1, 5], rl: 0, ru: inf)[0]?.bound == 5)  // x ≤ 5y
++        #expect(Self.vub([-1, -5], rl: 0, ru: inf).isEmpty)  // x ≤ −5y
++        #expect(Self.vub([1, -5], rl: 0, ru: inf).isEmpty)  // x ≥ 5y
++        #expect(Self.vub([1, 5], rl: 0, ru: inf).isEmpty)  // x ≥ −5y: (10, 0) again
++    }
++
++    /// Finding 3: a side below 0 states `x ≤ u·y − c`, which is stronger than `x ≤ u·y`; it is
++    /// left unread, because the specification's row reads sides of 0. (A choice, pinned here;
++    /// the theorem `V6_nonzero_side` is about a side above 0.)
++    @Test func aSideBelowZeroIsLeftUnread() {
++        #expect(Self.vub([1, -5], rl: -inf, ru: -1).isEmpty)  // x ≤ 5y − 1
++        #expect(Self.vub([-1, 5], rl: 0.5, ru: inf).isEmpty)  // x ≤ 5y − 0.5
++        #expect(Self.vub([1, -5], rl: -inf, ru: 1).isEmpty)  // x ≤ 5y + 1: V6
++    }
++
++    /// Finding 5: an entry that is infinite or a NaN, and a quotient beyond the largest
++    /// double, give no bound. Mutants: the guard on finite entries removed (an infinite `a_x`
++    /// then stores the smallest double above 0); the guard on a finite quotient removed.
++    @Test func entriesThatAreNotFiniteAndAQuotientThatOverflowsGiveNoBound() {
++        #expect(Self.vub([.infinity, -5], rl: -inf, ru: 0).isEmpty)
++        #expect(Self.vub([1, -.infinity], rl: -inf, ru: 0).isEmpty)
++        #expect(Self.vub([-.infinity, 5], rl: 0, ru: inf).isEmpty)
++        #expect(Self.vub([.nan, -5], rl: -inf, ru: 0).isEmpty)
++        #expect(Self.vub([1, .nan], rl: -inf, ru: 0).isEmpty)
++        // 1e300 / 1e-10 is beyond the largest double; 1e300 / 1 is not.
++        #expect(Self.vub([1e-10, -1e300], rl: -inf, ru: 0).isEmpty)
++        #expect(Self.vub([1, -1e300], rl: -inf, ru: 0)[0]?.bound == 1e300)
++    }
++
++    /// Finding 6 (a): an entry that is stored as 0 is no entry of the row: `x − 5y + 0·z ≤ 0`
++    /// is read as `x − 5y ≤ 0`. Mutant: every stored entry counted.
++    @Test func aStoredZeroIsNoEntryOfTheRow() {
++        // Columns x (continuous), y (binary), z (continuous); the matrix by its arrays, so
++        // that the zero is stored. Row 1 has the zero first: 0·x + z − 3y ≤ 0.
++        let a = SparseCSC(
++            rows: 2, cols: 3, colStart: [0, 2, 4, 6], rowIndex: [0, 1, 0, 1, 0, 1], values: [1, 0, -5, -3, 0, 1])
++        let lp = CompiledLP(
++            a: a, c: [0, 0, 0], xl: [0, 0, 0], xu: [10, 1, 10], rl: [-inf, -inf], ru: [0, 0], integerColumns: [1])
++        #expect(lp.aT.values.count == 6, "both zeros are stored")
++        let found = MIRCuts.variableUpperBounds(of: lp)
++        #expect(found.count == 2)
++        #expect(found[0]?.binary == 1 && found[0]?.bound == 5)
++        #expect(found[2]?.binary == 1 && found[2]?.bound == 3)
++    }
++
++    /// Finding 6 (b): a scaled working copy stops the process. Mutant: the precondition removed.
++    @Test func theVariableUpperBoundsOfAScaledProblemStopTheProcess() async {
++        let lp = denseMIP(c: [1, 1], rows: [[4, -20]], rl: [-inf], ru: [0], xu: [10, 1], integer: [1])
++        #expect(Scaler.scale(lp, mode: .equilibration).scaling != nil, "the copy below is a scaled one")
++        #expect(MIRCuts.variableUpperBounds(of: lp)[0]?.bound == 5, "and the problem itself is read")
++        await #expect(processExitsWith: .failure) {
++            let lp = denseMIP(
++                c: [1, 1], rows: [[4, -20]], rl: [-Double.infinity], ru: [0], xu: [10, 1], integer: [1])
++            _ = MIRCuts.variableUpperBounds(of: Scaler.scale(lp, mode: .equilibration))
++        }
++    }
++
++    /// Finding 2, a fact for CUT-20: the bound holds at the points that satisfy its row
++    /// exactly. At a point admitted with a tolerance on the row the distance `u·y − x` is
++    /// below 0 by the tolerance over `|a_x|`: here by 0.001 for a row missed by 1e-9.
++    @Test func atAPointAdmittedWithAToleranceTheDistanceIsBelowZero() {
++        // 1e-6·x − 5e-6·y ≤ 0 reads x ≤ 5y, the 5 rounded upward. At (0.001, 0) the row's
++        // activity is 1e-9.
++        let lp = denseMIP(c: [0, 0], rows: [[1e-6, -5e-6]], rl: [-inf], ru: [0], xu: [10, 1], integer: [1])
++        let bound = MIRCuts.variableUpperBounds(of: lp)[0]?.bound
++        #expect(bound != nil && bound! >= 5 && bound! <= 5.000_000_000_000_01)
++        let point = [0.001, 0.0]
++        let missed = lp.maxViolation(at: point)
++        #expect(missed.bounds == 0 && missed.rows > 0 && missed.rows <= 1.000_000_1e-9)
++        if let bound { #expect(bound * point[1] - point[0] == -0.001) }
++    }
++}
++
++extension MIRCutTests {
++    // MARK: Review of CUT-19.5 (the continuous substitution)
++
++    /// The kinds of the continuous terms of a substituted row.
++    private static func kinds(_ row: ContinuousSubstitution?) -> [ContinuousSubstitution.Kind]? {
++        row?.continuousTerms.map(\.kind)
++    }
++
++    /// Finding 3: a column exactly `vubTightness` from its variable bound is tight, and one
++    /// double farther it is not. Mutant: `<` for `<=` in the test of tightness.
++    @Test func aColumnExactlyAtTheTightnessIsTight() {
++        let lp = Self.continuousModel()
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        let base = MIRBase(columns: [2, 4], coefficients: [0.5, 3], rhs: 10)
++        // y* = 0 and v* = −1e-6: |8·0 − (−1e-6)| is the tightness exactly.
++        var point: [Double] = [2, 5, -1e-6, 0, 1.5, 0]
++        #expect(abs(8 * point[5] - point[2]) == MIRCuts.vubTightness)
++        #expect(
++            Self.kinds(MIRCuts.substituteContinuous(base, x: point, lp: lp, vubs: vubs))
++                == [.variableUpperBound(binary: 5, bound: 8)])
++        point[2] = (-1e-6).nextDown
++        #expect(Self.kinds(MIRCuts.substituteContinuous(base, x: point, lp: lp, vubs: vubs)) == [.lowerBound])
++    }
++
++    /// Finding 4: the coefficient of a binary is its own, then its gains in the order of the
++    /// base, summed to nearest. Mutants: the gains before the own coefficient; the gains in
++    /// the reverse of the base's order.
++    @Test func aBinaryIsSummedOwnFirstThenItsGainsInTheOrderOfTheBase() {
++        // Columns: 0 y binary; 1 and 2 continuous, each with the bound 1·y, handed in.
++        let lp = denseMIP(c: [0, 0, 0], rows: [[1, 1, 1]], rl: [-inf], ru: [inf], xu: [1, 1, 1], integer: [0])
++        let vubs: [Int32: (binary: Int32, bound: Double)] = [1: (binary: 0, bound: 1), 2: (binary: 0, bound: 1)]
++        // y + 1e16·v₁ − (1e16 − 2)·v₂ ≤ 0: own 1, gains 1e16 and −(1e16 − 2). The three orders
++        // give three sums in doubles; the exact one is 3.
++        let big = 1e16
++        #expect((1 + big) - (big - 2) == 2, "own, then the gains in the order of the base")
++        #expect((1 - (big - 2)) + big == 4, "own, then the gains in reverse")
++        #expect((big - (big - 2)) + 1 == 3, "the gains, then own")
++        let row = MIRCuts.substituteContinuous(
++            MIRBase(columns: [0, 1, 2], coefficients: [1, big, -(big - 2)], rhs: 0), x: [1, 1, 1], lp: lp, vubs: vubs)
++        #expect(row?.integerColumns == [0])
++        #expect(row?.integerCoefficients == [2])
++        #expect(row?.continuousTerms.map(\.coefficient) == [-big, big - 2])
++    }
++
++    /// Finding 1, a fact for CUT-20.6: the rounding of a substituted row is of the size of
++    /// its summands, not of what is left of them, and the row does not say how large they were.
++    @Test func theRoundingOfASubstitutedRowIsOfTheSizeOfItsSummands() {
++        // A coefficient that cancels. −y + 1e16·v₁ − 1e16·v₂ ≤ 0, both through y with the
++        // bound 1: exactly y keeps −1; as summed, (−1 + 1e16) − 1e16 is 0 and y is left out.
++        let lp = denseMIP(c: [0, 0, 0], rows: [[1, 1, 1]], rl: [-inf], ru: [inf], xu: [1, 1, 1], integer: [0])
++        let vubs: [Int32: (binary: Int32, bound: Double)] = [1: (binary: 0, bound: 1), 2: (binary: 0, bound: 1)]
++        let cancelled = MIRCuts.substituteContinuous(
++            MIRBase(columns: [0, 1, 2], coefficients: [-1, 1e16, -1e16], rhs: 0), x: [1, 1, 1], lp: lp, vubs: vubs)
++        #expect(cancelled != nil)
++        #expect(cancelled?.integerColumns == [])
++        // A side that cancels. 0.1·x ≤ b with b the double product 0.1·xl and x at its lower
++        // bound xl = 10,000,001: exactly the side left is b − 0.1·xl, the rounding of that
++        // product (1355443/2⁵⁵, about 3.8e-11); as computed it is 0.
++        let xl = 10_000_001.0
++        let b = 0.1 * xl
++        let exact = b.addingProduct(-0.1, xl)
++        #expect(exact == 0x14AEB3p-55)
++        let one = denseMIP(c: [0], rows: [[1]], rl: [-inf], ru: [inf], xl: [xl], xu: [inf], integer: [])
++        let side = MIRCuts.substituteContinuous(
++            MIRBase(columns: [0], coefficients: [0.1], rhs: b), x: [xl], lp: one, vubs: [:])
++        #expect(side?.rhs == 0)
++        #expect(Self.kinds(side) == [.lowerBound])
++    }
++
++    /// Finding 2: the tightness of a variable bound is absolute and in the column's own unit;
++    /// it is not the tolerance of the bound's row, and it is below one unit in the last place
++    /// where `u·y` is large.
++    @Test func theTightnessIsAbsoluteInTheColumnsOwnUnit() {
++        // (a) 0.01·v − y ≤ 0 reads v ≤ 100·y. A point that misses that row by 1e-6 has v
++        // 1e-4 above 100·y: not tight, and v is measured from its lower bound.
++        let small = denseMIP(c: [0, 0], rows: [[0.01, -1]], rl: [-inf], ru: [0], xu: [200, 1], integer: [1])
++        let smallBounds = MIRCuts.variableUpperBounds(of: small)
++        #expect(smallBounds[0]?.bound == 100)
++        let over: [Double] = [50 + 1e-4, 0.5]
++        let missed = small.maxViolation(at: over).rows
++        #expect(missed > 0.99e-6 && missed < 1.01e-6)
++        let base = MIRBase(columns: [0, 1], coefficients: [1, 1], rhs: 100)
++        #expect(Self.kinds(MIRCuts.substituteContinuous(base, x: over, lp: small, vubs: smallBounds)) == [.lowerBound])
++        // (b) v ≤ 2³⁴·y with y* = 1 and v* the double below 2³⁴: 1.9e-6 from its bound, one
++        // unit in the last place, and not tight.
++        let large = denseMIP(
++            c: [0, 0], rows: [[1, -0x1p34]], rl: [-inf], ru: [0], xu: [0x1p35, 1], integer: [1])
++        let largeBounds = MIRCuts.variableUpperBounds(of: large)
++        #expect(largeBounds[0]?.bound == 0x1p34)
++        let below: [Double] = [(0x1p34).nextDown, 1]
++        #expect(large.maxViolation(at: below).rows == 0)
++        #expect(0x1p34 - below[0] == 0x1p-19)
++        #expect(Self.kinds(MIRCuts.substituteContinuous(base, x: below, lp: large, vubs: largeBounds)) == [.lowerBound])
++        // On the bound itself it is tight.
++        #expect(
++            Self.kinds(MIRCuts.substituteContinuous(base, x: [0x1p34, 1], lp: large, vubs: largeBounds))
++                == [.variableUpperBound(binary: 1, bound: 0x1p34)])
++    }
++
++    /// Finding 5: a term of a base built by hand with the coefficient 0 is no term, on a free
++    /// column too; an entry or a side that is not finite gives no substituted form. Mutants:
++    /// the zero term not skipped; the test of a finite side removed; the test of a finite
++    /// coefficient removed.
++    @Test func zeroTermsAreSkippedAndWhatIsNotFiniteGivesNoForm() {
++        let lp = Self.continuousModel()
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        let point: [Double] = [2, 5, 4, 0, 1.5, 0.5]
++        func row(_ columns: [Int32], _ coefficients: [Double], _ rhs: Double) -> ContinuousSubstitution? {
++            MIRCuts.substituteContinuous(
++                MIRBase(columns: columns, coefficients: coefficients, rhs: rhs), x: point, lp: lp, vubs: vubs)
++        }
++        // 0·x + 0·f + 3z ≤ 10: the free column f disqualifies no row it is not in.
++        #expect(
++            row([0, 3, 4], [0, 0, 3], 10)
++                == ContinuousSubstitution(integerColumns: [4], integerCoefficients: [3], continuousTerms: [], rhs: 10))
++        // 0·z: an integer column with the coefficient 0 is not stored.
++        #expect(row([0, 4], [2, -0.0], 10)?.integerColumns == [])
++        // An integer coefficient that is infinite or a NaN.
++        #expect(row([4], [.infinity], 1) == nil)
++        #expect(row([4], [.nan], 1) == nil)
++        // A continuous one: through the side (x at its lower bound 1, w at its upper bound 6).
++        #expect(row([0, 4], [.infinity, 3], 10) == nil)
++        #expect(row([1, 4], [.nan, 3], 10) == nil)
++        // Through a gain (v on its variable bound: 8·0.5 = 4).
++        #expect(row([2, 4], [.infinity, 3], 10) == nil)
++        #expect(row([2, 4], [-.infinity, 3], 10) == nil)
++        // A side that is not finite.
++        #expect(row([4], [1], .infinity) == nil)
++        #expect(row([4], [1], .nan) == nil)
++    }
++
++    /// Finding 6: the flags handed in must agree with the mask the variable bounds were read
++    /// with, and nothing checks it. A binary of a bound that is used comes out among the
++    /// integer columns whatever its flag says; flagged continuous and held by the base, it
++    /// comes out a second time, as a continuous term. (The row is still the base.)
++    @Test func aBinaryFlaggedContinuousComesOutTwice() {
++        let lp = Self.continuousModel()
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        let point: [Double] = [2, 5, 4, 0, 1.5, 0.5]
++        var flags = lp.integerMask()
++        flags[5] = false
++        // 0.5v + 3z − y ≤ 10: v = 8y − t as with the true flags, and y gains 4. y's own −1
++        // is a continuous term from the lower bound 0 (0.5 is as far from 1: a tie).
++        let row = MIRCuts.substituteContinuous(
++            MIRBase(columns: [2, 4, 5], coefficients: [0.5, 3, -1], rhs: 10), x: point, lp: lp, vubs: vubs,
++            integer: flags)
++        #expect(
++            row
++                == ContinuousSubstitution(
++                    integerColumns: [4, 5], integerCoefficients: [3, 4],
++                    continuousTerms: [
++                        .init(column: 2, coefficient: -0.5, kind: .variableUpperBound(binary: 5, bound: 8)),
++                        .init(column: 5, coefficient: -1, kind: .lowerBound),
++                    ], rhs: 10))
++        // And a column flagged integer is never measured from its variable bound.
++        flags = lp.integerMask()
++        flags[2] = true
++        let kept = MIRCuts.substituteContinuous(
++            MIRBase(columns: [2, 4], coefficients: [0.5, 3], rhs: 10), x: point, lp: lp, vubs: vubs, integer: flags)
++        #expect(
++            kept
++                == ContinuousSubstitution(
++                    integerColumns: [2, 4], integerCoefficients: [0.5, 3], continuousTerms: [], rhs: 10))
++    }
++}
+diff --git a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+new file mode 100644
+index 00000000..330dacdc
+--- /dev/null
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -0,0 +1,978 @@
++// Mixed-integer rounding cuts (specification v0.2 §6.10), group CUT-19: the mixed enumeration
++// oracle of the test support (`IntegerEnumeration.mixedOptimum`, `worstCutViolation`), the base
++// inequalities of a row (`MIRCuts.mirBases`), its variable upper bounds and its bound
++// substitution. Every expected number is worked in the comment of its test, in exact
++// arithmetic; none is taken from the functions.
++
++import Testing
++import ZTronLPCore
++import ZTronLPSimplex
++import ZTronLPTestSupport
++@testable import ZTronLPBranchAndBound
++
++private let inf = Double.infinity
++
++@Suite struct MIRCutTests {
++    // MARK: Helpers
++
++    /// The LP solver the oracle is handed (the note of group CUT-19).
++    static let simplex = Simplex(.dual, presolve: false)
++
++    /// `simplex` as the closure the oracle takes.
++    static func solveLP(_ lp: CompiledLP) async throws -> SimplexAnalysis { try await simplex.solve(lp) }
++
++    /// `x + t ≤ 2.5` with x an integer in [0, 3] and t in [0, 1] (row CUT-19.2), under the
++    /// objective `c` in the sense given.
++    static func twoColumnModel(c: [Double] = [1, 1], sense: ObjectiveSense = .maximize) -> CompiledLP {
++        denseMIP(c: c, rows: [[1, 1]], rl: [-inf], ru: [2.5], xu: [3, 1], integer: [0], sense: sense)
++    }
++
++    // MARK: CUT-19.1: the optimum of a small mixed model by enumeration
++
++    /// Small mixed model k of row CUT-19.1: 2 to 4 integer columns of 2 to 4 values each among
++    /// 4 to 7 columns, every column bounded, and 2 to 4 rows with fractional data built around
++    /// a point of the box, so that the model is feasible; minimized for even k, maximized for
++    /// odd k. Every sixth model (k = 5, 11, …) has one row more that no point of the box meets.
++    static func mixedModel(_ k: Int) -> CompiledLP {
++        var rng = SeededGenerator(seed: UInt64(0x19_01_00 + k))
++        let integers = 2 + k % 3
++        let n = integers + 2 + (k / 3) % 2
++        let m = 2 + (k / 2) % 3
++        var isInteger = [Bool](repeating: false, count: n)
++        var left = integers
++        while left > 0 {
++            let j = rng.integer(in: 0...(n - 1))
++            if !isInteger[j] {
++                isInteger[j] = true
++                left -= 1
++            }
++        }
++        var (xl, xu, inside): ([Double], [Double], [Double]) = ([], [], [])
++        for j in 0..<n {
++            if isInteger[j] {
++                let low = rng.integer(in: -2...2)
++                let span = rng.integer(in: 1...3)
++                xl.append(Double(low))
++                xu.append(Double(low + span))
++                inside.append(Double(low + rng.integer(in: 0...span)))
++            } else {
++                let low = rng.uniform(in: -3...3)
++                let span = rng.uniform(in: 0.5...4)
++                xl.append(low)
++                xu.append(low + span)
++                inside.append(low + span * rng.uniform())
++            }
++        }
++        var (rows, rl, ru): ([[Double]], [Double], [Double]) = ([], [], [])
++        for _ in 0..<m {
++            var row = (0..<n).map { _ in rng.chance(0.7) ? rng.uniform(in: -9.5...9.5) : 0 }
++            if row.allSatisfy({ $0 == 0 }) { row[rng.integer(in: 0...(n - 1))] = 1.5 }
++            var activity = 0.0
++            for j in 0..<n { activity += row[j] * inside[j] }
++            switch rng.integer(in: 0...3) {
++            case 0:
++                rl.append(-inf)
++                ru.append(activity + rng.uniform(in: 0...3))
++            case 1:
++                rl.append(activity - rng.uniform(in: 0...3))
++                ru.append(inf)
++            case 2:
++                rl.append(activity - rng.uniform(in: 0...2))
++                ru.append(activity + rng.uniform(in: 0...2))
++            default:
++                rl.append(activity)
++                ru.append(activity)
++            }
++            rows.append(row)
++        }
++        if k % 6 == 5 {
++            // Σ x_j ≥ Σ xu_j + 1: one more than the box allows.
++            rows.append([Double](repeating: 1, count: n))
++            rl.append(xu.reduce(0, +) + 1)
++            ru.append(inf)
++        }
++        let c = (0..<n).map { _ in rng.uniform(in: -10...10) }
++        return denseMIP(
++            c: c, rows: rows, rl: rl, ru: ru, xl: xl, xu: xu, integer: (0..<n).filter { isInteger[$0] },
++            sense: k % 2 == 0 ? .minimize : .maximize)
++    }
++
++    /// Row CUT-19.1. 10 models in a debug build, 30 in a release build: the oracle's objective
++    /// is that of `BranchAndBound().solve` to 1e-7, or both find nothing. (The search stops
++    /// within its default gap, 1e-4 relative: that the two agree to 1e-7 is what these models
++    /// were measured to do, not what the gap promises.) The oracle and the search solve their
++    /// LPs with the same simplex, so an error the two share is not seen here: the hand-built
++    /// model below and the pure-integer models, which ask no solver, stand against that.
++    @Test func mixedOptimumAgreesWithBranchAndBound() async throws {
++        #if DEBUG
++            let models = 10
++        #else
++            let models = 30
++        #endif
++        var (withOptimum, withNothing) = (0, 0)
++        for k in 0..<models {
++            let lp = Self.mixedModel(k)
++            let oracle = try await IntegerEnumeration.mixedOptimum(of: lp, lp: Self.solveLP)
++            let search = try await BranchAndBound().solve(lp)
++            guard let oracle else {
++                withNothing += 1
++                #expect(search.status == .infeasible && search.primal == nil, "model \(k): \(search.status)")
++                continue
++            }
++            withOptimum += 1
++            #expect(search.status == .optimal, "model \(k): \(search.status)")
++            #expect(search.objectiveValue != nil, "model \(k): an answer without an objective")
++            if let objective = search.objectiveValue {
++                #expect(
++                    abs(objective - oracle.objective) <= 1e-7,
++                    "model \(k): the search \(objective), the oracle \(oracle.objective)")
++            }
++            // The oracle's point is a point of the model: integers where they are asked for,
++            // within the bounds and the rows.
++            let isInteger = lp.integerMask()
++            #expect((0..<lp.n).allSatisfy { !isInteger[$0] || oracle.point[$0] == oracle.point[$0].rounded() })
++            let violation = lp.maxViolation(at: oracle.point)
++            #expect(violation.bounds <= 1e-6 && violation.rows <= 1e-6, "model \(k): \(violation)")
++            #expect(oracle.objective == lp.objective(at: oracle.point))
++        }
++        // Both kinds are in the family, in a debug build too (model 5 has the unmeetable row).
++        #expect(withOptimum >= models - models / 6 && withNothing == models / 6)
++    }
++
++    /// A model small enough to solve by hand, with the LPs the solver was asked.
++    @Test func theMixedOptimumOfAHandBuiltModel() async throws {
++        // maximize x + t: x = 0 leaves t ≤ 1, value 1; x = 1 gives 2; x = 2 leaves t ≤ 0.5,
++        // value 2.5; x = 3 leaves t ≤ −0.5, no point. The optimum is 2.5 at (2, 0.5).
++        var asked: [[Double]] = []
++        let record: (CompiledLP) async throws -> SimplexAnalysis = { assignment in
++            asked.append([assignment.xl[0], assignment.xu[0], assignment.xl[1], assignment.xu[1]])
++            #expect(!assignment.hasIntegerColumns, "the LP of an assignment has no integer column")
++            return try await Self.simplex.solve(assignment)
++        }
++        let best = try await IntegerEnumeration.mixedOptimum(of: Self.twoColumnModel(), lp: record)
++        #expect(best != nil)
++        if let best {
++            #expect(abs(best.objective - 2.5) <= 1e-9)
++            #expect(best.point[0] == 2 && abs(best.point[1] - 0.5) <= 1e-9)
++        }
++        // One LP per value of x, in ascending order, x fixed and t left its bounds.
++        #expect(asked == [[0, 0, 0, 1], [1, 1, 0, 1], [2, 2, 0, 1], [3, 3, 0, 1]])
++
++        // minimize x + t: 0 at (0, 0).
++        let least = try await IntegerEnumeration.mixedOptimum(
++            of: Self.twoColumnModel(sense: .minimize), lp: Self.solveLP)
++        #expect(least?.objective == 0 && least?.point == [0, 0])
++
++        // The objective is the model's own, with its constant: maximize x + t + 10 is 12.5.
++        let shifted = Self.twoColumnModel().withObjective([1, 1], constant: 10)
++        let withConstant = try await IntegerEnumeration.mixedOptimum(of: shifted, lp: Self.solveLP)
++        #expect(withConstant != nil && abs(withConstant!.objective - 12.5) <= 1e-9)
++    }
++
++    /// Among assignments of equal objective the first one listed is returned.
++    @Test func aTieGoesToTheFirstAssignment() async throws {
++        // minimize t: every x in 0…2 allows t = 0. The first listed is x = 0.
++        let lp = Self.twoColumnModel(c: [0, 1], sense: .minimize)
++        let best = try await IntegerEnumeration.mixedOptimum(of: lp, lp: Self.solveLP)
++        #expect(best?.objective == 0 && best?.point == [0, 0])
++        // maximize t: x = 0 and x = 1 allow t = 1, x = 2 only 0.5. Again x = 0.
++        let most = try await IntegerEnumeration.mixedOptimum(
++            of: Self.twoColumnModel(c: [0, 1], sense: .maximize), lp: Self.solveLP)
++        #expect(most?.objective == 1 && most?.point == [0, 1])
++    }
++
++    /// `nil` is "no optimum from here": what cannot be listed, what the solver does not
++    /// settle, and a model without a point.
++    @Test func theMixedOptimumRefusesWhatItCannotList() async throws {
++        var calls = 0
++        let counted: (CompiledLP) async throws -> SimplexAnalysis = { assignment in
++            calls += 1
++            return try await Self.simplex.solve(assignment)
++        }
++        // An integer column without an upper bound: nothing is listed, no LP is solved.
++        let open = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [1], ru: [inf], xu: [inf, 1], integer: [0])
++        #expect(try await IntegerEnumeration.mixedOptimum(of: open, lp: counted) == nil)
++        #expect(calls == 0)
++        // Four values of x: refused under a limit of 3, listed under a limit of 4.
++        let lp = Self.twoColumnModel()
++        #expect(try await IntegerEnumeration.mixedOptimum(of: lp, limit: 3, lp: counted) == nil)
++        #expect(calls == 0)
++        #expect(try await IntegerEnumeration.mixedOptimum(of: lp, limit: 4, lp: counted) != nil)
++        #expect(calls == 4)
++        // An integer column whose bounds cross has no value: no assignment, no LP.
++        calls = 0
++        let crossed = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [-inf], ru: [2.5], xl: [2, 0], xu: [1, 1], integer: [0])
++        #expect(try await IntegerEnumeration.mixedOptimum(of: crossed, lp: counted) == nil)
++        #expect(calls == 0)
++        // No point at all: x + t ≥ 5 with x ≤ 3 and t ≤ 1. Every assignment is tried.
++        let empty = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [5], ru: [inf], xu: [3, 1], integer: [0])
++        #expect(try await IntegerEnumeration.mixedOptimum(of: empty, lp: counted) == nil)
++        #expect(calls == 4)
++        // An LP that is unbounded settles nothing, and the list stops there: minimize −t
++        // with t unbounded above.
++        calls = 0
++        let unbounded = denseMIP(c: [0, -1], rows: [[1, -1]], rl: [-inf], ru: [2], xu: [3, inf], integer: [0])
++        #expect(try await IntegerEnumeration.mixedOptimum(of: unbounded, lp: counted) == nil)
++        #expect(calls == 1)
++        // An unbounded continuous column alone is no refusal: minimize t on the same rows.
++        let bounded = denseMIP(c: [0, 1], rows: [[1, -1]], rl: [-inf], ru: [2], xu: [3, inf], integer: [0])
++        let best = try await IntegerEnumeration.mixedOptimum(of: bounded, lp: Self.solveLP)
++        #expect(best?.objective == 0)
++        // A model without integer columns has one assignment, the LP itself: maximize x + t
++        // over x + t ≤ 2.5 is 2.5.
++        calls = 0
++        let continuous = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [-inf], ru: [2.5], xu: [3, 1], integer: [], sense: .maximize)
++        let relaxed = try await IntegerEnumeration.mixedOptimum(of: continuous, lp: counted)
++        #expect(calls == 1 && relaxed != nil && abs(relaxed!.objective - 2.5) <= 1e-9)
++    }
++
++    /// What the solver throws comes out, at the assignment that threw.
++    @Test func theMixedOptimumRethrows() async {
++        struct Stop: Error {}
++        var calls = 0
++        let failing: (CompiledLP) async throws -> SimplexAnalysis = { assignment in
++            calls += 1
++            if calls == 2 { throw Stop() }
++            return try await Self.simplex.solve(assignment)
++        }
++        await #expect(throws: Stop.self) {
++            _ = try await IntegerEnumeration.mixedOptimum(of: Self.twoColumnModel(), lp: failing)
++        }
++        #expect(calls == 2)
++    }
++
++    /// On a pure-integer model every LP is a fixed point, and the answer is that of the list
++    /// of points (`IntegerEnumeration.optimum`), which asks no solver.
++    @Test func onPureIntegerModelsTheMixedOptimumIsTheListedOne() async throws {
++        for k in 0..<6 {
++            let lp = InstanceGenerator.randomMILP(rows: 3, columns: 5, seed: UInt64(0x19_01_50 + k), upper: 2)
++            let listed = IntegerEnumeration.optimum(of: lp)
++            let mixed = try await IntegerEnumeration.mixedOptimum(of: lp, lp: Self.solveLP)
++            #expect(listed != nil && mixed != nil, "model \(k)")
++            if let listed, let mixed {
++                #expect(abs(listed.objective - mixed.objective) <= 1e-9, "model \(k)")
++            }
++        }
++    }
++
++    // MARK: CUT-19.2: the worst violation of a cut on a small mixed model
++
++    /// Row CUT-19.2, in both senses of the model's own objective, which the function replaces.
++    @Test func aValidCutHasNoViolation() async throws {
++        for sense in [ObjectiveSense.minimize, .maximize] {
++            let lp = Self.twoColumnModel(sense: sense)
++            // −x ≥ −2. The feasible assignments are x = 0, 1, 2 (x = 3 leaves t ≤ −0.5), and
++            // −2 − (−x) is −2, −1, 0: at most 0, the cut is valid.
++            let valid = try await IntegerEnumeration.worstCutViolation(
++                columns: [0], coefficients: [-1], atLeast: -2, on: lp, lp: Self.solveLP)
++            #expect(valid != nil && valid! <= 0 && valid! >= -1e-9, "\(sense): \(String(describing: valid))")
++            // −x − t ≥ −2.4. The minimum of −x − t is −1 at x = 0 (t = 1), −2 at x = 1, and
++            // −2.5 at x = 2 (t = 0.5): the violations are −1.4, −0.4 and 0.1.
++            let violated = try await IntegerEnumeration.worstCutViolation(
++                columns: [0, 1], coefficients: [-1, -1], atLeast: -2.4, on: lp, lp: Self.solveLP)
++            #expect(violated != nil && abs(violated! - 0.1) <= 1e-9, "\(sense): \(String(describing: violated))")
++            // A cut with slack everywhere has a negative worst violation: −x ≥ −5 is −3 at x = 2.
++            let slack = try await IntegerEnumeration.worstCutViolation(
++                columns: [0], coefficients: [-1], atLeast: -5, on: lp, lp: Self.solveLP)
++            #expect(slack != nil && abs(slack! + 3) <= 1e-9)
++        }
++    }
++
++    /// The cut is read as `Cut` stores one: a column listed twice counts with the sum.
++    @Test func aRepeatedColumnOfTheCutIsSummed() async throws {
++        // −0.5x − t − 0.5x ≥ −2.4 is −x − t ≥ −2.4: 0.1, as above.
++        let worst = try await IntegerEnumeration.worstCutViolation(
++            columns: [0, 1, 0], coefficients: [-0.5, -1, -0.5], atLeast: -2.4, on: Self.twoColumnModel(),
++            lp: Self.solveLP)
++        #expect(worst != nil && abs(worst! - 0.1) <= 1e-9)
++    }
++
++    /// The LP of an assignment minimizes the cut's activity over the continuous columns: one
++    /// LP per assignment, without integer columns, the integer column fixed.
++    @Test func eachAssignmentMinimizesTheActivityOfTheCut() async throws {
++        var asked: [[Double]] = []
++        let record: (CompiledLP) async throws -> SimplexAnalysis = { assignment in
++            #expect(!assignment.hasIntegerColumns)
++            let answer = try await Self.simplex.solve(assignment)
++            asked.append([assignment.xl[0], assignment.xu[0], answer.primal?[1] ?? .nan])
++            return answer
++        }
++        // 3x − 2t ≥ 1 on the maximization model: the minimum over t is at t = 1 for x = 0, 1
++        // and at t = 0.5 for x = 2: activities −2, 1, 5; violations 3, 0, −4.
++        let worst = try await IntegerEnumeration.worstCutViolation(
++            columns: [0, 1], coefficients: [3, -2], atLeast: 1, on: Self.twoColumnModel(), lp: record)
++        #expect(worst != nil && abs(worst! - 3) <= 1e-9)
++        #expect(asked.count == 4)
++        if asked.count == 4 {
++            #expect(asked[0][0] == 0 && asked[0][1] == 0 && abs(asked[0][2] - 1) <= 1e-9)
++            #expect(asked[1][0] == 1 && asked[1][1] == 1 && abs(asked[1][2] - 1) <= 1e-9)
++            #expect(asked[2][0] == 2 && asked[2][1] == 2 && abs(asked[2][2] - 0.5) <= 1e-9)
++            #expect(asked[3][0] == 3 && asked[3][1] == 3)
++        }
++    }
++
++    /// An activity without a minimum is a cut violated without bound; what cannot be listed,
++    /// or has no point, or is no number, is `nil`.
++    @Test func theWorstViolationWithoutANumber() async throws {
++        // x + t ≤ 9 with x in [0, 1] and t in (−∞, 5]: t ≥ −10 has no minimum of t on any
++        // assignment.
++        let open = denseMIP(c: [0, 0], rows: [[1, 1]], rl: [-inf], ru: [9], xl: [0, -inf], xu: [1, 5], integer: [0])
++        let unbounded = try await IntegerEnumeration.worstCutViolation(
++            columns: [1], coefficients: [1], atLeast: -10, on: open, lp: Self.solveLP)
++        #expect(unbounded == .infinity)
++        // On the same model −t ≥ −5 is the bound of t, which both assignments reach (the row
++        // leaves t ≤ 9 − x): the worst violation is 0.
++        let bound = try await IntegerEnumeration.worstCutViolation(
++            columns: [1], coefficients: [-1], atLeast: -5, on: open, lp: Self.solveLP)
++        #expect(bound != nil && abs(bound!) <= 1e-9)
++
++        let lp = Self.twoColumnModel()
++        // No feasible assignment: nothing to be violated on.
++        let empty = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [5], ru: [inf], xu: [3, 1], integer: [0])
++        #expect(
++            try await IntegerEnumeration.worstCutViolation(
++                columns: [0], coefficients: [-1], atLeast: -2, on: empty, lp: Self.solveLP) == nil)
++        // Above the limit, and an integer column without a bound.
++        #expect(
++            try await IntegerEnumeration.worstCutViolation(
++                columns: [0], coefficients: [-1], atLeast: -2, on: lp, limit: 3, lp: Self.solveLP) == nil)
++        let unlisted = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [1], ru: [inf], xu: [inf, 1], integer: [0])
++        #expect(
++            try await IntegerEnumeration.worstCutViolation(
++                columns: [0], coefficients: [-1], atLeast: -2, on: unlisted, lp: Self.solveLP) == nil)
++        // A cut that is not made of numbers.
++        for (coefficient, lower) in [(Double.nan, -2.0), (.infinity, -2), (-1, .nan), (-1, -.infinity)] {
++            #expect(
++                try await IntegerEnumeration.worstCutViolation(
++                    columns: [0], coefficients: [coefficient], atLeast: lower, on: lp, lp: Self.solveLP) == nil)
++        }
++    }
++
++    /// On a pure-integer model the worst violation is the largest over the list of points
++    /// (`IntegerEnumeration.feasiblePoints`), which asks no solver.
++    @Test func onPureIntegerModelsTheWorstViolationIsTheListedOne() async throws {
++        for k in 0..<6 {
++            let lp = InstanceGenerator.randomMILP(rows: 3, columns: 5, seed: UInt64(0x19_02_50 + k), upper: 2)
++            var rng = SeededGenerator(seed: UInt64(0x19_02_90 + k))
++            let coefficients = (0..<5).map { _ in Double(rng.integer(in: -6...6)) }
++            let lower = Double(rng.integer(in: -10...10))
++            let points = IntegerEnumeration.feasiblePoints(of: lp) ?? []
++            #expect(!points.isEmpty, "model \(k)")
++            let listed = points.map { point in lower - zip(coefficients, point).reduce(0) { $0 + $1.0 * $1.1 } }.max()
++            let worst = try await IntegerEnumeration.worstCutViolation(
++                columns: [0, 1, 2, 3, 4], coefficients: coefficients, atLeast: lower, on: lp, lp: Self.solveLP)
++            #expect(listed != nil && worst != nil && abs(listed! - worst!) <= 1e-9, "model \(k)")
++        }
++    }
++
++    // MARK: CUT-19.3: the base inequalities of a row
++
++    /// Row CUT-19.3: a ranged row gives two bases, a free row none, an equality two.
++    @Test func aRangedRowGivesTwoBases() {
++        let lp = denseMIP(
++            c: [0, 0], rows: [[1, 2], [3, -1], [2, 5], [0, 4], [6, 0]],
++            rl: [1, -inf, 7, -inf, -2], ru: [4, inf, 7, 9, inf], integer: [])
++        // 1 ≤ x + 2y ≤ 4: x + 2y ≤ 4 and −x − 2y ≤ −1, the upper side first.
++        #expect(
++            MIRCuts.mirBases(row: 0, lp: lp) == [
++                MIRBase(columns: [0, 1], coefficients: [1, 2], rhs: 4),
++                MIRBase(columns: [0, 1], coefficients: [-1, -2], rhs: -1),
++            ])
++        // A free row says nothing.
++        #expect(MIRCuts.mirBases(row: 1, lp: lp).isEmpty)
++        // 2x + 5y = 7: 2x + 5y ≤ 7 and −2x − 5y ≤ −7.
++        #expect(
++            MIRCuts.mirBases(row: 2, lp: lp) == [
++                MIRBase(columns: [0, 1], coefficients: [2, 5], rhs: 7),
++                MIRBase(columns: [0, 1], coefficients: [-2, -5], rhs: -7),
++            ])
++        // One side each: 4y ≤ 9, and −2 ≤ 6x as −6x ≤ 2.
++        #expect(MIRCuts.mirBases(row: 3, lp: lp) == [MIRBase(columns: [1], coefficients: [4], rhs: 9)])
++        #expect(MIRCuts.mirBases(row: 4, lp: lp) == [MIRBase(columns: [0], coefficients: [-6], rhs: 2)])
++        for i in 0..<lp.m {
++            let wellFormed = MIRCuts.mirBases(row: i, lp: lp).allSatisfy { $0.isWellFormed }
++            #expect(wellFormed, "row \(i)")
++        }
++    }
++
++    /// A stored entry that is exactly 0 is no term; a row with an entry that is not a finite
++    /// number gives no base; a side that is a NaN is no side.
++    @Test func whatARowDoesNotGiveABaseFor() {
++        // Row 0: 0·x + 3y ≤ 5 with the zero stored. Row 1: ∞·x + y ≤ 5. Row 2: NaN·x + y ≤ 5.
++        // Row 3: x + y with rl a NaN and ru = 2. Row 4: no entry, 0 ≤ 3. The matrix is given by
++        // its arrays, column by column: `fromTriplets` would not store the zero.
++        let a = SparseCSC(
++            rows: 5, cols: 2, colStart: [0, 4, 8], rowIndex: [0, 1, 2, 3, 0, 1, 2, 3],
++            values: [0, .infinity, .nan, 1, 3, 1, 1, 1])
++        let lp = CompiledLP(
++            a: a, c: [0, 0], xl: [0, 0], xu: [1, 1], rl: [-inf, -inf, -inf, .nan, -inf], ru: [5, 5, 5, 2, 3],
++            integerColumns: [])
++        #expect(lp.aT.values.count == 8, "the zero of row 0 is stored")
++        #expect(MIRCuts.mirBases(row: 0, lp: lp) == [MIRBase(columns: [1], coefficients: [3], rhs: 5)])
++        #expect(MIRCuts.mirBases(row: 1, lp: lp).isEmpty)
++        #expect(MIRCuts.mirBases(row: 2, lp: lp).isEmpty)
++        #expect(MIRCuts.mirBases(row: 3, lp: lp) == [MIRBase(columns: [0, 1], coefficients: [1, 1], rhs: 2)])
++        // A row without a term keeps its side: 0 ≤ 3, which holds and gives no cut.
++        #expect(MIRCuts.mirBases(row: 4, lp: lp) == [MIRBase(columns: [], coefficients: [], rhs: 3)])
++    }
++
++    /// The bases of a row hold exactly where the row does (`B1_bases_hold`, `B2_bases_give_row`
++    /// of `verification/lean/MIRSubstitution.lean`), on integer data, where every sum is exact.
++    @Test func theBasesHoldExactlyWhereTheRowDoes() {
++        var rng = SeededGenerator(seed: 0x19_03_01)
++        var (held, failed) = (0, 0)
++        for _ in 0..<200 {
++            let row = (0..<4).map { _ in Double(rng.integer(in: -5...5)) }
++            let low = Double(rng.integer(in: -12...6))
++            let high = low + Double(rng.integer(in: 0...8))
++            let sided = rng.integer(in: 0...2)
++            let lp = denseMIP(
++                c: [0, 0, 0, 0], rows: [row], rl: [sided == 1 ? -inf : low], ru: [sided == 2 ? inf : high],
++                integer: [])
++            let point = (0..<4).map { _ in Double(rng.integer(in: -3...3)) }
++            let activity = zip(row, point).reduce(0) { $0 + $1.0 * $1.1 }
++            let rowHolds = lp.rl[0] <= activity && activity <= lp.ru[0]
++            let bases = MIRCuts.mirBases(row: 0, lp: lp)
++            #expect(bases.count == (sided == 0 ? 2 : 1))
++            let basesHold = bases.allSatisfy { base in
++                var sum = 0.0
++                for (t, column) in base.columns.enumerated() { sum += base.coefficients[t] * point[Int(column)] }
++                return sum <= base.rhs
++            }
++            #expect(rowHolds == basesHold)
++            if rowHolds { held += 1 } else { failed += 1 }
++        }
++        #expect(held > 20 && failed > 20, "both outcomes are in the sample: \(held) held, \(failed) failed")
++    }
++
++    // MARK: CUT-19.4: variable upper bounds
++
++    /// Row CUT-19.4. Columns 0 to 3 are continuous, 4 and 5 binary.
++    @Test func variableUpperBoundsAreFound() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0, 0, 0],
++            rows: [
++                [1, 0, 0, 0, -5, 0],    // x₀ − 5y₄ ≤ 0: x₀ ≤ 5y₄
++                [0, -2, 0, 0, 0, 8],    // −2x₁ + 8y₅ ≥ 0: x₁ ≤ 4y₅
++                [0, 0, 1, 0, -5, 0],    // x₂ − 5y₄ ≤ 1: the side is not 0
++                [0, 0, 1, -3, 0, 0],    // x₂ − 3x₃ ≤ 0: two continuous columns
++            ],
++            rl: [-inf, 0, -inf, -inf], ru: [0, inf, 1, 0], xu: [inf, inf, inf, inf, 1, 1], integer: [4, 5])
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        #expect(vubs.count == 2)
++        #expect(vubs[0]?.binary == 4 && vubs[0]?.bound == 5)
++        #expect(vubs[1]?.binary == 5 && vubs[1]?.bound == 4)
++        #expect(vubs[2] == nil && vubs[3] == nil)
++    }
++
++    /// One row each of what reads like a variable upper bound and is none. Column 0 is
++    /// continuous, 1 binary, 2 an integer in [0, 2], 3 an integer in [0, 1] fixed at 1, 4
++    /// continuous, 5 binary.
++    @Test func whatIsNoVariableUpperBound() {
++        func bounds(_ row: [Double], rl: Double, ru: Double) -> [Int32: (binary: Int32, bound: Double)] {
++            MIRCuts.variableUpperBounds(
++                of: denseMIP(
++                    c: [0, 0, 0, 0, 0, 0], rows: [row], rl: [rl], ru: [ru], xl: [0, 0, 0, 1, 0, 0],
++                    xu: [inf, 1, 2, 1, inf, 1], integer: [1, 2, 3, 5]))
++        }
++        // The control: x − 5y ≤ 0.
++        #expect(bounds([1, -5, 0, 0, 0, 0], rl: -inf, ru: 0)[0]?.bound == 5)
++        // x + 5y ≤ 0 is x ≤ −5y: the bound would not be above 0.
++        #expect(bounds([1, 5, 0, 0, 0, 0], rl: -inf, ru: 0).isEmpty)
++        // −x + 5y ≤ 0 is x ≥ 5y, a variable lower bound; so is x − 5y ≥ 0.
++        #expect(bounds([-1, 5, 0, 0, 0, 0], rl: -inf, ru: 0).isEmpty)
++        #expect(bounds([1, -5, 0, 0, 0, 0], rl: 0, ru: inf).isEmpty)
++        // The side is not 0, on either side.
++        #expect(bounds([1, -5, 0, 0, 0, 0], rl: -inf, ru: 1).isEmpty)
++        #expect(bounds([-1, 5, 0, 0, 0, 0], rl: -1, ru: inf).isEmpty)
++        // The other column is an integer that is not binary, or a binary that is fixed.
++        #expect(bounds([1, 0, -5, 0, 0, 0], rl: -inf, ru: 0).isEmpty)
++        #expect(bounds([1, 0, 0, -5, 0, 0], rl: -inf, ru: 0).isEmpty)
++        // The bounded column is itself a binary, or an integer.
++        #expect(bounds([0, 1, 0, 0, 0, -5], rl: -inf, ru: 0).isEmpty)
++        #expect(bounds([0, -5, 1, 0, 0, 0], rl: -inf, ru: 0).isEmpty)
++        // Three entries.
++        #expect(bounds([1, -5, 0, 0, 1, 0], rl: -inf, ru: 0).isEmpty)
++        // One entry.
++        #expect(bounds([1, 0, 0, 0, 0, 0], rl: -inf, ru: 0).isEmpty)
++    }
++
++    /// An equality at 0 is read on the side whose signs fit; the binary may come first in the
++    /// row; a bound that is not exact is rounded upward.
++    @Test func variableUpperBoundsOnEitherSideAndRoundedUpward() {
++        // Columns: 0 binary, 1 and 2 continuous.
++        func bounds(_ row: [Double], rl: Double, ru: Double) -> [Int32: (binary: Int32, bound: Double)] {
++            MIRCuts.variableUpperBounds(
++                of: denseMIP(c: [0, 0, 0], rows: [row], rl: [rl], ru: [ru], xu: [1, inf, inf], integer: [0]))
++        }
++        // −5y + x = 0 (the binary first): the upper side, x ≤ 5y.
++        let equal = bounds([-5, 1, 0], rl: 0, ru: 0)
++        #expect(equal.count == 1 && equal[1]?.binary == 0 && equal[1]?.bound == 5)
++        // 5y − x = 0: the lower side, 0 ≤ 5y − x.
++        let negated = bounds([5, -1, 0], rl: 0, ru: 0)
++        #expect(negated.count == 1 && negated[1]?.binary == 0 && negated[1]?.bound == 5)
++        // 3x − y ≤ 0: u = 1/3, which is no double. To nearest it is below 1/3 (3·fl(1/3) < 1,
++        // which the fused multiply-add computes without rounding the product), and x = 1/3,
++        // y = 1 is a point of the row above it. The bound is the next double, at or above 1/3.
++        let third = 1.0 / 3
++        #expect((-1.0).addingProduct(3, third) < 0, "to nearest, 1/3 is rounded down")
++        let rounded = bounds([-1, 3, 0], rl: -inf, ru: 0)[1]?.bound
++        #expect(rounded == third.nextUp)
++        if let rounded { #expect((-1.0).addingProduct(3, rounded) >= 0, "3u ≥ 1: u is not below 1/3") }
++        // 0.1x − 0.7y ≤ 0: the quotient of the two doubles is between the double below 7 and 7
++        // (7·fl(0.1) > fl(0.7) > (7 − 2⁻⁵⁰)·fl(0.1)), and to nearest it is the one below. The
++        // bound is 7.
++        let below = Double(7).nextDown
++        #expect(Double(0.7).addingProduct(-7, 0.1) < 0 && Double(0.7).addingProduct(-below, 0.1) > 0)
++        #expect(0.7 / 0.1 == below, "to nearest, the quotient is rounded down")
++        #expect(bounds([-0.7, 0.1, 0], rl: -inf, ru: 0)[1]?.bound == 7)
++    }
++
++    /// One bound per column: the row of lowest index.
++    @Test func theLowestRowOfAColumnWins() {
++        // Columns: 0 continuous, 1 and 2 binary. Rows: x ≤ 7y₁, x ≤ 5y₁, x ≤ 2y₂.
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, -7, 0], [1, -5, 0], [1, 0, -2]], rl: [-inf, -inf, -inf], ru: [0, 0, 0],
++            xu: [inf, 1, 1], integer: [1, 2])
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        #expect(vubs.count == 1 && vubs[0]?.binary == 1 && vubs[0]?.bound == 7)
++        // With the rows in the other order it is the bound through y₂.
++        let reversed = denseMIP(
++            c: [0, 0, 0], rows: [[1, 0, -2], [1, -5, 0], [1, -7, 0]], rl: [-inf, -inf, -inf], ru: [0, 0, 0],
++            xu: [inf, 1, 1], integer: [1, 2])
++        let other = MIRCuts.variableUpperBounds(of: reversed)
++        #expect(other.count == 1 && other[0]?.binary == 2 && other[0]?.bound == 2)
++    }
++
++    // MARK: CUT-19.5: the continuous columns
++
++    /// The model of the tests of the continuous substitution. Columns: 0 x in [1, 9], 1 w in
++    /// [−4, 6], 2 v in [0, 20] with the row `v − 8y ≤ 0`, 3 f free, 4 z an integer in [0, 5],
++    /// 5 y binary; all but z and y continuous.
++    static func continuousModel() -> CompiledLP {
++        denseMIP(
++            c: [0, 0, 0, 0, 0, 0], rows: [[0, 0, 1, 0, 0, -8]], rl: [-inf], ru: [0],
++            xl: [1, -4, 0, -inf, 0, 0], xu: [9, 6, 20, inf, 5, 1], integer: [4, 5])
++    }
++
++    /// True when the two rows have the same terms, each coefficient and `rhs` to 1e-12.
++    static func agree(_ row: ContinuousSubstitution?, _ expected: ContinuousSubstitution) -> Bool {
++        guard let row else { return false }
++        return row.integerColumns == expected.integerColumns
++            && row.continuousTerms.map(\.column) == expected.continuousTerms.map(\.column)
++            && row.continuousTerms.map(\.kind) == expected.continuousTerms.map(\.kind)
++            && zip(row.integerCoefficients, expected.integerCoefficients).allSatisfy { abs($0 - $1) <= 1e-12 }
++            && zip(row.continuousTerms, expected.continuousTerms).allSatisfy {
++                abs($0.coefficient - $1.coefficient) <= 1e-12
++            }
++            && abs(row.rhs - expected.rhs) <= 1e-12
++    }
++
++    /// Row CUT-19.5: one hand-built row per kind, and a free column.
++    @Test func continuousColumnsAreSubstituted() {
++        let lp = Self.continuousModel()
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        #expect(vubs.count == 1 && vubs[2]?.binary == 5 && vubs[2]?.bound == 8)
++        let point: [Double] = [2, 5, 4, 0, 1.5, 0.5]
++        // The lower bound. 2x + 3z ≤ 10 at x* = 2, which is 1 from its lower bound 1 and 7
++        // from 9: x = 1 + t, 2t + 3z ≤ 10 − 2·1 = 8.
++        let lower = MIRCuts.substituteContinuous(
++            MIRBase(columns: [0, 4], coefficients: [2, 3], rhs: 10), x: point, lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                lower,
++                ContinuousSubstitution(
++                    integerColumns: [4], integerCoefficients: [3],
++                    continuousTerms: [.init(column: 0, coefficient: 2, kind: .lowerBound)], rhs: 8)))
++        // The upper bound. 2w + 3z ≤ 10 at w* = 5, which is 1 from its upper bound 6 and 9
++        // from −4: w = 6 − t, −2t + 3z ≤ 10 − 2·6 = −2.
++        let upper = MIRCuts.substituteContinuous(
++            MIRBase(columns: [1, 4], coefficients: [2, 3], rhs: 10), x: point, lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                upper,
++                ContinuousSubstitution(
++                    integerColumns: [4], integerCoefficients: [3],
++                    continuousTerms: [.init(column: 1, coefficient: -2, kind: .upperBound)], rhs: -2)))
++        // The variable upper bound. 0.5v + 3z − y ≤ 10 at v* = 4, y* = 0.5: 8·0.5 = 4, tight.
++        // v = 8y − t: y gains 0.5·8 = 4 and has −1 + 4 = 3; t gets −0.5; 10 stays.
++        let variable = MIRCuts.substituteContinuous(
++            MIRBase(columns: [2, 4, 5], coefficients: [0.5, 3, -1], rhs: 10), x: point, lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                variable,
++                ContinuousSubstitution(
++                    integerColumns: [4, 5], integerCoefficients: [3, 3],
++                    continuousTerms: [
++                        .init(column: 2, coefficient: -0.5, kind: .variableUpperBound(binary: 5, bound: 8))
++                    ], rhs: 10)))
++        // A free continuous column: f + z ≤ 1 has no substituted form.
++        #expect(
++            MIRCuts.substituteContinuous(
++                MIRBase(columns: [3, 4], coefficients: [1, 1], rhs: 1), x: point, lp: lp, vubs: vubs) == nil)
++        // The same row without the free column keeps its integer term and its side.
++        #expect(
++            MIRCuts.substituteContinuous(
++                MIRBase(columns: [4], coefficients: [1], rhs: 1), x: point, lp: lp, vubs: vubs)
++                == ContinuousSubstitution(integerColumns: [4], integerCoefficients: [1], continuousTerms: [], rhs: 1))
++    }
++
++    /// The variable upper bound is taken only where the point is within `vubTightness` of it;
++    /// otherwise the nearer simple bound is.
++    @Test func aVariableBoundThatIsNotTightIsNotUsed() {
++        let lp = Self.continuousModel()
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        let base = MIRBase(columns: [2, 4, 5], coefficients: [0.5, 3, -1], rhs: 10)
++        #expect(MIRCuts.vubTightness == 1e-6)
++        func kind(v: Double, y: Double) -> ContinuousSubstitution.Kind? {
++            MIRCuts.substituteContinuous(base, x: [2, 5, v, 0, 1.5, y], lp: lp, vubs: vubs)?.continuousTerms.first?.kind
++        }
++        // 8·0.5 = 4. At v* = 3 the bound is 1 away: v is 3 from its lower bound 0 and 17 from
++        // 20, so v = 0 + t: 0.5t + 3z − y ≤ 10 − 0.5·0 = 10.
++        let loose = MIRCuts.substituteContinuous(base, x: [2, 5, 3, 0, 1.5, 0.5], lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                loose,
++                ContinuousSubstitution(
++                    integerColumns: [4, 5], integerCoefficients: [3, -1],
++                    continuousTerms: [.init(column: 2, coefficient: 0.5, kind: .lowerBound)], rhs: 10)))
++        // Half the tolerance away, on either side, is tight; twice the tolerance is not.
++        #expect(kind(v: 4 - 5e-7, y: 0.5) == .variableUpperBound(binary: 5, bound: 8))
++        #expect(kind(v: 4 + 5e-7, y: 0.5) == .variableUpperBound(binary: 5, bound: 8))
++        #expect(kind(v: 4 - 2e-6, y: 0.5) == .lowerBound)
++        #expect(kind(v: 4 + 2e-6, y: 0.5) == .lowerBound)
++        // Tight at 0, with the binary at 0: the variable bound comes before the lower bound.
++        #expect(kind(v: 0, y: 0) == .variableUpperBound(binary: 5, bound: 8))
++        // Without the table of bounds it is the simple bound, tight or not.
++        let plain = MIRCuts.substituteContinuous(base, x: [2, 5, 4, 0, 1.5, 0.5], lp: lp, vubs: [:])
++        #expect(plain?.continuousTerms.first?.kind == .lowerBound)
++        // Nearer to 20 than to 0, and the variable bound far: v = 20 − t, 10 − 0.5·20 = 0.
++        let high = MIRCuts.substituteContinuous(base, x: [2, 5, 15, 0, 1.5, 0.5], lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                high,
++                ContinuousSubstitution(
++                    integerColumns: [4, 5], integerCoefficients: [3, -1],
++                    continuousTerms: [.init(column: 2, coefficient: -0.5, kind: .upperBound)], rhs: 0)))
++    }
++
++    /// The nearer simple bound: a tie goes to the lower one, and a column with one bound is
++    /// measured from that one wherever the point is.
++    @Test func theNearerSimpleBoundIsTaken() {
++        // Columns: 0 in [1, 9], 1 in [1, +∞), 2 in (−∞, 6], 3 fixed at 4.
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, 1, 1, 1]], rl: [-inf], ru: [100], xl: [1, 1, -inf, 4], xu: [9, inf, 6, 4],
++            integer: [])
++        func term(_ column: Int32, at value: Double) -> (kind: ContinuousSubstitution.Kind?, rhs: Double?) {
++            var point: [Double] = [5, 5, 5, 4]
++            point[Int(column)] = value
++            let row = MIRCuts.substituteContinuous(
++                MIRBase(columns: [column], coefficients: [2], rhs: 10), x: point, lp: lp, vubs: [:])
++            return (row?.continuousTerms.first?.kind, row?.rhs)
++        }
++        // [1, 9]: 5 is 4 from both, the lower bound takes it (10 − 2·1 = 8); 5.5 is nearer to
++        // 9 (10 − 2·9 = −8); a point outside the bounds is still nearer to one of them.
++        #expect(term(0, at: 5).kind == .lowerBound && term(0, at: 5).rhs == 8)
++        #expect(term(0, at: 5.5).kind == .upperBound && term(0, at: 5.5).rhs == -8)
++        #expect(term(0, at: 0.5).kind == .lowerBound && term(0, at: 9.5).kind == .upperBound)
++        // [1, +∞): the lower bound, however far the point is.
++        #expect(term(1, at: 1e6).kind == .lowerBound && term(1, at: 1e6).rhs == 8)
++        // (−∞, 6]: the upper bound, 10 − 2·6 = −2.
++        #expect(term(2, at: -1e6).kind == .upperBound && term(2, at: -1e6).rhs == -2)
++        // A fixed column is at distance 0 from both: the lower bound, 10 − 2·4 = 2.
++        #expect(term(3, at: 4).kind == .lowerBound && term(3, at: 4).rhs == 2)
++    }
++
++    /// The binary of a variable upper bound is an integer term of the row whether the base
++    /// holds it or not; gains through one binary are summed; a coefficient that comes to 0 is
++    /// not stored.
++    @Test func theBinaryGainsItsCoefficient() {
++        // Columns: 0 v₁ with v₁ ≤ 3y, 1 y binary, 2 v₂ with v₂ ≤ 5y, 3 z an integer in [0, 9].
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, -3, 0, 0], [0, -5, 1, 0]], rl: [-inf, -inf], ru: [0, 0],
++            xu: [inf, 1, inf, 9], integer: [1, 3])
++        let vubs = MIRCuts.variableUpperBounds(of: lp)
++        #expect(vubs.count == 2)
++        let point: [Double] = [3, 1, 5, 2]     // both bounds tight at y* = 1
++        // v₁ + 2v₂ + 4z ≤ 7, y not in it: y gains 1·3 + 2·5 = 13, between v₁'s column and z's.
++        let gained = MIRCuts.substituteContinuous(
++            MIRBase(columns: [0, 2, 3], coefficients: [1, 2, 4], rhs: 7), x: point, lp: lp, vubs: vubs)
++        #expect(
++            Self.agree(
++                gained,
++                ContinuousSubstitution(
++                    integerColumns: [1, 3], integerCoefficients: [13, 4],
++                    continuousTerms: [
++                        .init(column: 0, coefficient: -1, kind: .variableUpperBound(binary: 1, bound: 3)),
++                        .init(column: 2, coefficient: -2, kind: .variableUpperBound(binary: 1, bound: 5)),
++                    ], rhs: 7)))
++        // The row of the bound itself, v₁ − 3y ≤ 0: y has −3 + 1·3 = 0 and is not stored.
++        // What is left is −t ≤ 0.
++        let own = MIRCuts.substituteContinuous(MIRCuts.mirBases(row: 0, lp: lp)[0], x: point, lp: lp, vubs: vubs)
++        #expect(
++            own
++                == ContinuousSubstitution(
++                    integerColumns: [], integerCoefficients: [],
++                    continuousTerms: [
++                        .init(column: 0, coefficient: -1, kind: .variableUpperBound(binary: 1, bound: 3))
++                    ], rhs: 0))
++        // The flags handed in are the ones read: with every column called continuous, y and z
++        // are measured from their bounds like the others (y* = 1 is at its upper bound 1,
++        // z* = 2 is nearer to 0): −3y − 4z ≤ −7 gives 3t_y − 4t_z ≤ −7 + 3·1 + 4·0 = −4.
++        let flagged = MIRCuts.substituteContinuous(
++            MIRBase(columns: [1, 3], coefficients: [-3, -4], rhs: -7), x: point, lp: lp, vubs: [:],
++            integer: [false, false, false, false])
++        #expect(
++            flagged
++                == ContinuousSubstitution(
++                    integerColumns: [], integerCoefficients: [],
++                    continuousTerms: [
++                        .init(column: 1, coefficient: 3, kind: .upperBound),
++                        .init(column: 3, coefficient: -4, kind: .lowerBound),
++                    ], rhs: -4))
++    }
++
++    // MARK: CUT-19.6: the integer columns
++
++    /// A base of `lp` with both substitutions made at `point`.
++    static func substituted(
++        _ base: MIRBase, at point: [Double], lp: CompiledLP,
++        vubs: [Int32: (binary: Int32, bound: Double)] = [:]
++    ) -> SubstitutedRow? {
++        MIRCuts.substituteContinuous(base, x: point, lp: lp, vubs: vubs).flatMap {
++            MIRCuts.substituteIntegers($0, x: point, lp: lp)
++        }
++    }
++
++    /// Row CUT-19.6: 3x + 2y ≤ 12.5 with x in [1, 4] at 3.6 and y in [0, 5] at 0.2.
++    @Test func integerColumnsAreShiftedOrComplemented() {
++        let lp = denseMIP(
++            c: [0, 0], rows: [[3, 2]], rl: [-inf], ru: [12.5], xl: [1, 0], xu: [4, 5], integer: [0, 1])
++        // x: 3.6 is 0.4 from 4 and 2.6 from 1: complemented, x = 4 − x̄, −3x̄, 12.5 − 3·4 = 0.5;
++        // x̄ is at most 4 − 1 = 3. y: 0.2 from 0: shifted, y = 0 + ȳ, 2ȳ, 0.5 − 2·0 = 0.5; ȳ is
++        // at most 5. So −3x̄ + 2ȳ ≤ 0.5 (`I8_example` of verification/lean/MIRSubstitution.lean).
++        let row = Self.substituted(MIRCuts.mirBases(row: 0, lp: lp)[0], at: [3.6, 0.2], lp: lp)
++        #expect(
++            row
++                == SubstitutedRow(
++                    integerTerms: [
++                        .init(column: 0, coefficient: -3, complemented: true, upper: 3),
++                        .init(column: 1, coefficient: 2, complemented: false, upper: 5),
++                    ], continuousTerms: [], rhs: 0.5))
++        // A tie goes to the shift: x at 2.5 is 1.5 from both bounds: 3x̄, 12.5 − 3·1 = 9.5.
++        let tie = Self.substituted(MIRCuts.mirBases(row: 0, lp: lp)[0], at: [2.5, 0.2], lp: lp)
++        #expect(tie?.integerTerms.first == .init(column: 0, coefficient: 3, complemented: false, upper: 3))
++        #expect(tie?.rhs == 9.5)
++    }
++
++    /// A column with one bound is measured from that one, wherever the point is, and its x̄
++    /// has no upper bound; a column with none disqualifies the row.
++    @Test func anIntegerColumnWithOneBoundIsMeasuredFromIt() {
++        // Columns: 0 an integer in [2, +∞), 1 an integer in (−∞, 10], 2 a free integer.
++        let lp = denseMIP(
++            c: [0, 0, 0], rows: [[1, 1, 1]], rl: [-inf], ru: [50], xl: [2, -inf, -inf], xu: [inf, 10, inf],
++            integer: [0, 1, 2])
++        let point: [Double] = [1e6, -1e6, 0]
++        // 3x ≤ 50 with x ≥ 2: x = 2 + x̄, 3x̄ ≤ 50 − 6 = 44.
++        let lower = Self.substituted(MIRBase(columns: [0], coefficients: [3], rhs: 50), at: point, lp: lp)
++        #expect(
++            lower
++                == SubstitutedRow(
++                    integerTerms: [.init(column: 0, coefficient: 3, complemented: false, upper: inf)],
++                    continuousTerms: [], rhs: 44))
++        // 3x ≤ 50 with x ≤ 10: x = 10 − x̄, −3x̄ ≤ 50 − 30 = 20.
++        let upper = Self.substituted(MIRBase(columns: [1], coefficients: [3], rhs: 50), at: point, lp: lp)
++        #expect(
++            upper
++                == SubstitutedRow(
++                    integerTerms: [.init(column: 1, coefficient: -3, complemented: true, upper: inf)],
++                    continuousTerms: [], rhs: 20))
++        #expect(Self.substituted(MIRBase(columns: [2], coefficients: [3], rhs: 50), at: point, lp: lp) == nil)
++        #expect(Self.substituted(MIRBase(columns: [0, 1, 2], coefficients: [1, 1, 1], rhs: 50), at: point, lp: lp) == nil)
++    }
++
++    /// A bound of an integer column that is not an integer is rounded outward, so that x̄ is
++    /// an integer and at least 0 at every integer point of the column.
++    @Test func aFractionalBoundOfAnIntegerColumnIsRoundedOutward() {
++        // x an integer in [0.5, 3.5]: its integer points are 1, 2, 3.
++        let lp = denseMIP(c: [0], rows: [[2]], rl: [-inf], ru: [7], xl: [0.5], xu: [3.5], integer: [0])
++        let base = MIRCuts.mirBases(row: 0, lp: lp)[0]
++        // At 0.6, nearer to the lower side: x = 0 + x̄ (⌊0.5⌋ = 0), 2x̄ ≤ 7; x̄ ≤ ⌈3.5⌉ − 0 = 4.
++        let shifted = Self.substituted(base, at: [0.6], lp: lp)
++        #expect(
++            shifted
++                == SubstitutedRow(
++                    integerTerms: [.init(column: 0, coefficient: 2, complemented: false, upper: 4)],
++                    continuousTerms: [], rhs: 7))
++        // At 3.4: x = 4 − x̄ (⌈3.5⌉ = 4), −2x̄ ≤ 7 − 8 = −1.
++        let complemented = Self.substituted(base, at: [3.4], lp: lp)
++        #expect(
++            complemented
++                == SubstitutedRow(
++                    integerTerms: [.init(column: 0, coefficient: -2, complemented: true, upper: 4)],
++                    continuousTerms: [], rhs: -1))
++        // x̄ is an integer that is at least 0 and at most 4 at each of 1, 2, 3, either way.
++        for value in [1.0, 2, 3] {
++            for xbar in [value - 0, 4 - value] { #expect(xbar == xbar.rounded() && xbar >= 0 && xbar <= 4) }
++        }
++        // A lower bound of 3.0000000001 admits the integer 3 within a tolerance of 1e-9: the
++        // shift is by 3, not by 4 (`I6_inward_rounding_loses`).
++        let dirty = denseMIP(c: [0], rows: [[2]], rl: [-inf], ru: [20], xl: [3.0000000001], xu: [8], integer: [0])
++        let row = Self.substituted(MIRCuts.mirBases(row: 0, lp: dirty)[0], at: [3], lp: dirty)
++        #expect(row?.integerTerms.first == .init(column: 0, coefficient: 2, complemented: false, upper: 5))
++        #expect(row?.rhs == 14)
++    }
++
++    /// The slack of a substituted row at a point: `rhs − Σ a′·x̄ − Σ c′·t`, with x̄ and t read
++    /// from the point as the terms say they are measured.
++    static func slack(of row: SubstitutedRow, at x: [Double], lp: CompiledLP) -> Double {
++        var activity = 0.0
++        for term in row.integerTerms {
++            let j = Int(term.column)
++            let xbar = term.complemented ? lp.xu[j].rounded(.up) - x[j] : x[j] - lp.xl[j].rounded(.down)
++            activity += term.coefficient * xbar
++        }
++        for term in row.continuousTerms {
++            let j = Int(term.column)
++            let t: Double
++            switch term.kind {
++            case .lowerBound: t = x[j] - lp.xl[j]
++            case .upperBound: t = lp.xu[j] - x[j]
++            case .variableUpperBound(let binary, let bound): t = bound * x[Int(binary)] - x[j]
++            }
++            activity += term.coefficient * t
++        }
++        return row.rhs - activity
++    }
++
++    /// Random model k of the slack test: row 0 is a ranged row over 5 to 8 columns of every
++    /// kind (continuous with two bounds, with one, with a variable upper bound; integer with
++    /// two bounds, some of them not integers, with one; binary), the rows after it are the
++    /// variable upper bounds, and `point` is within the bounds and on or below each variable
++    /// bound.
++    static func substitutionCase(_ k: Int) -> (lp: CompiledLP, point: [Double]) {
++        var rng = SeededGenerator(seed: UInt64(0x19_06_00 + k))
++        let kinds = (0..<rng.integer(in: 5...8)).map { _ in rng.integer(in: 0...6) }
++        let bounded = kinds.filter { $0 == 3 }.count        // columns with a variable upper bound
++        let n = kinds.count + bounded                       // each has a binary of its own, after the others
++        var xl = [Double](repeating: 0, count: n)
++        var xu = [Double](repeating: 1, count: n)
++        var point = [Double](repeating: 0, count: n)
++        var integer: [Int] = []
++        var rows: [[Double]] = [[Double](repeating: 0, count: n)]
++        var (rl, ru): ([Double], [Double]) = ([0], [0])
++        var nextBinary = kinds.count
++        for (j, kind) in kinds.enumerated() {
++            rows[0][j] = rng.uniform(in: 0.5...9.5) * (rng.chance(0.5) ? 1 : -1)
++            switch kind {
++            case 0:     // continuous, two bounds
++                xl[j] = rng.uniform(in: -5...5)
++                xu[j] = xl[j] + rng.uniform(in: 0.5...6)
++                point[j] = xl[j] + (xu[j] - xl[j]) * rng.uniform()
++            case 1:     // continuous, a lower bound only
++                xl[j] = rng.uniform(in: -5...5)
++                xu[j] = inf
++                point[j] = xl[j] + rng.uniform(in: 0...8)
++            case 2:     // continuous, an upper bound only
++                xl[j] = -inf
++                xu[j] = rng.uniform(in: -5...5)
++                point[j] = xu[j] - rng.uniform(in: 0...8)
++            case 3:     // continuous in [0, +∞) with x ≤ u·y, y a binary of its own
++                let (binary, u) = (nextBinary, rng.uniform(in: 0.5...9))
++                nextBinary += 1
++                xu[j] = inf
++                integer.append(binary)
++                point[binary] = rng.uniform()
++                point[j] = rng.chance(0.6) ? u * point[binary] : 0.3 * (u * point[binary])
++                var row = [Double](repeating: 0, count: n)
++                row[j] = 1
++                row[binary] = -u
++                rows.append(row)
++                rl.append(-inf)
++                ru.append(0)
++                if rng.chance(0.5) { rows[0][binary] = rng.uniform(in: -9.5...9.5) }
++            case 4:     // integer, two bounds, one of them sometimes not an integer
++                let low = rng.integer(in: -3...3)
++                xl[j] = Double(low) + (rng.chance(0.2) ? 0.25 : 0)
++                xu[j] = Double(low + rng.integer(in: 1...6)) - (rng.chance(0.2) ? 0.25 : 0)
++                integer.append(j)
++                point[j] = xl[j] + (xu[j] - xl[j]) * rng.uniform()
++            case 5:     // integer, one bound
++                integer.append(j)
++                if rng.chance(0.5) {
++                    xl[j] = Double(rng.integer(in: -3...3))
++                    xu[j] = inf
++                    point[j] = xl[j] + rng.uniform(in: 0...8)
++                } else {
++                    xl[j] = -inf
++                    xu[j] = Double(rng.integer(in: -3...3))
++                    point[j] = xu[j] - rng.uniform(in: 0...8)
++                }
++            default:    // binary
++                integer.append(j)
++                point[j] = rng.uniform()
++            }
++        }
++        var activity = 0.0
++        for j in 0..<n { activity += rows[0][j] * point[j] }
++        rl[0] = activity - rng.uniform(in: 0...5)
++        ru[0] = activity + rng.uniform(in: 0...5)
++        let lp = denseMIP(
++            c: [Double](repeating: 0, count: n), rows: rows, rl: rl, ru: ru, xl: xl, xu: xu, integer: integer.sorted())
++        return (lp, point)
++    }
++
++    /// Row CUT-19.6: on 100 random rows, each on both sides, the substituted row has the slack
++    /// of the base at the point to 1e-9 (`S3_slack_kept`), and at a point within the bounds
++    /// every x̄ is within [0, upper] and every t is at least 0.
++    @Test func substitutionPreservesTheSlack() {
++        var seen: [String: Int] = [:]
++        var rows = 0
++        for k in 0..<100 {
++            let (lp, point) = Self.substitutionCase(k)
++            let vubs = MIRCuts.variableUpperBounds(of: lp)
++            let bases = MIRCuts.mirBases(row: 0, lp: lp)
++            #expect(bases.count == 2, "case \(k)")
++            for (side, base) in bases.enumerated() {
++                var baseSlack = base.rhs
++                for (t, column) in base.columns.enumerated() { baseSlack -= base.coefficients[t] * point[Int(column)] }
++                guard let row = Self.substituted(base, at: point, lp: lp, vubs: vubs) else {
++                    Issue.record("case \(k), side \(side): every column has a bound, and the row has no substituted form")
++                    continue
++                }
++                rows += 1
++                let slack = Self.slack(of: row, at: point, lp: lp)
++                #expect(abs(slack - baseSlack) <= 1e-9, "case \(k), side \(side): \(slack) and \(baseSlack)")
++                // The point satisfies the base, with the margin the side was built with: at most 5.
++                #expect(baseSlack >= -1e-9 && baseSlack <= 5 + 1e-9, "case \(k), side \(side): \(baseSlack)")
++                for term in row.integerTerms {
++                    let j = Int(term.column)
++                    let xbar = term.complemented ? lp.xu[j].rounded(.up) - point[j] : point[j] - lp.xl[j].rounded(.down)
++                    #expect(xbar >= 0 && xbar <= term.upper, "case \(k): x̄ of column \(j) is \(xbar) of \(term.upper)")
++                    seen[term.complemented ? "complemented" : "shifted", default: 0] += 1
++                    if term.upper == inf { seen["one bound", default: 0] += 1 }
++                }
++                for term in row.continuousTerms {
++                    let j = Int(term.column)
++                    switch term.kind {
++                    case .lowerBound:
++                        #expect(point[j] - lp.xl[j] >= 0)
++                        seen["lower", default: 0] += 1
++                    case .upperBound:
++                        #expect(lp.xu[j] - point[j] >= 0)
++                        seen["upper", default: 0] += 1
++                    case .variableUpperBound(let binary, let bound):
++                        #expect(bound * point[Int(binary)] - point[j] >= 0)
++                        #expect(vubs[term.column]?.binary == binary && vubs[term.column]?.bound == bound)
++                        seen["variable", default: 0] += 1
++                    }
++                }
++            }
++        }
++        #expect(rows == 200)
++        // Every kind of term is in the sample, many times.
++        for kind in ["shifted", "complemented", "one bound", "lower", "upper", "variable"] {
++            #expect(seen[kind, default: 0] >= 20, "\(kind): \(seen[kind, default: 0])")
++        }
++    }
++}

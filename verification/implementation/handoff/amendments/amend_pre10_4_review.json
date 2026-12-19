@@ -1,0 +1,10 @@
+{
+ "step": "PRE-10.4",
+ "cells": [
+  {
+   "old": "Further test: `aSlackKeepsTheDualOfItsRow` (four models by hand, the ray form). | `slackColumnsKeepTheRowDual`",
+   "add": " Step review (Opus 5.5 at high effort, on the step's kit; `verification/implementation/handoff/review-pre10/PRE-10.4/report.md`): no finding. One gap, settled: every slack of the step's tests has an entry of size 1, so a dual scaled by the size of the entry passed them; `aSlackWhoseEntryIsNotOneKeepsTheDualOfItsRow` catches it, seen by the session on the mutant. The reviewer's confirmations are kept as tests through an engine in `Tests/ZTronLPSimplexTests/SlackColumnsEngineTests.swift` (the rule switched on by its option): 3,000 random small problems per rule set come back optimal on the problem as given (worst 8.9e-15); the planted family through the primal and the dual simplex, worst reduced cost times distance 2.0e-14; a slack beside a singleton row and a forcing row. Measured on points moved a tolerance δ inside a widened bound: the product stays the reduced pair's own error, the distance of the slack from its bound is δ over the size of the entry (1e-6 for an entry of 0.001 and δ = 1e-9; `demonstration_aSlackOfASmallEntryIsOffItsBoundByThePointsErrorOverTheEntry`)."
+  }
+ ],
+ "note": "Step review of PRE-10.4 recorded (Opus 5.5 at high effort; 26 tool calls, 8.3 minutes, 124,195 tokens): no finding, one test gap, settled (journal: 1 finding, 1 fixed). The reviewer's engine measurements were kept as three passing tests in a new file, Tests/ZTronLPSimplexTests/SlackColumnsEngineTests.swift, and one demonstration in PresolveTests+ReviewGaps.swift; both mutants run by the session against the tests as filed."
+}

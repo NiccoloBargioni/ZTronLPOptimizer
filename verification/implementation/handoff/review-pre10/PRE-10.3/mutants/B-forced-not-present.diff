@@ -1,0 +1,11 @@
+--- ../mutants/Presolve.swift.orig	2026-12-12 18:56:55
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 18:57:12
+@@ -405,7 +405,7 @@
+             case .fixedColumn(let column, _), .emptyColumn(let column, _, _), .dominatedColumn(let column, _, _):
+                 present[column] = true
+             case .forcingRow(_, _, let columns):
+-                for forced in columns { present[forced.column] = true }
++                _ = columns
+             case .emptyRow, .singletonRow, .redundantRow, .relaxedRowSide:
+                 continue
+             case .slackColumn(let column, let row, let coefficient, let lower, let upper, let rowLower, let rowUpper):

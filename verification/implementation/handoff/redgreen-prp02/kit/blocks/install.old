@@ -1,0 +1,16 @@
+
+    /// Puts new working bounds on one column and keeps `activity` and the number of
+    /// crossed columns current with them: the activity by an update from the bounds as they
+    /// were (`RowActivity.update` trusts its `from`). The one place where a working bound
+    /// changes. The queue is the caller's business.
+    private mutating func install(column: Int, lower newLower: Double, upper newUpper: Double) {
+        let old = (lower: lower[column], upper: upper[column])
+        lower[column] = newLower
+        upper[column] = newUpper
+        activity.update(column: column, from: old, to: (newLower, newUpper))
+        let integer = isInteger[column]
+        let feasibility = tolerances.primalFeasibility
+        let wasCrossed = Self.crosses(lower: old.lower, upper: old.upper, integer: integer, tolerance: feasibility)
+        let isCrossed = Self.crosses(lower: newLower, upper: newUpper, integer: integer, tolerance: feasibility)
+        if isCrossed != wasCrossed { crossedColumns += isCrossed ? 1 : -1 }
+    }

@@ -1,0 +1,10 @@
+{
+ "step": "CUT-19.6",
+ "cells": [
+  {
+   "old": "`substitutionPreservesTheSlack` on 100 random rows to 1e-9. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2), as step 1. Stands on `I1_shift`, `I2_complement`, `I3_integer`, `I4_shift_nonneg`, `I4_complement_nonneg`, `I7_range`, `S2_integer` and `S3_slack_kept` (the last takes as given that the terms of one integer column are summed into one, which step 5 does). As built: `substituteIntegers(_ row: ContinuousSubstitution, x:, lp:) -> SubstitutedRow?`; a tie goes to the shift; `upper` of a term is `U − L`, or `+∞`. **Two readings that are not the row's letter, both told to the owner:** (1) the bounds are rounded outward to integers, `L = ⌊xl⌋` and `U = ⌈xu⌉`: on integer bounds that is the row; on a bound that is not an integer it is what keeps x̄ an integer, and at least 0 at the integer points a tolerance admits (`I5_fractional_bound`, `I6_inward_rounding_loses`); (2) \"`nil` on an infinite bound\" is read with §6.10's sentence (\"no finite bound on the side needed\"): a column with one finite bound is measured from that one wherever the point is, with `upper` `+∞`, and only a column without a finite bound gives `nil`. 2 tests more: a column with one bound, a bound that is not an integer. `substitutionPreservesTheSlack` also holds, at a second point within the bounds, every x̄ in [0, upper] and every t at least 0. Red against a function that returns `nil`: 216 issues in the step's 4 tests; green: 50 of 50 with the 24 tests of the reviews before (`cut19.6-*`), and in a release build, with the 30 models of step 1's test (`cut19-release.log`). The step took 161 s."
+  }
+ ],
+ "note": "MIRCuts.substituteIntegers and SubstitutedRow built (I1 to I7, S2, S3). Two readings told to the owner: integer bounds rounded outward (floor of xl, ceiling of xu); only a column with no finite bound gives nil, a column with one bound is measured from it."
+}

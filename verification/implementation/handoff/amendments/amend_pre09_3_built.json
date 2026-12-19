@@ -1,0 +1,10 @@
+{
+ "step": "PRE-09.3",
+ "cells": [
+  {
+   "old": "with `c_j = 0` do nothing. | `aDominatedColumnThatImprovesForeverIsRecorded`",
+   "add": " Built (2026-12-12): the column is recorded where nothing is recorded yet (the first wins, whichever rule recorded it) and stays active, in its rows. The author's choice where the row is silent: the record is not a firing (no step, no count, no `changed`, `usedRulesBeyondV01` untouched), because the reduced problem is the same with and without it. Further test: `aSecondImprovingColumnDoesNotReplaceTheFirst`. Seen red (5 issues)."
+  }
+ ],
+ "note": "PRE-09.3 built and applied: a column that improves forever is recorded and kept; the record is not counted as a firing (the author's choice: the reduced problem is unchanged by it, and it is unbounded or infeasible whenever a record exists). Seen red (5 issues); 108 of 108 PresolveTests in the checkout."
+}

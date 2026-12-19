@@ -1,0 +1,74 @@
+--- a/Sources/ZTronLPSimplex/Simplex.swift
++++ b/Sources/ZTronLPSimplex/Simplex.swift
+@@ -798,7 +798,11 @@
+     /// what the engine's run on `pre.reduced` ended as. `nil` means no second solve.
+     ///
+     /// The second solve is due when a rule outside `Presolve.Options.Rules.v01` fired
+-    /// (`Presolve.usedRulesBeyondV01`) and the reduced run ended infeasible. Where only v0.1
++    /// (`Presolve.usedRulesBeyondV01`) and the reduced run ended infeasible, unbounded, or
++    /// where neither can be told: the status `SolveStatus.infeasibleOrUnbounded`, which the
++    /// interior point answers and the simplex engine never does. A numerical failure is
++    /// none of the three, also the one of an "unbounded" the engine withdrew
++    /// (`unverifiedRay`): it claims nothing about the reduced problem. Where only v0.1
+     /// rules fired the rays of the reduced problem are mapped back as before (`postsolved`),
+     /// and the identity presolve used no rule at all, so the second solve, which runs on the
+     /// identity, never asks for a third.
+@@ -806,6 +810,8 @@
+         guard pre.usedRulesBeyondV01 else { return nil }
+         switch status {
+         case .infeasible: return certificateSolveWarning(reducedEnded: "infeasible")
++        case .unbounded: return certificateSolveWarning(reducedEnded: "unbounded")
++        case .infeasibleOrUnbounded: return certificateSolveWarning(reducedEnded: "infeasible or unbounded")
+         default: return nil
+         }
+     }
+--- a/Tests/ZTronLPSimplexTests/PresolveCertificateTests.swift
++++ b/Tests/ZTronLPSimplexTests/PresolveCertificateTests.swift
+@@ -63,4 +63,47 @@
+             "PRE-18.2 infeasible plant, 50 seeds x 2 methods (left out \(bases.leftOut)): statuses \(statuses.sorted { $0.key < $1.key }); "
+                 + "dual ray passes farkasGap \(certified); second-solve warning \(warned); same ray as without presolve \(withoutPresolve)")
+     }
++
++    /// PRE-18.3: 50 seeds of `plantedUnbounded`, both methods with their default presolve:
++    /// "unbounded", a primal ray that passes `isImprovingRay` on the problem as given, and
++    /// the warning of the second solve, once.
++    @Test func anUnboundedReducedProblemIsCertifiedOnTheOriginal() async throws {
++        let bases = Self.bases(50)
++        #expect(bases.kept.count == 50)
++        let warning = Simplex.certificateSolveWarning(reducedEnded: "unbounded")
++        var statuses: [String: Int] = [:]
++        var certified = 0
++        var warned = 0
++        var withoutPresolve = 0
++        for (seed, base) in bases.kept {
++            let lp = InstanceGenerator.plantedUnbounded(base, seed: seed).lp
++            let pre = Presolve.run(lp)
++            #expect(pre.outcome == .reduced && pre.usedRulesBeyondV01 && pre.unboundedColumn == nil, "seed \(seed)")
++            // The decision, as the engine asks it: unbounded, and where neither can be told.
++            #expect(Simplex.certificateSolve(after: pre, reducedStatus: .unbounded) == warning)
++            #expect(
++                Simplex.certificateSolve(after: pre, reducedStatus: .infeasibleOrUnbounded)
++                    == Simplex.certificateSolveWarning(reducedEnded: "infeasible or unbounded"))
++            #expect(Simplex.certificateSolve(after: pre, reducedStatus: .numericalFailure(Simplex.unverifiedRay)) == nil)
++            #expect(Simplex.certificateSolve(after: .identity(lp), reducedStatus: .unbounded) == nil)
++            #expect(Simplex.certificateSolve(after: .identity(lp), reducedStatus: .infeasibleOrUnbounded) == nil)
++            for method in [Simplex.Method.dual, .primal] {
++                let analysis = try await Simplex(method).solve(lp)
++                statuses["\(method) \(analysis.status)", default: 0] += 1
++                #expect(analysis.status == .unbounded, "seed \(seed), \(method): \(analysis.status)")
++                if let ray = analysis.primalRay, ray.count == lp.n, isImprovingRay(lp, ray) { certified += 1 }
++                #expect(analysis.primalRay.map { $0.count == lp.n && isImprovingRay(lp, $0) } == true, "seed \(seed), \(method)")
++                let count = analysis.warnings.filter { $0 == warning }.count
++                warned += count
++                #expect(count == 1, "seed \(seed), \(method): \(analysis.warnings)")
++                // The answer is the one of the solve without presolve.
++                let plain = try await Simplex(method, presolve: false).solve(lp)
++                if plain.status == .unbounded, plain.primalRay == analysis.primalRay { withoutPresolve += 1 }
++                #expect(plain.status == analysis.status && plain.primalRay == analysis.primalRay, "seed \(seed), \(method)")
++            }
++        }
++        print(
++            "PRE-18.3 unbounded plant, 50 seeds x 2 methods (left out \(bases.leftOut)): statuses \(statuses.sorted { $0.key < $1.key }); "
++                + "primal ray passes isImprovingRay \(certified); second-solve warning \(warned); same ray as without presolve \(withoutPresolve)")
++    }
+ }

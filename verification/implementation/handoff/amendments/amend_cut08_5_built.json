@@ -1,0 +1,10 @@
+{
+ "step": "CUT-08.5",
+ "cells": [
+  {
+   "old": "and a row whose capacity ends below 0 all give `nil`. | Fable 5.2 · high",
+   "add": " Built 2026-12-12 (see row CUT-08.1); 5 more tests and 2 rewritten, red against the code of step 4 (13 issues). The sum of the weights is rounded upward before it is compared, so `nil` is answered only where the exact weights fit (K5); a capacity below 0 is tested on the stored, upward value (K6); a capacity of exactly 0 with items is a row. A generated test (seed 0x0805, 300 rows, both sides, integers and halves) checks every returned row against the problem row in scaled integers, at every 0/1 point and bound corner. The author's notes for the next group: the function does not certify a cover (a caller must establish that the weights of its cover exceed the capacity without rounding their sum upward); not tested: a NaN or infinite entry, a capacity that overflows, the preconditions. Filter `CutTests`: 223 of 223 at the apply, with warnings as errors in the author's copy (`handoff/redgreen-cut08/cut08.5-*`, the author's report `handoff/redgreen-cut08/author-cut08.md`)."
+  }
+ ],
+ "note": "The three reasons for nil (K5, K6): 5 more tests and 2 rewritten, red against step 4 (13 issues); a generated test of 300 rows against the problem row in exact integers. CutTests 223 of 223."
+}

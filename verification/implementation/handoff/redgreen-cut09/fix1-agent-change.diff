@@ -1,0 +1,769 @@
+--- a/Sources/ZTronLPBranchAndBound/Constants.swift
++++ b/Sources/ZTronLPBranchAndBound/Constants.swift
+@@ -104,6 +104,14 @@
+     /// have to repair (an inference: §6.6 gives the number and not its reason).
+     static let coverMinViolation = 1e-6
+ 
++    /// `KnapsackCoverCuts.oracleFeasibility`: f₀, the feasibility tolerance of the enumeration
++    /// oracle of the tests (`IntegerEnumeration.feasibilityTolerance`, which a test holds it
++    /// equal to): a column within 1e-9 of its bounds, a row within 1e-9·max(1, Σ|a·x|, |bound|).
++    /// Protects: a cover cut from removing a point that oracle lists; with the search's own
++    /// tolerances it makes the margin of the admitted knapsack row (`T8_oracle` of
++    /// `verification/lean/KnapsackTolerance.lean`).
++    static let coverOracleFeasibility = 1e-9
++
+     // MARK: - Tableau rows
+ 
+     /// `Tableau.smallestCertifiedProduct`: 2⁻⁹⁶⁸, the magnitude below which a product is not
+--- a/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift
+@@ -14,6 +14,13 @@
+ /// - No column is there twice, and the items are in ascending order of `column`: the order
+ ///   of the row's entries in the matrix. Among items that tie, the first is the lower column.
+ /// - `capacity` is finite and at least 0, and the weights sum to more than it.
++///
++/// **Validity.** A row of `knapsackRow` holds at the points that satisfy the problem row
++/// exactly (K1 to K3 of `verification/lean/KnapsackRow.lean`). A row of
++/// `admittedKnapsackRow` has the same items and a larger capacity, `K`, and holds at every
++/// point that the search (`IncumbentRule.admits`) or the oracle of the tests
++/// (`IntegerEnumeration.feasiblePoints`) admits (`T9a_row_holds` of
++/// `verification/lean/KnapsackTolerance.lean`): the one the cover cuts are taken from.
+ struct KnapsackRow: Sendable {
+     /// The items: the column, its weight (above 0: the magnitude of the stored coefficient,
+     /// exactly), and whether the item is the column's complement `1 − x_j`.
+@@ -47,9 +54,13 @@
+     ///   the row: `a_j·l_j` off the capacity for `a_j > 0`, `a_j·u_j` for `a_j < 0`. Not the
+     ///   other bound: `K8_other_bound_fails`.
+     ///
+-    /// **Guarantees.** At every point that satisfies the side of the row and has each
++    /// **Validity.** At every point that satisfies the side of the row exactly and has each
+     /// substituted column within the bound used, `Σ w_j·x̂_j ≤ capacity` holds
+-    /// (`K1_upper_side` for the upper side, `K2_lower_side_knapsack` for the lower). The
++    /// (`K1_upper_side` for the upper side, `K2_lower_side_knapsack` for the lower). Not at
++    /// every point the solver admits: `0.8x + 1.1y ≤ 1.9` gives the capacity 1.9 on the
++    /// stored doubles, whose weights exceed it by 2⁻⁵², and (1, 1) is admitted (`T6_examples`
++    /// of `verification/lean/KnapsackTolerance.lean`). The row of the admitted points is
++    /// `admittedKnapsackRow`, and the cover cuts are taken from that one. The
+     /// proof uses neither the bounds of the binaries nor their being integers. The weights
+     /// are stored entries or their negations, exact. The capacity is a sum of products,
+     /// every product (`productUpward`) and every sum (`Tableau.sumUpward`) rounded upward:
+@@ -95,6 +106,149 @@
+     ///   least `lp.n` entries.
+     static func knapsackRow(
+         row i: Int, upperSide: Bool, lp: CompiledLP, bounds: GomoryCuts.Bounds? = nil, integer: [Bool]? = nil
++    ) -> KnapsackRow? {
++        knapsack(row: i, upperSide: upperSide, lp: lp, bounds: bounds, integer: integer, margin: nil)
++    }
++
++    /// One side of row i of `lp` as a knapsack row that holds at every point the solver
++    /// admits under the feasibility tolerance `feasibility`, or `nil` where it gives none: the
++    /// row of `knapsackRow` (the same side, the same items in the same order, the same `nil`
++    /// cases, read on the same entries) with a larger capacity `K`, and the row the cover cuts
++    /// are taken from (`coverCuts`).
++    ///
++    /// **The admitted points.** A point the search admits (`IncumbentRule.admits` with this
++    /// `feasibility`) or the oracle of the tests lists (`IntegerEnumeration.feasiblePoints`,
++    /// its tolerance f₀ = `oracleFeasibility`), within the bounds handed in as those rules
++    /// admit a column within its bounds. Both meet the side of the row within a tolerance,
++    /// and both take a binary at exactly 0 or 1.
++    ///
++    /// **The capacity**, each operation rounded upward (`Tableau.sumUpward`, `productUpward`;
++    /// `U5_up_chain` of `verification/lean/UpwardRounding.lean`: never below the exact one):
++    /// - n the stored entries of row i, γ = n·2⁻⁵², η = n·2⁻¹⁰⁷⁴, both exact. These are facts
++    ///   about doubles that `verification/lean/KnapsackTolerance.lean` takes as hypotheses
++    ///   (D1, D2): the activity both rules compute (n products summed in order) is within
++    ///   `γ·mag + η` of the exact one (γ is at least `n·u / (1 − n·u)`, u = 2⁻⁵³, for
++    ///   n ≤ 2⁵²; η allows for the products that underflow), and the magnitude they compute
++    ///   is at most `(1 + γ)·(mag + η)`, `mag = Σ |a_j·x_j|`;
++    /// - ρ′ = γ + max(r, f₀)·(1 + γ), r = `IncumbentRule.roundoff`: at least the ρ of
++    ///   `T8_search` and `T8_oracle`, which with `α` below give one inequality at every point
++    ///   either rule admits, `act − ρ′·mag ≤ b + α` (`T1e_search`, `T1e_oracle`, then
++    ///   `T1c_larger` for ρ′ and the α rounded upward); b is the side taken, `ru_i` or
++    ///   `−rl_i`, and the lower side is the upper side of the negated row with the same
++    ///   magnitude and `|b|` (`T5_lower_side`);
++    /// - α = max(f·unit, f₀·max(1, |b|)) + 2·η, f = `feasibility`, unit = min(1, the largest
++    ///   |a| of the row) as `IncumbentRule.admits` takes it;
++    /// - a complemented binary of weight w adds `(1 + ρ′)·w` where the row of `knapsackRow`
++    ///   adds w;
++    /// - a substituted column is taken at its **tolerant** bound β: the bound that weakens
++    ///   the row moved outward by `max(f + r·|bound|, f₀)` (the larger of the two rules'
++    ///   column tolerances, rounded outward, so not inside the threshold either rule
++    ///   computes), and adds `−a_j·β + ρ′·|a_j|·|β|` (`T2c_sub_pos`, `T2d_sub_neg`);
++    /// - with b, α and those terms, `capAdm` of `T3_admitted_row`, at which every admitted
++    ///   point has `(1 − ρ′)·Σ w_j·x̂_j ≤ capAdm`; and `K = capAdm / (1 − ρ′)`, `1 − ρ′`
++    ///   rounded downward and the quotient upward (`quotientUpward`), so that
++    ///   `capAdm ≤ (1 − ρ′)·K`, and `Σ w_j·x̂_j ≤ K` at every admitted point
++    ///   (`T9a_row_holds`).
++    ///
++    /// **Validity.** The cover functions take this row as they take the other: a set whose
++    /// weights, summed downward, exceed `K` gives a cut that holds at every admitted point,
++    /// with its extension or without (`T9_cover_with_K`). The margin is the measured
++    /// tolerance of the two rules and nothing more.
++    ///
++    /// **What it costs** (`T7_when_lost`): with nothing complemented or substituted, a set is
++    /// a cover here only where its weights exceed b by more than about `ρ′·(the weights) + α`.
++    /// At the default `feasibility`, 1e-7, that is 1e-7 on a row whose largest coefficient
++    /// is 1 or more (1e-9·|b| from |b| of 100 on), so `0.8x + 1.1y ≤ 1.9` has no cover
++    /// (`T9c_examples`) and `3x + 4y + 5z ≤ 8` keeps {y, z}. On whole data the margin is
++    /// about 2e-9 of the weights (ρ′ of them, and f₀·|b|), and a cover that exceeds the
++    /// capacity by one unit is lost from a capacity of about 5e8 on (`T7_whole_data` shows
++    /// the loss at 1e9 with an α of 1e-9, the one of a side of at most 1).
++    ///
++    /// **`nil`**, beside the cases of `knapsackRow` (tested on `K`): `feasibility` is not
++    /// finite; it is so large that a binary could be admitted at −1 or 2 (a column tolerance
++    /// at the bound 1 of at least 1: the theorems take a binary at 0 or 1); or a hypothesis
++    /// of the theorems fails, which needs a row of about 2⁵² entries or more:
++    /// `r·(1 + γ) ≤ 1`, `f₀·(1 + γ) ≤ 1`, `ρ′ < 1`.
++    ///
++    /// Assumes what `knapsackRow` assumes. Cost: that of `knapsackRow`, and a few operations
++    /// a row.
++    ///
++    /// - Parameters:
++    ///   - feasibility: the feasibility tolerance of the run, which `IncumbentRule.admits` is
++    ///     given (`Tolerances().primalFeasibility` by default, 1e-7).
++    ///   - bounds, integer: as for `knapsackRow`.
++    /// - Precondition: those of `knapsackRow`.
++    static func admittedKnapsackRow(
++        row i: Int, upperSide: Bool, lp: CompiledLP, feasibility: Double, bounds: GomoryCuts.Bounds? = nil,
++        integer: [Bool]? = nil
++    ) -> KnapsackRow? {
++        guard let margin = Margin(feasibility: feasibility, entries: lp.aT.range(ofColumn: i).count) else {
++            return nil
++        }
++        return knapsack(row: i, upperSide: upperSide, lp: lp, bounds: bounds, integer: integer, margin: margin)
++    }
++
++    /// The tolerance of the oracle of the tests, f₀ (`IntegerEnumeration.feasibilityTolerance`,
++    /// 1e-9; `BranchAndBoundConstants.coverOracleFeasibility`).
++    static let oracleFeasibility = BranchAndBoundConstants.coverOracleFeasibility
++
++    /// What the capacity of `admittedKnapsackRow` adds to that of `knapsackRow`, for a row of
++    /// `entries` stored entries, or `nil` where a hypothesis of the theorems fails.
++    private struct Margin {
++        /// f, the feasibility tolerance of the run.
++        let feasibility: Double
++        /// ρ′, rounded upward from γ + max(r, f₀)·(1 + γ): at least ρ, below 1.
++        let rho: Double
++        /// 1 + ρ′ rounded upward.
++        let onePlusRho: Double
++        /// 1 − ρ′ rounded downward: above 0.
++        let oneMinusRho: Double
++        /// 2·η = 2n·2⁻¹⁰⁷⁴, exact.
++        let twiceEta: Double
++
++        init?(feasibility f: Double, entries: Int) {
++            let (r, f0) = (IncumbentRule.roundoff, KnapsackCoverCuts.oracleFeasibility)
++            // (B): a binary is 0 or 1 at an admitted point while no column tolerance at the
++            // bounds 0 and 1 reaches 1 (the one at 1 is the larger).
++            guard f.isFinite, KnapsackCoverCuts.columnTolerance(of: 1, feasibility: f) < 1 else { return nil }
++            let n = Double(entries)
++            let gamma = n * Double.ulpOfOne
++            let onePlusGamma = Tableau.sumUpward(1, gamma)
++            // The hypotheses of `T1e_search` and `T1e_oracle`, on upper bounds of their sides.
++            guard KnapsackCoverCuts.productUpward(r, onePlusGamma) <= 1,
++                KnapsackCoverCuts.productUpward(f0, onePlusGamma) <= 1
++            else { return nil }
++            let rho = Tableau.sumUpward(gamma, KnapsackCoverCuts.productUpward(Swift.max(r, f0), onePlusGamma))
++            guard rho < 1 else { return nil }
++            feasibility = f
++            self.rho = rho
++            onePlusRho = Tableau.sumUpward(1, rho)
++            oneMinusRho = KnapsackCoverCuts.sumDownward(1, -rho)
++            twiceEta = 2 * n * Double.leastNonzeroMagnitude
++        }
++    }
++
++    /// How far outside `bound` a column of an admitted point can lie: `max(f + r·|bound|, f₀)`,
++    /// the larger of the search's tolerance (`IncumbentRule.admits`) and the oracle's, rounded
++    /// upward. Never below the tolerance either rule computes, its operations being rounded
++    /// upward where the rule's are rounded to nearest.
++    private static func columnTolerance(of bound: Double, feasibility f: Double) -> Double {
++        Swift.max(Tableau.sumUpward(f, productUpward(IncumbentRule.roundoff, abs(bound))), oracleFeasibility)
++    }
++
++    /// `x / y` rounded upward, for `y > 0`: the computed quotient, which is the nearest double
++    /// to the exact one (a fact about doubles, the one `UpwardRounding.lean` takes of a
++    /// product), stepped up to the next double. Never below the exact quotient, and at most
++    /// one unit in the last place above its upward rounding. Infinite or not a number where
++    /// the quotient is.
++    static func quotientUpward(_ x: Double, _ y: Double) -> Double {
++        (x / y).nextUp
++    }
++
++    /// The core of `knapsackRow` (`margin` nil: the row on the stored numbers) and of
++    /// `admittedKnapsackRow` (the row of the admitted points).
++    private static func knapsack(
++        row i: Int, upperSide: Bool, lp: CompiledLP, bounds: GomoryCuts.Bounds?, integer: [Bool]?, margin: Margin?
+     ) -> KnapsackRow? {
+         precondition(lp.scaling == nil, "KnapsackCoverCuts: the problem must be the unscaled one")
+         precondition(i >= 0 && i < lp.m, "KnapsackCoverCuts: no such row")
+@@ -107,25 +261,44 @@
+         guard side.isFinite else { return nil }
+         var capacity = upperSide ? side : -side
+         var items: [(column: Int32, weight: Double, complemented: Bool)] = []
++        // The largest |a| of the row, as `IncumbentRule.admits` takes it for its unit.
++        var largest = 0.0
+         for p in lp.aT.range(ofColumn: i) {
+             let j = Int(lp.aT.rowIndex[p])
+             let a = upperSide ? lp.aT.values[p] : -lp.aT.values[p]
+             if a == 0 { continue }
+             let (l, u) = (lower[j], upper[j])
+             guard a.isFinite, !l.isNaN, !u.isNaN else { return nil }
++            largest = max(largest, abs(a))
+             if flags[j] && l == 0 && u == 1 {
+                 if a > 0 {
+                     items.append((Int32(j), a, false))
+                 } else {
+-                    // x_j = 1 − x̄_j: a_j·x_j = a_j + (−a_j)·x̄_j, and a_j goes to the right.
++                    // x_j = 1 − x̄_j: a_j·x_j = a_j + (−a_j)·x̄_j, and a_j goes to the right;
++                    // for the admitted points (1 + ρ′)·(−a_j) (`T2b_binary_neg`).
+                     items.append((Int32(j), -a, true))
+-                    capacity = Tableau.sumUpward(capacity, -a)
++                    capacity = Tableau.sumUpward(capacity, margin.map { productUpward($0.onePlusRho, -a) } ?? -a)
+                 }
+             } else {
+-                let bound = a > 0 ? l : u
++                var bound = a > 0 ? l : u
+                 guard bound.isFinite else { return nil }
++                if let margin {
++                    // The tolerant bound β, and ρ′·|a_j|·|β| (`T2c_sub_pos`, `T2d_sub_neg`).
++                    let tolerance = columnTolerance(of: bound, feasibility: margin.feasibility)
++                    bound = a > 0 ? sumDownward(bound, -tolerance) : Tableau.sumUpward(bound, tolerance)
++                    capacity = Tableau.sumUpward(capacity, productUpward(productUpward(margin.rho, abs(a)), abs(bound)))
++                }
+                 capacity = Tableau.sumUpward(capacity, productUpward(-a, bound))
+             }
++        }
++        if let margin {
++            // α, then K = capAdm / (1 − ρ′) (`T9a_row_holds`); a capAdm below 0 stays so.
++            let unit = largest > 0 ? min(1, largest) : 1
++            let alpha = Tableau.sumUpward(
++                max(productUpward(margin.feasibility, unit), productUpward(oracleFeasibility, max(1, abs(side)))),
++                margin.twiceEta)
++            capacity = Tableau.sumUpward(capacity, alpha)
++            if capacity >= 0 { capacity = quotientUpward(capacity, margin.oneMinusRho) }
+         }
+         // What is not finite stays so through every later sum: one test, here.
+         guard capacity.isFinite, capacity >= 0, !items.isEmpty else { return nil }
+@@ -358,7 +531,9 @@
+     /// are 0 or 1 (`V8_chain`: `V4_certified_cover`, then `V2_extension`, or `V1_cover`
+     /// without an extension, then `V7_map_back`; the theorems take the row as the cover, the
+     /// extension and the rest in that order, and its sum is the same in the order of the
+-    /// positions: `lsum_perm` of `verification/lean/KnapsackCoverReview.lean`). The cover need
++    /// positions: `lsum_perm` of `verification/lean/KnapsackCoverReview.lean`). With `k` a row
++    /// of `admittedKnapsackRow`, it holds at every point the solver admits
++    /// (`T9_cover_with_K` of `verification/lean/KnapsackTolerance.lean`). The cover need
+     /// not be minimal. The cut does
+     /// not hold at fractional points (`V3_fractional_point`): that is what it is for.
+     ///
+@@ -423,11 +598,23 @@
+     static let minViolation = BranchAndBoundConstants.coverMinViolation
+ 
+     /// A round of cover cuts (§6.6, CUT-09.5): for every row of `lp` and each of its two
+-    /// sides, the knapsack row (`knapsackRow`), its cover grown towards `x` (`greedyCover`),
+-    /// the minimal cover (`minimalCover`), its extension (`extended`) and the cut
+-    /// (`coverCut`); a cut is **kept** when `cut.violation(at: x) > minViolation` and
++    /// sides, the knapsack row of the admitted points (`admittedKnapsackRow`, under
++    /// `feasibility`), its cover grown towards `x` (`greedyCover`), the minimal cover
++    /// (`minimalCover`), its extension (`extended`) and the cut (`coverCut`); a cut is
++    /// **kept** when `cut.violation(at: x) > minViolation` and
+     /// `Cut.clean(against:minEfficacy:at:lower:upper:)` does not reject it (§6.7).
+     ///
++    /// **The limit on the terms** (§6.7: `max(Cut.supportFloor, lp.n / 2)`) is looked at
++    /// before the cut is built. Where the cover and its extension make more terms than the
++    /// limit, the cut of the cover alone is offered instead (`V1_cover`; `V2_extension` with
++    /// no item added); where the cover alone makes more, `clean` rejects its cut and the side
++    /// gives none. The terms are counted as `coverCut` makes them: one per item, which is
++    /// exact where no two items share a column, and otherwise (a matrix that holds an entry
++    /// of the row twice) the columns whose coefficients, +1 or −1 an item, do not sum to 0.
++    /// So the extension is dropped only where `clean` would reject the cut with it, and the
++    /// cut of the cover alone is left to `clean`: no cut that `clean` would keep is lost to
++    /// the count.
++    ///
+     /// **What is returned.** The cuts kept, as `clean` returned them (so with the efficacy
+     /// at `x` that selection orders by; `clean` does not relax a `.knapsackCover` cut and
+     /// has no coefficient of a cover cut to drop or raise, every one being ±1), **in the
+@@ -436,36 +623,47 @@
+     /// same array. Nothing is chosen among the cuts and no two are compared (§6.7's
+     /// selection is not here): the same cut can come from two rows.
+     ///
+-    /// **Validity.** Each cut holds at every point that satisfies its row of `lp`, lies
+-    /// within the bounds, and has the row's binary columns at 0 or 1 (`V8_chain` of
+-    /// `verification/lean/KnapsackCover.lean`, and what `knapsackRow` guarantees). With the
+-    /// bounds of a node handed in, the cuts are that node's, not the tree's: a binary the
+-    /// node has fixed is no item, and its bound is in the capacity.
++    /// **Validity.** No cut is violated at a point that the search admits
++    /// (`IncumbentRule.admits` with this `feasibility`) or that the oracle of the tests lists
++    /// (`IntegerEnumeration.feasiblePoints`), within the bounds handed in: the knapsack row
++    /// holds there (`admittedKnapsackRow`, `T9a_row_holds` of
++    /// `verification/lean/KnapsackTolerance.lean`), and so does the cut of a cover certified
++    /// against it, with its extension or without (`T9_cover_with_K`, then `V7_map_back` of
++    /// `verification/lean/KnapsackCover.lean`). Those theorems take as hypotheses the facts
++    /// about doubles named at `admittedKnapsackRow` (γ, η). With the bounds of a node handed
++    /// in, the cuts are that node's, not the tree's: a binary the node has fixed is no item,
++    /// and its bound is in the capacity. What the margin costs: a cover is certified only
++    /// where its weights exceed the side by more than the tolerance of the rules (about
++    /// `ρ′·(the weights) + α`, `T7_when_lost`): `0.8x + 1.1y ≤ 1.9` gives no cut, and on
++    /// whole data a cover by one unit is lost from a capacity of about 5e8 on.
+     ///
+     /// **A side gives no cut**, silently (nothing is counted, unlike a Gomory round): it has
+     /// no knapsack row; no cover is certified (`greedyCover` can answer `nil` for a row
+-    /// `knapsackRow` returned, and so for a NaN of `x` at an item); `coverCut` refuses; the
+-    /// point does not violate the cut by more than `minViolation` (a NaN violation is not
+-    /// more); or `clean` rejects it (more than `max(Cut.supportFloor, n / 2)` terms, an
+-    /// efficacy below `minEfficacy`, no term left).
++    /// `admittedKnapsackRow` returned, and so for a NaN of `x` at an item); `coverCut`
++    /// refuses; the point does not violate the cut by more than `minViolation` (a NaN
++    /// violation is not more); or `clean` rejects it (the cover alone makes more than
++    /// `max(Cut.supportFloor, n / 2)` terms, an efficacy below `minEfficacy`, no term left).
+     ///
+     /// Cost of one call: the integer flags once, O(n) (`lp.integerMask()`, handed to every
+-    /// `knapsackRow`: built per row they would cost rows × columns), and the bounds handed
+-    /// in copied once to their first n entries, which is what `clean` takes; then per row
+-    /// and side with a bound, the row's entries read once, O(length of the row), and where a
+-    /// knapsack row comes back a sort of its items, a sort of the cover, and O(length) for
+-    /// the extension, the cut and its cleaning. O(nnz·log(longest row)) in all; no
+-    /// factorization, no basis.
++    /// `admittedKnapsackRow`: built per row they would cost rows × columns), and the bounds
++    /// handed in copied once to their first n entries, which is what `clean` takes; then per
++    /// row and side with a bound, the row's entries read once, O(length of the row), and
++    /// where a knapsack row comes back a sort of its items, a sort of the cover, and
++    /// O(length) for the extension, the count of its terms, the cut and its cleaning.
++    /// O(nnz·log(longest row)) in all; no factorization, no basis.
+     ///
+     /// - Parameters:
+     ///   - x: the point to cut off, one value per structural column.
+     ///   - bounds: as for `gomoryCuts`: the bounds under which the cuts are wanted, of which
+     ///     the first `lp.n` (the structural columns) are read; `nil` for the problem's own.
++    ///   - feasibility: the feasibility tolerance of the run (`IncumbentRule.admits`; by
++    ///     default `Tolerances().primalFeasibility`, 1e-7). No default here: a run with a
++    ///     larger tolerance admits more points, and the margin follows it.
+     ///   - minEfficacy: handed to `clean` as it is.
+     /// - Precondition: `lp.scaling == nil` (that of `knapsackRow`); `x.count == lp.n`;
+     ///   `bounds`, when given, has at least `lp.n` lower and `lp.n` upper bounds.
+     static func coverCuts(
+-        lp: CompiledLP, x: [Double], bounds: GomoryCuts.Bounds? = nil, minEfficacy: Double
++        lp: CompiledLP, x: [Double], bounds: GomoryCuts.Bounds? = nil, feasibility: Double, minEfficacy: Double
+     ) -> [Cut] {
+         precondition(lp.scaling == nil, "KnapsackCoverCuts: the problem must be the unscaled one")
+         precondition(
+@@ -478,13 +676,19 @@
+         let flags = lp.integerMask()
+         let lower = bounds.map { Array($0.lower.prefix(lp.n)) }
+         let upper = bounds.map { Array($0.upper.prefix(lp.n)) }
++        let limit = max(Cut.supportFloor, lp.n / 2)
+         var cuts: [Cut] = []
+         for i in 0..<lp.m {
+             for upperSide in [true, false] {
+-                guard let k = knapsackRow(row: i, upperSide: upperSide, lp: lp, bounds: bounds, integer: flags),
++                guard
++                    let k = admittedKnapsackRow(
++                        row: i, upperSide: upperSide, lp: lp, feasibility: feasibility, bounds: bounds, integer: flags),
+                     let grown = greedyCover(k, x: x),
+-                    let cover = minimalCover(k, cover: grown, x: x),
+-                    let cut = coverCut(k, cover: cover, extension: extended(k, cover: cover)),
++                    let cover = minimalCover(k, cover: grown, x: x)
++                else { continue }
++                let added = extended(k, cover: cover)
++                let withExtension = cover.count + added.count <= limit || termCount(k, of: cover + added) <= limit
++                guard let cut = coverCut(k, cover: cover, extension: withExtension ? added : []),
+                     cut.violation(at: x) > minViolation,
+                     let kept = cut.clean(against: lp, minEfficacy: minEfficacy, at: x, lower: lower, upper: upper)
+                 else { continue }
+@@ -493,4 +697,18 @@
+         }
+         return cuts
+     }
++
++    /// The number of terms of the cut `coverCut` makes of the items at `positions`: the
++    /// columns on which their coefficients, +1 for an item and −1 for a complemented one, do
++    /// not sum to 0 (`Cut(columns:coefficients:atMost:family:)` sums them and stores no zero).
++    /// One per item where no two items share a column. Cost: O(positions).
++    ///
++    /// - Precondition: every entry of `positions` is a position of `k.items`.
++    static func termCount(_ k: KnapsackRow, of positions: [Int]) -> Int {
++        var sum: [Int32: Int] = [:]
++        for position in positions {
++            sum[k.items[position].column, default: 0] += k.items[position].complemented ? -1 : 1
++        }
++        return sum.values.filter { $0 != 0 }.count
++    }
+ }
+--- a/Tests/ZTronLPBranchAndBoundTests/CutReviewFindingTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/CutReviewFindingTests.swift
+@@ -1852,7 +1852,7 @@
+         func removed(_ lp: CompiledLP, at x: [Double], _ name: String) {
+             let points = IntegerEnumeration.feasiblePoints(of: lp) ?? []
+             #expect(!points.isEmpty, "\(name): the oracle lists a point")
+-            for cut in KnapsackCoverCuts.coverCuts(lp: lp, x: x, minEfficacy: 1e-5) {
++            for cut in KnapsackCoverCuts.coverCuts(lp: lp, x: x, feasibility: 1e-7, minEfficacy: 1e-5) {
+                 for point in points {
+                     #expect(IncumbentRule.admits(point, on: lp, feasibility: 1e-7), "\(name): the search admits \(point)")
+                     #expect(
+@@ -2090,7 +2090,7 @@
+         var first = [Double](repeating: 0, count: n)
+         (first[0], first[1]) = (1, 0.8)
+         let wide = binaryProblem([[6, 5] + [Double](repeating: 7, count: n - 2)], ru: [10])
+-        #expect(KnapsackCoverCuts.coverCuts(lp: wide, x: first, minEfficacy: 1e-5).count == 1)
++        #expect(KnapsackCoverCuts.coverCuts(lp: wide, x: first, feasibility: 1e-7, minEfficacy: 1e-5).count == 1)
+         let alone = Cut(columns: [0, 1], coefficients: [1, 1], atMost: 1, family: .knapsackCover)
+         #expect(
+             alone.clean(against: wide, minEfficacy: 1e-5, at: first, lower: nil, upper: nil) != nil,
+@@ -2098,7 +2098,7 @@
+         var second = [Double](repeating: 0, count: n)
+         (second[0], second[1], second[2]) = (1, 1, 0.5)
+         let cardinality = binaryProblem([[Double](repeating: 1, count: n)], ru: [2.5])
+-        #expect(KnapsackCoverCuts.coverCuts(lp: cardinality, x: second, minEfficacy: 1e-5).count == 1)
++        #expect(KnapsackCoverCuts.coverCuts(lp: cardinality, x: second, feasibility: 1e-7, minEfficacy: 1e-5).count == 1)
+     }
+ 
+     /// Review of CUT-09.3, findings 4 to 6 (low: rows built by hand only; `knapsackRow`
+--- a/Tests/ZTronLPBranchAndBoundTests/CutTests+Cover.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/CutTests+Cover.swift
+@@ -572,7 +572,7 @@
+         // The point is the one of `V9a_example`: the cover {x, y, z}, minimal {y, z}, no
+         // extension (x weighs 3 < 5): y + z ≤ 1, stored −y − z ≥ −1. At the optimum
+         // y + z = 1.2: violated by 0.2 > 1e-6, efficacy 0.2/√2.
+-        let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: x, minEfficacy: 1e-5)
++        let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: x, feasibility: 1e-7, minEfficacy: 1e-5)
+         try #require(cuts.count == 1)
+         coverExpect(cuts[0], columns: [1, 2], coefficients: [-1, -1], lower: -1)
+         #expect(cuts[0].violation(at: x) > 1e-6)
+@@ -591,25 +591,25 @@
+         // drop visits z (1 − x̂ = 1) and keeps it (7 ≤ 8), drops x (5 + 4 > 8), keeps y:
+         // y + z ≤ 1, and at the point y + z = 1: not violated, no cut.
+         let lp = coverLP([[3, 4, 5]], ru: [8])
+-        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 1, 0], minEfficacy: 1e-5).isEmpty)
++        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 1, 0], feasibility: 1e-7, minEfficacy: 1e-5).isEmpty)
+         // At (0.5, 0.5, 0.5) the keys are 1/6, 1/8, 1/10: z, y (5, 9 > 8); nothing is dropped
+         // (without y 5, without z 4); y + z ≤ 1 and y + z = 1 at the point: no cut.
+-        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0.5, 0.5, 0.5], minEfficacy: 1e-5).isEmpty)
++        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0.5, 0.5, 0.5], feasibility: 1e-7, minEfficacy: 1e-5).isEmpty)
+         // The constant, 1e-6, apart from the efficacy (`minEfficacy` 0 here). At
+         // (1, 1, 2⁻¹⁹) the cut is y + z ≤ 1 again and the violation is 2⁻¹⁹ = 1.9e-6 exactly
+         // (1 + 2⁻¹⁹ is a double): above 1e-6, kept. At (1, 1, 2⁻²⁰) it is 9.5e-7: not kept.
+         #expect(KnapsackCoverCuts.minViolation == 1e-6)
+-        let above = KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 1, 0x1p-19], minEfficacy: 0)
++        let above = KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 1, 0x1p-19], feasibility: 1e-7, minEfficacy: 0)
+         #expect(above.count == 1 && above.first?.violation(at: [1, 1, 0x1p-19]) == 0x1p-19)
+-        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 1, 0x1p-20], minEfficacy: 0).isEmpty)
++        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 1, 0x1p-20], feasibility: 1e-7, minEfficacy: 0).isEmpty)
+         // §6.7 after it: the cut kept above has efficacy 2⁻¹⁹/√2 = 1.3e-6, below 1e-5, and
+         // `clean` rejects it.
+-        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 1, 0x1p-19], minEfficacy: 1e-5).isEmpty)
++        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 1, 0x1p-19], feasibility: 1e-7, minEfficacy: 1e-5).isEmpty)
+         // A NaN in the point at an item of the row: no cover, no cut, no trap.
+-        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [1, .nan, 0.2], minEfficacy: 1e-5).isEmpty)
++        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [1, .nan, 0.2], feasibility: 1e-7, minEfficacy: 1e-5).isEmpty)
+         // A row without a knapsack (3 + 4 = 7 fits in 8): no cut at any point.
+         let fits = coverLP([[3, 4, 0]], ru: [8])
+-        #expect(KnapsackCoverCuts.coverCuts(lp: fits, x: [1, 1, 1], minEfficacy: 1e-5).isEmpty)
++        #expect(KnapsackCoverCuts.coverCuts(lp: fits, x: [1, 1, 1], feasibility: 1e-7, minEfficacy: 1e-5).isEmpty)
+     }
+ 
+     @Test func aLowerSideGivesItsCut() throws {
+@@ -620,7 +620,7 @@
+         // At the point y + z = 0.8: violated by 0.2.
+         let lp = coverLP([[3, 4, 5]], rl: [4])
+         let x: [Double] = [0, 0, 0.8]
+-        let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: x, minEfficacy: 1e-5)
++        let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: x, feasibility: 1e-7, minEfficacy: 1e-5)
+         try #require(cuts.count == 1)
+         coverExpect(cuts[0], columns: [1, 2], coefficients: [1, 1], lower: 1)
+         #expect(abs(cuts[0].violation(at: x) - 0.2) < 1e-9)
+@@ -641,7 +641,7 @@
+         // (Row 1 holds at binary points with one 5 and one 4: both cuts hold there.)
+         let lp = coverLP([[0, 0, 0, 0, 3, 4, 5], [5, 5, 4, 4, 0, 0, 0]], rl: [-.infinity, 9], ru: [8, 9])
+         let x: [Double] = [0.6, 0.6, 0, 0, 1, 1, 0.2]
+-        let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: x, minEfficacy: 1e-5)
++        let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: x, feasibility: 1e-7, minEfficacy: 1e-5)
+         try #require(cuts.count == 3)
+         coverExpect(cuts[0], columns: [5, 6], coefficients: [-1, -1], lower: -1)
+         coverExpect(cuts[1], columns: [0, 1], coefficients: [-1, -1], lower: -1)
+@@ -650,7 +650,7 @@
+         #expect(abs(cuts[1].efficacy - 0.2 / 2.0.squareRoot()) < 1e-9)
+         #expect(abs(cuts[2].efficacy - 0.4) < 1e-9)
+         // Two calls give the same array, bit for bit.
+-        let again = KnapsackCoverCuts.coverCuts(lp: lp, x: x, minEfficacy: 1e-5)
++        let again = KnapsackCoverCuts.coverCuts(lp: lp, x: x, feasibility: 1e-7, minEfficacy: 1e-5)
+         #expect(coverFields(again) == coverFields(cuts) && again.map(\.family) == cuts.map(\.family))
+     }
+ 
+@@ -659,13 +659,13 @@
+         // bound, 3x + 4y + 5z ≤ 9 − 1 = 8. At (1, 1, 0.2, 1) the example: y + z ≤ 1, on the
+         // binaries alone: w has no term.
+         let lp = coverLP([[3, 4, 5, 1]], ru: [9], xl: [0, 0, 0, 1], xu: [1, 1, 1, 5], integer: [0, 1, 2])
+-        let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 1, 0.2, 1], minEfficacy: 1e-5)
++        let cuts = KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 1, 0.2, 1], feasibility: 1e-7, minEfficacy: 1e-5)
+         try #require(cuts.count == 1)
+         coverExpect(cuts[0], columns: [1, 2], coefficients: [-1, -1], lower: -1)
+         // Without a lower bound on w the row has no knapsack: no cut.
+         let free = coverLP(
+             [[3, 4, 5, 1]], ru: [9], xl: [0, 0, 0, -.infinity], xu: [1, 1, 1, 5], integer: [0, 1, 2])
+-        #expect(KnapsackCoverCuts.coverCuts(lp: free, x: [1, 1, 0.2, 1], minEfficacy: 1e-5).isEmpty)
++        #expect(KnapsackCoverCuts.coverCuts(lp: free, x: [1, 1, 0.2, 1], feasibility: 1e-7, minEfficacy: 1e-5).isEmpty)
+     }
+ 
+     @Test func theBoundsOfANodeGiveTheCutsOfThatNode() throws {
+@@ -674,7 +674,7 @@
+         // y + z ≤ 1, violated by 1.
+         let lp = coverLP([[3, 4, 5]], ru: [8])
+         let x: [Double] = [1, 1, 1]
+-        let root = KnapsackCoverCuts.coverCuts(lp: lp, x: x, minEfficacy: 1e-5)
++        let root = KnapsackCoverCuts.coverCuts(lp: lp, x: x, feasibility: 1e-7, minEfficacy: 1e-5)
+         try #require(root.count == 1)
+         coverExpect(root[0], columns: [1, 2], coefficients: [-1, -1], lower: -1)
+         // At a node that has fixed z at 1 (bounds of the 3 + 1 columns of [A −I]) z is no
+@@ -682,9 +682,207 @@
+         // visits x (without it 4 > 3: dropped) and keeps y: the cover {y}, y ≤ 0, stored
+         // −y ≥ 0, violated by 1 at the point. A cut of the node: (0, 1, 0) is of the row.
+         let node = GomoryCuts.Bounds(lower: [0, 0, 1, -.infinity], upper: [1, 1, 1, 8])
+-        let fixed = KnapsackCoverCuts.coverCuts(lp: lp, x: x, bounds: node, minEfficacy: 1e-5)
++        let fixed = KnapsackCoverCuts.coverCuts(lp: lp, x: x, bounds: node, feasibility: 1e-7, minEfficacy: 1e-5)
+         try #require(fixed.count == 1)
+         coverExpect(fixed[0], columns: [1], coefficients: [-1], lower: 0)
+         #expect(fixed[0].violation(at: x) == 1 && fixed[0].efficacy == 1)
++    }
++
++    // MARK: CUT-09, fix 1: the knapsack row of the admitted points; the limit on the terms
++
++    @Test func theToleranceOfTheOracleIsAConstantOfThePackage() {
++        #expect(KnapsackCoverCuts.oracleFeasibility == IntegerEnumeration.feasibilityTolerance)
++        #expect(BranchAndBoundConstants.coverOracleFeasibility == IntegerEnumeration.feasibilityTolerance)
++    }
++
++    /// `K` of `admittedKnapsackRow` against the exact one, worked in fractions: at or above
++    /// it (every step rounds upward), and at most 8 units in the last place above. `exact`
++    /// is the double at or below the exact K.
++    private func coverExpectAdmitted(
++        _ k: KnapsackRow?, capacity exact: Double, weights: [Double], complemented: [Bool],
++        sourceLocation: SourceLocation = #_sourceLocation
++    ) {
++        guard let k else {
++            Issue.record("no row", sourceLocation: sourceLocation)
++            return
++        }
++        #expect(
++            k.items.map(\.weight) == weights && k.items.map(\.complemented) == complemented,
++            sourceLocation: sourceLocation)
++        #expect(
++            k.capacity >= exact && k.capacity <= exact + 8 * exact.ulp, "\(k.capacity)", sourceLocation: sourceLocation)
++    }
++
++    @Test func theAdmittedCapacityOnExamplesWorkedByHand() {
++        // f = 1e-7, r = 1e4·2⁻⁵² = 2.22e-12, f₀ = 1e-9. A row of n entries: γ = n·2⁻⁵²,
++        // η = n·2⁻¹⁰⁷⁴ (2η of the order of 1e-320: nothing at these sizes),
++        // ρ = γ + max(r, f₀)·(1 + γ) = γ + 1e-9·(1 + γ), α = max(f·unit, f₀·max(1, |b|)) + 2η,
++        // unit = min(1, the largest |a|) = 1 in every row here, and K = capAdm / (1 − ρ).
++        let f = 1e-7
++        // The upper side, 3x + 4y + 5z ≤ 8 (n = 3): ρ = 1.0000006661e-9, α = max(1e-7, 8e-9)
++        // = 1e-7, capAdm = 8 + 1e-7, K = 8.0000001 / (1 − ρ) = 8.00000010800000538. The row
++        // on the stored numbers keeps 8.
++        let upper = coverLP([[3, 4, 5]], ru: [8])
++        coverExpectAdmitted(
++            KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: true, lp: upper, feasibility: f),
++            capacity: 8.000000108000005, weights: [3, 4, 5], complemented: [false, false, false])
++        #expect(KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true, lp: upper)?.capacity == 8)
++        // The lower side, 3x + 4y + 5z ≥ 4: negated, b = −4, all three complemented, each
++        // adding (1 + ρ)·w: capAdm = −4 + 1e-7 + (1 + ρ)·12 = 8 + 1e-7 + 12ρ (α: |b| = 4,
++        // max(1e-7, 4e-9)); K = 8.00000011200000799 / (1 − ρ) = 8.00000012000001348.
++        let lower = coverLP([[3, 4, 5]], rl: [4])
++        coverExpectAdmitted(
++            KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: false, lp: lower, feasibility: f),
++            capacity: 8.000000120000012, weights: [3, 4, 5], complemented: [true, true, true])
++        // A complemented item, 3x − 2y ≤ 2 (n = 2, ρ = 1.000000444e-9): 3x + 2ȳ ≤
++        // 2 + 1e-7 + (1 + ρ)·2 = 4.000000102000000888, K = 4.00000010600000255.
++        let complemented = coverLP([[3, -2]], ru: [2])
++        coverExpectAdmitted(
++            KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: true, lp: complemented, feasibility: f),
++            capacity: 4.0000001060000026, weights: [3, 2], complemented: [false, true])
++        // A column substituted at its lower bound: 3x + 4y + 5z + w ≤ 9, w continuous in
++        // [1, 5] (n = 4). β = 1 − max(1e-7 + r·1, 1e-9) = 0.99999989999778, and the term adds
++        // −β + ρ·|β|: capAdm = 9 − β + 1e-7 + ρ·β = 8.000000201002229, K = 8.00000020900222886.
++        // (The bound itself would give 8.000000109: the tolerant bound is in K.)
++        let atLower = coverLP([[3, 4, 5, 1]], ru: [9], xl: [0, 0, 0, 1], xu: [1, 1, 1, 5], integer: [0, 1, 2])
++        coverExpectAdmitted(
++            KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: true, lp: atLower, feasibility: f),
++            capacity: 8.000000209002227, weights: [3, 4, 5], complemented: [false, false, false])
++        // A column substituted at its upper bound: 3x + 4y + 5z − w ≤ 6, w continuous in
++        // [0, 2]. β = 2 + max(1e-7 + r·2, 1e-9) = 2.00000010000444, the term adds β + ρ·β:
++        // capAdm = 8.00000020200444, K = 8.00000021000444939.
++        let atUpper = coverLP([[3, 4, 5, -1]], ru: [6], xl: [0, 0, 0, 0], xu: [1, 1, 1, 2], integer: [0, 1, 2])
++        coverExpectAdmitted(
++            KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: true, lp: atUpper, feasibility: f),
++            capacity: 8.00000021000445, weights: [3, 4, 5], complemented: [false, false, false])
++        // A row of many entries: Σ x_j ≤ 500.5 over 1,000 binaries. γ = 1000·2⁻⁵² = 2.22e-13,
++        // ρ = 1.000222e-9; α = max(1e-7, 1e-9·500.5) = 5.005e-7; capAdm = 500.5000005005,
++        // K = 500.50000100111112 (with γ left out it would be 500.500001001: 1.1e-10 less).
++        let many = coverLP([[Double](repeating: 1, count: 1_000)], ru: [500.5])
++        coverExpectAdmitted(
++            KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: true, lp: many, feasibility: f),
++            capacity: 500.5000010011111, weights: [Double](repeating: 1, count: 1_000),
++            complemented: [Bool](repeating: false, count: 1_000))
++    }
++
++    @Test func theExamplesOfTheMarginOfTheAdmittedRow() throws {
++        // `T9c_examples`. 0.8x + 1.1y ≤ 1.9: the doubles of 0.8 and 1.1 sum to the double of
++        // 1.9 and 2⁻⁵² (`T6_examples`); K = (1.9 + 1e-7)/(1 − ρ) = 1.9000001019: no cover, no
++        // row, no cut, at (1, 1) (which both rules admit) or beside it.
++        let tenths = coverLP([[0.8, 1.1]], ru: [1.9])
++        #expect(KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true, lp: tenths) != nil, "the stored row is a cover")
++        #expect(KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: true, lp: tenths, feasibility: 1e-7) == nil)
++        #expect(KnapsackCoverCuts.coverCuts(lp: tenths, x: [1, 0.9], feasibility: 1e-7, minEfficacy: 1e-5).isEmpty)
++        #expect(IncumbentRule.admits([1, 1], on: tenths, feasibility: 1e-7))
++        // 3x + 4y + 5z ≤ 8: K = 8.000000108 < 9 = 4 + 5, so {y, z} stays a cover, and the cut
++        // y + z ≤ 1 at (1, 1, 0.2) is the one of the row on the stored numbers.
++        let example = coverLP([[3, 4, 5]], ru: [8])
++        let cuts = KnapsackCoverCuts.coverCuts(lp: example, x: [1, 1, 0.2], feasibility: 1e-7, minEfficacy: 1e-5)
++        try #require(cuts.count == 1)
++        coverExpect(cuts[0], columns: [1, 2], coefficients: [-1, -1], lower: -1)
++        // What the margin costs on whole data (`T7_when_lost`): about ρ·W + f₀·|b|, 2e-9 of
++        // the weights W. Two items whose weights exceed b by one unit (n = 2, ρ = 1.0000000004e-9,
++        // α = 1e-9·b): at b = 490,000,000 K = b + 0.98000022, below W, and the row stays; at
++        // b = 500,000,000 K = b + 1.00000022, above W: no cover, no row. The stored row keeps b.
++        let kept = coverLP([[245_000_000, 245_000_001]], ru: [490_000_000])
++        let keptRow = KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: true, lp: kept, feasibility: 1e-7)
++        #expect(keptRow.map { $0.capacity < 490_000_001 } == true)
++        let lost = coverLP([[250_000_000, 250_000_001]], ru: [500_000_000])
++        #expect(KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: true, lp: lost, feasibility: 1e-7) == nil)
++        #expect(KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true, lp: lost)?.capacity == 500_000_000)
+     }
++
++    @Test func aPointOneRuleAdmitsAndTheOtherNotIsNotRemoved() {
++        // Admitted by the search, not by the oracle: x + y ≤ 2 − 5e-8 at (1, 1) misses the row
++        // by 5e-8, within f·unit = 1e-7 and above f₀·max(1, 2, 2) = 2e-9. The stored weights,
++        // 2, exceed the capacity: today's cut x + y ≤ 1 removes (1, 1). Now K = (2 − 5e-8 +
++        // 1e-7)/(1 − ρ) = 2.000000052 ≥ 2: no cover.
++        let bySearch = coverLP([[1, 1]], ru: [2 - 5e-8])
++        #expect(IncumbentRule.admits([1, 1], on: bySearch, feasibility: 1e-7))
++        #expect(IntegerEnumeration.feasiblePoints(of: bySearch)?.contains([1, 1]) == false)
++        #expect(KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true, lp: bySearch).map { $0.capacity < 2 } == true)
++        for cut in KnapsackCoverCuts.coverCuts(lp: bySearch, x: [1, 0.9], feasibility: 1e-7, minEfficacy: 1e-5) {
++            #expect(cut.violation(at: [1, 1]) <= 0, "the search's point is removed")
++        }
++        // Admitted by the oracle, not by the search: 1000x + 1000y ≤ 2000 − 1e-6 at (1, 1)
++        // misses by 1e-6, above the search's 1e-7·1 + r·2000 = 1.04e-7 and within the
++        // oracle's 1e-9·max(1, 2000, 2000) = 2e-6. Now α = max(1e-7, 2e-6) = 2e-6 and
++        // K = 2000.000003 ≥ 2000: no cover.
++        let byOracle = coverLP([[1000, 1000]], ru: [2000 - 1e-6])
++        #expect(!IncumbentRule.admits([1, 1], on: byOracle, feasibility: 1e-7))
++        #expect(IntegerEnumeration.feasiblePoints(of: byOracle)?.contains([1, 1]) == true)
++        #expect(KnapsackCoverCuts.knapsackRow(row: 0, upperSide: true, lp: byOracle).map { $0.capacity < 2000 } == true)
++        for cut in KnapsackCoverCuts.coverCuts(lp: byOracle, x: [1, 0.9], feasibility: 1e-7, minEfficacy: 1e-5) {
++            #expect(cut.violation(at: [1, 1]) <= 0, "the oracle's point is removed")
++        }
++    }
++
++    @Test func theMarginFollowsTheFeasibilityOfTheRun() throws {
++        // x + y ≤ 2 − 5e-6 at (1, 0.9). Under f = 1e-7, (1, 1) misses by 5e-6 and is admitted
++        // by neither rule: K = 1.9999951 < 2, the cover {x, y}, the cut x + y ≤ 1. Under
++        // f = 1e-5 the search admits (1, 1) and K = (2 − 5e-6 + 1e-5)/(1 − ρ) = 2.000005: no
++        // cover, no cut.
++        let lp = coverLP([[1, 1]], ru: [2 - 5e-6])
++        #expect(!IncumbentRule.admits([1, 1], on: lp, feasibility: 1e-7))
++        let tight = KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 0.9], feasibility: 1e-7, minEfficacy: 1e-5)
++        try #require(tight.count == 1)
++        coverExpect(tight[0], columns: [0, 1], coefficients: [-1, -1], lower: -1)
++        #expect(IncumbentRule.admits([1, 1], on: lp, feasibility: 1e-5))
++        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [1, 0.9], feasibility: 1e-5, minEfficacy: 1e-5).isEmpty)
++        // A tolerance at which a binary could be admitted at −1 or 2 (a column within 1 of
++        // its bounds): the theorems take a binary at 0 or 1, and no row is given. Neither for
++        // a tolerance that is not a number.
++        let example = coverLP([[3, 4, 5]], ru: [8])
++        #expect(KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: true, lp: example, feasibility: 0.5) != nil)
++        #expect(KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: true, lp: example, feasibility: 1) == nil)
++        #expect(KnapsackCoverCuts.admittedKnapsackRow(row: 0, upperSide: true, lp: example, feasibility: .nan) == nil)
++        #expect(
++            KnapsackCoverCuts.coverCuts(lp: example, x: [1, 1, 0.2], feasibility: .infinity, minEfficacy: 1e-5).isEmpty)
++    }
++
++    @Test func aCoverWhoseExtensionPassesTheLimitGivesTheCutOfTheCoverAlone() throws {
++        // 200 binaries: the limit is max(100, 200 / 2) = 100 terms. 6x₀ + 5x₁ + 7·(s items)
++        // + 1·(the rest) ≤ 10 at (1, 0.8, 0, …): keys 0, 0.04, 1/7, 1: the cover {x₀, x₁}
++        // (6, then 11 > K = 10.00000011), which the drop keeps whole (without x₁ 6, without
++        // x₀ 5); the heaviest is 6 and the s sevens are added, the ones are not.
++        func wide(sevens: Int) -> CompiledLP {
++            coverLP(
++                [[6, 5] + [Double](repeating: 7, count: sevens) + [Double](repeating: 1, count: 198 - sevens)],
++                ru: [10])
++        }
++        var x = [Double](repeating: 0, count: 200)
++        (x[0], x[1]) = (1, 0.8)
++        // 98 sevens: 2 + 98 = 100 terms, the limit exactly: Σ_{j<100} x_j ≤ 1 is kept,
++        // violated by 0.8, efficacy 0.8/√100 = 0.08.
++        let reached = KnapsackCoverCuts.coverCuts(lp: wide(sevens: 98), x: x, feasibility: 1e-7, minEfficacy: 1e-5)
++        try #require(reached.count == 1)
++        coverExpect(
++            reached[0], columns: (0..<100).map { Int32($0) }, coefficients: [Double](repeating: -1, count: 100),
++            lower: -1)
++        #expect(abs(reached[0].efficacy - 0.08) < 1e-12)
++        // 99 sevens: 101 terms, one past: the cut of the cover alone, x₀ + x₁ ≤ 1, efficacy
++        // 0.8/√2.
++        let passed = KnapsackCoverCuts.coverCuts(lp: wide(sevens: 99), x: x, feasibility: 1e-7, minEfficacy: 1e-5)
++        try #require(passed.count == 1)
++        coverExpect(passed[0], columns: [0, 1], coefficients: [-1, -1], lower: -1)
++        #expect(abs(passed[0].efficacy - 0.8 / 2.0.squareRoot()) < 1e-12)
++        // A cover alone past the limit: Σ x ≤ 100.5 over 200 binaries at 1 on the first 101.
++        // The cover is those 101 (101 > K = 100.5000002), and no item can go (100 ≤ K); its
++        // cut alone has 101 terms: no cut (§6.7).
++        var full = [Double](repeating: 0, count: 200)
++        for j in 0..<101 { full[j] = 1 }
++        let cardinality = coverLP([[Double](repeating: 1, count: 200)], ru: [100.5])
++        #expect(KnapsackCoverCuts.coverCuts(lp: cardinality, x: full, feasibility: 1e-7, minEfficacy: 0).isEmpty)
++    }
++
++    @Test func theTermsOfACutAreCountedByColumn() {
++        // Items on columns 0, 0, 1: plain, plain, plain is 2 terms (x₀ twice: coefficient 2);
++        // plain, complemented, plain is 1 (x₀ − x₀ leaves the cut). One per item otherwise.
++        let twice = coverRow([3, 4, 5], capacity: 6, columns: [0, 0, 1])
++        #expect(KnapsackCoverCuts.termCount(twice, of: [0, 1, 2]) == 2)
++        let cancelled = coverRow([3, 4, 5], capacity: 6, complemented: [1], columns: [0, 0, 1])
++        #expect(KnapsackCoverCuts.termCount(cancelled, of: [0, 1, 2]) == 1)
++        #expect(KnapsackCoverCuts.coverCut(cancelled, cover: [0, 1, 2], extension: [])?.columns == [1])
++        #expect(KnapsackCoverCuts.termCount(coverRow([3, 4, 5], capacity: 6), of: [2, 0]) == 2)
++    }
+ }
+--- a/Tests/ZTronLPBranchAndBoundTests/CutTests+ReviewGaps.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/CutTests+ReviewGaps.swift
+@@ -2082,8 +2082,8 @@
+         let lp = denseMIP(
+             c: [0, 0], rows: [[3, 4]], rl: [-.infinity], ru: [3.5], xl: [0, 0], xu: [1, 1], integer: [0, 1])
+         let least = KnapsackCoverCuts.minViolation
+-        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0, least], minEfficacy: 0).isEmpty)
+-        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0, least.nextUp], minEfficacy: 0).count == 1)
++        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0, least], feasibility: 1e-7, minEfficacy: 0).isEmpty)
++        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0, least.nextUp], feasibility: 1e-7, minEfficacy: 0).count == 1)
+     }
+ 
+     /// Review of CUT-09.5, finding 4, what the reviewer confirmed of the author's D (the
+@@ -2097,9 +2097,9 @@
+         let lp = denseMIP(
+             c: [0, 0], rows: [[3, 4]], rl: [-.infinity], ru: [3.5], xl: [0, 0], xu: [1, 1], integer: [0, 1])
+         #expect(5e-6 > KnapsackCoverCuts.minViolation)
+-        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0, 5e-6], minEfficacy: 1e-5).isEmpty)
+-        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0, 5e-6], minEfficacy: 0).count == 1)
+-        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0, 2e-5], minEfficacy: 1e-5).count == 1)
++        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0, 5e-6], feasibility: 1e-7, minEfficacy: 1e-5).isEmpty)
++        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0, 5e-6], feasibility: 1e-7, minEfficacy: 0).count == 1)
++        #expect(KnapsackCoverCuts.coverCuts(lp: lp, x: [0, 2e-5], feasibility: 1e-7, minEfficacy: 1e-5).count == 1)
+     }
+ 
+     // The preconditions of the cover steps stop the process, as their docs say (reviews of
+@@ -2125,7 +2125,7 @@
+         await #expect(processExitsWith: .failure) {
+             let lp = denseMIP(
+                 c: [0, 0], rows: [[3, 4]], rl: [-.infinity], ru: [5], xl: [0, 0], xu: [1, 1], integer: [0, 1])
+-            _ = KnapsackCoverCuts.coverCuts(lp: lp, x: [1], minEfficacy: 1e-5)
++            _ = KnapsackCoverCuts.coverCuts(lp: lp, x: [1], feasibility: 1e-7, minEfficacy: 1e-5)
+         }
+     }
+ 
+@@ -2134,7 +2134,7 @@
+             let lp = denseMIP(
+                 c: [0, 0], rows: [[3, 4]], rl: [-.infinity], ru: [5], xl: [0, 0], xu: [1, 1], integer: [0, 1])
+             _ = KnapsackCoverCuts.coverCuts(
+-                lp: lp, x: [1, 0.5], bounds: GomoryCuts.Bounds(lower: [0], upper: [1]), minEfficacy: 1e-5)
++                lp: lp, x: [1, 0.5], bounds: GomoryCuts.Bounds(lower: [0], upper: [1]), feasibility: 1e-7, minEfficacy: 1e-5)
+         }
+     }
+ 

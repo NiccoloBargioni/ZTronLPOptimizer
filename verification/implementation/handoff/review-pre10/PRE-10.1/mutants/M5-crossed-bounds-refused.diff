@@ -1,0 +1,11 @@
+--- a/Sources/ZTronLPCore/Model/PresolveRules+SlackColumns.swift
++++ b/Sources/ZTronLPCore/Model/PresolveRules+SlackColumns.swift
+@@ -37,7 +37,7 @@
+     /// column), and it stops at the second entry; no allocation.
+     func slackEntry(column j: Int) -> (row: Int, coefficient: Double)? {
+         // `c[j] == 0` is false for a NaN and true for −0.0.
+-        guard columnActive[j], !isInteger[j], c[j] == 0 else { return nil }
++        guard columnActive[j], !isInteger[j], c[j] == 0, xl[j] <= xu[j] else { return nil }
+         let a = lp.a
+         var row = -1
+         var coefficient = 0.0

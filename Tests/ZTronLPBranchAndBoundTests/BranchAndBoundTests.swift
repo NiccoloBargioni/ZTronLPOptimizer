@@ -360,7 +360,7 @@ func isIntegralAndFeasible(_ lp: CompiledLP, _ x: [Double]) -> Bool {
 @Suite struct CutOptionsTests {
     @Test func cutOptionsHaveTheDocumentedDefaults() {
         let cuts = Cuts.default
-        #expect(cuts.gomory && cuts.knapsackCover)
+        #expect(cuts.gomory && cuts.knapsackCover && !cuts.mir)
         #expect(cuts.maxRounds == 10)
         #expect(cuts.maxCutsPerRound == 100)
         #expect(cuts.minEfficacy == 1e-5)
@@ -373,7 +373,8 @@ func isIntegralAndFeasible(_ lp: CompiledLP, _ x: [Double]) -> Bool {
     @Test func noneHasEveryFamilyOff() {
         for family in CutFamily.allCases {
             #expect(!Cuts.none.isOn(family))
-            #expect(Cuts.default.isOn(family))
+            // MIR cuts are off until a measurement decides their default (CUT-20.6, gate G11).
+            #expect(Cuts.default.isOn(family) == (family != .mir))
         }
         #expect(!Cuts.none.anyFamilyOn && Cuts.default.anyFamilyOn)
         #expect(Cuts(gomory: false, knapsackCover: false, maxRounds: 5) != .none)

@@ -19,14 +19,55 @@ func emit(_ fields: [String: Any]) {
 /// The strategy a name stands for, built with `tolerances` where its initializer takes them; the
 /// second value says whether it did. `CPSAT()` and `Automatic()` take no tolerances: with a
 /// scale they run as without one, and their records say so.
+/// `ZTRONLP_CUTS`: the cutting planes of the branch-and-bound strategies and of `Automatic()`
+/// (specification v0.2 rows CUT-18.4 and CUT-22.4). `on` is `cuts: .default` and `off` is
+/// `cuts: .none`; a comma list of `gomory`, `cover` and `mir` switches on the families it names
+/// and no other, with the limits of `.default` (`gomory,cover` is `.default`). The records
+/// carry the value as it was given, as `cuts`, and a search that ran a round of cuts adds
+/// `rootBoundBefore` and `rootBoundAfter`, the root's bound before the first round and after
+/// the last, in the sense of the model. Without the variable the strategies run without cuts
+/// and the records have no `cuts`.
+///
+/// The options a value stands for, or the first name in it that is none of the three. `on`
+/// and `off` are whole values, not names of a list; an empty value has the empty name.
+func cutsOptions(_ value: String) -> (cuts: Cuts?, unknown: String?) {
+    if value == "on" { return (.default, nil) }
+    if value == "off" { return (Cuts.none, nil) }
+    var cuts = Cuts.none
+    for name in value.split(separator: ",", omittingEmptySubsequences: false) {
+        switch name {
+        case "gomory": cuts.gomory = true
+        case "cover": cuts.knapsackCover = true
+        case "mir": cuts.mir = true
+        default: return (nil, String(name))
+        }
+    }
+    return (cuts, nil)
+}
+
+let cutsSetting: String? = ProcessInfo.processInfo.environment["ZTRONLP_CUTS"]
+/// The options of `cutsSetting`. A name that is not one of the three stops the runner before it
+/// reads the file (exit 2), so no record claims cuts that were not used.
+let cutsValue: Cuts? = cutsSetting.map { value in
+    let parsed = cutsOptions(value)
+    guard let cuts = parsed.cuts else {
+        FileHandle.standardError.write(
+            "Runner: ZTRONLP_CUTS=\(value): unknown name \"\(parsed.unknown ?? "")\" (use on, off, or a comma list of gomory, cover, mir)\n"
+                .data(using: .utf8)!)
+        exit(2)
+    }
+    return cuts
+}
+let cuts: Cuts = cutsValue ?? .none
+
 func strategy(_ name: String, tolerances: Tolerances?) -> (any SolverStrategy, scaled: Bool)? {
     if let t = tolerances {
         switch name {
         case "Simplex(.primal)": return (Simplex(.primal, tolerances: t), true)
         case "Simplex(.dual)": return (Simplex(.dual, tolerances: t), true)
         case "InteriorPoint()": return (InteriorPoint(tolerances: t), true)
-        case "BranchAndBound()": return (BranchAndBound(engine: Simplex(.primal, tolerances: t)), true)
-        case "BranchAndBound(engine: Simplex(.dual))": return (BranchAndBound(engine: Simplex(.dual, tolerances: t)), true)
+        case "BranchAndBound()": return (BranchAndBound(engine: Simplex(.primal, tolerances: t), cuts: cuts), true)
+        case "BranchAndBound(engine: Simplex(.dual))": return (BranchAndBound(engine: Simplex(.dual, tolerances: t), cuts: cuts), true)
         default: break
         }
     }
@@ -39,11 +80,11 @@ func strategy(_ name: String) -> (any SolverStrategy)? {
     case "Simplex(.primal)": return Simplex(.primal)
     case "Simplex(.dual)": return Simplex(.dual)
     case "InteriorPoint()": return InteriorPoint()
-    case "BranchAndBound()": return BranchAndBound()
-    case "BranchAndBound(engine: Simplex(.dual))": return BranchAndBound(engine: Simplex(.dual))
+    case "BranchAndBound()": return BranchAndBound(cuts: cuts)
+    case "BranchAndBound(engine: Simplex(.dual))": return BranchAndBound(engine: Simplex(.dual), cuts: cuts)
     case "CPSAT()": return CPSAT()
     case "CPSAT(lpPropagator: false)": return CPSAT(lpPropagator: false)
-    case "Automatic()": return Automatic()
+    case "Automatic()": return Automatic(cuts: cuts)
     default: return nil
     }
 }
@@ -75,6 +116,8 @@ func addCounters(_ fields: inout [String: Any], analysis wrapped: any SolutionAn
         var bySource: [String: Int] = [:]
         for event in b.incumbentHistory { bySource[event.source, default: 0] += 1 }
         fields["incumbentsBySource"] = bySource
+        if let before = b.cuts.rootBoundBefore, before.isFinite { fields["rootBoundBefore"] = before }
+        if let after = b.cuts.rootBoundAfter, after.isFinite { fields["rootBoundAfter"] = after }
         if seconds > 0 { fields["nodesPerSecond"] = Double(b.nodesProcessed) / seconds }
     } else if let s = a as? SimplexAnalysis {
         lpCounters(s)
@@ -165,6 +208,7 @@ for name in names {
             fields["integrality"] = frac.isFinite ? frac : -1
         }
         addCounters(&fields, analysis: a, seconds: a.seconds)
+        if let cutsSetting { fields["cuts"] = cutsSetting }
         fields["peakRSSBytes"] = peakRSSBytes()
         emit(withScale(fields))
     } catch {

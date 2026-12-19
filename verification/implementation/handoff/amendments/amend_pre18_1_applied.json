@@ -1,0 +1,14 @@
+{
+ "step": "PRE-18.1",
+ "cells": [
+  {
+   "old": "and the row `u − v ≤ 5`. Neither is decided by presolve. | `plantedCertificateInstancesSurvivePresolve`: for 50 seeds",
+   "add": " **Built and applied 2026-12-14 (owner: \"Pre-18\"). The sentence \"neither is decided by presolve\" is false for the unbounded plant as this row writes it:** rule P5 takes v as a slack of the row, the row goes, and the presolve itself records u as a column that improves forever, on 50 of 50 bases (`theUnboundedPlantOfTheRowIsDecidedByThePresolveItself`). The engine would then answer from presolve's record, and step 3 would test nothing. **The session's decision, not the owner's:** `plantedUnbounded(_:seed:)` plants three columns u, v, w ≥ 0, cost −1 on u, and the rows `u − v ≤ 5`, `v − w ≤ 5`, `w − u ≤ 5`, which the presolve leaves to the engine; the row's own plant is kept as `plantedUnboundedBySlack(_:seed:)`. Also built: `CertificatePlant`, and `certificateBase(_:)`, the planted base the three test targets share."
+  },
+  {
+   "old": "`Presolve.run` ends `.reduced` with `usedRulesBeyondV01` true; filter `FixtureTests`. | Fable 5.2 · high | no |",
+   "add": " **Green: 22 tests of the filter.** For 50 bases and both plants: `.reduced`, rules beyond v0.1 fired, no column recorded as improving forever, every row and column of the plant still in the reduced problem. Bases 22, 27 and 29 are left out: the presolve records a column of the base itself as improving forever, with or without a plant (the open finding `noColumnOfAPlantedProblemIsRecordedAsImprovingForever`)."
+  }
+ ],
+ "note": "Built by Fable 5.2 at high effort, 3 min 55 s to green on its own clock (one author for steps 1 to 4: 176,556 tokens in all). The session measured before the brief that the presolve decides the row's unbounded plant and gave the three-column plant as a candidate; the author measured both on 50 bases. 54 s in the journal."
+}

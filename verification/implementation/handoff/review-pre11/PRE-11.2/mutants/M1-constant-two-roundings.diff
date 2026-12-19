@@ -1,0 +1,6 @@
+--- a/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift
++++ b/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift
+@@
+             let quotient = cost / coefficient
+-            let constant = c0.addingProduct(quotient, rhs)
++            let constant = c0 + quotient * rhs

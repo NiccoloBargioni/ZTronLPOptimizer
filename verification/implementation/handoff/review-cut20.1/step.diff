@@ -1,0 +1,171 @@
+--- a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+@@ -1,7 +1,9 @@
+ // Mixed-integer rounding cuts (specification v0.2 §6.10): the base inequality of a problem
+-// row and its bound substitution (CUT-19, §6.10 step 1). The rounding formula, the divisors
+-// and the cut itself are CUT-20; nothing here is a cut yet, chooses among cuts or is called
+-// from the search.
++// row and its bound substitution (CUT-19, §6.10 step 1), and after them, each under its own
++// mark, the pieces of §6.10 steps 2 to 5 as group CUT-20 builds them: the relaxation, the
++// rounding for a divisor, the divisors, the best of them, the complementation the other way
++// and the cut on the structural columns. Nothing here is called from the search: the
++// aggregation of rows is CUT-21 and the separator of the cut loop CUT-22.
+ 
+ import ZTronLPCore
+ 
+@@ -536,5 +538,59 @@
+         let sum = Tableau.renormalized(high: high, low: low, error: error)
+         let stored = -Tableau.sumUpward(-sum.value, Tableau.sumUpward(-sum.low, sum.error))
+         return sum.error.isFinite && stored.isFinite ? stored : nil
++    }
++}
++
++// MARK: - CUT-20.1: the relaxation
++
++/// A substituted row after the relaxation (§6.10 step 2), as `MIRCuts.relaxed` returns it:
++///
++///     Σ a′_j·x̄_j  −  s  ≤  rhs,        s = Σ_k weight_k·t_k
++///
++/// At the points of the problem every `x̄_j` is an integer that is at least 0 and every `t_k`
++/// is at least 0, as in the `SubstitutedRow` it comes from. Every weight is above 0, so `s`
++/// is at least 0 there.
++struct RelaxedRow: Sendable, Equatable {
++    /// One continuous term that stays: the distance `t` of a column from a bound, and what it
++    /// weighs.
++    struct SlackTerm: Sendable, Equatable {
++        /// The structural column `x` that `t` is measured on.
++        var column: Int32
++        /// What `t` weighs in `s`: `−c′`, above 0. The row holds `−weight·t`.
++        var weight: Double
++        /// The bound `t` is measured from.
++        var kind: ContinuousSubstitution.Kind
++    }
++
++    /// The integer terms, as the substituted row has them.
++    var integerTerms: [SubstitutedRow.IntegerTerm]
++    /// The terms of `s`, in the order of the substituted row.
++    var slackTerms: [SlackTerm]
++    /// `b′`.
++    var rhs: Double
++}
++
++extension MIRCuts {
++    /// `row` without the continuous terms that can only help it (§6.10 step 2): a term
++    /// `c′·t` with `c′ ≥ 0` is dropped, and the others make `s = Σ (−c′)·t`. The integer terms
++    /// and `b′` are the row's own.
++    ///
++    /// **Validity.** A term `c′·t` with `c′ ≥ 0` is at least 0 wherever `t ≥ 0`, so the row
++    /// without it holds wherever the row does (`R1_drop`, `R2_relax` of
++    /// `verification/lean/MIRRounding.lean`). Not conversely: the relaxed row holds at points
++    /// where the row does not (`R4_not_conversely`). Nothing is computed: every number is the
++    /// row's or its negation, exactly.
++    ///
++    /// **Which terms stay** is asked as "not `c′ ≥ 0`": a coefficient below 0, and one that is
++    /// a NaN, which then is a weight that is a NaN and stops the rounding (`mirRow` gives no
++    /// row for it). A coefficient of 0, with either sign, is dropped.
++    ///
++    /// Cost: O(terms).
++    static func relaxed(_ row: SubstitutedRow) -> RelaxedRow {
++        var slackTerms: [RelaxedRow.SlackTerm] = []
++        for term in row.continuousTerms where !(term.coefficient >= 0) {
++            slackTerms.append(.init(column: term.column, weight: -term.coefficient, kind: term.kind))
++        }
++        return RelaxedRow(integerTerms: row.integerTerms, slackTerms: slackTerms, rhs: row.rhs)
+     }
+ }
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -1,8 +1,10 @@
+-// Mixed-integer rounding cuts (specification v0.2 §6.10), group CUT-19: the mixed enumeration
++// Mixed-integer rounding cuts (specification v0.2 §6.10). Group CUT-19: the mixed enumeration
+ // oracle of the test support (`IntegerEnumeration.mixedOptimum`, `worstCutViolation`), the base
+ // inequalities of a row (`MIRCuts.mirBases`), its variable upper bounds and its bound
+-// substitution. Every expected number is worked in the comment of its test, in exact
+-// arithmetic; none is taken from the functions.
++// substitution. Group CUT-20, from its own marks on: the relaxation, the rounding for a
++// divisor, the divisors, the best of them, the complementation the other way and the cut.
++// Every expected number is worked in the comment of its test, in exact arithmetic; none is
++// taken from the functions.
+ 
+ import Testing
+ import ZTronLPCore
+@@ -993,4 +995,79 @@
+             #expect(seen[kind, default: 0] >= 20, "\(kind): \(seen[kind, default: 0])")
+         }
+     }
++
++    // MARK: CUT-20.1: the relaxation
++
++    /// Row CUT-20.1: `2x̄ + 3t₁ − 4t₂ ≤ 5` keeps `2x̄`, the weight 4 on t₂ and b′. At 1,000
++    /// random points with x̄ a nonnegative integer and t₁, t₂ ≥ 0 (multiples of 1/8, so that
++    /// every sum below is exact) the relaxed row `2x̄ − 4t₂ ≤ 5` holds wherever the row does
++    /// (`R3_example`), and at some points where the row does not (`R4_not_conversely`).
++    @Test func nonnegativeContinuousTermsAreDropped() {
++        let row = SubstitutedRow(
++            integerTerms: [.init(column: 0, coefficient: 2, complemented: false, upper: inf)],
++            continuousTerms: [
++                .init(column: 1, coefficient: 3, kind: .lowerBound),
++                .init(column: 2, coefficient: -4, kind: .upperBound),
++            ], rhs: 5)
++        let relaxed = MIRCuts.relaxed(row)
++        #expect(relaxed.integerTerms == row.integerTerms)
++        #expect(relaxed.slackTerms == [.init(column: 2, weight: 4, kind: .upperBound)])
++        #expect(relaxed.rhs == 5)
++        var rng = SeededGenerator(seed: 0x20_01)
++        var (holding, relaxedOnly) = (0, 0)
++        for _ in 0..<1000 {
++            let x = Double(rng.integer(in: 0...4))
++            // The distances by column: column 0 is the integer one.
++            let t = [0, Double(rng.integer(in: 0...16)) / 8, Double(rng.integer(in: 0...16)) / 8]
++            let rowHolds = 2 * x + 3 * t[1] - 4 * t[2] <= 5
++            // The relaxed row as it is stored.
++            var activity = 0.0
++            for term in relaxed.integerTerms { activity += term.coefficient * x }
++            for term in relaxed.slackTerms { activity -= term.weight * t[Int(term.column)] }
++            let relaxedHolds = activity <= relaxed.rhs
++            if rowHolds {
++                holding += 1
++                #expect(relaxedHolds, "x̄ = \(x), t = \(t)")
++            } else if relaxedHolds {
++                relaxedOnly += 1
++            }
++        }
++        // Measured: 667 points of the row, and 227 of the relaxed row alone.
++        #expect(holding >= 500 && relaxedOnly >= 100, "\(holding) and \(relaxedOnly)")
++    }
++
++    /// What stays is asked as "not c′ ≥ 0": a coefficient of 0, with either sign, is dropped
++    /// and the smallest one above 0 too; a negative one stays, however small, in the order of
++    /// the row and with its kind; a NaN stays as a weight that is a NaN (the rounding gives no
++    /// row for it). The integer terms and b′ are the row's.
++    @Test func whatTheRelaxationKeeps() {
++        let vub = ContinuousSubstitution.Kind.variableUpperBound(binary: 7, bound: 2.5)
++        let row = SubstitutedRow(
++            integerTerms: [
++                .init(column: 0, coefficient: -3, complemented: true, upper: 4),
++                .init(column: 7, coefficient: 1.5, complemented: false, upper: 1),
++            ],
++            continuousTerms: [
++                .init(column: 1, coefficient: -0.5, kind: vub),
++                .init(column: 2, coefficient: 0, kind: .lowerBound),
++                .init(column: 3, coefficient: -0.0, kind: .lowerBound),
++                .init(column: 4, coefficient: 1e-300, kind: .upperBound),
++                .init(column: 5, coefficient: -1e-300, kind: .upperBound),
++                .init(column: 6, coefficient: -2, kind: .lowerBound),
++            ], rhs: -1.25)
++        let relaxed = MIRCuts.relaxed(row)
++        #expect(relaxed.integerTerms == row.integerTerms)
++        #expect(
++            relaxed.slackTerms == [
++                .init(column: 1, weight: 0.5, kind: vub), .init(column: 5, weight: 1e-300, kind: .upperBound),
++                .init(column: 6, weight: 2, kind: .lowerBound),
++            ])
++        #expect(relaxed.rhs == -1.25)
++        let bare = MIRCuts.relaxed(SubstitutedRow(integerTerms: row.integerTerms, continuousTerms: [], rhs: 3))
++        #expect(bare.slackTerms.isEmpty && bare.integerTerms == row.integerTerms && bare.rhs == 3)
++        let unknown = MIRCuts.relaxed(
++            SubstitutedRow(
++                integerTerms: [], continuousTerms: [.init(column: 0, coefficient: .nan, kind: .lowerBound)], rhs: 1))
++        #expect(unknown.slackTerms.count == 1 && unknown.slackTerms.first?.weight.isNaN == true && unknown.rhs == 1)
++    }
+ }

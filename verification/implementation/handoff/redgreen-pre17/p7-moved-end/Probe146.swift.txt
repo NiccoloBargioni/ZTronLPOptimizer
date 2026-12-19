@@ -1,0 +1,34 @@
+import Testing
+@testable import ZTronLPCore
+
+@Suite struct Probe146 {
+    static func show(_ name: String, _ lp: CompiledLP, _ rules: Presolve.Options.Rules) {
+        let pre = Presolve.run(lp, options: Presolve.Options(rules: rules))
+        print("PROBE \(name) rules \(rules.rawValue): \(pre.outcome)")
+        for child in Mirror(reflecting: pre).children where child.label == "steps" {
+            for step in child.value as! [Presolve.Step] { print("PROBE    step \(step)") }
+        }
+        print("PROBE    reduced m \(pre.reduced.m) n \(pre.reduced.n) xl \(pre.reduced.xl) xu \(pre.reduced.xu) rl \(pre.reduced.rl) ru \(pre.reduced.ru)")
+        if pre.outcome == .solved {
+            let x = pre.expandPrimal([])
+            print("PROBE    x \(x) violation \(lp.maxViolation(at: x)) objective \(lp.objective(at: x))")
+        }
+    }
+    @Test func probe() {
+        let inf = Double.infinity
+        let all = Presolve.Options.Rules.all
+        for delta in [5e-8, 9e-8] {
+            let a = PRE166FindingTests.twoColumns(1, delta)
+            for rules in [all, all.subtracting(.duplicateRows), all.subtracting(.duplicateColumns), all.subtracting([.duplicateRows, .duplicateColumns])] {
+                Self.show("x+y=1, x+y=1+\(delta)", a, rules)
+            }
+        }
+        let b = denseLP(
+            rows: [[1, 1, 0, 0], [3, 3, 0, 0], [0, 1, 1e-4, 0], [0, 1, 0, -1]],
+            rl: [1, -inf, 1, 1 + 1e-8], ru: [inf, 20, 1, inf],
+            c: [1, 1, 0, 1], xl: [0, 0, 0, 0], xu: [1, 1, 1e4, inf])
+        for rules in [all, all.subtracting(.duplicateRows), all.subtracting(.duplicateColumns), all.subtracting([.duplicateRows, .duplicateColumns])] {
+            Self.show("note16", b, rules)
+        }
+    }
+}

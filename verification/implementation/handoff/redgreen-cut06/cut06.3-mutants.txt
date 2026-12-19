@@ -1,0 +1,27 @@
+Mutants of gomoryCut and Substitution.columns (CUT-06.3), 2026-12-12, in a scratch copy with the step's kit;
+filter ZTronLPBranchAndBoundTests.CutTests; each line: (mutant, tests run, tests that fail).
+
+('G1 the flag of the basic column not looked at', '150', 'theTextbookCutInStructuralSpace')
+('G2 the constant taken off the right-hand side', '150', 'theTextbookCutInStructuralSpace')
+('G3 the right-hand side without its 1', '150', 'theTextbookCutInStructuralSpace')
+('G4 the logical terms not substituted', '150', 'theTextbookCutInStructuralSpace')
+('G5 the structural terms not substituted', '150', 'theTextbookCutInStructuralSpace')
+('G6 the efficacy not set', '150', 'theTextbookCutInStructuralSpace')
+('G7 a column collected on its coefficient alone', '150', 'theTextbookCutInStructuralSpace')
+('G8 an error tested by > 0', '150', 'theTextbookCutInStructuralSpace')
+('G9 the bounds handed in not passed on', '150', 'none: SURVIVES')
+('G10 the flags handed in not passed on', '150', 'none: SURVIVES')
+('G11 the efficacy set at the origin', '150', 'theTextbookCutInStructuralSpace')
+exit 0
+
+G9 and G10 again, after the gap test theBoundsAndTheFlagsHandedInAreThoseOfTheCut was added:
+mutant	tests run	tests that fail
+G9 the bounds handed in not passed on	153	theBoundsAndTheFlagsHandedInAreThoseOfTheCut
+G10 the flags handed in not passed on	153	theBoundsAndTheFlagsHandedInAreThoseOfTheCut
+
+After the review of CUT-06.3: its gap test theFlagOfABasicLogicalIsLookedUpFirstAndARefusalIsPassedOnAsItIs added (154 tests):
+('F1 the flag of a basic logical not looked at', '154', 'theFlagOfABasicLogicalIsLookedUpFirstAndARefusalIsPassedOnAsItIs')
+("F2 a basic logical looked up at its row's number", '154', 'theFlagOfABasicLogicalIsLookedUpFirstAndARefusalIsPassedOnAsItIs')
+("F3 the row's refusal before the flag", '154', 'theFlagOfABasicLogicalIsLookedUpFirstAndARefusalIsPassedOnAsItIs')
+('F4 every refusal of the row turned into .fraction', '154', 'theFlagOfABasicLogicalIsLookedUpFirstAndARefusalIsPassedOnAsItIs')
+exit 0

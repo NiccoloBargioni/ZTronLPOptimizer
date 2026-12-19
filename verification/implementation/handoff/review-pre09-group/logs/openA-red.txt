@@ -1,0 +1,103 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite UnboundedClaimTests started.
+◇ Suite ResidualRefinementTests started.
+◇ Suite RoundingFloorWarningTests started.
+◇ Test aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) started.
+◇ Test aLargeTermRowIsMetAfterThePass(_:) started.
+◇ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) started.
+◇ Test case passing 1 argument method → .dual to aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .primal to aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) started.
+◇ Test case passing 1 argument method → .dual to demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) started.
+◇ Test case passing 1 argument method → .primal to aLargeTermRowIsMetAfterThePass(_:) started.
+◇ Test case passing 1 argument method → .dual to aLargeTermRowIsMetAfterThePass(_:) started.
+◇ Test case passing 1 argument method → .primal to demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) started.
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:555:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ presolve true
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.0005559107901499374
+↳   Violation.reportThreshold → 1e-06
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:555:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ presolve true
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.0005559107901499374
+↳   Violation.reportThreshold → 1e-06
+✘ Test aLargeTermRowIsMetAfterThePass(_:) recorded an issue with 1 argument method → .primal at RefinementTests.swift:766:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ with the pass: Optional(ZTronLPCore.Violation(bounds: 4.440892098500626e-16, rows: 0.0005559107901499374))
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.0005559107901499374
+↳   Violation.reportThreshold → 1e-06
+✘ Test aLargeTermRowIsMetAfterThePass(_:) recorded an issue with 1 argument method → .dual at RefinementTests.swift:766:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ with the pass: Optional(ZTronLPCore.Violation(bounds: 4.440892098500626e-16, rows: 0.0005559107901499374))
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.0005559107901499374
+↳   Violation.reportThreshold → 1e-06
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .primal at RoundingFloorWarningTests.swift:556:13: Expectation failed: Self.roundingWarnings(analysis).isEmpty
+↳ presolve true: ["a bound of row balance is exceeded by 0.0005559107901499374 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ Self.roundingWarnings(analysis).isEmpty → false
+↳   Self.roundingWarnings(analysis) → ["a bound of row balance is exceeded by 0.0005559107901499374 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳   isEmpty → false
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) recorded an issue with 1 argument method → .dual at RoundingFloorWarningTests.swift:556:13: Expectation failed: Self.roundingWarnings(analysis).isEmpty
+↳ presolve true: ["a bound of row balance is exceeded by 0.0005559107901499374 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳ Self.roundingWarnings(analysis).isEmpty → false
+↳   Self.roundingWarnings(analysis) → ["a bound of row balance is exceeded by 0.0005559107901499374 in absolute terms, more than 1e-06, at a point that is within the feasibility tolerance relative to the size of the row\'s terms; the rounding floor of that row is 0.0009765625"]
+↳   isEmpty → false
+✘ Test aLargeTermRowIsMetAfterThePass(_:) with 2 test cases failed after 0.001 seconds with 2 issues.
+↳ /// The loop, seen in a record. x is in [0, 1], y in [1, 2], and the row is
+↳ /// 1e12·x − 1e12·y ≥ 1e-3: one unit in the last place of x is 2.2e-4 in the row, and no
+↳ /// point satisfies the model (it asks x − y ≥ 1e-15 where x ≤ 1 ≤ y). The run without the
+↳ /// pass returns the row missed by more than 1e-6. The run with the pass returns x further
+↳ /// above its bound (5 units in the last place where it was 4, when the step was built),
+↳ /// within 8 of them, and the row met to 1e-6: the row's violation has gone into the
+↳ /// column's. That it is the loop which moves x is seen in the run against the stub
+↳ /// (`handoff/redgreen-stb04/stb04.7-red.txt`): this test compares a run without the pass
+↳ /// with a run with it.
+✘ Suite ResidualRefinementTests failed after 0.002 seconds with 2 issues.
+✘ Test demonstration_aColumnMayBeReturnedAFewUlpsOutsideItsBound(_:) with 2 test cases failed after 0.002 seconds with 4 issues.
+↳ /// Demonstration, shown as it is. x is in [0, 1], y in [1, 2], and `balance`,
+↳ /// 1e12·x − 1e12·y ≥ 1e-3, asks x − y ≥ 1e-15 where x ≤ 1 ≤ y: no point satisfies it. The
+↳ /// answer is "optimal", and its point has x a few units in the last place above its upper
+↳ /// bound, inside the feasibility tolerance. The record says so: `violation.bounds` is that
+↳ /// excess. Since STB-04.7 the residual refinement that ends the engine's pass leaves x
+↳ /// further above its bound, where the row is met: the row is not missed by more than the
+↳ /// threshold and has no warning, so that the model, which no point satisfies, is answered
+↳ /// "optimal" with no rounding floor warning. Before that step the row was missed by more,
+↳ /// and had the warning (the run without the pass still shows it:
+↳ /// `aLargeTermRowIsMetAfterThePass` in `ResidualRefinementTests`). Whether a point may be
+↳ /// returned outside a column bound at all is the owner's question. (The three findings
+↳ /// noticed with it are failing tests in `LargeTermRowFindingTests`.)
+✘ Suite RoundingFloorWarningTests failed after 0.002 seconds with 4 issues.
+✘ Test aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1344:13: Expectation failed: pre.statistics.fired(rule) >= 1
+↳ // What makes the model say something: the rule fires on it.
+↳ an empty column
+↳ pre.statistics.fired(rule) >= 1 → false
+↳   pre.statistics.fired(rule) → 0
+✘ Test aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) recorded an issue with 1 argument method → .dual at UnboundedClaimTests.swift:1345:13: Expectation failed: (pre.reduced.m < lp.m || pre.reduced.n < lp.n) == smaller
+↳ a redundant side: 2 × 2
+↳ (pre.reduced.m < lp.m || pre.reduced.n < lp.n) == smaller → false
+↳   (pre.reduced.m < lp.m || pre.reduced.n < lp.n) → true
+↳   smaller → false
+✘ Test aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1344:13: Expectation failed: pre.statistics.fired(rule) >= 1
+↳ // What makes the model say something: the rule fires on it.
+↳ an empty column
+↳ pre.statistics.fired(rule) >= 1 → false
+↳   pre.statistics.fired(rule) → 0
+✘ Test aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) recorded an issue with 1 argument method → .primal at UnboundedClaimTests.swift:1345:13: Expectation failed: (pre.reduced.m < lp.m || pre.reduced.n < lp.n) == smaller
+↳ a redundant side: 2 × 2
+↳ (pre.reduced.m < lp.m || pre.reduced.n < lp.n) == smaller → false
+↳   (pre.reduced.m < lp.m || pre.reduced.n < lp.n) → true
+↳   smaller → false
+✘ Test aRayOfWhatPresolveLeavesIsARayOfTheProblemAsGiven(_:) with 2 test cases failed after 0.008 seconds with 4 issues.
+↳ /// An exact ray of what presolve leaves, with 0 in every removed column, is an exact ray
+↳ /// of the problem as given (`exactRay_of_reduced` in section M of
+↳ /// `verification/lean/RayCheck.lean`), whichever rule made the reduction: a removed column
+↳ /// does not move, and a removed row or side asks nothing that the bounds left do not ask
+↳ /// (`implied_of_empty_row`, `impliedLower_of_singleton_row`, `impliedUpper_of_singleton_row`,
+↳ /// `impliedLower_of_finite_least_activity`, `implied_of_removed_columns`). On a model for
+↳ /// each rule the public answer is `.unbounded` with a ray that is one of the model as
+↳ /// given, presolve on and off.
+✘ Suite UnboundedClaimTests failed after 0.008 seconds with 4 issues.
+✘ Test run with 3 tests in 3 suites failed after 0.009 seconds with 10 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

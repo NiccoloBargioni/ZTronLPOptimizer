@@ -1,0 +1,11 @@
+--- pkg/Sources/ZTronLPCore/Model/PresolveRules+DuplicateColumns.swift
++++ pkg/Sources/ZTronLPCore/Model/PresolveRules+DuplicateColumns.swift
+@@ -528,7 +528,7 @@
+     ) -> (lower: Double, upper: Double)? {
+         guard ratio.isFinite, ratio != 0 else { return nil }
+         // A column with a finite value to take, and no NaN (a NaN compares false).
+-        guard keptLower < .infinity, keptUpper > -.infinity, removedLower < .infinity, removedUpper > -.infinity
++        guard keptLower < .infinity, removedLower < .infinity, removedUpper > -.infinity
+         else { return nil }
+         // The bounds of x_k that compose the lower and the upper end of z.
+         let removedAtLowerEnd = ratio > 0 ? removedLower : removedUpper

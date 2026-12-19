@@ -1,0 +1,37 @@
+Mutants of GomoryCuts.Substitution (CUT-06.1 and CUT-06.2), 2026-12-12, in a scratch copy level with the checkout;
+filter ZTronLPBranchAndBoundTests.CutTests; each line: (mutant, tests run, tests that fail).
+
+("S1 abs of a coefficient sum's remainder removed", '148', 'whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('S2 coefficient errors summed to nearest', '148', 'whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+("S3 abs of a product sum's remainder removed", '148', 'whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('S4 product and sum remainders summed to nearest', '148', 'whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('S5 errors across terms summed to nearest', '148', 'whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('S6 charge also with a zero factor', '148', 'logicalShiftsAreSubstituted, whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('S7 charge at the threshold too', '148', 'whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('S8 product remainder not recorded', '148', 'logicalShiftsAreSubstituted, structuralShiftsAreSubstituted, whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('S9 underflow charge removed', '148', 'logicalShiftsAreSubstituted, structuralShiftsAreSubstituted')
+('S10 structural coefficient without its sign', '148', 'structuralShiftsAreSubstituted, whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('S11 structural constant with the wrong sign', '148', 'logicalShiftsAreSubstituted, structuralShiftsAreSubstituted, whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('L1 the first logical taken for a structural', '148', 'logicalShiftsAreSubstituted')
+('L2 logical coefficients with the wrong sign', '148', 'logicalShiftsAreSubstituted')
+('L3 logical constant left out', '148', 'logicalShiftsAreSubstituted')
+('L4 logical constant with the wrong sign', '148', 'logicalShiftsAreSubstituted')
+('L5 errors of the logical products not stored', '148', 'logicalShiftsAreSubstituted')
+('L6 logical at upper taken as at lower', '148', 'logicalShiftsAreSubstituted')
+('L7 the row of the next logical read', '148', 'none: SURVIVES')
+exit 0
+
+L7 again, after the gap test aTermOnALogicalIsExpandedThroughItsOwnRow was added:
+mutant	tests run	tests that fail
+L7 the row of the next logical read	149	aTermOnALogicalIsExpandedThroughItsOwnRow
+
+After the review of CUT-06.2: its gap tests theWalkOfARowReadsItsOwnColumnsAndValues and
+theErrorsOfACoefficientAreRecordedInMagnitudeAndUpward added (152 tests):
+("S1 abs of a coefficient sum's remainder removed", '152', 'whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('S2 coefficient errors summed to nearest', '152', 'whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+("S3 abs of a product sum's remainder removed", '152', 'theErrorsOfACoefficientAreRecordedInMagnitudeAndUpward, whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('S5 errors across terms summed to nearest', '152', 'theErrorsOfACoefficientAreRecordedInMagnitudeAndUpward, whatASubstitutionRoundsAwayIsRecordedInMagnitudeAndUpward')
+('W2 row 0 read for every logical', '152', 'aTermOnALogicalIsExpandedThroughItsOwnRow, theErrorsOfACoefficientAreRecordedInMagnitudeAndUpward, theTextbookCutInStructuralSpace, theWalkOfARowReadsItsOwnColumnsAndValues')
+('W3 the position in the row taken for the column', '152', 'aTermOnALogicalIsExpandedThroughItsOwnRow, theWalkOfARowReadsItsOwnColumnsAndValues')
+("W4 the value read at the column's number", '152', 'aTermOnALogicalIsExpandedThroughItsOwnRow, theErrorsOfACoefficientAreRecordedInMagnitudeAndUpward, theTextbookCutInStructuralSpace, theWalkOfARowReadsItsOwnColumnsAndValues')
+exit 0

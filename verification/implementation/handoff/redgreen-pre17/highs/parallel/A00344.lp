@@ -1,0 +1,9 @@
+Maximize
+ obj: 1.0 x + 1.0 y
+Subject To
+ lo: 1000.0 x + 1000.0 y >= 0.00019
+ up: 1.0 x + 1.0 y <= 0.0
+Bounds
+ -10 <= x <= 10
+ -10 <= y <= 10
+End

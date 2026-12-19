@@ -1,0 +1,86 @@
+--- /private/tmp/claude-501/s/496794050816/scratchpad/pkg/Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 13:55:27
++++ /private/tmp/claude-501/s/496794050816/scratchpad/work/stubfile4.swift	2026-12-12 13:54:23
+@@ -336,77 +336,13 @@
+         return k.items.indices.filter { !inCover[$0] && k.items[$0].weight >= heaviest }
+     }
+ 
+-    /// Step 3 of §6.6 (CUT-09.4): the cut of a cover and its extension,
+-    /// `Σ_{E(C)} x̂_j ≤ size(C) − 1` with E(C) the items of `cover` and of `extension`, in
+-    /// the problem's variables, or `nil` where it cannot be shown valid from what it is given.
+-    ///
+-    /// **Mapped back** (`V7_map_back` of `verification/lean/KnapsackCover.lean`): x̂ = x for
+-    /// an item that is not complemented and 1 − x for a complemented one, whose 1 goes to the
+-    /// right. The coefficient is +1 for an item not complemented and −1 for a complemented
+-    /// one, and the right-hand side `size(C) − 1 − (the number of complemented items of
+-    /// E(C))`: whole numbers, exact in doubles. It is built with
+-    /// `Cut(columns:coefficients:atMost:family: .knapsackCover)`, which stores the negation
+-    /// (`Σ −a_j·x_j ≥ −rhs`), sums the coefficients of a column that two items share (the
+-    /// identity is over items, `V7_map_back`) and stores no zero: a column held once plain
+-    /// and once complemented leaves the cut, and a cut can come back without a term.
+-    ///
+-    /// **Validity.** With `k` a knapsack row of a problem row (`knapsackRow`), the cut holds
+-    /// at every point of that row, within the bounds the row was taken under, whose binaries
+-    /// are 0 or 1 (`V8_chain`: `V4_certified_cover`, then `V2_extension`, or `V1_cover`
+-    /// without an extension, then `V7_map_back`). The cover need not be minimal. The cut does
+-    /// not hold at fractional points (`V3_fractional_point`): that is what it is for.
+-    ///
+-    /// **`nil`**, one defense for each hypothesis of `V8_chain` that the arguments could
+-    /// break (never a trap: what is handed in is data):
+-    /// - a position, of `cover` or of `extension`, that is not one of `k.items`;
+-    /// - a position given twice, in `cover`, in `extension`, or once in each (the cut counts
+-    ///   items, and `size(C)` would count one twice);
+-    /// - `cover` is not certified a cover: its weights, summed downward at every addition in
+-    ///   the order given (`sumDownward`; `U6_down_chain`), do not exceed `k.capacity`
+-    ///   (`V4_certified_cover`; a capacity or a weight that is a NaN certifies nothing). The
+-    ///   sum is taken here again whatever certified the set before: for a cover of
+-    ///   `greedyCover` that `minimalCover` left whole it is the same sum in the same order.
+-    ///   For one that `minimalCover` shortened it is another lower bound of the same weights
+-    ///   than the one that pass took, and where the weights exceed the capacity by less than
+-    ///   the rounding the two can differ: then `nil` here, a cut lost and none invalid. Not
+-    ///   on whole weights below 2⁵³, whose sums are exact;
+-    /// - an item of `extension` is lighter than the heaviest item of `cover` (`hmX` of
+-    ///   `V2_extension`; compared exactly);
+-    /// - a weight of the row, of any item, is below 0 or a NaN (`hR` and `hm0`; no row of
+-    ///   `knapsackRow` has one).
+-    ///
+-    /// Not defended, because nothing here can see it: that `k` is the knapsack row of the
+-    /// problem the cut goes into, and that its items are binary columns there.
+-    ///
+-    /// The example of the row is `V9c_example`: `3x − 2y ≤ 2` is `3x + 2ȳ ≤ 4`, the cover
+-    /// {x, ȳ} gives x + ȳ ≤ 1, which is `x − y ≤ 0`. Cost: O(items of the row).
++    /// Stub of CUT-09.4 for the red run: `Σ x_j ≤ size(C) − 1` over the columns as they
++    /// are, nothing mapped back and nothing refused (a position out of range is left out,
++    /// so that the run does not trap).
+     static func coverCut(_ k: KnapsackRow, cover: [Int], extension added: [Int]) -> Cut? {
+-        guard k.items.allSatisfy({ $0.weight >= 0 }) else { return nil }
+-        var seen = [Bool](repeating: false, count: k.items.count)
+-        var (weight, heaviest) = (0.0, 0.0)
+-        for position in cover {
+-            guard position >= 0, position < k.items.count, !seen[position] else { return nil }
+-            seen[position] = true
+-            weight = sumDownward(weight, k.items[position].weight)
+-            heaviest = max(heaviest, k.items[position].weight)
+-        }
+-        guard weight > k.capacity else { return nil }
+-        for position in added {
+-            guard position >= 0, position < k.items.count, !seen[position] else { return nil }
+-            guard k.items[position].weight >= heaviest else { return nil }
+-            seen[position] = true
+-        }
+-        var columns: [Int32] = []
+-        var coefficients: [Double] = []
+-        var complemented = 0
+-        for position in cover + added {
+-            let item = k.items[position]
+-            columns.append(item.column)
+-            coefficients.append(item.complemented ? -1 : 1)
+-            if item.complemented { complemented += 1 }
+-        }
++        let positions = (cover + added).filter { $0 >= 0 && $0 < k.items.count }
+         return Cut(
+-            columns: columns, coefficients: coefficients, atMost: Double(cover.count - 1 - complemented),
+-            family: .knapsackCover)
++            columns: positions.map { k.items[$0].column }, coefficients: positions.map { _ in 1 },
++            atMost: Double(cover.count - 1), family: .knapsackCover)
+     }
+ }

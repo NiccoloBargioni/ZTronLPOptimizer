@@ -1,0 +1,11 @@
+--- a/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-12 22:54:40
++++ b/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-12 22:54:41
+@@ -66,7 +66,7 @@
+         for p in a.range(ofColumn: j) {
+             let i = Int(a.rowIndex[p])
+             // `!(v == 0)`: a NaN is an entry.
+-            guard rowActive[i], !(a.values[p] == 0) else { continue }
++            guard rowActive[i], !(a.values[p] == 0), !a.values[p].isNaN else { continue }
+             if row >= 0 { return nil }
+             row = i
+             coefficient = a.values[p]

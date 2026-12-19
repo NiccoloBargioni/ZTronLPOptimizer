@@ -1,0 +1,57 @@
+[
+ {
+  "name": "r3sign: the third remainder of the fraction without its magnitude",
+  "old": "for remainder in [first, second, third] { valueError = Tableau.sumUpward(valueError, abs(remainder)) }",
+  "new": "for remainder in [abs(first), abs(second), third] { valueError = Tableau.sumUpward(valueError, remainder) }"
+ },
+ {
+  "name": "nobetaerror: what the sum of β lost left out of δ",
+  "old": "var valueError = Tableau.sumUpward(beta.error, entryError)",
+  "new": "var valueError = entryError"
+ },
+ {
+  "name": "productnearest: error·|bound| rounded to nearest",
+  "old": "Tableau.productUpward(e.error, abs(bound))",
+  "new": "e.error * abs(bound)"
+ },
+ {
+  "name": "productsigned: error·bound without the magnitude of the bound",
+  "old": "Tableau.productUpward(e.error, abs(bound))",
+  "new": "Tableau.productUpward(e.error, bound)"
+ },
+ {
+  "name": "firstsumnearest: β's error + the entries' error to nearest",
+  "old": "var valueError = Tableau.sumUpward(beta.error, entryError)",
+  "new": "var valueError = beta.error + entryError"
+ },
+ {
+  "name": "loopsumnearest: the roundings of the fraction added to nearest",
+  "old": "for remainder in [first, second, third] { valueError = Tableau.sumUpward(valueError, abs(remainder)) }",
+  "new": "for remainder in [first, second, third] { valueError = valueError + abs(remainder) }"
+ },
+ {
+  "name": "lowsigned: a term's error from low, not its magnitude",
+  "old": "error: Tableau.sumUpward(abs(e.low), e.error), bound: bound",
+  "new": "error: Tableau.sumUpward(e.low, e.error), bound: bound"
+ },
+ {
+  "name": "noentryfinite: the entry not tested in the first check",
+  "old": "guard e.entry.isFinite, e.low.isFinite, e.error.isFinite, e.error >= 0 else { return .failure(.notFinite) }",
+  "new": "guard e.low.isFinite, e.error.isFinite, e.error >= 0 else { return .failure(.notFinite) }"
+ },
+ {
+  "name": "nolowfinite: the low part not tested in the first check",
+  "old": "guard e.entry.isFinite, e.low.isFinite, e.error.isFinite, e.error >= 0 else { return .failure(.notFinite) }",
+  "new": "guard e.entry.isFinite, e.error.isFinite, e.error >= 0 else { return .failure(.notFinite) }"
+ },
+ {
+  "name": "noerrorfinite: the error's finiteness not tested in the first check",
+  "old": "guard e.entry.isFinite, e.low.isFinite, e.error.isFinite, e.error >= 0 else { return .failure(.notFinite) }",
+  "new": "guard e.entry.isFinite, e.low.isFinite, e.error >= 0 else { return .failure(.notFinite) }"
+ },
+ {
+  "name": "minuszero: the entry negated at upper whatever it is",
+  "old": "coefficient: e.entry == 0 ? 0 : (atUpper ? -e.entry : e.entry)",
+  "new": "coefficient: atUpper ? -e.entry : e.entry"
+ }
+]

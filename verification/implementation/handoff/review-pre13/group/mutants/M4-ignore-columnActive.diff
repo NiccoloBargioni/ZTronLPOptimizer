@@ -1,0 +1,11 @@
+--- PresolveRules+DuplicateRows.swift
++++ PresolveRules+DuplicateRows.swift
+@@ -92,7 +92,7 @@
+         for p in aT.range(ofColumn: row) {
+             let column = aT.rowIndex[p]
+             let value = aT.values[p]
+-            guard columnActive[Int(column)], value != 0 else { continue }
++            guard value != 0 else { continue }
+             entries.append((column, value))
+         }
+         return Self.normalized(entries)

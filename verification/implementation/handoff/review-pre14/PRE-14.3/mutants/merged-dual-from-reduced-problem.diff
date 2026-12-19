@@ -1,0 +1,11 @@
+--- a/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 15:18:10
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 15:18:33
+@@ -917,7 +917,7 @@
+                 // what a step recorded after the merge and undone before it left there (a
+                 // later merge into the same row that took the dual leaves 0). For a dual
+                 // point and for a ray.
+-                let merged = full[kept]
++                let merged = rowOrigin.firstIndex(of: Int32(kept)).map { y[$0] } ?? full[kept]
+                 if Self.duplicateDualGoesToRemoved(
+                     merged, lowerFromRemoved: lowerFromRemoved, upperFromRemoved: upperFromRemoved)
+                 {

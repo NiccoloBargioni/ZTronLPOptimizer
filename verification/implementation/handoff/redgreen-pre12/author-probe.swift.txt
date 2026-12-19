@@ -1,0 +1,55 @@
+    @Test func tmpPRE12Probe() {
+        var impliedColumns = 0, refusedColumnsAtZero = 0, finiteEnds = 0, refusedEnds = 0, zeroMarginEnds = 0, refusedZeroMargin = 0
+        var largestInside = 0.0
+        var smallestCutOverTau = Double.infinity, smallestCut = Double.infinity
+        var takenBounded: [String: Int] = [:], removedBounded: [String: Int] = [:], fired: [String: Int] = [:], impliedTaken: [String: Int] = [:]
+        var crossed = 0, nans = 0
+        for seed in UInt64(0)..<100 {
+            let planted = Self.impliedInstance(seed)
+            let lp = planted.lp
+            let fresh = Self.freeWorkspace(lp)
+            for column in planted.plantedColumns {
+                let j = column.index, i = column.row ?? -1
+                let a = lp.a.values[lp.a.range(ofColumn: j).lowerBound]
+                let implied = fresh.impliedBounds(column: j, row: i)
+                let tau = fresh.impliedFreeTolerance(coefficient: a)
+                if lp.xl[j] > lp.xu[j] { crossed += 1 }
+                if lp.xl[j].isNaN || lp.xu[j].isNaN { nans += 1 }
+                if column.kind == .impliedFreeSingleton {
+                    impliedColumns += 1
+                    var refused = false
+                    for (bound, end, sign) in [(lp.xl[j], implied.lower, -1.0), (lp.xu[j], implied.upper, 1.0)] where bound.isFinite {
+                        finiteEnds += 1
+                        guard let end else { refused = true; refusedEnds += 1; continue }
+                        let inside = (end - bound) * sign      // > 0: the bound lies inside the implied end
+                        let zero = abs(inside) <= 1e-12
+                        if zero { zeroMarginEnds += 1 }
+                        if inside > 0 { refused = true; refusedEnds += 1; largestInside = max(largestInside, inside); if zero { refusedZeroMargin += 1 } }
+                    }
+                    if refused { refusedColumnsAtZero += 1 }
+                } else {
+                    var cut = -Double.infinity
+                    if let lower = implied.lower, lp.xl[j].isFinite { cut = max(cut, lp.xl[j] - lower) }
+                    if let upper = implied.upper, lp.xu[j].isFinite { cut = max(cut, upper - lp.xu[j]) }
+                    smallestCut = min(smallestCut, cut)
+                    smallestCutOverTau = min(smallestCutOverTau, cut / tau)
+                }
+            }
+            for (name, options) in [("P6", Self.onlyFreeSingletons), ("v01+P6", Self.withFreeSingletons), ("all", Presolve.Options())] {
+                guard let (pre, steps, _) = Self.freeRun(lp, options: options) else { continue }
+                let kept = Set(pre.columnOrigin)
+                let taken = Set(Self.freeSteps(steps).map { Int($0[0]) })
+                fired[name, default: 0] += taken.count
+                for column in planted.plantedColumns {
+                    if column.kind == .boundedSingleton {
+                        if taken.contains(column.index) { takenBounded[name, default: 0] += 1 }
+                        else if !kept.contains(Int32(column.index)) { removedBounded[name, default: 0] += 1 }
+                    } else if taken.contains(column.index) { impliedTaken[name, default: 0] += 1 }
+                }
+            }
+        }
+        print("PRE12PROBE implied columns \(impliedColumns), refused at tau 0: \(refusedColumnsAtZero) columns; finite ends \(finiteEnds), ends inside \(refusedEnds), zero-margin ends \(zeroMarginEnds), of them inside \(refusedZeroMargin), largest inside \(largestInside)")
+        print("PRE12PROBE smallest cut \(smallestCut), smallest cut over tau \(smallestCutOverTau), crossed \(crossed), nan \(nans)")
+        print("PRE12PROBE P6 firings \(fired), implied taken by P6 \(impliedTaken), bounded taken by P6 \(takenBounded), bounded removed otherwise \(removedBounded)")
+    }
+

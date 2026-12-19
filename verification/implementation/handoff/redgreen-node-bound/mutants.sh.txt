@@ -1,0 +1,27 @@
+S=/private/tmp/claude-501/s/191039533918/scratchpad; P=$S/pkg; O=$S/kit2/mutants.txt; : > $O
+IM=ZTronLPCore/Model/ImpliedColumnBounds.swift; NL=ZTronLPBranchAndBound/NodeLPStrategy.swift; TS=ZTronLPBranchAndBound/TreeSearch.swift; SE=ZTronLPSimplex/SimplexEngine.swift
+m() { name=$1; shift; cp $P/Sources/$IM $S/kit2/o1; cp $P/Sources/$NL $S/kit2/o2; cp $P/Sources/$TS $S/kit2/o3; cp $P/Sources/$SE $S/kit2/o4
+python3 -I - "$P/Sources/" "$@" <<'PY'
+import sys
+P=sys.argv[1]; r=sys.argv[2:]
+for k in range(0,len(r),3):
+    f,a,b=r[k:k+3]; t=open(P+f).read(); assert t.count(a)==1,(t.count(a),a); open(P+f,'w').write(t.replace(a,b))
+PY
+ (cd $P && swift test --filter "ZTronLPBranchAndBoundTests.NodeBoundReachTests" > $S/kit2/m-$name.log 2>&1); echo "$name | $(grep -oE 'Test [a-zA-Z]+\([^)]*\) recorded' $S/kit2/m-$name.log | sed -E 's/Test ([a-zA-Z]+).*/\1/' | sort -u | tr '\n' ' ') | $(grep -E 'Test run with|error: ' $S/kit2/m-$name.log | head -1 | cut -c1-120)" >> $O
+ cp $S/kit2/o1 $P/Sources/$IM; cp $S/kit2/o2 $P/Sources/$NL; cp $S/kit2/o3 $P/Sources/$TS; cp $S/kit2/o4 $P/Sources/$SE; }
+PB="bound = outcome.dualBound.map { Swift.min(outcome.objective, \$0) }"
+m N0-the-code-before $SE "if let missingBounds {" "if let missingBounds, n < 0 {" $NL "$PB" "bound = outcome.objective"
+m N1-implied-ignored $NL "implied: lp.impliedColumnBounds)" "implied: nil)"
+m N2-probe-gives-its-objective $NL "$PB" "bound = outcome.objective"
+m N3-interior-point-without $NL "nodeSimplex.makeNodeEngine(for: lp" "nodeSimplex.makeEngine(for: lp"
+m N4-gain-from-the-bound $NL "var value: Double? { objective ?? bound }" "var value: Double? { bound ?? objective }"
+m N5-child-carries-the-objective $TS "decision.downBound = probe.down.bound" "decision.downBound = probe.down.value"
+m N6-integers-rounded $IM "LinearPropagator(relaxed())" "LinearPropagator(self)"
+m N7-contradiction-kept $IM "{ return nil }
+            return Implied" "{ _ = 0 }
+            return Implied"
+m N8-computed-for-nothing $IM "contains(where: { !(xl[\$0].isFinite && xu[\$0].isFinite) })" "contains(where: { _ in true })"
+m N9-implied-over-a-bound-that-is-there $IM "if !xu[j].isFinite && implied.upper[j].isFinite" "if implied.upper[j].isFinite"
+m N10-reach-where-it-is-nearer $IM "if xl[j].isFinite && xu[j].isFinite { continue }" "if xl[j].isFinite && xu[j].isFinite { let r = missing.reach * Swift.max(Swift.abs(x[j]), 1); if self.xl[j] != xl[j] { xl[j] = Swift.max(xl[j], -r) }; if self.xu[j] != xu[j] { xu[j] = Swift.min(xu[j], r) }; continue }"
+m N11-the-point-of-the-scaled-copy $SE "let point = problemBeforeScaling == nil ? Array(x[0..<n]) : xs" "let point = Array(x[0..<n])"
+m N12-a-whole-solve-too $SE "package var missingBounds: MissingColumnBounds? = nil" "package var missingBounds: MissingColumnBounds? = MissingColumnBounds(reach: 1000)"

@@ -1,0 +1,92 @@
+[
+ {
+  "name": "S1 abs of a coefficient sum's remainder removed",
+  "old": "coefficientError[k] = Tableau.sumUpward(coefficientError[k], abs(remainder))",
+  "new": "coefficientError[k] = Tableau.sumUpward(coefficientError[k], remainder)"
+ },
+ {
+  "name": "S2 coefficient errors summed to nearest",
+  "old": "coefficientError[k] = Tableau.sumUpward(coefficientError[k], abs(remainder))",
+  "new": "coefficientError[k] = coefficientError[k] + abs(remainder)"
+ },
+ {
+  "name": "S3 abs of a product sum's remainder removed",
+  "old": "lost = Tableau.sumUpward(lost, abs(Tableau.sumRemainder(value, sign * product, sum: sum)))",
+  "new": "lost = Tableau.sumUpward(lost, Tableau.sumRemainder(value, sign * product, sum: sum))"
+ },
+ {
+  "name": "S4 product and sum remainders summed to nearest",
+  "old": "lost = Tableau.sumUpward(lost, abs(Tableau.sumRemainder(value, sign * product, sum: sum)))",
+  "new": "lost = lost + abs(Tableau.sumRemainder(value, sign * product, sum: sum))"
+ },
+ {
+  "name": "S5 errors across terms summed to nearest",
+  "old": "error = Tableau.sumUpward(error, lost)",
+  "new": "error = error + lost"
+ },
+ {
+  "name": "S6 charge also with a zero factor",
+  "old": "if abs(product) < Tableau.smallestCertifiedProduct, gamma != 0, factor != 0 {",
+  "new": "if abs(product) < Tableau.smallestCertifiedProduct {"
+ },
+ {
+  "name": "S7 charge at the threshold too",
+  "old": "if abs(product) < Tableau.smallestCertifiedProduct, gamma != 0, factor != 0 {",
+  "new": "if abs(product) <= Tableau.smallestCertifiedProduct, gamma != 0, factor != 0 {"
+ },
+ {
+  "name": "S8 product remainder not recorded",
+  "old": "var lost = abs((-product).addingProduct(gamma, factor))",
+  "new": "var lost = 0 * abs((-product).addingProduct(gamma, factor))"
+ },
+ {
+  "name": "S9 underflow charge removed",
+  "old": "lost = Tableau.sumUpward(lost, Double.leastNonzeroMagnitude)",
+  "new": "lost = Tableau.sumUpward(lost, 0)"
+ },
+ {
+  "name": "S10 structural coefficient without its sign",
+  "old": "add(sign * term.gamma, toColumn: Int(term.column))",
+  "new": "add(term.gamma, toColumn: Int(term.column))"
+ },
+ {
+  "name": "S11 structural constant with the wrong sign",
+  "old": "add(sign * term.gamma, toColumn: Int(term.column))\n                addToConstant(term.gamma, times: term.bound, sign: sign)",
+  "new": "add(sign * term.gamma, toColumn: Int(term.column))\n                addToConstant(term.gamma, times: term.bound, sign: -sign)"
+ },
+ {
+  "name": "L1 the first logical taken for a structural",
+  "old": "for term in row.terms where Int(term.column) >= n {",
+  "new": "for term in row.terms where Int(term.column) > n {"
+ },
+ {
+  "name": "L2 logical coefficients with the wrong sign",
+  "old": "Self.add(term.gamma, times: lp.aT.values[p], sign: sign, to: &value, error: &error)",
+  "new": "Self.add(term.gamma, times: lp.aT.values[p], sign: -sign, to: &value, error: &error)"
+ },
+ {
+  "name": "L3 logical constant left out",
+  "old": "(coefficient[k], coefficientError[k]) = (value, error)\n                }\n                addToConstant(term.gamma, times: term.bound, sign: sign)",
+  "new": "(coefficient[k], coefficientError[k]) = (value, error)\n                }"
+ },
+ {
+  "name": "L4 logical constant with the wrong sign",
+  "old": "(coefficient[k], coefficientError[k]) = (value, error)\n                }\n                addToConstant(term.gamma, times: term.bound, sign: sign)",
+  "new": "(coefficient[k], coefficientError[k]) = (value, error)\n                }\n                addToConstant(term.gamma, times: term.bound, sign: -sign)"
+ },
+ {
+  "name": "L5 errors of the logical products not stored",
+  "old": "(coefficient[k], coefficientError[k]) = (value, error)",
+  "new": "(coefficient[k], coefficientError[k]) = (value, coefficientError[k] + 0 * error)"
+ },
+ {
+  "name": "L6 logical at upper taken as at lower",
+  "old": "for term in row.terms where Int(term.column) >= n {\n                let sign: Double = term.atUpper ? -1 : 1",
+  "new": "for term in row.terms where Int(term.column) >= n {\n                let sign: Double = 1"
+ },
+ {
+  "name": "L7 the row of the next logical read",
+  "old": "for p in lp.aT.range(ofColumn: Int(term.column) - n) {",
+  "new": "for p in lp.aT.range(ofColumn: min(Int(term.column) - n + 1, lp.m - 1)) {"
+ }
+]

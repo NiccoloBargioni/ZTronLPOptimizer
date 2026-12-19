@@ -700,3 +700,177 @@ tolerances no row is shown to come from the scale: that run, on this tree, is no
 it would say which of the six also differ from the default answer. The `control20-5-10-5` row is
 a finding for the engine whatever its cause; the `neos-3421095-cinca` `bbdual` row does not come
 from F1, since it is the same after F1's repair. None of the three first rows has a test yet.
+
+
+## Cuts on the panel
+
+Row CUT-18.5, run on 2026-12-18 (release runner, 2 threads, 4096 MB, 30 s limits, one run after
+the other, 18 minutes each): `ZTRONLP_CUTS=off ... full --label cuts-off`, then
+`ZTRONLP_CUTS=on ... full --label cuts-on`; the table is `compare.py cuts-off cuts-on`. A is
+without cuts, B with `cuts: .default`. **Read the `dual` rows as noise:** `Simplex(.dual)` has no
+cuts, so its ratios (and the `✗` of `control20-5-10-5`, an answer that differs between two runs of
+an LP engine) measure the machine and the run, not the cuts. The rows of `bbdual` and `auto` are
+the ones the cuts touch: with cuts, `app3` (both) ends `numericalFailure` (the failure of §13.17 item 48,
+an integral node point that misses a row), `control20-5-10-5` (both) ends `numericalFailure` in
+its root LP, before the loop runs (so not the cuts; the same instance stopped at the limit without
+them; `auto` without cuts fails there too), `a2c1s1` (`bbdual` and `auto`) and
+`ab71-20-100` (`auto`) lose the incumbent they had, `ab67-40-100` (`auto`) gains one, `gt2` (`auto`)
+is proved in 0.48 s instead of stopping at 30 s, and nodes per second fall on most rows. Same
+direction as the benchmark `mip-cuts` of CUT-18.3, whose verdict is `.none`.
+
+| Instance | Strategy | Status A | Status B | Seconds A | Seconds B | B/A | it/s A | it/s B | nodes/s A | nodes/s B |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `10teams` | dual | optimal | optimal | 1.02 | 1.65 | 1.62 | 5403 | 3342 |  |  |
+| `10teams` | bbdual | noSolution | noSolution | 30.00 | 30.00 | 1.00 |  |  | 2.5 | 3.6 |
+| `10teams` | auto | noSolution | noSolution | 30.01 | 30.00 | 1.00 |  |  | 7.4 | 7.3 |
+| `22433` | dual | optimal | optimal | 0.01 | 0.01 | 1.38 | 23368 | 17108 |  |  |
+| `22433` | bbdual | optimal | optimal | 0.32 | 0.50 | 1.55 |  |  | 65 | 42 |
+| `22433` | auto | optimal | optimal | 0.26 | 0.45 | 1.70 |  |  | 54 | 38 |
+| `23588` | dual | optimal | optimal | 0.00 | 0.01 | 1.24 | 28305 | 23311 |  |  |
+| `23588` | bbdual | optimal | optimal | 0.61 | 0.79 | 1.29 |  |  | 1688 | 1038 |
+| `23588` | auto | optimal | optimal | 0.80 | 1.00 | 1.25 |  |  | 1082 | 900 |
+| `30_70_45_05_100` | dual | noSolution | noSolution | 30.01 | 30.01 | 1.00 | 150 | 144 |  |  |
+| `30_70_45_05_100` | bbdual | noSolution | noSolution | 30.01 | 30.01 | 1.00 |  |  | 0.0 | 0.0 |
+| `30_70_45_05_100` | auto | noSolution | noSolution | 30.01 | 30.00 | 1.00 |  |  | 0.0 | 0.0 |
+| `30n20b8` | dual | optimal | optimal | 0.47 | 0.58 | 1.23 | 2472 | 2011 |  |  |
+| `30n20b8` | bbdual | noSolution | noSolution | 30.00 | 30.05 | 1.00 |  |  | 3.1 | 0.0 |
+| `30n20b8` | auto | noSolution | noSolution | 30.32 | 30.01 | 0.99 |  |  | 4.6 | 0.6 |
+| `50v-10` | dual | optimal | optimal | 0.03 | 0.06 | 2.14 | 10241 | 4839 |  |  |
+| `50v-10` | bbdual | feasible | feasible | 30.04 | 30.01 | 1.00 |  |  | 397 | 68 |
+| `50v-10` | auto | feasible | feasible | 30.04 | 30.07 | 1.00 |  |  | 486 | 156 |
+| `a1c1s1` | dual | optimal | optimal | 2.35 | 2.36 | 1.01 | 753 | 749 |  |  |
+| `a1c1s1` | bbdual | noSolution | noSolution | 30.01 | 30.26 | 1.01 |  |  | 11 | 0.0 |
+| `a1c1s1` | auto | noSolution | noSolution | 30.00 | 30.20 | 1.01 |  |  | 2.3 | 0.0 |
+| `a2c1s1` | dual | optimal | optimal | 3.43 | 6.04 | 1.76 | 485 | 275 |  |  |
+| `a2c1s1` | bbdual | feasible | noSolution | 30.03 | 30.30 | 1.01 |  |  | 2.3 | 0.0 |
+| `a2c1s1` | auto | feasible | noSolution | 30.00 | 30.34 | 1.01 |  |  | 2.3 | 0.0 |
+| `ab67-40-100` | dual | noSolution | noSolution | 30.59 | 30.02 | 0.98 | 71 | 77 |  |  |
+| `ab67-40-100` | bbdual | noSolution | noSolution | 30.09 | 30.00 | 1.00 |  |  | 0.0 | 0.0 |
+| `ab67-40-100` | auto | noSolution | feasible | 30.02 | 30.12 | 1.00 |  |  | 0.0 | 0.0 |
+| `ab71-20-100` | dual | optimal | optimal | 6.38 | 10.10 | 1.58 | 271 | 171 |  |  |
+| `ab71-20-100` | bbdual | feasible | feasible | 30.00 | 30.01 | 1.00 |  |  | 0.4 | 0.0 |
+| `ab71-20-100` | auto | feasible | noSolution | 30.00 | 30.03 | 1.00 |  |  | 0.3 | 0.0 |
+| `academictimetablesmall` | dual | noSolution | noSolution | 30.02 | 30.01 | 1.00 | 102 | 96 |  |  |
+| `academictimetablesmall` | bbdual | noSolution | noSolution | 30.02 | 30.03 | 1.00 |  |  | 0.0 | 0.0 |
+| `academictimetablesmall` | auto | noSolution | noSolution | 30.01 | 30.09 | 1.00 |  |  | 0.0 | 0.0 |
+| `acc-tight2` | dual | noSolution | noSolution | 30.01 | 30.00 | 1.00 | 313 | 369 |  |  |
+| `acc-tight2` | bbdual | noSolution | noSolution | 30.08 | 30.00 | 1.00 |  |  | 0.0 | 0.0 |
+| `acc-tight2` | auto | noSolution | noSolution | 30.01 | 30.01 | 1.00 |  |  | 0.1 | 0.4 |
+| `aflow30a` | dual | optimal | optimal | 0.06 | 0.13 | 2.08 | 6987 | 3358 |  |  |
+| `aflow30a` | bbdual | noSolution | noSolution | 30.02 | 30.00 | 1.00 |  |  | 54 | 64 |
+| `aflow30a` | auto | noSolution | noSolution | 30.01 | 30.00 | 1.00 |  |  | 102 | 16 |
+| `aflow40b` | dual | optimal | optimal | 3.28 | 3.63 | 1.11 | 423 | 382 |  |  |
+| `aflow40b` | bbdual | noSolution | noSolution | 30.02 | 30.10 | 1.00 |  |  | 0.5 | 0.3 |
+| `aflow40b` | auto | noSolution | noSolution | 30.00 | 30.01 | 1.00 |  |  | 0.6 | 0.4 |
+| `air03` | dual | optimal | optimal | 0.09 | 0.10 | 1.20 | 4097 | 3414 |  |  |
+| `air03` | bbdual | optimal | optimal | 0.39 | 0.68 | 1.75 |  |  | 5.1 | 2.9 |
+| `air03` | auto | optimal | optimal | 0.39 | 0.58 | 1.48 |  |  | 5.1 | 3.4 |
+| `air04` | dual | optimal | optimal | 3.72 | 5.10 | 1.37 | 1105 | 806 |  |  |
+| `air04` | bbdual | noSolution | noSolution | 30.00 | 30.00 | 1.00 |  |  | 1.2 | 1.2 |
+| `air04` | auto | noSolution | noSolution | 30.00 | 30.00 | 1.00 |  |  | 0.3 | 0.1 |
+| `air05` | dual | optimal | optimal | 0.65 | 1.33 | 2.04 | 2480 | 1217 |  |  |
+| `air05` | bbdual | feasible | feasible | 30.00 | 30.01 | 1.00 |  |  | 5.2 | 3.1 |
+| `air05` | auto | feasible | feasible | 30.00 | 30.00 | 1.00 |  |  | 4.6 | 1.7 |
+| `allcolor10` | dual | noSolution | noSolution | 30.02 | 30.05 | 1.00 | 72 | 33 |  |  |
+| `allcolor10` | bbdual | noSolution | noSolution | 30.03 | 30.04 | 1.00 |  |  | 0.0 | 0.0 |
+| `allcolor10` | auto | noSolution | noSolution | 30.11 | 30.05 | 1.00 |  |  | 0.0 | 0.0 |
+| `app1-2` | dual | noSolution | noSolution | 30.02 | 30.03 | 1.00 | 43 | 41 |  |  |
+| `app1-2` | bbdual | noSolution | noSolution | 30.02 | 30.24 | 1.01 |  |  | 0.0 | 0.0 |
+| `app1-2` | auto | noSolution | noSolution | 30.02 | 30.02 | 1.00 |  |  | 0.0 | 0.0 |
+| `app2-2` | dual | optimal | optimal | 0.00 | 0.00 | 1.20 | 1890 | 1640 |  |  |
+| `app2-2` | bbdual | optimal | optimal | 0.36 | 0.42 | 1.17 |  |  | 916 | 893 |
+| `app2-2` | auto | optimal | optimal | 1.32 | 1.74 | 1.31 |  |  | 1370 | 1031 |
+| `app3` | dual | optimal | optimal | 0.06 | 0.06 | 1.06 | 10733 | 10159 |  |  |
+| `app3` | bbdual | optimal | numericalFailure | 7.10 | 6.55 | 0.92 |  |  | 53 | 6.6 |
+| `app3` | auto | optimal | numericalFailure | 10.27 | 6.88 | 0.67 |  |  | 30 | 4.9 |
+| `bley_xs1` | dual | noSolution | noSolution | 30.00 | 30.00 | 1.00 | 589 | 806 |  |  |
+| `bley_xs1` | bbdual | noSolution | noSolution | 30.27 | 30.00 | 0.99 |  |  | 0.0 | 0.0 |
+| `bley_xs1` | auto | noSolution | noSolution | 30.04 | 30.01 | 1.00 |  |  | 0.0 | 0.0 |
+| `control20-5-10-5` | dual | noSolution | optimal | 30.00 | 14.42 | 0.48 | 192 | 563 |  |  |
+| `control20-5-10-5` | bbdual | noSolution | numericalFailure | 30.02 | 10.77 | 0.36 |  |  | 0.0 | 0.0 |
+| `control20-5-10-5` | auto | numericalFailure | numericalFailure | 21.12 | 10.82 | 0.51 |  |  | 0.0 | 0.0 |
+| `dsbmip` | dual | optimal | optimal | 24.05 | 7.61 | 0.32 | 120 | 381 |  |  |
+| `dsbmip` | bbdual | noSolution | noSolution | 30.02 | 30.03 | 1.00 |  |  | 0.3 | 0.5 |
+| `dsbmip` | auto | noSolution | noSolution | 30.00 | 30.05 | 1.00 |  |  | 0.6 | 0.3 |
+| `gt2` | dual | optimal | optimal | 0.00 | 0.00 | 1.48 | 76483 | 54014 |  |  |
+| `gt2` | bbdual | optimal | optimal | 0.07 | 0.13 | 1.75 |  |  | 27064 | 2404 |
+| `gt2` | auto | feasible | optimal | 30.36 | 0.48 | 0.02 |  |  | 29245 | 9761 |
+| `neos-1396125` | dual | optimal | optimal | 1.97 | 6.48 | 3.29 | 509 | 155 |  |  |
+| `neos-1396125` | bbdual | noSolution | noSolution | 30.00 | 30.01 | 1.00 |  |  | 0.4 | 0.0 |
+| `neos-1396125` | auto | noSolution | noSolution | 30.01 | 30.60 | 1.02 |  |  | 0.2 | 0.0 |
+| `neos-3083784-nive` | dual | optimal | optimal | 0.72 | 0.93 | 1.28 | 467 | 373 |  |  |
+| `neos-3083784-nive` | bbdual | noSolution | noSolution | 30.02 | 30.01 | 1.00 |  |  | 1.1 | 2.3 |
+| `neos-3083784-nive` | auto | noSolution | noSolution | 30.00 | 30.00 | 1.00 |  |  | 3.4 | 1.9 |
+| `neos-3135526-osun` | dual | numericalFailure | numericalFailure | 12.68 | 8.60 | 0.68 | 132 | 195 |  |  |
+| `neos-3135526-osun` | bbdual | noSolution | noSolution | 30.02 | 30.03 | 1.00 |  |  | 3.6 | 4.2 |
+| `neos-3135526-osun` | auto | noSolution | noSolution | 30.00 | 30.00 | 1.00 |  |  | 6.3 | 5.3 |
+| `neos-3421095-cinca` | dual | noSolution | noSolution | 30.02 | 30.07 | 1.00 | 336 | 814 |  |  |
+| `neos-3421095-cinca` | bbdual | noSolution | noSolution | 30.02 | 30.00 | 1.00 |  |  | 2.0 | 1.4 |
+| `neos-3421095-cinca` | auto | noSolution | noSolution | 30.07 | 30.01 | 1.00 |  |  | 0.6 | 1.3 |
+| `neos-585467` | dual | optimal | optimal | 0.80 | 0.95 | 1.18 | 1256 | 1065 |  |  |
+| `neos-585467` | bbdual | noSolution | noSolution | 30.00 | 30.02 | 1.00 |  |  | 1.4 | 1.4 |
+| `neos-585467` | auto | noSolution | noSolution | 30.01 | 30.00 | 1.00 |  |  | 1.4 | 1.5 |
+| `queens-30` | dual | optimal | optimal | 3.43 | 3.66 | 1.07 | 1482 | 1388 |  |  |
+| `queens-30` | bbdual | feasible | feasible | 30.01 | 30.02 | 1.00 |  |  | 2.5 | 1.7 |
+| `queens-30` | auto | feasible | feasible | 30.01 | 30.00 | 1.00 |  |  | 3.2 | 2.2 |
+| `supportcase30` | dual | optimal | optimal | 12.33 | 13.10 | 1.06 | 1361 | 1281 |  |  |
+| `supportcase30` | bbdual | noSolution | noSolution | 30.00 | 30.01 | 1.00 |  |  | 0.0 | 0.0 |
+| `supportcase30` | auto | noSolution | noSolution | 30.01 | 30.01 | 1.00 |  |  | 1.0 | 1.2 |
+| `supportcase35` | dual | optimal | optimal | 23.24 | 26.73 | 1.15 | 251 | 219 |  |  |
+| `supportcase35` | bbdual | noSolution | noSolution | 30.00 | 30.00 | 1.00 |  |  | 0.0 | 0.1 |
+| `supportcase35` | auto | noSolution | noSolution | 30.01 | 30.01 | 1.00 |  |  | 0.0 | 0.0 |
+| `trento1` | dual | noSolution | noSolution | 30.00 | 30.00 | 1.00 | 593 | 557 |  |  |
+| `trento1` | bbdual | noSolution | noSolution | 30.01 | 30.00 | 1.00 |  |  | 0.0 | 0.0 |
+| `trento1` | auto | noSolution | noSolution | 30.00 | 30.00 | 1.00 |  |  | 0.0 | 0.0 |
+
+### Regressions (7)
+
+- 10teams dual: 1.62× slower (1.02 s to 1.65 s)
+- a2c1s1 dual: 1.76× slower (3.43 s to 6.04 s)
+- ab71-20-100 dual: 1.58× slower (6.38 s to 10.10 s)
+- app3 bbdual: solved in A, not in B (numericalFailure)
+- app3 auto: solved in A, not in B (numericalFailure)
+- control20-5-10-5 dual: ✗ in B (-3.26605e+16 ✗ point 14.4s)
+- neos-1396125 dual: 3.29× slower (1.97 s to 6.48 s)
+
+## Gates of v0.2
+
+### CUT-22.5: mixed-integer rounding cuts on the quick panel
+
+Row CUT-22.5 of SPECIFICATION-v0.2.md was run on 2026-12-19 with two commands, `ZTRONLP_CUTS=gomory,cover python3 -I Scripts/miplib/run-panel.py quick --label cuts-base` and `ZTRONLP_CUTS=gomory,cover,mir python3 -I Scripts/miplib/run-panel.py quick --label cuts-mir`. Both used the release runner with 2 threads and limits of 10 s for `dual` and 15 s for `bbdual`. The runs were made one after the other, with two runners at a time inside a run. The strategy `dual` is an LP engine and has no cuts, so its rows measure the machine and not the cuts.
+
+Root gap closed, for `bbdual`, as (root bound after minus root bound before) divided by (reference minus root bound before). The reference is the optimum in miplib2017-v37.solu. Both instances are minimizations. In all four records the status is noSolution(stoppedBy: timeLimit).
+
+| Instance | Label | Reference | Root bound before | Root bound after | Gap closed | Bound at the end | Nodes |
+|---|---|---|---|---|---|---|---|
+| `aflow30a` | `cuts-base` | 1158 | 983.167425263364 | 1003.8490328852826 | 11.8% | 1083.7115675607279 | 2456 |
+| `aflow30a` | `cuts-mir` | 1158 | 983.167425263364 | 1051.9797526150203 | 39.4% | 1071.3897645068205 | 546 |
+| `a1c1s1` | `cuts-base` | 11503.444125 | 997.5295833333208 | 5510.526781118362 | 43.0% | 5510.526781118362 | 1 |
+| `a1c1s1` | `cuts-mir` | 11503.444125 | 997.5295833333208 | 4757.481538382843 | 35.8% | 4757.481538382843 | 1 |
+
+Output of `python3 -I Scripts/miplib/compare.py cuts-base cuts-mir` (exit code 0):
+
+```
+## Compare `cuts-base` (A) with `cuts-mir` (B)
+
+| Instance | Strategy | Status A | Status B | Seconds A | Seconds B | B/A | it/s A | it/s B | nodes/s A | nodes/s B |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `10teams` | dual | optimal | optimal | 0.59 | 0.57 | 0.98 | 9425 | 9658 |  |  |
+| `10teams` | bbdual | noSolution | noSolution | 15.00 | 15.00 | 1.00 |  |  | 9.8 | 9.9 |
+| `22433` | dual | optimal | optimal | 0.01 | 0.01 | 1.23 | 23041 | 18820 |  |  |
+| `22433` | bbdual | optimal | optimal | 0.37 | 0.40 | 1.09 |  |  | 54 | 50 |
+| `a1c1s1` | dual | optimal | optimal | 2.46 | 2.53 | 1.03 | 720 | 699 |  |  |
+| `a1c1s1` | bbdual | noSolution | noSolution | 15.35 | 15.14 | 0.99 |  |  | 0.1 | 0.1 |
+| `aflow30a` | dual | optimal | optimal | 0.07 | 0.06 | 0.83 | 6492 | 7782 |  |  |
+| `aflow30a` | bbdual | noSolution | noSolution | 15.00 | 15.00 | 1.00 |  |  | 164 | 36 |
+| `gt2` | dual | optimal | optimal | 0.00 | 0.00 | 1.06 | 79610 | 72975 |  |  |
+| `gt2` | bbdual | optimal | optimal | 0.08 | 0.58 | 7.56 |  |  | 1915 | 8934 |
+| `trento1` | dual | noSolution | noSolution | 10.01 | 10.00 | 1.00 | 640 | 649 |  |  |
+| `trento1` | bbdual | noSolution | noSolution | 15.00 | 15.00 | 1.00 |  |  | 0.0 | 0.0 |
+
+### Regressions (0)
+
+(none)
+```
+
+On `aflow30a` the root bound after the cut round is higher with the mixed-integer rounding cuts (39.4% of the gap against 11.8%), while on `a1c1s1` it is lower (35.8% against 43.0%). On `aflow30a` the bound at the end of the run is lower with them (1071.3897645068205 against 1083.7115675607279) and the tree has 546 nodes against 2456, and `a1c1s1` stopped at its root in both runs. On `a1c1s1` both records have one node and the whole limit (15.35 s and 15.14 s), and its relaxation alone takes 2.5 s, so the bound "after" on that instance is most likely the bound of the rounds that fit in the limit and not of a cut loop that had ended; the record has no count of rounds, so this is read from the times and is not measured, and the two percentages of `a1c1s1` compare how far each run came in 15 s (found by the review of the group). The two runs of 15 s each on six instances show no change in a status, and they cannot show what the cuts do on other instances, over longer limits, or across repeated runs, nor can they separate the effect of the cuts from the load on the machine.

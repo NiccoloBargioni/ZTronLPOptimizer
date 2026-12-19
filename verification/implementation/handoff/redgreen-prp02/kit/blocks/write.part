@@ -1,0 +1,14 @@
+
+    /// Writes the working bounds of one column and keeps the number of crossed columns
+    /// current: the one place that does (PRP-01.5), for a tightening and for an undo alike.
+    /// The activity and the trail are the caller's business.
+    private mutating func write(column: Int, lower newLower: Double, upper newUpper: Double) {
+        let old = (lower: lower[column], upper: upper[column])
+        lower[column] = newLower
+        upper[column] = newUpper
+        let integer = isInteger[column]
+        let feasibility = tolerances.primalFeasibility
+        let wasCrossed = Self.crosses(lower: old.lower, upper: old.upper, integer: integer, tolerance: feasibility)
+        let isCrossed = Self.crosses(lower: newLower, upper: newUpper, integer: integer, tolerance: feasibility)
+        if isCrossed != wasCrossed { crossedColumns += isCrossed ? 1 : -1 }
+    }

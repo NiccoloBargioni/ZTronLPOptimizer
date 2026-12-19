@@ -1,0 +1,10 @@
+{
+ "step": "CUT-13.2",
+ "cells": [
+  {
+   "old": "every cut row of the returned LP has a nonbasic logical, and the basis has m + kept basic entries. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 (see row CUT-13.1). As built, where the row is silent: `cuts` holds the cuts that stayed, in the order of their rows, and the rows are named again from `cut1`; the list `basic` is the old one without the logicals that went, in its old order; `x`, `bound` and the summary are handed on as they are, and nothing is solved after the rows go (`D4`, `D5` and `D5b` are of exact arithmetic and an optimal basis; row CUT-13.3 has what was measured); a result marked `infeasible` comes back with every cut, since its basis is not optimal and the LP without the rows can have a point (`D8`); a result without a slack cut comes back as it is; the function stops when `original` is not the problem that the result was made from (its columns, or its rows plus the cuts). 6 tests. Red against a function that returns its argument: 545 issues in 5 of the 6. Filter `CutTests`: 384 of 384 at the apply (`handoff/redgreen-cut13/cut13.2-*`). The step took 79 s."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): CutLoop.droppingSlackCuts(_:original:); the kept cuts' rows named again from cut1, the basic list filtered in its order, an infeasible result returned with every cut (D8), nothing solved after the rows go. Red against the identity: 545 issues in 5 of 6. CutTests 384 of 384."
+}

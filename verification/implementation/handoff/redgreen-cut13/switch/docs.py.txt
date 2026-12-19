@@ -1,0 +1,59 @@
+"""The switch of §13.17 item 47: the doc passages of CutLoop.swift that said nothing is solved
+after the dropping. Comments only. usage: docs.py <package root>"""
+import sys, pathlib
+
+p = pathlib.Path(sys.argv[1]) / "Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift"
+text = p.read_text()
+pairs = [
+    # the header of CutLoopResult
+    ("""/// and what is left of its basis. `lp`, `basis` and `cuts` always belong together; `x` is the
+/// point of `basis` on `lp` as far as `CutLoop.droppingSlackCuts` says.
+""", """/// and what is left of its basis. `lp`, `basis` and `cuts` always belong together; `x` is the
+/// point of `basis` on `lp` as far as `CutLoop.droppingSlackCuts` says. Under
+/// `Cuts.AfterDropping.solvedAgain` a loop that lost a cut hands back the point, the basis,
+/// `objective` and `reducedCosts` of one more solve, that of `lp` itself (`CutLoop.solvedAgain`).
+"""),
+    # x
+    ("""    /// says what that leaves out. Where `infeasible`, the point the last run ended on, which is
+    /// no solution of anything.
+    var x: [Double]
+""", """    /// says what that leaves out. Where `infeasible`, the point the last run ended on, which is
+    /// no solution of anything. Under `Cuts.AfterDropping.solvedAgain`, where a cut went and the
+    /// solve after it ended optimal: the point of that solve, the engine's optimum of `lp`.
+    var x: [Double]
+"""),
+    # objective
+    ("""    /// when no round finished. It is the engine's number for the LP with every cut and no
+    /// bound (`bound` is). The search takes it as the objective of the tree's root (§6.8).
+""", """    /// when no round finished. It is the engine's number for the LP with every cut and no
+    /// bound (`bound` is). The search takes it as the objective of the tree's root (§6.8).
+    /// Under `Cuts.AfterDropping.solvedAgain`, where a cut went and the solve after it ended
+    /// optimal, it is that solve's number for `lp`, and `reducedCosts` are that solve's too.
+"""),
+    # runCutLoop: the dropping paragraph
+    ("""    /// During the rounds every cut stays a row. An infeasible result keeps them all. The point
+    /// and the bound stay those of the LP with every cut: nothing is solved after the rows go.
+""", """    /// During the rounds every cut stays a row. An infeasible result keeps them all. The bound
+    /// stays that of the LP with every cut, and by default so does the point: nothing is solved
+    /// after the rows go (`Cuts.AfterDropping.lastResolveStands`).
+    ///
+    /// **With `options.afterDropping == .solvedAgain`** a loop that lost a cut solves the smaller
+    /// LP once more from the basis that is left (`solvedAgain`; specification v0.2 §13.17, item
+    /// 47). Where that solve ends optimal the point, the basis, the objective and the reduced
+    /// costs are its own; where it does not, or is stopped, they are the default's. The LP, the
+    /// cuts and the bound are the same under both settings. A loop that keeps every cut
+    /// (`keepingSlackCuts`) solves nothing again.
+"""),
+    # the summary
+    ("""    /// `lpIterations` has every re-solve that returned, also one that was thrown away (a
+    /// stopped run takes its count with it). The two bounds are in the sense of the
+""", """    /// `lpIterations` has every re-solve that returned, also one that was thrown away (a
+    /// stopped run takes its count with it), and the solve after the dropping where there is
+    /// one. The two bounds are in the sense of the
+"""),
+]
+for old, new in pairs:
+    assert text.count(old) == 1, (text.count(old), old[:60])
+    text = text.replace(old, new)
+p.write_text(text)
+print("doc passages:", len(pairs))

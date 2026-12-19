@@ -1,0 +1,14 @@
+{
+ "step": "PRE-21.3",
+ "cells": [
+  {
+   "old": "or becomes finite. | `tighteningStopsOnSmallImprovements`",
+   "add": " **Built and applied 2026-12-14.** `CoreConstants.boundTighteningImprovement` (1e-3). The range is `xu − xl` of the working bounds when `tighten` is called, one range for both ends; the comparison is strict; for an integer column the rounded value is judged. **Read literally, and that is the session's reading:** a column with exactly one infinite end has an infinite range, so its finite end is never improved; only the infinite end can become finite (after which the range is finite). On the usual column x ≥ 0 without an upper bound M1 therefore leaves the lower bound alone until a row gives an upper one (§13.17 item 42). The count of replacements is bounded: N·θ ≤ r₀ + τ (`BoundTightening.lean`: `relative_replacements_bounded_le`)."
+  },
+  {
+   "old": "the bounds are valid for the feasible set. | Fable 5.2 · high | no |",
+   "add": " **Green.** x, y in [0, 10], driven by hand: 8 passes (seven replace two bounds each, the eighth nothing) against `maxPasses` 20; it ends with x ≤ 0.667724609375 (0.00106 above 2/3) and y ≤ 1.3338623046875 (0.00053 above 4/3). Without the threshold the same loop takes 30 passes (the red run: 3 tests, 14 issues). Also: the threshold's units on [0, 10], [0, 0.5] and [0, 5000]; `aFiniteEndOfAHalfBoundedColumnIsNotImproved` pins the literal reading (10 tests in the suite)."
+  }
+ ],
+ "note": "Built by the author of step 1 (23:41:23 to 23:42:07 on its clock). 14 s in the journal."
+}

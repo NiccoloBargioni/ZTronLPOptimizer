@@ -1,0 +1,61 @@
+{
+ "file": "Sources/ZTronLPTestSupport/Enumeration.swift",
+ "new": [
+  "anIntegerWithinTheToleranceOfABoundIsListed",
+  "theLastIntegerColumnTurnsFastest",
+  "onlyAnOptimalAnswerWithItsPointIsAnOptimum",
+  "aBoxThatCannotBeCountedIsRefused"
+ ],
+ "mutants": [
+  {
+   "name": "finding 2 (a): the tolerance left out of integerBox",
+   "old": "            let low = Int((lp.xl[j] - feasibilityTolerance).rounded(.up))\n            let high = Int((lp.xu[j] + feasibilityTolerance).rounded(.down))\n            columns.append(j)\n",
+   "new": "            let low = Int(lp.xl[j].rounded(.up))\n            let high = Int(lp.xu[j].rounded(.down))\n            columns.append(j)\n"
+  },
+  {
+   "name": "finding 3: advance steps the first position first",
+   "old": "        var p = digit.count - 1\n        while p >= 0 && digit[p] == count[p] - 1 {\n            digit[p] = 0\n            p -= 1\n        }\n        if p >= 0 { digit[p] += 1 }\n",
+   "new": "        var p = 0\n        while p < digit.count && digit[p] == count[p] - 1 {\n            digit[p] = 0\n            p += 1\n        }\n        if p < digit.count { digit[p] += 1 }\n"
+  },
+  {
+   "name": "finding 4: the guard on a finite objective removed",
+   "old": "                guard objective.isFinite else { return nil }\n",
+   "new": ""
+  },
+  {
+   "name": "finding 4: an optimal answer without a full point is passed over",
+   "old": "                guard let point = analysis.primal, point.count == lp.n else { return nil }\n",
+   "new": "                guard let point = analysis.primal, point.count == lp.n else {\n                    advance(&digit, over: box.count)\n                    continue\n                }\n"
+  },
+  {
+   "name": "finding 4: the length of the point is not looked at (a longer point)",
+   "old": "                guard let point = analysis.primal, point.count == lp.n else { return nil }\n",
+   "new": "                guard let point = analysis.primal, point.count >= lp.n else { return nil }\n"
+  },
+  {
+   "name": "finding 4: the solver's own objective is read where it gives one",
+   "old": "                let objective = lp.objective(at: point)\n",
+   "new": "                let objective = analysis.objectiveValue ?? lp.objective(at: point)\n"
+  },
+  {
+   "name": "finding 4: a stopped or failed solve is passed over",
+   "old": "            default:\n                return nil\n",
+   "new": "            case .noSolution, .numericalFailure:\n                break\n            default:\n                return nil\n"
+  },
+  {
+   "name": "finding 4: a stopped solve with a feasible point is taken for an optimum",
+   "old": "            case .optimal:\n                guard let point = analysis.primal, point.count == lp.n else { return nil }\n",
+   "new": "            case .optimal, .feasible:\n                guard let point = analysis.primal, point.count == lp.n else { return nil }\n"
+  },
+  {
+   "name": "finding 5: the guard at 2^53 removed from integerBox",
+   "old": "            guard lp.xl[j].isFinite, lp.xu[j].isFinite else { return nil }\n            guard abs(lp.xl[j]) <= largestExactInteger, abs(lp.xu[j]) <= largestExactInteger else { return nil }\n            let low = Int((lp.xl[j] - feasibilityTolerance).rounded(.up))\n",
+   "new": "            guard lp.xl[j].isFinite, lp.xu[j].isFinite else { return nil }\n            let low = Int((lp.xl[j] - feasibilityTolerance).rounded(.up))\n"
+  },
+  {
+   "name": "finding 5: the product of integerBox without its overflow check",
+   "old": "        for values in count {\n            let (product, overflows) = size.multipliedReportingOverflow(by: values)\n            if overflows { return nil }\n            size = product\n",
+   "new": "        for values in count {\n            size *= values\n"
+  }
+ ]
+}

@@ -1,0 +1,144 @@
+"""The review of the switch (2026-12-18): three gap tests into CutTests+ReviewGaps.swift and the
+open finding as a failing test into CutReviewFindingTests.swift. usage: review_tests.py <package root>"""
+import sys, pathlib
+
+root = pathlib.Path(sys.argv[1]) / "Tests/ZTronLPBranchAndBoundTests"
+
+GAPS = '''
+    // MARK: The review of the switch `Cuts.afterDropping` (2026-12-18, Opus 5.5 · high; handoff/review-cut13-switch/report.md)
+
+    /// Finding 1 of that review. A solve after the dropping that ends `.infeasible` leaves the
+    /// result as it was handed in, `infeasible` included: it is no proof about the integer
+    /// problem, since the LP with every cut had a point. The result is made by hand so that the
+    /// engine does end infeasible. Mutant: such an outcome sets `infeasible`, and the search
+    /// then answers that the problem has no solution.
+    @Test func anInfeasibleSolveAfterTheDroppingProvesNothing() async throws {
+        let lp = denseMIP(c: [-1], rows: [[1], [1]], rl: [-.infinity, 3], ru: [2.5, .infinity], xu: [10], integer: [0])
+        let basis = Basis(status: [.atLower, .basic, .basic], basic: [1, 2])
+        // The engine on this LP from this basis: infeasible, or the test proves nothing.
+        var probe = WorkGate(deadline: .none)
+        let outcome = try await CutLoop.resolve(lp: lp, from: basis, context: SolveContext(), gate: &probe)
+        guard case .infeasible = outcome.status else {
+            Issue.record("the solve ends \\(outcome.status), not infeasible")
+            return
+        }
+        let handed = CutLoopResult(
+            lp: lp, x: [0], basis: basis, bound: -10, cuts: [], summary: .empty, infeasible: false, objective: 0,
+            reducedCosts: [-1, 0, 0], roundBounds: [-10])
+        var gate = WorkGate(deadline: .none)
+        let after = try await CutLoop.solvedAgain(handed, context: SolveContext(), gate: &gate)
+        #expect(!after.infeasible, "an infeasible solve of the smaller LP was taken as a proof")
+        #expect(after.x == handed.x && after.basis == handed.basis && after.objective == handed.objective)
+        #expect(after.reducedCosts == handed.reducedCosts && after.bound == handed.bound)
+        #expect(after.summary.lpIterations == outcome.iterations, "\\(after.summary.lpIterations)")
+    }
+
+    /// Finding 1. The gate is asked before the solve, not only inside it: a stop raised on a
+    /// gate whose countdown has not run out is seen at once, and the result is the default's.
+    /// (The engine ticks the gate, which looks only when its countdown runs out; the other
+    /// tests of a stop use a gate that looks at every tick.) Mutant: the check before the
+    /// solve removed.
+    @Test func aStopIsSeenBeforeTheSolveWhateverTheGatesCountdown() async throws {
+        let solved = try await solvedAgainMovingRoot()
+        let left = try await droppingRun(solved)
+        let flag = StopFlag()
+        var gate = WorkGate(deadline: .none, checkEvery: 64)
+        gate.stopFlag = flag
+        // Quick checks double the stride: the countdown is then well above the two pivots.
+        for _ in 0..<8 { try await gate.check() }
+        flag.set()
+        let stopped = try await CutLoop.solvedAgain(left, context: SolveContext(), gate: &gate)
+        #expect(stopped.x == left.x && stopped.basis == left.basis && stopped.objective == left.objective)
+        #expect(stopped.summary.withoutTime == left.summary.withoutTime, "\\(stopped.summary.lpIterations)")
+    }
+
+    /// Finding 1. No solve where no cut went, where every cut is kept, or where the loop ends
+    /// infeasible: with a gate that looks at every tick (`checkEvery: 1`, so that the count
+    /// does not depend on the clock) the loop makes under the switch exactly the checks it
+    /// makes without, and the same pivots. A solve that ran there would show in the count
+    /// even at 0 pivots, where the point it hands back is the same to the last bit. Mutants:
+    /// the solve run whether or not a row went; run with `keepingSlackCuts` too; run on an
+    /// infeasible result.
+    @Test func theSolveRunsOnlyWhereACutWent() async throws {
+        func run(
+            _ solved: SolvedLP, _ options: Cuts, keeping: Bool = false,
+            separator: (@Sendable (CutLoopResult) -> CutLoop.Separation)? = nil
+        ) async throws -> (result: CutLoopResult, checks: Int) {
+            var gate = WorkGate(deadline: .none, checkEvery: 1)
+            let result = try await CutLoop.runCutLoop(
+                lp: solved.lp, x: solved.x, basis: solved.basis, objective: loopObjective(solved), options: options,
+                tolerances: .default, context: SolveContext(), separator: separator, keepingSlackCuts: keeping,
+                gate: &gate)
+            return (result, gate.checks)
+        }
+        var (whole, keptAll) = (0, 0)
+        for (k, (solved, _)) in try await droppingOptimumResults(count: 10).enumerated() {
+            let left = try await run(solved, .default)
+            let again = try await run(solved, solvingAgain)
+            if left.result.summary.kept == left.result.summary.applied.values.reduce(0, +) && left.result.summary.rounds > 0 {
+                whole += 1
+                #expect(again.checks == left.checks, "result \\(k): \\(again.checks) checks, \\(left.checks) without")
+            }
+            let keepingLeft = try await run(solved, .default, keeping: true)
+            let keepingAgain = try await run(solved, solvingAgain, keeping: true)
+            if keepingLeft.result.summary.rounds > 0 { keptAll += 1 }
+            #expect(keepingAgain.checks == keepingLeft.checks, "result \\(k), every cut kept: \\(keepingAgain.checks) checks")
+        }
+        #expect(whole >= 1 && keptAll >= 1, "\\(whole) results with no cut gone, \\(keptAll) with rounds")
+        // A loop that ends infeasible: the second round's cut leaves no point.
+        let lp = denseMIP(c: [-1], rows: [[1]], rl: [-.infinity], ru: [2.5], xu: [10], integer: [0])
+        let root = try await roundsRoot(lp)
+        let separator: @Sendable (CutLoopResult) -> CutLoop.Separation = { result in
+            if result.summary.rounds == 2 { return ([], []) }
+            var cut =
+                result.summary.rounds == 0
+                ? Cut(columns: [0], coefficients: [1], atMost: result.x[0] - 4e-5, family: .gomory)
+                : Cut(columns: [0], coefficients: [1], atLeast: 3, family: .gomory)
+            cut.setEfficacy(at: result.x)
+            return ([cut], [])
+        }
+        let left = try await run(root, .default, separator: separator)
+        let again = try await run(root, solvingAgain, separator: separator)
+        #expect(left.result.infeasible && again.result.infeasible, "the loop does not end infeasible")
+        #expect(
+            again.checks == left.checks && again.result.summary.withoutTime == left.result.summary.withoutTime,
+            "infeasible: \\(again.checks) checks, \\(left.checks) without")
+    }
+}
+'''
+
+FINDING = '''
+    // MARK: - The switch `Cuts.afterDropping` (2026-12-18): the open finding of its review
+
+    /// Found by the review of the switch `Cuts.AfterDropping.solvedAgain` (2026-12-18, finding
+    /// 2; low to medium: no wrong answer was found). §6.4: "The LP handed to the tree therefore
+    /// holds the binding cuts only". Under the switch the solve after the dropping can end with
+    /// the logical of a kept cut basic, and which cuts stay is not decided again: on result 18
+    /// of `droppingOptimumResults`, the one that the solve moves, 2 of the 3 cuts handed back
+    /// are binding at the basis handed back. Under the default all are (the `#require`).
+    ///
+    /// What would hold: dropping once more after the solve, and solving again where a cut went,
+    /// until none goes; or §6.4 saying that under the switch a cut handed back can be slack
+    /// (§13.17, item 47). Not built.
+    @Test func underTheSwitchEveryCutHandedBackIsBinding() async throws {
+        let cutTests = CutTests()
+        let solved = try await cutTests.solvedAgainMovingRoot()
+        let left = try await cutTests.droppingRun(solved)
+        try #require(CutLoop.bindingCuts(of: left, originalRows: solved.lp.m).count == left.cuts.count)
+        let again = try await cutTests.droppingRun(solved, cutTests.solvingAgain)
+        let binding = CutLoop.bindingCuts(of: again, originalRows: solved.lp.m)
+        #expect(binding.count == again.cuts.count, "\\(binding.count) of \\(again.cuts.count) cuts handed back are binding")
+    }
+}
+'''
+
+for name, addition, marker in (
+    ("CutTests+ReviewGaps.swift", GAPS, "anInfeasibleSolveAfterTheDroppingProvesNothing"),
+    ("CutReviewFindingTests.swift", FINDING, "underTheSwitchEveryCutHandedBackIsBinding"),
+):
+    p = root / name
+    text = p.read_text()
+    assert marker not in text, (name, "already there")
+    assert text.endswith("    }\n}\n"), (name, repr(text[-20:]))
+    p.write_text(text[: -len("}\n")] + addition.lstrip("\n").join(["\n", ""]) if False else text[: -len("}\n")] + addition)
+    print("appended to", name)

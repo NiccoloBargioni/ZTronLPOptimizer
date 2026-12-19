@@ -1,0 +1,57 @@
+[
+ {
+  "name": "G1 the flag of the basic column not looked at",
+  "old": "guard flags[Int(row.basicColumn)] else { return .failure(.continuousBasicColumn) }",
+  "new": "guard flags[Int(row.basicColumn)] || true else { return .failure(.continuousBasicColumn) }"
+ },
+ {
+  "name": "G2 the constant taken off the right-hand side",
+  "old": "atLeast: 1 + substitution.constant, family: .gomory)",
+  "new": "atLeast: 1 - substitution.constant, family: .gomory)"
+ },
+ {
+  "name": "G3 the right-hand side without its 1",
+  "old": "atLeast: 1 + substitution.constant, family: .gomory)",
+  "new": "atLeast: substitution.constant, family: .gomory)"
+ },
+ {
+  "name": "G4 the logical terms not substituted",
+  "old": "            substitution.substituteLogicals(of: gomory, lp: lp)\n",
+  "new": ""
+ },
+ {
+  "name": "G5 the structural terms not substituted",
+  "old": "            substitution.substituteStructurals(of: gomory)\n",
+  "new": ""
+ },
+ {
+  "name": "G6 the efficacy not set",
+  "old": "            cut.setEfficacy(at: x)\n            return cut",
+  "new": "            return cut"
+ },
+ {
+  "name": "G7 a column collected on its coefficient alone",
+  "old": "coefficient.indices.filter { coefficient[$0] != 0 || coefficientError[$0] != 0 }",
+  "new": "coefficient.indices.filter { coefficient[$0] != 0 }"
+ },
+ {
+  "name": "G8 an error tested by > 0",
+  "old": "coefficient.indices.filter { coefficient[$0] != 0 || coefficientError[$0] != 0 }",
+  "new": "coefficient.indices.filter { coefficient[$0] != 0 || coefficientError[$0] > 0 }"
+ },
+ {
+  "name": "G9 the bounds handed in not passed on",
+  "old": "return gomoryRow(row, lp: lp, basis: basis, x: x, bounds: bounds, integer: flags).map { gomory in",
+  "new": "return gomoryRow(row, lp: lp, basis: basis, x: x, bounds: nil, integer: flags).map { gomory in"
+ },
+ {
+  "name": "G10 the flags handed in not passed on",
+  "old": "return gomoryRow(row, lp: lp, basis: basis, x: x, bounds: bounds, integer: flags).map { gomory in",
+  "new": "return gomoryRow(row, lp: lp, basis: basis, x: x, bounds: bounds, integer: nil).map { gomory in"
+ },
+ {
+  "name": "G11 the efficacy set at the origin",
+  "old": "            cut.setEfficacy(at: x)\n            return cut",
+  "new": "            cut.setEfficacy(at: [Double](repeating: 0, count: x.count))\n            return cut"
+ }
+]

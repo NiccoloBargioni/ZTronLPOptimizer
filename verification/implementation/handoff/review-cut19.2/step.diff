@@ -1,0 +1,214 @@
+diff --git a/Sources/ZTronLPTestSupport/Enumeration.swift b/Sources/ZTronLPTestSupport/Enumeration.swift
+index 12657935..749a7c38 100644
+--- a/Sources/ZTronLPTestSupport/Enumeration.swift
++++ b/Sources/ZTronLPTestSupport/Enumeration.swift
+@@ -305,4 +305,90 @@ public enum IntegerEnumeration {
+         }
+         return best
+     }
++
++    /// How far the cut `Σ_t coefficients[t]·x[columns[t]] ≥ lower` is violated on a small mixed
++    /// model, at worst: for every integer assignment the LP that minimizes `a·x` over the
++    /// continuous columns is solved by `solve`, and the largest `lower − minimum` over the
++    /// feasible assignments is returned. The cut is valid for the model exactly when that is
++    /// not positive (`O1_valid_iff` of `verification/lean/MIRSubstitution.lean`,
++    /// which assumes that every feasible assignment's LP has an optimum; one without is the
++    /// `+∞` below, `O2_needs_attains`).
++    ///
++    /// **The cut** is given as `Cut` stores one (§6.2), which this target cannot name: columns
++    /// in any order, a column listed more than once counting with the sum of its coefficients.
++    ///
++    /// **The assignments and their LPs** are those of `mixedOptimum(of:limit:lp:)`, with the
++    /// objective replaced by the cut's `a` (`withObjective`; for a maximization model by `−a`,
++    /// which that model maximizes). The minimum of an assignment is `a·x` at the point the
++    /// solver returned, summed here in the order of the columns; the solver's own figure is not
++    /// read.
++    /// - `.infeasible`: the assignment has no point and counts for nothing.
++    /// - `.optimal` with a point of `lp.n` values: `lower − a·x` at that point.
++    /// - `.unbounded`: the cut's activity has no minimum on that assignment, and the answer
++    ///   is `+∞` at once.
++    /// - anything else: no number is established, and the answer is `nil` at once.
++    ///
++    /// **What it rests on.** That `solve` answers each LP truly, as in `mixedOptimum`. The
++    /// number carries the solver's tolerances: a point that the solver admits a little outside
++    /// a row or a bound gives a violation a little above the exact one.
++    ///
++    /// - Returns: the largest violation, which is negative when every feasible assignment has
++    ///   slack. `nil` means "no number": a coefficient or `lower` is infinite or a NaN, an
++    ///   integer column is unbounded, the number of assignments overflows or is above `limit`,
++    ///   an LP was answered with none of the three statuses above, or no assignment is
++    ///   feasible. This function does not tell them apart.
++    /// - Throws: what `solve` throws, at once.
++    /// - Precondition: `columns.count == coefficients.count`, and every column is one of `lp`.
++    public static func worstCutViolation<Analysis: SolutionAnalysis>(
++        columns: [Int32], coefficients: [Double], atLeast lower: Double, on lp: CompiledLP,
++        limit: Int = 20_000,
++        lp solve: (CompiledLP) async throws -> Analysis
++    ) async rethrows -> Double? {
++        precondition(
++            columns.count == coefficients.count,
++            "worstCutViolation: \(columns.count) columns and \(coefficients.count) coefficients")
++        precondition(
++            columns.allSatisfy { 0 <= $0 && Int($0) < lp.n }, "worstCutViolation: a column is not one of the model")
++        guard lower.isFinite, coefficients.allSatisfy(\.isFinite) else { return nil }
++        guard let box = integerBox(of: lp, limit: limit) else { return nil }
++        var a = [Double](repeating: 0, count: lp.n)
++        for (t, column) in columns.enumerated() { a[Int(column)] += coefficients[t] }
++        guard a.allSatisfy(\.isFinite) else { return nil }
++        // `withObjective` takes the coefficients in the model's own sense: a maximization model
++        // maximizes what it is given, so it is given −a.
++        let minimizing = lp.withObjective(lp.sense == .maximize ? a.map { -$0 } : a).relaxed()
++        var worst: Double?
++        var digit = [Int](repeating: 0, count: box.columns.count)
++        var xl = lp.xl
++        var xu = lp.xu
++        for _ in 0..<box.size {
++            for (p, j) in box.columns.enumerated() {
++                let value = Double(box.lower[p] + digit[p])
++                xl[j] = value
++                xu[j] = value
++            }
++            let analysis = try await solve(minimizing.withColumnBounds(xl: xl, xu: xu))
++            switch analysis.status {
++            case .infeasible:
++                break
++            case .unbounded:
++                return .infinity
++            case .optimal:
++                guard let point = analysis.primal, point.count == lp.n else { return nil }
++                var activity = 0.0
++                for j in 0..<lp.n where a[j] != 0 { activity += a[j] * point[j] }
++                let violation = lower - activity
++                guard !violation.isNaN else { return nil }
++                if let incumbent = worst {
++                    if violation > incumbent { worst = violation }
++                } else {
++                    worst = violation
++                }
++            default:
++                return nil
++            }
++            advance(&digit, over: box.count)
++        }
++        return worst
++    }
+ }
+diff --git a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+index 4d57d8b6..65165ce8 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -254,4 +254,114 @@ private let inf = Double.infinity
+             }
+         }
+     }
++
++    // MARK: CUT-19.2: the worst violation of a cut on a small mixed model
++
++    /// Row CUT-19.2, in both senses of the model's own objective, which the function replaces.
++    @Test func aValidCutHasNoViolation() async throws {
++        for sense in [ObjectiveSense.minimize, .maximize] {
++            let lp = Self.twoColumnModel(sense: sense)
++            // −x ≥ −2. The feasible assignments are x = 0, 1, 2 (x = 3 leaves t ≤ −0.5), and
++            // −2 − (−x) is −2, −1, 0: at most 0, the cut is valid.
++            let valid = try await IntegerEnumeration.worstCutViolation(
++                columns: [0], coefficients: [-1], atLeast: -2, on: lp, lp: Self.solveLP)
++            #expect(valid != nil && valid! <= 0 && valid! >= -1e-9, "\(sense): \(String(describing: valid))")
++            // −x − t ≥ −2.4. The minimum of −x − t is −1 at x = 0 (t = 1), −2 at x = 1, and
++            // −2.5 at x = 2 (t = 0.5): the violations are −1.4, −0.4 and 0.1.
++            let violated = try await IntegerEnumeration.worstCutViolation(
++                columns: [0, 1], coefficients: [-1, -1], atLeast: -2.4, on: lp, lp: Self.solveLP)
++            #expect(violated != nil && abs(violated! - 0.1) <= 1e-9, "\(sense): \(String(describing: violated))")
++            // A cut with slack everywhere has a negative worst violation: −x ≥ −5 is −3 at x = 2.
++            let slack = try await IntegerEnumeration.worstCutViolation(
++                columns: [0], coefficients: [-1], atLeast: -5, on: lp, lp: Self.solveLP)
++            #expect(slack != nil && abs(slack! + 3) <= 1e-9)
++        }
++    }
++
++    /// The cut is read as `Cut` stores one: a column listed twice counts with the sum.
++    @Test func aRepeatedColumnOfTheCutIsSummed() async throws {
++        // −0.5x − t − 0.5x ≥ −2.4 is −x − t ≥ −2.4: 0.1, as above.
++        let worst = try await IntegerEnumeration.worstCutViolation(
++            columns: [0, 1, 0], coefficients: [-0.5, -1, -0.5], atLeast: -2.4, on: Self.twoColumnModel(),
++            lp: Self.solveLP)
++        #expect(worst != nil && abs(worst! - 0.1) <= 1e-9)
++    }
++
++    /// The LP of an assignment minimizes the cut's activity over the continuous columns: one
++    /// LP per assignment, without integer columns, the integer column fixed.
++    @Test func eachAssignmentMinimizesTheActivityOfTheCut() async throws {
++        var asked: [[Double]] = []
++        let record: (CompiledLP) async throws -> SimplexAnalysis = { assignment in
++            #expect(!assignment.hasIntegerColumns)
++            let answer = try await Self.simplex.solve(assignment)
++            asked.append([assignment.xl[0], assignment.xu[0], answer.primal?[1] ?? .nan])
++            return answer
++        }
++        // 3x − 2t ≥ 1 on the maximization model: the minimum over t is at t = 1 for x = 0, 1
++        // and at t = 0.5 for x = 2: activities −2, 1, 5; violations 3, 0, −4.
++        let worst = try await IntegerEnumeration.worstCutViolation(
++            columns: [0, 1], coefficients: [3, -2], atLeast: 1, on: Self.twoColumnModel(), lp: record)
++        #expect(worst != nil && abs(worst! - 3) <= 1e-9)
++        #expect(asked.count == 4)
++        if asked.count == 4 {
++            #expect(asked[0][0] == 0 && asked[0][1] == 0 && abs(asked[0][2] - 1) <= 1e-9)
++            #expect(asked[1][0] == 1 && asked[1][1] == 1 && abs(asked[1][2] - 1) <= 1e-9)
++            #expect(asked[2][0] == 2 && asked[2][1] == 2 && abs(asked[2][2] - 0.5) <= 1e-9)
++            #expect(asked[3][0] == 3 && asked[3][1] == 3)
++        }
++    }
++
++    /// An activity without a minimum is a cut violated without bound; what cannot be listed,
++    /// or has no point, or is no number, is `nil`.
++    @Test func theWorstViolationWithoutANumber() async throws {
++        // x + t ≤ 9 with x in [0, 1] and t in (−∞, 5]: t ≥ −10 has no minimum of t on any
++        // assignment.
++        let open = denseMIP(c: [0, 0], rows: [[1, 1]], rl: [-inf], ru: [9], xl: [0, -inf], xu: [1, 5], integer: [0])
++        let unbounded = try await IntegerEnumeration.worstCutViolation(
++            columns: [1], coefficients: [1], atLeast: -10, on: open, lp: Self.solveLP)
++        #expect(unbounded == .infinity)
++        // On the same model −t ≥ −5 is the bound of t, which both assignments reach (the row
++        // leaves t ≤ 9 − x): the worst violation is 0.
++        let bound = try await IntegerEnumeration.worstCutViolation(
++            columns: [1], coefficients: [-1], atLeast: -5, on: open, lp: Self.solveLP)
++        #expect(bound != nil && abs(bound!) <= 1e-9)
++
++        let lp = Self.twoColumnModel()
++        // No feasible assignment: nothing to be violated on.
++        let empty = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [5], ru: [inf], xu: [3, 1], integer: [0])
++        #expect(
++            try await IntegerEnumeration.worstCutViolation(
++                columns: [0], coefficients: [-1], atLeast: -2, on: empty, lp: Self.solveLP) == nil)
++        // Above the limit, and an integer column without a bound.
++        #expect(
++            try await IntegerEnumeration.worstCutViolation(
++                columns: [0], coefficients: [-1], atLeast: -2, on: lp, limit: 3, lp: Self.solveLP) == nil)
++        let unlisted = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [1], ru: [inf], xu: [inf, 1], integer: [0])
++        #expect(
++            try await IntegerEnumeration.worstCutViolation(
++                columns: [0], coefficients: [-1], atLeast: -2, on: unlisted, lp: Self.solveLP) == nil)
++        // A cut that is not made of numbers.
++        for (coefficient, lower) in [(Double.nan, -2.0), (.infinity, -2), (-1, .nan), (-1, -.infinity)] {
++            #expect(
++                try await IntegerEnumeration.worstCutViolation(
++                    columns: [0], coefficients: [coefficient], atLeast: lower, on: lp, lp: Self.solveLP) == nil)
++        }
++    }
++
++    /// On a pure-integer model the worst violation is the largest over the list of points
++    /// (`IntegerEnumeration.feasiblePoints`), which asks no solver.
++    @Test func onPureIntegerModelsTheWorstViolationIsTheListedOne() async throws {
++        for k in 0..<6 {
++            let lp = InstanceGenerator.randomMILP(rows: 3, columns: 5, seed: UInt64(0x19_02_50 + k), upper: 2)
++            var rng = SeededGenerator(seed: UInt64(0x19_02_90 + k))
++            let coefficients = (0..<5).map { _ in Double(rng.integer(in: -6...6)) }
++            let lower = Double(rng.integer(in: -10...10))
++            let points = IntegerEnumeration.feasiblePoints(of: lp) ?? []
++            #expect(!points.isEmpty, "model \(k)")
++            let listed = points.map { point in lower - zip(coefficients, point).reduce(0) { $0 + $1.0 * $1.1 } }.max()
++            let worst = try await IntegerEnumeration.worstCutViolation(
++                columns: [0, 1, 2, 3, 4], coefficients: coefficients, atLeast: lower, on: lp, lp: Self.solveLP)
++            #expect(listed != nil && worst != nil && abs(listed! - worst!) <= 1e-9, "model \(k)")
++        }
++    }
+ }

@@ -1,0 +1,11 @@
+--- /private/tmp/claude-501/s/917492272677/scratchpad/review-pre09/mutants/orig-Presolve.swift	2026-12-12 18:26:56
++++ /private/tmp/claude-501/s/917492272677/scratchpad/review-pre09/pkg/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 18:27:31
+@@ -653,7 +653,7 @@
+                 // touched and no logical changes. Where the bound was made by a singleton
+                 // row removed before, that row's step, undone after this one, makes the
+                 // column basic and its own logical nonbasic, as for a forced column.
+-                if original.xl[column] == original.xu[column] {
++                if false {
+                     status[column] = .fixed
+                 } else {
+                     status[column] = atUpper ? .atUpper : .atLower

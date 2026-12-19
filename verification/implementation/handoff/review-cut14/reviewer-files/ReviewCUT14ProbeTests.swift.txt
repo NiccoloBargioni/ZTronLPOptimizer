@@ -1,0 +1,168 @@
+// Throwaway probes of the CUT-14 review. Not part of the package's suite.
+
+import Testing
+import ZTronLPCore
+import ZTronLPInteriorPoint
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+@Suite struct ReviewCUT14ProbeTests {
+    /// Differential: mixed models with fractional data, with cuts and without.
+    @Test func probeDifferentialMixed() async throws {
+        var report: [String] = []
+        var (runs, failures, mismatches, withKept) = (0, 0, 0, 0)
+        for seed in UInt64(0)..<40 {
+            for (fraction, integral) in [(0.5, false), (1.0, false)] {
+                let lp = InstanceGenerator.randomMILP(
+                    rows: 8, columns: 20, seed: 7_000 + seed, integerFraction: fraction, upper: 3, integralData: integral)
+                for engine in [Simplex(.primal), Simplex(.dual)] {
+                    let off = try await BranchAndBound(engine: engine, cuts: .none, deterministic: true).solve(lp)
+                    let on = try await BranchAndBound(engine: engine, cuts: .default, deterministic: true).solve(lp)
+                    runs += 1
+                    if on.cuts.kept > 0 { withKept += 1 }
+                    if case .numericalFailure(let m) = on.status { failures += 1; report.append("seed \(seed) \(fraction) \(engine.method): numericalFailure \(m)") }
+                    if on.status != off.status {
+                        mismatches += 1
+                        report.append("seed \(seed) \(fraction) \(engine.method): on \(on.status) off \(off.status)")
+                    } else if let a = on.objectiveValue, let b = off.objectiveValue,
+                        abs(a - b) > 2e-4 * max(1, abs(b))
+                    {
+                        mismatches += 1
+                        report.append("seed \(seed) \(fraction) \(engine.method): on \(a) off \(b)")
+                    }
+                    // A bound that is not one.
+                    if let bound = on.bound, let b = off.objectiveValue, off.status == .optimal {
+                        let wrong = lp.sense == .maximize ? bound < b - 1e-6 * max(1, abs(b)) : bound > b + 1e-6 * max(1, abs(b))
+                        if wrong { report.append("seed \(seed) \(fraction) \(engine.method): bound \(bound), optimum \(b)") }
+                    }
+                }
+            }
+        }
+        print("PROBE differential: \(runs) runs, \(withKept) with kept cuts, \(failures) failures, \(mismatches) mismatches")
+        for line in report { print("PROBE   \(line)") }
+    }
+
+    /// Is the model's optimum (found without cuts) admitted on the LP with the kept cuts?
+    @Test func probeIncumbentOnTheCutLP() async throws {
+        var (checked, refused, worst) = (0, 0, 0.0)
+        var lines: [String] = []
+        for seed in UInt64(0)..<40 {
+            for (fraction, integral) in [(0.5, false), (1.0, false), (1.0, true)] {
+                let lp = InstanceGenerator.randomMILP(
+                    rows: 8, columns: 20, seed: 7_000 + seed, integerFraction: fraction, upper: 3, integralData: integral)
+                let engine = Simplex(.dual)
+                let off = try await BranchAndBound(engine: engine, cuts: .none, deterministic: true).solve(lp)
+                guard let x = off.primal else { continue }
+                let (_, loop) = try await BranchAndBoundCutWiringTests.loopOfTheSearch(lp, engine: engine)
+                guard loop.summary.rounds > 0, !loop.cuts.isEmpty else { continue }
+                checked += 1
+                let reduced = Presolve.run(lp, tolerances: engine.searchTolerances, mode: .boundsOnly).reduced
+                let feas = engine.searchTolerances.primalFeasibility
+                let onModel = IncumbentRule.admits(x, on: reduced, feasibility: feas)
+                let onCuts = IncumbentRule.admits(x, on: loop.lp, feasibility: feas)
+                let activity = loop.lp.rowActivity(x)
+                for i in reduced.m..<loop.lp.m {
+                    let miss = loop.lp.rl[i] - activity[i]
+                    worst = max(worst, miss)
+                }
+                if onModel && !onCuts {
+                    refused += 1
+                    lines.append("seed \(seed) \(fraction) \(integral): admitted on the model, refused on the cut LP")
+                }
+            }
+        }
+        print("PROBE incumbent: \(checked) checked, \(refused) refused, worst cut miss \(worst)")
+        for line in lines { print("PROBE   \(line)") }
+    }
+
+    /// maxRounds 0, the interior point, a stop inside the loop by a short deadline.
+    @Test func probeEdges() async throws {
+        let lp = BranchAndBoundCutWiringTests.knapsack()
+        let zero = try await BranchAndBound(cuts: Cuts(maxRounds: 0)).solve(lp)
+        print("PROBE maxRounds 0: \(zero.status) \(String(describing: zero.objectiveValue)) cuts \(zero.cuts)")
+        let ipm = try await BranchAndBound(engine: InteriorPoint(), cuts: .default).solve(lp)
+        print("PROBE ipm: \(ipm.status) \(String(describing: ipm.objectiveValue)) nodes \(ipm.nodesProcessed) cuts \(ipm.cuts)")
+        // A larger model with a time limit that lands at various places.
+        let big = InstanceGenerator.randomMILP(rows: 40, columns: 200, seed: 77, upper: 2)
+        for limit in [0.005, 0.01, 0.02, 0.05, 0.1] {
+            var context = SolveContext()
+            context.timeLimit = limit
+            let tap = EventTap()
+            context.progress = tap.callback
+            let r = try await BranchAndBound(engine: Simplex(.dual), cuts: .default).solve(big, context: context)
+            let events = await tap.finish()
+            let bounds = events.compactMap { if case .boundImproved(let b, _) = $0 { b } else { nil } }
+            print("PROBE limit \(limit): \(r.status) bound \(String(describing: r.bound)) obj \(String(describing: r.objectiveValue)) rounds \(r.cuts.rounds) kept \(r.cuts.kept) nodes \(r.nodesProcessed) boundEvents \(bounds)")
+        }
+    }
+}
+
+@Suite struct ReviewCUT14ProbeDiagnosis {
+    /// Seed 7020 (rows 8, columns 20, integerFraction 0.5, upper 3, fractional data): the node
+    /// x8 = 3, x4 = 3 of the LP with the kept cuts. Which row refuses the rounded point?
+    @Test func probeDiagnoseUnresolvedPoint() async throws {
+        for (seed, changes) in [
+            (UInt64(7020), [BoundChange(column: 7, lower: 3, upper: 3), BoundChange(column: 3, lower: 3, upper: 3)])
+        ] {
+            let lp = InstanceGenerator.randomMILP(
+                rows: 8, columns: 20, seed: seed, integerFraction: 0.5, upper: 3, integralData: false)
+            let engine = Simplex(.dual)
+            let reduced = Presolve.run(lp, tolerances: engine.searchTolerances, mode: .boundsOnly).reduced
+            let (start, loop) = try await BranchAndBoundCutWiringTests.loopOfTheSearch(lp, engine: engine)
+            print("PROBE2 seed \(seed): sense \(lp.sense) m \(reduced.m) cut rows \(loop.lp.m - reduced.m) start \(start) bound \(loop.bound) rounds \(loop.summary.rounds) integer \(reduced.integerColumns)")
+            var worker = engine.makeWorker(lp: loop.lp, context: SolveContext().nested())
+            var gate = WorkGate(deadline: .none)
+            let result = try await engine.solveNode(
+                &worker, changes: changes, parent: loop.basis, cutoff: nil, iterationLimit: 10_000, gate: &gate)
+            guard case .optimal(let objective, let x, _) = result.outcome else {
+                print("PROBE2 node outcome \(result.outcome)")
+                continue
+            }
+            var rounded = x
+            for c in reduced.integerColumns { rounded[Int(c)] = rounded[Int(c)].rounded() }
+            let feas = engine.searchTolerances.primalFeasibility
+            print("PROBE2 node objective \(objective); feasibility \(feas), integrality \(engine.searchTolerances.integrality)")
+            print("PROBE2 integer moves \(reduced.integerColumns.map { x[Int($0)] - rounded[Int($0)] }.filter { $0 != 0 })")
+            print("PROBE2 admitted on model \(IncumbentRule.admits(rounded, on: reduced, feasibility: feas)) on cut LP \(IncumbentRule.admits(rounded, on: loop.lp, feasibility: feas)); original problem \(IncumbentRule.admits(rounded, on: lp, feasibility: feas))")
+            let act = loop.lp.rowActivity(rounded)
+            let actX = loop.lp.rowActivity(x)
+            for i in 0..<loop.lp.m {
+                let miss = max(loop.lp.rl[i] - act[i], act[i] - loop.lp.ru[i])
+                if miss > 1e-9 {
+                    var coefficients: [(Int, Double)] = []
+                    for j in 0..<loop.lp.n {
+                        let a = loop.lp.a
+                        for p in a.colStart[j]..<a.colStart[j + 1] where Int(a.rowIndex[p]) == i { coefficients.append((j, a.values[p])) }
+                    }
+                    print("PROBE2 row \(i) (\(i >= reduced.m ? "cut" : "model")): [\(loop.lp.rl[i]), \(loop.lp.ru[i])] rounded \(act[i]) lp point \(actX[i]) miss \(miss) coefficients \(coefficients)")
+                }
+            }
+            // Does the true optimum of the model satisfy the cuts?
+            let off = try await BranchAndBound(engine: engine, cuts: .none, deterministic: true).solve(lp)
+            if let y = off.primal {
+                let a = loop.lp.rowActivity(y)
+                let worst = (reduced.m..<loop.lp.m).map { loop.lp.rl[$0] - a[$0] }.max() ?? 0
+                print("PROBE2 optimum without cuts \(String(describing: off.objectiveValue)); worst cut miss there \(worst); admitted on cut LP \(IncumbentRule.admits(y, on: loop.lp, feasibility: feas))")
+            }
+        }
+    }
+}
+
+@Suite struct ReviewCUT14ProbeFinding {
+    /// Finding 1 of the review: with the default cuts these two mixed models end
+    /// `.numericalFailure` (`SearchFailure.unresolvedPoint`); without cuts they are optimal.
+    @Test(arguments: [UInt64(7017), 7020])
+    func cutsLoseTheAnswerOnAMixedModel(seed: UInt64) async throws {
+        let lp = InstanceGenerator.randomMILP(
+            rows: 8, columns: 20, seed: seed, integerFraction: 0.5, upper: 3, integralData: false)
+        for engine in [Simplex(.primal), Simplex(.dual)] {
+            let off = try await BranchAndBound(engine: engine, cuts: .none, deterministic: true).solve(lp)
+            let on = try await BranchAndBound(engine: engine, cuts: .default, deterministic: true).solve(lp)
+            #expect(off.status == .optimal)
+            #expect(on.status == .optimal, "seed \(seed), \(engine.method): \(on.status)")
+            if let a = on.objectiveValue, let b = off.objectiveValue { #expect(abs(a - b) <= 2e-4 * max(1, abs(b))) }
+        }
+    }
+}

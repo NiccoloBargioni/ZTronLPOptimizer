@@ -1,0 +1,20 @@
+{
+ "step": "CUT-05.12",
+ "cells": [
+  {
+   "old": "The function of CUT-05.6 with the same name stays until CUT-05.15. | `theCutOfAWholeRowCarriesItsBasicTerms`: on the textbook example",
+   "add": " Built 2026-12-12 by the author (Fable 5.2 · xhigh) in its scratch copy, tests first, and applied by the session from a snapshot of its delivery: `GomoryCuts.divisors(of:)` (the pair: `complement` is D, `room` is M), `gammaUpward(continuous:f0:)`, `gammaUpward(integer:f0:)`, `GomoryRow` and `gomoryRow(_:lp:basis:x:bounds:integer:)`; `GomoryCuts.swift` +229 −0, `CutTests.swift` +684 −0 (142 of them the measurement of the finding); no other file, and no helper that `Tableau` did not have. Choices the row does not make: the order of the refusals is the shift's, then `.trivial`, then `.notFinite`, then `.noTerm` (a row with `valueError ≥ M` is `.trivial` even with no term); the two formulas answer `nil` for an f₀ outside (0, 1), an entry that is not finite or a quotient that overflows; M is in fact the exact minimum for every double (from 0.5 on the subtraction is exact, below it D is at least 0.5), which nothing relies on."
+  },
+  {
+   "old": "passes with its three coefficients taken from the function. | Fable 5.2 · xhigh | Opus 5.5 · high, this step",
+   "add": " Built: red against a stub that refuses every row (100 tests, 4 failed with 139 issues), green 100 of 100 in the author's copy and in the checkout (`handoff/redgreen-cut05/cut05.12-*`). Besides the row's: `theCutOfARowKeepsWhatTheShiftGave` (the order, the fraction, the error and the flags handed through; the shift's refusals passed on) and `aRowWhoseCutWouldSayNothingIsRefused` (`.trivial` at exactly M and above at six fractions, `M.nextDown` passes; `.noTerm`; a γ of 0 with an error is its raise; `.notFinite` for a term error of +∞ and for a raise, a quotient and a sum that overflow). Measured in `everyOperationOfGammaIsRoundedTowardTheWeakerCut`: 0 of 240,000 coefficients below the exact γ plus the exact raise; 137,366 are the smallest double that is enough, 95,674 one above, 6,721 two, 239 three. The finding's test passes in `CutTests+ReviewGaps.swift` with its three coefficients from `gomoryRow` (checkout: `CutTests` 101 of 101; `CutReviewFindingTests` 19 tests failing on purpose, 24 issues)."
+  }
+ ],
+ "replace": [
+  {
+   "old": "and the terms 2e-12 on x1 (measured from −1e6, distance 1e6), 0.500001 on x2 and 2.000002 on x3, each to 1e-6 relative",
+   "new": "and the terms 1.999996e-12 on x1 (measured from −1e6, distance 1e6; it is 1e-12 / (1 − f₀): the row first said 2e-12, which is 2e-6 relative off and did not come out), 0.500001 on x2 and 2.000002 on x3, each to 1e-6 relative"
+  }
+ ],
+ "note": "Built by the author on the amended row and applied from the snapshot kits/CUT-05.12/files (journal: done in 23 s): GomoryCuts.divisors(of:), gammaUpward(continuous:f0:), gammaUpward(integer:f0:), GomoryRow, gomoryRow of a whole row; GomoryCuts.swift +229 −0, CutTests.swift +684 −0. Red against a stub: 100 tests, 4 failed, 139 issues; green 100 of 100 in the author's copy and in the checkout. One hand value of the row did not come out and is amended: 2e-12 on x1 is 1.999996e-12 (1e-12 / (1 − f₀)). The finding before the build is closed by the build: aCoefficientSteppedOnceIsAtLeastTheGammaOfItsEntry, with its three coefficients from gomoryRow, left CutReviewFindingTests and passes in CutTests+ReviewGaps.swift (red: cut05.12-finding-red-checkout.log; green: cut05.12-both-suites-checkout.log: CutTests 101 of 101, CutReviewFindingTests 19 failing on purpose, 24 issues). The author's note for CUT-06.3: the new function assumes nothing of the row's basic column, so the reason given there for .continuousBasicColumn no longer holds (the refusal stays a matter of use, not validity); in the notes."
+}

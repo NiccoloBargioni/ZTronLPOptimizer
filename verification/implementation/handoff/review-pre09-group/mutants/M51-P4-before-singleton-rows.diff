@@ -1,0 +1,12 @@
+--- /private/tmp/claude-501/s/917492272677/scratchpad/review-pre09/mutants/orig-PresolveWorkspace.swift	2026-12-12 18:31:32
++++ /private/tmp/claude-501/s/917492272677/scratchpad/review-pre09/pkg/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-12 18:31:32
+@@ -671,8 +671,8 @@
+ 
+             // Rules 2 and 3: singleton rows, then empty rows. Between them P4 (§7.4: after
+             // the singleton rows, before the empty rows and columns): dominated columns.
+-            singletonRows()
+             if let reason = dominatedColumns() { return .infeasible(reason) }
++            singletonRows()
+             if let reason = emptyRows() { return .infeasible(reason) }
+ 
+             // Rule 4: empty columns.

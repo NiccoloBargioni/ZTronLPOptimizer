@@ -1,0 +1,10 @@
+{
+ "step": "CUT-19.1",
+ "cells": [
+  {
+   "old": "(`handoff/redgreen-cut19/cut19.1-*`). The step took 44 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 107,227 tokens, 3.7 minutes; `handoff/review-cut19.1/report.md`): 7 findings, none critical or high; 5 settled, 2 open. Settled without a code line changed: four test gaps (the tolerance on a bound that is not an integer, the order of the list with two integer columns, what the closure may answer, a box that cannot be counted) closed by 4 tests in the new `MIRCutTests+ReviewGaps.swift`, each failing on its mutant where the 6 older tests pass (10 mutants, `cut19.1-mutants.txt`); four sentences of the doc comment corrected (`O3_optimum` is stated for a minimum; what `nil` covers); the row's test now fails on an optimal answer without an objective. Open, each with a failing test in the new suite `MIRCutReviewFindingTests`: (1, medium) `nil` is one answer for a model without a point and for every refusal, so a caller cannot tell them apart; (2 b, low) from 2²³ on, the list takes an integer up to 1.86e-9 outside a bound, where the doc says 1e-9 (the older `box(of:)` has the same rule). `MIRCutTests`: 10 of 10 (`cut19.1-after-review.log`)."
+  }
+ ],
+ "note": "Review of CUT-19.1 recorded (Opus 5.5 high, 107,227 tokens, 3.7 min): 7 findings, none critical or high. 5 settled without a code line changed (4 gap tests in MIRCutTests+ReviewGaps.swift, 10 mutants; 4 doc sentences; the row's test). 2 open with failing tests in MIRCutReviewFindingTests: nil does not tell a refusal from a model without a point (medium); the tolerance on an integer bound is 1.86e-9 from 2^23 on (low)."
+}

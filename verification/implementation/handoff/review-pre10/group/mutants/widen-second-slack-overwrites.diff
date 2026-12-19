@@ -1,0 +1,13 @@
+--- Sources/ZTronLPCore/Model/PresolveWorkspace.swift
++++ Sources/ZTronLPCore/Model/PresolveWorkspace.swift
+@@ -359,8 +359,8 @@
+         let forUpper = coefficient > 0 ? lower : upper
+         let movedLower = Self.widen(&rl[row], coefficient: coefficient, columnBound: forLower, accumulated: &rlRounding[row])
+         let movedUpper = Self.widen(&ru[row], coefficient: coefficient, columnBound: forUpper, accumulated: &ruRounding[row])
+-        rlWidening[row] += movedLower
+-        ruWidening[row] += movedUpper
++        rlWidening[row] = movedLower
++        ruWidening[row] = movedUpper
+         rowCount[row] -= 1
+     }
+ 

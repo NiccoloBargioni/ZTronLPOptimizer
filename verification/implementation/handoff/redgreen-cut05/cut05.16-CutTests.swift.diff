@@ -1,0 +1,227 @@
+--- work16/CutTests.before.swift	2026-12-12 06:30:46
++++ pkg/Tests/ZTronLPBranchAndBoundTests/CutTests.swift	2026-12-12 06:32:04
+@@ -4937,11 +4937,11 @@
+     /// large as 3.6e9, and its term is what the row without it is off by.
+     /// With `x1` the sides are 2.5 + x₁ and 3·x₁: the same basis, with x₁ basic at that value.
+     /// With `oneMoreColumn`, a fifth column in [0, +∞) at lower with the entries (1, 3), whose
+-    /// entry in the row is 2⁻⁵⁴ as well.
++    /// entry in the row is 2⁻⁵⁴ as well. With `K`, another power of two in place of 2³².
+     private func modelWithANoiseTermOnX1(
+-        x1: Double = 0, upper: Double = .infinity, oneMoreColumn: Bool = false
++        x1: Double = 0, upper: Double = .infinity, oneMoreColumn: Bool = false, K: Double = 0x1p32
+     ) throws -> (lp: CompiledLP, basis: Basis, tableau: Tableau, x: [Double]) {
+-        let (third, K) = (1.0 / 3, 0x1p32)
++        let third = 1.0 / 3
+         var rows: [[Double]] = [[1, 1, 0.25, 1 - third * K], [0, 3, 0, -K]]
+         var (xl, xu): ([Double], [Double]) = ([0, 0, 0, 0], [10, upper, 10, 10])
+         var status: [BasisStatus] = [.basic, .basic, .atLower, .atLower]
+@@ -6112,5 +6112,209 @@
+         // becomes of their small coefficients: 2 of stocfor1, 72 of scagr7, 43 of beaconfd,
+         // 55 of israel and the 44 of degen2.
+         #expect(perProblem(\.isTooDense) == [0, 0, 0, 0, 0, 0, 0, 0, 2, 72, 43, 55, 44])
++    }
++}
++
++// MARK: - Gomory: the two claims at the level of the cut's row (CUT-05.16)
++
++extension CutTests {
++    /// Whether `x` is a point of `lp`: every column within its bounds, and every row within
++    /// its sides to the rounding of evaluating it (the activity from a sum twice as precise,
++    /// allowed 4 units in the last place of the sum of its products' magnitudes).
++    private func isAPoint(of lp: CompiledLP, _ x: [Double]) -> Bool {
++        var pairs = [[(Double, Double)]](repeating: [], count: lp.m)
++        var magnitude = [Double](repeating: 0, count: lp.m)
++        for k in 0..<lp.n {
++            guard x[k] >= lp.xl[k], x[k] <= lp.xu[k] else { return false }
++            for p in lp.a.range(ofColumn: k) {
++                let i = Int(lp.a.rowIndex[p])
++                pairs[i].append((lp.a.values[p], x[k]))
++                magnitude[i] += abs(lp.a.values[p] * x[k])
++            }
++        }
++        return (0..<lp.m).allSatisfy { i in
++            let allowance = 0x1p-50 * magnitude[i]
++            return compensatedDot(pairs[i] + [(-1, lp.rl[i])]) >= -allowance
++                && compensatedDot(pairs[i] + [(-1, lp.ru[i])]) <= allowance
++        }
++    }
++
++    /// What a cut has to spare at `x`: `Σ γ_j·t_j − (1 − relaxation)`, every product and the
++    /// right-hand side in one sum twice as precise. Negative where the cut is violated. For
++    /// a cut whose terms are all on structural columns; `nil` otherwise.
++    private func spare(of cut: GomoryCuts.GomoryRow, lp: CompiledLP, at x: [Double]) -> Double? {
++        guard cut.terms.allSatisfy({ Int($0.column) < lp.n }) else { return nil }
++        var pairs: [(Double, Double)] = [(-1, 1), (1, cut.relaxation)]
++        for term in cut.terms {
++            let sign: Double = term.atUpper ? -1 : 1
++            pairs.append((sign * term.gamma, x[Int(term.column)]))
++            pairs.append((-sign * term.gamma, term.bound))
++        }
++        return compensatedDot(pairs)
++    }
++
++    @Test func aCorrectlyFactoredBasisKeepsItsCutsWhateverTheBounds() async throws {
++        // Healthy input is not refused. The 30 solved LPs of
++        // `tableauRowsMatchTheDenseComputation`, every structural column flagged integer,
++        // each with the bounds of its basic structural columns widened to [−1e9, 1e9]: the
++        // point and the statuses stay valid, the matrix and so the product's own
++        // factorization are the same, and the rounding of a good solve, some 1e-16 on a basic
++        // column, now weighs 1e-7 in the right-hand side of a row. Every basic structural
++        // column gives a cut unless its fraction is outside [0.01, 0.99], and what the cut is
++        // relaxed by, `valueError / min(f₀, 1 − f₀) + dropped`, stays below 1e-3.
++        var (cuts, noFraction, largest) = (0, 0, 0.0)
++        for solved in try await solvedLPs(30, seed: 0x7AB4) {
++            let (n, m) = (solved.lp.n, solved.lp.m)
++            var (xl, xu) = (solved.lp.xl, solved.lp.xu)
++            for j in 0..<n where solved.basis.status[j] == .basic {
++                try #require(abs(solved.x[j]) <= 1e9, "column \(j) at \(solved.x[j])")
++                (xl[j], xu[j]) = (-1e9, 1e9)
++            }
++            let lp = solved.lp.withColumnBounds(xl: xl, xu: xu)
++            let tableau = try Tableau(lp: lp, basis: solved.basis, x: solved.x)
++            let integer = [Bool](repeating: true, count: n) + [Bool](repeating: false, count: m)
++            for column in tableau.basic where Int(column) < n {
++                let row = tableau.row(ofBasicColumn: Int(column))
++                switch GomoryCuts.gomoryRow(row, lp: lp, basis: solved.basis, x: solved.x, integer: integer) {
++                case .success(let cut):
++                    cuts += 1
++                    let relaxed = relaxation(of: cut)
++                    #expect(relaxed < 1e-3 && cut.relaxation == relaxed, "column \(column): \(relaxed)")
++                    largest = max(largest, relaxed)
++                case .failure(let reason):
++                    noFraction += 1
++                    #expect(reason == .fraction, "column \(column): \(reason)")
++                }
++            }
++        }
++        // Measured: 80 cuts, 10 rows refused for their fraction and none for anything else;
++        // the largest relaxation is 1.5e-4.
++        #expect(cuts >= 50 && largest > 0, "\(cuts) cuts, \(noFraction) without a fraction, at most \(largest)")
++
++        // The model of CUT-05.10 with x₁, basic at 0, in [−1e9, 1e9], [−1e12, 1e12] and
++        // [−1e15, 1e15]: its entry in the row of x₀ is 2⁻⁵⁴, the rounding of a correct solve.
++        // (The first design refused the row at 1e9 by its first filter and at 1e15 by its
++        // second.) The row gives a cut each time: the term of x₁ is dropped, and the
++        // right-hand side is lowered by what that costs.
++        let lpPoint: [Double] = [2.5, 0, 0, 0, 0]
++        for (bound, least) in [(1e9, 1 - 3e-7), (1e12, 1 - 3e-4), (1e15, 0.80)] {
++            let (lp, basis, tableau) = try modelOfTheElimination(x1: (-bound, bound))
++            let cut = try GomoryCuts.gomoryRow(tableau.row(ofBasicColumn: 0), lp: lp, basis: basis, x: lpPoint).get()
++            let rightHandSide = 1 - cut.relaxation
++            // Measured: 0.99999978, 0.99978 and 0.80014.
++            #expect(rightHandSide > least && rightHandSide < 1, "±\(bound): \(rightHandSide)")
++            // The LP point violates it by the whole right-hand side.
++            let atTheLPPoint = try #require(spare(of: cut, lp: lp, at: lpPoint))
++            #expect(-atTheLPPoint == rightHandSide, "±\(bound): \(atTheLPPoint)")
++            // It holds at every feasible integer point of the grid x₀ and x₂ ∈ 0…10,
++            // x₄ ∈ {0, 0.25, …, 10}, with x₁ and x₃ from the rows.
++            var points = 0
++            for x0 in 0...10 {
++                for x2 in 0...10 {
++                    for quarters in 0...40 {
++                        let x4 = 0.25 * Double(quarters)
++                        let x1 = 2.5 - Double(x0) - 0.25 * Double(x2) - x4
++                        let point = [Double(x0), x1, Double(x2), 3 * x1, x4]
++                        guard isAPoint(of: lp, point) else { continue }
++                        points += 1
++                        let spare = try #require(spare(of: cut, lp: lp, at: point))
++                        #expect(spare >= 0, "±\(bound), \(point): \(spare)")
++                    }
++                }
++            }
++            #expect(points == 100, "±\(bound)")
++        }
+     }
++
++    @Test func theRowOfASolveThatIsOffStillGivesAValidCut() throws {
++        // The defect of the first design, repaired. The model of CUT-05.8: the solve is off
++        // by 1e-12 in one entry, and the row of x₀ has what that gives on the basic column x₁
++        // as a term. A cut comes of it.
++        let (lp, basis, tableau) = try modelWithASolveThatIsOff()
++        let lpPoint: [Double] = [2.5, 0, 0, 0]
++        let cut = try GomoryCuts.gomoryRow(tableau.row(ofBasicColumn: 0), lp: lp, basis: basis, x: lpPoint).get()
++        #expect(cut.relaxation == relaxation(of: cut) && cut.relaxation < 1e-5)
++        // It holds at each of the 13 feasible integer points of the grid, with 5.0e-6 to
++        // spare at the least, and the LP point violates it by 0.999996.
++        let points = pointsOfTheModelWithASolveThatIsOff()
++        try #require(points.count == 13)
++        var least = Double.infinity
++        for point in points {
++            try #require(isAPoint(of: lp, point), "\(point)")
++            let spare = try #require(spare(of: cut, lp: lp, at: point))
++            #expect(spare >= 0, "\(point): \(spare)")
++            least = min(least, spare)
++        }
++        #expect(abs(least - 5.0e-6) <= 5.0e-6 * 1e-2, "\(least)")
++        let atTheLPPoint = try #require(spare(of: cut, lp: lp, at: lpPoint))
++        #expect(abs(-atTheLPPoint - 0.999996) <= 1e-6, "\(atTheLPPoint)")
++    }
++
++    @Test func theGapOfTheFirstDesignIsClosed() throws {
++        // The model of CUT-05.13, with the product's own factorization: the row of x₀ is
++        // x₀ + 2⁻⁵⁴·x₁ + 0.25·x₂ + x₃ = 2.5, and at a feasible point x₁ is K·x₃ / 3. The first
++        // design had no term for the basic column x₁: its cut is that of the same row without
++        // the entry, 0.5·x₂ + 2·x₃ ≥ 1. At the feasible integer point with x₀ = 2 and x₂ = 0,
++        // x₃ is 0.5 / (1 + δ) with δ = 2⁻⁵⁴·K / 3, and that cut is violated by δ / (1 + δ):
++        // 1/12582913 = 7.9e-8 at K = 2³² and 1/49153 = 2.03e-5 at K = 2⁴⁰
++        // (`verification/lean/CutAccounting.lean`, S3).
++        let gaps: [(K: Double, gap: Double)] = [(0x1p32, 1.0 / 12_582_913), (0x1p40, 1.0 / 49_153)]
++        for (K, gap) in gaps {
++            let (lp, basis, tableau, origin) = try modelWithANoiseTermOnX1(K: K)
++            let row = tableau.row(ofBasicColumn: 0)
++            #expect(onColumn(1, of: row) == [0x1p-54, 0, 0] && onColumn(3, of: row) == [1, 0, 0], "K = \(K)")
++            let cut = try GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: origin).get()
++            var rowOfTheFirstDesign = row
++            rowOfTheFirstDesign.structural.removeAll { $0.column == 1 }
++            let first = try GomoryCuts.gomoryRow(rowOfTheFirstDesign, lp: lp, basis: basis, x: origin).get()
++            #expect(first.terms.map(\.column) == [2, 3] && first.terms.map(\.gamma) == [0.5, 2], "K = \(K)")
++            #expect(first.fraction == 0.5 && first.relaxation == 0, "K = \(K)")
++            // Every feasible integer point of the grid x₀ and x₂ ∈ 0…10, x₃ and x₁ from the rows.
++            let delta = 0x1p-54 * K / 3
++            var (points, largestOfTheFirst) = (0, -Double.infinity)
++            for x0 in 0...10 {
++                for x2 in 0...10 {
++                    let x3 = (2.5 - Double(x0) - 0.25 * Double(x2)) / (1 + delta)
++                    guard x3 >= 0 else { continue }
++                    let point = [Double(x0), K * x3 / 3, Double(x2), x3]
++                    try #require(isAPoint(of: lp, point), "K = \(K): \(point)")
++                    points += 1
++                    let spare = try #require(spare(of: cut, lp: lp, at: point))
++                    #expect(spare >= -1e-12, "K = \(K), \(point): \(spare)")
++                    largestOfTheFirst = max(largestOfTheFirst, -(try #require(self.spare(of: first, lp: lp, at: point))))
++                }
++            }
++            #expect(points == 21, "K = \(K)")
++            #expect(abs(largestOfTheFirst - gap) <= gap * 1e-2, "K = \(K): \(largestOfTheFirst)")
++        }
++    }
++
++    @Test func aNoiseTermOnAColumnWithoutAFarBoundKeepsItsCut() throws {
++        // The model of CUT-05.10 with x₁ in [−1e9, 1e9] and one more nonbasic column, x₅ in
++        // [0, +∞) at lower: continuous with the entries (1, 3), whose entry in the row of x₀
++        // is 1 − 3·fl(1/3) = 2⁻⁵⁴, or integer with (0, 3), whose entry is −3·fl(1/3), an integer
++        // to 2⁻⁵⁴. Its γ is some 1e-16, far below the floor, and the column has no range to
++        // pay for dropping it. The row gives a cut all the same, and the term keeps its own
++        // γ: a small term on a structural column without a range is left to §6.7.
++        let third = 1.0 / 3
++        for (isInteger, inRow0) in [(false, 1.0), (true, 0.0)] {
++            let lp = denseMIP(
++                c: [1, 1, 1, 1, 1, 1], rows: [[1, 1, 0.25, 0, 1, inRow0], [0, 3, 0, -1, 0, 3]], rl: [2.5, 0], ru: [2.5, 0],
++                xl: [0, -1e9, 0, 0, 0, 0], xu: [10, 1e9, 10, 1e9, 10, .infinity], integer: isInteger ? [0, 2, 5] : [0, 2])
++            let basis = Basis(
++                status: [.basic, .basic, .atLower, .atLower, .atLower, .atLower, .fixed, .fixed], basic: [0, 1])
++            let x: [Double] = [2.5, 0, 0, 0, 0, 0]
++            let tableau = try Tableau(lp: lp, basis: basis, x: x)
++            try #require(tableau.rho(position: 0) == [1, -third])
++            let row = tableau.row(ofBasicColumn: 0)
++            #expect(onColumn(5, of: row) == (isInteger ? [-1, 0x1p-54, 0] : [0x1p-54, 0, 0]), "integer: \(isInteger)")
++            let every = try cutWithEveryTerm(row, lp: lp, basis: basis, x: x).get()
++            let own = try #require(every.terms.first { $0.column == 5 }, "integer: \(isInteger)")
++            let cut = try GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x).get()
++            let kept = try #require(cut.terms.first { $0.column == 5 }, "integer: \(isInteger)")
++            let floor = GomoryCuts.termFloor * cut.terms.reduce(0) { max($0, $1.gamma) }
++            #expect(kept.gamma == own.gamma && !kept.atUpper && kept.bound == 0, "integer: \(isInteger)")
++            #expect(kept.gamma >= 0x1p-54 && kept.gamma <= 0x1p-52 && kept.gamma < floor, "integer: \(isInteger): \(kept.gamma)")
++        }
++    }
+ }

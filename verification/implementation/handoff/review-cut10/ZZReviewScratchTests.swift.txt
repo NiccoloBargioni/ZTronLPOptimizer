@@ -1,0 +1,121 @@
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+@Suite struct ZZReviewScratch {
+    func hex(_ d: Double) -> String { String(d.bitPattern, radix: 16) }
+    func line(_ c: Cut) -> String {
+        "\(c.family == .gomory ? 0 : 1);\(c.columns.map { String($0) }.joined(separator: ","));\(c.coefficients.map(hex).joined(separator: ","));\(hex(c.lower));\(hex(c.efficacy))"
+    }
+
+    @Test func probeInfiniteEfficacyFromClean() {
+        let a = SparseCSC(rows: 1, cols: 1, colStart: [0, 1], rowIndex: [0], values: [1])
+        let lp = CompiledLP(a: a, c: [0], sense: .minimize, xl: [0], xu: [1], rl: [-.infinity], ru: [1], integerColumns: [0])
+        let cut = Cut(columns: [0], coefficients: [1e-300], atLeast: 1e10, family: .knapsackCover)
+        let cleaned = cut.clean(against: lp, minEfficacy: 1e-5, at: [0])
+        print("PROBE clean ->", cleaned.map { "eff \($0.efficacy) lower \($0.lower) coef \($0.coefficients)" } ?? "nil")
+        var pool = CutPool()
+        if let c = cleaned { pool.add(c) }
+        print("PROBE pool count", pool.count)
+        // gomory too
+        let g = Cut(columns: [0], coefficients: [1e-300], atLeast: 1e10, family: .gomory).clean(against: lp, minEfficacy: 1e-5, at: [0])
+        print("PROBE gomory clean ->", g.map { "eff \($0.efficacy)" } ?? "nil")
+    }
+
+    @Test func probeS4InDoubles() {
+        func c(_ k: Double) -> Cut { var x = Cut(columns: [0], coefficients: [k], atLeast: 0, family: .gomory); x.efficacy = 1; return x }
+        let a = c(1), b = c(1 + 8e-10), cc = c(1 + 16e-10)
+        var p1 = CutPool(); for x in [a, b, cc] { p1.add(x) }
+        var p2 = CutPool(); for x in [b, a, cc] { p2.add(x) }
+        print("PROBE S4 doubles ABC", p1.count, "BAC", p2.count)
+        // asymmetry of cosine
+        var gen = SeededGenerator(seed: 7)
+        var asym = 0, above1 = 0, total = 0
+        for _ in 0..<20000 {
+            let n = gen.integer(in: 1...6)
+            let cols = Array((0..<6).map(Int32.init).shuffled(using: &gen).prefix(n)).sorted()
+            let x = Cut(columns: cols, coefficients: cols.map { _ in gen.uniform(in: -10...10) }, atLeast: 1, family: .gomory)
+            let cols2 = Array((0..<6).map(Int32.init).shuffled(using: &gen).prefix(gen.integer(in: 1...6))).sorted()
+            let y = Cut(columns: cols2, coefficients: cols2.map { _ in gen.uniform(in: -10...10) }, atLeast: 1, family: .gomory)
+            total += 1
+            if x.cosine(with: y) != y.cosine(with: x) { asym += 1 }
+            if x.cosine(with: x) > 1 { above1 += 1 }
+        }
+        print("PROBE cosine asymmetric", asym, "of", total, "self-cosine above 1", above1)
+    }
+
+    /// Generated pools for the independent Python model.
+    @Test func dumpPools() throws {
+        var gen = SeededGenerator(seed: 0xC0710)
+        var out = ""
+        let pars: [Double] = [0.9, 0.9, 0.5, 0, 1, 0.99, .nan, -1, 2, 0.95, 0.999999, -0.0]
+        let caps = [100, 100, 3, 0, 1, 5, -2, 7]
+        func perturb(_ v: Double) -> Double { v * (1 + Double(gen.integer(in: -15...15)) * 1e-10) }
+        for _ in 0..<1500 {
+            var cuts: [Cut] = []
+            let m = gen.integer(in: 2...40)
+            let effs = [0.1, 0.2, 0.3, 0.5]
+            while cuts.count < m {
+                let r = gen.uniform()
+                if cuts.isEmpty || r < 0.35 {
+                    let n = gen.integer(in: 1...5)
+                    let cols = Array((0..<7).map(Int32.init).shuffled(using: &gen).prefix(n))
+                    let coefs = cols.map { _ in gen.chance(0.5) ? Double(gen.integer(in: -4...4) | 1) : gen.uniform(in: -3...3) }
+                    let lower = gen.chance(0.1) ? -0.0 : (gen.chance(0.5) ? Double(gen.integer(in: -3...3)) : gen.uniform(in: -5...5))
+                    var c = Cut(columns: cols, coefficients: coefs, atLeast: lower, family: gen.chance(0.5) ? .gomory : .knapsackCover)
+                    c.efficacy = gen.chance(0.6) ? effs[gen.integer(in: 0...3)] : gen.uniform()
+                    cuts.append(c)
+                } else {
+                    var c = cuts[gen.integer(in: 0...(cuts.count - 1))]
+                    let kind = gen.integer(in: 0...5)
+                    switch kind {
+                    case 0: c.coefficients = c.coefficients.map { gen.chance(0.5) ? perturb($0) : $0 }; c.lower = gen.chance(0.5) ? perturb(c.lower) : c.lower
+                    case 1: let s = [2.0, 0.5, 3, 1.1, 1.0 / 3][gen.integer(in: 0...4)]; c.coefficients = c.coefficients.map { $0 * s }; c.lower *= s
+                    case 2: c.coefficients = c.coefficients.map { -$0 }; c.lower = -c.lower
+                    case 3: c.family = c.family == .gomory ? .knapsackCover : .gomory
+                    case 4: break
+                    default: c.lower = c.lower + Double(gen.integer(in: -1...1)); c.efficacy = effs[gen.integer(in: 0...3)]
+                    }
+                    if gen.chance(0.5) { c.efficacy = gen.chance(0.5) ? effs[gen.integer(in: 0...3)] : gen.uniform() }
+                    cuts.append(c)
+                }
+            }
+            let par = pars[gen.integer(in: 0...(pars.count - 1))]
+            let cap = caps[gen.integer(in: 0...(caps.count - 1))]
+            var pool = CutPool()
+            for c in cuts { pool.add(c) }
+            out += "POOL \(hex(par)) \(cap)\n"
+            for c in cuts { out += "IN \(line(c))\n" }
+            for c in pool.cuts { out += "STORED \(line(c))\n" }
+            for c in pool.ordered() { out += "ORD \(line(c))\n" }
+            for c in pool.select(Cuts(maxCutsPerRound: cap, maxParallelism: par)) { out += "SEL \(line(c))\n" }
+        }
+        try out.write(toFile: "/private/tmp/claude-501/s/759367450788/scratchpad/review/CUT-10-group/work/pools.txt", atomically: true, encoding: .utf8)
+    }
+
+}
+
+@Suite struct ZZKillers {
+    func k(_ cols: [Int32], _ co: [Double], _ lo: Double, _ e: Double) -> Cut {
+        var c = Cut(columns: cols, coefficients: co, atLeast: lo, family: .gomory); c.efficacy = e; return c
+    }
+    /// max, not min, in the relative test: 86 and 86.000000086 are 1e-9 apart relative to the larger only.
+    @Test func killMaxToMin() {
+        var p = CutPool(); p.add(k([0], [86], 1, 0.5)); p.add(k([0], [86.000000086], 1, 0.5))
+        #expect(p.count == 1)
+        var q = CutPool(); q.add(k([0], [1], 86, 0.5)); q.add(k([0], [1], 86.000000086, 0.5))
+        #expect(q.count == 1)
+    }
+    /// every stored cut on the same columns is compared, not the last one only.
+    @Test func killBucketLastOnly() {
+        var p = CutPool(); p.add(k([0, 1], [1, 2], 1, 0.5)); p.add(k([0, 1], [1, 3], 1, 0.5)); p.add(k([0, 1], [1, 2], 1, 0.4))
+        #expect(p.count == 2)
+    }
+    /// a negative limit is read as 0: cosine -0.5 is not skipped.
+    @Test func killNegativeLimit() {
+        var p = CutPool(); p.add(k([0], [1], 1, 0.5)); p.add(k([0, 1], [-1, 1.7320508075688772], 1, 0.4))
+        #expect(p.select(Cuts(maxParallelism: -1)).count == 2)
+    }
+}

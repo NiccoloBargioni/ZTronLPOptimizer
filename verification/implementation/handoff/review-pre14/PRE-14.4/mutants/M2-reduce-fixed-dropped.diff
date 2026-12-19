@@ -1,0 +1,11 @@
+--- ../Presolve.swift.orig	2026-12-13 15:19:26
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 15:19:45
+@@ -1598,7 +1598,7 @@
+                     }
+                 case .fixed:
+                     // The removed row is an equation, and then the merged row is one.
+-                    status[n + kept] = .fixed
++                    break
+                 case .basic, .free: break
+                 }
+             case .slackColumn(let column, let row, let a, let lower, let upper, _, _):

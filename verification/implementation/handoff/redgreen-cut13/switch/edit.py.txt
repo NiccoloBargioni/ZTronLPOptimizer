@@ -1,0 +1,169 @@
+"""The switch of specification v0.2 §13.17 item 47 (way C): the edits to the two source files.
+usage: edit.py <package root> stub|full
+`stub` adds the names and a solve that does nothing (for the red run); `full` adds the solve."""
+import sys, pathlib
+
+root, mode = pathlib.Path(sys.argv[1]), sys.argv[2]
+assert mode in ("stub", "full")
+
+def edit(path, pairs):
+    p = root / path
+    text = p.read_text()
+    for old, new in pairs:
+        assert text.count(old) == 1, (path, text.count(old), old[:70])
+        text = text.replace(old, new)
+    p.write_text(text)
+
+# ---------------------------------------------------------------- Cuts.swift
+edit("Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift", [
+    ("""    public var maxParallelism: Double = 0.9
+
+    /// Creates options; every parameter defaults to the value of `.default`.
+    public init(
+        gomory: Bool = true, knapsackCover: Bool = true, maxRounds: Int = 10, maxCutsPerRound: Int = 100,
+        minEfficacy: Double = 1e-5, maxParallelism: Double = 0.9
+    ) {
+""", """    public var maxParallelism: Double = 0.9
+
+    /// What the cut loop does once its slack cuts have gone (§6.4). The specification leaves the
+    /// choice open (v0.2 §13.17, item 47); both ways are built, and a measurement decides later.
+    public enum AfterDropping: Sendable, Hashable, CaseIterable {
+        /// Nothing more: the tree starts from the point, the objective and the reduced costs of
+        /// the loop's last re-solve, which had every cut, and from what is left of its basis.
+        /// This is the specification's row (CUT-13.2). The engine's last basis is optimal within
+        /// its tolerances only, so that point can miss a cut that went by a little, and the
+        /// engine can then find the basis handed on not optimal: measured on 599 loop results,
+        /// it took a pivot from it on 4, and on one of another 30 it took two and ended at
+        /// another vertex, 1.75 away.
+        case lastResolveStands
+        /// The LP without the slack cuts is solved once more, from the basis that is left, and
+        /// the tree starts from that solve: its point, its objective, its reduced costs and its
+        /// basis. HiGHS solves again in this place (`HighsLpRelaxation::removeObsoleteRows`).
+        /// Which cuts stay is not decided again, and the bound of the rounds stands. It costs
+        /// one start of the engine for each loop that lost a cut, and that solve's pivots.
+        case solvedAgain
+    }
+    /// What the loop does after it has dropped its slack cuts; `.lastResolveStands` by default.
+    public var afterDropping: AfterDropping = .lastResolveStands
+
+    /// Creates options; every parameter defaults to the value of `.default`.
+    public init(
+        gomory: Bool = true, knapsackCover: Bool = true, maxRounds: Int = 10, maxCutsPerRound: Int = 100,
+        minEfficacy: Double = 1e-5, maxParallelism: Double = 0.9, afterDropping: AfterDropping = .lastResolveStands
+    ) {
+"""),
+    ("""        self.maxParallelism = maxParallelism
+    }
+""", """        self.maxParallelism = maxParallelism
+        self.afterDropping = afterDropping
+    }
+"""),
+    ("""    /// Both families on, at most 10 rounds of 100 cuts, efficacy at least 1e-5, parallelism at most 0.9.
+""", """    /// Both families on, at most 10 rounds of 100 cuts, efficacy at least 1e-5, parallelism at most
+    /// 0.9, and no solve after the slack cuts have gone.
+"""),
+    ("""    /// when at or above 1 (the filter is off). The stored values are never changed.
+""", """    /// when at or above 1 (the filter is off). `afterDropping` is read as it is. The stored values
+    /// are never changed.
+"""),
+])
+
+# ------------------------------------------------------------- CutLoop.swift
+STUB_BODY = """        return result
+"""
+FULL_BODY = """        var result = result
+        do {
+            try await gate.check()
+            let outcome = try await resolve(
+                lp: result.lp, from: result.basis, context: context, iterationLimit: iterationLimit, gate: &gate)
+            result.summary.lpIterations += outcome.iterations
+            switch outcome.status {
+            case .optimal:
+                (result.x, result.basis) = (outcome.x, outcome.basis)
+                (result.objective, result.reducedCosts) = (outcome.objective, outcome.d)
+            // The result of the dropping stays. `.stopped` was thrown.
+            case .infeasible, .iterationLimit, .numericalFailure, .unbounded, .cutoff, .stopped: break
+            }
+        } catch is StopSignal {
+            // The result of the dropping stands, as the rounds that finished do (§3.2).
+        }
+        return result
+"""
+SOLVED_AGAIN = '''
+extension CutLoop {
+    /// `result`, which has lost its slack cuts, with its LP solved once more from its basis:
+    /// what `runCutLoop` ends with under `Cuts.AfterDropping.solvedAgain` (specification v0.2
+    /// §13.17, item 47).
+    ///
+    /// **Why.** The point, the objective and the reduced costs of `result` are those of the LP
+    /// with every cut, and its basis is what the dropping left of an optimal basis of that LP.
+    /// In exact arithmetic that basis is optimal for the smaller LP at the same point (`D4` and
+    /// `D5` of `verification/lean/DroppedCuts.lean`). The engine's basis is optimal within its
+    /// tolerances only: a cut that went can be one the point misses by a little, and the
+    /// engine, which scales the smaller LP anew, can find the basis not optimal and move.
+    /// After this solve the tree starts from one solve's numbers for the LP it searches.
+    ///
+    /// **What changes**, where the solve ends optimal: `x`, `basis`, `objective` and
+    /// `reducedCosts` are the solve's. `summary.lpIterations` has its pivots, also where it
+    /// does not end optimal.
+    ///
+    /// **What does not**: `lp`, `cuts`, `infeasible`, the rest of the summary, and `bound` with
+    /// `roundBounds`. Which cuts stay is not decided again: a cut whose logical is basic after
+    /// this solve stays a row. The bound stays that of the rounds, a bound on the LP with every
+    /// cut and so on the integer optimum; the solve's own bound is not taken, so that
+    /// `roundBounds` and the summary's `rootBoundAfter` still end on `bound`. The point can
+    /// miss a cut that went: such a cut is no row of the LP the tree searches.
+    ///
+    /// **A solve that does not end optimal** leaves the result as it was handed in, which is
+    /// what the default hands back: one that uses up its budget, one the simplex gives up on,
+    /// and one that ends `.infeasible`, which the LP with every cut, a problem with more rows
+    /// and a point, contradicts. **A stop is not thrown** (§3.2): the gate is asked before the
+    /// solve and inside it, and a cancellation, a raised flag or the deadline leaves the result
+    /// as it was. The one error thrown is the engine's `SolverError.internalInconsistency`.
+    ///
+    /// - Parameters:
+    ///   - result: a result of `droppingSlackCuts`; `basis` is a basis of `lp`.
+    ///   - iterationLimit: the budget of the solve; `nil` for `resolveBudget(m:n:)`.
+    /// - Precondition: `result.basis` has no more statuses than `result.lp` has columns and rows.
+    static func solvedAgain(
+        _ result: CutLoopResult, context: SolveContext, iterationLimit: Int? = nil, gate: inout WorkGate
+    ) async throws -> CutLoopResult {
+BODY    }
+}
+'''.replace("BODY", FULL_BODY if mode == "full" else STUB_BODY)
+
+pairs = [
+    # the end of the loop
+    ("""        if !keepingSlackCuts { result = droppingSlackCuts(result, original: lp) }
+        result.summary.kept = result.cuts.count
+""", """        if !keepingSlackCuts {
+            let rows = result.lp.m
+            result = droppingSlackCuts(result, original: lp)
+            switch options.afterDropping {
+            case .lastResolveStands: break
+            case .solvedAgain:
+                // Only an LP that lost a row is another LP than the one of the last re-solve.
+                if result.lp.m < rows {
+                    result = try await solvedAgain(result, context: context, iterationLimit: iterationLimit, gate: &gate)
+                }
+            }
+        }
+        result.summary.kept = result.cuts.count
+"""),
+    # the function, after the dropping
+    ("""        reduced.reducedCosts = result.reducedCosts.flatMap { d in
+            d.count == n + result.lp.m ? Array(d[..<(n + m)]) + binding.map { d[n + $0] } : nil
+        }
+        return reduced
+    }
+}
+""", """        reduced.reducedCosts = result.reducedCosts.flatMap { d in
+            d.count == n + result.lp.m ? Array(d[..<(n + m)]) + binding.map { d[n + $0] } : nil
+        }
+        return reduced
+    }
+}
+""" + SOLVED_AGAIN),
+]
+edit("Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift", pairs)
+print("edited:", mode)

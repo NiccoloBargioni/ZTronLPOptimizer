@@ -1,0 +1,603 @@
+// Scratch of the closing review of CUT-06 (not delivered): its own generator, with weight on
+// the free columns, and a dump of every finished cut for an exact check in Python.
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+struct C6RNG {
+    var a: UInt64
+    var b: UInt64
+    init(seed: UInt64) { a = seed &* 0x2545F4914F6CDD1D &+ 1; b = seed ^ 0xDEADBEEFCAFEF00D }
+    mutating func next() -> UInt64 {
+        // xoroshiro128+
+        let (s0, s1x) = (a, b)
+        let result = s0 &+ s1x
+        let s1 = s1x ^ s0
+        a = ((s0 << 24) | (s0 >> 40)) ^ s1 ^ (s1 << 16)
+        b = (s1 << 37) | (s1 >> 27)
+        return result
+    }
+    mutating func int(_ lo: Int, _ hi: Int) -> Int { lo + Int((next() >> 11) % UInt64(hi - lo + 1)) }
+    mutating func unit() -> Double { Double(next() >> 11) * 0x1p-53 }
+    mutating func chance(_ p: Double) -> Bool { unit() < p }
+    mutating func pick<T>(_ v: [T]) -> T { v[int(0, v.count - 1)] }
+    mutating func shuffled(_ n: Int) -> [Int] {
+        var v = Array(0..<n)
+        for i in stride(from: n - 1, to: 0, by: -1) { v.swapAt(i, int(0, i)) }
+        return v
+    }
+}
+
+nonisolated(unsafe) var c6CurrentID = -1
+private let env6 = ProcessInfo.processInfo.environment
+private func hx(_ d: Double) -> String { "\"" + String(d.bitPattern, radix: 16) + "\"" }
+private func hl(_ v: [Double]) -> String { "[" + v.map(hx).joined(separator: ",") + "]" }
+
+struct C6Problem {
+    var lp: CompiledLP
+    var rows: [[Double]]
+    var isInt: [Bool]
+    var z: [Double]
+    var shape: Int
+    var free: [Int]
+    var explicit: [Int]? = nil
+}
+
+/// Shape 9: free columns defined by rows of their own from a one-sided column j, and a row 0
+/// in which the entry of j cancels what the free columns bring: the tableau row of the integer
+/// column has (nearly) nothing on j, so that the cut must be flat along the ray of j.
+func c6Cancel(_ g: inout C6RNG) -> C6Problem {
+    let f = g.int(1, 2)
+    let extraCols = g.int(0, 2), extraRows = g.int(0, 2)
+    let n = 2 + f + extraCols, m = 1 + f + extraRows
+    let perm = g.shuffled(n)
+    let colB = perm[0], colJ = perm[1]
+    let colK = (0..<f).map { perm[2 + $0] }
+    let others = (0..<extraCols).map { perm[2 + f + $0] }
+    var isInt = [Bool](repeating: false, count: n)
+    var xl = [Double](repeating: 0, count: n), xu = [Double](repeating: 0, count: n)
+    var z = [Double](repeating: 0, count: n)
+    isInt[colB] = true
+    z[colB] = Double(g.int(-3, 6))
+    switch g.int(0, 4) {
+    case 0: (xl[colB], xu[colB]) = (-.infinity, .infinity)
+    case 1: (xl[colB], xu[colB]) = (z[colB] - 3, .infinity)
+    default: (xl[colB], xu[colB]) = (z[colB] - Double(g.int(1, 5)), z[colB] + Double(g.int(1, 5)))
+    }
+    isInt[colJ] = g.chance(0.4)
+    switch g.int(0, 5) {
+    case 0, 1: (xl[colJ], xu[colJ]) = (0, .infinity)
+    case 2: (xl[colJ], xu[colJ]) = (-.infinity, 0)
+    case 3: (xl[colJ], xu[colJ]) = (0, g.pick([1e9, 1e12, 1e15]))
+    case 4: (xl[colJ], xu[colJ]) = (g.pick([-1e9, -1e12, -3, 2]), .infinity)
+    default: (xl[colJ], xu[colJ]) = (-.infinity, g.pick([5, 1e10, -7]))
+    }
+    z[colJ] = xl[colJ].isFinite ? xl[colJ] : xu[colJ]
+    for k in colK {
+        isInt[k] = g.chance(0.2)
+        (xl[k], xu[k]) = (-.infinity, .infinity)
+    }
+    for o in others {
+        isInt[o] = g.chance(0.5)
+        z[o] = isInt[o] ? Double(g.int(-2, 5)) : Double(g.int(-8, 16)) / 4
+        switch g.int(0, 4) {
+        case 0: (xl[o], xu[o]) = (z[o], .infinity)
+        case 1: (xl[o], xu[o]) = (-.infinity, z[o])
+        case 2: (xl[o], xu[o]) = (z[o] - 1e9, z[o] + 2)
+        default: (xl[o], xu[o]) = (z[o] - Double(g.int(0, 3)), z[o] + Double(g.int(0, 3)))
+        }
+    }
+    var rows = [[Double]](repeating: [Double](repeating: 0, count: n), count: m)
+    let e0: Double = g.pick([1, 1, 1, 2, -1, 0.5])
+    rows[0][colB] = e0
+    var w = 0.0
+    for (t, k) in colK.enumerated() {
+        let a: Double = g.pick([0.1, 0.3, 1.0 / 3, 3, 0.7, 5, 1e-3, 7e5, -0.1, -1.0 / 7, 1, 0.75, 1e-9])
+        let p: Double = g.pick([1, 2, 0.5, -1, -4, 1, 3, 0.1])
+        let v: Double = g.pick([1, 2, 4, 0.5, 8, -2, 3, 1e6, 0.3])
+        rows[0][k] = a
+        rows[1 + t][k] = p
+        rows[1 + t][colJ] = -v
+        w -= a * v / p
+        // A chain: the second free column's row holds the first as well, now and then.
+        if t == 1 && g.chance(0.4) {
+            let q: Double = g.pick([1, -2, 0.5, 0.1])
+            rows[2][colK[0]] = q
+            // x_k1 = (v1 / p1)·x_j, so row 2 gives x_k2 = (v2 − q·v1/p1)/p2 · x_j.
+            let v1p1 = -rows[1][colJ] / rows[1][colK[0]]
+            w += a * v / p
+            w -= a * (v - q * v1p1) / p
+        }
+    }
+    if g.chance(0.85) { rows[0][colJ] = w } else { rows[0][colJ] = w * (1 + g.pick([1e-12, -1e-9, 0x1p-50])) }
+    for o in others {
+        for i in 0..<(1 + f) where g.chance(0.6) { rows[i][o] = Double(g.pick([-3, -1, 1, 2, 5])) * g.pick([1, 0.1, 0.25, 1.0 / 3]) }
+    }
+    for i in (1 + f)..<m {
+        for j in 0..<n where g.chance(0.6) { rows[i][j] = Double(g.pick([-3, -2, -1, 1, 2, 4])) * g.pick([1, 0.1, 0.5, 1.0 / 3]) }
+        if rows[i].allSatisfy({ $0 == 0 }) { rows[i][colB] = 1 }
+    }
+    // The free columns at the reference point follow from their rows; row 0 gets a fraction.
+    for (t, k) in colK.enumerated() {
+        var rest = 0.0
+        for j in 0..<n where j != k { rest += rows[1 + t][j] * z[j] }
+        z[k] = -rest / rows[1 + t][k]
+    }
+    var rl: [Double] = [], ru: [Double] = []
+    for i in 0..<m {
+        var act = 0.0
+        for j in 0..<n { act += rows[i][j] * z[j] }
+        let frac: Double = i == 0 ? g.pick([0.5, 0.25, 0.3, 0.75, 1.0 / 3, 0.9]) * e0 : 0
+        let slackOffs: [Double] = [0, 0.5, 1, 3]
+        switch i < 1 + f ? g.pick([0, 0, 0, 1, 2, 3]) : g.pick([0, 1, 2, 3, 2, 3]) {
+        case 0: rl.append(act + frac); ru.append(act + frac)
+        case 1: rl.append(act + frac - g.pick(slackOffs)); ru.append(act + frac)
+        case 2: rl.append(-.infinity); ru.append(act + frac)
+        default: rl.append(act + frac); ru.append(.infinity)
+        }
+    }
+    let c = (0..<n).map { _ in Double(g.int(-3, 3)) }
+    let lp = denseMIP(c: c, rows: rows, rl: rl, ru: ru, xl: xl, xu: xu, integer: (0..<n).filter { isInt[$0] })
+    let basic = ([colB] + colK + ((1 + f)..<m).map { n + $0 }).sorted()
+    return C6Problem(lp: lp, rows: rows, isInt: isInt, z: z, shape: 9, free: colK.sorted(), explicit: basic)
+}
+
+/// Shapes: 0 chain of free columns, 1 cycle of free columns, 2 an integer free column,
+/// 3 free columns whose rows have one side only, 4 tiny and huge entries, 5 bounds of 1e9 to
+/// 1e15, 6 free columns sharing every row, 7 rows that nearly cancel, 8 plain.
+func c6Problem(_ g: inout C6RNG) -> C6Problem {
+    let n = g.int(2, 7), m = g.int(1, 5)
+    let shape = g.int(0, 8)
+    var isInt = (0..<n).map { _ in g.chance(0.5) }
+    var kind = (0..<n).map { _ in g.pick([0, 0, 0, 0, 1, 1, 2, 2, 3, 4]) }
+    var free: [Int] = []
+    if shape <= 3 || shape == 6 || g.chance(0.3) {
+        let f = min(n - 1, g.int(1, 3))
+        free = Array(g.shuffled(n)[0..<f])
+        for j in free { kind[j] = 3 }
+        if shape == 2 { isInt[free[0]] = true } else { for j in free { isInt[j] = g.chance(0.25) } }
+    }
+    free = (0..<n).filter { kind[$0] == 3 }
+    if !isInt.contains(true) { isInt[g.int(0, n - 1)] = true }
+    var z = [Double](repeating: 0, count: n)
+    var xl = z, xu = z
+    let big = shape == 5 || g.chance(0.15)
+    for j in 0..<n {
+        z[j] = isInt[j] ? Double(g.int(-4, 9)) : g.pick([Double(g.int(-20, 40)) / 4, Double(g.int(-9, 20)) / 3, Double(g.int(-30, 60)) / 10])
+        var below = isInt[j] ? Double(g.int(0, 6)) : Double(g.int(0, 24)) / 4
+        var above = isInt[j] ? Double(g.int(0, 6)) : Double(g.int(0, 24)) / 4
+        if big && g.chance(0.6) {
+            let b: Double = g.pick([1e9, 1e10, 1e12, 1e15, 4.5e13, 7e9, 0x1p40])
+            switch g.int(0, 2) {
+            case 0: below = b
+            case 1: above = b
+            default: (below, above) = (b, b)
+            }
+        }
+        (xl[j], xu[j]) = (z[j] - below, z[j] + above)
+        if isInt[j] { (xl[j], xu[j]) = (xl[j].rounded(.down), xu[j].rounded(.up)) }
+        switch kind[j] {
+        case 1: xu[j] = .infinity
+        case 2: xl[j] = -.infinity
+        case 3: (xl[j], xu[j]) = (-.infinity, .infinity)
+        case 4: xu[j] = xl[j]
+        default: break
+        }
+    }
+    func entry(_ g: inout C6RNG) -> Double {
+        var v: Double
+        switch g.int(0, 11) {
+        case 0...4: v = Double(g.pick([-5, -3, -2, -1, 1, 1, 2, 3, 4, 6]))
+        case 5, 6: v = Double(g.pick([-7, -3, -1, 1, 3, 5, 9])) / Double(g.pick([2, 4, 8, 16]))
+        case 7, 8: v = 0.1 * Double(g.pick([-17, -7, -3, -1, 1, 3, 7, 13]))
+        case 9: v = Double(g.pick([-7, -4, -2, -1, 1, 2, 5, 8])) / 3
+        default: v = Double(g.pick([-11, -5, -1, 1, 6, 13])) / 7
+        }
+        if shape == 4 || g.chance(0.06) {
+            switch g.int(0, 4) {
+            case 0: v *= g.pick([1e-7, 1e-9, 1e-12, 3e-6, 0x1p-30])
+            case 1: v *= g.pick([1e6, 1e8, 1e10, 7e5, 0x1p33])
+            case 2: v *= g.pick([1e-3, 1e3])
+            default: break
+            }
+        }
+        return v
+    }
+    var rows: [[Double]] = []
+    var rl: [Double] = [], ru: [Double] = []
+    for i in 0..<m {
+        var row = [Double](repeating: 0, count: n)
+        if shape == 7 && i > 0 && g.chance(0.6) {
+            row = rows[i - 1]
+            let j = g.int(0, n - 1)
+            row[j] = row[j] * (1 + g.pick([1e-9, -1e-12, 1e-6, 0x1p-40])) + g.pick([0, 0, 1e-8, 1])
+        } else {
+            let density = g.pick([0.35, 0.55, 0.8])
+            for j in 0..<n where g.chance(density) { row[j] = entry(&g) }
+            if !free.isEmpty {
+                let f = free.count
+                switch shape {
+                case 0:     // chain: row i holds free i and i + 1
+                    for j in free { row[j] = 0 }
+                    row[free[i % f]] = entry(&g)
+                    if (i % f) + 1 < f { row[free[(i % f) + 1]] = entry(&g) }
+                case 1:     // cycle
+                    for j in free { row[j] = 0 }
+                    row[free[i % f]] = entry(&g)
+                    row[free[(i + 1) % f]] = entry(&g)
+                case 6:     // every row holds every free column
+                    for j in free { row[j] = entry(&g) }
+                default:
+                    if g.chance(0.7) { row[g.pick(free)] = entry(&g) }
+                }
+            }
+            if row.allSatisfy({ $0 == 0 }) { row[g.int(0, n - 1)] = 1 }
+        }
+        var act = 0.0
+        for j in 0..<n { act += row[j] * z[j] }
+        let offs: [Double] = [0, 0, 0.5, 0.25, 1, 2, 0.1, 1.0 / 3, 3.75, 0.01, 6]
+        let touchesFree = free.contains { row[$0] != 0 }
+        var rowKind = g.pick([0, 0, 0, 1, 2, 2, 3, 3, 4])   // 0 equality, 1 range, 2 ≤, 3 ≥, 4 free
+        if shape == 3 && touchesFree { rowKind = g.pick([2, 3]) }
+        if rowKind == 4 && !g.chance(0.4) { rowKind = 0 }
+        switch rowKind {
+        case 0: rl.append(act); ru.append(act)
+        case 1: rl.append(act - g.pick(offs)); ru.append(act + g.pick(offs))
+        case 2: rl.append(-.infinity); ru.append(act + g.pick(offs))
+        case 3: rl.append(act - g.pick(offs)); ru.append(.infinity)
+        default: rl.append(-.infinity); ru.append(.infinity)
+        }
+        rows.append(row)
+    }
+    let c = (0..<n).map { _ in Double(g.int(-4, 4)) }
+    let lp = denseMIP(c: c, rows: rows, rl: rl, ru: ru, xl: xl, xu: xu, integer: (0..<n).filter { isInt[$0] })
+    return C6Problem(lp: lp, rows: rows, isInt: isInt, z: z, shape: shape, free: free)
+}
+
+private func c6Status(lower: Double, upper: Double, _ g: inout C6RNG) -> (BasisStatus, Double) {
+    if lower == upper && lower.isFinite { return (.fixed, lower) }
+    if lower.isFinite && upper.isFinite { return g.chance(0.5) ? (.atLower, lower) : (.atUpper, upper) }
+    if lower.isFinite { return (.atLower, lower) }
+    if upper.isFinite { return (.atUpper, upper) }
+    return (.free, 0)
+}
+
+private func c6Cuts(tableau: Tableau, lp: CompiledLP, basis: Basis, x: [Double], bounds: GomoryCuts.Bounds?, flags: [Bool]) -> String {
+    var out: [String] = []
+    for j in 0..<(lp.n + lp.m) where basis.status[j] == .basic && flags[j] {
+        let row = tableau.row(ofBasicColumn: j)
+        let b = bounds ?? GomoryCuts.bounds(of: lp)
+        var accepted = "\"ok\""
+        if case .failure(let refusal) = GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x, bounds: b, integer: flags) {
+            accepted = "\"\(refusal)\""
+        }
+        var fin: String
+        switch GomoryCuts.gomoryCut(fromRow: row, lp: lp, basis: basis, x: x, bounds: bounds, minEfficacy: -.infinity) {
+        case .failure(let refusal): fin = "\"refusal\":\"\(refusal)\""
+        case .success(let cut):
+            fin = "\"cols\":[\(cut.columns.map { String($0) }.joined(separator: ","))],\"coef\":\(hl(cut.coefficients)),\"lower\":\(hx(cut.lower)),\"viol\":\(hx(cut.violation(at: x)))"
+        }
+        // The experiment of the review: the terms of logicals without a range (equality rows:
+        // t = 0 at every point) left out before the substitution, at no cost (`A3a_drop`, R = 0).
+        var alt = ""
+        if env6["C6_ALT"] != nil, case .success(let gomory) = GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x, bounds: b, integer: flags) {
+            var lean = gomory
+            lean.terms = gomory.terms.filter { Int($0.column) < lp.n || b.lower[Int($0.column)] != b.upper[Int($0.column)] }
+            var result: Result<Cut, GomoryCuts.Refusal> = .failure(.noTerm)
+            if !lean.terms.isEmpty {
+                var substitution = GomoryCuts.Substitution(structuralColumns: lp.n)
+                substitution.substituteStructurals(of: lean)
+                substitution.substituteLogicals(of: lean, lp: lp)
+                if let refusal = substitution.payFreeColumns(of: lean, lp: lp, bounds: b) {
+                    result = .failure(refusal)
+                } else {
+                    result = GomoryCuts.weakenedCut(of: substitution, row: lean, bounds: b).flatMap { cut in
+                        cut.clean(against: lp, minEfficacy: -.infinity, at: x, lower: Array(b.lower[..<lp.n]), upper: Array(b.upper[..<lp.n]))
+                            .map { .success($0) } ?? .failure(.cleaned)
+                    }
+                }
+            }
+            switch result {
+            case .failure(let refusal): alt = ",\"alt\":{\"refusal\":\"\(refusal)\",\"left\":\(gomory.terms.count - lean.terms.count)}"
+            case .success(let cut):
+                alt = ",\"alt\":{\"left\":\(gomory.terms.count - lean.terms.count),\"cols\":[\(cut.columns.map { String($0) }.joined(separator: ","))],\"coef\":\(hl(cut.coefficients)),\"lower\":\(hx(cut.lower)),\"viol\":\(hx(cut.violation(at: x)))}"
+            }
+        }
+        // EXPERIMENT: an exact coefficient below the floor on a free column is brought to 0 too.
+        if env6["C6_ZERO"] != nil, accepted == "\"ok\"" {
+            GomoryCuts.Substitution.c6ZeroExact = true
+            let result = GomoryCuts.gomoryCut(fromRow: row, lp: lp, basis: basis, x: x, bounds: bounds, minEfficacy: -.infinity)
+            GomoryCuts.Substitution.c6ZeroExact = false
+            switch result {
+            case .failure(let refusal): alt = ",\"alt\":{\"refusal\":\"\(refusal)\",\"left\":0}"
+            case .success(let cut):
+                alt = ",\"alt\":{\"left\":0,\"cols\":[\(cut.columns.map { String($0) }.joined(separator: ","))],\"coef\":\(hl(cut.coefficients)),\"lower\":\(hx(cut.lower)),\"viol\":\(hx(cut.violation(at: x)))}"
+            }
+        }
+        // EXPERIMENT: another order of the columns, or rows that hold no other free column first.
+        if env6["C6_ORDER"] != nil, fin.contains("unbounded") || fin.contains("cleaned"), accepted == "\"ok\"" {
+            let free = (0..<lp.n).filter { b.lower[$0] == -.infinity && b.upper[$0] == .infinity }
+            var perms: [[Int]] = [[]]
+            for _ in free { perms = perms.flatMap { p in free.filter { !p.contains($0) }.map { p + [$0] } }; if perms.count > 200 { break } }
+            var found = ""
+            search: for avoid in [false, true] {
+                for perm in perms.prefix(120) where perm.count == free.count {
+                    var rank = [Int](repeating: 0, count: lp.n)
+                    for (r, c) in perm.enumerated() { rank[c] = r }
+                    GomoryCuts.Substitution.c6Rank = rank
+                    GomoryCuts.Substitution.c6AvoidFree = avoid
+                    let result = GomoryCuts.gomoryCut(fromRow: row, lp: lp, basis: basis, x: x, bounds: bounds, minEfficacy: -.infinity)
+                    GomoryCuts.Substitution.c6Rank = nil
+                    GomoryCuts.Substitution.c6AvoidFree = false
+                    if case .success(let cut) = result {
+                        found = ",\"alt\":{\"left\":0,\"perm\":[\(perm.map { String($0) }.joined(separator: ","))],\"avoid\":\(avoid),\"cols\":[\(cut.columns.map { String($0) }.joined(separator: ","))],\"coef\":\(hl(cut.coefficients)),\"lower\":\(hx(cut.lower)),\"viol\":\(hx(cut.violation(at: x)))}"
+                        break search
+                    }
+                }
+            }
+            alt = found.isEmpty ? ",\"alt\":{\"refusal\":\"none\",\"left\":0,\"free\":\(free.count)}" : found
+        }
+        if let trace = env6["C6_TRACE"], trace == "\(c6CurrentID):\(j)", case .success(let gomory) = GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x, bounds: b, integer: flags) {
+            print("TRACE id \(c6CurrentID) col \(j) status \(basis.status.map { $0.rawValue }) x \(x)")
+            print("TRACE A \((0..<lp.m).map { i in lp.aT.range(ofColumn: i).map { "(\(lp.aT.rowIndex[$0]): \(lp.aT.values[$0]))" }.joined(separator: " ") })")
+            print("TRACE xl \(Array(b.lower[..<lp.n])) xu \(Array(b.upper[..<lp.n])) rl \(Array(b.lower[lp.n...])) ru \(Array(b.upper[lp.n...])) int \(flags)")
+            print("TRACE row value \(row.value) f0 \(gomory.fraction) relaxation \(gomory.relaxation)")
+            for t in gomory.terms { print("TRACE   term col \(t.column) gamma \(t.gamma) atUpper \(t.atUpper) bound \(t.bound)") }
+            var substitution = GomoryCuts.Substitution(structuralColumns: lp.n)
+            substitution.substituteStructurals(of: gomory)
+            substitution.substituteLogicals(of: gomory, lp: lp)
+            print("TRACE before pay: c \(substitution.coefficient) E \(substitution.coefficientError) C \(substitution.constant) EC \(substitution.constantError)")
+            let refusal = substitution.payFreeColumns(of: gomory, lp: lp, bounds: b)
+            print("TRACE after pay (\(String(describing: refusal))): c \(substitution.coefficient) E \(substitution.coefficientError) C \(substitution.constant) EC \(substitution.constantError)")
+            print("TRACE weakened \(GomoryCuts.weakenedCut(of: substitution, row: gomory, bounds: b)) floor \(Cut.floorRatio * (substitution.coefficient.map { abs($0) }.max() ?? 0))")
+            print("TRACE final \(fin)")
+        }
+        // What the cleaning refused.
+        var why = ""
+        if fin.contains("cleaned"), case .success(let gomory) = GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x, bounds: b, integer: flags) {
+            var substitution = GomoryCuts.Substitution(structuralColumns: lp.n)
+            substitution.substituteStructurals(of: gomory)
+            substitution.substituteLogicals(of: gomory, lp: lp)
+            let before = substitution
+            _ = substitution.payFreeColumns(of: gomory, lp: lp, bounds: b)
+            if case .success(let cut) = GomoryCuts.weakenedCut(of: substitution, row: gomory, bounds: b) {
+                let largest = cut.coefficients.map { abs($0) }.max() ?? 0
+                let floor = Cut.floorRatio * largest
+                var reasons: [String] = []
+                if cut.columns.isEmpty { reasons.append("empty") }
+                for (t, c) in cut.columns.enumerated() where abs(cut.coefficients[t]) < floor {
+                    let k = Int(c)
+                    if b.lower[k] == -.infinity && b.upper[k] == .infinity {
+                        let floorBefore = Cut.floorRatio * (before.coefficient.map { abs($0) }.max() ?? 0)
+                        let crit = Tableau.sumUpward(abs(before.coefficient[k]), before.coefficientError[k]) < floorBefore
+                        reasons.append("smallfree:err0=\(before.coefficientError[k] == 0 ? 1 : 0):crit=\(crit ? 1 : 0):cb=\(before.coefficient[k]):eb=\(before.coefficientError[k]):fb=\(floorBefore):ca=\(cut.coefficients[t]):fa=\(floor)")
+                    }
+                }
+                if reasons.isEmpty { reasons.append("other") }
+                why = ",\"why\":\"\(reasons.joined(separator: ";"))\""
+            }
+        }
+        out.append("{\"col\":\(j),\"row\":\(accepted),\(fin)\(alt)\(why)}")
+    }
+    return "[" + out.joined(separator: ",") + "]"
+}
+
+@Suite struct Closing06Scratch {
+    @Test func dump() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let path = env["C6_PATH"] ?? "/private/tmp/claude-501/s/496794050816/scratchpad/review/CUT-06-closing/work/dump.jsonl"
+        FileManager.default.createFile(atPath: path, contents: nil)
+        let handle = try #require(FileHandle(forWritingAtPath: path))
+        defer { try? handle.close() }
+        let count = Int(env["C6_COUNT"] ?? "") ?? 2000
+        let seed = UInt64(env["C6_SEED"] ?? "") ?? 606
+        var g = C6RNG(seed: seed)
+        var (problems, cases) = (0, 0)
+        for id in 0..<count {
+            let p = g.chance(0.3) ? c6Cancel(&g) : c6Problem(&g)
+            c6CurrentID = id
+            let lp = p.lp
+            let (n, m) = (lp.n, lp.m)
+            let flags = GomoryCuts.integerFlags(of: lp)
+            var dumped: [String] = []
+            /// One case: a basis, a point, the bounds handed in (nil: the problem's own), a tableau.
+            func add(_ kind: String, _ off: Double, _ basis: Basis, _ x: [Double], _ tableau: Tableau, _ node: (lower: [Double], upper: [Double])?) {
+                let bounds = node.map { GomoryCuts.bounds(of: lp, lower: $0.lower, upper: $0.upper) }
+                let text = c6Cuts(tableau: tableau, lp: lp, basis: basis, x: x, bounds: bounds, flags: flags)
+                let (bl, bu) = (node?.lower ?? lp.xl, node?.upper ?? lp.xu)
+                dumped.append("{\"kind\":\"\(kind)\",\"off\":\(off),\"status\":[\(basis.status.map { String($0.rawValue) }.joined(separator: ","))],\"x\":\(hl(x)),\"bl\":\(hl(bl)),\"bu\":\(hl(bu)),\"cuts\":\(text)}")
+                cases += 1
+            }
+            func offTableau(_ basis: Basis, _ x: [Double], delta: Double, _ g: inout C6RNG) -> Tableau? {
+                let moved = p.rows.map { row in row.map { v in v == 0 ? 0 : v * (1 + delta * (2 * g.unit() - 1)) } }
+                let other = denseMIP(c: lp.c, rows: moved, rl: lp.rl, ru: lp.ru, xl: lp.xl, xu: lp.xu, integer: lp.integerColumns.map { Int($0) })
+                guard other.nnz == lp.nnz else { return nil }
+                let basic = (0..<(n + m)).filter { basis.status[$0] == .basic }.map { Int32($0) }
+                guard basic.count == m else { return nil }
+                var factorization = Simplex().makeFactorization(rows: m)
+                do { try factorization.refactor(basic: basic, lp: other) } catch { return nil }
+                return try? Tableau(lp: lp, basis: basis, x: x, scaled: Scaler.scale(lp, mode: .none), factorization: factorization)
+            }
+            var bases: [(kind: String, basis: Basis, x: [Double])] = []
+            // (a) the product's optimum, for the problem's objective and for another.
+            for round in 0..<2 {
+                var model = lp
+                if round == 1 {
+                    let c = (0..<n).map { _ in Double(g.int(-3, 3)) }
+                    model = denseMIP(c: c, rows: p.rows, rl: lp.rl, ru: lp.ru, xl: lp.xl, xu: lp.xu, integer: lp.integerColumns.map { Int($0) })
+                }
+                if let analysis = try? await Simplex(presolve: false).solve(model), analysis.status == .optimal, let primal = analysis.primal {
+                    bases.append(("simplex", analysis.basis, primal))
+                }
+            }
+            // (b) random bases; a free structural column is basic where it can be.
+            for attempt in 0..<4 {
+                var order = g.shuffled(n + m)
+                let freeFirst = order.filter { $0 < n && lp.xl[$0] == -.infinity && lp.xu[$0] == .infinity }
+                if g.chance(0.8) { order = freeFirst + order.filter { !freeFirst.contains($0) } }
+                var basic = Array(order[0..<m]).sorted()
+                if attempt == 3 {
+                    guard let explicit = p.explicit else { continue }
+                    basic = explicit
+                }
+                var status = [BasisStatus](repeating: .atLower, count: n + m)
+                var value = [Double](repeating: 0, count: n + m)
+                for c in 0..<(n + m) {
+                    if basic.contains(c) { status[c] = .basic; continue }
+                    (status[c], value[c]) = c6Status(lower: c < n ? lp.xl[c] : lp.rl[c - n], upper: c < n ? lp.xu[c] : lp.ru[c - n], &g)
+                }
+                let basis = Basis(status: status, basic: basic.map { Int32($0) })
+                guard let probe = try? Tableau(lp: lp, basis: basis, x: [Double](repeating: 0, count: n)) else { continue }
+                var rhs = [Double](repeating: 0, count: m)
+                for c in 0..<(n + m) where status[c] != .basic && value[c] != 0 {
+                    if c < n { for i in 0..<m { rhs[i] -= p.rows[i][c] * value[c] } } else { rhs[c - n] += value[c] }
+                }
+                probe.ftran(&rhs)
+                var x = Array(value[0..<n])
+                for (k, c) in basic.enumerated() where c < n { x[c] = rhs[k] }
+                guard x.allSatisfy(\.isFinite) else { continue }
+                bases.append(("random", basis, x))
+            }
+            for (kind, basis, x) in bases {
+                guard (0..<(n + m)).filter({ basis.status[$0] == .basic }).count == m else { continue }
+                if let own = try? Tableau(lp: lp, basis: basis, x: x) { add(kind, 0, basis, x, own, nil) }
+                let delta: Double = g.pick([1e-13, 1e-9, 1e-5, 1e-2])
+                if let off = offTableau(basis, x, delta: delta, &g) { add(kind, delta, basis, x, off, nil) }
+            }
+            // (c) a node: bounds tighter than the problem's, the node's own optimum, the problem's rows.
+            for (kind, _, x) in bases where kind == "simplex" {
+                var (nl, nu) = (lp.xl, lp.xu)
+                var changed = false
+                for j in g.shuffled(n).prefix(3) {
+                    if p.isInt[j] {
+                        if x[j] != x[j].rounded() {
+                            if g.chance(0.5) { nu[j] = x[j].rounded(.down) } else { nl[j] = x[j].rounded(.up) }
+                            changed = true
+                        } else if g.chance(0.5) {
+                            if g.chance(0.5) { nl[j] = x[j] - Double(g.int(0, 2)) } else { nu[j] = x[j] + Double(g.int(0, 2)) }
+                            changed = true
+                        }
+                    } else if g.chance(0.6) {
+                        // A continuous column, a free one too, gets a bound at the node.
+                        if g.chance(0.5) { nl[j] = max(nl[j], x[j] - g.pick([0, 0.5, 2, 1e3])) } else { nu[j] = min(nu[j], x[j] + g.pick([0, 0.5, 2, 1e3])) }
+                        changed = true
+                    }
+                }
+                guard changed, (0..<n).allSatisfy({ nl[$0] <= nu[$0] }) else { continue }
+                let nodeLP = denseMIP(c: lp.c, rows: p.rows, rl: lp.rl, ru: lp.ru, xl: nl, xu: nu, integer: lp.integerColumns.map { Int($0) })
+                guard let analysis = try? await Simplex(presolve: false).solve(nodeLP), analysis.status == .optimal, let primal = analysis.primal else { continue }
+                guard let tableau = try? Tableau(lp: lp, basis: analysis.basis, x: primal) else { continue }
+                add("node", 0, analysis.basis, primal, tableau, (nl, nu))
+                if let off = offTableau(analysis.basis, primal, delta: g.pick([1e-12, 1e-6]), &g) {
+                    add("node", 1e-6, analysis.basis, primal, off, (nl, nu))
+                }
+            }
+            let a = "[" + p.rows.map(hl).joined(separator: ",") + "]"
+            let line = "{\"id\":\(id),\"n\":\(n),\"m\":\(m),\"shape\":\(p.shape),\"A\":\(a),\"xl\":\(hl(lp.xl)),\"xu\":\(hl(lp.xu)),\"rl\":\(hl(lp.rl)),\"ru\":\(hl(lp.ru)),\"int\":[\(p.isInt.map { $0 ? "1" : "0" }.joined(separator: ","))],\"flags\":[\(flags.map { $0 ? "1" : "0" }.joined(separator: ","))],\"z\":\(hl(p.z)),\"cases\":[\(dumped.joined(separator: ","))]}\n"
+            handle.write(line.data(using: .utf8)!)
+            problems += 1
+        }
+        print("C6SCRATCH problems \(problems) cases \(cases)")
+    }
+}
+
+@Suite struct Closing06Cost {
+    /// What one call of `gomoryCut` costs beside the row of the tableau (debug build).
+    @Test func cost() throws {
+        guard let text = ProcessInfo.processInfo.environment["C6_COST"], let n = Int(text) else { return }
+        let m = 1000
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        for i in 0..<m { entries.append((i, i, 1)) }
+        let values: [Double] = [0.25, 0.5, 0.75, 1.5, 0.1, 0.3]
+        for j in m..<n { entries.append((j % m, j, values[j % values.count])) }
+        let lp = CompiledLP(
+            a: SparseCSC.fromTriplets(rows: m, cols: n, entries), c: [Double](repeating: 1, count: n), sense: .minimize,
+            xl: [Double](repeating: 0, count: n), xu: [Double](repeating: 10, count: n),
+            rl: [Double](repeating: 2.5, count: m), ru: [Double](repeating: 2.5, count: m),
+            integerColumns: (0..<n).map { Int32($0) })
+        var status = [BasisStatus](repeating: .atLower, count: n + m)
+        for i in 0..<m { status[i] = .basic }
+        for i in 0..<m { status[n + i] = .fixed }
+        let basis = Basis(status: status, basic: (0..<m).map { Int32($0) })
+        var x = [Double](repeating: 0, count: n)
+        for i in 0..<m { x[i] = 2.5 }
+        let clock = ContinuousClock()
+        var tableau: Tableau?
+        let tInit = try clock.measure { tableau = try Tableau(lp: lp, basis: basis, x: x) }
+        var bounds: GomoryCuts.Bounds?
+        let tBounds = clock.measure { bounds = GomoryCuts.bounds(of: lp) }
+        var flags: [Bool] = []
+        let tFlags = clock.measure { flags = GomoryCuts.integerFlags(of: lp) }
+        let calls = 20
+        var rows: [Tableau.Row] = []
+        let tRows = clock.measure { for i in 0..<calls { rows.append(tableau!.row(ofBasicColumn: i)) } }
+        var accepted = 0
+        let tGomoryRow = clock.measure {
+            for row in rows { if case .success = GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x, bounds: bounds!, integer: flags) { accepted += 1 } }
+        }
+        var cuts = 0
+        var terms = 0
+        let tCut = clock.measure {
+            for row in rows {
+                if case .success(let cut) = GomoryCuts.gomoryCut(fromRow: row, lp: lp, basis: basis, x: x, bounds: bounds, integer: flags, minEfficacy: 0) { cuts += 1; terms += cut.columns.count }
+            }
+        }
+        let tCutNoBounds = clock.measure {
+            for row in rows.prefix(2) { _ = GomoryCuts.gomoryCut(fromRow: row, lp: lp, basis: basis, x: x, minEfficacy: 0) }
+        }
+        func ms(_ d: Duration, per k: Int = 1) -> String { String(format: "%.2f ms", Double(d.components.seconds) * 1000 / Double(k) + Double(d.components.attoseconds) / 1e15 / Double(k)) }
+        print("C6COST n \(n) m \(m): tableau init \(ms(tInit)), bounds(of:) \(ms(tBounds)), integerFlags \(ms(tFlags)); per call: tableau row \(ms(tRows, per: calls)), gomoryRow \(ms(tGomoryRow, per: calls)) (accepted \(accepted)), gomoryCut \(ms(tCut, per: calls)) (cuts \(cuts), terms per cut \(cuts > 0 ? terms / cuts : 0)), gomoryCut with bounds and flags nil \(ms(tCutNoBounds, per: 2))")
+    }
+}
+
+@Suite struct Closing06Hand {
+    @Test func hand() throws {
+        // (1) Finding 1, reduced to three columns: y0 ≤ −7, y1 integer in [−3, 2], y2 free.
+        let lp = denseMIP(
+            c: [0, 0, 0], rows: [[-5.000000000000004e-10, 1, 1e-09], [-0.5, 0, 1]], rl: [-.infinity, 0], ru: [1.5, 0],
+            xl: [-.infinity, -3, -.infinity], xu: [-7, 2, .infinity], integer: [1])
+        let basis = Basis(status: [.atUpper, .basic, .basic, .atUpper, .fixed], basic: [1, 2])
+        let x: [Double] = [-7, 1.5, -3.5]
+        let row = try Tableau(lp: lp, basis: basis, x: x).row(ofBasicColumn: 1)
+        print("C6HAND 1 row", GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: x))
+        print("C6HAND 1 delivered", GomoryCuts.gomoryCut(fromRow: row, lp: lp, basis: basis, x: x, minEfficacy: 0))
+        GomoryCuts.Substitution.c6ZeroExact = true
+        let repaired = GomoryCuts.gomoryCut(fromRow: row, lp: lp, basis: basis, x: x, minEfficacy: 0)
+        GomoryCuts.Substitution.c6ZeroExact = false
+        print("C6HAND 1 repaired", repaired, (try? repaired.get())?.violation(at: x) as Any)
+        // (2) The survivor M41: a known sign, both directions there, the preferred side raises.
+        let lp2 = denseMIP(c: [0, 0], rows: [[1, 1]], rl: [4], ru: [4], xl: [0, -.infinity], xu: [10, .infinity], integer: [0])
+        let none = GomoryCuts.GomoryRow(terms: [], fraction: 0.5, valueError: 0, dropped: 0, basicColumn: 0)
+        var s2 = GomoryCuts.Substitution(structuralColumns: 2)
+        s2.coefficient = [1, 0x1p-30]
+        s2.coefficientError = [0, 0x1p-60]
+        let r2 = s2.payFreeColumns(of: none, lp: lp2, bounds: GomoryCuts.bounds(of: lp2))
+        print("C6HAND 2", r2 as Any, s2.coefficient, s2.coefficientError.map { $0 == 0x1p-30 + 0x1p-60 }, s2.coefficientError, s2.constantError == 0x1p-28 + 0x1p-58, s2.constantError)
+        // (3) The floor of the pay against the floor of the cleaning.
+        let lp3 = denseMIP(c: [0, 0], rows: [[1, 1]], rl: [-.infinity], ru: [.infinity], xl: [0, -.infinity], xu: [.infinity, .infinity], integer: [0])
+        var s3 = GomoryCuts.Substitution(structuralColumns: 2)
+        s3.coefficient = [3750000.0000000014, -(Cut.floorRatio * 3750000.0000000014)]
+        s3.coefficientError = [6.471623237302992e-11, 0]
+        let b3 = GomoryCuts.bounds(of: lp3)
+        let r3 = s3.payFreeColumns(of: none, lp: lp3, bounds: b3)
+        let w3 = GomoryCuts.weakenedCut(of: s3, row: none, bounds: b3)
+        let c3 = (try? w3.get())?.clean(against: lp3, minEfficacy: -.infinity, at: [0, 0], lower: Array(b3.lower[..<2]), upper: Array(b3.upper[..<2]))
+        print("C6HAND 3", r3 as Any, s3.coefficient, w3, "cleaned:", c3 as Any)
+        // (4) The survivors M19 and M20: targets rounded outward.
+        let lp4 = denseMIP(c: [0, 0], rows: [[0, 1]], rl: [0], ru: [.infinity], xl: [0, -.infinity], xu: [10, .infinity], integer: [0])
+        var s4 = GomoryCuts.Substitution(structuralColumns: 2)
+        s4.coefficient = [4, 1]
+        s4.coefficientError = [0, 0x1p-53]
+        let r4 = s4.payFreeColumns(of: none, lp: lp4, bounds: GomoryCuts.bounds(of: lp4))
+        let lp5 = denseMIP(c: [0, 0], rows: [[0, 1]], rl: [-.infinity], ru: [0], xl: [0, -.infinity], xu: [10, .infinity], integer: [0])
+        var s5 = GomoryCuts.Substitution(structuralColumns: 2)
+        s5.coefficient = [4, 1]
+        s5.coefficientError = [0, 0x1p-54]
+        let r5 = s5.payFreeColumns(of: none, lp: lp5, bounds: GomoryCuts.bounds(of: lp5))
+        print("C6HAND 4", r4 as Any, s4.coefficient[1] == 1 + 0x1p-52, s4.coefficient, r5 as Any, s5.coefficient[1] == 1 - 0x1p-53, s5.coefficient)
+    }
+}

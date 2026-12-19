@@ -1,0 +1,951 @@
+// A free column paid by a row (CUT-06.4, fix cycle 1 of the high finding 4 of the review of
+// CUT-06.2): `GomoryCuts.Substitution.payFreeColumns(of:lp:bounds:)`, and the cuts of rows
+// that touch a column without bounds. The claims are those of
+// verification/lean/GomoryFreeColumn.lean; every expected double is derived in its comment.
+
+import Testing
+import ZTronLPCore
+@testable import ZTronLPBranchAndBound
+
+extension CutTests {
+    // MARK: Helpers (named `free…`: the helpers of the other files are private to them)
+
+    /// A cut in shifted variables with these terms. The step reads only the terms on logicals,
+    /// for the sides that are the cut's.
+    private func freeShiftedCut(
+        _ terms: [(column: Int32, gamma: Double, atUpper: Bool, bound: Double)] = []
+    ) -> GomoryCuts.GomoryRow {
+        GomoryCuts.GomoryRow(terms: terms, fraction: 0.5, valueError: 0, dropped: 0, basicColumn: 0)
+    }
+
+    /// The pairs of the structural columns, then the sides of the rows: the `Bounds` of `[A −I]`.
+    private func freeBounds(_ columns: [(Double, Double)], rows: [(Double, Double)]) -> GomoryCuts.Bounds {
+        GomoryCuts.Bounds(lower: (columns + rows).map { $0.0 }, upper: (columns + rows).map { $0.1 })
+    }
+
+    /// A problem over `bounds` whose matrix stores exactly `entries`, in their order within a
+    /// column: a 0 and a position given twice are stored as they are (`denseMIP` leaves out the
+    /// one and `SparseCSC.fromTriplets` sums the other). The step reads the matrix of it.
+    private func freeProblem(
+        _ entries: [(row: Int, col: Int, value: Double)], bounds: GomoryCuts.Bounds, rows m: Int
+    ) -> CompiledLP {
+        let n = bounds.lower.count - m
+        var start = [Int](repeating: 0, count: n + 1)
+        for e in entries { start[e.col + 1] += 1 }
+        for j in 0..<n { start[j + 1] += start[j] }
+        var next = start
+        var rowIndex = [Int32](repeating: 0, count: entries.count)
+        var values = [Double](repeating: 0, count: entries.count)
+        for e in entries {
+            (rowIndex[next[e.col]], values[next[e.col]]) = (Int32(e.row), e.value)
+            next[e.col] += 1
+        }
+        let a = SparseCSC(rows: Int32(m), cols: Int32(n), colStart: start, rowIndex: rowIndex, values: values)
+        return CompiledLP(
+            a: a, c: [Double](repeating: 0, count: n), xl: Array(bounds.lower[..<n]), xu: Array(bounds.upper[..<n]),
+            rl: Array(bounds.lower[n...]), ru: Array(bounds.upper[n...]))
+    }
+
+    /// The same from dense rows: every entry that is not 0.
+    private func freeProblem(_ rows: [[Double]], bounds: GomoryCuts.Bounds) -> CompiledLP {
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        for (i, row) in rows.enumerated() {
+            for (j, v) in row.enumerated() where v != 0 { entries.append((i, j, v)) }
+        }
+        return freeProblem(entries, bounds: bounds, rows: rows.count)
+    }
+
+    /// A substitution with these numbers.
+    private func freeSubstitution(
+        _ coefficient: [Double], errors: [Double], constant: Double = 0, constantError: Double = 0
+    ) -> GomoryCuts.Substitution {
+        var substitution = GomoryCuts.Substitution(structuralColumns: coefficient.count)
+        (substitution.coefficient, substitution.coefficientError) = (coefficient, errors)
+        (substitution.constant, substitution.constantError) = (constant, constantError)
+        return substitution
+    }
+
+    /// The step on a copy of `substitution`: what it returns, and the substitution after it.
+    private func freePaid(
+        _ substitution: GomoryCuts.Substitution, cut: GomoryCuts.GomoryRow, lp: CompiledLP, bounds: GomoryCuts.Bounds
+    ) -> (refusal: GomoryCuts.Refusal?, after: GomoryCuts.Substitution) {
+        var after = substitution
+        let refusal = after.payFreeColumns(of: cut, lp: lp, bounds: bounds)
+        return (refusal, after)
+    }
+
+    /// Whether two substitutions hold the same numbers, bit for bit.
+    private func freeSameBits(_ a: GomoryCuts.Substitution, _ b: GomoryCuts.Substitution) -> Bool {
+        a.coefficient.map(\.bitPattern) == b.coefficient.map(\.bitPattern)
+            && a.coefficientError.map(\.bitPattern) == b.coefficientError.map(\.bitPattern)
+            && a.constant.bitPattern == b.constant.bitPattern && a.constantError.bitPattern == b.constantError.bitPattern
+    }
+
+    // MARK: The step (`Substitution.payFreeColumns`)
+
+    @Test func anOrdinaryCoefficientOnAFreeColumnIsPaidByASideOfTheCut() {
+        // x₀ in [0, 10] with the coefficient 1.5; x₁ free with ĉ = 0.75 and E = 2⁻²⁰; the
+        // constant −2 without an error; one row 3x₀ + a·x₁ with one finite side, of the cut.
+        // |ĉ| + E is far above the floor (`Cut.floorRatio` × 1.5, about 3e-6): the ordinary
+        // pay (`R10_free_column_paid_by_a_row`). Its direction is s = sign(σ·a), and the stored
+        // coefficient is c′ = ĉ + E for s = +1, ĉ − E for s = −1, both doubles (the bits of
+        // 0.75 and 2⁻²⁰ are 19 places apart). The distance |c′ − ĉ| is E, so
+        // Δ = (E + E) / |a| = 2⁻¹⁹ / 2 = 2⁻²⁰; x₀ gets Δ·3 = 3·2⁻²⁰ and the constant Δ·|b|,
+        // b = 1 for the lower side (σ = +1) and 5 for the upper (σ = −1). Nothing rounds.
+        let (e, none) = (0x1p-20, Double.infinity)
+        for (sigma, a) in [(1.0, 2.0), (-1, 2), (1, -2), (-1, -2)] {
+            let b = sigma > 0 ? 1.0 : 5.0
+            let bounds = freeBounds([(0, 10), (-none, none)], rows: [sigma > 0 ? (b, none) : (-none, b)])
+            let (refusal, after) = freePaid(
+                freeSubstitution([1.5, 0.75], errors: [0, e], constant: -2),
+                cut: freeShiftedCut([(0, 1.5, false, 0), (2, 0.5, sigma < 0, b)]), lp: freeProblem([[3, a]], bounds: bounds),
+                bounds: bounds)
+            let s = sigma * a > 0 ? 1.0 : -1.0
+            #expect(refusal == nil, "σ \(sigma), a \(a)")
+            #expect(after.coefficient == [1.5, 0.75 + s * e] && after.coefficientError == [3 * e, 0], "σ \(sigma), a \(a): \(after)")
+            #expect(after.constant == -2 && after.constantError == b * e, "σ \(sigma), a \(a): \(after.constantError)")
+            // On the side s of ĉ and E away: the multiplier (c′ − c) / (σ·a) is ≥ 0 for every c
+            // within E of ĉ (`R1_delta_nonneg`); on the other side it is not, and the cut that
+            // comes of it fails (`R8_wrong_side_fails`).
+            #expect(s * (after.coefficient[1] - 0.75) == e, "σ \(sigma), a \(a)")
+        }
+
+        // The numbers of `R8_right_side_example`: ĉ = 1/4 + 1/1024, E = 1/512, the free column
+        // x_k = x₀ held by 2x_k + y ≤ 3 (σ = −1, b = 3, s = −1), y = x₁ in [0, 10] with the
+        // coefficient 1. c′ = ĉ − E = 255/1024, the right side (259/1024 would need
+        // δ = −3/2048). Δ = (1/512 + 1/512) / 2 = 1/512: y gets 1/512, the constant 3/512.
+        let r8Bounds = freeBounds([(-none, none), (0, 10)], rows: [(-none, 3)])
+        let r8 = freePaid(
+            freeSubstitution([257.0 / 1024, 1], errors: [1.0 / 512, 0]), cut: freeShiftedCut([(2, 1, true, 3)]),
+            lp: freeProblem([[2, 1]], bounds: r8Bounds), bounds: r8Bounds)
+        #expect(r8.refusal == nil && r8.after.coefficient == [255.0 / 1024, 1] && r8.after.coefficientError == [0, 1.0 / 512])
+        #expect(r8.after.constant == 0 && r8.after.constantError == 3.0 / 512)
+    }
+
+    @Test func theMultiplierAndWhatItSpreadsAreRoundedUpward() {
+        // x₁ free with ĉ = 0.75 and E = 2⁻²⁰; the row x₀ + 3x₁ + 3x₂ ≤ 3 (σ = −1, s = −1), x₀ and
+        // x₂ in [0, 10] with the coefficient 1. c′ = ĉ − E, the distance E, and Δ = 2⁻¹⁹ / 3,
+        // which is no double: 1/3 is 0x1.5555…p-2 with a 0 after the last bit kept, so to
+        // nearest Δ is 0x1.5555555555555p-21, below the exact quotient, and upward
+        // 0x1.5555555555556p-21. x₀ gets Δ·1, exact. x₂ and the constant get Δ·3 =
+        // 0x40000000000002·2⁻⁷³ = 2⁻¹⁹ + 2⁻⁷², half a unit above 2⁻¹⁹: to nearest the tie goes
+        // to the even 2⁻¹⁹, below the exact product; upward 2⁻¹⁹ + 2⁻⁷¹. A quotient or a
+        // product to nearest fails this test.
+        let (e, none) = (0x1p-20, Double.infinity)
+        #expect(0x1p-19 / 3 == 0x1.5555555555555p-21 && 0x1.5555555555556p-21 * 3 == 0x1p-19)
+        let bounds = freeBounds([(0, 10), (-none, none), (0, 10)], rows: [(-none, 3)])
+        let (refusal, after) = freePaid(
+            freeSubstitution([1, 0.75, 1], errors: [0, e, 0]), cut: freeShiftedCut([(3, 1, true, 3)]),
+            lp: freeProblem([[1, 3, 3]], bounds: bounds), bounds: bounds)
+        #expect(refusal == nil && after.coefficient == [1, 0.75 - e, 1])
+        #expect(after.coefficientError == [0x1.5555555555556p-21, 0, 0x1.0000000000001p-19], "\(after.coefficientError)")
+        #expect(after.constantError == 0x1.0000000000001p-19, "\(after.constantError)")
+    }
+
+    @Test func aSmallCoefficientOfKnownSignIsBroughtToExactlyZero() {
+        // x₀ in [0, 10] with the coefficient 1, the largest: the floor is `Cut.floorRatio`, a
+        // little below 2e-6. x₁ free with ĉ = ±2⁻³⁰ and E = 2⁻⁴⁰: |ĉ| + E is below the floor,
+        // and the whole of [ĉ − E, ĉ + E] lies on one side of 0. One row x₀ + 2x₁ with one
+        // finite side, of the cut.
+        // - ĉ = 2⁻³⁰ with the upper side 4 (σ = −1, s = −1, the direction that lowers it):
+        //   c′ = 0 (`R11_known_sign_reaches_zero`), the distance ĉ, Δ = (2⁻³⁰ + 2⁻⁴⁰) / 2 =
+        //   2⁻³¹ + 2⁻⁴¹: x₀ gets Δ, the constant 4Δ = 2⁻²⁹ + 2⁻³⁹, and x₁ leaves the cut.
+        // - ĉ = −2⁻³⁰ with the lower side −4 (σ = +1, s = +1): the mirror, the same numbers.
+        // - The same coefficients with the other side only, whose direction leads away from 0:
+        //   the ordinary pay, c′ = ĉ + s·E = ±(2⁻³⁰ + 2⁻⁴⁰), kept (`clean` decides on it); the
+        //   distance E, Δ = 2E / 2 = 2⁻⁴⁰: x₀ gets 2⁻⁴⁰, the constant 4·2⁻⁴⁰ = 2⁻³⁸.
+        let none = Double.infinity
+        let (small, e) = (0x1p-30, 0x1p-40)
+        #expect(small + e < Cut.floorRatio)
+        for sign in [1.0, -1] {
+            let toward = sign > 0 ? (-none, 4.0) : (-4.0, none)
+            let away = sign > 0 ? (-4.0, none) : (-none, 4.0)
+            for (side, toZero) in [(toward, true), (away, false)] {
+                let bounds = freeBounds([(0, 10), (-none, none)], rows: [side])
+                let atUpper = side.1.isFinite
+                let (refusal, after) = freePaid(
+                    freeSubstitution([1, sign * small], errors: [0, e]),
+                    cut: freeShiftedCut([(2, 1, atUpper, atUpper ? side.1 : side.0)]), lp: freeProblem([[1, 2]], bounds: bounds),
+                    bounds: bounds)
+                #expect(refusal == nil, "ĉ \(sign * small), side \(side)")
+                if toZero {
+                    #expect(after.coefficient == [1, 0] && after.coefficientError == [0x1p-31 + 0x1p-41, 0], "\(sign): \(after)")
+                    #expect(after.constantError == 0x1p-29 + 0x1p-39 && after.columns == [0], "\(sign): \(after)")
+                } else {
+                    #expect(after.coefficient == [1, sign * (small + e)] && after.coefficientError == [e, 0], "\(sign): \(after)")
+                    #expect(after.constantError == 0x1p-38 && after.columns == [0, 1], "\(sign): \(after)")
+                }
+            }
+        }
+    }
+
+    @Test func aSmallCoefficientOfUnknownSignIsBroughtToExactlyZeroByTwoRows() {
+        // x₀ and x₂ in [0, 10] with the coefficients 1 (the largest) and 0.5; x₁ free with
+        // ĉ = 2⁻⁴⁰ and E = 2⁻³⁰: [ĉ − E, ĉ + E] holds 0. Row 0: x₀ + 2x₁ ≤ 4 (σ = −1, s = −1),
+        // row 1: 4x₁ + x₂ ≥ 1 (σ = +1, s = +1), both sides of the cut. `R12_two_pays_reach_zero`:
+        // first row 1 up to H = ĉ + E = 2⁻³⁰ + 2⁻⁴⁰: the distance E, Δ₁ = 2E / 4 = 2⁻³¹, x₂ gets
+        // 2⁻³¹ and the constant 2⁻³¹·1; then row 0 from H, now exact, to 0: the distance H,
+        // Δ₂ = H / 2 = 2⁻³¹ + 2⁻⁴¹, x₀ gets that and the constant 4Δ₂ = 2⁻²⁹ + 2⁻³⁹, in all
+        // 2⁻²⁹ + 2⁻³¹ + 2⁻³⁹. Every number is a double.
+        let none = Double.infinity
+        let both = freeBounds([(0, 10), (-none, none), (0, 10)], rows: [(-none, 4), (1, none)])
+        let cutOfBoth = freeShiftedCut([(3, 1, true, 4), (4, 1, false, 1)])
+        let (refusal, after) = freePaid(
+            freeSubstitution([1, 0x1p-40, 0.5], errors: [0, 0x1p-30, 0]), cut: cutOfBoth,
+            lp: freeProblem([[1, 2, 0], [0, 4, 1]], bounds: both), bounds: both)
+        #expect(refusal == nil)
+        #expect(after.coefficient == [1, 0, 0.5] && after.coefficientError == [0x1p-31 + 0x1p-41, 0, 0x1p-31], "\(after)")
+        #expect(after.constantError == 0x1p-29 + 0x1p-31 + 0x1p-39 && after.columns == [0, 2], "\(after)")
+
+        // Row 0 alone (s = −1 only): the ordinary pay, c′ = ĉ − E = 2⁻⁴⁰ − 2⁻³⁰, the distance
+        // E, Δ = 2E / 2 = 2⁻³⁰: x₀ gets 2⁻³⁰, the constant 4·2⁻³⁰ = 2⁻²⁸.
+        let one = freeBounds([(0, 10), (-none, none), (0, 10)], rows: [(-none, 4)])
+        let alone = freePaid(
+            freeSubstitution([1, 0x1p-40, 0.5], errors: [0, 0x1p-30, 0]), cut: freeShiftedCut([(3, 1, true, 4)]),
+            lp: freeProblem([[1, 2, 0]], bounds: one), bounds: one)
+        #expect(alone.refusal == nil)
+        #expect(alone.after.coefficient == [1, 0x1p-40 - 0x1p-30, 0.5] && alone.after.coefficientError == [0x1p-30, 0, 0])
+        #expect(alone.after.constantError == 0x1p-28)
+    }
+
+    @Test func whichRowsHoldAFreeColumn() {
+        let none = Double.infinity
+        // An equality row offers both directions: x₀ + 2x₁ = 3, x₁ free with ĉ = 2⁻⁴⁰ and
+        // E = 2⁻³⁰. Two pays on the one row (`R12_two_pays_reach_zero`): its lower side up to
+        // H = 2⁻³⁰ + 2⁻⁴⁰ (Δ₁ = 2E / 2 = 2⁻³⁰: x₀ gets 2⁻³⁰, the constant 3·2⁻³⁰), then its upper
+        // side down to 0 (Δ₂ = H / 2 = 2⁻³¹ + 2⁻⁴¹: x₀ gets that, the constant 3Δ₂). In all x₀
+        // 3·2⁻³¹ + 2⁻⁴¹ and the constant 9·2⁻³¹ + 3·2⁻⁴¹, each sum exact.
+        let equality = freeBounds([(0, 10), (-none, none)], rows: [(3, 3)])
+        let twoSides = freePaid(
+            freeSubstitution([1, 0x1p-40], errors: [0, 0x1p-30]), cut: freeShiftedCut(),
+            lp: freeProblem([[1, 2]], bounds: equality), bounds: equality)
+        #expect(twoSides.refusal == nil && twoSides.after.coefficient == [1, 0])
+        #expect(twoSides.after.coefficientError == [3 * 0x1p-31 + 0x1p-41, 0], "\(twoSides.after)")
+        #expect(twoSides.after.constantError == 9 * 0x1p-31 + 3 * 0x1p-41, "\(twoSides.after)")
+
+        // A row with two entries on the column is not used, a row whose entry on it is a stored
+        // 0 does not hold it, and a stored 0 on another column is not charged. x₁ free with the
+        // ordinary ĉ = 0.75, E = 2⁻²⁰; row 0 stores x₀ + x₁ + x₁ (two entries on x₁), row 1
+        // stores 0·x₀ + 2x₁ + x₂ ≤ 8, row 2 stores x₀ + 0·x₁ ≤ 4. Only row 1 holds x₁ (σ = −1,
+        // s = −1, of the cut like the others): c′ = ĉ − E, Δ = 2E / 2 = 2⁻²⁰, x₂ gets 2⁻²⁰ and
+        // the constant 8·2⁻²⁰ = 2⁻¹⁷; x₀, stored as 0 there, gets nothing.
+        let three = freeBounds([(0, 10), (-none, none), (0, 10)], rows: [(-none, 4), (-none, 8), (-none, 4)])
+        let stored: [(row: Int, col: Int, value: Double)] = [
+            (0, 0, 1), (0, 1, 1), (0, 1, 1), (1, 0, 0), (1, 1, 2), (1, 2, 1), (2, 0, 1), (2, 1, 0),
+        ]
+        let cutOfThree = freeShiftedCut([(3, 1, true, 4), (4, 1, true, 8), (5, 1, true, 4)])
+        let ordinary = freeSubstitution([1, 0.75, 0.5], errors: [0, 0x1p-20, 0])
+        let onlyRow1 = freePaid(ordinary, cut: cutOfThree, lp: freeProblem(stored, bounds: three, rows: 3), bounds: three)
+        #expect(onlyRow1.refusal == nil && onlyRow1.after.coefficient == [1, 0.75 - 0x1p-20, 0.5])
+        #expect(onlyRow1.after.coefficientError == [0, 0, 0x1p-20] && onlyRow1.after.constantError == 0x1p-17, "\(onlyRow1.after)")
+        // Without row 1, neither of the others holds x₁: `.unbounded` with it, and nothing paid.
+        let withoutRow1 = stored.filter { $0.row != 1 }
+        let none1 = freePaid(ordinary, cut: cutOfThree, lp: freeProblem(withoutRow1, bounds: three, rows: 3), bounds: three)
+        #expect(none1.refusal == .unbounded(column: 1))
+        // A stored 0 beside the one entry on the column is no entry: 0·x₁ + 2x₁ + x₂ ≤ 8 holds
+        // x₁ with 2, and pays as row 1 did.
+        let zeroBeside: [(row: Int, col: Int, value: Double)] = [(1, 1, 0), (1, 1, 2), (1, 2, 1)]
+        let besides = freePaid(ordinary, cut: cutOfThree, lp: freeProblem(zeroBeside, bounds: three, rows: 3), bounds: three)
+        #expect(besides.refusal == nil && freeSameBits(besides.after, onlyRow1.after), "\(besides.after)")
+    }
+
+    @Test func theSideOfTheCutComesFirstThenTheLargerEntryThenTheLowerRowThenTheLowerSide() {
+        // x₁ free with the ordinary ĉ = 0.75, E = 2⁻²⁰; x₀ and x₂ in [0, 10], 1 on x₀. Row 0:
+        // x₀ + 2x₁ ≤ 4, row 1: 4x₁ + x₂ ≤ 8, both s = −1, so c′ = ĉ − E either way. Which row
+        // paid shows in the column charged:
+        // - row 0: Δ = 2E / 2 = 2⁻²⁰, x₀ gets 2⁻²⁰, the constant 4·2⁻²⁰ = 2⁻¹⁸;
+        // - row 1: Δ = 2E / 4 = 2⁻²¹, x₂ gets 2⁻²¹, the constant 8·2⁻²¹ = 2⁻¹⁸.
+        let none = Double.infinity
+        let bounds = freeBounds([(0, 10), (-none, none), (0, 10)], rows: [(-none, 4), (-none, 8)])
+        let lp = freeProblem([[1, 2, 0], [0, 4, 1]], bounds: bounds)
+        let ordinary = freeSubstitution([1, 0.75, 0], errors: [0, 0x1p-20, 0])
+        let byRow0: [Double] = [0x1p-20, 0, 0]
+        let byRow1: [Double] = [0, 0, 0x1p-21]
+        for (terms, expected, why) in [
+            ([], byRow1, "neither row of the cut (both logicals basic): the larger |a|"),
+            ([(3, 1, true, 4)], byRow0, "row 0's upper side of the cut: before the larger |a|"),
+            ([(3, 1, false, 4)], byRow1, "a term on row 0's logical at lower: no side there is the cut's"),
+            ([(3, 1, true, 4), (4, 1, true, 8)], byRow1, "both of the cut: the larger |a|"),
+        ] as [([(column: Int32, gamma: Double, atUpper: Bool, bound: Double)], [Double], String)] {
+            let (refusal, after) = freePaid(ordinary, cut: freeShiftedCut(terms), lp: lp, bounds: bounds)
+            #expect(refusal == nil && after.coefficient == [1, 0.75 - 0x1p-20, 0], "\(why)")
+            #expect(after.coefficientError == expected && after.constantError == 0x1p-18, "\(why): \(after)")
+        }
+        // Equal |a|, row 1 being 2x₁ + x₂ ≤ 8: the lower row, row 0.
+        let equal = freePaid(ordinary, cut: freeShiftedCut(), lp: freeProblem([[1, 2, 0], [0, 2, 1]], bounds: bounds), bounds: bounds)
+        #expect(equal.after.coefficientError == byRow0 && equal.after.constantError == 0x1p-18, "\(equal.after)")
+        // An equality row x₀ + 2x₁ = 4: the lower side (s = +1, c′ = ĉ + E) before the upper
+        // (s = −1, c′ = ĉ − E), unless the upper is the cut's. Δ = 2⁻²⁰ either way: x₀ gets
+        // 2⁻²⁰, the constant 4·2⁻²⁰.
+        let equality = freeBounds([(0, 10), (-none, none), (0, 10)], rows: [(4, 4)])
+        let row = freeProblem([[1, 2, 0]], bounds: equality)
+        let lowerSide = freePaid(ordinary, cut: freeShiftedCut(), lp: row, bounds: equality)
+        #expect(lowerSide.after.coefficient == [1, 0.75 + 0x1p-20, 0] && lowerSide.after.coefficientError == byRow0)
+        let upperSide = freePaid(ordinary, cut: freeShiftedCut([(3, 1, true, 4)]), lp: row, bounds: equality)
+        #expect(upperSide.after.coefficient == [1, 0.75 - 0x1p-20, 0] && upperSide.after.coefficientError == byRow0)
+        #expect(lowerSide.after.constantError == 0x1p-18 && upperSide.after.constantError == 0x1p-18)
+    }
+
+    @Test func aSecondFreeColumnIsPaidByARowWithoutTheFirst() {
+        // x₀ in [0, 10] with the coefficient 1; x₁ free with ĉ = 0.75, E = 2⁻²⁰; x₂ free with
+        // ĉ = 0.5 and no error. Row 0: 2x₁ + 4x₂ ≤ 4, row 1: x₀ + 2x₂ ≤ 8, both of the cut.
+        // x₂ has a row of its own (rank 0), x₁'s only row holds x₂ (rank 1): x₁ is paid first,
+        // by row 0 (s = −1): c′ = 0.75 − 2⁻²⁰, Δ = 2⁻²⁰,
+        // x₂ gets 4·2⁻²⁰ = 2⁻¹⁸ before it is paid, the constant 4·2⁻²⁰ = 2⁻¹⁸. Then x₂: row 0
+        // holds x₁, which is paid (`R7_zero_entry_keeps_a_column` is what keeps it exact), so
+        // row 1 (s = −1): c′ = 0.5 − 2⁻¹⁸, Δ = 2·2⁻¹⁸ / 2 = 2⁻¹⁸, x₀ gets 2⁻¹⁸, the constant
+        // 8·2⁻¹⁸ = 2⁻¹⁵: in all 9·2⁻¹⁸.
+        let none = Double.infinity
+        let bounds = freeBounds([(0, 10), (-none, none), (-none, none)], rows: [(-none, 4), (-none, 8)])
+        let cut = freeShiftedCut([(3, 1, true, 4), (4, 1, true, 8)])
+        let first = freePaid(
+            freeSubstitution([1, 0.75, 0.5], errors: [0, 0x1p-20, 0]), cut: cut,
+            lp: freeProblem([[0, 2, 4], [1, 0, 2]], bounds: bounds), bounds: bounds)
+        #expect(first.refusal == nil && first.after.coefficient == [1, 0.75 - 0x1p-20, 0.5 - 0x1p-18], "\(first.after)")
+        #expect(first.after.coefficientError == [0x1p-18, 0, 0] && first.after.constantError == 9 * 0x1p-18, "\(first.after)")
+        // The mirror, the column with the error above the other: x₂ (ĉ = 0.75, E = 2⁻²⁰) by
+        // row 0, 4x₁ + 2x₂ ≤ 4, which gives x₁ its error; then x₁, below it, by row 1,
+        // x₀ + 2x₁ ≤ 8. The same numbers, the columns exchanged.
+        let mirror = freePaid(
+            freeSubstitution([1, 0.5, 0.75], errors: [0, 0, 0x1p-20]), cut: cut,
+            lp: freeProblem([[0, 4, 2], [1, 2, 0]], bounds: bounds), bounds: bounds)
+        #expect(mirror.refusal == nil && mirror.after.coefficient == [1, 0.5 - 0x1p-18, 0.75 - 0x1p-20], "\(mirror.after)")
+        #expect(mirror.after.coefficientError == [0x1p-18, 0, 0] && mirror.after.constantError == 9 * 0x1p-18)
+        // Without row 1 the one row holds both free columns, and neither can be ranked (fix
+        // cycle 2): `.unbounded` with x₁, the lowest column with an error, and nothing changed.
+        // (Cycle 1 paid x₁ by row 0 and refused with x₂, which was then left without a row.)
+        let onlyRow0 = freeBounds([(0, 10), (-none, none), (-none, none)], rows: [(-none, 4)])
+        let before = freeSubstitution([1, 0.75, 0.5], errors: [0, 0x1p-20, 0])
+        let unpaid = freePaid(
+            before, cut: freeShiftedCut([(3, 1, true, 4)]), lp: freeProblem([[0, 2, 4]], bounds: onlyRow0), bounds: onlyRow0)
+        #expect(unpaid.refusal == .unbounded(column: 1) && freeSameBits(unpaid.after, before), "\(unpaid)")
+    }
+
+    @Test func whatTheStepRefusesAndWhatItLeavesAlone() {
+        let (e, none) = (0x1p-20, Double.infinity)
+        let freeX1 = [(0.0, 10.0), (-none, none)]
+        let ordinary = freeSubstitution([1, 0.75], errors: [0, e])
+        // No row holds the free column: `.unbounded` with it. A row that holds it with no
+        // finite side: the same.
+        let noRow = freeBounds(freeX1, rows: [(-none, 4)])
+        #expect(freePaid(ordinary, cut: freeShiftedCut(), lp: freeProblem([[1, 0]], bounds: noRow), bounds: noRow).refusal
+            == .unbounded(column: 1))
+        let noSide = freeBounds(freeX1, rows: [(-none, none)])
+        #expect(freePaid(ordinary, cut: freeShiftedCut(), lp: freeProblem([[1, 2]], bounds: noSide), bounds: noSide).refusal
+            == .unbounded(column: 1))
+        // A coefficient or an error that is not finite, or an error below 0: `.notFinite`, as
+        // `weakenedCut` has it, whether a row could pay or not.
+        let oneSide = freeBounds(freeX1, rows: [(-none, 4)])
+        let lp = freeProblem([[1, 2]], bounds: oneSide)
+        for (c, error) in [(Double.nan, e), (.infinity, e), (-.infinity, e), (0.75, .nan), (0.75, .infinity), (0.75, -e)] {
+            let refusal = freePaid(freeSubstitution([1, c], errors: [0, error]), cut: freeShiftedCut(), lp: lp, bounds: oneSide).refusal
+            #expect(refusal == .notFinite, "ĉ \(c), E \(error)")
+        }
+        // No free column with an error: nothing changes, bit for bit (−0, a NaN error on a
+        // column with bounds, a free column whose error is 0).
+        let three = freeBounds([(0, 1), (-none, none), (-1, none)], rows: [(-none, 4)])
+        let quiet = freeSubstitution([-0.0, 0.3, 1e-300], errors: [.nan, 0, 5], constant: 0.1, constantError: 0x1p-60)
+        let untouched = freePaid(quiet, cut: freeShiftedCut(), lp: freeProblem([[1, 2, 3]], bounds: three), bounds: three)
+        #expect(untouched.refusal == nil && freeSameBits(untouched.after, quiet), "\(untouched.after)")
+        // A free column with error 0 that no row used touches keeps its numbers: x₂ free with
+        // 0.3 and no error, in row 1 only; x₁ is paid by row 0 (Δ = 2⁻²⁰: x₀ gets 2⁻²⁰).
+        let two = freeBounds([(0, 10), (-none, none), (-none, none)], rows: [(-none, 4), (-none, 5)])
+        let kept = freePaid(
+            freeSubstitution([1, 0.75, 0.3], errors: [0, e, 0]), cut: freeShiftedCut(),
+            lp: freeProblem([[1, 2, 0], [1, 0, 1]], bounds: two), bounds: two)
+        #expect(kept.refusal == nil && kept.after.coefficient == [1, 0.75 - e, 0.3] && kept.after.coefficientError == [e, 0, 0])
+    }
+
+    @Test func aColumnWithABoundIsNeverPaidHere() {
+        // Columns with one or two finite bounds keep their errors, whatever they are and
+        // whichever rows hold them: `weakenedCut` pays them.
+        let none = Double.infinity
+        let bounds = freeBounds([(0, none), (-none, 5), (-1, 1)], rows: [(-none, 4), (1, 1)])
+        let lp = freeProblem([[1, 2, 3], [0.5, 0.25, 0.125]], bounds: bounds)
+        let substitution = freeSubstitution([0x1p-40, 0.3, -7], errors: [0x1p-30, 0.1, 1e300], constant: 2, constantError: 0.5)
+        let (refusal, after) = freePaid(substitution, cut: freeShiftedCut([(3, 1, true, 4)]), lp: lp, bounds: bounds)
+        #expect(refusal == nil && freeSameBits(after, substitution), "\(after)")
+    }
+
+    // MARK: The order of the pays (fix cycle 2)
+
+    @Test func aHigherColumnWhoseRowsAllHoldALowerOneIsPaidFirst() {
+        // x₀ in [0, 10] with the coefficient 1; x₁ free with ĉ = 0.5, x₂ free with ĉ = 0.75, both
+        // with E = 2⁻²⁰. Row 0: x₀ + 2x₁ ≤ 8, x₁'s own; row 1: 4x₁ + 2x₂ ≤ 4, x₂'s only row,
+        // which holds x₁; every side is the upper one (s = −1). Ranks: x₁ 0 (row 0), x₂ 1 (row 1
+        // holds only x₁, ranked). x₂ is paid first, by row 1: c′ = 0.75 − 2⁻²⁰, Δ = 2E / 2 = 2⁻²⁰,
+        // x₁ gets 4·2⁻²⁰ = 2⁻¹⁸ (E₁ = 5·2⁻²⁰), the constant 4·2⁻²⁰ = 2⁻¹⁸. Then x₁ by row 0, the
+        // only row of it whose other free columns rank below it: c′ = 0.5 − 5·2⁻²⁰,
+        // Δ = 10·2⁻²⁰ / 2 = 5·2⁻²⁰, x₀ gets 5·2⁻²⁰, the constant 8·5·2⁻²⁰ = 5·2⁻¹⁷: in all
+        // 2⁻¹⁸ + 10·2⁻¹⁸ = 11·2⁻¹⁸. Every number is a double. (Cycle 1 paid x₁ first, by row 1,
+        // the larger entry, and refused with x₂.)
+        let none = Double.infinity
+        let bounds = freeBounds([(0, 10), (-none, none), (-none, none)], rows: [(-none, 8), (-none, 4)])
+        let (refusal, after) = freePaid(
+            freeSubstitution([1, 0.5, 0.75], errors: [0, 0x1p-20, 0x1p-20]), cut: freeShiftedCut([(3, 1, true, 8), (4, 1, true, 4)]),
+            lp: freeProblem([[1, 2, 0], [0, 4, 2]], bounds: bounds), bounds: bounds)
+        #expect(refusal == nil, "\(String(describing: refusal))")
+        #expect(after.coefficient == [1, 0.5 - 5 * 0x1p-20, 0.75 - 0x1p-20] && after.coefficientError == [5 * 0x1p-20, 0, 0], "\(after)")
+        #expect(after.constantError == 11 * 0x1p-18, "\(after.constantError)")
+    }
+
+    @Test func aColumnWithARowOfItsOwnLeavesTheOtherColumnAlone() {
+        // x₁ free with ĉ = 0.75, E = 2⁻²⁰; x₂ free with ĉ = 0.5 and no error. Row 0: x₀ + 2x₁ ≤ 8,
+        // x₁'s own; row 1 holds both and is x₂'s only row. x₁ prefers row 1, by the larger entry
+        // (4x₁ + 2x₂ ≤ 4) or as the side of the cut (2x₁ + 2x₂ ≤ 4, row 0 not of the cut). Ranks:
+        // x₁ 0, x₂ 1 (pulled in by row 1). x₂ comes first and has no error: skipped. x₁ may use
+        // row 0 only: c′ = 0.75 − 2⁻²⁰, Δ = 2⁻²⁰, x₀ gets 2⁻²⁰, the constant 8·2⁻²⁰ = 2⁻¹⁷; x₂
+        // keeps 0.5 and the error 0. (Cycle 1 used row 1 and refused with x₂.)
+        let none = Double.infinity
+        let bounds = freeBounds([(0, 10), (-none, none), (-none, none)], rows: [(-none, 8), (-none, 4)])
+        for (shared, terms) in [
+            ([0.0, 4, 2], [(3, 1, true, 8), (4, 1, true, 4)]), ([0.0, 2, 2], [(4, 1, true, 4)]),
+        ] as [([Double], [(column: Int32, gamma: Double, atUpper: Bool, bound: Double)])] {
+            let (refusal, after) = freePaid(
+                freeSubstitution([1, 0.75, 0.5], errors: [0, 0x1p-20, 0]), cut: freeShiftedCut(terms),
+                lp: freeProblem([[1, 2, 0], shared], bounds: bounds), bounds: bounds)
+            #expect(refusal == nil, "\(shared): \(String(describing: refusal))")
+            #expect(after.coefficient == [1, 0.75 - 0x1p-20, 0.5] && after.coefficientError == [0x1p-20, 0, 0], "\(shared): \(after)")
+            #expect(after.constantError == 0x1p-17, "\(shared): \(after.constantError)")
+        }
+    }
+
+    @Test func aChainOfThreeIsPaidFromTheTop() {
+        // x₁, x₂, x₃ free with ĉ = 0.5, 0.75, 0.625 and E = 2⁻²⁰ each; x₀ in [0, 10] with 1.
+        // Row 0: x₀ + 2x₁ ≤ 8 (x₁'s own), row 1: 4x₁ + 4x₂ ≤ 4, row 2: 4x₂ + 4x₃ ≤ 4 (s = −1
+        // everywhere). Ranks x₁ 0, x₂ 1, x₃ 2; paid x₃, x₂, x₁:
+        // - x₃ by row 2: c′ = 0.625 − 2⁻²⁰, Δ = 2E / 4 = 2⁻²¹, x₂ gets 4·2⁻²¹ (E₂ = 3·2⁻²⁰), the
+        //   constant 4·2⁻²¹ = 2⁻¹⁹;
+        // - x₂ by row 1 (row 2 holds x₃, ranked above): c′ = 0.75 − 3·2⁻²⁰, Δ = 6·2⁻²⁰ / 4 =
+        //   3·2⁻²¹, x₁ gets 4·3·2⁻²¹ (E₁ = 7·2⁻²⁰), the constant 3·2⁻¹⁹;
+        // - x₁ by row 0: c′ = 0.5 − 7·2⁻²⁰, Δ = 14·2⁻²⁰ / 2 = 7·2⁻²⁰, x₀ gets 7·2⁻²⁰, the
+        //   constant 8·7·2⁻²⁰ = 28·2⁻¹⁹: in all 32·2⁻¹⁹ = 2⁻¹⁴.
+        // (Cycle 1 paid x₁ first by row 1, then x₂ by row 2, and refused with x₃.)
+        let none = Double.infinity
+        let bounds = freeBounds(
+            [(0, 10), (-none, none), (-none, none), (-none, none)], rows: [(-none, 8), (-none, 4), (-none, 4)])
+        let (refusal, after) = freePaid(
+            freeSubstitution([1, 0.5, 0.75, 0.625], errors: [0, 0x1p-20, 0x1p-20, 0x1p-20]), cut: freeShiftedCut(),
+            lp: freeProblem([[1, 2, 0, 0], [0, 4, 4, 0], [0, 0, 4, 4]], bounds: bounds), bounds: bounds)
+        #expect(refusal == nil, "\(String(describing: refusal))")
+        #expect(after.coefficient == [1, 0.5 - 7 * 0x1p-20, 0.75 - 3 * 0x1p-20, 0.625 - 0x1p-20], "\(after)")
+        #expect(after.coefficientError == [7 * 0x1p-20, 0, 0, 0] && after.constantError == 0x1p-14, "\(after)")
+    }
+
+    @Test func aColumnPulledInByARowIsPaidAfterTheColumnThatUsedItOrTheRowIsNotAllowed() {
+        let none = Double.infinity
+        let bounds = freeBounds([(0, 10), (-none, none), (-none, none)], rows: [(-none, 8), (-none, 4)])
+        // Pulled in and ranked: x₁ (ĉ = 0.75, E = 2⁻²⁰) has the one row 2x₁ + 4x₂ ≤ 4, which
+        // holds x₂ (ĉ = 0.5, no error); x₂ has its own row x₀ + 2x₂ ≤ 8. Ranks x₂ 0, x₁ 1: x₁
+        // first (c′ = 0.75 − 2⁻²⁰, Δ = 2⁻²⁰, x₂ gets 2⁻¹⁸, the constant 2⁻¹⁸), then x₂ by its own
+        // row (c′ = 0.5 − 2⁻¹⁸, Δ = 2⁻¹⁸, x₀ gets 2⁻¹⁸, the constant 8·2⁻¹⁸): the numbers of
+        // `aSecondFreeColumnIsPaidByARowWithoutTheFirst`, rows in the other order. Cycle 1 gives
+        // them too.
+        let ranked = freePaid(
+            freeSubstitution([1, 0.75, 0.5], errors: [0, 0x1p-20, 0]), cut: freeShiftedCut(),
+            lp: freeProblem([[1, 0, 2], [0, 2, 4]], bounds: bounds), bounds: bounds)
+        #expect(ranked.refusal == nil && ranked.after.coefficient == [1, 0.75 - 0x1p-20, 0.5 - 0x1p-18], "\(ranked.after)")
+        #expect(ranked.after.coefficientError == [0x1p-18, 0, 0] && ranked.after.constantError == 9 * 0x1p-18)
+        // Pulled in and not ranked: row 1 stores x₂ twice (4x₁ + 2x₂ + 2x₂ ≤ 4), so x₂ has no
+        // row it holds in one entry. x₁ (ĉ = 0.75, E = 2⁻²⁰) prefers row 1 (the larger entry),
+        // which is not allowed: it holds x₂, unranked. Row 0, x₀ + 2x₁ ≤ 8, pays: c′ = 0.75 − 2⁻²⁰,
+        // Δ = 2⁻²⁰, x₀ gets 2⁻²⁰, the constant 8·2⁻²⁰ = 2⁻¹⁷; x₂ keeps its numbers. (Cycle 1 used
+        // row 1, charged x₂ twice, and refused with x₂.)
+        let twice: [(row: Int, col: Int, value: Double)] = [(0, 0, 1), (0, 1, 2), (1, 1, 4), (1, 2, 2), (1, 2, 2)]
+        let other = freePaid(
+            freeSubstitution([1, 0.75, 0.5], errors: [0, 0x1p-20, 0]), cut: freeShiftedCut(),
+            lp: freeProblem(twice, bounds: bounds, rows: 2), bounds: bounds)
+        #expect(other.refusal == nil && other.after.coefficient == [1, 0.75 - 0x1p-20, 0.5], "\(other)")
+        #expect(other.after.coefficientError == [0x1p-20, 0, 0] && other.after.constantError == 0x1p-17, "\(other.after)")
+        // Without row 0, x₁'s only row holds the unranked x₂: x₁ has no rank either, and the
+        // step refuses with x₁, the column with the error, nothing changed. (Cycle 1: x₂.)
+        let onlyRow1 = freeBounds([(0, 10), (-none, none), (-none, none)], rows: [(-none, 4)])
+        let alone = freeSubstitution([1, 0.75, 0.5], errors: [0, 0x1p-20, 0])
+        let refused = freePaid(
+            alone, cut: freeShiftedCut(), lp: freeProblem([(0, 1, 4), (0, 2, 2), (0, 2, 2)], bounds: onlyRow1, rows: 1),
+            bounds: onlyRow1)
+        #expect(refused.refusal == .unbounded(column: 1) && freeSameBits(refused.after, alone), "\(refused)")
+    }
+
+    @Test func twoFreeColumnsHeldTogetherByTheirRowsAreRefusedUnchanged() {
+        // x₁ and x₂ free, both rows hold both: 2x₁ + 2x₂ ≤ 4 and 2x₁ − 2x₂ ≥ −4. Neither has a row
+        // in which the other is ranked: no rank at all. `.unbounded` with the lowest column that
+        // has an error, the substitution bit for bit as it was. (Cycle 1 paid the first and
+        // refused with the other, the substitution changed.)
+        let none = Double.infinity
+        let bounds = freeBounds([(0, 10), (-none, none), (-none, none)], rows: [(-none, 4), (-4, none)])
+        let lp = freeProblem([[0, 2, 2], [0, 2, -2]], bounds: bounds)
+        for (errors, column) in [([0, 0, 0x1p-20], Int32(2)), ([0, 0x1p-20, 0x1p-20], 1)] as [([Double], Int32)] {
+            let before = freeSubstitution([1, 0.75, 0.5], errors: errors, constant: -3, constantError: 0x1p-30)
+            let (refusal, after) = freePaid(before, cut: freeShiftedCut(), lp: lp, bounds: bounds)
+            #expect(refusal == .unbounded(column: column) && freeSameBits(after, before), "\(errors): \(String(describing: refusal))")
+        }
+    }
+
+    @Test func notFiniteComesBeforeUnboundedWhicheverColumnComesFirst() {
+        // x₁ and x₂ free, no row holds either: each with an error would be `.unbounded`. A free
+        // column with an error whose coefficient or error is not finite makes it `.notFinite`,
+        // the lower column or the higher one, before any pay.
+        let none = Double.infinity
+        let bounds = freeBounds([(0, 10), (-none, none), (-none, none)], rows: [(-none, 4)])
+        let lp = freeProblem([[1, 0, 0]], bounds: bounds)
+        for (coefficient, errors) in [
+            ([1, 0.75, 0.5], [0, 0x1p-20, Double.nan]), ([1, 0.75, .infinity], [0, 0x1p-20, 0x1p-20]),
+            ([1, 0.75, 0.5], [0, Double.nan, 0x1p-20]), ([1, 0.75, 0.5], [0, 0x1p-20, -0x1p-20]),
+        ] as [([Double], [Double])] {
+            let refusal = freePaid(freeSubstitution(coefficient, errors: errors), cut: freeShiftedCut(), lp: lp, bounds: bounds).refusal
+            #expect(refusal == .notFinite, "\(coefficient), \(errors): \(String(describing: refusal))")
+        }
+    }
+
+    // MARK: The cuts of rows that touch a free column (the family of the finding's model)
+
+    /// One model of the family of `aRowThatTouchesAFreeColumnKeepsItsCut`: dense rows over x₀,
+    /// an integer column in [0, 10], and one or two free columns; a basis by its statuses; the
+    /// basic column whose row is cut; the free columns; the least violation of the cut at the
+    /// vertex, as measured; and the row outside the cut without which the cut is refused, for
+    /// the models that need one.
+    private struct FreeColumnModel {
+        var name: String
+        var rows: [[Double]]
+        var rl: [Double]
+        var ru: [Double]
+        var integer: [Int]
+        var status: [BasisStatus]
+        var rowOf: Int
+        var free: [Int]
+        var leastViolation = 1 - 3e-8
+        var needsRow: Int? = nil
+    }
+
+    /// The family. Every row is tight at the vertex of its basis but a row whose logical is
+    /// basic, every logical's side is the one its status names, and each row is accepted by
+    /// `gomoryRow` because its f₀, the fraction of the basic column's value at the vertex, is
+    /// inside [0.01, 0.99] and nothing it measures comes near the 1 of the cut.
+    ///
+    /// - **Cancellation** (the finding's own shape; the first model is the finding's): x₀ in
+    ///   [0, 10] integer, x₁ free and continuous, 3x₀ + p·x₁ ≤ r and −q·x₁ ≤ 0 (or the same rows
+    ///   written ≥), both structural columns basic: the vertex is (r/3, 0), the row of x₀ is
+    ///   x₀ + (1/3)·t₀ + (p/(3q))·t₁ = r/3 with f₀ = 1/3 or 2/3, every entry ≥ 0, and the cut on
+    ///   the continuous t's has x₁ cancelling: x₀ ≤ ⌊r/3⌋. In doubles x₁ gets a rounding with an
+    ///   error, 0 lies within it, and the two rows hold x₁ in opposite directions: two pays to 0
+    ///   (`R12_two_pays_reach_zero`).
+    /// - **Ordinary**: 3x₀ − p·x₁ ≤ r and −q·x₁ ≤ 0, the same vertex and f₀: the row of x₀ has
+    ///   −p/(3q) on t₁, whose γ is p/(3q)/(1 − f₀), and x₁ gets γ₀·p + γ₁·q > 0 (0.15 for the
+    ///   first). Both rows raise it (s = +1); x₁ can go to 1e6.
+    /// - **Own column**: x₁ free and integer, basic, the row of x₁: b·x₁ + a·x₀ ≤ r with x₀ at
+    ///   its lower bound 0, the vertex x₁ = r/b, f₀ its fraction. Scaled to its own column the
+    ///   row is x₁ + (a/b)·x₀ + (1/b)·t₀ = r/b; x₁ takes no part, and the term of t₀ gives it
+    ///   −γ₀·b, a product that rounds, an ordinary coefficient. One model has a second row and
+    ///   x₀ basic.
+    /// - **Two free columns** (in `freeTwoColumnModels` since fix cycle 2, whose order loses
+    ///   their cuts: `findingTheRanksLoseTheCutsOfTheTwoFreeColumnModels`): x₁ and x₂ free,
+    ///   3x₀ + p₁·x₁ + p₂·x₂ ≤ r, −q₁·x₁ ≤ 0 and −q₂·x₂ ≤ 0
+    ///   tight, a row on x₂ alone whose logical is basic. x₁ cancels and is brought to 0 by its
+    ///   two rows, the first row among them, which gives x₂ an error and holds the paid x₁ from
+    ///   then on. In the last model x₂ cancels as well and needs the direction of the first row,
+    ///   which only the row outside the cut offers: without it the cut is refused (`.cleaned`,
+    ///   a rounding kept on a free column). In the first two the row of x₀ carries x₂ with
+    ///   −2.2e-18, which `shifted` eliminates through the row outside the cut: its logical comes
+    ///   in as a term that `settleSmallTerms` raises to 2e-6 with the bound 50, which takes 1e-4
+    ///   off the cut at the vertex and leaves x₂ the real coefficient −1e-6, brought to 0 by
+    ///   −q₂·x₂ ≤ 0 alone (`R11_known_sign_reaches_zero`). The 1e-4 is `gomoryRow`'s, not the
+    ///   pays': their charges come to 1e-15 there.
+    private func freeColumnFamily() -> [FreeColumnModel] {
+        let none = Double.infinity
+        let twoUpper: [BasisStatus] = [.basic, .basic, .atUpper, .atUpper]
+        var family: [FreeColumnModel] = []
+        // Cancellation, the finding's model first.
+        for (p, q, r) in [(0.1, 0.7, 7.0), (0.3, 0.7, 7), (0.1, 0.3, 8), (0.7, 0.1, 10), (0.2, 0.6, 11), (0.3, 0.1, 5)] {
+            family.append(FreeColumnModel(
+                name: "cancellation 3x₀ + \(p)x₁ ≤ \(r), −\(q)x₁ ≤ 0", rows: [[3, p], [0, -q]], rl: [-none, -none], ru: [r, 0],
+                integer: [0], status: twoUpper, rowOf: 0, free: [1]))
+        }
+        family.append(FreeColumnModel(
+            name: "cancellation 3x₀ + 0.1x₁ ≤ 7, 0.7x₁ ≥ 0", rows: [[3, 0.1], [0, 0.7]], rl: [-none, 0], ru: [7, none],
+            integer: [0], status: [.basic, .basic, .atUpper, .atLower], rowOf: 0, free: [1]))
+        family.append(FreeColumnModel(
+            name: "cancellation −3x₀ − 0.1x₁ ≥ −7, −0.7x₁ ≤ 0", rows: [[-3, -0.1], [0, -0.7]], rl: [-7, -none], ru: [none, 0],
+            integer: [0], status: [.basic, .basic, .atLower, .atUpper], rowOf: 0, free: [1]))
+        family.append(FreeColumnModel(
+            name: "cancellation −3x₀ − 0.3x₁ ≥ −8, 0.7x₁ ≥ 0", rows: [[-3, -0.3], [0, 0.7]], rl: [-8, 0], ru: [none, none],
+            integer: [0], status: [.basic, .basic, .atLower, .atLower], rowOf: 0, free: [1]))
+        // Ordinary.
+        for (p, q, r) in [(0.1, 0.7, 7.0), (0.3, 0.7, 8), (0.7, 0.1, 10), (0.2, 0.6, 11)] {
+            family.append(FreeColumnModel(
+                name: "ordinary 3x₀ − \(p)x₁ ≤ \(r), −\(q)x₁ ≤ 0", rows: [[3, -p], [0, -q]], rl: [-none, -none], ru: [r, 0],
+                integer: [0], status: twoUpper, rowOf: 0, free: [1]))
+        }
+        family.append(FreeColumnModel(
+            name: "ordinary 3x₀ − 0.1x₁ ≤ 7, 0.7x₁ ≥ 0", rows: [[3, -0.1], [0, 0.7]], rl: [-none, 0], ru: [7, none],
+            integer: [0], status: [.basic, .basic, .atUpper, .atLower], rowOf: 0, free: [1]))
+        // Own column.
+        for (a, b, r) in [(0.3, 0.7, 2.0), (0.1, 0.3, 1), (0.7, 3, 7), (0.3, -0.7, 2)] {
+            family.append(FreeColumnModel(
+                name: "own column \(b)x₁ + \(a)x₀ ≤ \(r)", rows: [[a, b]], rl: [-none], ru: [r], integer: [0, 1],
+                status: [.atLower, .basic, .atUpper], rowOf: 1, free: [1]))
+        }
+        family.append(FreeColumnModel(
+            name: "own column 0.7x₁ + 0.3x₀ ≥ 2", rows: [[0.3, 0.7]], rl: [2], ru: [none], integer: [0, 1],
+            status: [.atLower, .basic, .atLower], rowOf: 1, free: [1]))
+        family.append(FreeColumnModel(
+            name: "own column 0.7x₁ + 0.3x₀ ≤ 2, x₀ − 0.2x₁ ≤ 1.3", rows: [[0.3, 0.7], [1, -0.2]], rl: [-none, -none],
+            ru: [2, 1.3], integer: [0, 1], status: twoUpper, rowOf: 1, free: [1]))
+        return family
+    }
+
+    /// The three models of the family with two free columns, which have their cut with fix cycle
+    /// 1 and lose it to the order of fix cycle 2 (`findingTheRanksLoseTheCutsOfTheTwoFreeColumnModels`).
+    private func freeTwoColumnModels() -> [FreeColumnModel] {
+        let none = Double.infinity
+        var family: [FreeColumnModel] = []
+        // Two free columns, a row outside the cut.
+        let outside: [BasisStatus] = [.basic, .basic, .basic, .atUpper, .atUpper, .atUpper, .basic]
+        family.append(FreeColumnModel(
+            name: "two free 3x₀ + 0.1x₁ + 0.2x₂ ≤ 7, −0.7x₁ ≤ 0, −0.3x₂ ≤ 0, 0.5x₂ ≤ 50",
+            rows: [[3, 0.1, 0.2], [0, -0.7, 0], [0, 0, -0.3], [0, 0, 0.5]], rl: [-none, -none, -none, -none],
+            ru: [7, 0, 0, 50], integer: [0], status: outside, rowOf: 0, free: [1, 2], leastViolation: 1 - 1.0001e-4))
+        family.append(FreeColumnModel(
+            name: "two free 3x₀ + 0.1x₁ + 0.2x₂ ≤ 7, −0.7x₁ ≤ 0, −0.3x₂ ≤ 0, −0.5x₂ ≥ −50",
+            rows: [[3, 0.1, 0.2], [0, -0.7, 0], [0, 0, -0.3], [0, 0, -0.5]], rl: [-none, -none, -none, -50],
+            ru: [7, 0, 0, none], integer: [0], status: outside, rowOf: 0, free: [1, 2], leastViolation: 1 - 1.0001e-4))
+        family.append(FreeColumnModel(
+            name: "two free 3x₀ + 0.3x₁ + 0.1x₂ ≤ 8, −0.1x₁ ≤ 0, −0.7x₂ ≤ 0, 0.25x₂ ≤ 10",
+            rows: [[3, 0.3, 0.1], [0, -0.1, 0], [0, 0, -0.7], [0, 0, 0.25]], rl: [-none, -none, -none, -none],
+            ru: [8, 0, 0, 10], integer: [0], status: outside, rowOf: 0, free: [1, 2], needsRow: 3))
+        return family
+    }
+
+    /// The problem of a model: x₀ in [0, 10], the free columns without bounds.
+    private func freeProblem(of model: FreeColumnModel) -> CompiledLP {
+        let n = model.rows[0].count
+        let xl = (0..<n).map { model.free.contains($0) ? -Double.infinity : 0 }
+        let xu = (0..<n).map { model.free.contains($0) ? Double.infinity : 10 }
+        return denseMIP(
+            c: [Double](repeating: 0, count: n), rows: model.rows, rl: model.rl, ru: model.ru, xl: xl, xu: xu,
+            integer: model.integer)
+    }
+
+    /// The vertex of a basis: every nonbasic structural column at the bound its status names
+    /// (0 for a free one), every row whose logical is nonbasic at the side its status names,
+    /// and the basic structural columns from those rows, by elimination with partial pivoting.
+    private func freeVertex(of lp: CompiledLP, status: [BasisStatus]) -> [Double] {
+        let n = lp.n
+        var x = [Double](repeating: 0, count: n)
+        for j in 0..<n where status[j] != .basic {
+            x[j] = status[j] == .atUpper ? lp.xu[j] : (lp.xl[j].isFinite ? lp.xl[j] : 0)
+        }
+        let unknowns = (0..<n).filter { status[$0] == .basic }
+        let equations = (0..<lp.m).filter { status[n + $0] != .basic }
+        var matrix = equations.map { i in unknowns.map { lp.a[i, $0] } }
+        var rhs = equations.map { i in
+            (0..<n).reduce(status[n + i] == .atUpper ? lp.ru[i] : lp.rl[i]) { $0 - (status[$1] == .basic ? 0 : lp.a[i, $1] * x[$1]) }
+        }
+        let size = unknowns.count
+        for col in 0..<size {
+            let pivot = (col..<size).max { abs(matrix[$0][col]) < abs(matrix[$1][col]) } ?? col
+            matrix.swapAt(col, pivot)
+            rhs.swapAt(col, pivot)
+            for r in (col + 1)..<size {
+                let factor = matrix[r][col] / matrix[col][col]
+                for c in col..<size { matrix[r][c] -= factor * matrix[col][c] }
+                rhs[r] -= factor * rhs[col]
+            }
+        }
+        var y = [Double](repeating: 0, count: size)
+        for r in stride(from: size - 1, through: 0, by: -1) {
+            var sum = rhs[r]
+            for c in (r + 1)..<size { sum -= matrix[r][c] * y[c] }
+            y[r] = sum / matrix[r][r]
+        }
+        for (t, j) in unknowns.enumerated() { x[j] = y[t] }
+        return x
+    }
+
+    /// Whether `x` is within the bounds of `lp` and every row within its sides, to 1e-12 of
+    /// the size of its terms.
+    private func freeHolds(_ lp: CompiledLP, _ x: [Double]) -> Bool {
+        for k in 0..<lp.n where !(x[k] >= lp.xl[k] && x[k] <= lp.xu[k]) { return false }
+        for i in 0..<lp.m {
+            var (activity, size) = (0.0, 0.0)
+            for k in 0..<lp.n {
+                activity += lp.a[i, k] * x[k]
+                size += abs(lp.a[i, k] * x[k])
+            }
+            let allowance = 1e-12 * (1 + size)
+            guard activity >= lp.rl[i] - allowance, activity <= lp.ru[i] + allowance else { return false }
+        }
+        return true
+    }
+
+    /// The feasible points of a grid: x₀ at every integer of [0, 10]; each free column, in
+    /// index order, at the values from −1e6 to 1e6 of `far` and at every value that puts a row
+    /// at one of its sides given the columns before it (the later ones at 0), and where it is
+    /// an integer column at the integers on either side of those and at −20 … 20.
+    private func freeGrid(of lp: CompiledLP, integer: Set<Int>) -> [[Double]] {
+        let far: [Double] = [-1e6, -1e3, -100, -10, -1, -0.5, 0, 0.5, 1, 10, 100, 1e3, 1e6]
+        var points: [[Double]] = [[]]
+        for k in 0..<lp.n {
+            var next: [[Double]] = []
+            for partial in points {
+                var values: Set<Double>
+                if lp.xl[k].isFinite && lp.xu[k].isFinite {
+                    values = Set(stride(from: lp.xl[k], through: lp.xu[k], by: 1))
+                } else {
+                    var list = far
+                    for i in 0..<lp.m where lp.a[i, k] != 0 {
+                        let before = partial.indices.reduce(0.0) { $0 + lp.a[i, $1] * partial[$1] }
+                        for side in [lp.rl[i], lp.ru[i]] where side.isFinite { list.append((side - before) / lp.a[i, k]) }
+                    }
+                    if integer.contains(k) {
+                        list = list.flatMap { [$0.rounded(.down), $0.rounded(.up)] } + (-20...20).map(Double.init)
+                    }
+                    values = Set(list)
+                }
+                for v in values.sorted() { next.append(partial + [v]) }
+            }
+            points = next
+        }
+        return points.filter { freeHolds(lp, $0) }
+    }
+
+    /// The cut of the row of `model` by the product's own steps, with the problem, the vertex
+    /// and the substitution before the step; `nil` for a row that `gomoryRow` refuses.
+    private func freeCutOfTheRow(of model: FreeColumnModel) throws -> (
+        lp: CompiledLP, point: [Double], unpaid: GomoryCuts.Substitution, today: Result<Cut, GomoryCuts.Refusal>,
+        result: Result<Cut, GomoryCuts.Refusal>
+    )? {
+        let lp = freeProblem(of: model)
+        let basis = Basis(status: model.status, basic: model.status.indices.filter { model.status[$0] == .basic }.map { Int32($0) })
+        let point = freeVertex(of: lp, status: model.status)
+        let row = try Tableau(lp: lp, basis: basis, x: point).row(ofBasicColumn: model.rowOf)
+        guard let gomory = try? GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: point).get() else { return nil }
+        var unpaid = GomoryCuts.Substitution(structuralColumns: lp.n)
+        unpaid.substituteStructurals(of: gomory)
+        unpaid.substituteLogicals(of: gomory, lp: lp)
+        let today = GomoryCuts.weakenedCut(of: unpaid, row: gomory, bounds: GomoryCuts.bounds(of: lp))
+        let result = GomoryCuts.gomoryCut(fromRow: row, lp: lp, basis: basis, x: point, minEfficacy: 0)
+        return (lp, point, unpaid, today, result)
+    }
+
+    @Test func theRowsOfAFamilyThatTouchesFreeColumnsKeepTheirCuts() throws {
+        // For each model of `freeColumnFamily`: the row is accepted by `gomoryRow`; without the
+        // step the cut is refused as `.unbounded` on a free column (the finding); with it a cut
+        // comes back, violated at the vertex by the whole 1 of the cut on the shifted variables
+        // less what the derivation and the cleaning take off (1e-9·(1 + |lower|) of §6.7 and
+        // the measured errors, 1e-8 at most here), and holding to 1e-9 at every feasible point
+        // of the grid, the points far out on a free column among them where the rows let it go
+        // there. Measured: violated by 0.99999998 to 0.999999998, 9 to 279 points a model, 11 of
+        // them at ±1e6 in each of the 10 models whose free column has a side open to it (the
+        // ordinary ones and all but the last of the own column); the least spare 2.5e-9, at the
+        // points on the cut x₀ = ⌊r/3⌋.
+        let family = freeColumnFamily()
+        #expect(family.count == 20)
+        var modelsFarOut = 0
+        for model in family {
+            let cutOfTheRow = try #require(try freeCutOfTheRow(of: model), "\(model.name): the row is refused")
+            if case .failure(.unbounded(let column)) = cutOfTheRow.today {
+                #expect(model.free.contains(Int(column)), "\(model.name): \(cutOfTheRow.today)")
+            } else {
+                Issue.record("\(model.name): no free column with an error, \(cutOfTheRow.unpaid)")
+            }
+            guard case .success(let cut) = cutOfTheRow.result else {
+                Issue.record("\(model.name): \(cutOfTheRow.result)")
+                continue
+            }
+            let (lp, point) = (cutOfTheRow.lp, cutOfTheRow.point)
+            let violation = cut.violation(at: point)
+            #expect(violation >= model.leastViolation && violation < 1, "\(model.name): \(violation)")
+            let grid = freeGrid(of: lp, integer: Set(model.integer))
+            var worst = (violation: -Double.infinity, at: [Double]())
+            for x in grid where cut.violation(at: x) > worst.violation { worst = (cut.violation(at: x), x) }
+            #expect(worst.violation <= 1e-9 && grid.count >= 9, "\(model.name): \(cut) at \(worst.at), \(grid.count) points")
+            let farOut = grid.filter { x in model.free.contains { abs(x[$0]) >= 1e6 } }.count
+            #expect(farOut == 0 || farOut == 11, "\(model.name): \(farOut) points far out")
+            if farOut > 0 { modelsFarOut += 1 }
+            // The row outside the cut is needed: without it the cut is refused.
+            if let needed = model.needsRow {
+                var without = model
+                without.rows.remove(at: needed)
+                without.rl.remove(at: needed)
+                without.ru.remove(at: needed)
+                without.status.remove(at: model.rows[0].count + needed)
+                let refused = try #require(try freeCutOfTheRow(of: without), "\(model.name) without row \(needed)")
+                #expect(freeRefusedAsCleaned(refused.result), "\(model.name) without row \(needed): \(refused.result)")
+            }
+        }
+        #expect(modelsFarOut == 10)
+    }
+
+    /// Whether the cut was refused by `Cut.clean`.
+    private func freeRefusedAsCleaned(_ result: Result<Cut, GomoryCuts.Refusal>) -> Bool {
+        if case .failure(.cleaned) = result { return true }
+        return false
+    }
+
+    // MARK: The rows refused for the order of the pays (fix cycle 2)
+
+    /// A generated problem of the session's 3,000: its `denseMIP` rows and bounds, its integer
+    /// columns, the statuses of the simplex's basis (columns, then logicals) and its point, the
+    /// basic column whose row is cut, and feasible points with the integer columns integer.
+    private struct FreeGeneratedRow {
+        var name: String
+        var rows: [[Double]]
+        var rl: [Double]
+        var ru: [Double]
+        var xl: [Double]
+        var xu: [Double]
+        var integer: [Int]
+        var status: [BasisStatus]
+        var point: [Double]
+        var rowOf: Int
+        var leastViolation: Double
+        var points: [[Double]]
+        /// `false` for the row that the order of fix cycle 2 does not give its cut
+        /// (`findingTheRowOf1295IsCleanedAfterTheRanks`).
+        var keptByTheOrder = true
+    }
+
+    /// The three rows. 1295 is the model of
+    /// `twoFreeColumnsThatShareTheirRowsArePaidInTheOrderThatWorks` with its 16 points (the
+    /// session checked them in exact fractions). 860 (case 2 of the brief: x₁ and x₃ free, x₃
+    /// has rows of its own): x₃ integer from −1e6 to 5, x₂ at five values of [−3.5, 2.25], x₀
+    /// from the equality row and x₁ every integer the second row allows. 788: x₂ fixed at −1,
+    /// x₃ from 7 to 1e6 (the rows give x₃ ≥ 6.6 or so), x₄ every integer the third row allows
+    /// with it, x₀ from the equality row and x₁, which only the row without sides holds, at
+    /// its bound and at 0.
+    private func freeRowsRefusedForTheOrder() -> [FreeGeneratedRow] {
+        let inf = Double.infinity
+        let at1295: [[Double]] = [
+            [1.75, -1.5, -18.5, 19, 10.4], [1.75, -1.5, -18.5, 19, 10], [-2.25, -1.5, 17.125, -18, 5],
+            [1.75, -5, -11.375, 14, 10], [-2, -1.5, 57.75, -59, 5], [1.75, -5, 12.5, -10, 10], [0, -40, 77.875, -49, 40],
+            [1, -3, 36, -35, 10], [1, -5, 14.625, -12, 10], [1.75, -3, 1, 0, 10], [1.75, -40, -1.375, 30, 40],
+            [0.5, -3, -13.875, 15, 10], [1, -40, -27.375, 56, 40], [-2, -3, 0, 0, 5], [-2.25, -1.5, 31.75, -33, 5],
+            [1.75, -40, 61, -32, 40],
+        ]
+        var at860: [[Double]] = []
+        for x3 in [-1e6, -1000, -100, -10, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5] {
+            for x2 in [-3.5, -1, 0, 1, 2.25] {
+                let x0 = 7.75 - x2 - 4 * x3
+                let (low, high) = ((6.216666666666667 - 0.1 * x2 + 0.7 * x3) / 2, (9.05 - 0.1 * x2 + 0.7 * x3) / 2)
+                for x1 in stride(from: low.rounded(.up), through: high.rounded(.down), by: 1) { at860.append([x0, x1, x2, x3]) }
+            }
+        }
+        var at788: [[Double]] = []
+        for x3 in Array(stride(from: 7.0, through: 30, by: 1)) + [100, 1000, 1e6] {
+            let (low, high) = ((3.15583 - 0.4583333333333333 * x3) / 0.15625, (4.6458 - 0.4583333333333333 * x3) / 0.15625)
+            for x4 in stride(from: low.rounded(.down) - 1, through: high.rounded(.up) + 1, by: 1) {
+                let x0 = (20.916666666666664 + 1.5 - 0.6666666666666666 * x3 - 0.125 * x4) / 4
+                for x1 in [1_000_000_006.0, 0] { at788.append([x0, x1, -1, x3, x4]) }
+            }
+        }
+        return [
+            FreeGeneratedRow(
+                name: "1295, row of x₃",
+                rows: [[-4, -1.5, -2, 0, -3], [-0.6666666666666666, -0.625, -3, -3, 2], [-1, 3, 4, 4, 0], [-0.125, 0.875, -3, 0, 4]],
+                rl: [-inf, 11.770833333333332, -7.73999, -inf], ru: [2.7600000001, 19.104166666666664, -4.25, inf],
+                xl: [-2.25, -inf, -inf, -inf, -0.5], xu: [1.75, -1.5, inf, inf, 1000000000003.5], integer: [3],
+                status: [.atUpper, .atUpper, .basic, .basic, .basic, .atUpper, .atUpper, .atUpper, .basic],
+                point: [1.75, -1.5, -19.380000000049996, 19.880000000049996, 10.416666666666666], rowOf: 3,
+                leastViolation: 0.99, points: at1295, keptByTheOrder: false),
+            FreeGeneratedRow(
+                name: "788, row of x₄",
+                rows: [[2, 0, 0, -0.1, 0.3333333333333333], [4, 0, 1.5, 0.6666666666666666, 0.125], [5, 0, -0.625, 0.375, 0],
+                       [0, -0.1, 4, 0, 4]],
+                rl: [-inf, 20.916666666666664, 24, -inf], ru: [9.8, 20.916666666666664, 25.48999, inf],
+                xl: [-999999995.75, -inf, -1, -inf, -inf], xu: [1000000004.25, 1000000006, -1, inf, inf], integer: [1, 2, 3, 4],
+                status: [.basic, .atUpper, .fixed, .basic, .basic, .atUpper, .fixed, .atLower, .basic],
+                point: [4.097058823529412, 1000000006, -1, 7.705882352941171, 7.129411764705881], rowOf: 4,
+                leastViolation: 0.9999, points: at788),
+            FreeGeneratedRow(
+                name: "860, row of x₁",
+                rows: [[1, 0, 1, 4], [0, -2, -0.1, 0.7000000000000001]], rl: [7.75, -9.05], ru: [7.75, -6.216666666666667],
+                xl: [-3.5, -inf, -3.5, -inf], xu: [inf, inf, 2.25, inf], integer: [1, 3],
+                status: [.atLower, .basic, .atUpper, .basic, .fixed, .atLower], point: [-3.5, 5.2, 2.25, 2.25], rowOf: 1,
+                leastViolation: 1 - 3e-8, points: at860),
+        ]
+    }
+
+    /// The cut of a generated row by the product's steps, with its problem.
+    private func freeCut(of model: FreeGeneratedRow) throws -> (lp: CompiledLP, result: Result<Cut, GomoryCuts.Refusal>) {
+        let n = model.rows[0].count
+        let lp = denseMIP(
+            c: [Double](repeating: 0, count: n), rows: model.rows, rl: model.rl, ru: model.ru, xl: model.xl,
+            xu: model.xu, integer: model.integer)
+        let basis = Basis(status: model.status, basic: model.status.indices.filter { model.status[$0] == .basic }.map { Int32($0) })
+        let row = try Tableau(lp: lp, basis: basis, x: model.point).row(ofBasicColumn: model.rowOf)
+        try #require((try? GomoryCuts.gomoryRow(row, lp: lp, basis: basis, x: model.point).get()) != nil, "\(model.name)")
+        return (lp, GomoryCuts.gomoryCut(fromRow: row, lp: lp, basis: basis, x: model.point, minEfficacy: 0))
+    }
+
+    @Test func theRowsRefusedForTheOrderOfThePaysHaveTheirCuts() throws {
+        // Each row is accepted by `gomoryRow` (its free columns have no entry in the tableau
+        // row) and was refused by cycle 1's step as `.unbounded` (788 with x₄, 860 with x₁:
+        // red-new-tests.log of fix cycle 2). With the order of the pays a cut comes back,
+        // violated at the point of the simplex, and holds to 1e-9 at every feasible point given
+        // (`freeHolds` to 1e-12 of the size of the rows), far ones among them. Measured: 788,
+        // violated by 0.99991777, 516 points, 20 with x₃ = 1e6 and x₄ near −2.9e6, 7.7 to spare
+        // at the least; 860, violated by 0.9999999755, 87 points, 6 with x₃ = −1e6 and x₀ near
+        // 4e6, 2.5e-8 to spare at the least. 1295 is not given its cut: a finding.
+        for model in freeRowsRefusedForTheOrder() where model.keptByTheOrder {
+            let (lp, result) = try freeCut(of: model)
+            guard case .success(let cut) = result else {
+                Issue.record("\(model.name): \(result)")
+                continue
+            }
+            let violation = cut.violation(at: model.point)
+            #expect(violation >= model.leastViolation && violation < 1, "\(model.name): \(violation), \(cut)")
+            let feasible = model.points.filter { freeHolds(lp, $0) }
+            var worst = (violation: -Double.infinity, at: [Double]())
+            for x in feasible where cut.violation(at: x) > worst.violation { worst = (cut.violation(at: x), x) }
+            #expect(worst.violation <= 1e-9 && feasible.count >= 16, "\(model.name): \(cut) at \(worst.at), \(feasible.count) points")
+            let farOut = feasible.filter { x in x.contains { abs($0) >= 1e6 && abs($0) < 1e8 } }.count
+            #expect(farOut > 0, "\(model.name): no point far out")
+        }
+    }
+
+    // MARK: findings
+
+    /// Fix cycle 2, finding 1 (the order as decided refuses rows that have their cut with
+    /// cycle 1). In the three models of the family with two free columns, x₁ cancels to
+    /// rounding noise, 0 lies inside [ĉ − E, ĉ + E], and it is brought to 0 by two rows of
+    /// opposite directions: its own −q₁·x₁ ≤ 0, which raises it, and the shared
+    /// 3x₀ + p₁·x₁ + p₂·x₂ ≤ r, which lowers it. Cycle 1 pays x₁ first, by both. The ranks give
+    /// x₁ rank 0 (its own row) and x₂ rank 1, so x₁ is paid last and may use its own row only:
+    /// the noise is paid upward and kept on a free column, below the floor, and `Cut.clean`
+    /// refuses the cut (`.cleaned`). What should hold: the cut that cycle 1 gives.
+    @Test func findingTheRanksLoseTheCutsOfTheTwoFreeColumnModels() throws {
+        for model in freeTwoColumnModels() {
+            let cutOfTheRow = try #require(try freeCutOfTheRow(of: model), "\(model.name): the row is refused")
+            withKnownIssue("fix cycle 2, finding 1: the ranks leave x₁ only its own row, which cannot bring it to 0") {
+                guard case .success(let cut) = cutOfTheRow.result else {
+                    Issue.record("\(model.name): \(cutOfTheRow.result)")
+                    return
+                }
+                #expect(cut.violation(at: cutOfTheRow.point) >= model.leastViolation, "\(model.name)")
+            }
+        }
+    }
+
+    /// Fix cycle 2, finding 2 (the red test of the brief is not repaired by the order as
+    /// decided). Problem 1295, row of x₃: before the step x₂ (ĉ = 4.4e-16, E = 1.1e-16) is noise
+    /// of known sign that needs a side that lowers it to reach 0, and only the second and the
+    /// third row offer one, both holding x₃; x₃ (−1.136) is an ordinary coefficient. The ranks:
+    /// x₂ 0 (the first row), x₃ 1. x₃ is paid first by a shared row, then x₂ by the first row
+    /// alone, which raises it: 8.9e-16 is kept on a free column below the floor 2.3e-5, and
+    /// `Cut.clean` refuses the cut (`.cleaned`; cycle 1: `.unbounded` with x₃). Both columns
+    /// are exact, as the brief says; exact is not kept. What should hold: the cut of
+    /// `twoFreeColumnsThatShareTheirRowsArePaidInTheOrderThatWorks`.
+    @Test func findingTheRowOf1295IsCleanedAfterTheRanks() throws {
+        let model = try #require(freeRowsRefusedForTheOrder().first { !$0.keptByTheOrder })
+        let (lp, result) = try freeCut(of: model)
+        withKnownIssue("fix cycle 2, finding 2: x₂ is paid last, by the one row that raises it, and kept as noise") {
+            guard case .success(let cut) = result else {
+                Issue.record("\(model.name): \(result)")
+                return
+            }
+            #expect(cut.violation(at: model.point) > 0.99)
+            #expect(model.points.filter { freeHolds(lp, $0) }.allSatisfy { cut.violation(at: $0) <= 1e-9 })
+        }
+    }
+}

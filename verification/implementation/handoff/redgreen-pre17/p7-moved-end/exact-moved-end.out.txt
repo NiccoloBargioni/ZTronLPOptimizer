@@ -1,0 +1,10 @@
+pairs sampled 200000, with a crossing that the rule moves: 144414
+1. the end read with its own rounding number is not implied by the removed row: 0
+2. the end read with no rounding number at all would not be implied: 0
+3. a point the end allows farther than g + 2 rho from the removed row: 0
+   farthest allowed point, in removal tolerances of the removed row:
+     as it was (the move added to the rounding number): 1.999842  at (lam, u, g) = (3.0, 0.001, 3.3330704626638105e-08)
+     repaired (the end's own rounding):                 0.999921  at (lam, u, g) = (3.0, 0.001, 3.3330704626638105e-08)
+   pairs whose farthest allowed point is beyond the removed row's tolerance: as it was 5630, repaired 0
+x + y = 1, x + y = 1 + 5e-08: g = 4.9999999918171056e-08; as it was the column may go down to 0.9999999500000001, missing the second row by 9.9999999836342113e-08; repaired down to 1.0, missing it by 4.9999999918171056e-08
+x + y = 1, x + y = 1 + 9e-08: g = 8.999999989711682e-08; as it was the column may go down to 0.9999999100000001, missing the second row by 1.7999999979423364e-07; repaired down to 1.0, missing it by 8.9999999897116822e-08

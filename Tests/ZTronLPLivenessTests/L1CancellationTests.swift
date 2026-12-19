@@ -37,7 +37,7 @@ enum LatencyBounds {
 }
 
 /// Rule L1: every loop that can run more than ~1 ms calls `gate.tick()`; cancellation is seen
-/// within the latency bound. Cancel at random points in 200 solves.
+/// within the latency bound. Cancel at random points in 240 solves (the sixth engine is the search with the default cuts, row CUT-16.3).
 @Suite(.serialized) struct L1CancellationLatencyTests {
     @Test func cancellationLatencyAcrossEngines() async throws {
         let lp = try LivenessProblems.lp()
@@ -57,6 +57,8 @@ enum LatencyBounds {
             try await duration { _ = try await InteriorPoint().solve(lp) },
             try await duration { _ = try await BranchAndBound().solve(mip, context: limited) },
             try await duration { _ = try await CPSAT().solve(mip, context: limited) },
+            // Row CUT-16.3: the search with the default cuts, whose root runs the cut loop.
+            try await duration { _ = try await BranchAndBound(cuts: .default).solve(mip, context: limited) },
         ]
 
         var rng = SeededGenerator(seed: 2026)
@@ -64,7 +66,7 @@ enum LatencyBounds {
         var interrupted = 0
         var statuses: [SolveStatus] = []
         for _ in 0..<40 {
-            for engine in 0..<5 {
+            for engine in 0..<6 {
                 let delay = rng.uniform(in: 0...min(windows[engine], LatencyBounds.window))
                 let sample: LivenessHarness.CancellationSample
                 switch engine {
@@ -72,7 +74,10 @@ enum LatencyBounds {
                 case 1: sample = await LivenessHarness.cancellationLatency(Simplex(.dual), problem: lp, after: delay)
                 case 2: sample = await LivenessHarness.cancellationLatency(InteriorPoint(), problem: lp, after: delay)
                 case 3: sample = await LivenessHarness.cancellationLatency(BranchAndBound(), problem: mip, after: delay)
-                default: sample = await LivenessHarness.cancellationLatency(CPSAT(), problem: mip, after: delay)
+                case 4: sample = await LivenessHarness.cancellationLatency(CPSAT(), problem: mip, after: delay)
+                default:
+                    sample = await LivenessHarness.cancellationLatency(
+                        BranchAndBound(cuts: .default), problem: mip, after: delay)
                 }
                 // A solve that had returned before it was cancelled has no latency.
                 if !sample.finishedFirst { latencies.append(sample.latency) }
@@ -80,13 +85,14 @@ enum LatencyBounds {
                 if sample.status.stopReason == .cancelled { interrupted += 1 }
             }
         }
-        #expect(statuses.count == 200)
+        #expect(statuses.count == 240)
         // Cancellation is a result, never an error, and nothing else can come back.
         for status in statuses {
             #expect(status == .optimal || status.stopReason == .cancelled, "unexpected status \(status)")
         }
         // The test only means something if a good share of the solves were really interrupted.
-        #expect(interrupted >= 60, "only \(interrupted) of 200 solves were interrupted")
+        // 30% of the solves, as it was of 200 before the sixth engine (review of group CUT-16, finding 5).
+        #expect(interrupted >= 72, "only \(interrupted) of 240 solves were interrupted")
         let p99 = LivenessHarness.quantile(latencies, 0.99)
         let worst = latencies.max() ?? 0
         #expect(p99 <= LatencyBounds.p99, "p99 cancellation latency \(p99 * 1000) ms")

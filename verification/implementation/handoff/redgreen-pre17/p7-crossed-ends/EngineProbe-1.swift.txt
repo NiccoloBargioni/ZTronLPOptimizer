@@ -1,0 +1,69 @@
+// A probe, not a test of the package: the seven solves on the models of the two findings
+// that hold step PRE-14.6 back, with the default rules (P7 is not among them). Scratch only.
+
+import Testing
+import ZTronLPBranchAndBound
+import ZTronLPCore
+import ZTronLPInteriorPoint
+import ZTronLPSimplex
+
+@Suite struct PRE14FindingsEngineProbe {
+    static let inf = Double.infinity
+
+    static func lp(rows: [[Double]], rl: [Double], ru: [Double], c: [Double], xl: [Double], xu: [Double], integer: Bool) -> CompiledLP {
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        for (i, row) in rows.enumerated() {
+            for (j, v) in row.enumerated() where v != 0 { entries.append((i, j, v)) }
+        }
+        let (m, n) = (rows.count, xl.count)
+        guard integer else {
+            return CompiledLP(a: SparseCSC.fromTriplets(rows: m, cols: n, entries), c: c, xl: xl, xu: xu, rl: rl, ru: ru)
+        }
+        entries.append((m, n, 1))
+        entries.append((m, n + 1, 1))
+        return CompiledLP(
+            a: SparseCSC.fromTriplets(rows: m + 1, cols: n + 2, entries), c: c + [1, 1], xl: xl + [0, 0], xu: xu + [3, inf],
+            rl: rl + [1.5], ru: ru + [inf], integerColumns: [Int32(n)])
+    }
+
+    @Test func probe() async throws {
+        let inf = Self.inf
+        typealias Model = (name: String, rows: [[Double]], rl: [Double], ru: [Double], c: [Double], xl: [Double], xu: [Double])
+        let cases: [Model] = [
+            ("gap 0.09: -1e6 <= x+y <= 0, x+y >= 0.09", [[1, 1], [1, 1]], [-1e6, 0.09], [0, inf], [1, 1], [-1, -1], [1, 1]),
+            ("gap 2e-7, small bounds: -1 <= x+y <= 0, x+y >= 2e-7", [[1, 1], [1, 1]], [-1, 2e-7], [0, inf], [1, 1], [-1, -1], [1, 1]),
+            ("gap 1e-3 at 1e6: x+y <= 1e6, x+y >= 1e6+1e-3", [[1, 1], [1, 1]], [-inf, 1e6 + 1e-3], [1e6, inf], [1, 1], [0, 0], [1e7, 1e7]),
+            ("ratio 1000: x+y <= 0, 1000x+1000y >= 9e-5", [[1, 1], [1000, 1000]], [-inf, 9e-5], [0, inf], [1, 1], [-1, -1], [1, 1]),
+            ("chain", [[1e6, 1e6], [1, 1 - 5e-11], [2e6, 2e6]], [-1, -inf, 1.000002], [1, 5e-7, inf], [0, 0], [-1, 0], [1, 1]),
+        ]
+        for item in cases {
+            let lp = Self.lp(rows: item.rows, rl: item.rl, ru: item.ru, c: item.c, xl: item.xl, xu: item.xu, integer: false)
+            let mixed = Self.lp(rows: item.rows, rl: item.rl, ru: item.ru, c: item.c, xl: item.xl, xu: item.xu, integer: true)
+            let n = item.xl.count
+            let pre = Presolve.run(lp)
+            let withP7 = Presolve.run(lp, options: Presolve.Options(rules: Presolve.Options.Rules.all.union([.duplicateRows])))
+            let dual = try await Simplex(.dual).solve(lp)
+            let primal = try await Simplex(.primal).solve(lp)
+            let dualOff = try await Simplex(.dual, presolve: false).solve(lp)
+            let primalOff = try await Simplex(.primal, presolve: false).solve(lp)
+            let interior = try await InteriorPoint().solve(lp)
+            let interiorOff = try await InteriorPoint(presolve: false).solve(lp)
+            let search = try await BranchAndBound().solve(mixed)
+            func x(_ p: [Double]?) -> String { p.map { "\(Array($0.prefix(n)))" } ?? "-" }
+            func outcome(_ p: Presolve) -> String {
+                switch p.outcome {
+                case .solved: return "solved"
+                case .reduced: return "reduced \(p.reduced.m)x\(p.reduced.n) rows [\(p.reduced.rl), \(p.reduced.ru)]"
+                default: return "\(p.outcome)"
+                }
+            }
+            print("PPROBE \(item.name)")
+            print("PPROBE    presolve, default rules: \(outcome(pre))")
+            print("PPROBE    presolve, with P7: \(outcome(withP7))")
+            print("PPROBE    dual \(dual.status) \(x(dual.primal)) | primal \(primal.status) \(x(primal.primal))")
+            print("PPROBE    dual,off \(dualOff.status) \(x(dualOff.primal)) | primal,off \(primalOff.status) \(x(primalOff.primal))")
+            print("PPROBE    ipm \(interior.status) \(x(interior.primal)) | ipm,off \(interiorOff.status) \(x(interiorOff.primal))")
+            print("PPROBE    b&b \(search.status) \(x(search.primal))")
+        }
+    }
+}

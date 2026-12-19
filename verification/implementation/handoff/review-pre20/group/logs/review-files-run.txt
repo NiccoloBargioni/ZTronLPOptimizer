@@ -1,0 +1,19 @@
+PRE-20.1 interior point: 60 instances, optimal 60, did not converge warnings 0, second solves without presolve 5
+✔ Test theInteriorPointSolvesThePlantedFamily() passed after 0.551 seconds.
+PRE-20 review gap 1: 55 answers with presolve, largest relative gap between objective and the duals' bound 1.3916788854222463e-14
+✔ Test theDualsWithPresolveProveTheObjectiveOnTheModelAsGiven() passed after 0.595 seconds.
+✘ Test theOptimumOfStepThreesInstanceIsUnique(_:) recorded an issue with 1 argument seed → 36 at InteriorPointUniqueOptimaFindingTests.swift:51:9: Expectation failed: widest.move <= 1e-6
+PRE-20.2 objective: 60 instances, largest relative difference 5.497990658458287e-15
+✔ Test interiorPointAndSimplexAgreeOnTheObjective() passed after 0.852 seconds.
+✘ Test theOptimumOfStepThreesInstanceIsUnique(_:) recorded an issue with 1 argument seed → 37 at InteriorPointUniqueOptimaFindingTests.swift:51:9: Expectation failed: widest.move <= 1e-6
+✘ Test theOptimumOfStepThreesInstanceIsUnique(_:) recorded an issue with 1 argument seed → 3 at InteriorPointUniqueOptimaFindingTests.swift:51:9: Expectation failed: widest.move <= 1e-6
+✘ Test theOptimumOfStepThreesInstanceIsUnique(_:) recorded an issue with 1 argument seed → 42 at InteriorPointUniqueOptimaFindingTests.swift:51:9: Expectation failed: widest.move <= 1e-6
+PRE-20 review confirmation, crossover none: 60 instances, largest difference 6.115229883613527e-09, largest violation 1.9537138831116833e-08, largest gap of the duals 6.299200793735509e-09
+✔ Test presolveKeepsTheAnswerWithoutCrossover() passed after 1.273 seconds.
+PRE-20.4 presolve on and off: 60 instances, largest relative difference 1.0995981316916634e-14, largest violation 1.4210854715202004e-14, presolve removed something on 60, second solves without presolve 5
+✔ Test presolveKeepsTheInteriorPointAnswer() passed after 1.462 seconds.
+✘ Test theOptimumOfStepThreesInstanceIsUnique(_:) recorded an issue with 1 argument seed → 6 at InteriorPointUniqueOptimaFindingTests.swift:51:9: Expectation failed: widest.move <= 1e-6
+✘ Test theOptimumOfStepThreesInstanceIsUnique(_:) with 5 test cases failed after 1.488 seconds with 5 issues.
+PRE-20.3 unique optima: 60 instances, largest difference between the engines 4.1744385725905886e-14, from the known point: interior point 3.9968028886505635e-14, simplex 3.907985046680551e-14, presolve removed something on 60
+✔ Test interiorPointAndSimplexAgreeOnUniqueOptima() passed after 1.917 seconds.
+✘ Test run with 7 tests in 4 suites failed after 1.918 seconds with 5 issues.

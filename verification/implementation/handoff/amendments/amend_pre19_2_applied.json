@@ -1,0 +1,14 @@
+{
+ "step": "PRE-19.2",
+ "cells": [
+  {
+   "old": "Presolve on and off, dual method. | `presolveKeepsTheObjectiveDual`",
+   "add": " **Built and applied 2026-12-14.** Both solves must be optimal; the difference is taken relative to max(1, abs(objective without presolve))."
+  },
+  {
+   "old": "agree to 1e-9·max(1, abs(objective)) on the family. | Sonnet 5.5 · medium | no |",
+   "add": " **Green.** Largest relative difference 6.9e-15 on the 60. The presolve removes a row or a column on all 60. 5 of the 60 answers carry the warning of a second solve without presolve: there the answer is that run's, not the postsolve's. Seen red by a shift of 1e-6."
+  }
+ ],
+ "note": "Built by the author of step 1. 8 s in the journal."
+}

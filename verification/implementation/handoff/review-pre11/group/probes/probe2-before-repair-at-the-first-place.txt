@@ -1,0 +1,20 @@
+PROBE2 refusedBesideInfeasible: presolve outcome=reduced record=Optional(2) reduced=2x2 ray=Optional([0.0, 0.0, 1.0]) check=Optional(Optional(0.0))
+PROBE2 refusedBesideInfeasible simplex dual: with=infeasible obj=nil refusedWarning=false iters=2 | without=infeasible obj=nil
+PROBE2 refusedBesideInfeasible simplex primal: with=infeasible obj=nil refusedWarning=false iters=2 | without=infeasible obj=nil
+PROBE2 refusedBesideInfeasible ipm lite: with=infeasible obj=nil refusedWarning=true iters=10 | without=infeasible iters=10
+PROBE2 refusedBesideInfeasible ipm none: with=numericalFailure("the interior point did not converge (prima obj=nil refusedWarning=true iters=10 | without=numericalFailure("the interior point did not converge (prima iters=10
+PROBE2 robustFallFarSingleton: presolve outcome=solved record=Optional(0) reduced=0x0 ray=Optional([1.0, -999999999.9999999]) check=Optional(Optional(0.0))
+PROBE2 robustFallFarSingleton simplex dual: with=unbounded obj=nil refusedWarning=false iters=0 | without=numericalFailure("an unbounded ray could not be verified") obj=nil
+PROBE2 robustFallFarSingleton simplex primal: with=unbounded obj=nil refusedWarning=false iters=0 | without=numericalFailure("an unbounded ray could not be verified") obj=nil
+PROBE2 robustFallFarSingleton ipm lite: with=numericalFailure("an unbounded ray could not be verified") obj=nil refusedWarning=true iters=16 | without=numericalFailure("an unbounded ray could not be verified") iters=16
+PROBE2 robustFallFarSingleton ipm none: with=numericalFailure("the interior point stalled (primal residua obj=nil refusedWarning=true iters=16 | without=numericalFailure("the interior point stalled (primal residua iters=16
+PROBE2 robustFallNearSingleton: presolve outcome=solved record=Optional(0) reduced=0x0 ray=Optional([1.0, -1000.0]) check=Optional(nil)
+PROBE2 robustFallNearSingleton simplex dual: with=unbounded obj=nil refusedWarning=false iters=0 | without=unbounded obj=nil
+PROBE2 robustFallNearSingleton simplex primal: with=unbounded obj=nil refusedWarning=false iters=0 | without=unbounded obj=nil
+PROBE2 robustFallNearSingleton ipm lite: with=unbounded obj=nil refusedWarning=false iters=0 | without=unbounded iters=17
+PROBE2 robustFallNearSingleton ipm none: with=unbounded obj=nil refusedWarning=false iters=0 | without=numericalFailure("the interior point did not converge (prima iters=17
+PROBE2 thinAfterP6: presolve outcome=solved record=Optional(1) reduced=0x0 ray=Optional([-1.0, 1.0]) check=Optional(Optional(0.0))
+PROBE2 thinAfterP6 simplex dual: with=unbounded obj=nil refusedWarning=false iters=0 | without=optimal obj=Optional(2.0)
+PROBE2 thinAfterP6 simplex primal: with=unbounded obj=nil refusedWarning=false iters=0 | without=optimal obj=Optional(2.0)
+PROBE2 thinAfterP6 ipm lite: with=optimal obj=Optional(2.0) refusedWarning=true iters=4 | without=optimal iters=4
+PROBE2 thinAfterP6 ipm none: with=optimal obj=Optional(1.9999999982658538) refusedWarning=true iters=4 | without=optimal iters=4

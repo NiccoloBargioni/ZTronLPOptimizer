@@ -1,0 +1,11 @@
+--- orig/Sources/ZTronLPInteriorPoint/InteriorPoint.swift	2026-12-13 00:12:49
++++ pkg/Sources/ZTronLPInteriorPoint/InteriorPoint.swift	2026-12-13 00:24:48
+@@ -154,7 +154,7 @@
+         var foundInfeasible = false
+         if case .infeasible = pre.outcome { foundInfeasible = true }
+         if pre.unboundedColumn != nil, !foundInfeasible,
+-            !Simplex.presolveRayHolds(pre, on: original, tolerance: tolerances.dualFeasibility) {
++            !Simplex.presolveRayHolds(pre, on: original, tolerance: Tolerances.default.dualFeasibility) {
+             warnings.append(Simplex.refusedPresolveRay)
+             await sink.warn(Simplex.refusedPresolveRay)
+             return try await solve(

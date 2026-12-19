@@ -25,7 +25,7 @@ struct Cut: Sendable {
     /// The separator the cut comes from.
     var family: CutFamily
     /// `(lower − a·x*) / ‖a‖₂` at the point the cut was separated from; 0 until
-    /// `setEfficacy(at:)` or `clean(against:minEfficacy:at:)` has set it.
+    /// `setEfficacy(at:)` or `clean(against:minEfficacy:at:lower:upper:)` has set it.
     var efficacy: Double
 
     /// The cut `Σ coefficients[t]·x[columns[t]] ≥ lower`.
@@ -172,10 +172,15 @@ struct Cut: Sendable {
 
     // MARK: Cleaning (§6.7)
 
-    /// §6.7: a coefficient whose magnitude is below this fraction of the cut's largest is
-    /// dropped. Such an entry is rounding noise of the separator next to the terms that carry
-    /// the cut, and as an entry of the LP it would be an ill-scaled row for the factorization.
-    static let dropRatio = BranchAndBoundConstants.dropRatio
+    /// §6.7: the fraction of the cut's largest coefficient magnitude below which a coefficient
+    /// is dropped or raised to that fraction: 2 / `maxDynamism`, which is fl(2 / 1e6), a little
+    /// below 2e-6. Such an entry is small next to the terms that carry the cut, often the
+    /// rounding of a separator, and as an entry of the LP it would make an ill-scaled row for
+    /// the factorization. With every coefficient at this fraction of the largest or above, the
+    /// largest is at most 5e5 times the smallest (`A3e_spread_2e6` of
+    /// `verification/lean/CutAccounting.lean`, for the exact 2 / 10⁶; a little more than 5e5
+    /// with the doubles), half of what `maxDynamism` allows.
+    static let floorRatio = BranchAndBoundConstants.floorRatio
 
     /// A product of two doubles of at least this magnitude, 2⁻⁹¹⁸, has a rounding error that is
     /// itself a double, so `fma(a, b, −a·b)` gives that error exactly. Below it the error can
@@ -191,7 +196,11 @@ struct Cut: Sendable {
     /// §6.7: after the checks, the right-hand side of a Gomory cut is lowered by this much
     /// times `1 + |lower|`. Its coefficients come out of a factorized basis with rounding
     /// errors of that relative order, so the computed inequality can sit that far inside the
-    /// true one and cut off an integer point on its boundary.
+    /// true one and cut off an integer point on its boundary. A MIR cut is lowered by as
+    /// much, as §6.10 step 5 has it. `MIRCuts` rounds each of its numbers to the safe side,
+    /// so no rounding of its own needs this; of a point that the solver admits a little
+    /// outside a row or a bound it covers 1e-9·(1 + |lower|) and no more, which is less than
+    /// such a point can miss the cut by (v0.2 §13.17, item 50 (a)).
     static let gomoryRelaxation = BranchAndBoundConstants.gomoryRelaxation
 
     /// §6.7: a cut may have `max(supportFloor, n / 2)` terms, `n` the structural columns of the
@@ -200,32 +209,67 @@ struct Cut: Sendable {
     static let supportFloor = BranchAndBoundConstants.supportFloor
 
     /// The cut made fit to become a row of `lp`, or `nil` when it is rejected (§6.7). `x` is the
-    /// point the cut was separated from, one value per structural column of `lp`.
+    /// point the cut was separated from, one value per structural column of `lp`. `lower` and
+    /// `upper` are the bounds of the structural columns that the cleaning works against, one
+    /// pair per column; those of `lp`, `lp.xl` and `lp.xu`, when none are given.
     ///
     /// **Before anything else** a cut whose `lower` or one of whose coefficients is NaN or
     /// infinite is rejected (a separator's overflow, or an inequality with `lower = +∞` that
     /// holds nowhere). Such a row stops `CompiledLP.appendingRows`, and no step below may turn
     /// it into a finite one. Rejecting a cut is always valid: no inequality is added.
     ///
-    /// **Part 1: small coefficients.** A term `a_k·x_k` with `|a_k| < dropRatio · max_j |a_j|` is
-    /// dropped and `lower` is lowered by the largest value the term can take over the column's
-    /// bounds in `lp`: `a_k·xu_k` for `a_k > 0`, `a_k·xl_k` for `a_k < 0`. Why the result is
-    /// implied by the cut: for every `x` within the bounds,
-    /// `Σ_{j≠k} a_j·x_j ≥ lower − a_k·x_k ≥ lower − max {a_k·x_k : xl_k ≤ x_k ≤ xu_k}`.
-    /// When that maximum is infinite nothing finite is implied, and the cut is rejected. The
-    /// new `lower` is computed by `loweredBound`, which never rounds it up. The result holds
-    /// wherever the cut and the bounds of `lp` hold: clean against the problem the cut goes into.
-    /// A stored zero (the initializers store none) is dropped as it is: `0·x_k` is 0.
+    /// **Part 1: small coefficients.** The floor is `floorRatio` times the largest coefficient
+    /// magnitude. A coefficient at the floor or above stays as it is, and its column is asked
+    /// for no bound. A term `a_k·x_k` with `|a_k|` below the floor goes one of two ways, with
+    /// `l_k` and `u_k` the bounds of its column:
+    /// - **dropped**: the term is left out and `lower` is lowered by the largest value the term
+    ///   can take over the bounds, `a_k·u_k` for `a_k > 0` and `a_k·l_k` for `a_k < 0`. For
+    ///   every `x` within the bounds `Σ_{j≠k} a_j·x_j ≥ lower − a_k·x_k ≥ lower − that value`
+    ///   (`A4a_drop_pos`, `A4a_drop_neg` of `verification/lean/CutAccounting.lean`);
+    /// - **raised**: the coefficient becomes the floor with its sign, and `lower` moves by
+    ///   what the change of the coefficient is worth at the other bound: by
+    ///   `(floor − a_k)·l_k` for `a_k > 0`, where `x_k − l_k ≥ 0` takes a larger coefficient,
+    ///   and by `−(floor − |a_k|)·u_k` for `a_k < 0`, where `u_k − x_k ≥ 0` does
+    ///   (`A4b_raise_pos`, `A4b_raise_neg`). A column raised about the bound 0 leaves `lower`
+    ///   as it is.
+    ///
+    /// Which of the two: the bound of a drop is the upper one for `a_k > 0` and the lower for
+    /// `a_k < 0`, and a raise needs the other. A bound that is infinite, or a NaN, is none.
+    /// With both, the way that takes less of the cut's violation at `x` is used, the drop on
+    /// a tie: a drop takes `|a_k|` times the distance of `x_k` from the bound it is dropped
+    /// at, a raise `(floor − |a_k|)` times its distance from the other (`A4c_drop_pos`,
+    /// `A4c_drop_neg`, `A4c_raise_pos`, `A4c_raise_neg`; a distance is `u_k − x_k` or
+    /// `x_k − l_k`, negative for a point outside the bounds, as in the theorems; a cost that
+    /// is not a number drops the term). With one bound only, the way that bound allows,
+    /// whatever it takes: nothing holds the cost of it, and a cut can lose all of its
+    /// violation to one coefficient that is far from its only bound (the efficacy test of part
+    /// 2 then rejects it). With neither bound the cut is rejected: nothing finite is implied
+    /// without the term, and the term cannot stay.
+    ///
+    /// **Validity does not depend on the choice**, nor on how the floor and the costs round
+    /// (they are computed to nearest): each way gives a cut that holds wherever the cut and
+    /// the bounds hold, and so do any number of them together, with any right-hand side that
+    /// is not above the exact one (`A4d_cleaned`). The new `lower` is computed by
+    /// `loweredBound`, which never rounds it up: once for a drop, and twice for a raise, the
+    /// term `a_k·x_k` taken out at the bound and the term with the floor put in at it. A
+    /// stored zero (the initializers store none) is dropped as it is: `0·x_k` is 0.
+    ///
+    /// After part 1 the largest coefficient is the one it was (`A3e_largest_unchanged`: only
+    /// a coefficient below the floor is touched, and the floor is below the largest) and no
+    /// coefficient is below the floor.
     ///
     /// **Part 2: rejections**, of the cut that part 1 left. In this order:
-    /// - a `lower` that moving the dropped terms made `−∞`, and a cut without terms
+    /// - a `lower` that moving the terms made `−∞`, and a cut without terms
     ///   (`0 ≥ lower` cuts off nothing, or everything on the strength of a rounding error);
-    /// - largest over smallest coefficient magnitude above `maxDynamism`;
-    /// - more than `max(supportFloor, lp.n / 2)` terms;
+    /// - largest over smallest coefficient magnitude above `maxDynamism`. A guard: with no
+    ///   coefficient below the floor the ratio is at most 1 / `floorRatio`, and no cut is
+    ///   known to reach it;
+    /// - more than `max(supportFloor, lp.n / 2)` terms. A raised coefficient is a term;
     /// - efficacy at `x` below `minEfficacy`, or NaN. The efficacy is the cleaned cut's and is
     ///   stored in the result.
     ///
-    /// **Part 3: relaxation by family.** A `.gomory` cut that passed gets
+    /// **Part 3: relaxation by family.** A `.gomory` cut that passed, and a `.mir` cut as
+    /// one (§6.10 step 5 has it so; `gomoryRelaxation` says what that covers), gets
     /// `lower − gomoryRelaxation·(1 + |lower|)` as its right-hand side: a smaller `lower` with
     /// the same terms is implied by the cut (`a·x ≥ lower ≥ lower − δ` for δ ≥ 0, and a
     /// subtraction of a non-negative double never rounds above its first operand). A
@@ -238,36 +282,57 @@ struct Cut: Sendable {
     ///
     /// What comes back has finite coefficients, none zero, on ascending columns, at least one
     /// term and a finite `lower`: it can be handed to `CompiledLP.appendingRows` as
-    /// `(columns, coefficients, lower, +∞)`.
+    /// `(columns, coefficients, lower, +∞)`. It holds wherever the cut and the bounds worked
+    /// against hold: clean against the bounds of the problem the cut goes into.
     ///
-    /// - Precondition: every column of the cut is in `0..<lp.n`, and `x.count == lp.n`.
-    func clean(against lp: CompiledLP, minEfficacy: Double, at x: [Double]) -> Cut? {
+    /// - Precondition: every column of the cut is in `0..<lp.n`, `x.count == lp.n`, and
+    ///   `lower` and `upper`, when given, have `lp.n` entries.
+    func clean(
+        against lp: CompiledLP, minEfficacy: Double, at x: [Double], lower: [Double]? = nil, upper: [Double]? = nil
+    ) -> Cut? {
         assert(isWellFormed, "Cut: columns must be strictly ascending, one coefficient each")
+        let (xl, xu) = (lower ?? lp.xl, upper ?? lp.xu)
+        precondition(xl.count == lp.n && xu.count == lp.n, "Cut: one pair of bounds per structural column")
         guard isFinite else { return nil }
 
         var largest = 0.0
         for a in coefficients where abs(a) > largest { largest = abs(a) }
-        let threshold = Cut.dropRatio * largest
+        let floor = Cut.floorRatio * largest
         var cleaned = self
         cleaned.columns.removeAll(keepingCapacity: true)
         cleaned.coefficients.removeAll(keepingCapacity: true)
         for t in columns.indices {
             let a = coefficients[t]
             if a == 0 { continue }
-            if abs(a) < threshold {
-                let j = Int(columns[t])
-                let bound = a > 0 ? lp.xu[j] : lp.xl[j]
-                guard bound.isFinite else { return nil }
-                cleaned.lower = Cut.loweredBound(cleaned.lower, dropping: a, at: bound)
-            } else {
+            guard abs(a) < floor else {
                 cleaned.columns.append(columns[t])
                 cleaned.coefficients.append(a)
+                continue
+            }
+            let j = Int(columns[t])
+            // A drop needs the bound where the term is largest, a raise the other one.
+            let (dropAt, raiseAt) = a > 0 ? (xu[j], xl[j]) : (xl[j], xu[j])
+            guard dropAt.isFinite || raiseAt.isFinite else { return nil }
+            // What each way takes of the violation at x. Written so that a tie, and a cost that
+            // is not a number, drop the term; a way without its bound is not taken.
+            let dropCost = abs(a) * (a > 0 ? dropAt - x[j] : x[j] - dropAt)
+            let raiseCost = (floor - abs(a)) * (a > 0 ? x[j] - raiseAt : raiseAt - x[j])
+            if dropAt.isFinite && !(raiseAt.isFinite && raiseCost < dropCost) {
+                cleaned.lower = Cut.loweredBound(cleaned.lower, dropping: a, at: dropAt)
+            } else {
+                // The term a·x_j goes out at the bound and the term raised·x_j comes in at it:
+                // lower + (raised − a)·raiseAt, never above.
+                let raised = a > 0 ? floor : -floor
+                cleaned.lower = Cut.loweredBound(
+                    Cut.loweredBound(cleaned.lower, dropping: a, at: raiseAt), dropping: -raised, at: raiseAt)
+                cleaned.columns.append(columns[t])
+                cleaned.coefficients.append(raised)
             }
         }
 
         guard cleaned.lower.isFinite, !cleaned.columns.isEmpty else { return nil }
-        // The largest magnitude is never dropped, so it is the largest of what remains; every
-        // remaining magnitude is positive and finite.
+        // The largest magnitude is never dropped or raised, so it is the largest of what
+        // remains; every remaining magnitude is positive and finite.
         var smallest = largest
         for a in cleaned.coefficients where abs(a) < smallest { smallest = abs(a) }
         if largest / smallest > Cut.maxDynamism { return nil }
@@ -275,11 +340,15 @@ struct Cut: Sendable {
         cleaned.setEfficacy(at: x)
         guard cleaned.efficacy >= minEfficacy else { return nil }   // false for a NaN as well
 
-        if cleaned.family == .gomory {
+        // Exhaustive: a new family does not compile until it is said whether it is relaxed.
+        switch cleaned.family {
+        case .gomory, .mir:
             cleaned.lower -= Cut.gomoryRelaxation * (1 + abs(cleaned.lower))
             guard cleaned.lower.isFinite else { return nil }        // |lower| at the top of the range
             cleaned.setEfficacy(at: x)
             guard cleaned.efficacy >= minEfficacy else { return nil }
+        case .knapsackCover:
+            break
         }
         return cleaned
     }
@@ -287,7 +356,10 @@ struct Cut: Sendable {
     /// `lower − a·bound` in doubles, **never above** its exact value: the right-hand side of a
     /// cut after the term `a·x_k` is dropped at `bound`, the end of the column's range where
     /// the term is largest. Rounding the exact value up, by however little, would make the cut
-    /// stronger than what was proved; rounding it down only weakens it.
+    /// stronger than what was proved; rounding it down only weakens it. (A raise of `clean`
+    /// calls it twice at the other end of the range: for the term taken out there, and with
+    /// the coefficient negated for the raised term put in. Two results that are not above
+    /// their exact values give one that is not above the exact sum.)
     ///
     /// The result is the exact value when the product `a·bound` is a double (and of magnitude
     /// at least `exactProductFloor`, or zero) and the difference is one too: a term such as

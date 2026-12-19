@@ -1,0 +1,33 @@
+# Guard (B) before and after, on the tolerances of the test's sweep and on a wider one:
+# where does the new guard refuse a tolerance the old one accepted, and does the search then
+# admit a binary at 2 (thrU = fl(1 + fl(f + fl(r*1))) >= 2)?
+import math
+from fractions import Fraction as F
+r = 1e4 * 2.0**-52
+oracle = 1e-9 * (1 + 2 * 2.0**-52)  # productUpward(1e-9, 1 + 2ulp): checked below
+def sum_up(x, y):
+    s = x + y
+    return math.nextafter(s, math.inf) if F(x) + F(y) - F(s) > 0 else s
+def prod_up(x, y):
+    p = x * y
+    if x == 0 or y == 0: return p
+    return math.nextafter(p, math.inf) if F(x) * F(y) - F(p) > 0 else p
+oracle = prod_up(1e-9, 1 + 2 * 2.0**-52)
+def col_tol(f): return max(sum_up(f, prod_up(r, 1.0)), oracle)
+def search_admits_two(f): return 2.0 <= 1.0 + (f + r * 1.0)
+f = 0.9999999999977794
+for _ in range(40): f = math.nextafter(f, -math.inf)
+rows = []
+for _ in range(2000):
+    T = col_tol(f)
+    old, new = T < 1, sum_up(1.0, T) < 2
+    rows.append((f, T, old, new, search_admits_two(f)))
+    f = math.nextafter(f, math.inf)
+diff = [x for x in rows if x[2] and not x[3]]
+print("tolerances where the old guard accepts and the new refuses:", len(diff))
+for f, T, old, new, two in diff[:3] + diff[-3:]:
+    print(f"  f={f!r} T={T.hex()} search admits 2: {two}")
+print("of them, the search admits no binary at 2:", sum(1 for x in diff if not x[4]))
+print("old guard accepts while the search admits 2:", sum(1 for x in rows if x[2] and x[4]))
+print("new guard accepts while the search admits 2:", sum(1 for x in rows if x[3] and x[4]))
+print("T values refused by the new guard and accepted by the old:", sorted({x[1].hex() for x in diff}))

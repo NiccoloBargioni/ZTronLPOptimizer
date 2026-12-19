@@ -1,0 +1,24 @@
+--- /Users/admin/Documents/ZTronLPOptimizer/Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 06:25:08
++++ Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 07:59:47
+@@ -1068,6 +1068,11 @@
+             }
+         }
+         return (terms, dropped)
++    }
++
++    /// The stub of the fix cycle's tests: the row as it came.
++    static func scaledToOwnColumn(_ row: Tableau.Row, structuralColumns n: Int) -> Tableau.Row {
++        row
+     }
+ 
+     /// §6.5 steps 2 and 3 for a whole row of the tableau: the Gomory mixed-integer cut
+@@ -1131,7 +1136,8 @@
+         _ row: Tableau.Row, lp: CompiledLP, basis: Basis, x: [Double], bounds: Bounds? = nil, integer: [Bool]? = nil
+     ) -> Result<GomoryRow, Refusal> {
+         let shiftedRow: Shifted
+-        switch shifted(row, lp: lp, basis: basis, x: x, bounds: bounds, integer: integer) {
++        let scaled = scaledToOwnColumn(row, structuralColumns: lp.n)
++        switch shifted(scaled, lp: lp, basis: basis, x: x, bounds: bounds, integer: integer) {
+         case .success(let result): shiftedRow = result
+         case .failure(let refusal): return .failure(refusal)
+         }

@@ -1,0 +1,53 @@
+
+    /// Found while CUT-12.1 was built (strength, not validity: no cut is wrong). The bounds that the
+    /// rows imply go to the Gomory separator alone (row CUT-12.1), and the LP keeps its own. Where
+    /// they move the end that a basic column is measured from, the tableau row can have no
+    /// fraction left, and its cut is lost; the LP, which does not know the bound either, stays
+    /// where it is. Here the loop ends with 0 and the integer optimum is 1, which the
+    /// problem's own bounds reach in a round and the LP with the implied bounds reaches without a
+    /// cut (`propagatedBoundsCanCostTheCutOfARow`).
+    ///
+    /// What would hold: the implied bounds given to the LP as well, as HiGHS does (§13.17, item
+    /// 46). Not built.
+    @Test func theLoopLosesNoCutToThePropagatedBounds() async throws {
+        let lp = denseMIP(c: [0, 1], rows: [[2, 1]], rl: [1], ru: [1], xl: [-1, 0], xu: [1, 3], integer: [0, 1])
+        let cutTests = CutTests()
+        let result = try await cutTests.roundsRun(try await cutTests.roundsRoot(lp))
+        #expect(result.bound >= 1 - 1e-6, "\(result.bound), refused \(result.summary.gomoryRowsRefused)")
+    }
+
+    /// Review of CUT-12, finding 7, its first case (low). A loop that starts without a bound and
+    /// whose rounds give none has nothing that could move, and the stall rule does not see it:
+    /// −∞ − (−∞) is a NaN, which is not below the threshold. Here the costs are so large that the
+    /// bound of a round overflows, and the loop runs to `maxRounds`. It ends either way.
+    @Test func roundsWithoutABoundAreStalled() async throws {
+        let cutTests = CutTests()
+        let lp = denseMIP(c: [-1e308], rows: [[1]], rl: [-.infinity], ru: [2.5], xu: [10], integer: [0])
+        let solved = try await cutTests.roundsRoot(lp)
+        var gate = WorkGate(deadline: .none)
+        let result = try await CutLoop.runCutLoop(
+            lp: lp, x: solved.x, basis: solved.basis, objective: -.infinity, options: .default,
+            tolerances: .default, context: SolveContext(),
+            separator: { result in
+                var cut = Cut(columns: [0], coefficients: [1], atMost: result.x[0] - 4e-5, family: .gomory)
+                cut.setEfficacy(at: result.x)
+                return ([cut], [])
+            }, gate: &gate)
+        try #require(result.bound == -Double.infinity && result.summary.rounds > 0, "\(result.bound)")
+        #expect(result.summary.rounds == 3)
+    }
+
+    /// Review of CUT-12, finding 9 (low). The rows of the cuts are named `cut1`, `cut2`, …
+    /// (row CUT-11.2), and a problem can have a row of that name already: two rows then share it.
+    @Test func aCutRowHasANameOfItsOwn() async throws {
+        let cutTests = CutTests()
+        let lp = denseMIP(
+            c: [8, 11, 6, 4], rows: [[1, 1, 1, 1]], rl: [-.infinity], ru: [4], xu: [1, 1, 1, 1],
+            integer: [0, 1, 2, 3], sense: .maximize
+        ).appendingRows(
+            [(columns: [0, 1, 2, 3], coefficients: [5, 7, 4, 3], lower: -.infinity, upper: 14)], names: ["cut1"])
+        let result = try await cutTests.roundsRun(try await cutTests.roundsRoot(lp))
+        try #require(result.summary.rounds > 0)
+        #expect(Set(result.lp.names.rows).count == result.lp.m, "\(result.lp.names.rows)")
+    }
+}

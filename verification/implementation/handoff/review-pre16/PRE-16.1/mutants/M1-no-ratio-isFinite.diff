@@ -1,0 +1,11 @@
+--- pkg/Sources/ZTronLPCore/Model/PresolveRules+DuplicateColumns.swift
++++ pkg/Sources/ZTronLPCore/Model/PresolveRules+DuplicateColumns.swift
+@@ -526,7 +526,7 @@
+     static func mergedBounds(
+         keptLower: Double, keptUpper: Double, removedLower: Double, removedUpper: Double, ratio: Double
+     ) -> (lower: Double, upper: Double)? {
+-        guard ratio.isFinite, ratio != 0 else { return nil }
++        guard ratio != 0 else { return nil }
+         // A column with a finite value to take, and no NaN (a NaN compares false).
+         guard keptLower < .infinity, keptUpper > -.infinity, removedLower < .infinity, removedUpper > -.infinity
+         else { return nil }

@@ -1,0 +1,56 @@
+import Testing
+import ZTronLPCore
+import ZTronLPInteriorPoint
+import ZTronLPSimplex
+import ZTronLPTestSupport
+
+/// A probe of repair B and of step 6, not a test of the suite: it prints the measurements.
+struct Pre11rEngineProbe {
+    static func tied(_ c: Double, _ k: Double, equality: Bool = true) -> CompiledLP {
+        CompiledLP(
+            a: SparseCSC.fromTriplets(rows: 1, cols: 2, [(row: 0, col: 0, value: -k), (row: 0, col: 1, value: 1.0)]),
+            c: [-c, 0], xl: [0, 0], xu: [.infinity, .infinity], rl: [0], ru: [equality ? 0 : .infinity])
+    }
+    static func short(_ status: SolveStatus) -> String { String("\(status)".prefix(70)) }
+    static func base(_ seed: UInt64) -> ConstructedInstance {
+        var options = ConstructedOptions()
+        options.degenerate = seed % 5 == 1
+        options.freeColumns = seed % 5 == 2
+        options.rangeRows = seed % 5 == 3
+        options.maximize = seed % 5 == 4
+        return InstanceGenerator.constructedOptimum(
+            rows: 8 + Int(seed % 9), columns: 20 + Int(seed % 13), seed: 7_000 + seed, options: options)
+    }
+
+    /// Per engine: how many of `models` are answered unbounded, optimal, something else; how
+    /// many carry the warning of a second solve; which.
+    static func tally(_ name: String, _ models: [CompiledLP]) async throws {
+        for engine in ["dual", "primal", "ipm-lite", "ipm-none"] {
+            var unbounded = 0, optimal = 0, other = 0, again: [Int] = [], others: [String] = []
+            for (index, lp) in models.enumerated() {
+                let status: SolveStatus
+                let warnings: [String]
+                switch engine {
+                case "dual": let a = try await Simplex(.dual).solve(lp); (status, warnings) = (a.status, a.warnings)
+                case "primal": let a = try await Simplex(.primal).solve(lp); (status, warnings) = (a.status, a.warnings)
+                case "ipm-lite": let a = try await InteriorPoint(crossover: .lite).solve(lp); (status, warnings) = (a.status, a.warnings)
+                default: let a = try await InteriorPoint(crossover: .none).solve(lp); (status, warnings) = (a.status, a.warnings)
+                }
+                if status == .unbounded { unbounded += 1 } else if status == .optimal { optimal += 1 } else { other += 1; others.append("\(index):\(short(status))") }
+                if warnings.contains(Simplex.refusedPresolveRay) { again.append(index) }
+            }
+            print("PROBE-B \(name) \(engine): unbounded \(unbounded), optimal \(optimal), other \(other), second solves \(again.count) \(again), others \(others.prefix(6))")
+        }
+    }
+
+    @Test func measure() async throws {
+        let falls = [Self.tied(1e-5, 1e3), Self.tied(1e-5, 1e3, equality: false), Self.tied(1e-3, 1e5), Self.tied(0.05, 1e6)]
+        try await Self.tally("thin falls", falls)
+        try await Self.tally("unbounded suite of 20", InstanceGenerator.unboundedSuite(count: 20, seed: 1301, maxSize: (30, 60)).map(\.lp))
+        try await Self.tally("100 bases made unbounded", (UInt64(0)..<100).map { InstanceGenerator.unbounded(from: Self.base($0)).lp })
+        try await Self.tally("100 planted free singletons", (UInt64(0)..<100).map {
+            InstanceGenerator.planted(Self.base($0), columns: 4, seed: $0, kinds: [.freeSingleton]).lp
+        })
+        try await Self.tally("100 planting bases", (UInt64(0)..<100).map { Self.base($0).lp })
+    }
+}

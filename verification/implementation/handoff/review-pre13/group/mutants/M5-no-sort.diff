@@ -1,0 +1,11 @@
+--- PresolveRules+DuplicateRows.swift
++++ PresolveRules+DuplicateRows.swift
+@@ -114,7 +114,7 @@
+             ascending = false
+             break
+         }
+-        if ascending {
++        if ascending || true {
+             let divisor = first.value
+             return (entries.map { $0.column }, entries.map { $0.value / divisor }, divisor)
+         }

@@ -1,0 +1,11 @@
+--- Sources/ZTronLPSimplex/Simplex.swift
++++ Sources/ZTronLPSimplex/Simplex.swift
+@@ -265,7 +265,7 @@
+                     base: SolveRecord(
+                         status: .unbounded, primal: x, seconds: secondsSince(started), warnings: warnings,
+                         violation: violation),
+-                    method: method, basis: pre.expandBasis(Basis(status: [], basic: []), primal: []), iterations: 0,
++                    method: method, basis: pre.expandBasis(Basis(status: [], basic: [])), iterations: 0,
+                     phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: ray, dualRay: nil)
+             }
+             let objective = original.objective(at: x)

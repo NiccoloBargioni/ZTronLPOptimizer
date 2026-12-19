@@ -1,0 +1,68 @@
+// A probe, not a test of the package: what every engine answers where a row with one
+// column is against a bound and the column also stands in another row. Scratch copy only.
+
+import Testing
+import ZTronLPBranchAndBound
+import ZTronLPCore
+import ZTronLPInteriorPoint
+import ZTronLPSimplex
+
+@Suite struct NeighboursEngineProbe {
+    static let inf = Double.infinity
+
+    static func lp(rows: [[Double]], rl: [Double], ru: [Double], c: [Double], xl: [Double], xu: [Double], integer: Bool) -> CompiledLP {
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        for (i, row) in rows.enumerated() {
+            for (j, v) in row.enumerated() where v != 0 { entries.append((i, j, v)) }
+        }
+        let n = xl.count
+        let m = rows.count
+        guard integer else {
+            return CompiledLP(a: SparseCSC.fromTriplets(rows: m, cols: n, entries), c: c, xl: xl, xu: xu, rl: rl, ru: ru)
+        }
+        // An integer column i in [0, 3] and a column w ≥ 0 with `i + w ≥ 1.5`, cost 1 each.
+        entries.append((m, n, 1))
+        entries.append((m, n + 1, 1))
+        return CompiledLP(
+            a: SparseCSC.fromTriplets(rows: m + 1, cols: n + 2, entries), c: c + [1, 1], xl: xl + [0, 0], xu: xu + [3, inf],
+            rl: rl + [1.5], ru: ru + [inf], integerColumns: [Int32(n)])
+    }
+
+    @Test func probe() async throws {
+        let r = 1e6
+        let inf = Self.inf
+        typealias Model = (name: String, rows: [[Double]], rl: [Double], ru: [Double], c: [Double], xl: [Double], xu: [Double])
+        var cases: [Model] = []
+        for eps in [1e-8, 5e-8] {
+            cases.append(("same pass eps \(eps)", [[1, r], [0, 1]], [r, 1 + eps], [r, inf], [1, 2 * r], [0, 0], [r, 1]))
+            cases.append(("later pass eps \(eps)", [[1, r, 0], [0, 1, 1], [0, 0, 1]], [r, 6 + eps, 5], [r, inf, 5], [1, 2 * r, 0], [0, 0, 0], [r, 1, 10]))
+            cases.append(("third column eps \(eps)", [[1, r, 0, 1], [0, 1, 1, 0], [0, 0, 1, 0]], [r + 1, 6 + eps, 5], [r + 1, inf, 5], [1, 2 * r, 0, 0.5], [0, 0, 0, 0], [r + 1, 1, 10, 1]))
+            cases.append(("merge eps \(eps)", [[1, 1, 0, 0], [3, 3, 0, 0], [0, 1, 1e-4, 0], [0, 1, 0, -1]], [1, -inf, 1, 1 + eps], [inf, 20, 1, inf], [1, 1, 0, 1], [0, 0, 0, 0], [1, 1, 1e4, inf]))
+        }
+        for item in cases {
+            let lp = Self.lp(rows: item.rows, rl: item.rl, ru: item.ru, c: item.c, xl: item.xl, xu: item.xu, integer: false)
+            let mixed = Self.lp(rows: item.rows, rl: item.rl, ru: item.ru, c: item.c, xl: item.xl, xu: item.xu, integer: true)
+            let n = item.xl.count
+            let pre = Presolve.run(lp)
+            let dual = try await Simplex(.dual).solve(lp)
+            let primal = try await Simplex(.primal).solve(lp)
+            let dualOff = try await Simplex(.dual, presolve: false).solve(lp)
+            let primalOff = try await Simplex(.primal, presolve: false).solve(lp)
+            let interior = try await InteriorPoint().solve(lp)
+            let interiorOff = try await InteriorPoint(presolve: false).solve(lp)
+            let search = try await BranchAndBound().solve(mixed)
+            func x(_ p: [Double]?) -> String { p.map { "\(Array($0.prefix(n)))" } ?? "-" }
+            let outcome: String
+            switch pre.outcome {
+            case .solved: outcome = "solved"
+            case .reduced: outcome = "reduced \(pre.reduced.m)x\(pre.reduced.n)"
+            default: outcome = "\(pre.outcome)"
+            }
+            print("NPROBE \(item.name) | presolve \(outcome)")
+            print("NPROBE    dual \(dual.status) \(x(dual.primal)) | primal \(primal.status) \(x(primal.primal))")
+            print("NPROBE    dual,off \(dualOff.status) \(x(dualOff.primal)) | primal,off \(primalOff.status) \(x(primalOff.primal))")
+            print("NPROBE    ipm \(interior.status) \(x(interior.primal)) | ipm,off \(interiorOff.status) \(x(interiorOff.primal))")
+            print("NPROBE    b&b \(search.status) \(x(search.primal))")
+        }
+    }
+}

@@ -1,0 +1,202 @@
+--- /private/tmp/claude-501/s/883988362370/scratchpad/kit/C/base/Cuts.swift	2026-12-18 01:31:40
++++ Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift	2026-12-18 01:48:20
+@@ -27,10 +27,31 @@
+     /// is read as 0, which keeps at most one cut per direction (see `normalized`).
+     public var maxParallelism: Double = 0.9
+ 
++    /// What the cut loop does once its slack cuts have gone (§6.4). The specification leaves the
++    /// choice open (v0.2 §13.17, item 47); both ways are built, and a measurement decides later.
++    public enum AfterDropping: Sendable, Hashable, CaseIterable {
++        /// Nothing more: the tree starts from the point, the objective and the reduced costs of
++        /// the loop's last re-solve, which had every cut, and from what is left of its basis.
++        /// This is the specification's row (CUT-13.2). The engine's last basis is optimal within
++        /// its tolerances only, so that point can miss a cut that went by a little, and the
++        /// engine can then find the basis handed on not optimal: measured on 599 loop results,
++        /// it took a pivot from it on 4, and on one of another 30 it took two and ended at
++        /// another vertex, 1.75 away.
++        case lastResolveStands
++        /// The LP without the slack cuts is solved once more, from the basis that is left, and
++        /// the tree starts from that solve: its point, its objective, its reduced costs and its
++        /// basis. HiGHS solves again in this place (`HighsLpRelaxation::removeObsoleteRows`).
++        /// Which cuts stay is not decided again, and the bound of the rounds stands. It costs
++        /// one start of the engine for each loop that lost a cut, and that solve's pivots.
++        case solvedAgain
++    }
++    /// What the loop does after it has dropped its slack cuts; `.lastResolveStands` by default.
++    public var afterDropping: AfterDropping = .lastResolveStands
++
+     /// Creates options; every parameter defaults to the value of `.default`.
+     public init(
+         gomory: Bool = true, knapsackCover: Bool = true, maxRounds: Int = 10, maxCutsPerRound: Int = 100,
+-        minEfficacy: Double = 1e-5, maxParallelism: Double = 0.9
++        minEfficacy: Double = 1e-5, maxParallelism: Double = 0.9, afterDropping: AfterDropping = .lastResolveStands
+     ) {
+         self.gomory = gomory
+         self.knapsackCover = knapsackCover
+@@ -38,9 +59,11 @@
+         self.maxCutsPerRound = maxCutsPerRound
+         self.minEfficacy = minEfficacy
+         self.maxParallelism = maxParallelism
++        self.afterDropping = afterDropping
+     }
+ 
+-    /// Both families on, at most 10 rounds of 100 cuts, efficacy at least 1e-5, parallelism at most 0.9.
++    /// Both families on, at most 10 rounds of 100 cuts, efficacy at least 1e-5, parallelism at most
++    /// 0.9, and no solve after the slack cuts have gone.
+     public static let `default` = Cuts()
+     /// Every family off. Numeric limits keep their defaults, so `Cuts(gomory: false,
+     /// knapsackCover: false, maxRounds: 5) != .none`: ask `anyFamilyOn` whether cuts can run. A
+@@ -61,7 +84,8 @@
+ 
+     /// The values as the cut loop reads them: `maxRounds` and `maxCutsPerRound` at least 0,
+     /// `minEfficacy` at least 0 (NaN gives 0), `maxParallelism` 0 when NaN or at most 0, and 1
+-    /// when at or above 1 (the filter is off). The stored values are never changed.
++    /// when at or above 1 (the filter is off). `afterDropping` is read as it is. The stored values
++    /// are never changed.
+     public var normalized: Cuts {
+         var result = self
+         result.maxRounds = Swift.max(0, maxRounds)
+--- /private/tmp/claude-501/s/883988362370/scratchpad/kit/C/base/CutLoop.swift	2026-12-18 01:31:40
++++ Sources/ZTronLPBranchAndBound/Cuts/CutLoop.swift	2026-12-18 01:48:20
+@@ -134,7 +134,9 @@
+ /// What `CutLoop.runCutLoop` hands back (§6.3): the LP with the cuts of the rounds that
+ /// finished, without those that are slack at the end (§6.4), the point of the last re-solve
+ /// and what is left of its basis. `lp`, `basis` and `cuts` always belong together; `x` is the
+-/// point of `basis` on `lp` as far as `CutLoop.droppingSlackCuts` says.
++/// point of `basis` on `lp` as far as `CutLoop.droppingSlackCuts` says. Under
++/// `Cuts.AfterDropping.solvedAgain` a loop that lost a cut hands back the point, the basis,
++/// `objective` and `reducedCosts` of one more solve, that of `lp` itself (`CutLoop.solvedAgain`).
+ struct CutLoopResult: Sendable {
+     /// The problem handed in with one row for each of `cuts` under its own rows.
+     var lp: CompiledLP
+@@ -142,7 +144,8 @@
+     /// point handed in. In exact arithmetic it is the point of `basis` on `lp` and optimal
+     /// there (`D4` and `D5` of `verification/lean/DroppedCuts.lean`); `CutLoop.droppingSlackCuts`
+     /// says what that leaves out. Where `infeasible`, the point the last run ended on, which is
+-    /// no solution of anything.
++    /// no solution of anything. Under `Cuts.AfterDropping.solvedAgain`, where a cut went and the
++    /// solve after it ended optimal: the point of that solve, the engine's optimum of `lp`.
+     var x: [Double]
+     /// A basis of `lp`, cut rows included: what the next solve of `lp` starts from.
+     var basis: Basis
+@@ -165,6 +168,8 @@
+     /// The objective of the last re-solve at its point `x`, in the minimization form; `nil`
+     /// when no round finished. It is the engine's number for the LP with every cut and no
+     /// bound (`bound` is). The search takes it as the objective of the tree's root (§6.8).
++    /// Under `Cuts.AfterDropping.solvedAgain`, where a cut went and the solve after it ended
++    /// optimal, it is that solve's number for `lp`, and `reducedCosts` are that solve's too.
+     var objective: Double? = nil
+     /// The reduced costs of the last re-solve for the columns of `lp`: its n structural
+     /// columns, then the logicals of its rows, cut rows included; `nil` when no round
+@@ -251,9 +256,17 @@
+     /// **The slack cuts are dropped once, after the last round** (§6.4, `droppingSlackCuts`):
+     /// a cut whose logical is basic in the basis the loop ends on is taken out of `lp`, `cuts`
+     /// and `basis`, whichever round it came from and however the loop ended, a stop included.
+-    /// During the rounds every cut stays a row. An infeasible result keeps them all. The point
+-    /// and the bound stay those of the LP with every cut: nothing is solved after the rows go.
++    /// During the rounds every cut stays a row. An infeasible result keeps them all. The bound
++    /// stays that of the LP with every cut, and by default so does the point: nothing is solved
++    /// after the rows go (`Cuts.AfterDropping.lastResolveStands`).
+     ///
++    /// **With `options.afterDropping == .solvedAgain`** a loop that lost a cut solves the smaller
++    /// LP once more from the basis that is left (`solvedAgain`; specification v0.2 §13.17, item
++    /// 47). Where that solve ends optimal the point, the basis, the objective and the reduced
++    /// costs are its own; where it does not, or is stopped, they are the default's. The LP, the
++    /// cuts and the bound are the same under both settings. A loop that keeps every cut
++    /// (`keepingSlackCuts`) solves nothing again.
++    ///
+     /// **A stop is not an error** (§3.2): a cancellation, a raised stop flag or the deadline,
+     /// at the check that opens each round or inside a re-solve, ends the loop with the last
+     /// round that finished. Nothing in the result says that this is what happened; the caller's
+@@ -271,7 +284,8 @@
+     /// and `applied` count the rounds that finished, so that `applied` is the number of rows
+     /// added over the rounds; `kept` is the number of them that `lp` still has, `cuts.count`;
+     /// `lpIterations` has every re-solve that returned, also one that was thrown away (a
+-    /// stopped run takes its count with it). The two bounds are in the sense of the
++    /// stopped run takes its count with it), and the solve after the dropping where there is
++    /// one. The two bounds are in the sense of the
+     /// model, as `objectiveValue` is: on a maximization `rootBoundAfter` is the smaller.
+     ///
+     /// - Parameters:
+@@ -360,7 +374,18 @@
+             result.summary.rootBoundBefore = lp.reportedObjective(objective)
+             result.summary.rootBoundAfter = lp.reportedObjective(result.bound)
+         }
+-        if !keepingSlackCuts { result = droppingSlackCuts(result, original: lp) }
++        if !keepingSlackCuts {
++            let rows = result.lp.m
++            result = droppingSlackCuts(result, original: lp)
++            switch options.afterDropping {
++            case .lastResolveStands: break
++            case .solvedAgain:
++                // Only an LP that lost a row is another LP than the one of the last re-solve.
++                if result.lp.m < rows {
++                    result = try await solvedAgain(result, context: context, iterationLimit: iterationLimit, gate: &gate)
++                }
++            }
++        }
+         result.summary.kept = result.cuts.count
+         result.summary.seconds = Double(Deadline.now &- started) / 1e9
+         return result
+@@ -474,3 +499,61 @@
+         return reduced
+     }
+ }
++
++extension CutLoop {
++    /// `result`, which has lost its slack cuts, with its LP solved once more from its basis:
++    /// what `runCutLoop` ends with under `Cuts.AfterDropping.solvedAgain` (specification v0.2
++    /// §13.17, item 47).
++    ///
++    /// **Why.** The point, the objective and the reduced costs of `result` are those of the LP
++    /// with every cut, and its basis is what the dropping left of an optimal basis of that LP.
++    /// In exact arithmetic that basis is optimal for the smaller LP at the same point (`D4` and
++    /// `D5` of `verification/lean/DroppedCuts.lean`). The engine's basis is optimal within its
++    /// tolerances only: a cut that went can be one the point misses by a little, and the
++    /// engine, which scales the smaller LP anew, can find the basis not optimal and move.
++    /// After this solve the tree starts from one solve's numbers for the LP it searches.
++    ///
++    /// **What changes**, where the solve ends optimal: `x`, `basis`, `objective` and
++    /// `reducedCosts` are the solve's. `summary.lpIterations` has its pivots, also where it
++    /// does not end optimal.
++    ///
++    /// **What does not**: `lp`, `cuts`, `infeasible`, the rest of the summary, and `bound` with
++    /// `roundBounds`. Which cuts stay is not decided again: a cut whose logical is basic after
++    /// this solve stays a row. The bound stays that of the rounds, a bound on the LP with every
++    /// cut and so on the integer optimum; the solve's own bound is not taken, so that
++    /// `roundBounds` and the summary's `rootBoundAfter` still end on `bound`. The point can
++    /// miss a cut that went: such a cut is no row of the LP the tree searches.
++    ///
++    /// **A solve that does not end optimal** leaves the result as it was handed in, which is
++    /// what the default hands back: one that uses up its budget, one the simplex gives up on,
++    /// and one that ends `.infeasible`, which the LP with every cut, a problem with more rows
++    /// and a point, contradicts. **A stop is not thrown** (§3.2): the gate is asked before the
++    /// solve and inside it, and a cancellation, a raised flag or the deadline leaves the result
++    /// as it was. The one error thrown is the engine's `SolverError.internalInconsistency`.
++    ///
++    /// - Parameters:
++    ///   - result: a result of `droppingSlackCuts`; `basis` is a basis of `lp`.
++    ///   - iterationLimit: the budget of the solve; `nil` for `resolveBudget(m:n:)`.
++    /// - Precondition: `result.basis` has no more statuses than `result.lp` has columns and rows.
++    static func solvedAgain(
++        _ result: CutLoopResult, context: SolveContext, iterationLimit: Int? = nil, gate: inout WorkGate
++    ) async throws -> CutLoopResult {
++        var result = result
++        do {
++            try await gate.check()
++            let outcome = try await resolve(
++                lp: result.lp, from: result.basis, context: context, iterationLimit: iterationLimit, gate: &gate)
++            result.summary.lpIterations += outcome.iterations
++            switch outcome.status {
++            case .optimal:
++                (result.x, result.basis) = (outcome.x, outcome.basis)
++                (result.objective, result.reducedCosts) = (outcome.objective, outcome.d)
++            // The result of the dropping stays. `.stopped` was thrown.
++            case .infeasible, .iterationLimit, .numericalFailure, .unbounded, .cutoff, .stopped: break
++            }
++        } catch is StopSignal {
++            // The result of the dropping stands, as the rounds that finished do (§3.2).
++        }
++        return result
++    }
++}

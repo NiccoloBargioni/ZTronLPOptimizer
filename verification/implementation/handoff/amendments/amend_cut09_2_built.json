@@ -1,0 +1,10 @@
+{
+ "step": "CUT-09.2",
+ "cells": [
+  {
+   "old": "On the example of row CUT-09.1 the result is {y, z} (`V9a_example`). | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-12 (see row CUT-09.1 for the author and the cost). `minimalCover(_:cover:x:)`: one pass, a downward chain of the weights still to be visited, taken backward, and a downward chain of the weights kept; one addition per item before the pass and at most two in it. 5 tests (red against a function that returns the cover as given: 42 issues), among them `theCoverIsMinimal` on the example and on 100 knapsacks with whole weights from a fixed seed, checked in integers. The author's choices: the items kept come in the order of the cover given, so a cover from which nothing is dropped comes back identical; the cover given is not tested here (one that is none comes back as it is, and `coverCut` refuses it); a NaN of the point at an item of the cover gives `nil`; a position out of range is a precondition. Filter `CutTests`: 249 of 249 at the apply (`handoff/redgreen-cut09/cut09.2-*`)."
+  }
+ ],
+ "note": "Built by the author of CUT-09.1 to 09.5 (Fable 5.2 at xhigh effort): minimalCover as one pass on downward sums, 5 tests, red against a function returning the cover as given (42 issues). CutTests 249 of 249."
+}

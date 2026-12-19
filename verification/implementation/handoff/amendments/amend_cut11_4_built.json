@@ -1,0 +1,10 @@
+{
+ "step": "CUT-11.4",
+ "cells": [
+  {
+   "old": "the outcome is `.optimal` and the row holds at its point. | Fable 5.2 · high",
+   "add": " Built 2026-12-17 (see row CUT-11.1). `from:` takes the basis of the LP **before** the rows; the count of its statuses says how many rows are new, and `resolve` extends it. A parameter `iterationLimit`, `nil` for the budget, is added for the test of row CUT-11.6. A violated row is made half way to another point of the LP, so that the LP stays feasible; an LP with one feasible point has none, and the fourth of the suite is such an LP (both simplex methods stay within 1e-16 of x* under 4 random costs each), so the test takes the first 5 LPs that have one. 3 tests: the row's; that rows which hold at x* take no pivot and leave basis and point as they were (`E4`), which a start from anywhere else fails; and that the perturbation a `.basis` start may get (§4.6) and a node's start never does costs no pivots (`afiro`, perturbed). Measured before the step on the 13 bundled netlib LPs, three rows each: 39 re-solves optimal at the cold solve's objective, always in fewer pivots (`degen2` 74 against 628), the same number from an unperturbed start. Red against a primal run without iterations: 17 issues. Filter `CutTests`: 331 of 331 at the apply (`handoff/redgreen-cut11/cut11.4-*`, `probe-warm-start.swift.txt`)."
+  }
+ ],
+ "note": "Built by the session (Fable 5.2): CutLoop.resolve. 3 tests, red against a primal run without iterations (17 issues). CutTests 331 of 331. Measured: 39 netlib re-solves optimal, fewer pivots than cold, perturbed start costs none."
+}

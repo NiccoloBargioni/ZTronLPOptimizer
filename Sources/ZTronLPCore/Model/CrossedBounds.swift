@@ -25,14 +25,20 @@ public struct CrossedBound: Sendable, Hashable, CustomStringConvertible {
 extension CompiledLP {
     /// Whether no value satisfies `lower ≤ value ≤ upper` within `tolerance`.
     ///
-    /// True when the lower bound exceeds the upper one by more than
-    /// `tolerance · (1 + |lower|)`. That is the rule `Presolve` applies to a continuous column:
-    /// a smaller crossing is rounding noise and describes a fixed value. Also true when the
+    /// True when the lower bound exceeds the upper one by more than `tolerance`, taken as an
+    /// absolute number whatever the size of the bounds. That is the rule of HiGHS, and the
+    /// package's since 2026-12-14; until then the tolerance was relative,
+    /// `tolerance · (1 + |lower|)`, under which `x = 1e8` and `x = 1e8 + 1` were one value.
+    /// It is the rule `Presolve` applies to a continuous column: a smaller crossing describes
+    /// a fixed value, the midpoint, which misses each bound by at most half the tolerance
+    /// (`verification/lean/CrossedBounds.lean`). From 2²⁹ on, two doubles that differ at all
+    /// differ by more than 1e-7, the default tolerance: there every crossing is crossed, a
+    /// crossing of one unit in the last place included (so does HiGHS). Also true when the
     /// lower bound is +∞ or the upper bound is −∞, which no finite value satisfies. A NaN
     /// bound is not judged here (the result is false).
     public static func boundsCross(lower: Double, upper: Double, tolerance: Double) -> Bool {
         if lower == .infinity || upper == -.infinity { return true }
-        return lower - upper > tolerance * (1 + Swift.abs(lower))
+        return lower - upper > tolerance
     }
 
     /// The first column, or else the first row, whose bounds cross (`boundsCross`); `nil` when

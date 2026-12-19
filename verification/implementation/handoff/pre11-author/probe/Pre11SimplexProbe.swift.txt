@@ -1,0 +1,39 @@
+import Testing
+import ZTronLPCore
+import ZTronLPTestSupport
+@testable import ZTronLPSimplex
+
+@Suite struct Pre11SimplexProbe {
+    static func plantingBase(_ seed: UInt64) -> ConstructedInstance {
+        var options = ConstructedOptions()
+        options.degenerate = seed % 5 == 1
+        options.freeColumns = seed % 5 == 2
+        options.rangeRows = seed % 5 == 3
+        options.maximize = seed % 5 == 4
+        return InstanceGenerator.constructedOptimum(
+            rows: 8 + Int(seed % 9), columns: 20 + Int(seed % 13), seed: 7_000 + seed, options: options)
+    }
+    @Test(arguments: [Simplex.Method.dual, .primal])
+    func probe(_ method: Simplex.Method) async throws {
+        let inf = Double.infinity
+        let a = SparseCSC.fromTriplets(rows: 1, cols: 2, [(row: 0, col: 0, value: 3.0), (row: 0, col: 1, value: 3.0)])
+        let lp = CompiledLP(a: a, c: [1, 1], xl: [-inf, -inf], xu: [5, inf], rl: [6], ru: [6])
+        for presolve in [true, false] {
+            let analysis = try await Simplex(method, presolve: presolve).solve(lp)
+            print("PROBE simplex \(method) smallest, presolve \(presolve): \(analysis.status) value \(String(describing: analysis.objectiveValue)) ray \(String(describing: analysis.primalRay))")
+        }
+        var notOptimal = 0, recorded = 0
+        for seed in UInt64(0)..<100 {
+            let planted = InstanceGenerator.planted(Self.plantingBase(seed), columns: 4, seed: seed, kinds: [.freeSingleton])
+            if Presolve.run(planted.lp).unboundedColumn != nil { recorded += 1 }
+            let analysis = try await Simplex(method).solve(planted.lp)
+            if analysis.status != .optimal {
+                notOptimal += 1
+                print("PROBE simplex \(method) seed \(seed): \(analysis.status)")
+            } else if abs((analysis.objectiveValue ?? .nan) - planted.objective) > 1e-6 * (1 + abs(planted.objective)) {
+                print("PROBE simplex \(method) seed \(seed): optimal with \(String(describing: analysis.objectiveValue)) for \(planted.objective)")
+            }
+        }
+        print("PROBE simplex \(method) planted: default presolve records a column on \(recorded) of 100, not optimal on \(notOptimal)")
+    }
+}

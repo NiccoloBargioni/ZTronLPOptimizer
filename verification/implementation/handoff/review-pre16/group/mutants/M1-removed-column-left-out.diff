@@ -1,0 +1,10 @@
+--- sources.orig/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-14 14:29:01
++++ pkg/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-14 14:37:46
+@@ -317,7 +317,6 @@
+             case .mergedColumn(let kept, let removed, _, let keptLower, let keptUpper, _, _):
+                 // Rule P8, the merge: for the steps recorded before it the two columns
+                 // are two again, each with its own bounds.
+-                present[removed] = true
+                 boxLower[kept] = keptLower
+                 boxUpper[kept] = keptUpper
+             case .slackColumn(let column, _, _, _, _, _, _):

@@ -1,0 +1,24 @@
+--- ../work061/GomoryCuts.before.swift	2026-12-12 09:12:26
++++ Sources/ZTronLPBranchAndBound/Cuts/GomoryCuts.swift	2026-12-12 09:12:26
+@@ -1339,4 +1339,21 @@
+         guard cut.relaxation < 1 else { return .failure(.trivial) }
+         return .success(cut)
+     }
++
++    // MARK: Back-substitution (§6.5 step 4)
++
++    /// STUB
++    struct Substitution: Sendable {
++        var coefficient: [Double]
++        var coefficientError: [Double]
++        var constant = 0.0
++        var constantError = 0.0
++
++        init(structuralColumns n: Int) {
++            coefficient = [Double](repeating: 0, count: n)
++            coefficientError = [Double](repeating: 0, count: n)
++        }
++
++        mutating func substituteStructurals(of row: GomoryRow) {}
++    }
+ }

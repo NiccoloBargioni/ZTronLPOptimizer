@@ -1,0 +1,10 @@
+{
+ "step": "PRE-12.1",
+ "cells": [
+  {
+   "old": "an end the row does not bound makes it false when x_j has a finite bound there. | `impliedBoundsNeverClaimMoreThanTheData`",
+   "add": " **Built and applied 2026-12-13** (the owner: \"Yes, repair the overflow case, then PRE-12\"; exact arithmetic first, then the proof `verification/lean/ImpliedFreeColumns.lean`, compiled clean before the build). The τ of `isImpliedFree` compares two values of the column and is in the column's units: the feasibility tolerance over max(1, abs(a_ij)), the smaller of the feasibility tolerance and P2's τ of the row carried into the column's units by the entry. A column with both bounds infinite is implied free whatever the row says; a NaN and crossed bounds answer false. Open, with a failing test (`PRE12FindingTests`): the difference and the quotient are rounded to nearest, as this row says, so the bound as a double can lie one unit in the last place inside the exact implied bound and cut off a double that satisfies the row (628 of 200,000 random cases in exact arithmetic); rounding them outward as well is the other reading."
+  }
+ ],
+ "note": "PRE-12.1: built by the row's author (Fable 5.2, high) as a kit, checked and applied by the session; tau of isImpliedFree in the column's units; the nearest difference and quotient filed as an open finding with a failing test."
+}

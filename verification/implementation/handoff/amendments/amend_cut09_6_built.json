@@ -1,0 +1,10 @@
+{
+ "step": "CUT-09.6",
+ "cells": [
+  {
+   "old": "every cut holds to 1e-7 at every point of `IntegerEnumeration.feasiblePoints`. | Fable 5.2 · high",
+   "add": " Built in two sittings: 2026-12-12 by an author (Fable 5.2 · high; 85,661 tokens, 8.0 minutes), handed back unfinished at the budget because the 40 debug instances did not reach the defect repaired in `admittedKnapsackRow`; finished 2026-12-17 by the session (Fable 5.2, about 10 minutes with the builds). The one test is in `CutTests+Cover.swift`; no source changed. An instance has 4 to 8 binaries, one to three rows built in thousandths (whole weights, one decimal, two decimals; `≤`, `≥` and two-sided rows; complemented items) and the LP optimum of `Simplex(.dual, presolve: false)`. What the second sitting changed: with chance 0.3 the first row is drawn again until a subset's weights, which sum to the capacity exactly, sum above it as stored (as `0.8 + 1.1` does above 1.9), and the objective fills that subset. Measured in debug (40 instances): 38 relaxations solved, 35 instances with an oracle point, 22 with a fractional optimum, 11 with such a row, 31 cuts, 152 checks of a cut at a point; in release (200): 186, 166, 113, 60, 168 and 2,085. Five floors at four fifths of the counts keep the test from passing empty. Red under both stubs at the 40 debug instances: the right-hand side of `coverCut` one unit smaller, 509 issues; `knapsackRow` for `admittedKnapsackRow`, 24 issues in six instances. No cut failed on the code as it is. Filter `CutTests`: 296 of 296 at the apply; the release run and the strict build clean (`handoff/redgreen-cut09/cut09.6-*`)."
+  }
+ ],
+ "note": "Finished by the session (Fable 5.2) from the kit of 2026-12-12: the first row is drawn again, with chance 0.3, until its stored weights sum above its stored capacity, so the 40 debug instances reach the defect (24 issues in six instances with knapsackRow for admittedKnapsackRow; 509 issues with the right-hand side one unit smaller). Release counts and floors measured on the final file. CutTests 296 of 296."
+}

@@ -1,0 +1,10 @@
+{
+ "step": "CUT-20.4",
+ "cells": [
+  {
+   "old": "a row with no violated cut returns `nil`. | Fable 5.2 · xhigh",
+   "add": " Built 2026-12-18 by the session (Fable 5.2), as step 1. No claim of validity beyond step 2's: the efficacies choose among valid rows and are computed to nearest. As built: `MIRRow.violation(at:)` (`Σ G·x̄* − Σ ω·t* − rhs`) and `MIRRow.efficacy(at:)` (the violation over `√(ΣG² + Σω²)`; `nil` where the norm is 0 or a number is not finite); `bestMIRRow(_ r: RelaxedRow, at: MIRPoint)`. **Readings:** (1) \"the best one\" of the list is the divisor whose row has the highest efficacy, whatever its sign, among equal ones the larger δ; (2) its parts are that divisor over 2, over 4 and over 8, and a part replaces the holder only where its efficacy is strictly higher, which is \"ties to the larger δ\" there; (3) an efficacy of 0 or below is no answer; (4) **where no divisor of the list gives a row, nothing is divided and the answer is `nil`**, though a part of a divisor could give a violated row (`4x̄ ≤ 4.125` at 1.03125: δ = 4 is outside the window and δ = 2 gives `2x̄ ≤ 2`); the other reading is listed in §13.17, item 50, with a test that pins this one. **One constant in `Constants.swift`:** `mirHalvings` = 2, 4, 8. 4 tests more: the measures; the more efficacious of two divisors from either place of the list; the two ties (two divisors that round `−x̄₁ + 1.5x̄₂ + 1.75x̄₃ ≤ 0.75` to the same row, and a divisor whose half gives twice its row); no divisor with a row. Red against a function that returns `nil` and measures that return nothing: 10 issues in 5 tests of 80; green: 80 of 80 pass (`cut20.4-*`). The step took 211 s."
+  }
+ ],
+ "note": "MIRRow.violation/efficacy and MIRCuts.bestMIRRow built. Reading: where no divisor of the list gives a row nothing is halved (pinned by a test; listed in 13.17 item 50). Constant mirHalvings in Constants.swift."
+}

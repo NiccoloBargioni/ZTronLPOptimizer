@@ -1,0 +1,14 @@
+{
+ "step": "PRE-14.2",
+ "cells": [
+  {
+   "old": "an intersection empty beyond τ is `.infeasible`. | `duplicateRowsWithDisjointRangesAreInfeasible`",
+   "add": " **Amended 2026-12-13, before the build (the merge check of the closing review of PRE-13, weakened by what is measured; §7.2 P7, \"When a pair is merged\").** With the residual `r_j = λ·a_ij − a_kj` of every entry (a fused product, one rounding), a pair is merged when every `r_j` is at most 4·2⁻⁵³·`a_kj` in magnitude (a rounded multiple), or when E, the sum of the residuals' magnitudes times max of the magnitudes of `xl_j` and `xu_j` (a term with residual 0 counts 0 whatever the bound), is at most `removalTolerance(row: k)`. Any other pair is left: both rows stay. A row with an entry below 2⁻⁹⁶⁹ in magnitude is left. The verdict `.infeasible` is given only when the gap between the ends exceeds the row's verdict tolerance plus E over the magnitude of λ, with E finite; a pair with a larger gap than the tolerance and no finite E is neither merged nor called infeasible. Measured before the build: the review's check as written (no merge when a bound is infinite) refuses 587 of the 600 planted duplicates; exact arithmetic (`handoff/redgreen-pre14/exact-merge.py`): of 4,000 near pairs with a gap beyond τ, 402 have a point of the box that satisfies both rows. The removed row's activity record and the counts of its columns are kept as NOTES.md asks of a rule that removes a row. Proof: `DuplicateRowsMerge.lean`, statements 3 to 7. The open choice: §13.17 item 33."
+  },
+  {
+   "old": "on 100 planted instances with explicit `rules`. | Fable 5.2 · xhigh",
+   "add": " Added 2026-12-13: all 600 planted duplicates are merged (measured before the build, `PRE14MeasureTests`: 329 exact in every entry, 271 rounded multiples, worst residual 2.32 rounding units); `aNearMultipleIsMergedOnlyInsideItsBox` (the review's pair `x1 + x2` and `x1 + (1 + 9e-11)·x2`: left alone on the box of side 2000, merged on the box of side 1000); `aNearMultipleWithAGapIsNotCalledInfeasible` (a near pair whose gap is beyond τ and within τ plus E over λ is left alone; the same gap on an exact pair is infeasible)."
+  }
+ ],
+ "note": "PRE-14.2 amended before the build: the merge test by measured residuals (rounded multiple, or E within the removal tolerance), the infeasibility verdict only beyond the tolerance plus E/|λ|; the review's check as written refuses 587 of 600 planted duplicates (measured); the open choice is §13.17 item 33."
+}

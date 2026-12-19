@@ -1,0 +1,794 @@
+--- base-Sources/ZTronLPCore/Constants.swift	2026-12-13 11:58:18
++++ kits/PRE-13.4/files/Sources/ZTronLPCore/Constants.swift	2026-12-13 12:15:13
+@@ -93,6 +93,21 @@
+     /// Protects: P3 from fixing a column whose range, not only its row, is more than rounding.
+     static let forcingRangeRatio = 1e-10
+ 
++    /// `PresolveWorkspace.duplicateKeyBits`: the significant bits of a normalized value that
++    /// enter the key of a row in the duplicate-row detection (rule P7 of §7.2).
++    /// Protects: rows that are multiples of one another from getting different keys for the
++    /// last-place rounding of their normalized values, which 23 dropped bits absorb except
++    /// at a midpoint of the 30-bit grid; there the pair is missed, not merged wrongly.
++    static let duplicateRowKeyBits = 30
++
++    /// `PresolveWorkspace.duplicateRatioTolerance`: the relative distance within which the
++    /// normalized values of two rows are the same value, that is within which the ratio of
++    /// two rows is constant across their entries (rule P7 of §7.2).
++    /// Protects: a row and its multiple, computed in doubles, from being read as two rows
++    /// for the rounding of the products and the quotients (4.2e-16 at worst, measured),
++    /// while rows that differ by 1e-6 in one coefficient stay two rows.
++    static let duplicateRowRatioTolerance = 1e-10
++
+     // MARK: - Modelling
+ 
+     /// `LinearExpr._indexThreshold`: the length above which an expression keeps a dictionary
+--- /dev/null	2026-12-13 12:22:25
++++ kits/PRE-13.4/files/Sources/ZTronLPCore/Model/PresolveRules+DuplicateRows.swift	2026-12-13 12:15:13
+@@ -0,0 +1,366 @@
++// Rule P7 (specification v0.2 §7.2): duplicate rows. The detection (group PRE-13).
++//
++// Rows i and k are duplicates when a_k = λ·a_i for a λ that is not 0: the same columns, and
++// one ratio across the entries. Row k then says `rl_k/λ ≤ a_iᵀx ≤ ru_k/λ` (ends swapped for
++// λ < 0) and can be merged into row i. This file finds such pairs and does nothing else: no
++// row is removed, nothing is recorded, no rule of `runPasses` calls it and no member of
++// `Presolve.Options.Rules` names it. The merge, its postsolve and the option are group
++// PRE-14's. The exact statements are `DuplicateRows.lean` (Lean 4, over the rationals).
++//
++// What a row is here (PRE-13.1). Its active entries: the stored entries of the row that are
++// not 0, in columns that are still in the problem (`columnActive`). A column that left has
++// moved its value into the row's bounds and is no part of the row any more; a stored entry
++// equal to 0 (stored zeros exist: `SparseCSC`'s memberwise initializer keeps them) says
++// nothing about its column. That is not what `rowCount` counts: `rowCount` counts every
++// stored entry in an active column, a stored zero too, so a row with stored zeros has fewer
++// active entries here than `rowCount` says. The entries are read in ascending column order
++// and divided by the first of them, which makes two rows that are multiples of one another
++// the same row (`normalize_scale_invariant`), the first value being 1 exactly.
++//
++// How pairs are found (PRE-13.2 to PRE-13.4). A 64-bit key of the columns and of the
++// normalized values, each rounded to `duplicateKeyBits` significant bits, puts the rows into
++// buckets; inside a bucket rows are compared entry by entry.
++//
++// The tolerance, and why. "One ratio across the entries" is asked to `duplicateRatioTolerance`
++// (1e-10, §7.2) relative: the normalized values of the two rows differ by at most that
++// fraction of the smaller of the two magnitudes, entry by entry (`rowsAreProportional` has
++// the test as it is computed). Exactly equal is too strict: the multiple of a row by 3 or by
++// −7, computed in doubles, normalizes to values that differ from the row's in the last place
++// in about one entry in seven (measured: 4.2e-16 relative at worst over 1.6 million
++// entries). What the tolerance costs the merge is `dot_tolerance`: for every point x,
++// |a_kᵀx − λ·a_iᵀx| ≤ 1e-10·Σ|a_kj|·|x_j|.
++//
++// Two things the tolerance brings with it, both stated where they bite:
++//
++// - The tolerant relation is not transitive (`tolProp_not_transitive`; with the ratio taken
++//   from the first entries, as here: (1, 1), (1, 1 + 9e-11), (1, 1 + 1.8e-10)). So "the
++//   duplicates of a row" is not a class, and `duplicateRowPairs()` says which row a row is
++//   compared with and in what order.
++// - The key cannot keep every proportional pair together (`rounding_separates`: no rounding
++//   keeps close values together, whatever the number of bits). Two values a last place
++//   apart on either side of a midpoint of the 30-bit grid round apart, the rows get
++//   different keys and are never compared. A pair of doubles: the row
++//   (0x1.0066fed4b1621p+0, 0x1.dc4a46b82d0f5p-1) and its multiple by −7. On random data it
++//   did not happen in 320,000 pairs; aimed at a midpoint, in 72,176 of 400,000. Such a pair
++//   is missed, which is safe (the rows stay), and it is an open question of §7.2's wording,
++//   not something this file works around.
++
++extension PresolveWorkspace {
++    /// A row as the duplicate-row detection reads it: the columns of its active entries in
++    /// ascending order, each entry divided by the first one, and that first entry.
++    typealias NormalizedRow = (columns: [Int32], values: [Double], divisor: Double)
++
++    /// The active entries of row `row`, sorted by column, with the values divided by the
++    /// first one (PRE-13.1): `values[p] = fl(a[row, columns[p]] / divisor)`, and `divisor`
++    /// is the entry in the lowest column, as stored. So `values[0]` is 1 exactly, and the
++    /// row is `divisor × values` up to one rounding per entry.
++    ///
++    /// An entry is active when its column is active (`columnActive`) and its stored value
++    /// is not 0. `rowCount[row]` is not the number of them: it counts stored zeros in active
++    /// columns too. A NaN is not 0 and is an entry. `rowActive` is not read: the entries of
++    /// a row that was removed are still in the matrix, and it is the caller that knows
++    /// whether the row is one of the problem.
++    ///
++    /// The order. The transpose that `CompiledLP` builds itself has ascending columns in
++    /// every row, but the type does not guarantee it: `CompiledLP.init` takes a transpose
++    /// it is handed as it is, and `SparseCSC.init` checks no order. So the entries are
++    /// sorted here when they are not ascending (`normalized(_:)`); when they are, which is
++    /// the usual case, nothing is sorted.
++    ///
++    /// What comes back where there is no row to normalize:
++    ///
++    /// - a row without an active entry: no columns, no values and the divisor 0, which no
++    ///   row with an entry has;
++    /// - a row with an entry that is not finite: the columns as they are and what the
++    ///   division gives. A first entry that is not finite is the divisor, and every value
++    ///   is then NaN or 0 (`∞/∞`, `x/NaN`; `x/∞` for a finite x); a later one gives ±∞ or
++    ///   NaN in its own place and leaves the other values as they are;
++    /// - finite entries can do the same without any of them being special: `1e200/1e-200`
++    ///   overflows to ∞ and `1e-200/1e200` underflows to 0.
++    ///
++    /// None of these is a row that can be a duplicate: `rowKey(row:)` hashes whatever the
++    /// values are without trapping, `rowsAreProportional(_:_:)` answers `nil` for a row
++    /// that is empty or whose divisor or any value is not finite or is 0, and
++    /// `duplicateRowPairs()` skips it.
++    ///
++    /// O(row length) when the entries are ascending, O(length·log length) otherwise; two
++    /// arrays of the row's length are allocated.
++    func normalizedRow(row: Int) -> NormalizedRow {
++        let aT = lp.aT
++        var entries: [(column: Int32, value: Double)] = []
++        entries.reserveCapacity(aT.count(inColumn: row))
++        for p in aT.range(ofColumn: row) {
++            let column = aT.rowIndex[p]
++            let value = aT.values[p]
++            guard columnActive[Int(column)], value != 0 else { continue }
++            entries.append((column, value))
++        }
++        return Self.normalized(entries)
++    }
++
++    /// The entries of a row, in any order, as a normalized row: sorted by column, the
++    /// values divided by the value of the lowest column. `normalizedRow(row:)` hands it the
++    /// active entries of a row; it is a function of its argument so that the sort can be
++    /// given an input that is not sorted.
++    ///
++    /// The entries are taken as given: nothing is left out, and two entries of one column
++    /// (which `SparseCSC.init` does not refuse) stay two entries, in the order they came
++    /// in, so the result does not depend on how a sort treats equal elements. No entries
++    /// give no columns, no values and the divisor 0.
++    static func normalized(_ entries: [(column: Int32, value: Double)]) -> NormalizedRow {
++        guard let first = entries.first else { return ([], [], 0) }
++        var ascending = true
++        for p in 1..<entries.count where entries[p - 1].column > entries[p].column {
++            ascending = false
++            break
++        }
++        if ascending {
++            let divisor = first.value
++            return (entries.map { $0.column }, entries.map { $0.value / divisor }, divisor)
++        }
++        // By column, and by position among the entries of one column.
++        let order = entries.indices.sorted {
++            entries[$0].column != entries[$1].column ? entries[$0].column < entries[$1].column : $0 < $1
++        }
++        let divisor = entries[order[0]].value
++        return (order.map { entries[$0].column }, order.map { entries[$0].value / divisor }, divisor)
++    }
++
++    // MARK: - The key of a row (PRE-13.2)
++
++    /// The significant bits of a normalized value that enter a row's key: 30 (§7.2's rows).
++    /// A double has 53; the 23 that are dropped are 8e6 last places, far more than the one
++    /// last place by which the normalized values of a row and of its multiple differ, so
++    /// the two round to the same 30 bits unless a midpoint of the 30-bit grid lies between
++    /// them (the header has the pair of doubles for which it does).
++    static let duplicateKeyBits = CoreConstants.duplicateRowKeyBits
++
++    /// A 64-bit key of row `row` for the duplicate-row detection (PRE-13.2): a hash of the
++    /// columns of its active entries and of each normalized value rounded to
++    /// `duplicateKeyBits` significant bits, over `normalizedRow(row:)`.
++    ///
++    /// Rows with equal keys are candidates and nothing more: `rowsAreProportional(_:_:)`
++    /// decides. Rows with different keys are never compared. Rows that are multiples of
++    /// one another have equal keys except where two normalized values, a last place apart,
++    /// round to different 30 bits; that pair is then missed (the header says how often
++    /// that was measured).
++    ///
++    /// The same row has the same key in every process and on every run: no `Hasher`,
++    /// which is seeded per process (`key(of:)` has the function). Safe for every row: a
++    /// row without an active entry has the key of the empty row, and values that are not
++    /// finite or are 0 enter by their bits; no value is converted to an integer, so
++    /// nothing traps. Such rows pair with nothing because `rowsAreProportional(_:_:)`
++    /// refuses them, not because of their key. O(row length), plus the sort of
++    /// `normalizedRow(row:)` where the row is not stored ascending.
++    func rowKey(row: Int) -> UInt64 {
++        Self.key(of: normalizedRow(row: row))
++    }
++
++    /// The key of a normalized row: the number of entries, then for each entry its column
++    /// and the bits of its value rounded to `duplicateKeyBits` significant bits
++    /// (`roundedToKeyBits(_:)`), each word folded into a 64-bit state by
++    /// `state ← mix(state ^ word)`.
++    ///
++    /// The mixing function is the finalizer of SplitMix64 (Steele, Lea and Flood, 2014: an
++    /// addition, two xor-shift-multiply rounds, a last xor-shift), with fixed constants and
++    /// wrapping arithmetic: a function of its argument alone, the same on every machine.
++    /// Why it is enough. The key has to do two things. It has to be a function of the
++    /// columns and the rounded values, which it is by construction. And it has to spread
++    /// rows that differ, because rows of one key are compared pair by pair: every step of
++    /// the fold is a bijection of the 64-bit state (an addition, xor-shifts and
++    /// multiplications by odd numbers are), so two rows of the same length that differ in
++    /// exactly one word never share a key, and each bit of a word changes about half of
++    /// the bits of the state, so other rows that differ share one with probability about
++    /// 2⁻⁶⁴. A collision costs comparisons, never a wrong pair. It is not a defence against
++    /// rows built to collide; `duplicateRowPairs()` says what many rows of one key cost.
++    static func key(of row: NormalizedRow) -> UInt64 {
++        var state = mix(UInt64(row.columns.count))
++        for p in row.columns.indices {
++            state = mix(state ^ UInt64(UInt32(bitPattern: row.columns[p])))
++            state = mix(state ^ roundedToKeyBits(row.values[p]).bitPattern)
++        }
++        return state
++    }
++
++    /// The finalizer of SplitMix64: a bijection of the 64-bit integers.
++    static func mix(_ word: UInt64) -> UInt64 {
++        var z = word &+ 0x9E37_79B9_7F4A_7C15
++        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
++        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
++        return z ^ (z >> 31)
++    }
++
++    /// `value` rounded to `duplicateKeyBits` significant bits: the nearest number
++    /// `±s·2^e` whose significand s in [1, 2] has 29 bits after the point. A tie (the
++    /// value is the midpoint of two such numbers) goes to the one whose 30-bit significand
++    /// is even, as the arithmetic of doubles rounds and as the exact arithmetic run before
++    /// this build did.
++    ///
++    /// The rounding is done on the bits of the significand, with integers, so no rounding
++    /// mode and no conversion is involved. A value below the normal range is rounded at
++    /// its own leading bit like any other (`significand` and `exponent` are those of the
++    /// number, not of its storage). The largest doubles round up to ∞. A value that is 0 or
++    /// not finite comes back as it is.
++    static func roundedToKeyBits(_ value: Double) -> Double {
++        guard value.isFinite, value != 0 else { return value }
++        let dropped = Double.significandBitCount + 1 - duplicateKeyBits
++        let unit = UInt64(1) << dropped
++        var bits = value.significand.bitPattern
++        let low = bits & (unit - 1)
++        bits -= low
++        if low > unit / 2 || (low == unit / 2 && (bits >> dropped) & 1 == 1) { bits += unit }
++        return Double(sign: value.sign, exponent: Int(value.exponent), significand: Double(bitPattern: bits))
++    }
++
++    // MARK: - Two rows (PRE-13.3)
++
++    /// How far apart, relative to the smaller of the two, the normalized values of two
++    /// rows may lie for the rows to count as multiples of one another: 1e-10 (§7.2, "ratio
++    /// constant to 1e-10 relative"). The header says why there is a tolerance at all;
++    /// `ratio(from:to:)` has the test.
++    static let duplicateRatioTolerance = CoreConstants.duplicateRowRatioTolerance
++
++    /// Whether rows `i` and `k` are multiples of one another (PRE-13.3): λ with
++    /// `a_k = λ·a_i` to `duplicateRatioTolerance`, or `nil`. Over the active entries of
++    /// the two rows (`normalizedRow(row:)`); the test is that of `ratio(from:to:)`, with
++    /// row `i` as its first argument.
++    ///
++    /// `(i, k)` answers exactly when `(k, i)` answers, and the two answers are reciprocal
++    /// up to the rounding of the two quotients. A row with itself answers 1, where it
++    /// answers. `rowActive` is not read: whether the rows are rows of the problem is the
++    /// caller's to know. O(the longer row), plus the sort of `normalizedRow(row:)` where a
++    /// row is not stored ascending.
++    func rowsAreProportional(_ i: Int, _ k: Int) -> Double? {
++        Self.ratio(from: normalizedRow(row: i), to: normalizedRow(row: k))
++    }
++
++    /// λ with `b = λ·a` for two normalized rows, or `nil` when they are not multiples of
++    /// one another. With p = `a.values`, q = `b.values` (each row's entries over its first
++    /// one, as computed) and ε = `duplicateRatioTolerance`, the answer is
++    /// λ = `fl(b.divisor / a.divisor)` exactly when all of this holds:
++    ///
++    /// 1. the rows have an entry, and the same columns in the same places;
++    /// 2. `fl(b.divisor / a.divisor)` and `fl(a.divisor / b.divisor)` are both finite and
++    ///    not 0;
++    /// 3. every p_j and every q_j is finite and not 0;
++    /// 4. for every entry j:   `|p_j − q_j| ≤ ε·min(|p_j|, |q_j|)`,   the difference and
++    ///    the product each computed in doubles.
++    ///
++    /// Every condition reads the same whichever row is called a, so `(a, b)` answers
++    /// exactly when `(b, a)` does; the two answers are the two quotients of 2.
++    ///
++    /// Why this is "the ratio is constant to 1e-10 relative". The ratio of entry j is
++    /// b_j/a_j = λ·q_j/p_j, so 4 says that every entry's ratio is within ε of the first
++    /// entry's, λ, measured from either row: `|b_j − λ·a_j| ≤ ε·|b_j|` and
++    /// `|a_j − b_j/λ| ≤ ε·|a_j|` both follow, up to the rounding of the quotients. The
++    /// first is the hypothesis of `dot_tolerance` with row b removed, the second with row
++    /// a removed: whichever of the two a merge keeps, the other is within
++    /// ε·Σ|its entries|·|x_j| of the kept row's multiple. (With `max` in place of `min`
++    /// only one of the two would be certain; the two forms differ by ε² relative.)
++    ///
++    /// Why 2 and 3 are there. A row with an entry that is not finite, a quotient that
++    /// overflowed or underflowed (`1e200/1e-200`, `1e-200/1e200`) and a ratio that did
++    /// (rows (1e-200) and (1e200) of one column: λ = 1e400) are no pair: nothing could be
++    /// merged with a λ that is ∞ or 0. Both quotients are asked for so that the answer does
++    /// not depend on the order of the rows where one of them is the smallest double. So a
++    /// row can fail to be a multiple of itself: (1e200, 1e-200) is not.
++    ///
++    /// Where ε·min(|p_j|, |q_j|) underflows (values below 1e-298) the test becomes
++    /// equality: stricter, never looser.
++    ///
++    /// The relation is not an equivalence: it is reflexive where it answers, symmetric,
++    /// and not transitive (`tolProp_not_transitive`: (1, 1) with (1, 1 + 9e-11) and that
++    /// with (1, 1 + 1.8e-10) answer, the first with the third does not).
++    /// `duplicateRowPairs()` says what it does about that.
++    static func ratio(from a: NormalizedRow, to b: NormalizedRow) -> Double? {
++        guard !a.columns.isEmpty, a.columns == b.columns else { return nil }
++        let ratio = b.divisor / a.divisor
++        let inverse = a.divisor / b.divisor
++        guard ratio.isFinite, ratio != 0, inverse.isFinite, inverse != 0 else { return nil }
++        for j in a.values.indices {
++            let p = a.values[j]
++            let q = b.values[j]
++            guard p.isFinite, p != 0, q.isFinite, q != 0 else { return nil }
++            let allowed = duplicateRatioTolerance * Swift.min(Swift.abs(p), Swift.abs(q))
++            guard Swift.abs(p - q) <= allowed else { return nil }
++        }
++        return ratio
++    }
++
++    // MARK: - Every pair (PRE-13.4)
++
++    /// The duplicate rows of the working problem (PRE-13.4): for each row that is a
++    /// multiple of an earlier one, the earlier row `kept`, the row itself `removed` and
++    /// `ratio` = λ with `a_removed = λ·a_kept`, in ascending order of `removed`. Nothing
++    /// is removed or recorded here: the names say what the merge (PRE-14) does with a pair.
++    ///
++    /// How. The active rows are visited in ascending index. Each has a key
++    /// (`key(of:)`), and a bucket per key holds, in ascending order, the rows of that key
++    /// that were kept. A row is compared with the kept rows of its bucket in that order
++    /// (`ratio(from:to:)`, the kept row first) and is paired with the first it is a
++    /// multiple of; a row that is a multiple of none becomes a kept row of its bucket. So
++    /// `kept < removed` in every pair, a row is `removed` at most once, and no row is both
++    /// `kept` in one pair and `removed` in another.
++    ///
++    /// Skipped: a row that is not active; a row without an active entry; and a row that
++    /// can be a multiple of nothing, itself included, because its first entry or one of
++    /// its normalized values is not finite or is 0 (`canPair(_:)`). Skipping the last
++    /// kind changes no pair, since every comparison with such a row answers `nil`; it only
++    /// keeps rows out of the buckets that would be compared and refused each time.
++    ///
++    /// What the result depends on, because the tolerant relation is not an equivalence
++    /// and the key is not a function of the class of a row:
++    ///
++    /// - Rows are compared with kept rows only, never with removed ones. Being a multiple
++    ///   within the tolerance is not transitive (`tolProp_not_transitive`), so two rows
++    ///   paired with one kept row are multiples of it, and of one another only to twice
++    ///   the tolerance; and a row that is a multiple of a removed row but not of the row
++    ///   that one was removed for is kept. With A = (1, 1), B = (1, 1 + 9e-11),
++    ///   C = (1, 1 + 1.8e-10) in this order, B is paired with A and C is kept; in the order
++    ///   B, A, C both A and C are paired with B. The order is the ascending row index, and
++    ///   the first kept row that answers wins: the result is a function of the problem.
++    /// - Rows with different keys are never compared. Multiples of one another whose
++    ///   normalized values round to different 30 bits (the header has such a pair) are
++    ///   both kept: a duplicate that is missed, never a pair that is none.
++    ///
++    /// The buckets are a dictionary that is only ever read by key and written by key: it
++    /// is never iterated, so the result does not depend on its order, and the pairs come
++    /// out in the order the rows are visited.
++    ///
++    /// The cost. Every active row is normalized and hashed once: O(z), with two arrays of
++    /// the row's length allocated per row. A comparison normalizes the kept row again and
++    /// walks both: O(row length). With keys that spread, a row meets about one kept row,
++    /// the one it is a multiple of, and the whole is O(z + m) expected (§7.4). The worst
++    /// case is many rows of one key that are not multiples of one another: r such rows of
++    /// length L cost r·(r − 1)/2 comparisons, O(r²·L). That takes rows of one pattern whose
++    /// normalized values agree to 30 bits (9.3e-10 relative) and not to the tolerance
++    /// (1e-10), entry by entry: near-duplicates in a narrow band, or rows built to collide.
++    /// There is no cap on the comparisons of a bucket.
++    func duplicateRowPairs() -> [(kept: Int, removed: Int, ratio: Double)] {
++        var pairs: [(kept: Int, removed: Int, ratio: Double)] = []
++        var buckets: [UInt64: [Int]] = [:]
++        for i in 0..<lp.m where rowActive[i] {
++            let row = normalizedRow(row: i)
++            guard Self.canPair(row) else { continue }
++            let key = Self.key(of: row)
++            var paired = false
++            for kept in buckets[key] ?? [] {
++                guard let ratio = Self.ratio(from: normalizedRow(row: kept), to: row) else { continue }
++                pairs.append((kept: kept, removed: i, ratio: ratio))
++                paired = true
++                break
++            }
++            if !paired { buckets[key, default: []].append(i) }
++        }
++        return pairs
++    }
++
++    /// Whether a normalized row can be a multiple of any row: it has an entry, its divisor
++    /// is finite and not 0, and so is every value. Exactly the rows that
++    /// `ratio(from:to:)` answers for when they are compared with themselves; for any other
++    /// row it answers `nil` whatever the second row is.
++    static func canPair(_ row: NormalizedRow) -> Bool {
++        guard !row.columns.isEmpty, row.divisor.isFinite, row.divisor != 0 else { return false }
++        return row.values.allSatisfy { $0.isFinite && $0 != 0 }
++    }
++}
+--- base-Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 11:58:18
++++ kits/PRE-13.4/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-13 12:15:13
+@@ -6905,5 +6905,398 @@
+             }
+         }
+         #expect(fired >= 400)
++    }
++
++    // MARK: - PRE-13.1: duplicate rows, the normalized row
++
++    /// The row of PRE-13.1: five entries in seven columns, decimals that are not doubles.
++    private static let proportionalBase: [(column: Int, value: Double)] = [
++        (0, 0.3), (2, -1.7), (3, 2.5), (5, 0.1), (6, -4.9),
++    ]
++    /// Row r of `proportionalRows()` is `proportionalFactors[r]` times the row above.
++    private static let proportionalFactors = [1.0, 2.0, 3.0, -7.0]
++
++    /// The four rows of PRE-13.1 in one problem: the row and its multiples by 2, 3 and −7,
++    /// each product computed in doubles, as a planted row is. The triplets are handed over in
++    /// descending row and column order; `SparseCSC.fromTriplets` sorts them, so the problem
++    /// is the one the ascending order gives (`normalizationIgnoresEntryOrderAndScale` says
++    /// where the order of the entries does reach the function).
++    private static func proportionalRows() -> CompiledLP {
++        var entries: [(row: Int, col: Int, value: Double)] = []
++        for (row, factor) in proportionalFactors.enumerated().reversed() {
++            for entry in proportionalBase.reversed() { entries.append((row, entry.column, factor * entry.value)) }
++        }
++        let rows = proportionalFactors.count
++        return CompiledLP(
++            a: SparseCSC.fromTriplets(rows: rows, cols: 7, entries), c: [Double](repeating: 0, count: 7),
++            xl: [Double](repeating: 0, count: 7), xu: [Double](repeating: inf, count: 7),
++            rl: [Double](repeating: -inf, count: rows), ru: [Double](repeating: inf, count: rows))
++    }
++
++    /// The problem `lp` with the entries of every row stored in descending column order: the
++    /// same matrix, and a transpose that `CompiledLP.init` takes as it is handed.
++    private static func withDescendingRows(_ lp: CompiledLP) -> CompiledLP {
++        var index = lp.aT.rowIndex
++        var values = lp.aT.values
++        for i in 0..<lp.m {
++            index[lp.aT.range(ofColumn: i)].reverse()
++            values[lp.aT.range(ofColumn: i)].reverse()
++        }
++        let descending = SparseCSC(
++            rows: lp.aT.rows, cols: lp.aT.cols, colStart: lp.aT.colStart, rowIndex: index, values: values)
++        return CompiledLP(a: lp.a, c: lp.c, xl: lp.xl, xu: lp.xu, rl: lp.rl, ru: lp.ru, transpose: descending)
++    }
++
++    /// The largest relative difference of two lists of the same length, entry by entry;
++    /// infinite when the lengths differ.
++    private static func worstRelativeDifference(_ a: [Double], _ b: [Double]) -> Double {
++        guard a.count == b.count else { return .infinity }
++        return zip(a, b).map { abs($0 - $1) / abs($1) }.max() ?? 0
++    }
++
++    /// PRE-13.1. A row, a permutation of its entries and its multiples by 2, 3 and −7
++    /// normalize to the same columns and to values equal to 1e-12 relative.
++    ///
++    /// What a permutation of the entries can be here. Triplets in another order are not one:
++    /// `fromTriplets` sorts them (`proportionalRows()` hands them over descending and the
++    /// stored rows are ascending, which the first lines check). The order of the entries
++    /// reaches the function in two ways, and both are tested: a transpose handed to
++    /// `CompiledLP.init`, which is stored as given (`withDescendingRows`), read through
++    /// `normalizedRow(row:)` itself; and the function's own sort, `normalized(_:)`, given the
++    /// entries of the row in an order that is neither ascending nor descending.
++    ///
++    /// The row itself: 0.3·(1, −17/3, 25/3, 1/3, −49/3) in the columns 0, 2, 3, 5, 6.
++    @Test func normalizationIgnoresEntryOrderAndScale() {
++        let lp = Self.proportionalRows()
++        let columns: [Int32] = [0, 2, 3, 5, 6]
++        #expect(Array(lp.aT.rowIndex[lp.aT.range(ofColumn: 0)]) == columns, "fromTriplets sorts the triplets")
++        let workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full)
++        let row = workspace.normalizedRow(row: 0)
++        let expected = [1.0, -17.0 / 3.0, 25.0 / 3.0, 1.0 / 3.0, -49.0 / 3.0]
++        #expect(row.columns == columns && row.divisor == 0.3 && row.values.first == 1)
++        let fromExpected = Self.worstRelativeDifference(row.values, expected)
++        #expect(fromExpected <= 1e-12, "the row: \(fromExpected) from (1, -17/3, 25/3, 1/3, -49/3)")
++
++        // The multiples by 2, 3 and −7.
++        var worstMultiple = 0.0
++        for (r, factor) in Self.proportionalFactors.enumerated().dropFirst() {
++            let multiple = workspace.normalizedRow(row: r)
++            #expect(multiple.columns == columns && multiple.values.first == 1, "factor \(factor)")
++            #expect(multiple.divisor == factor * 0.3, "factor \(factor): divisor \(multiple.divisor)")
++            let difference = Self.worstRelativeDifference(multiple.values, row.values)
++            worstMultiple = max(worstMultiple, difference)
++            #expect(difference <= 1e-12, "factor \(factor): the normalized values differ by \(difference) relative")
++        }
++
++        // A permutation of the entries: every row stored in descending column order.
++        let descending = Self.withDescendingRows(lp)
++        #expect(Array(descending.aT.rowIndex[descending.aT.range(ofColumn: 0)]) == columns.reversed())
++        let permuted = PresolveWorkspace(descending, tolerances: .default, mode: .full)
++        var worstPermuted = 0.0
++        for r in Self.proportionalFactors.indices {
++            let stored = workspace.normalizedRow(row: r)
++            let other = permuted.normalizedRow(row: r)
++            let difference = Self.worstRelativeDifference(other.values, stored.values)
++            worstPermuted = max(worstPermuted, difference)
++            #expect(other.columns == columns && other.divisor == stored.divisor, "row \(r)")
++            #expect(difference <= 1e-12, "row \(r), descending: the normalized values differ by \(difference) relative")
++        }
++
++        // The function's own sort, on an order that is neither ascending nor descending.
++        let entries = Self.proportionalBase.map { (column: Int32($0.column), value: $0.value) }
++        let shuffled = [3, 0, 4, 1, 2].map { entries[$0] }
++        let sorted = PresolveWorkspace.normalized(shuffled)
++        let shuffledDifference = Self.worstRelativeDifference(sorted.values, row.values)
++        #expect(sorted.columns == columns && sorted.divisor == 0.3)
++        #expect(shuffledDifference <= 1e-12, "shuffled: the normalized values differ by \(shuffledDifference) relative")
++        print(
++            "PRE-13.1: worst relative difference of the normalized values: multiples \(worstMultiple), "
++                + "descending rows \(worstPermuted), shuffled entries \(shuffledDifference), "
++                + "the row from its exact values \(fromExpected)")
++
++        // What is not an entry: a column that left the problem. And a row with none left.
++        var reduced = workspace
++        reduced.deactivate(column: 0)
++        let without = reduced.normalizedRow(row: 3)
++        #expect(without.columns == [2, 3, 5, 6] && without.divisor == -7.0 * -1.7 && without.values.first == 1)
++        for column in [2, 3, 5, 6] { reduced.deactivate(column: column) }
++        let empty = reduced.normalizedRow(row: 3)
++        #expect(empty.columns.isEmpty && empty.values.isEmpty && empty.divisor == 0)
+     }
++
++    // MARK: - PRE-13.2: duplicate rows, the key
++
++    /// PRE-13.2. The four rows of PRE-13.1 (the row and its multiples by 2, 3 and −7) have
++    /// one key, whichever way their entries are stored; two rows with different patterns
++    /// have different keys, and so have two rows of one pattern that differ in one value.
++    ///
++    /// The rounding the key is made of, on values worked out by hand. In [1, 2) the numbers
++    /// of 30 significant bits are 2⁻²⁹ apart. 1 + 2⁻³⁰ is the midpoint of 1 and 1 + 2⁻²⁹ and
++    /// goes to 1 (the even one); 1 + 3·2⁻³⁰ is the midpoint of 1 + 2⁻²⁹ and 1 + 2⁻²⁸ and goes
++    /// to 1 + 2⁻²⁸; one last place above or below a midpoint goes to the nearer side. The two
++    /// values of the exact arithmetic (part 2b) round as it says they do.
++    ///
++    /// Not asserted here: that every row and its multiple share a key. They do not (the
++    /// row of part 2b and its multiple by −7); the last lines measure that pair and print
++    /// what they find.
++    @Test func proportionalRowsShareAKey() {
++        let lp = Self.proportionalRows()
++        let workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full)
++        let keys = Self.proportionalFactors.indices.map { workspace.rowKey(row: $0) }
++        #expect(Set(keys).count == 1, "the row and its multiples by 2, 3, -7: keys \(keys)")
++        let permuted = PresolveWorkspace(Self.withDescendingRows(lp), tolerances: .default, mode: .full)
++        #expect(Self.proportionalFactors.indices.map { permuted.rowKey(row: $0) } == keys, "descending rows")
++        #expect(workspace.rowKey(row: 0) == PresolveWorkspace(lp, tolerances: .default, mode: .full).rowKey(row: 0))
++
++        // Different patterns (rows 0 and 1), one pattern and a different value (rows 0 and 2),
++        // one pattern and proportional (rows 0 and 3).
++        let other = denseLP(
++            rows: [[1, 0, 2, 3, 0], [1, 0, 2, 0, 3], [1, 0, 2, 3.5, 0], [-2, 0, -4, -6, 0]],
++            rl: [0, 0, 0, 0], ru: [1, 1, 1, 1], c: [0, 0, 0, 0, 0],
++            xl: [0, 0, 0, 0, 0], xu: [1, 1, 1, 1, 1])
++        let others = PresolveWorkspace(other, tolerances: .default, mode: .full)
++        let otherKeys = (0..<4).map { others.rowKey(row: $0) }
++        #expect(otherKeys[0] != otherKeys[1], "different patterns, one key: \(otherKeys[0])")
++        #expect(otherKeys[0] != otherKeys[2], "3 and 3.5 in one entry, one key: \(otherKeys[0])")
++        #expect(otherKeys[0] == otherKeys[3], "the row and its multiple by -2: \(otherKeys[0]), \(otherKeys[3])")
++        #expect(otherKeys[0] != keys[0])
++
++        // The rounding to 30 significant bits.
++        let round = PresolveWorkspace.roundedToKeyBits
++        #expect(PresolveWorkspace.duplicateKeyBits == 30)
++        #expect(round(1) == 1 && round(-0.75) == -0.75 && round(0.1) != 0.1)
++        #expect(abs(round(0.1) - 0.1) <= 0.1 * 0x1p-30, "0.1 rounds to \(round(0.1))")
++        #expect(round(0x1.00000004p+0) == 1, "a tie goes to the even side: \(round(0x1.00000004p+0))")
++        #expect(round(0x1.0000000cp+0) == 0x1.0000001p+0, "a tie goes to the even side: \(round(0x1.0000000cp+0))")
++        #expect(round((0x1.00000004p+0).nextUp) == 0x1.00000008p+0 && round((0x1.0000000cp+0).nextDown) == 0x1.00000008p+0)
++        #expect(round(-0x1.00000004p+0) == -1 && round(0x1.00000004p-1060) == 0x1p-1060)
++        #expect(round(0x1.fffffffffffffp+3) == 16, "the carry: \(round(0x1.fffffffffffffp+3))")
++        #expect(round(0x1.db8af3fc00000p-1) == 0x1.db8af40000000p-1 && round(0x1.db8af3fbfffffp-1) == 0x1.db8af3f800000p-1)
++        // What is no number to round comes back as it is, and no key traps on it.
++        #expect(round(0) == 0 && round(.infinity) == .infinity && round(.nan).isNaN)
++        #expect(round(.leastNonzeroMagnitude) == .leastNonzeroMagnitude && round(.greatestFiniteMagnitude) == .infinity)
++        let odd = denseLP(
++            rows: [[.nan, 1], [1, .infinity], [1e200, 1e-200], [1e-200, 1e200]], rl: [0, 0, 0, 0], ru: [1, 1, 1, 1],
++            c: [0, 0], xl: [0, 0], xu: [1, 1])
++        var odds = PresolveWorkspace(odd, tolerances: .default, mode: .full)
++        let oddKeys = (0..<4).map { odds.rowKey(row: $0) }
++        #expect(oddKeys == (0..<4).map { odds.rowKey(row: $0) })
++        odds.deactivate(column: 0)
++        odds.deactivate(column: 1)
++        #expect(odds.rowKey(row: 0) == odds.rowKey(row: 3), "two rows without an active entry")
++
++        // Measured, not asserted: the pair of part 2b of the exact arithmetic.
++        let straddling: [Double] = [0x1.0066fed4b1621p+0, 0x1.dc4a46b82d0f5p-1]
++        let pair = denseLP(
++            rows: [straddling, straddling.map { -7 * $0 }], rl: [0, 0], ru: [1, 1], c: [0, 0], xl: [0, 0], xu: [1, 1])
++        let pairs = PresolveWorkspace(pair, tolerances: .default, mode: .full)
++        let (first, second) = (pairs.normalizedRow(row: 0), pairs.normalizedRow(row: 1))
++        print(
++            "PRE-13.2: the row of part 2b and its multiple by -7: normalized second values \(first.values[1]) and "
++                + "\(second.values[1]), relative difference \(Self.worstRelativeDifference(second.values, first.values)); "
++                + "one key: \(pairs.rowKey(row: 0) == pairs.rowKey(row: 1))")
++    }
++
++    // MARK: - PRE-13.3: duplicate rows, the ratio of two rows
++
++    /// PRE-13.3. `rowsAreProportional(i, k)` returns λ with a_k = λ·a_i: 2, 3 and −7 on the
++    /// rows of PRE-13.1, to 1e-10 relative, and `nil` for rows that differ in one coefficient
++    /// by 1e-6 (absolutely, 2.5 against 2.500001, and relatively, 2.5 against 2.5·(1 + 1e-6)).
++    ///
++    /// The test is symmetric: over every pair of rows of the three problems here, `(i, k)`
++    /// answers exactly when `(k, i)` does, and the two answers multiply to 1 within 1e-15.
++    ///
++    /// `nil` besides: different patterns; a row without an active entry; an entry that is
++    /// not finite; a ratio that is not finite or is 0 (rows 1e200·r and 1e-200·r are both
++    /// multiples of r, with λ = 1e200 and 1e-200, and not of one another: 1e400 and 1e-400
++    /// are no doubles); a quotient of two entries of one row that is 0 (row 10 against
++    /// itself).
++    ///
++    /// The tolerance has an edge and the relation is not transitive (the exact arithmetic's
++    /// A, B, C): (1, 1) and (1, 1 + 9e-11) are multiples, (1, 1 + 9e-11) and
++    /// (1, 1 + 1.8e-10) are, (1, 1) and (1, 1 + 1.8e-10) are not.
++    @Test func theRatioIsReturned() {
++        let lp = Self.proportionalRows()
++        let workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full)
++        var worstRatio = 0.0
++        for (r, factor) in Self.proportionalFactors.enumerated() {
++            let ratio = workspace.rowsAreProportional(0, r)
++            let distance = ratio.map { abs($0 - factor) / abs(factor) } ?? .infinity
++            worstRatio = max(worstRatio, distance)
++            #expect(distance <= 1e-10, "factor \(factor): the ratio is \(String(describing: ratio)), \(distance) from it")
++        }
++        // Rows 2 and 3 are 3 and −7 times row 0: row 3 is −7/3 times row 2.
++        let between = workspace.rowsAreProportional(2, 3)
++        #expect(between.map { abs($0 + 7.0 / 3.0) <= 1e-10 * 7.0 / 3.0 } == true, "\(String(describing: between))")
++        let permuted = PresolveWorkspace(Self.withDescendingRows(lp), tolerances: .default, mode: .full)
++        #expect(permuted.rowsAreProportional(0, 3) == workspace.rowsAreProportional(0, 3))
++
++        let third = 2.5 * (1 + 1e-6)
++        let others = denseLP(
++            rows: [
++                [1, 2, 2.5],                        // 0: r
++                [1, 2, 2.500001],                   // 1: one coefficient off by 1e-6
++                [1, 2, third],                      // 2: one coefficient off by 1e-6 of itself
++                [1, 2, 0],                          // 3: another pattern
++                [3, 6, 7.5],                        // 4: 3·r
++                [-7, -14, -17.5],                   // 5: −7·r
++                [.nan, 2, 2.5],                     // 6: an entry that is not a number
++                [1, .infinity, 2.5],                // 7: an entry that is not finite
++                [1e200, 2e200, 2.5e200],            // 8: 1e200·r
++                [1e-200, 2e-200, 2.5e-200],         // 9: 1e-200·r
++                [1e200, 1e-200, 0],                 // 10: its second entry over its first is 0
++            ],
++            rl: [Double](repeating: 0, count: 11), ru: [Double](repeating: 1, count: 11), c: [0, 0, 0],
++            xl: [0, 0, 0], xu: [1, 1, 1])
++        var other = PresolveWorkspace(others, tolerances: .default, mode: .full)
++        #expect(other.rowsAreProportional(0, 4) == 3 && other.rowsAreProportional(0, 5) == -7)
++        #expect(other.rowsAreProportional(4, 5).map { abs($0 + 7.0 / 3.0) <= 1e-10 * 7.0 / 3.0 } == true)
++        #expect(other.rowsAreProportional(0, 0) == 1 && other.rowsAreProportional(5, 5) == 1)
++        for near in [1, 2] {
++            let forward = other.rowsAreProportional(0, near)
++            let backward = other.rowsAreProportional(near, 0)
++            #expect(forward == nil && backward == nil, "row \(near): \(String(describing: forward)), \(String(describing: backward))")
++        }
++        #expect(other.rowsAreProportional(0, 3) == nil && other.rowsAreProportional(3, 0) == nil, "different patterns")
++        for odd in [6, 7] {
++            #expect(other.rowsAreProportional(0, odd) == nil && other.rowsAreProportional(odd, 0) == nil, "row \(odd)")
++            #expect(other.rowsAreProportional(odd, odd) == nil, "row \(odd) with itself")
++        }
++        #expect(other.rowsAreProportional(0, 8) == 1e200 && other.rowsAreProportional(0, 9) == 1e-200)
++        #expect(other.rowsAreProportional(8, 9) == nil && other.rowsAreProportional(9, 8) == nil, "a ratio of 1e-400")
++        #expect(other.rowsAreProportional(10, 10) == nil, "a normalized value that underflowed")
++
++        // The edge of the tolerance: A and B, B and C, not A and C.
++        let edge = denseLP(
++            rows: [[1, 1], [1, 1 + 9e-11], [1, 1 + 1.8e-10]], rl: [0, 0, 0], ru: [1, 1, 1], c: [0, 0],
++            xl: [0, 0], xu: [1, 1])
++        let edges = PresolveWorkspace(edge, tolerances: .default, mode: .full)
++        #expect(edges.rowsAreProportional(0, 1) == 1 && edges.rowsAreProportional(1, 2) == 1)
++        #expect(edges.rowsAreProportional(0, 2) == nil && edges.rowsAreProportional(2, 0) == nil)
++
++        // Symmetric, with reciprocal answers, over every pair of rows.
++        var answered = 0
++        var worstProduct = 0.0
++        for (space, rows) in [(workspace, lp.m), (other, others.m), (edges, edge.m)] {
++            for i in 0..<rows {
++                for k in 0..<rows {
++                    let forward = space.rowsAreProportional(i, k)
++                    let backward = space.rowsAreProportional(k, i)
++                    #expect((forward == nil) == (backward == nil), "rows \(i), \(k): \(String(describing: forward)), \(String(describing: backward))")
++                    guard let forward, let backward else { continue }
++                    answered += 1
++                    worstProduct = max(worstProduct, abs(forward * backward - 1))
++                }
++            }
++        }
++        // 16 among the four rows; 23 among r, 3·r, −7·r, 1e200·r, 1e-200·r (25 less the two of rows 8 and 9)
++        // and rows 1, 2, 3 each with itself; 7 among A, B, C.
++        #expect(answered == 16 + 26 + 7, "\(answered) ordered pairs answered")
++        #expect(worstProduct <= 1e-15, "the two ratios of a pair multiply to 1 within \(worstProduct)")
++        print(
++            "PRE-13.3: worst relative distance of the ratio from 1, 2, 3, -7: \(worstRatio); "
++                + "\(answered) ordered pairs answered, both ways; worst |ratio·inverse − 1|: \(worstProduct)")
++
++        // A row without an active entry, against itself and against another.
++        for column in 0..<3 { other.deactivate(column: column) }
++        #expect(other.rowsAreProportional(0, 4) == nil && other.rowsAreProportional(0, 0) == nil)
++    }
++
++    // MARK: - PRE-13.4: duplicate rows, every pair
++
++    /// Instance `seed` of the 100 with planted duplicate rows: the planting base with six
++    /// rows of kind `.duplicate` appended (λ times a row of the base, λ one of 2, 0.5, 3, −7).
++    private static func duplicateInstance(_ seed: UInt64) -> PlantedInstance {
++        InstanceGenerator.planted(plantingBase(seed), rows: 6, seed: seed, kinds: [.duplicate])
++    }
++
++    /// PRE-13.4. On the 100 planted instances, on a fresh workspace, every planted row of
++    /// kind `.duplicate` is the `removed` of a pair whose `kept` is its source and whose
++    /// ratio is the planted factor to 1e-10 relative. Where the source is itself the
++    /// `removed` of a pair (the base can have proportional rows of its own), the planted
++    /// row is paired with the row its source is paired with, and the ratio is the product
++    /// of the two; how often that happens is counted and printed. Two planted rows that
++    /// share a source are both paired with it: the source stays a kept row. "Every planted
++    /// duplicate is found", not "only the planted ones": the pairs among rows that were
++    /// not planted are counted and printed, not judged.
++    ///
++    /// Of every result: `removed` ascending, `kept < removed`, no row removed twice, no
++    /// kept row removed, and the same pairs on a second call.
++    ///
++    /// By hand, on the rows of PRE-13.1 (the row and its multiples by 2, 3 and −7): rows 1,
++    /// 2, 3 are paired with row 0; with row 0 not active, rows 2 and 3 with row 1 (3/2 and
++    /// −7/2); and the order decides where the relation is not transitive: of A = (1, 1),
++    /// B = (1, 1 + 9e-11), C = (1, 1 + 1.8e-10), B is paired with A and C, which is a
++    /// multiple of B and not of A, is kept.
++    @Test func everyPlantedDuplicateRowIsFound() {
++        var planted = 0
++        var found = 0
++        var throughSource = 0
++        var ownPairs = 0
++        var worst = 0.0
++        for seed in UInt64(0)..<100 {
++            let instance = Self.duplicateInstance(seed)
++            let workspace = PresolveWorkspace(instance.lp, tolerances: .default, mode: .full)
++            let pairs = workspace.duplicateRowPairs()
++            var byRemoved: [Int: (kept: Int, ratio: Double)] = [:]
++            for pair in pairs { byRemoved[pair.removed] = (pair.kept, pair.ratio) }
++            let removed = pairs.map { $0.removed }
++            #expect(removed == removed.sorted() && byRemoved.count == pairs.count, "seed \(seed): \(removed)")
++            #expect(pairs.allSatisfy { $0.kept < $0.removed && byRemoved[$0.kept] == nil }, "seed \(seed)")
++            let again = workspace.duplicateRowPairs()
++            #expect(
++                again.map { $0.kept } == pairs.map { $0.kept } && again.map { $0.removed } == removed
++                    && again.map { $0.ratio } == pairs.map { $0.ratio }, "seed \(seed): a second call")
++            let plantedIndices = Set(instance.plantedRows.map { $0.index })
++            ownPairs += pairs.filter { !plantedIndices.contains($0.removed) }.count
++
++            for row in instance.plantedRows where row.kind == .duplicate {
++                planted += 1
++                guard let source = row.source, let factor = row.factor else {
++                    Issue.record("seed \(seed), row \(row.index): a planted duplicate without a source or a factor")
++                    continue
++                }
++                guard let pair = byRemoved[row.index] else {
++                    Issue.record("seed \(seed), row \(row.index): not paired (source \(source), factor \(factor))")
++                    continue
++                }
++                var kept = source
++                var expected = factor
++                if let ofSource = byRemoved[source] {
++                    kept = ofSource.kept
++                    expected = factor * ofSource.ratio
++                    throughSource += 1
++                }
++                let distance = abs(pair.ratio - expected) / abs(expected)
++                worst = max(worst, distance)
++                #expect(pair.kept == kept, "seed \(seed), row \(row.index): paired with \(pair.kept), not with \(kept)")
++                #expect(distance <= 1e-10, "seed \(seed), row \(row.index): ratio \(pair.ratio), \(distance) from \(expected)")
++                if pair.kept == kept && distance <= 1e-10 { found += 1 }
++            }
++        }
++        #expect(planted == 600, "\(planted) planted duplicates on the 100 instances")
++        #expect(found == planted, "\(found) of \(planted) planted duplicates found")
++        print(
++            "PRE-13.4: \(found) of \(planted) planted duplicates found; \(throughSource) through a source that was "
++                + "itself removed; \(ownPairs) pairs among rows that were not planted; worst relative distance of "
++                + "the ratio from the planted factor: \(worst)")
++
++        // By hand.
++        var rows = PresolveWorkspace(Self.proportionalRows(), tolerances: .default, mode: .full)
++        let all = rows.duplicateRowPairs()
++        #expect(all.map { $0.kept } == [0, 0, 0] && all.map { $0.removed } == [1, 2, 3])
++        #expect(zip(all, [2.0, 3.0, -7.0]).allSatisfy { abs($0.ratio - $1) <= 1e-10 * abs($1) }, "\(all)")
++        rows.rowActive[0] = false
++        let rest = rows.duplicateRowPairs()
++        #expect(rest.map { $0.kept } == [1, 1] && rest.map { $0.removed } == [2, 3])
++        #expect(zip(rest, [1.5, -3.5]).allSatisfy { abs($0.ratio - $1) <= 1e-10 * abs($1) }, "\(rest)")
++        for column in [0, 2, 3, 5, 6] { rows.deactivate(column: column) }
++        #expect(rows.duplicateRowPairs().isEmpty, "rows without an active entry")
++
++        let edge = denseLP(
++            rows: [[1, 1], [1, 1 + 9e-11], [1, 1 + 1.8e-10]], rl: [0, 0, 0], ru: [1, 1, 1], c: [0, 0],
++            xl: [0, 0], xu: [1, 1])
++        let edges = PresolveWorkspace(edge, tolerances: .default, mode: .full).duplicateRowPairs()
++        #expect(edges.count == 1 && edges.first?.kept == 0 && edges.first?.removed == 1 && edges.first?.ratio == 1, "\(edges)")
++    }
+ }

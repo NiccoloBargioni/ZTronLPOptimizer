@@ -1,0 +1,11 @@
+--- orig/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 00:12:49
++++ pkg/Sources/ZTronLPCore/Model/PresolveRules+FreeColumnSingletons.swift	2026-12-13 00:24:57
+@@ -337,7 +337,7 @@
+                 guard columnActive[k], k != j else { continue }
+                 // A cost within the rounding of its own update is written as 0 (`zeroCost`).
+                 c[k] = Self.freeSingletonCost(
+-                    c[k], quotient: quotient, entry: aT.values[p], exactQuotient: cost == 0, zeroCost: zeroCost)
++                    c[k], quotient: quotient, entry: aT.values[p], exactQuotient: false, zeroCost: zeroCost)
+                 columnCount[k] -= 1
+             }
+             c0 = constant

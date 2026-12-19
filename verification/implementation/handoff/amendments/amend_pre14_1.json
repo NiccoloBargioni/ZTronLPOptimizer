@@ -1,0 +1,14 @@
+{
+ "step": "PRE-14.1",
+ "cells": [
+  {
+   "old": "remembers which row supplied it. | `theMergedRangeIsTheIntersection`",
+   "add": " **Amended 2026-12-13, before the build.** `rl` and `ru` of the workspace are already shifted by the removed columns and are read as stored (`rowShift` is a magnitude for tolerances, not a shift to apply). Each end of row k is the plain double quotient, within one rounding of the exact end (rounding outward would turn an equality into a range). A tie keeps the kept row's end. Where the two ends cross by no more than the tolerance of step 2 and came one from each row, the removed row's end is moved onto the kept row's end, and what was moved goes into the row's rounding record. This step computes the ends, the two flags and the gap; it removes nothing. Proof: `verification/lean/DuplicateRowsMerge.lean`, statements 1 and 2."
+  },
+  {
+   "old": "and a pair where each row supplies one end. | Fable 5.2 · xhigh",
+   "add": " Added 2026-12-13: a fourth pair, two equalities whose ends differ by the rounding of the quotient, merges into an equality at the kept row's end."
+  }
+ ],
+ "note": "PRE-14.1 amended before the build: the bounds are read as stored (already shifted), the quotient is the plain one, ties keep the kept row's end, ends that cross inside the tolerance become the kept row's equality."
+}

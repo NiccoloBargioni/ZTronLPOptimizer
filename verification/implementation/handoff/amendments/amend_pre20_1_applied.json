@@ -1,0 +1,14 @@
+{
+ "step": "PRE-20.1",
+ "cells": [
+  {
+   "old": "solved by `InteriorPoint()` with presolve on. | `theInteriorPointSolvesThePlantedFamily`",
+   "add": " **Built and applied 2026-12-14 (owner: \"Pre-20\").** The family's builder is copied from the simplex target's `PresolveRoundTripTests` into the new test file: the two targets share no code and this one has no support file (a decision of the session). The suite is `InteriorPointPresolveRoundTripTests`, so that a filter picks one target's suite."
+  },
+  {
+   "old": "`theInteriorPointSolvesThePlantedFamily`: every status is `.optimal`. | Sonnet 5.5 · medium | no |",
+   "add": " **Green.** 60 of 60 optimal; no warning that the iterations did not converge; 5 of the 60 answers come from a second solve without presolve. On the family of 300 in a debug build (the session's probe before the brief): all optimal, 12 second solves. Seen red by expecting another status."
+  }
+ ],
+ "note": "Built by Sonnet 5.5 at medium effort (one author for the four steps: 80,921 tokens, about 2 minutes on its own clock, every step under a minute). The session probed the rows' claims in a scratch copy before the brief (three probes; step 3's premise does not hold on the family). 8 s in the journal."
+}

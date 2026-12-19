@@ -1,0 +1,10 @@
+{
+ "step": "CUT-19.2",
+ "cells": [
+  {
+   "old": "(`cut19.2-*`). The step took 35 s. | Fable 5.2 · xhigh",
+   "add": " **Review** (Opus 5.5 · high, 2026-12-18; 119,381 tokens, 3.4 minutes; `handoff/review-cut19.2/report.md`): 6 findings, none critical or high; 4 settled, 2 open. Settled without a code line changed: the gaps in the function's own branches (a stopped or failed solve, an optimal answer without a usable point, a sum of coefficients that overflows, the rethrow, the first assignment that ends the list) closed by 5 tests in `MIRCutTests+ReviewGaps.swift`, each failing on its mutant where the 15 older tests pass (7 mutants, `cut19.2-mutants.txt`); the doc comment corrected in five places. Open, each with a failing test in `MIRCutReviewFindingTests`: (1, medium) the number is `atLeast − a·x` at the solver's point, and the simplex takes a point for optimal within 1e-7 on reduced costs, so a violation can be reported too small: the reviewer's own example is answered exactly, but of 3,000 random LPs with coefficients of 1e-9 to 1e-7 and ranges up to 1e5, 84 stop above the minimum, by up to 2.95e-5 (none of 3,000 with coefficients of size 1 and ranges up to 4); on one of them, worked in exact arithmetic, a cut violated by 1.2e-5 is answered −1.7e-5; the doc's sentence on the direction of the error is corrected; (2, medium) a model without a feasible assignment answers `nil`, as a refusal does, though every cut is valid on it. `MIRCutTests`: 20 of 20 (`cut19.2-after-review.log`)."
+  }
+ ],
+ "note": "Review of CUT-19.2 recorded (Opus 5.5 high, 119,381 tokens, 3.4 min): 6 findings, none critical or high. 4 settled without a code line changed (5 gap tests, 7 mutants; doc corrected in 5 places). 2 open with failing tests in MIRCutReviewFindingTests: the worst violation can be reported too small where the cut's coefficients are at or below the simplex's tolerance on reduced costs (84 of 3,000 random LPs, up to 2.95e-5; none of 3,000 at coefficients of size 1); a model without a feasible assignment answers nil like a refusal."
+}

@@ -1,0 +1,11 @@
+--- Presolve.orig.swift	2026-12-12 22:57:25
++++ Presolve.M4.swift	2026-12-12 22:58:31
+@@ -785,7 +785,7 @@
+         for (k, origin) in rowOrigin.enumerated() { full[Int(origin)] = y[k] }
+         // Rule P6, before the walk: the dual of every equation that left with a free
+         // column singleton. A ray gets 0 there, the 0 the vector starts with.
+-        if objective { writeFreeSingletonDuals(into: &full) }
++        writeFreeSingletonDuals(into: &full)
+         for step in steps.reversed() {
+             switch step {
+             case .fixedColumn, .emptyColumn, .emptyRow, .relaxedRowSide, .dominatedColumn:

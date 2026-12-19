@@ -1,0 +1,67 @@
+[
+ {
+  "name": "V3 a lower bound above 0 pays the cut",
+  "old": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, max(0, -lower)))",
+  "new": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, -lower))"
+ },
+ {
+  "name": "V4 a coefficient moved down to nearest",
+  "old": "moved = -Tableau.sumUpward(-c, error)",
+  "new": "moved = c - error"
+ },
+ {
+  "name": "V6 the cost of a move down charged as 2·E",
+  "old": "let step = Tableau.sumUpward(Tableau.sumUpward(c, -moved), error)",
+  "new": "let step = 2 * error"
+ },
+ {
+  "name": "V14 cleaned against the problem's own bounds",
+  "old": "against: lp, minEfficacy: minEfficacy, at: x, lower: Array(bounds.lower[..<lp.n]),\n                upper: Array(bounds.upper[..<lp.n]))",
+  "new": "against: lp, minEfficacy: minEfficacy, at: x, lower: nil,\n                upper: nil)"
+ },
+ {
+  "name": "V16 the efficacy threshold not passed on",
+  "old": "against: lp, minEfficacy: minEfficacy, at: x,",
+  "new": "against: lp, minEfficacy: 0, at: x,"
+ },
+ {
+  "name": "V17 the cost of a move up to nearest",
+  "old": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, max(0, -lower)))",
+  "new": "                    off = Tableau.sumUpward(off, step * max(0, -lower))"
+ },
+ {
+  "name": "V18 the costs summed to nearest",
+  "old": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, max(0, -lower)))",
+  "new": "                    off = (off + Tableau.productUpward(step, max(0, -lower)))"
+ },
+ {
+  "name": "V22 a constant that is not finite let through",
+  "old": "guard off >= 0, off.isFinite, relaxation >= 0, relaxation.isFinite, substitution.constant.isFinite else {",
+  "new": "guard off >= 0, off.isFinite, relaxation >= 0, relaxation.isFinite else {"
+ },
+ {
+  "name": "W1 the cost of a move down to nearest",
+  "old": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, max(0, upper)))",
+  "new": "                    off = Tableau.sumUpward(off, step * max(0, upper))"
+ },
+ {
+  "name": "W2 the relaxation summed to nearest",
+  "old": "off = Tableau.sumUpward(off, relaxation)",
+  "new": "off = off + relaxation"
+ },
+ {
+  "name": "W3 the cost of a move down summed to nearest",
+  "old": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, max(0, upper)))",
+  "new": "                    off = off + Tableau.productUpward(step, max(0, upper))"
+ },
+ {
+  "name": "W4 the magnitude of the lower bound pays",
+  "old": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, max(0, -lower)))",
+  "new": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, abs(lower)))"
+ },
+ {
+  "name": "W5 the magnitude of the upper bound pays",
+  "old": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, max(0, upper)))",
+  "new": "                    off = Tableau.sumUpward(off, Tableau.productUpward(step, abs(upper)))"
+ }
+]

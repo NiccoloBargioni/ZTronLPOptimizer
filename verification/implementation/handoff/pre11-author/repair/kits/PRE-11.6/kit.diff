@@ -1,0 +1,211 @@
+diff -ruN kits/REPAIR-B/files/Sources/ZTronLPCore/Model/Presolve.swift kits/PRE-11.6/files/Sources/ZTronLPCore/Model/Presolve.swift
+--- kits/REPAIR-B/files/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 23:53:21
++++ kits/PRE-11.6/files/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 23:57:08
+@@ -39,7 +39,13 @@
+ //       range (the value from the row in postsolve; the row's dual unchanged). A row the
+ //       widening leaves without bounds is P2's on the next pass (dual 0).
+ //
+-// Free column singletons, duplicate rows and columns, bound
++//   P6. Free column singletons (`PresolveRules+FreeColumnSingletons.swift`): a continuous
++//       column without bounds that is in one row, an equation, is removed with that row;
++//       its cost moves onto the other columns of the row and into the objective constant
++//       (the value from the row in postsolve, basic; the row's dual c_j / a_ij, its logical
++//       nonbasic and fixed).
++//
++// Duplicate rows and columns, bound
+ // tightening by activity, integer rows, coefficient tightening and doubleton equations have
+ // their members in `Options.Rules` and no rule behind them yet.
+ //
+@@ -68,7 +74,8 @@
+         /// LPs, bases and bound changes all live in the original column space. The activity
+         /// test of P1 runs here too when `Options.rules` goes beyond v0.1; a rule that
+         /// removes rows or columns (fixed columns, empty rows and columns, redundant rows,
+-        /// forcing rows, dominated columns, slack columns) does nothing.
++        /// forcing rows, dominated columns, slack columns, free column singletons) does
++        /// nothing.
+         case boundsOnly
+         /// Every rule of `Options.rules`: rows and columns may be removed.
+         case full
+@@ -132,7 +139,12 @@
+             /// infinite bound of the column makes that side of the row infinite. Mode
+             /// `.full` only.
+             public static let slackColumns = Rules(rawValue: 1 << 8)
+-            /// Free column singletons (reserved).
++            /// Rule P6 (v0.2 §7.2): a continuous column without bounds that is in one row,
++            /// an equation, is removed together with that row, which defines it: with the
++            /// entry a, the cost c_j and the row bound b, the costs of the other columns
++            /// of the row become `c_k − c_j·a_ik / a` and the objective constant grows by
++            /// `c_j·b / a`. A cost that comes out within the rounding of its own update is
++            /// written as 0 (`Options.zeroCost`). Mode `.full` only.
+             public static let freeColumnSingletons = Rules(rawValue: 1 << 9)
+             /// Parallel rows (reserved).
+             public static let duplicateRows = Rules(rawValue: 1 << 10)
+@@ -150,11 +162,13 @@
+             /// The five rules of v0.1.
+             public static let v01: Rules = [.fixedColumns, .singletonRows, .emptyRows, .emptyColumns, .integerRounding]
+             /// The rules of the default presolve: those of v0.1, redundant rows (P2),
+-            /// forcing rows (P3), dominated columns (P4) and slack columns (P5). A rule
+-            /// joins this set in the last step of its group, once its postsolve is
+-            /// complete. Since the set holds a member outside `v01`, the activity test of
+-            /// P1 runs by default.
+-            public static let all: Rules = v01.union([.redundantRows, .forcingRows, .dominatedColumns, .slackColumns])
++            /// forcing rows (P3), dominated columns (P4), slack columns (P5) and free
++            /// column singletons (P6). A rule joins this set in the last step of its
++            /// group, once its postsolve is complete. Since the set holds a member outside
++            /// `v01`, the activity test of P1 runs by default.
++            public static let all: Rules = v01.union([
++                .redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons,
++            ])
+         }
+ 
+         /// The rules that may fire; `.all` by default.
+@@ -734,7 +748,9 @@
+     /// like that of a fixed or an empty one. `expandPrimal` puts the recorded value back, so
+     /// a point comes back as it was where its removed columns had the values the presolve
+     /// gave them (a slack column of rule P5: the value its row asks of it, which need not be
+-    /// the one it had where its row leaves a choice). O(reduced columns).
++    /// the one it had where its row leaves a choice; a free column singleton of rule P6: the
++    /// value that closes its row, which is the one it had where the point satisfies that
++    /// row). O(reduced columns).
+     public func reducePrimal(_ x: [Double]) -> [Double] {
+         if isIdentityMapping { return x }
+         return columnOrigin.map { x[Int($0)] }
+diff -ruN kits/REPAIR-B/files/Sources/ZTronLPCore/Model/PresolveWorkspace.swift kits/PRE-11.6/files/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
+--- kits/REPAIR-B/files/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-12 23:53:21
++++ kits/PRE-11.6/files/Sources/ZTronLPCore/Model/PresolveWorkspace.swift	2026-12-12 23:57:08
+@@ -153,7 +153,8 @@
+     /// `.redundantRows`, one row removed or one side of a row relaxed to ∓∞ (mode `.full`
+     /// only; the relaxed side is a step and removes nothing); `.forcingRows`, one row removed
+     /// together with the columns it fixed (mode `.full` only); `.slackColumns`, one column
+-    /// removed (mode `.full` only).
++    /// removed (mode `.full` only); `.freeColumnSingletons`, one column removed together
++    /// with its row (mode `.full` only).
+     mutating func record(_ step: Presolve.Step?, rule: Presolve.Options.Rules, boundsTightened: Int = 0) {
+         precondition(rule.rawValue.nonzeroBitCount == 1, "a firing belongs to exactly one rule")
+         if let step, removing { steps.append(step) }
+diff -ruN kits/REPAIR-B/files/Tests/ZTronLPCoreTests/PresolveTests.swift kits/PRE-11.6/files/Tests/ZTronLPCoreTests/PresolveTests.swift
+--- kits/REPAIR-B/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-12 23:53:21
++++ kits/PRE-11.6/files/Tests/ZTronLPCoreTests/PresolveTests.swift	2026-12-12 23:57:08
+@@ -491,6 +491,9 @@
+         }
+         // Rule P4 (PRE-09.6) is among the rules these problems meet.
+         #expect(dominatedColumns > 0)
++        // Rule P6 (PRE-11.6) is not: it fires 0 times on these 60 problems. The planted
++        // family tests it end to end (`freeSingletonsAreInTheDefaultRules` and the four
++        // tests of PRE-11.2 to PRE-11.5 on the 100 instances).
+     }
+ 
+     /// Oracle: problems with a known optimal primal-dual pair (§14.1, oracle 1), decorated
+@@ -504,6 +507,7 @@
+         var removedColumns = 0
+         var dualsOnARelaxedSide = 0
+         var dominatedColumns = 0
++        var freeSingletons = 0
+         for seed in 0..<120 {
+             var rng = SeededGenerator(seed: UInt64(seed) &* 977 &+ 13)
+             var options = ConstructedOptions()
+@@ -580,6 +584,7 @@
+             }
+             removedColumns += pre.removedColumns
+             dominatedColumns += pre.statistics.fired(.dominatedColumns)
++            freeSingletons += pre.statistics.fired(.freeColumnSingletons)
+             #expect(pre.removedRows >= 1, "seed \(seed)")                        // at least the empty row
+ 
+             // The reduced problem keeps the pair optimal …
+@@ -606,12 +611,18 @@
+             // The known point comes back, except where nothing holds a column to it: a removed
+             // column without a cost whose reduced cost at the known duals is 0. Rule P4 puts
+             // such a column on a bound (PRE-09.6), which is another optimal point: the pair
+-            // is judged just below, and the objective with it.
++            // is judged just below, and the objective with it. Where rule P6 fired
++            // (PRE-11.6) the cost as given need not be 0: P6 moves the cost of a removed
++            // equation's singleton onto the other columns of the row, whose working cost
++            // is then their reduced cost, which is 0 here and is written as 0 (the repair
++            // of 2026-12-12, `Presolve.Options.zeroCost`), and such a column, once it is in
++            // no row, goes to a bound; the singleton follows it.
+             let keptColumns = Set(pre.columnOrigin)
+             let knownD = decorated.reducedCosts(forDuals: y)
+             for j in 0..<decorated.n where abs(expandedX[j] - x[j]) > 1e-9 {
++                let costless = abs(decorated.c[j]) <= 1e-9 || pre.statistics.fired(.freeColumnSingletons) > 0
+                 #expect(
+-                    !keptColumns.contains(Int32(j)) && abs(knownD[j]) <= 1e-9 && abs(decorated.c[j]) <= 1e-9,
++                    !keptColumns.contains(Int32(j)) && abs(knownD[j]) <= 1e-9 && costless,
+                     "seed \(seed): primal, column \(j)")
+             }
+             #expect(
+@@ -625,6 +636,7 @@
+         #expect(singletonRows > 150 && removedColumns > 40)
+         #expect(dualsOnARelaxedSide > 0)                  // … and a dual on a side P2 relaxed
+         #expect(dominatedColumns > 0)                     // … and columns that P4 fixed (PRE-09.6)
++        #expect(freeSingletons > 0)                       // … and singletons that P6 took (PRE-11.6)
+     }
+ 
+     @Test func reducedCostsForDuals() {
+@@ -1469,8 +1481,8 @@
+     /// `.forcingRows` is in the default set since PRE-08.6: its row has a dual and a basis.
+     @Test func forcingRowsAreInTheDefaultRules() {
+         typealias Rules = Presolve.Options.Rules
+-        // (The set as PRE-10.6 leaves it: P4 joined it in PRE-09.6, P5 in PRE-10.6.)
+-        #expect(Rules.all.contains(.forcingRows) && Rules.all == Rules.v01.union([.redundantRows, .forcingRows, .dominatedColumns, .slackColumns]))
++        // (The set as PRE-11.6 leaves it: P4 joined it in PRE-09.6, P5 in PRE-10.6, P6 in PRE-11.6.)
++        #expect(Rules.all.contains(.forcingRows) && Rules.all == Rules.v01.union([.redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons]))
+         #expect(Presolve.Options().rules == .all)
+         // By default the forcing row of `aForcingRowFixesItsColumnsAndGoes` goes.
+         let lp = denseLP(
+@@ -6388,5 +6400,56 @@
+         for basis in [solved.expandBasis(none), solved.expandBasis(none, primal: [])] {
+             #expect(basicCount(basis) == 3 && basis.status[2] == .basic && basis.status[4] == .fixed, "\(basis.status)")
+         }
++    }
++
++    /// PRE-11.6. A free column with one entry in a row that is not an equation is not P6's:
++    /// the row does not define it.
++    ///
++    ///     min x − t    r0: x + t ≤ 5    x ≥ 0, t free
++    ///
++    /// With P6 alone nothing is removed, for `≤ 5`, for `≥ −5` (with the cost +1 on t) and
++    /// for the range `[1, 5]`. With the default rules the model is solved without P6: P4
++    /// fixes x at 0 (cost 1, nothing below it to violate), the row becomes t ≤ 5, a
++    /// singleton row, and t, in no row, goes to 5: the value −5.
++    ///
++    /// The same model with `= 5` is P6's, by default: t leaves with the row (q = −1/1 = −1):
++    /// c_x ← 1 + 1 = 2, c0 ← −5; x, in no row, goes to 0; t = (5 − 0)/1 = 5; the value −5.
++    @Test func aSingletonInAnInequalityRowIsLeftAlone() {
++        for (lower, upper, cost) in [(-inf, 5.0, -1.0), (-5.0, inf, 1.0), (1.0, 5.0, -1.0)] {
++            let lp = denseLP(rows: [[1, 1]], rl: [lower], ru: [upper], c: [1, cost], xl: [0, -inf], xu: [inf, inf])
++            let alone = Presolve.run(lp, options: Self.onlyFreeSingletons)
++            #expect(alone.statistics.fired(.freeColumnSingletons) == 0 && alone.isIdentityMapping, "[\(lower), \(upper)]")
++            #expect(alone.reduced.c == lp.c && alone.reduced.c0 == 0, "[\(lower), \(upper)]")
++            let byDefault = Presolve.run(lp)
++            #expect(byDefault.statistics.fired(.freeColumnSingletons) == 0, "[\(lower), \(upper)]")
++        }
++        let inequality = denseLP(rows: [[1, 1]], rl: [-inf], ru: [5], c: [1, -1], xl: [0, -inf], xu: [inf, inf])
++        let solved = Presolve.run(inequality)
++        #expect(solved.outcome == .solved && solved.expandPrimal([]) == [0, 5] && solved.unboundedColumn == nil)
++
++        let equation = denseLP(rows: [[1, 1]], rl: [5], ru: [5], c: [1, -1], xl: [0, -inf], xu: [inf, inf])
++        let taken = Presolve.run(equation)
++        #expect(taken.statistics.fired(.freeColumnSingletons) == 1 && taken.outcome == .solved && taken.unboundedColumn == nil)
++        #expect(taken.expandPrimal([]) == [0, 5] && taken.expandDual([]) == [-1] && taken.reduced.c0 == -5)
++    }
++
++    /// PRE-11.6. The rule is among the default rules, and they take every planted free
++    /// singleton of the 100 instances: no other rule gets there first (P5 takes a column
++    /// without cost and a planted singleton has one; an equation locks its column for P4).
++    @Test func freeSingletonsAreInTheDefaultRules() {
++        #expect(Presolve.Options.Rules.all.contains(.freeColumnSingletons) && Presolve.Options().rules == .all)
++        #expect(!Presolve.Options.Rules.v01.contains(.freeColumnSingletons))
++        var fired = 0
++        for seed in UInt64(0)..<100 {
++            let planted = Self.freeInstance(seed)
++            let pre = Presolve.run(planted.lp)
++            fired += pre.statistics.fired(.freeColumnSingletons)
++            #expect(pre.statistics.fired(.freeColumnSingletons) >= 4, "seed \(seed)")
++            let kept = Set(pre.columnOrigin)
++            for column in planted.plantedColumns where column.kind == .freeSingleton {
++                #expect(!kept.contains(Int32(column.index)), "seed \(seed), column \(column.index)")
++            }
++        }
++        #expect(fired >= 400)
+     }
+ }

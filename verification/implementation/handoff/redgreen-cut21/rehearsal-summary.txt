@@ -1,0 +1,14 @@
+Rehearsal of the six steps in the scratch copy, before the checkout was touched (kit/rehearse.sh: each step's stub, then its final files; the suite MIRCutTests).
+21.1 stub: Test run with 107 tests in 1 suite failed after 0.933 seconds with 17 issues.
+21.1 final: Test run with 107 tests in 1 suite passed after 0.796 seconds.
+21.2 stub: Test run with 113 tests in 1 suite failed after 1.659 seconds with 15 issues.
+21.2 final: Test run with 113 tests in 1 suite passed after 1.196 seconds.
+21.3 stub: Test run with 117 tests in 1 suite failed after 0.740 seconds with 6 issues.
+21.3 final: Test run with 117 tests in 1 suite passed after 4.099 seconds.
+21.4 stub: Test run with 125 tests in 1 suite failed after 1.053 seconds with 735 issues.
+21.4 final: Test run with 125 tests in 1 suite passed after 1.591 seconds.
+21.5 stub: Test run with 131 tests in 1 suite failed after 4.138 seconds with 23 issues.
+21.5 final: Test run with 131 tests in 1 suite passed after 2.314 seconds.
+21.6 stub: Test run with 140 tests in 1 suite failed after 4.811 seconds with 522 issues.
+21.6 final: Test run with 140 tests in 1 suite failed after 3.405 seconds with 522 issues.
+The run '21.6 final' above is of a first version of the script, which left the stub's MIRCuts.swift in place after the stub run (step 6 writes a test alone); the script now puts back the files of the steps up to k first. The final state's run: cut21-final-debug-scratch.log (140 of 140) and, in a release build, cut21-release-scratch.log (140 of 140). Steps 1 to 5 were rehearsed before CUT-20's last eight tests were in the scratch copy, hence 107 to 131 tests there and 115 to 139 in the checkout.

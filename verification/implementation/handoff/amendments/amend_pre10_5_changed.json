@@ -1,0 +1,10 @@
+{
+ "step": "PRE-10.5",
+ "cells": [
+  {
+   "old": "or x_j basic with the logical nonbasic. | `slackColumnsPostsolveTheBasis`",
+   "add": " Changed before the build (2026-12-12; the author's, for the owner to judge): statuses alone do not decide between the second and the third case, nor the bound in the second (`3 ≤ x + s ≤ 8`, s in [1, 4], the reduced logical basic: x = 0 puts s at its upper bound, x = 2.5 at its lower one; in `3 ≤ x + 2s ≤ 8`, x = 0.5 makes s basic). So two public entry points were added, `expandBasis(_:primal:)` and `expandBasis(_:duals:primal:)`, which decide by the value `expandPrimal` gives; the two existing forms decide by the bounds alone, which is exact for a row that was an equation, a fixed slack and a free slack and otherwise a hint (the lower bound first). No engine passes the point yet. And the logical is written at the matching bound of the row as it was when the rule ran, `.fixed` where that row was an equation: for two slacks of one row the original bound loses the side."
+  }
+ ],
+ "note": "Row PRE-10.5 amended before the step is applied: the author's two public entry points with the point, and the logical at the bound of the row as it was when the rule ran."
+}

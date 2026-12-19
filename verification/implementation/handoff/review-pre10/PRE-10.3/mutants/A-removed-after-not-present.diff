@@ -1,0 +1,11 @@
+--- ../mutants/Presolve.swift.orig	2026-12-12 18:56:55
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 18:57:01
+@@ -403,7 +403,7 @@
+         for step in steps.reversed() {
+             switch step {
+             case .fixedColumn(let column, _), .emptyColumn(let column, _, _), .dominatedColumn(let column, _, _):
+-                present[column] = true
++                _ = column
+             case .forcingRow(_, _, let columns):
+                 for forced in columns { present[forced.column] = true }
+             case .emptyRow, .singletonRow, .redundantRow, .relaxedRowSide:

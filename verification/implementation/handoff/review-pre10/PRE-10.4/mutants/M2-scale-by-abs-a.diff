@@ -1,0 +1,12 @@
+--- ../mutants/Presolve.swift.orig	2026-12-12 19:15:57
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-12 19:16:32
+@@ -598,7 +598,8 @@
+                 // No dual to restore: a removed column has none, an empty row keeps the 0 it
+                 // starts with, and a row that lost a side is a row of the reduced problem.
+                 continue
+-            case .slackColumn:
++            case .slackColumn(_, let row, let coefficient, _, _, _, _):
++                full[row] *= Swift.abs(coefficient)  // MUTANT M2
+                 // Rule P5: the dual of the slack's row is unchanged and no other dual moves
+                 // (`slack_postsolve_kkt` in `SlackColumns.lean`). The row's entry is the
+                 // reduced problem's, or what the step that removed the widened row later

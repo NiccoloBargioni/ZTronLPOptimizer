@@ -1,0 +1,17 @@
+== the code
+✔ Test run with 2 tests in 1 suite passed after 0.035 seconds.
+== (a) a cold start
+✘ Test aResolveCanTakeMorePivotsThanAColdSolve() recorded an issue at CutTests+Loop.swift:272:9: Expectation failed: warm.iterations > cold.iterations
+✘ Test aResolveCanTakeMorePivotsThanAColdSolve() recorded an issue at CutTests+Loop.swift:279:9: Expectation failed: node.iterations == warm.iterations
+✘ Test theResolveEqualsAColdSolve() recorded an issue at CutTests+Loop.swift:255:9: Expectation failed: 2 * warmPivots < coldPivots
+✘ Test theResolveEqualsAColdSolve() recorded an issue at CutTests+Loop.swift:256:9: Expectation failed: 10 * notFewer <= count
+✘ Test run with 2 tests in 1 suite failed after 0.036 seconds with 4 issues.
+== (b) the row's bound moved by 0.5
+✘ Test theResolveEqualsAColdSolve() recorded an issue at CutTests+Loop.swift:248:13: Expectation failed: abs(warm.objective - reference) <= 1e-9 * max(1, abs(reference))
+✘ Test theResolveEqualsAColdSolve() recorded an issue at CutTests+Loop.swift:248:13: Expectation failed: abs(warm.objective - reference) <= 1e-9 * max(1, abs(reference))
+✘ Test theResolveEqualsAColdSolve() recorded an issue at CutTests+Loop.swift:248:13: Expectation failed: abs(warm.objective - reference) <= 1e-9 * max(1, abs(reference))
+✘ Test theResolveEqualsAColdSolve() recorded an issue at CutTests+Loop.swift:248:13: Expectation failed: abs(warm.objective - reference) <= 1e-9 * max(1, abs(reference))
+✘ Test theResolveEqualsAColdSolve() recorded an issue at CutTests+Loop.swift:248:13: Expectation failed: abs(warm.objective - reference) <= 1e-9 * max(1, abs(reference))
+✘ Test theResolveEqualsAColdSolve() recorded an issue at CutTests+Loop.swift:248:13: Expectation failed: abs(warm.objective - reference) <= 1e-9 * max(1, abs(reference))
+✘ Test theResolveEqualsAColdSolve() recorded an issue at CutTests+Loop.swift:248:13: Expectation failed: abs(warm.objective - reference) <= 1e-9 * max(1, abs(reference))
+✘ Test run with 2 tests in 1 suite failed after 0.035 seconds with 7 issues.

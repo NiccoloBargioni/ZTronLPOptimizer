@@ -1,0 +1,10 @@
+{
+ "step": "PRE-10.1",
+ "cells": [
+  {
+   "old": "`isSlackSingleton(column:)`: continuous, one active entry, `c_j = 0`. | `slackSingletonsAreRecognised`",
+   "add": " Built (2026-12-12): in the new file `PresolveRules+SlackColumns.swift`, with `slackEntry(column:)`, which is the same test and gives the row and the coefficient the rule of PRE-10.2 needs. The author's choices where the row is silent: the entry counted is in an active row; a stored zero is not counted, in whatever row it is; the one entry must be finite (a NaN or an infinite entry makes the column no slack); the cost read is the working cost, −0.0 is 0 and a NaN is not; a column that is not active is no slack; the column's bounds are no part of the test, so a slack with equal bounds is a slack. No tolerance. The test is a hand matrix of 3 rows and 8 columns, a removed row, the working costs, a deactivated column, entries that are ±∞ or NaN, and every planted `.slack` column of the 100 instances. Seen red against a stub (805 issues)."
+  }
+ ],
+ "note": "PRE-10.1 built by the row's author (Fable 5.2 at xhigh effort) in a scratch copy, from the proof verification/lean/SlackColumns.lean (Opus 5.5 at high effort, compiled by the session: exit 0, standard axioms only), and applied by the session after reading the code. Seen red against a stub (805 issues); 116 of 116 PresolveTests in the checkout. The step's review (Opus 5.5 at high effort) was started on a copy of the package as it is after this step."
+}

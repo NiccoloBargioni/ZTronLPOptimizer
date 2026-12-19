@@ -1,0 +1,11 @@
+--- a/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 15:18:10
++++ Sources/ZTronLPCore/Model/Presolve.swift	2026-12-13 15:18:10
+@@ -972,7 +972,7 @@
+     /// false both ways and stays on the kept row, where it is visible; an infinite dual
+     /// moves like any other and stays infinite.
+     static func duplicateDualGoesToRemoved(_ y: Double, lowerFromRemoved: Bool, upperFromRemoved: Bool) -> Bool {
+-        (y > 0 && lowerFromRemoved) || (y < 0 && upperFromRemoved)
++        (!(y <= 0) && lowerFromRemoved) || (y < 0 && upperFromRemoved)
+     }
+ 
+     /// Writes the dual of every equation that rule P6 removed with a free column singleton

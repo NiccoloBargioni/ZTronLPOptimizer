@@ -1,0 +1,10 @@
+{
+ "step": "CUT-09.2",
+ "cells": [
+  {
+   "old": "on the example and on 100 random knapsacks. | Fable 5.2 · xhigh",
+   "add": " Amended 2026-12-12 before the step was built, from the proof (see row CUT-09.1). \"Drop … while the remaining weights still exceed the capacity\" is one pass over the cover in that order: an item is dropped when the weights of what is kept and of what is still to be visited, without it, exceed the capacity, and the pass goes on past an item it cannot drop (`V5_one_pass_minimal`: what is left is a cover and is minimal). A pass that stops at the first item it cannot drop is not minimal (weights 5, 1, 1 and capacity 5: `V5_stopping_is_not_minimal`). Each \"still exceed\" is decided downward as in row CUT-09.1, so the result is always a cover; it is minimal for the exact weights wherever the sums are exact (the example and knapsacks with whole weights), and otherwise minimal for the downward sums. On the example of row CUT-09.1 the result is {y, z} (`V9a_example`)."
+  }
+ ],
+ "note": "Amended before the step was built, from the Lean proof: the drop is one full pass that goes on past an item it cannot drop (V5_one_pass_minimal); stopping at the first such item is not minimal (V5_stopping_is_not_minimal)."
+}

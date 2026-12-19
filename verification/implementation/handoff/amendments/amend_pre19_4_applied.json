@@ -1,0 +1,14 @@
+{
+ "step": "PRE-19.4",
+ "cells": [
+  {
+   "old": "to `Simplex(method, presolve: false)`. | `thePostsolvedBasisIsOptimalInZeroIterations`",
+   "add": " **Built and applied 2026-12-14.** Where the answer came from a second solve without presolve, its basis is that run's and the oracle holds trivially: the test counts those answers and asserts that at least one answer per method is not such."
+  },
+  {
+   "old": "`iterations == 0` for both methods on the family. | Sonnet 5.5 · medium | no |",
+   "add": " **Green.** Both methods: 60 asked, optimal in 0 iterations on every one; 55 of the 60 are answers the postsolve built. Seen red by a cold start."
+  }
+ ],
+ "note": "Built by the author of step 1. 8 s in the journal."
+}

@@ -1,0 +1,11 @@
+--- ../kits/CUT-09.6/Knapsack.orig.swift	2026-12-12 15:58:59
++++ Sources/ZTronLPBranchAndBound/Cuts/KnapsackCoverCuts.swift	2026-12-12 16:02:13
+@@ -645,7 +645,7 @@
+             if item.complemented { complemented += 1 }
+         }
+         return Cut(
+-            columns: columns, coefficients: coefficients, atMost: Double(cover.count - 1 - complemented),
++            columns: columns, coefficients: coefficients, atMost: Double(cover.count - 2 - complemented),
+             family: .knapsackCover)
+     }
+ 

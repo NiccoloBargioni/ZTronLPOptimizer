@@ -1,0 +1,10 @@
+{
+ "step": "PRE-09.1",
+ "cells": [
+  {
+   "old": "`upLocks(column:)` mirrored. | `locksMatchHandCounts`",
+   "add": " Built (2026-12-12): in the new file `PresolveRules+DominatedColumns.swift`, counted over the active rows and the working `rl`, `ru` (a side that P2 relaxed locks nothing: `relax_same_feasible`); a stored 0 and a NaN entry lock nothing. Signs and finite-or-not only, no tolerance. The author's choice where the row is silent: a column that is not active has 0 locks. The test also checks a removed row, a relaxed side and a deactivated column. Seen red against stubs returning 0 (7 issues)."
+  }
+ ],
+ "note": "PRE-09.1 built by the row's author (Fable 5.2 at high effort) in a scratch copy and applied by the session after reading the code: locks over the active rows and the working row bounds, no tolerance. Seen red against stubs (7 issues); 99 of 99 PresolveTests in the checkout (93 of the kit and the 6 gap tests of the PRE-08 review)."
+}

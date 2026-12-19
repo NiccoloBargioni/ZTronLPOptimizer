@@ -1,0 +1,14 @@
+{
+ "step": "CUT-06.1",
+ "cells": [
+  {
+   "old": "the remainder of 0.1 × 3. | Fable 5.2 · xhigh",
+   "add": " Lean, compiled before the build (2026-12-12; `verification/lean/GomorySubstitution.lean`): the identity and the first numbers are `F3a_substitution_identity` and `F3_test_CUT_06_1`; the remainder is `F3_test_CUT_06_1_remainder` with `F3_tenth_is_the_nearest_double` (the double nearest to 1/10 is 3602879701896397 / 2⁵⁵; three times it lies exactly between two doubles and goes to the even one, 0x1.3333333333334p-2, which leaves −2⁻⁵⁵)."
+  },
+  {
+   "old": "the `coefficientError` of x is 2⁻⁵⁵. | Fable 5.2 · xhigh",
+   "add": " Lean: `F3_test_CUT_06_2` and `F3_test_CUT_06_2_remainder` (the same product, 0.1 × 3)."
+  }
+ ],
+ "note": "Before the build of CUT-06.1: the rounding figure of rows CUT-06.1 and CUT-06.2 (the remainder of fl(0.1) times 3 is 2^-55 in magnitude) checked by the session in exact fractions, then proved in Lean by an Opus 5.5 agent at high effort (72,647 tokens, 9 tool calls, 1.3 minutes): F3_tenth_is_the_nearest_double, F3_test_CUT_06_1_remainder, F3_test_CUT_06_2_remainder added to verification/lean/GomorySubstitution.lean (48 lines added, none changed); compiled by the session in the repository, exit 0 (handoff/redgreen-cut05/lean-GomorySubstitution-compile-cut06.txt). The agent corrected the session's wording of the binade of fl(0.1): its mantissa is 7205759403792794 at 2^-56."
+}

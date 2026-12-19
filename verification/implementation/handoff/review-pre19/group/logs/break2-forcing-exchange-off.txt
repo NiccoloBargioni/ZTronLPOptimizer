@@ -1,0 +1,25 @@
+  45 ✘ Test thePostsolvedBasisIsOptimalInZeroIterations() recorded an issue at PresolveRoundTripTests.swift:186:9: Expectation failed: restart.iterations == 0
+   1 ✘ Test thePostsolvedBasisIsOptimalInZeroIterations() failed after 1.352 seconds with 45 issues.
+   1 ✘ Test run with 9 tests in 2 suites failed after 21.927 seconds with 45 issues.
+   1 ✘ Suite PresolveRoundTripTests failed after 21.927 seconds with 45 issues.
+   1 ✔ Test thePostsolvedBasisIsABasisAsReturned(_:) with 2 test cases passed after 0.645 seconds.
+   1 ✔ Test theOracleOnABasisOneLogicalShort() passed after 0.336 seconds.
+   1 ✔ Test theFamilyIsPlanted() passed after 0.158 seconds.
+   1 ✔ Test presolveKeepsTheObjectivePrimal() passed after 1.340 seconds.
+   1 ✔ Test presolveKeepsTheObjectiveDual() passed after 1.200 seconds.
+   1 ✔ Test netlibRoundTrips() passed after 21.927 seconds.
+   1 ✔ Test hilbertRoundTrips() passed after 0.158 seconds.
+   1 ✔ Test everyDefaultRuleFiresOnTheFamily() passed after 0.295 seconds.
+   1 ✔ Suite PresolveRoundTripGapTests passed after 0.656 seconds.
+   1 ↳ /// PRE-19.4. On the family, for both methods: the basis of the answer with presolve, given
+   1 PRE-19.6 hilbert: 16 models, 32 comparisons, largest relative difference 0.0, presolve removed something on 0 of 16, second solves 0
+   1 PRE-19.5 netlib: 26 solves of 13 instances, largest relative difference 7.743985953897119e-16, presolve removed something on 26 of them, second solves 0 (objective test) and 0 (oracle), most iterations from the postsolved basis 0
+   1 PRE-19.4 primal: asked 60, second solves 5, asked of answers without one 55, most iterations 5
+   1 PRE-19.4 dual: asked 60, second solves 5, asked of answers without one 55, most iterations 21
+   1 PRE-19.3 primal: 60 instances, largest relative difference 3.455673169654064e-15, presolve removed something on 60, second solves without presolve 5
+   1 PRE-19.2 dual: 60 instances, largest relative difference 6.872488323072907e-15, presolve removed something on 60, second solves without presolve 5
+   1 PRE-19.1 family: 60 instances, seeds 0 to 60, passed over 1: [12]
+   1 PRE-19 review, one basic logical removed: 11 of 20 still optimal in 0 iterations
+   1 PRE-19 review, firings on the family: ["fixedColumns 14", "singletonRows 42", "emptyRows 9", "emptyColumns 3", "redundantRows 60", "forcingRows 60", "dominatedColumns 59", "slackColumns 59", "freeColumnSingletons 60", "duplicateRows 57", "duplicateCo
+   1 PRE-19 review, basis as returned (primal): 55 checked
+   1 PRE-19 review, basis as returned (dual): 55 checked

@@ -1,0 +1,77 @@
+// Findings of the closing review of group PRP-01 (2026-12-17). Paste into Tests/ZTronLPCoreTests.
+
+import Testing
+@testable import ZTronLPCore
+
+@Suite("LinearPropagator: findings of the group review")
+struct ReviewGroupTests {
+    private static func problem(
+        rows: [[Double]], rl: [Double], ru: [Double], xl: [Double], xu: [Double], integerColumns: [Int32] = []
+    ) -> CompiledLP {
+        var triplets: [(row: Int, col: Int, value: Double)] = []
+        for (i, row) in rows.enumerated() {
+            for (j, value) in row.enumerated() where value != 0 { triplets.append((row: i, col: j, value: value)) }
+        }
+        return CompiledLP(
+            a: SparseCSC.fromTriplets(rows: rows.count, cols: xl.count, triplets),
+            c: [Double](repeating: 0, count: xl.count), xl: xl, xu: xu, rl: rl, ru: ru, integerColumns: integerColumns)
+    }
+
+    /// G1. `Result.consistent` (and `tighten(row:)`, "A row that is not queued for itself changes
+    /// nothing when it is tightened again"; row PRP-01.5) promise a fixed point. A dominant term
+    /// that one call takes out of the running sums leaves its last places in E′ for that call only,
+    /// so a second call gives bounds that are tighter by far more than the threshold.
+    /// FAILS: x ends in [−16.65, 18.65]; one more `tighten(row: 0)` gives [−2.0000002, 4.0000002].
+    @Test func consistentMeansThatNoRowHasMoreToGive() {
+        let lp = Self.problem(rows: [[1, 1]], rl: [0], ru: [5], xl: [-1e28, 1], xu: [1e28, 2])
+        var propagator = LinearPropagator(lp)
+        #expect(propagator.propagate(workLimit: .max) == .consistent)
+        var again = propagator
+        again.tighten(row: 0)
+        #expect(again.lower == propagator.lower)
+        #expect(again.upper == propagator.upper)
+        #expect(again.queue.isEmpty)
+    }
+
+    /// G1 again, at a bound of 1e20 given through the API (the MPS and LP readers make it infinite), in a
+    /// row of 100,001 entries.
+    /// FAILS: x ends in about [−0.04, 5.04]; one more `tighten(row: 0)` gives about [−0.01, 5.01].
+    @Test func consistentMeansThatALongRowHasNoMoreToGive() {
+        let n = 100_000
+        let ones = [Double](repeating: 1, count: n)
+        let lp = Self.problem(
+            rows: [[1] + ones], rl: [Double(n)], ru: [Double(n) + 5], xl: [-1e20] + ones, xu: [1e20] + ones)
+        var propagator = LinearPropagator(lp)
+        #expect(propagator.propagate(workLimit: .max) == .consistent)
+        var again = propagator
+        again.tighten(row: 0)
+        #expect(again.lower[0] == propagator.lower[0])
+        #expect(again.upper[0] == propagator.upper[0])
+    }
+
+    /// G2. §8.2 and row PRP-01.5: the row named is "the row that fails or whose `tighten` crossed a
+    /// column"; the first row of the column is for one "crossed before any row was processed".
+    /// `tighten(row:)` is public and does not note the row: only `propagate` does.
+    /// FAILS: row 0 is named, which crossed nothing (the same rows through `propagate` name row 1).
+    @Test func aCrossingMadeByACallOfTightenNamesItsRow() {
+        let lp = Self.problem(
+            rows: [[1, 1], [2, 0]], rl: [-.infinity, 1], ru: [10, 1], xl: [0, 0], xu: [1, 1], integerColumns: [0, 1])
+        var propagator = LinearPropagator(lp)
+        propagator.tighten(row: 1)
+        #expect(propagator.lower[0] == 1 && propagator.upper[0] == 0)
+        #expect(propagator.propagate(workLimit: .max) == .infeasible(row: 1))
+    }
+
+    /// G3. The documentation of `crossingRow`: "nothing loosens a bound, so a column that is crossed
+    /// stays crossed". The room ρ(lower) is rounded to a multiple of ulp(τ), far coarser than a
+    /// lower bound near 0, so a lower bound raised by one place can lose a place of `lower − ρ`.
+    /// FAILS: the second verdict is `.consistent`. Harmless (both bounds lie at the edge of the room).
+    @Test func aCrossedColumnStaysCrossed() {
+        let lower = 2.9802322387695314e-12
+        let lp = Self.problem(rows: [[1]], rl: [-.infinity], ru: [.infinity], xl: [lower], xu: [-1.999970197682053e-07])
+        var propagator = LinearPropagator(lp)
+        #expect(propagator.propagate(workLimit: .max) == .infeasible(row: 0))
+        propagator.setBounds(column: 0, lower: lower.nextUp, upper: .infinity)
+        #expect(propagator.propagate(workLimit: .max) == .infeasible(row: 0))
+    }
+}

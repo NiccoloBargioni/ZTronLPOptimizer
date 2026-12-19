@@ -1,0 +1,14 @@
+{
+ "step": "PRE-21.6",
+ "cells": [
+  {
+   "old": "`.boundTightening` joins `.all`. | `tighteningFindsSomethingOnMostInstances`",
+   "add": " **Built in a scratch copy on 2026-12-14 and not applied: held back by the session on 2026-12-15, for the owner's decision (§13.17 item 42).** Rehearsed on the whole suite in the scratch copy before it could touch the checkout: with the rule among the default rules ten older tests of branch and bound fail, none of them among the 193 names that failed before. On four of them branch and bound gives a wrong answer: \"infeasible\" on models that are feasible within the tolerance and that the pick of 2026-12-14 solves (`RowAgainstABoundEngineTests`, two tests; `ReviewPRE16GroupBranchAndBoundFindingTests`), and the objective 0 where it is −1 (`ScaledSearchToleranceFindingTests`). Six lose the situation they were built on, because the root presolve now bounds the model and the root answers optimal (`UnverifiedRootClaimTests`, two; `UnverifiedNodeClaimTests`, three; `LPIterationCountTests`, one). The kit, with five older tests that name the default rule set brought up to date by the session, is kept in `handoff/redgreen-pre21/step-21.6-not-applied/`."
+  },
+  {
+   "old": "more than half of the 200 instances; filter `PresolveMILPTests`. | Fable 5.2 · high | Opus 5.5 · high, the whole group |",
+   "add": " **In the scratch copy only:** M1 fires on 33 of the 40 instances in the default run of mode `.boundsOnly` (174 of 200 with the count set to 200 in a debug build), so the row's premise holds; the suite passes there (19 tests) and the Core target has no new failing name (903 tests, 63 failing names, all older). **The group's review has not been run:** it belongs to the end of the group, and the group is not at its end."
+  }
+ ],
+ "note": "Built by Fable 5.2 at high effort in the scratch copy (85,674 tokens; 23:49:52 to 23:53:56 on its clock). NOT applied and not in the journal as started: the session's whole-suite rehearsal in the scratch copy (356 s) showed ten new failing names of ZTronLPBranchAndBoundTests, four of them wrong answers of branch and bound. Held for the owner's decision; §13.17 item 42; handoff/redgreen-pre21/step-21.6-not-applied/."
+}

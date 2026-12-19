@@ -1,0 +1,52 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite Pre09OpenALargeTermEdit started.
+◇ Test probe_theLargeTermModelWithALockingRow(_:) started.
+◇ Test case passing 1 argument method → .dual to probe_theLargeTermModelWithALockingRow(_:) started.
+◇ Test case passing 1 argument method → .primal to probe_theLargeTermModelWithALockingRow(_:) started.
+PROBE A2 locking row: P4=0 outcome=reduced reduced 2x2
+PROBE A2 locking row: P4=0 outcome=reduced reduced 2x2
+PROBE A2 dual presolve true: optimal x=[1.0, 1.0] x0-1=0.0 violation=Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.001)) warnings=1
+PROBE A2 primal presolve true: optimal x=[1.0, 1.0] x0-1=0.0 violation=Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.001)) warnings=1
+✘ Test probe_theLargeTermModelWithALockingRow(_:) recorded an issue with 1 argument method → .dual at Pre09OpenAEdits.swift:50:13: Expectation failed: x.count == 2 && x[0] > 1 && x[0] - 1 <= 8 * (1.0).ulp
+↳ x.count == 2 && x[0] > 1 && x[0] - 1 <= 8 * (1.0).ulp → false
+↳   x.count == 2 && x[0] > 1 → false
+↳   x[0] - 1 <= 8 * (1.0).ulp → <not evaluated>
+✘ Test probe_theLargeTermModelWithALockingRow(_:) recorded an issue with 1 argument method → .primal at Pre09OpenAEdits.swift:50:13: Expectation failed: x.count == 2 && x[0] > 1 && x[0] - 1 <= 8 * (1.0).ulp
+↳ x.count == 2 && x[0] > 1 && x[0] - 1 <= 8 * (1.0).ulp → false
+↳   x.count == 2 && x[0] > 1 → false
+↳   x[0] - 1 <= 8 * (1.0).ulp → <not evaluated>
+✘ Test probe_theLargeTermModelWithALockingRow(_:) recorded an issue with 1 argument method → .dual at Pre09OpenAEdits.swift:51:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.001
+↳   Violation.reportThreshold → 1e-06
+✘ Test probe_theLargeTermModelWithALockingRow(_:) recorded an issue with 1 argument method → .primal at Pre09OpenAEdits.swift:51:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.001
+↳   Violation.reportThreshold → 1e-06
+PROBE A2 dual presolve false: optimal x=[1.0, 1.0] x0-1=0.0 violation=Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.001)) warnings=1
+PROBE A2 primal presolve false: optimal x=[1.0, 1.0] x0-1=0.0 violation=Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.001)) warnings=1
+✘ Test probe_theLargeTermModelWithALockingRow(_:) recorded an issue with 1 argument method → .dual at Pre09OpenAEdits.swift:50:13: Expectation failed: x.count == 2 && x[0] > 1 && x[0] - 1 <= 8 * (1.0).ulp
+↳ x.count == 2 && x[0] > 1 && x[0] - 1 <= 8 * (1.0).ulp → false
+↳   x.count == 2 && x[0] > 1 → false
+↳   x[0] - 1 <= 8 * (1.0).ulp → <not evaluated>
+✘ Test probe_theLargeTermModelWithALockingRow(_:) recorded an issue with 1 argument method → .primal at Pre09OpenAEdits.swift:50:13: Expectation failed: x.count == 2 && x[0] > 1 && x[0] - 1 <= 8 * (1.0).ulp
+↳ x.count == 2 && x[0] > 1 && x[0] - 1 <= 8 * (1.0).ulp → false
+↳   x.count == 2 && x[0] > 1 → false
+↳   x[0] - 1 <= 8 * (1.0).ulp → <not evaluated>
+✘ Test probe_theLargeTermModelWithALockingRow(_:) recorded an issue with 1 argument method → .dual at Pre09OpenAEdits.swift:51:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.001
+↳   Violation.reportThreshold → 1e-06
+✘ Test probe_theLargeTermModelWithALockingRow(_:) recorded an issue with 1 argument method → .primal at Pre09OpenAEdits.swift:51:13: Expectation failed: (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold
+↳ (analysis.violation?.rows ?? .infinity) <= Violation.reportThreshold → false
+↳   (analysis.violation?.rows ?? .infinity) → 0.001
+↳   Violation.reportThreshold → 1e-06
+✘ Test probe_theLargeTermModelWithALockingRow(_:) with 2 test cases failed after 0.002 seconds with 8 issues.
+✘ Suite Pre09OpenALargeTermEdit failed after 0.002 seconds with 8 issues.
+↳ /// Review probe (PRE-09, open matter A): the large-term model with a row `x + y ≥ 2` that
+↳ /// locks y downwards (the vertex (1, 1) unchanged), so that P4 has nothing to take.
+✘ Test run with 1 test in 1 suite failed after 0.002 seconds with 8 issues.
+Note: Some test targets reported failures:
+  - ZTronLPSimplexTests (Swift Testing)

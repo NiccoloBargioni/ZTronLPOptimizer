@@ -1,0 +1,239 @@
+--- a/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
++++ b/Sources/ZTronLPBranchAndBound/Cuts/MIRCuts.swift
+@@ -1340,3 +1340,100 @@
+         return best?.column
+     }
+ }
++
++// MARK: - CUT-21.3: the row that cancels it
++
++extension MIRCuts {
++    /// One side of row i of `lp` as a base inequality, or `nil` where the row has no such
++    /// side: `Σ a_j·x_j ≤ ru_i` for `upper`, else `Σ (−a_j)·x_j ≤ −rl_i`. They are the bases
++    /// of `mirBases(row:lp:)`, told apart.
++    ///
++    /// - Precondition: `0 ≤ i < lp.m`.
++    static func side(ofRow i: Int, upper: Bool, lp: CompiledLP) -> MIRBase? {
++        let bases = mirBases(row: i, lp: lp)
++        if upper { return lp.ru[i].isFinite ? bases.first : nil }
++        return lp.rl[i].isFinite ? bases.last : nil
++    }
++
++    /// The coefficient of `column` in `base`, or `nil` where the base does not hold it.
++    static func coefficient(of column: Int32, in base: MIRBase) -> Double? {
++        var (low, high) = (0, base.columns.count)
++        while low < high {
++            let middle = (low + high) / 2
++            if base.columns[middle] < column { low = middle + 1 } else { high = middle }
++        }
++        return low < base.columns.count && base.columns[low] == column ? base.coefficients[low] : nil
++    }
++
++    /// The row that is added to `base` to cancel `column`, and its multiplier (§6.10,
++    /// "Aggregation"); or `nil` where no row qualifies.
++    ///
++    /// **Which rows.** A row of `lp` that is not in `used`, holds the column with an entry
++    /// that is finite and not 0, and has a side that
++    /// - cancels: in its `≤` form (`side(ofRow:upper:lp:)`) the column's coefficient `a_row`
++    ///   has the sign opposite to the base's `a_base`, so that the multiplier
++    ///   `−a_base / a_row` is above 0 (`A3_positive_iff` of
++    ///   `verification/lean/MIRAggregation.lean`). That is the upper side where the row's
++    ///   entry has the other sign than `a_base`, the lower side where it has the same; and
++    /// - is tight at `x` (`isTight`).
++    /// A row has one side that cancels, so an equality that `x` satisfies always qualifies,
++    /// by that side (`A4_one_side`), and an inequality only where its one side is
++    /// the cancelling one.
++    ///
++    /// **Which of them.** The one with the fewest entries that are not 0; among equal
++    /// counts the lower row.
++    ///
++    /// **The multiplier** is `|a_base| / |a_row|`, above 0, and rounded to a side where the
++    /// quotient is no double. With the multiplier as it is stored the column keeps a residue
++    /// `δ = a_base + multiplier·a_row`, and `aggregate` drops it for a price it takes from a
++    /// bound of the column: the lower bound for `δ ≥ 0`, the upper bound for `δ ≤ 0`. The
++    /// quotient is rounded so that δ has the sign of a bound the column has, the lower one
++    /// where it has both (`S5a_residue_sign` to `S5d_residue_sign`): downward
++    /// where the sign wanted is that of `a_base`, upward where it is the other. For a column
++    /// without a bound the quotient is taken to nearest, and `aggregate` gives a base only
++    /// where it cancels exactly. A row whose multiplier is not finite or not above 0 (a
++    /// quotient that overflows or underflows) does not qualify.
++    ///
++    /// **Validity.** Any row and any multiplier that is at least 0 give a valid aggregate
++    /// (`A1_combine`); tightness and the count of entries choose among them. What the
++    /// rounding of the multiplier leaves on the column is `aggregate`'s to account for.
++    ///
++    /// Cost: O(the entries of the rows that hold the column).
++    ///
++    /// - Parameters:
++    ///   - used: the rows already in the aggregate, the start row among them.
++    ///   - x: the point to cut off, of which the structural values are read.
++    /// - Precondition: `lp.scaling == nil`; `column` is a column of `lp`; `x` has at least
++    ///   `lp.n` values.
++    static func partner(
++        for column: Int32, in base: MIRBase, used: Set<Int>, x: [Double], lp: CompiledLP
++    ) -> (row: Int, multiplier: Double)? {
++        precondition(lp.scaling == nil, "MIRCuts: the problem must be the unscaled one")
++        precondition(0 <= column && Int(column) < lp.n, "MIRCuts: column \(column) of \(lp.n)")
++        precondition(x.count >= lp.n, "MIRCuts: a point of \(x.count) values for \(lp.n) columns")
++        guard let own = coefficient(of: column, in: base), own != 0, own.isFinite else { return nil }
++        let j = Int(column)
++        // The sign the residue is wanted with: that of the bound the column has.
++        let (hasLower, hasUpper) = (lp.xl[j].isFinite, lp.xu[j].isFinite)
++        var best: (row: Int, multiplier: Double, entries: Int)?
++        for k in lp.a.colStart[j]..<lp.a.colStart[j + 1] {
++            let (i, entry) = (Int(lp.a.rowIndex[k]), lp.a.values[k])
++            guard entry != 0, entry.isFinite, !used.contains(i) else { continue }
++            guard let side = side(ofRow: i, upper: (entry > 0) != (own > 0), lp: lp), isTight(side, at: x) else { continue }
++            let multiplier: Double
++            if hasLower || hasUpper {
++                // δ = sign(a_base)·(|a_base| − multiplier·|a_row|): rounded downward it has
++                // the sign of a_base, upward the other.
++                let downward = (own > 0) == hasLower
++                multiplier = downward ? quotientDownward(abs(own), abs(entry)) : Tableau.quotientUpward(abs(own), abs(entry))
++            } else {
++                multiplier = abs(own) / abs(entry)
++            }
++            guard multiplier > 0, multiplier.isFinite else { continue }
++            let entries = side.columns.count
++            if let held = best, (held.entries, held.row) <= (entries, i) { continue }
++            best = (i, multiplier, entries)
++        }
++        return best.map { (row: $0.row, multiplier: $0.multiplier) }
++    }
++}
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -2125,5 +2125,133 @@
+         #expect(MIRCuts.variableUpperBounds(of: lp)[0]?.bound == 3)
+         let base = MIRBase(columns: [0, 2], coefficients: [1, 2], rhs: 4.5)
+         #expect(MIRCuts.columnToCancel(base, x: [1.5, 0.5, 1.5], lp: lp) == 0)
++    }
++
++    // MARK: CUT-21.3: the row that cancels it
++
++    /// c in [0, 10], z an integer in [0, 3], t and u in [0, 10] (columns 0 to 3). Row 0 is
++    /// the row the aggregation starts from, `c − 4z ≤ 0`, and three more rows hold c. At
++    /// (2, 0.5, 1, 0):
++    /// - row 1, `−2c + 2t + u ≤ −2`: tight (−4 + 2 + 0), three entries;
++    /// - row 2, `−c − t ≤ 0`: the slack is 3;
++    /// - row 3, `−c + t ≤ −1`: tight (−2 + 1), two entries.
++    static func partnerModel() -> (lp: CompiledLP, point: [Double], base: MIRBase) {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, -4, 0, 0], [-2, 0, 2, 1], [-1, 0, -1, 0], [-1, 0, 1, 0]],
++            rl: [-inf, -inf, -inf, -inf], ru: [0, -2, 0, -1], xu: [10, 3, 10, 10], integer: [1])
++        return (lp, [2, 0.5, 1, 0], MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0))
++    }
++
++    /// Row CUT-21.3: of the three rows that hold c, the used one (row 3) and the slack one
++    /// (row 2) are skipped and row 1 is found, with the multiplier −1/(−2) = 0.5. With row 3
++    /// not used it is the one, for its two entries against three, though its index is the
++    /// higher: the multiplier is −1/(−1) = 1. With both used nothing is left.
++    @Test func aTightUnusedRowIsFound() {
++        let (lp, x, base) = Self.partnerModel()
++        let found = MIRCuts.partner(for: 0, in: base, used: [0, 3], x: x, lp: lp)
++        #expect(found?.row == 1 && found?.multiplier == 0.5)
++        let fewest = MIRCuts.partner(for: 0, in: base, used: [0], x: x, lp: lp)
++        #expect(fewest?.row == 3 && fewest?.multiplier == 1)
++        #expect(MIRCuts.partner(for: 0, in: base, used: [0, 1, 3], x: x, lp: lp) == nil)
++        // At a point where rows 1 and 3 have slack too (t at 0.5: −3 and −1.5), none is found.
++        #expect(MIRCuts.partner(for: 0, in: base, used: [0], x: [2, 0.5, 0.5, 0], lp: lp) == nil)
++        // The row the aggregation started from qualifies by nothing: it holds c with the
++        // sign of the base. A column the base does not hold has no partner.
++        #expect(MIRCuts.partner(for: 0, in: base, used: [1, 2, 3], x: x, lp: lp) == nil)
++        #expect(MIRCuts.partner(for: 2, in: base, used: [0], x: x, lp: lp) == nil)
++    }
++
++    /// Row CUT-21.3: an equality always qualifies, by one of its two sides; an inequality by
++    /// its one side or not at all. c, z, t, u as above, at (2, 0.5, 1, 0):
++    /// - row 1, `c + 2t = 4`: tight on both sides;
++    /// - row 2, `c + t ≤ 3`: tight, an upper side alone;
++    /// - row 3, `c − t ≥ 1`: tight, a lower side alone (`−c + t ≤ −1`);
++    /// - row 4, `1 ≤ c + 3t + u ≤ 5`: the activity is 5, so the upper side is tight and the
++    ///   lower has the slack 4.
++    /// For the base `c − 4z ≤ 0` (c with +1) the side must hold c with a coefficient below 0:
++    /// the lower side of row 1 (multiplier 1/1), then row 3 (1/1); rows 2 and 4 have no such
++    /// side that is tight. For the base `−2c + 4z ≤ 0` (c with −2) it is the upper side: row 1
++    /// (2/1), then row 2 (2/1), then row 4 (2/1); row 3 has none.
++    @Test func anEqualityQualifiesByOneOfItsSides() {
++        let lp = denseMIP(
++            c: [0, 0, 0, 0], rows: [[1, -4, 0, 0], [1, 0, 2, 0], [1, 0, 1, 0], [1, 0, -1, 0], [1, 0, 3, 1]],
++            rl: [-inf, 4, -inf, 1, 1], ru: [0, 4, 3, inf, 5], xu: [10, 3, 10, 10], integer: [1])
++        let x = [2, 0.5, 1, 0]
++        func rows(_ base: MIRBase) -> [(row: Int, multiplier: Double)] {
++            var (used, found): (Set<Int>, [(row: Int, multiplier: Double)]) = ([0], [])
++            while let next = MIRCuts.partner(for: 0, in: base, used: used, x: x, lp: lp) {
++                found.append(next)
++                used.insert(next.row)
++            }
++            return found
++        }
++        let plus = rows(MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0))
++        #expect(plus.map(\.row) == [1, 3] && plus.map(\.multiplier) == [1, 1])
++        let minus = rows(MIRBase(columns: [0, 1], coefficients: [-2, 4], rhs: 0))
++        #expect(minus.map(\.row) == [1, 2, 4] && minus.map(\.multiplier) == [2, 2, 2])
++    }
++
++    /// `c − 4z ≤ 0` (row 0) and `entry·c + z ≤ 2·entry + 0.5` (row 1), tight at (2, 0.5), with
++    /// c in [xl, xu] and z an integer in [0, 3].
++    static func roundingModel(entry: Double, xl: Double, xu: Double) -> CompiledLP {
++        denseMIP(
++            c: [0, 0], rows: [[1, -4], [entry, 1]], rl: [-inf, -inf], ru: [0, 2 * entry + 0.5], xl: [xl, 0], xu: [xu, 3],
++            integer: [1])
+     }
++
++    /// The multiplier is rounded to the side that the column's bound pays for
++    /// (`S5a_residue_sign` to `S5d_residue_sign` of `verification/lean/MIRAggregation.lean`).
++    /// The residue of the column is `δ = a + multiplier·r`, with `a` the base's coefficient
++    /// and r the side's; a lower bound pays for `δ ≥ 0`, an upper bound for `δ ≤ 0`.
++    ///
++    /// 1/10 is no double: the double 0.1 is above it and the one before, 0.09999999999999999,
++    /// below. 1/3 is none either: the double 0.3333333333333333 is below it and the next,
++    /// 0.33333333333333337, above.
++    /// - a = 1, r = −10: δ = 1 − 10·multiplier is at least 0 for the multiplier below 1/10.
++    ///   On c in [0, 10] (and wherever c has a lower bound) the multiplier is
++    ///   0.09999999999999999; on c in (−∞, 10] it is 0.1; on a free c it is 0.1, the nearest.
++    /// - a = 1, r = −3: 0.3333333333333333 with a lower bound and on a free column,
++    ///   0.33333333333333337 with an upper bound alone.
++    /// - a = −1, r = 10 (the base `−c + 4z ≤ 0`, the row `10c + z ≤ 20.5`): δ = −1 +
++    ///   10·multiplier is at least 0 for the multiplier above 1/10: 0.1 with a lower bound,
++    ///   0.09999999999999999 with an upper bound alone.
++    /// In each case the sign of δ is checked with one fused multiply-add, which rounds a
++    /// number that is not 0 to one that is not 0, of the same sign.
++    @Test func theMultiplierIsRoundedToTheSideTheBoundPays() throws {
++        let x = [2, 0.5]
++        let plus = MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0)
++        let minus = MIRBase(columns: [0, 1], coefficients: [-1, 4], rhs: 0)
++        func multiplier(_ base: MIRBase, entry: Double, xl: Double, xu: Double) throws -> Double {
++            let lp = Self.roundingModel(entry: entry, xl: xl, xu: xu)
++            let found = try #require(MIRCuts.partner(for: 0, in: base, used: [0], x: x, lp: lp))
++            #expect(found.row == 1)
++            return found.multiplier
++        }
++        #expect(try multiplier(plus, entry: -10, xl: 0, xu: 10) == (0.1).nextDown)
++        #expect(try multiplier(plus, entry: -10, xl: 0, xu: inf) == (0.1).nextDown)
++        #expect(try multiplier(plus, entry: -10, xl: -inf, xu: 10) == 0.1)
++        #expect(try multiplier(plus, entry: -10, xl: -inf, xu: inf) == 0.1)
++        #expect(try multiplier(plus, entry: -3, xl: 0, xu: 10) == 1.0 / 3)
++        #expect(try multiplier(plus, entry: -3, xl: -inf, xu: 10) == (1.0 / 3).nextUp)
++        #expect(try multiplier(plus, entry: -3, xl: -inf, xu: inf) == 1.0 / 3)
++        #expect(try multiplier(minus, entry: 10, xl: 0, xu: 10) == 0.1)
++        #expect(try multiplier(minus, entry: 10, xl: -inf, xu: 10) == (0.1).nextDown)
++        // The residues, by their signs: a + multiplier·r in one fused operation.
++        #expect((1.0).addingProduct((0.1).nextDown, -10) > 0 && (1.0).addingProduct(0.1, -10) < 0)
++        #expect((1.0).addingProduct(1.0 / 3, -3) > 0 && (1.0).addingProduct((1.0 / 3).nextUp, -3) < 0)
++        #expect((-1.0).addingProduct(0.1, 10) > 0 && (-1.0).addingProduct((0.1).nextDown, 10) < 0)
++        // A quotient that is a double is the multiplier whatever the bounds: 1/4.
++        #expect(try multiplier(plus, entry: -4, xl: 0, xu: 10) == 0.25)
++        #expect(try multiplier(plus, entry: -4, xl: -inf, xu: 10) == 0.25)
++        #expect(try multiplier(plus, entry: -4, xl: -inf, xu: inf) == 0.25)
++    }
++
++    /// A multiplier that is not finite gives no partner: the base's coefficient 1e300 over the
++    /// row's 1e-10 overflows.
++    @Test func aMultiplierThatOverflowsGivesNoPartner() {
++        let lp = Self.roundingModel(entry: -1e-10, xl: 0, xu: 10)
++        let base = MIRBase(columns: [0, 1], coefficients: [1e300, -4], rhs: 0)
++        #expect(MIRCuts.partner(for: 0, in: base, used: [0], x: [2, 0.5], lp: lp) == nil)
++        #expect(MIRCuts.partner(for: 0, in: MIRBase(columns: [0, 1], coefficients: [1, -4], rhs: 0), used: [0], x: [2, 0.5], lp: lp) != nil)
++    }
+ }
