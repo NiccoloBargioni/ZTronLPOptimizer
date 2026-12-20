@@ -33,6 +33,24 @@
                                                `floor_round_keeps_lower`,
                                                `floor_below_lower_no_integer_point`
   * S7 an unbounded range defeats the test   → `large_range_defeats_threshold`
+  * S8 the snap at the feasibility tolerance → `floor_round_keeps_admitted_point`,
+                                               `ceil_round_keeps_admitted_point`,
+                                               `floor_round_at_most_snap_above`,
+                                               `ceil_round_at_most_snap_below`,
+                                               `snap_keeps_point_within_tolerance`,
+                                               `snap_keeps_exact_point_under_rounding`,
+                                               `witness_new_snap_keeps_one`,
+                                               `witness_old_snap_cuts_one`,
+                                               `snap_fails_when_tolerance_and_error_add_up`
+  * S9 a crossing within the tolerance takes → `row_holds_at_row_value`,
+       the row's value                         `row_value_within_bound_tolerance`,
+                                               `midpoint_misses_row_by_half`,
+                                               `own_bound_misses_row_by_all`,
+                                               `crossing_no_exact_point`,
+                                               `witness_row_value`,
+                                               `witness_midpoint_miss`,
+                                               `witness_midpoint_miss_beyond_allowance`,
+                                               `witness_crossing_within_tolerance`
   Helpers: `int_le_of_lt_add_one`, `int_le_of_sub_one_lt`, `IsFloor`, `IsCeil`, `maxOne`.
 -/
 
@@ -220,6 +238,120 @@ theorem large_range_defeats_threshold (θ : Rat) (hθ : 0 < θ) (d M : Rat) :
       grind
     grind
 
+/-! ## S8. The snap at the feasibility tolerance (repair of 2026-12-20, specification §13.17
+  item 42 (a))
+  The code computes v (exact value v'), and rounds an integer column inward with a snap s:
+  upper `floor(v + s)`, lower `ceil(v − s)`, with s = max(τ, r) (τ the run's feasibility
+  tolerance, r a relative term). max is not defined: the corollaries carry `τ ≤ s`, `r ≤ s`.
+  δ is the tolerance by which the search admits a point, e the error of the computed v. -/
+
+/-- A point the search admits (within δ of the exact bound) survives the rounding when the
+  snap covers the tolerance and the error together. -/
+theorem floor_round_keeps_admitted_point (z f : Int) (v v' δ e s : Rat)
+    (hz : (z : Rat) ≤ v' + δ) (hv : v' - v ≤ e) (hs : δ + e ≤ s) (hf : IsFloor f (v + s)) :
+    z ≤ f := by
+  apply int_le_of_lt_add_one
+  have := hf.2
+  grind
+
+/-- The mirror for the lower bound: `ceil(v − s)` keeps an admitted point. -/
+theorem ceil_round_keeps_admitted_point (z c : Int) (v v' δ e s : Rat)
+    (hz : v' - δ ≤ (z : Rat)) (hv : v - v' ≤ e) (hs : δ + e ≤ s) (hc : IsCeil c (v - s)) :
+    c ≤ z := by
+  apply int_le_of_sub_one_lt
+  have := hc.2
+  grind
+
+/-- The rounded upper bound admits no point more than s above the computed value. -/
+theorem floor_round_at_most_snap_above (f : Int) (v s : Rat) (hf : IsFloor f (v + s)) :
+    (f : Rat) ≤ v + s :=
+  hf.1
+
+/-- The rounded lower bound admits no point more than s below the computed value. -/
+theorem ceil_round_at_most_snap_below (c : Int) (v s : Rat) (hc : IsCeil c (v - s)) :
+    v - s ≤ (c : Rat) :=
+  hc.1
+
+/-- s = max(τ, r), exact computation: a point within the tolerance τ of v is kept. -/
+theorem snap_keeps_point_within_tolerance (z f : Int) (v τ s : Rat)
+    (hz : (z : Rat) ≤ v + τ) (hτ : τ ≤ s) (hf : IsFloor f (v + s)) : z ≤ f :=
+  floor_round_keeps_admitted_point z f v v τ 0 s hz (by grind) (by grind) hf
+
+/-- s = max(τ, r), rounding error at most r: a point of the exact bound is kept. -/
+theorem snap_keeps_exact_point_under_rounding (z f : Int) (v v' r s : Rat)
+    (hz : (z : Rat) ≤ v') (hv : v' - v ≤ r) (hr : r ≤ s) (hf : IsFloor f (v + s)) : z ≤ f :=
+  floor_round_keeps_admitted_point z f v v' 0 r s (by grind) hv (by grind) hf
+
+/-- The test model x + y ≤ 1 − 5·10⁻⁷, x integer, y ≥ 0: with the snap at the tolerance
+  10⁻⁶ the bound is x ≤ 1, and x = 1 (admitted within 10⁻⁶) stays. -/
+theorem witness_new_snap_keeps_one : IsFloor 1 ((1 - 5/10000000) + 1/1000000) :=
+  ⟨by grind, by grind⟩
+
+/-- The same model with the old absolute snap 10⁻⁹: the bound is x ≤ 0, x = 1 is cut. -/
+theorem witness_old_snap_cuts_one : IsFloor 0 ((1 - 5/10000000) + 1/1000000000) :=
+  ⟨by grind, by grind⟩
+
+/-- Where the claim stops: s ≥ max(δ, e) is not enough, δ + e ≤ s is needed.
+  z = 1, v' = 8/10, δ = 2/10, e = 2/10, v = 6/10, s = 2/10: floor(v + s) = 0 < z. -/
+theorem snap_fails_when_tolerance_and_error_add_up :
+    ∃ (z f : Int) (v v' δ e s : Rat), (z : Rat) ≤ v' + δ ∧ v' - v ≤ e ∧ δ ≤ s ∧ e ≤ s ∧
+      IsFloor f (v + s) ∧ f < z :=
+  ⟨1, 0, 6/10, 8/10, 2/10, 2/10, 2/10, by
+    refine ⟨by grind, by grind, by grind, by grind, ⟨by grind, by grind⟩, by decide⟩⟩
+
+/-! ## S9. A crossing within the tolerance takes the row's value (repair of 2026-12-20,
+  review of group PRE-21, finding 1)
+  The row `a·z + r ≥ rl` (a > 0), with `r ≤ U` the most the row's other columns can add,
+  gives the lower bound v on z with `a·v = rl − U`. The column's own upper bound is u. When
+  u < v the bounds cross; when `v − u ≤ τ` (τ the feasibility tolerance) the old code put
+  the column at the midpoint m = (u + v)/2, the repair puts it at the row's value v. -/
+
+/-- At the row's value, with the other columns at their most, the row holds with equality. -/
+theorem row_holds_at_row_value (a v U rl r : Rat) (hv : a * v = rl - U) (hr : r = U) :
+    a * v + r = rl := by
+  grind
+
+/-- The row's value misses the column's own bound by no more than the tolerance. -/
+theorem row_value_within_bound_tolerance (u v τ : Rat) (h : v - u ≤ τ) : v ≤ u + τ := by
+  grind
+
+/-- At the midpoint (the old code), the other columns at their most, the row is missed by
+  a·(v − u)/2: for a large a, more than the search admits. -/
+theorem midpoint_misses_row_by_half (a u v U rl : Rat) (hv : a * v = rl - U) :
+    rl - (a * ((u + v) / 2) + U) = a * (v - u) / 2 := by
+  grind
+
+/-- At the column's own bound (keeping the bound instead, the pick of HiGHS's search), the
+  row is missed by all of a·(v − u). -/
+theorem own_bound_misses_row_by_all (a u v U rl : Rat) (hv : a * v = rl - U) :
+    rl - (a * u + U) = a * (v - u) := by
+  grind
+
+/-- No point inside the column's bound and the other columns' bounds satisfies the row
+  exactly: the model as given is infeasible exactly, feasible only within the tolerance. -/
+theorem crossing_no_exact_point (a x r u v U rl : Rat) (ha : 0 < a) (hv : a * v = rl - U)
+    (hx : x ≤ u) (huv : u < v) (hr : r ≤ U) : a * x + r < rl := by
+  have := Rat.mul_pos ha (show 0 < v - x by grind)
+  grind
+
+/-- The review's model 1000·z + f ≥ 1001.000001, f = 1, z ≤ 1: the row's value is
+  v = 1 + 10⁻⁹ (a = 1000, U = 1, rl = 1001 + 10⁻⁶). -/
+theorem witness_row_value : (1000 : Rat) * (1 + 1/1000000000) = (1001 + 1/1000000) - 1 := by
+  grind
+
+/-- There the miss of the row at the midpoint is 5·10⁻⁷. -/
+theorem witness_midpoint_miss : (1000 : Rat) * ((1 + 1/1000000000) - 1) / 2 = 5/10000000 := by
+  grind
+
+/-- 5·10⁻⁷ is more than the incumbent rule's allowance 10⁻⁷ + 2.22·10⁻¹²·1001. -/
+theorem witness_midpoint_miss_beyond_allowance :
+    (1/10000000 : Rat) + 222/100000000000000 * 1001 < 5/10000000 := by
+  grind
+
+/-- The crossing, 10⁻⁹, is within the tolerance 10⁻⁷. -/
+theorem witness_crossing_within_tolerance : ((1 + 1/1000000000 : Rat) - 1) ≤ 1/10000000 := by
+  grind
+
 end BoundTightening
 
 #print axioms BoundTightening.int_le_of_lt_add_one
@@ -244,3 +376,21 @@ end BoundTightening
 #print axioms BoundTightening.floor_round_keeps_lower
 #print axioms BoundTightening.floor_below_lower_no_integer_point
 #print axioms BoundTightening.large_range_defeats_threshold
+#print axioms BoundTightening.floor_round_keeps_admitted_point
+#print axioms BoundTightening.ceil_round_keeps_admitted_point
+#print axioms BoundTightening.floor_round_at_most_snap_above
+#print axioms BoundTightening.ceil_round_at_most_snap_below
+#print axioms BoundTightening.snap_keeps_point_within_tolerance
+#print axioms BoundTightening.snap_keeps_exact_point_under_rounding
+#print axioms BoundTightening.witness_new_snap_keeps_one
+#print axioms BoundTightening.witness_old_snap_cuts_one
+#print axioms BoundTightening.snap_fails_when_tolerance_and_error_add_up
+#print axioms BoundTightening.row_holds_at_row_value
+#print axioms BoundTightening.row_value_within_bound_tolerance
+#print axioms BoundTightening.midpoint_misses_row_by_half
+#print axioms BoundTightening.own_bound_misses_row_by_all
+#print axioms BoundTightening.crossing_no_exact_point
+#print axioms BoundTightening.witness_row_value
+#print axioms BoundTightening.witness_midpoint_miss
+#print axioms BoundTightening.witness_midpoint_miss_beyond_allowance
+#print axioms BoundTightening.witness_crossing_within_tolerance
