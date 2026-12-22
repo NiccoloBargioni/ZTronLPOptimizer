@@ -1761,6 +1761,864 @@ theorem bound_rules_keep_optimum (I : Fin n → Prop) (P Q : LP m n) (h : Steps 
     ((∃ x, MFeasible P I x) ↔ (∃ x, MFeasible Q I x)) :=
   ⟨(steps_keep_opt I P Q h).1, (steps_keep_opt I P Q h).2, steps_keep_feas I P Q h⟩
 
+
+/-! ## E. P3 within a slack: an integer column is forced only below one step
+
+  Notation for the upper side `act ≤ b` of row i: `LeastAt P i β` says β_j = xl_j where
+  A_ij > 0 and β_j = xu_j where A_ij < 0 (the second half of `ForcingUp`, without ru_i = L);
+  L = `dot (P.A i) β` is the least activity over the box and d = b − L.  Lower side
+  `r ≤ act`: `GreatestAt P i β` (the second half of `ForcingDown`), U = `dot (P.A i) β`,
+  d = U − r; every lower-side statement is derived by negating the row (`dot_neg_left`).
+
+  Map.
+  * E1  proved: `slack_below_step_forces_integer` (the hypothesis A_ij ≠ 0 is not used: d ≥ 0
+        always, `core_slack_nonneg`, so d < |A_ij| already gives A_ij ≠ 0); mirror
+        `slack_below_step_forces_integer_down`.
+  * E2  proved: `slack_bounds_distance`, `negative_slack_no_point`; mirrors `_down`.
+  * E3  as worded is FALSE: `fixing_forced_needs_consistent_bounds` (the file's
+        `badForcingLP`: d = 0 < |1|, P has no point, the fixed problem has the optimum x = 1).
+        Corrected with β_j within column j's own bounds for the fixed columns (the same
+        correction as B2): `fixing_forced_integers_same_mfeasible` (any subset of the slack-forced
+        columns), `fixing_forced_integers_exactly_same_mfeasible` (exactly those),
+        `fixing_forced_integers_keeps_opt`; mirror `fixing_forced_integers_down_same_mfeasible`,
+        `fixing_forced_integers_down_keeps_opt`.
+  * E4  proved: `seen_plus_unseen_bounds_slack`.
+  * E5  proved, sharp at d = |a|: `slack_equal_step_not_forced` (any a > 0).
+-/
+
+/-- Absolute value on `Rat` (core Lean has none for `Rat`). -/
+def qabs (q : Rat) : Rat := if q < 0 then -q else q
+
+theorem qabs_nonneg (q : Rat) : 0 ≤ qabs q := by
+  unfold qabs; split <;> grind
+
+theorem le_qabs (q : Rat) : q ≤ qabs q := by
+  unfold qabs; split <;> grind
+
+theorem neg_le_qabs (q : Rat) : -q ≤ qabs q := by
+  unfold qabs; split <;> grind
+
+theorem qabs_neg (q : Rat) : qabs (-q) = qabs q := by
+  unfold qabs; split <;> split <;> grind
+
+theorem qabs_lt_of (q c : Rat) (h1 : q < c) (h2 : -q < c) : qabs q < c := by
+  unfold qabs; split <;> grind
+
+theorem qabs_mul_of_nonneg (a t : Rat) (h : 0 ≤ a * t) : qabs a * qabs t = a * t := by
+  unfold qabs
+  split <;> split
+  · grind
+  · have := Rat.mul_nonneg (show 0 ≤ -a by grind) (show 0 ≤ t by grind)
+    grind
+  · have := Rat.mul_nonneg (show 0 ≤ a by grind) (show 0 ≤ -t by grind)
+    grind
+  · rfl
+
+/-- A nonzero integer has absolute value at least 1. -/
+theorem one_le_qabs_int (k : Int) (hk : k ≠ 0) : 1 ≤ qabs (k : Rat) := by
+  by_cases h : 1 ≤ k
+  · have h1 : ((1 : Int) : Rat) ≤ (k : Rat) := Rat.intCast_le_intCast.mpr h
+    have h2 := le_qabs (k : Rat)
+    have e : ((1 : Int) : Rat) = 1 := rfl
+    rw [e] at h1
+    grind
+  · have h0 : k ≤ -1 := by omega
+    have h1 : (k : Rat) ≤ ((-1 : Int) : Rat) := Rat.intCast_le_intCast.mpr h0
+    have h2 := neg_le_qabs (k : Rat)
+    have e : ((-1 : Int) : Rat) = -1 := rfl
+    rw [e] at h1
+    grind
+
+/-! ### E, the vector core: a row `a·x ≤ b` whose every term `a_k·(x_k − β_k)` is ≥ 0 -/
+
+theorem core_term_le_slack (a x β : Fin n → Rat) (b : Rat)
+    (ht : ∀ k, 0 ≤ a k * (x k - β k)) (hs : dot a x ≤ b) (j : Fin n) :
+    a j * (x j - β j) ≤ b - dot a β := by
+  have h1 := sumN_ge_term n (fun k => a k * (x k - β k)) ht j
+  rw [dot_sub_terms] at h1
+  grind
+
+/-- The slack d is never negative at a point of the box that satisfies the row. -/
+theorem core_slack_nonneg (a x β : Fin n → Rat) (b : Rat)
+    (ht : ∀ k, 0 ≤ a k * (x k - β k)) (hs : dot a x ≤ b) : 0 ≤ b - dot a β := by
+  have h1 := sumN_nonneg n _ ht
+  rw [dot_sub_terms] at h1
+  grind
+
+theorem core_distance (a x β : Fin n → Rat) (b : Rat)
+    (ht : ∀ k, 0 ≤ a k * (x k - β k)) (hs : dot a x ≤ b) (j : Fin n) :
+    qabs (a j) * qabs (x j - β j) ≤ b - dot a β := by
+  rw [qabs_mul_of_nonneg _ _ (ht j)]
+  exact core_term_le_slack a x β b ht hs j
+
+theorem core_forced_integer (a x β : Fin n → Rat) (b : Rat)
+    (ht : ∀ k, 0 ≤ a k * (x k - β k)) (hs : dot a x ≤ b) (j : Fin n)
+    (hx : ∃ z : Int, x j = z) (hβ : ∃ z : Int, β j = z) (hd : b - dot a β < qabs (a j)) :
+    x j = β j := by
+  obtain ⟨z, hz⟩ := hx
+  obtain ⟨w, hw⟩ := hβ
+  by_cases h : z - w = 0
+  · have : z = w := by omega
+    rw [hz, hw, this]
+  · have h1 := one_le_qabs_int (z - w) h
+    have e : x j - β j = ((z - w : Int) : Rat) := by rw [hz, hw, Rat.intCast_sub]
+    have h2 := core_distance a x β b ht hs j
+    rw [e] at h2
+    have h3 := mul_le_mul_of_nonneg (qabs_nonneg (a j)) h1
+    grind
+
+/-! ### E, on a problem -/
+
+/-- β attains the least activity of row i over P's box (the second half of `ForcingUp`). -/
+def LeastAt (P : LP m n) (i : Fin m) (β : Fin n → Rat) : Prop :=
+  ∀ j, (0 < P.A i j → P.xl j = some (β j)) ∧ (P.A i j < 0 → P.xu j = some (β j))
+
+/-- β attains the greatest activity of row i over P's box (the second half of `ForcingDown`). -/
+def GreatestAt (P : LP m n) (i : Fin m) (β : Fin n → Rat) : Prop :=
+  ∀ j, (0 < P.A i j → P.xu j = some (β j)) ∧ (P.A i j < 0 → P.xl j = some (β j))
+
+theorem least_terms (P : LP m n) (i : Fin m) (β : Fin n → Rat) (h : LeastAt P i β)
+    (x : Fin n → Rat) (hx : InBox P x) : ∀ j, 0 ≤ P.A i j * (x j - β j) := by
+  intro j
+  obtain ⟨h1, h2⟩ := h j
+  by_cases hp : 0 < P.A i j
+  · have := (hx j).1 _ (h1 hp)
+    exact Rat.mul_nonneg (Rat.le_of_lt hp) (by grind)
+  · by_cases hq : P.A i j < 0
+    · have := (hx j).2 _ (h2 hq)
+      have := Rat.mul_nonneg (show 0 ≤ -P.A i j by grind) (show 0 ≤ β j - x j by grind)
+      grind
+    · have : P.A i j = 0 := by grind
+      rw [this]; grind
+
+theorem greatest_terms (P : LP m n) (i : Fin m) (β : Fin n → Rat) (h : GreatestAt P i β)
+    (x : Fin n → Rat) (hx : InBox P x) : ∀ j, 0 ≤ (-(P.A i j)) * (x j - β j) := by
+  intro j
+  obtain ⟨h1, h2⟩ := h j
+  by_cases hp : 0 < P.A i j
+  · have := (hx j).2 _ (h1 hp)
+    have := Rat.mul_nonneg (show 0 ≤ P.A i j by grind) (show 0 ≤ β j - x j by grind)
+    grind
+  · by_cases hq : P.A i j < 0
+    · have := (hx j).1 _ (h2 hq)
+      exact Rat.mul_nonneg (by grind) (by grind)
+    · have : P.A i j = 0 := by grind
+      rw [this]; grind
+
+/-- The lower side `r ≤ act` read as the upper side `−act ≤ −r` of the negated row. -/
+theorem down_as_up (P : LP m n) (i : Fin m) (β x : Fin n → Rat) (r : Rat)
+    (hrow : r ≤ act P x i) :
+    dot (fun k => -(P.A i k)) x ≤ -r ∧
+    -r - dot (fun k => -(P.A i k)) β = dot (P.A i) β - r := by
+  rw [dot_neg_left, dot_neg_left]
+  unfold act at hrow
+  exact ⟨by grind, by grind⟩
+
+/-- E1: a point of the box that satisfies `act ≤ b`, a column j with x_j and β_j integers and
+    d = b − L < |A_ij|: then x_j = β_j.  No assumption d ≥ 0, none on the other columns; the
+    hypothesis A_ij ≠ 0 of the brief is kept in the statement and is not needed. -/
+theorem slack_below_step_forces_integer (P : LP m n) (i : Fin m) (β : Fin n → Rat) (b : Rat)
+    (hβ : LeastAt P i β) (x : Fin n → Rat) (hx : InBox P x) (hrow : act P x i ≤ b)
+    (j : Fin n) (_hA : P.A i j ≠ 0) (hxj : ∃ z : Int, x j = z) (hβj : ∃ z : Int, β j = z)
+    (hd : b - dot (P.A i) β < qabs (P.A i j)) : x j = β j :=
+  core_forced_integer (P.A i) x β b (least_terms P i β hβ x hx) hrow j hxj hβj hd
+
+/-- E1, mirror at the lower side `r ≤ act`, d = U − r. -/
+theorem slack_below_step_forces_integer_down (P : LP m n) (i : Fin m) (β : Fin n → Rat)
+    (r : Rat) (hβ : GreatestAt P i β) (x : Fin n → Rat) (hx : InBox P x)
+    (hrow : r ≤ act P x i) (j : Fin n) (_hA : P.A i j ≠ 0) (hxj : ∃ z : Int, x j = z)
+    (hβj : ∃ z : Int, β j = z) (hd : dot (P.A i) β - r < qabs (P.A i j)) : x j = β j := by
+  obtain ⟨h1, h2⟩ := down_as_up P i β x r hrow
+  refine core_forced_integer (fun k => -(P.A i k)) x β (-r) (greatest_terms P i β hβ x hx) h1 j
+    hxj hβj ?_
+  rw [h2, qabs_neg]; exact hd
+
+/-- E2: |A_ij|·|x_j − β_j| ≤ d for every column, at every point of the box satisfying
+    `act ≤ b` (no integrality). -/
+theorem slack_bounds_distance (P : LP m n) (i : Fin m) (β : Fin n → Rat) (b : Rat)
+    (hβ : LeastAt P i β) (x : Fin n → Rat) (hx : InBox P x) (hrow : act P x i ≤ b) :
+    ∀ j, qabs (P.A i j) * qabs (x j - β j) ≤ b - dot (P.A i) β :=
+  core_distance (P.A i) x β b (least_terms P i β hβ x hx) hrow
+
+/-- E2, mirror. -/
+theorem slack_bounds_distance_down (P : LP m n) (i : Fin m) (β : Fin n → Rat) (r : Rat)
+    (hβ : GreatestAt P i β) (x : Fin n → Rat) (hx : InBox P x) (hrow : r ≤ act P x i) :
+    ∀ j, qabs (P.A i j) * qabs (x j - β j) ≤ dot (P.A i) β - r := by
+  intro j
+  obtain ⟨h1, h2⟩ := down_as_up P i β x r hrow
+  have := core_distance (fun k => -(P.A i k)) x β (-r) (greatest_terms P i β hβ x hx) h1 j
+  rw [h2, qabs_neg] at this
+  exact this
+
+/-- E2: d < 0 leaves no point of the box satisfying the side, hence no feasible point. -/
+theorem negative_slack_no_point (P : LP m n) (i : Fin m) (β : Fin n → Rat) (b : Rat)
+    (hβ : LeastAt P i β) (hd : b - dot (P.A i) β < 0) :
+    (¬ ∃ x, InBox P x ∧ act P x i ≤ b) ∧ (P.ru i = some b → ¬ ∃ x, Feasible P x) := by
+  have hno : ¬ ∃ x, InBox P x ∧ act P x i ≤ b := by
+    rintro ⟨x, hx, hrow⟩
+    have := core_slack_nonneg (P.A i) x β b (least_terms P i β hβ x hx) hrow
+    grind
+  exact ⟨hno, fun hru ⟨x, hx⟩ => hno ⟨x, hx.2, (hx.1 i).2 b hru⟩⟩
+
+/-- E2, mirror. -/
+theorem negative_slack_no_point_down (P : LP m n) (i : Fin m) (β : Fin n → Rat) (r : Rat)
+    (hβ : GreatestAt P i β) (hd : dot (P.A i) β - r < 0) :
+    (¬ ∃ x, InBox P x ∧ r ≤ act P x i) ∧ (P.rl i = some r → ¬ ∃ x, Feasible P x) := by
+  have hno : ¬ ∃ x, InBox P x ∧ r ≤ act P x i := by
+    rintro ⟨x, hx, hrow⟩
+    obtain ⟨h1, h2⟩ := down_as_up P i β x r hrow
+    have := core_slack_nonneg (fun k => -(P.A i k)) x β (-r) (greatest_terms P i β hβ x hx) h1
+    grind
+  exact ⟨hno, fun hrl ⟨x, hx⟩ => hno ⟨x, hx.2, (hx.1 i).1 r hrl⟩⟩
+
+/-- The columns of S get both bounds set to β_j; nothing else changes. -/
+def fixSet (P : LP m n) (S : Fin n → Bool) (β : Fin n → Rat) : LP m n :=
+  withCols P (fun j => if S j then some (β j) else P.xl j)
+    (fun j => if S j then some (β j) else P.xu j)
+
+/-- Column j is forced by the slack of row i's upper side `act ≤ b`: an integer column of the
+    row with β_j an integer and d = b − L < |A_ij|. -/
+def SlackForced (P : LP m n) (I : Fin n → Prop) (i : Fin m) (β : Fin n → Rat) (b : Rat)
+    (j : Fin n) : Prop :=
+  I j ∧ P.A i j ≠ 0 ∧ (∃ z : Int, β j = z) ∧ b - dot (P.A i) β < qabs (P.A i j)
+
+/-- Mirror: forced by the slack of the lower side `r ≤ act`, d = U − r. -/
+def SlackForcedDown (P : LP m n) (I : Fin n → Prop) (i : Fin m) (β : Fin n → Rat) (r : Rat)
+    (j : Fin n) : Prop :=
+  I j ∧ P.A i j ≠ 0 ∧ (∃ z : Int, β j = z) ∧ dot (P.A i) β - r < qabs (P.A i j)
+
+/-- Fixing columns at values every mixed-integer feasible point already has, inside their own
+    bounds, keeps the mixed-integer feasible set. -/
+theorem fix_set_same_mfeasible (P : LP m n) (I : Fin n → Prop) (S : Fin n → Bool)
+    (β : Fin n → Rat) (hforced : ∀ x, MFeasible P I x → ∀ j, S j = true → x j = β j)
+    (hcons : ∀ j, S j = true → Within1 (P.xl j) (P.xu j) (β j)) (x : Fin n → Rat) :
+    MFeasible P I x ↔ MFeasible (fixSet P S β) I x := by
+  constructor
+  · intro hx
+    refine ⟨⟨hx.1.1, fun k => ?_⟩, hx.2⟩
+    cases hS : S k
+    · simp only [fixSet, withCols, hS]; exact hx.1.2 k
+    · simp only [fixSet, withCols, hS, ite_true]
+      rw [hforced x hx k hS]
+      exact ⟨fun l hl => by cases hl; exact Rat.le_refl, fun u hu => by cases hu; exact Rat.le_refl⟩
+  · intro hx
+    refine ⟨⟨hx.1.1, fun k => ?_⟩, hx.2⟩
+    have hk := hx.1.2 k
+    cases hS : S k
+    · simp only [fixSet, withCols, hS] at hk; exact hk
+    · simp only [fixSet, withCols, hS, ite_true] at hk
+      have h1 := hk.1 (β k) rfl
+      have h2 := hk.2 (β k) rfl
+      have : x k = β k := by grind
+      rw [this]; exact hcons k hS
+
+/-- E3, corrected: fixing at β_j any set S of slack-forced columns of row i (upper side
+    `act ≤ b` present in P, any other rows, any integer set, any sign of d) keeps the set of
+    mixed-integer feasible points, provided β_j lies within column j's own bounds for j ∈ S
+    (the hypothesis the brief left out; see `fixing_forced_needs_consistent_bounds`). -/
+theorem fixing_forced_integers_same_mfeasible (P : LP m n) (I : Fin n → Prop) (i : Fin m)
+    (β : Fin n → Rat) (b : Rat) (hru : P.ru i = some b) (hβ : LeastAt P i β)
+    (S : Fin n → Bool) (hS : ∀ j, S j = true → SlackForced P I i β b j)
+    (hcons : ∀ j, S j = true → Within1 (P.xl j) (P.xu j) (β j)) (x : Fin n → Rat) :
+    MFeasible P I x ↔ MFeasible (fixSet P S β) I x := by
+  refine fix_set_same_mfeasible P I S β (fun z hz j hj => ?_) hcons x
+  obtain ⟨hI, hA, hβj, hd⟩ := hS j hj
+  exact slack_below_step_forces_integer P i β b hβ z hz.1.2 ((hz.1.1 i).2 b hru) j hA
+    (hz.2 j hI) hβj hd
+
+/-- E3, "exactly those columns": S is the set of slack-forced columns. -/
+theorem fixing_forced_integers_exactly_same_mfeasible (P : LP m n) (I : Fin n → Prop)
+    (i : Fin m) (β : Fin n → Rat) (b : Rat) (hru : P.ru i = some b) (hβ : LeastAt P i β)
+    (S : Fin n → Bool) (hS : ∀ j, S j = true ↔ SlackForced P I i β b j)
+    (hcons : ∀ j, SlackForced P I i β b j → Within1 (P.xl j) (P.xu j) (β j))
+    (x : Fin n → Rat) : MFeasible P I x ↔ MFeasible (fixSet P S β) I x :=
+  fixing_forced_integers_same_mfeasible P I i β b hru hβ S (fun j hj => (hS j).mp hj)
+    (fun j hj => hcons j ((hS j).mp hj)) x
+
+/-- E3, hence the optimum is kept. -/
+theorem fixing_forced_integers_keeps_opt (P : LP m n) (I : Fin n → Prop) (i : Fin m)
+    (β : Fin n → Rat) (b : Rat) (hru : P.ru i = some b) (hβ : LeastAt P i β)
+    (S : Fin n → Bool) (hS : ∀ j, S j = true → SlackForced P I i β b j)
+    (hcons : ∀ j, S j = true → Within1 (P.xl j) (P.xu j) (β j)) :
+    KeepsOpt I P (fixSet P S β) ∧ KeepsFeas I P (fixSet P S β) :=
+  ⟨keeps_opt_of_mfeasible_iff I P (fixSet P S β) rfl
+    (fixing_forced_integers_same_mfeasible P I i β b hru hβ S hS hcons),
+   keeps_feas_of_mfeasible_iff I P (fixSet P S β)
+    (fixing_forced_integers_same_mfeasible P I i β b hru hβ S hS hcons)⟩
+
+/-- E3, mirror at the lower side `r ≤ act`. -/
+theorem fixing_forced_integers_down_same_mfeasible (P : LP m n) (I : Fin n → Prop)
+    (i : Fin m) (β : Fin n → Rat) (r : Rat) (hrl : P.rl i = some r) (hβ : GreatestAt P i β)
+    (S : Fin n → Bool) (hS : ∀ j, S j = true → SlackForcedDown P I i β r j)
+    (hcons : ∀ j, S j = true → Within1 (P.xl j) (P.xu j) (β j)) (x : Fin n → Rat) :
+    MFeasible P I x ↔ MFeasible (fixSet P S β) I x := by
+  refine fix_set_same_mfeasible P I S β (fun z hz j hj => ?_) hcons x
+  obtain ⟨hI, hA, hβj, hd⟩ := hS j hj
+  exact slack_below_step_forces_integer_down P i β r hβ z hz.1.2 ((hz.1.1 i).1 r hrl) j hA
+    (hz.2 j hI) hβj hd
+
+theorem fixing_forced_integers_down_keeps_opt (P : LP m n) (I : Fin n → Prop) (i : Fin m)
+    (β : Fin n → Rat) (r : Rat) (hrl : P.rl i = some r) (hβ : GreatestAt P i β)
+    (S : Fin n → Bool) (hS : ∀ j, S j = true → SlackForcedDown P I i β r j)
+    (hcons : ∀ j, S j = true → Within1 (P.xl j) (P.xu j) (β j)) :
+    KeepsOpt I P (fixSet P S β) :=
+  keeps_opt_of_mfeasible_iff I P (fixSet P S β) rfl
+    (fixing_forced_integers_down_same_mfeasible P I i β r hrl hβ S hS hcons)
+
+theorem qabs_one : qabs 1 = 1 := by
+  unfold qabs; split <;> grind
+
+/-- E3 as worded is FALSE (no consistency hypothesis): the file's `badForcingLP` (row x ≤ 1,
+    xl = 1 > xu = 0, x integer).  β = 1 attains L = 1, d = 1 − 1 = 0 < |1|, β integer: the
+    column is slack-forced; β = 1 is not within the column's own bounds.  P has no
+    mixed-integer feasible point; the problem with x fixed at 1 has the optimum x = 1. -/
+theorem fixing_forced_needs_consistent_bounds :
+    badForcingLP.ru 0 = some 1 ∧ LeastAt badForcingLP 0 (fun _ => 1) ∧
+    (∀ j, SlackForced badForcingLP (fun _ => True) 0 (fun _ => 1) 1 j) ∧
+    1 - dot (badForcingLP.A 0) (fun _ => 1) = 0 ∧
+    ¬ Within1 (badForcingLP.xl 0) (badForcingLP.xu 0) 1 ∧
+    (¬ ∃ x, MFeasible badForcingLP (fun _ => True) x) ∧
+    MOptimal (fixSet badForcingLP (fun _ => true) (fun _ => 1)) (fun _ => True) (fun _ => 1) ∧
+    ¬ (∀ x, MFeasible badForcingLP (fun _ => True) x ↔
+      MFeasible (fixSet badForcingLP (fun _ => true) (fun _ => 1)) (fun _ => True) x) ∧
+    ¬ KeepsOpt (fun _ => True) badForcingLP (fixSet badForcingLP (fun _ => true) (fun _ => 1)) := by
+  have hd : 1 - dot (badForcingLP.A 0) (fun _ => 1) = 0 := by
+    simp [dot, sumN, badForcingLP] <;> grind
+  have hnone : ¬ ∃ x, MFeasible badForcingLP (fun _ => True) x := by
+    rintro ⟨x, hx⟩
+    have h1 := (hx.1.2 0).1 1 rfl
+    have h2 := (hx.1.2 0).2 0 rfl
+    grind
+  have hopt : MOptimal (fixSet badForcingLP (fun _ => true) (fun _ => 1)) (fun _ => True)
+      (fun _ => 1) := by
+    refine ⟨⟨⟨fun i => ?_, fun k => ?_⟩, fun k _ => ⟨1, by simp⟩⟩, fun z _ => ?_⟩
+    · rw [fin1_eq i]
+      refine ⟨fun r hr => by simp [fixSet, withCols, badForcingLP] at hr, fun u hu => ?_⟩
+      simp [fixSet, withCols, badForcingLP] at hu
+      simp [act, dot, sumN, fixSet, withCols, badForcingLP]; grind
+    · exact ⟨fun l hl => by simp [fixSet, withCols] at hl; rw [← hl]; exact Rat.le_refl,
+        fun u hu => by simp [fixSet, withCols] at hu; rw [← hu]; exact Rat.le_refl⟩
+    · simp [obj, dot, sumN, fixSet, withCols, badForcingLP]
+  refine ⟨rfl, fun j => ⟨fun _ => by rw [fin1_eq j]; rfl, fun h => by
+      simp [badForcingLP] at h; grind⟩,
+    fun j => ⟨trivial, by simp [badForcingLP], ⟨1, by simp⟩, by rw [hd, fin1_eq j]; simp [badForcingLP, qabs_one]; grind⟩,
+    hd, fun h => ?_, hnone, hopt, fun h => ?_, fun h => ?_⟩
+  · have := h.2 0 rfl
+    grind
+  · exact hnone ⟨_, (h _).mpr hopt.1⟩
+  · exact hnone ⟨_, (h.1 _ hopt).1⟩
+
+/-- E4, the float guard: |dHat − d| ≤ E and |dHat| + E < |a| give |d| < |a|, hence d < |a|. -/
+theorem seen_plus_unseen_bounds_slack (dHat d E a : Rat) (h1 : qabs (dHat - d) ≤ E)
+    (h2 : qabs dHat + E < qabs a) : qabs d < qabs a ∧ d < qabs a := by
+  have e1 := le_qabs (dHat - d)
+  have e2 := neg_le_qabs (dHat - d)
+  have e3 := le_qabs dHat
+  have e4 := neg_le_qabs dHat
+  have hlt : qabs d < qabs a := qabs_lt_of d (qabs a) (by grind) (by grind)
+  exact ⟨hlt, by have := le_qabs d; grind⟩
+
+/-- One integer column x ∈ [0, 1], one row a·x ≤ a, cost −x. -/
+def stepLP (a : Rat) : LP 1 1 where
+  A := fun _ _ => a
+  c := fun _ => -1
+  rl := fun _ => none
+  ru := fun _ => some a
+  xl := fun _ => some 0
+  xu := fun _ => some 1
+
+theorem stepLP_act (a : Rat) (x : Fin 1 → Rat) (i : Fin 1) : act (stepLP a) x i = a * x 0 := by
+  simp [act, dot, sumN, stepLP] <;> grind
+
+theorem stepLP_obj (a : Rat) (x : Fin 1 → Rat) : obj (stepLP a) x = -(x 0) := by
+  simp [obj, dot, sumN, stepLP] <;> grind
+
+/-- E5, where E1 and E3 stop, sharp: any a > 0, the row a·x ≤ a over x ∈ [0, 1] integer:
+    β = 0 attains L = 0, d = a − 0 = |a| exactly (not below), every other hypothesis of E3
+    holds (integer column, A ≠ 0, β integer, β within its bounds).  x = 1 = β + 1 is
+    mixed-integer optimal for P with cost −1 and is dropped by fixing x at β = 0, whose
+    optimum x = 0 costs 0: the optimum is lost. -/
+theorem slack_equal_step_not_forced (a : Rat) (ha : 0 < a) :
+    (stepLP a).ru 0 = some a ∧ LeastAt (stepLP a) 0 (fun _ => 0) ∧
+    a - dot ((stepLP a).A 0) (fun _ => 0) = qabs ((stepLP a).A 0 0) ∧
+    allCols 0 ∧ (stepLP a).A 0 0 ≠ 0 ∧ (∃ z : Int, (0 : Rat) = z) ∧
+    Within1 ((stepLP a).xl 0) ((stepLP a).xu 0) 0 ∧
+    MOptimal (stepLP a) allCols (fun _ => 1) ∧ obj (stepLP a) (fun _ => 1) = -1 ∧
+    ¬ MFeasible (fixSet (stepLP a) (fun _ => true) (fun _ => 0)) allCols (fun _ => 1) ∧
+    MOptimal (fixSet (stepLP a) (fun _ => true) (fun _ => 0)) allCols (fun _ => 0) ∧
+    obj (fixSet (stepLP a) (fun _ => true) (fun _ => 0)) (fun _ => 0) = 0 ∧
+    ¬ KeepsOpt allCols (stepLP a) (fixSet (stepLP a) (fun _ => true) (fun _ => 0)) := by
+  have hq : qabs a = a := by unfold qabs; split <;> grind
+  have hobjQ : obj (fixSet (stepLP a) (fun _ => true) (fun _ => 0)) (fun _ => 0) = 0 := by
+    rw [obj_eq_of_c_eq (stepLP a) (fixSet (stepLP a) (fun _ => true) (fun _ => 0)) rfl,
+      stepLP_obj]; grind
+  have hoptP : MOptimal (stepLP a) allCols (fun _ => 1) := by
+    refine ⟨⟨⟨fun i => ⟨fun r hr => by simp [stepLP] at hr, fun u hu => ?_⟩, fun k => ?_⟩,
+      fun k _ => ⟨1, by simp⟩⟩, fun z hz => ?_⟩
+    · simp [stepLP] at hu; rw [← hu, stepLP_act]; grind
+    · exact ⟨fun l hl => by simp [stepLP] at hl; rw [← hl]; grind,
+        fun u hu => by simp [stepLP] at hu; rw [← hu]; grind⟩
+    · rw [stepLP_obj, stepLP_obj]
+      have := (hz.1.2 0).2 1 rfl
+      grind
+  have hoptQ : MOptimal (fixSet (stepLP a) (fun _ => true) (fun _ => 0)) allCols (fun _ => 0) := by
+    refine ⟨⟨⟨fun i => ⟨fun r hr => by simp [fixSet, withCols, stepLP] at hr, fun u hu => ?_⟩,
+      fun k => ?_⟩, fun k _ => ⟨0, by simp⟩⟩, fun z hz => ?_⟩
+    · simp [fixSet, withCols, stepLP] at hu
+      have e : act (fixSet (stepLP a) (fun _ => true) (fun _ => 0)) (fun _ => 0) i =
+          act (stepLP a) (fun _ => 0) i := rfl
+      rw [← hu, e, stepLP_act]; grind
+    · exact ⟨fun l hl => by simp [fixSet, withCols] at hl; rw [← hl]; exact Rat.le_refl,
+        fun u hu => by simp [fixSet, withCols] at hu; rw [← hu]; exact Rat.le_refl⟩
+    · rw [hobjQ, obj_eq_of_c_eq (stepLP a) (fixSet (stepLP a) (fun _ => true) (fun _ => 0)) rfl,
+        stepLP_obj]
+      have := (hz.1.2 0).2 0 (by simp [fixSet, withCols])
+      have := (hz.1.2 0).1 0 (by simp [fixSet, withCols])
+      grind
+  refine ⟨rfl, fun j => ⟨fun _ => rfl, fun h => by simp [stepLP] at h; grind⟩,
+    by simp [dot, sumN, stepLP]; rw [hq]; grind, trivial, by simp [stepLP]; grind, ⟨0, by simp⟩,
+    ⟨fun l hl => by simp [stepLP] at hl; rw [← hl]; exact Rat.le_refl,
+      fun u hu => by simp [stepLP] at hu; rw [← hu]; grind⟩,
+    hoptP, by rw [stepLP_obj], fun h => ?_, hoptQ, hobjQ, fun h => ?_⟩
+  · have := (h.1.2 0).2 0 (by simp [fixSet, withCols])
+    grind
+  · have h1 := (h.1 _ hoptQ).2 _ hoptP.1
+    rw [stepLP_obj, stepLP_obj] at h1
+    grind
+
+/-! ## F. A row freed by P2, judged again over the final box
+
+  Map.
+  * F1  proved: `freed_sides_redundant_over_box_same_mfeasible` (a set of sides `FL`, `FU`,
+        any size, freed at once by `freeSides`), `freed_sides_keeps_opt`.
+  * F2  the per-point claim proved as worded: `dominated_fix_holds_with_freed_rows`
+        (the rows of K by `MoveSafe`, the sign form `dominated_fix_holds_with_freed_rows_signs`
+        through `move_up_safe_of_signs`); mirror `dominated_fix_down_holds_with_freed_rows`
+        (`_signs`, `move_down_safe_of_signs`).  The conclusion "keeps the optimum" is FALSE
+        without xl_j ≤ u_j: `dominated_fix_needs_l_le_u` (the file's `badBoxLP`); with it:
+        `dominated_fix_keeps_opt_with_freed_rows`, mirror (l ≤ xu_j)
+        `dominated_fix_down_keeps_opt_with_freed_rows`.
+  * End check: `end_check_keeps_opt` (a run that keeps the optimum with sides freed, every
+        freed side redundant over the final box ⇒ the final problem with the sides given back
+        keeps the optimum).
+  * F3  proved: `restoring_alone_is_not_enough`.
+  * F4  proved: `point_within_tolerance_of_box_misses_freed_row`.
+-/
+
+/-- The sides of the rows in `FL` (lower) and `FU` (upper) set to ±∞; nothing else changes. -/
+def freeSides (P : LP m n) (FL FU : Fin m → Bool) : LP m n :=
+  withRows P (fun i => if FL i then none else P.rl i) (fun i => if FU i then none else P.ru i)
+
+theorem relax_rows_free_sides (P : LP m n) (FL FU : Fin m → Bool)
+    (hL : ∀ i, FL i = true → LowerRedundant P i) (hU : ∀ i, FU i = true → UpperRedundant P i) :
+    RelaxRows P (fun i => if FL i then none else P.rl i)
+      (fun i => if FU i then none else P.ru i) := by
+  intro i
+  refine ⟨?_, ?_⟩
+  · cases h : FL i
+    · exact Or.inl (by simp [h])
+    · exact Or.inr ⟨by simp [h], hL i h⟩
+  · cases h : FU i
+    · exact Or.inl (by simp [h])
+    · exact Or.inr ⟨by simp [h], hU i h⟩
+
+/-- F1: P = (B, R); every side in FL, FU redundant over B ⇒ (B, R with those sides at ±∞)
+    has exactly the mixed-integer feasible points of (B, R). -/
+theorem freed_sides_redundant_over_box_same_mfeasible (P : LP m n) (I : Fin n → Prop)
+    (FL FU : Fin m → Bool) (hL : ∀ i, FL i = true → LowerRedundant P i)
+    (hU : ∀ i, FU i = true → UpperRedundant P i) (x : Fin n → Rat) :
+    MFeasible P I x ↔ MFeasible (freeSides P FL FU) I x :=
+  relax_same_mfeasible P I _ _ (relax_rows_free_sides P FL FU hL hU) x
+
+theorem freed_sides_keeps_opt (P : LP m n) (I : Fin n → Prop) (FL FU : Fin m → Bool)
+    (hL : ∀ i, FL i = true → LowerRedundant P i) (hU : ∀ i, FU i = true → UpperRedundant P i) :
+    KeepsOpt I P (freeSides P FL FU) ∧ KeepsOpt I (freeSides P FL FU) P :=
+  ⟨keeps_opt_of_mfeasible_iff I P _ rfl
+    (freed_sides_redundant_over_box_same_mfeasible P I FL FU hL hU),
+   keeps_opt_of_mfeasible_iff I _ P rfl
+    (fun x => (freed_sides_redundant_over_box_same_mfeasible P I FL FU hL hU x).symm)⟩
+
+/-- The end check: a run from P to the problem `freeSides Q FL FU` (Q = the final box with the
+    original sides) that keeps P's optimum, and every freed side redundant over the final box
+    (Q's box) ⇒ Q itself keeps P's optimum. -/
+theorem end_check_keeps_opt (I : Fin n → Prop) (P Q : LP m n) (FL FU : Fin m → Bool)
+    (hL : ∀ i, FL i = true → LowerRedundant Q i) (hU : ∀ i, FU i = true → UpperRedundant Q i)
+    (h : KeepsOpt I P (freeSides Q FL FU)) : KeepsOpt I P Q :=
+  keeps_opt_trans I P _ _ h (freed_sides_keeps_opt Q I FL FU hL hU).2
+
+/-- Row i keeps holding when x_j is moved to v from any point of P's box that satisfies it. -/
+def MoveSafe (P : LP m n) (i : Fin m) (j : Fin n) (v : Rat) : Prop :=
+  ∀ x, InBox P x → Within1 (P.rl i) (P.ru i) (act P x i) →
+    Within1 (P.rl i) (P.ru i) (act P (setv x j v) i)
+
+/-- The sign form (no up-lock on row i): raising x_j to its upper bound u is safe. -/
+theorem move_up_safe_of_signs (P : LP m n) (i : Fin m) (j : Fin n) (u : Rat)
+    (hxu : P.xu j = some u) (hs : (0 < P.A i j → P.ru i = none) ∧ (P.A i j < 0 → P.rl i = none)) :
+    MoveSafe P i j u := by
+  intro x hx hr
+  have hv : x j ≤ u := (hx j).2 u hxu
+  rw [act_setv]
+  refine ⟨fun r hr' => ?_, fun w hw => ?_⟩
+  · have := hr.1 r hr'
+    by_cases hp : P.A i j < 0
+    · rw [hs.2 hp] at hr'; cases hr'
+    · have := Rat.mul_nonneg (show 0 ≤ P.A i j by grind) (show 0 ≤ u - x j by grind)
+      grind
+  · have := hr.2 w hw
+    by_cases hp : 0 < P.A i j
+    · rw [hs.1 hp] at hw; cases hw
+    · have := Rat.mul_nonneg (show 0 ≤ -P.A i j by grind) (show 0 ≤ u - x j by grind)
+      grind
+
+/-- The sign form (no down-lock on row i): lowering x_j to its lower bound l is safe. -/
+theorem move_down_safe_of_signs (P : LP m n) (i : Fin m) (j : Fin n) (l : Rat)
+    (hxl : P.xl j = some l) (hs : (0 < P.A i j → P.rl i = none) ∧ (P.A i j < 0 → P.ru i = none)) :
+    MoveSafe P i j l := by
+  intro x hx hr
+  have hv : l ≤ x j := (hx j).1 l hxl
+  rw [act_setv]
+  refine ⟨fun r hr' => ?_, fun w hw => ?_⟩
+  · have := hr.1 r hr'
+    by_cases hp : 0 < P.A i j
+    · rw [hs.1 hp] at hr'; cases hr'
+    · have := Rat.mul_nonneg (show 0 ≤ -P.A i j by grind) (show 0 ≤ x j - l by grind)
+      grind
+  · have := hr.2 w hw
+    by_cases hp : P.A i j < 0
+    · rw [hs.2 hp] at hw; cases hw
+    · have := Rat.mul_nonneg (show 0 ≤ P.A i j by grind) (show 0 ≤ x j - l by grind)
+      grind
+
+/-- F2: minimisation, c_j ≤ 0, xu_j = u (an integer where j is an integer column).  The rows
+    are K (F i = false) ∪ F (F i = true).  No row of K holds x_j back from rising to u
+    (`MoveSafe`); every row of F holds at every point of the box with x_j = u (NOT assumed:
+    that the rows of F are redundant over the whole box).  Then every mixed-integer feasible p
+    of P gives p with x_j := u, mixed-integer feasible for P (rows of F at their sides), no
+    dearer, and inside the box with x_j fixed at u. -/
+theorem dominated_fix_holds_with_freed_rows (P : LP m n) (I : Fin n → Prop) (j : Fin n)
+    (u : Rat) (F : Fin m → Bool) (hc : P.c j ≤ 0) (hxu : P.xu j = some u)
+    (hint : I j → ∃ z : Int, u = z) (hK : ∀ i, F i = false → MoveSafe P i j u)
+    (hF : ∀ i, F i = true → ∀ x, InBox P x → x j = u → Within1 (P.rl i) (P.ru i) (act P x i))
+    (p : Fin n → Rat) (hp : MFeasible P I p) :
+    MFeasible P I (setv p j u) ∧ obj P (setv p j u) ≤ obj P p ∧
+    MFeasible (setLower P j u) I (setv p j u) := by
+  have hpu : p j ≤ u := (hp.1.2 j).2 u hxu
+  have hbox : InBox P (setv p j u) := by
+    intro k
+    by_cases hk : k = j
+    · subst hk
+      rw [setv_self]
+      exact ⟨fun l hl => by have := (hp.1.2 k).1 l hl; grind,
+        fun w hw => by rw [hxu] at hw; cases hw; exact Rat.le_refl⟩
+    · rw [setv_other _ _ _ _ hk]; exact hp.1.2 k
+  have hrows : ∀ i, Within1 (P.rl i) (P.ru i) (act P (setv p j u) i) := by
+    intro i
+    cases hFi : F i
+    · exact hK i hFi p hp.1.2 (hp.1.1 i)
+    · exact hF i hFi (setv p j u) hbox (setv_self _ _ _)
+  have hmf : MFeasible P I (setv p j u) := ⟨⟨hrows, hbox⟩, integral_setv I p j u hp.2 hint⟩
+  refine ⟨hmf, raise_cost_le P j p u hc hpu, ⟨⟨hrows, fun k => ?_⟩, hmf.2⟩⟩
+  by_cases hk : k = j
+  · subst hk
+    rw [setv_self]
+    refine ⟨fun l hl => ?_, fun w hw => ?_⟩
+    · simp [setLower, withCols, updOpt] at hl; rw [hl]; exact Rat.le_refl
+    · change P.xu k = some w at hw
+      rw [hxu] at hw; cases hw; exact Rat.le_refl
+  · have := hbox k
+    simp only [setLower, withCols, updOpt, hk, ite_false]
+    exact this
+
+/-- F2, the sign form for the rows of K (no up-lock on each row of K, as the lock count reads
+    it). -/
+theorem dominated_fix_holds_with_freed_rows_signs (P : LP m n) (I : Fin n → Prop) (j : Fin n)
+    (u : Rat) (F : Fin m → Bool) (hc : P.c j ≤ 0) (hxu : P.xu j = some u)
+    (hint : I j → ∃ z : Int, u = z)
+    (hK : ∀ i, F i = false → (0 < P.A i j → P.ru i = none) ∧ (P.A i j < 0 → P.rl i = none))
+    (hF : ∀ i, F i = true → ∀ x, InBox P x → x j = u → Within1 (P.rl i) (P.ru i) (act P x i))
+    (p : Fin n → Rat) (hp : MFeasible P I p) :
+    MFeasible P I (setv p j u) ∧ obj P (setv p j u) ≤ obj P p ∧
+    MFeasible (setLower P j u) I (setv p j u) :=
+  dominated_fix_holds_with_freed_rows P I j u F hc hxu hint
+    (fun i hi => move_up_safe_of_signs P i j u hxu (hK i hi)) hF p hp
+
+/-- F2, the conclusion: with xl_j ≤ u (the hypothesis the brief left out; see
+    `dominated_fix_needs_l_le_u`), fixing x_j at u keeps the optimum of P WITH the rows of F
+    at their sides. -/
+theorem dominated_fix_keeps_opt_with_freed_rows (P : LP m n) (I : Fin n → Prop) (j : Fin n)
+    (u : Rat) (F : Fin m → Bool) (hc : P.c j ≤ 0) (hxu : P.xu j = some u)
+    (hxl : ∀ l, P.xl j = some l → l ≤ u) (hint : I j → ∃ z : Int, u = z)
+    (hK : ∀ i, F i = false → MoveSafe P i j u)
+    (hF : ∀ i, F i = true → ∀ x, InBox P x → x j = u → Within1 (P.rl i) (P.ru i) (act P x i)) :
+    KeepsOpt I P (setLower P j u) :=
+  keeps_opt_of_back_and_forth I P _ rfl (fix_upper_back P I j u hxl)
+    (fun x hx => ⟨_, (dominated_fix_holds_with_freed_rows P I j u F hc hxu hint hK hF x hx).2.2,
+      (dominated_fix_holds_with_freed_rows P I j u F hc hxu hint hK hF x hx).2.1⟩)
+
+/-- F2, mirror: c_j ≥ 0, xl_j = l, no row of K holds x_j back from falling to l, every row of
+    F holds at every point of the box with x_j = l. -/
+theorem dominated_fix_down_holds_with_freed_rows (P : LP m n) (I : Fin n → Prop) (j : Fin n)
+    (l : Rat) (F : Fin m → Bool) (hc : 0 ≤ P.c j) (hxl : P.xl j = some l)
+    (hint : I j → ∃ z : Int, l = z) (hK : ∀ i, F i = false → MoveSafe P i j l)
+    (hF : ∀ i, F i = true → ∀ x, InBox P x → x j = l → Within1 (P.rl i) (P.ru i) (act P x i))
+    (p : Fin n → Rat) (hp : MFeasible P I p) :
+    MFeasible P I (setv p j l) ∧ obj P (setv p j l) ≤ obj P p ∧
+    MFeasible (setUpper P j l) I (setv p j l) := by
+  have hpl : l ≤ p j := (hp.1.2 j).1 l hxl
+  have hbox : InBox P (setv p j l) := by
+    intro k
+    by_cases hk : k = j
+    · subst hk
+      rw [setv_self]
+      exact ⟨fun w hw => by rw [hxl] at hw; cases hw; exact Rat.le_refl,
+        fun w hw => by have := (hp.1.2 k).2 w hw; grind⟩
+    · rw [setv_other _ _ _ _ hk]; exact hp.1.2 k
+  have hrows : ∀ i, Within1 (P.rl i) (P.ru i) (act P (setv p j l) i) := by
+    intro i
+    cases hFi : F i
+    · exact hK i hFi p hp.1.2 (hp.1.1 i)
+    · exact hF i hFi (setv p j l) hbox (setv_self _ _ _)
+  have hmf : MFeasible P I (setv p j l) := ⟨⟨hrows, hbox⟩, integral_setv I p j l hp.2 hint⟩
+  refine ⟨hmf, lower_cost_le P j p l hc hpl, ⟨⟨hrows, fun k => ?_⟩, hmf.2⟩⟩
+  by_cases hk : k = j
+  · subst hk
+    rw [setv_self]
+    refine ⟨fun w hw => ?_, fun w hw => ?_⟩
+    · change P.xl k = some w at hw
+      rw [hxl] at hw; cases hw; exact Rat.le_refl
+    · simp [setUpper, withCols, updOpt] at hw; rw [hw]; exact Rat.le_refl
+  · have := hbox k
+    simp only [setUpper, withCols, updOpt, hk, ite_false]
+    exact this
+
+theorem dominated_fix_down_holds_with_freed_rows_signs (P : LP m n) (I : Fin n → Prop)
+    (j : Fin n) (l : Rat) (F : Fin m → Bool) (hc : 0 ≤ P.c j) (hxl : P.xl j = some l)
+    (hint : I j → ∃ z : Int, l = z)
+    (hK : ∀ i, F i = false → (0 < P.A i j → P.rl i = none) ∧ (P.A i j < 0 → P.ru i = none))
+    (hF : ∀ i, F i = true → ∀ x, InBox P x → x j = l → Within1 (P.rl i) (P.ru i) (act P x i))
+    (p : Fin n → Rat) (hp : MFeasible P I p) :
+    MFeasible P I (setv p j l) ∧ obj P (setv p j l) ≤ obj P p ∧
+    MFeasible (setUpper P j l) I (setv p j l) :=
+  dominated_fix_down_holds_with_freed_rows P I j l F hc hxl hint
+    (fun i hi => move_down_safe_of_signs P i j l hxl (hK i hi)) hF p hp
+
+theorem dominated_fix_down_keeps_opt_with_freed_rows (P : LP m n) (I : Fin n → Prop)
+    (j : Fin n) (l : Rat) (F : Fin m → Bool) (hc : 0 ≤ P.c j) (hxl : P.xl j = some l)
+    (hxu : ∀ u, P.xu j = some u → l ≤ u) (hint : I j → ∃ z : Int, l = z)
+    (hK : ∀ i, F i = false → MoveSafe P i j l)
+    (hF : ∀ i, F i = true → ∀ x, InBox P x → x j = l → Within1 (P.rl i) (P.ru i) (act P x i)) :
+    KeepsOpt I P (setUpper P j l) :=
+  keeps_opt_of_back_and_forth I P _ rfl (fix_lower_back P I j l hxu)
+    (fun x hx => ⟨_, (dominated_fix_down_holds_with_freed_rows P I j l F hc hxl hint hK hF x hx).2.2,
+      (dominated_fix_down_holds_with_freed_rows P I j l F hc hxl hint hK hF x hx).2.1⟩)
+
+/-- F2's "keeps the optimum" is FALSE without xl_j ≤ u: the file's `badBoxLP` (no rows, so K
+    and F are empty and their hypotheses hold; xl = 1 > xu = 0, cost 0, integer).  Every other
+    hypothesis holds with u = 0; P has no point; the problem fixed at u = 0 has the optimum
+    x = 0. -/
+theorem dominated_fix_needs_l_le_u :
+    badBoxLP.c 0 ≤ 0 ∧ badBoxLP.xu 0 = some 0 ∧ (∃ z : Int, (0 : Rat) = z) ∧
+    (∀ i : Fin 0, MoveSafe badBoxLP i 0 0) ∧
+    ¬ (∀ l, badBoxLP.xl 0 = some l → l ≤ 0) ∧
+    (¬ ∃ x, MFeasible badBoxLP (fun _ => True) x) ∧
+    MOptimal (setLower badBoxLP 0 0) (fun _ => True) (fun _ => 0) ∧
+    ¬ KeepsOpt (fun _ => True) badBoxLP (setLower badBoxLP 0 0) := by
+  have hnone : ¬ ∃ x, MFeasible badBoxLP (fun _ => True) x := by
+    rintro ⟨x, hx⟩
+    have h1 := (hx.1.2 0).1 1 rfl
+    have h2 := (hx.1.2 0).2 0 rfl
+    grind
+  have hopt : MOptimal (setLower badBoxLP 0 0) (fun _ => True) (fun _ => 0) := by
+    refine ⟨⟨⟨fun i => i.elim0, fun k => ?_⟩, fun k _ => ⟨0, by simp⟩⟩, fun z _ => ?_⟩
+    · rw [fin1_eq k]
+      exact ⟨fun l hl => by simp [setLower, withCols, updOpt] at hl; rw [← hl]; exact Rat.le_refl,
+        fun u hu => by simp [setLower, withCols, badBoxLP] at hu; rw [← hu]; exact Rat.le_refl⟩
+    · simp [obj, dot, sumN, setLower, withCols, badBoxLP]
+  refine ⟨by simp [badBoxLP], rfl, ⟨0, by simp⟩, fun i => i.elim0, fun h => ?_, hnone, hopt,
+    fun h => ?_⟩
+  · have := h 1 rfl
+    grind
+  · exact hnone ⟨_, (h.1 _ hopt).1⟩
+
+/-! ### F3. Giving the side back at the end is not enough -/
+
+/-- Columns x0 ∈ [l0, u0], x1 ∈ [0, 1] (continuous); row R0: 10^6·x0 + x1 ≤ 10^6 + 1;
+    cost −x1. -/
+def f3LP (l0 u0 : Rat) : LP 1 2 where
+  A := fun _ k => if k = 0 then 1000000 else 1
+  c := fun k => if k = 0 then 0 else -1
+  rl := fun _ => none
+  ru := fun _ => some 1000001
+  xl := fun k => if k = 0 then some l0 else some 0
+  xu := fun k => if k = 0 then some u0 else some 1
+
+/-- No integer column. -/
+def noInt : Fin 2 → Prop := fun _ => False
+
+theorem f3LP_act (l0 u0 : Rat) (x : Fin 2 → Rat) (i : Fin 1) :
+    act (f3LP l0 u0) x i = 1000000 * x 0 + x 1 := by
+  simp [act, dot, sumN, f3LP] <;> grind
+
+theorem f3LP_obj (l0 u0 : Rat) (x : Fin 2 → Rat) : obj (f3LP l0 u0) x = -(x 1) := by
+  simp [obj, dot, sumN, f3LP] <;> grind
+
+/-- The point (x0, x1). -/
+def pt2 (a b : Rat) : Fin 2 → Rat := fun k => if k = 0 then a else b
+
+theorem pt2_0 (a b : Rat) : pt2 a b 0 = a := by simp [pt2]
+theorem pt2_1 (a b : Rat) : pt2 a b 1 = b := by simp [pt2]
+
+theorem f3LP_inbox (l0 u0 : Rat) (x : Fin 2 → Rat) (h0 : l0 ≤ x 0) (h1 : x 0 ≤ u0)
+    (h2 : 0 ≤ x 1) (h3 : x 1 ≤ 1) : InBox (f3LP l0 u0) x := by
+  intro k
+  rcases fin2_cases k with rfl | rfl
+  · exact ⟨fun l hl => by simp [f3LP] at hl; rw [← hl]; exact h0,
+      fun u hu => by simp [f3LP] at hu; rw [← hu]; exact h1⟩
+  · exact ⟨fun l hl => by simp [f3LP] at hl; rw [← hl]; exact h2,
+      fun u hu => by simp [f3LP] at hu; rw [← hu]; exact h3⟩
+
+/-- F3, the plain repair "give the side back at the end" refuted.  M = 10^6, e = 5/10^8;
+    the final box has x0 = 1 + e (moved there by another rule), x1 ∈ [0, 1].
+    (o) With R0 freed, P4's hypotheses hold for x1 (c_1 = −1 ≤ 0, no up-lock, xu_1 = 1) and it
+        fixes x1 = 1: the freed problem with x1 fixed has the point (1 + e, 1) at cost −1, which
+        breaks R0.
+    (i) The problem with R0 given back and x1 fixed at 1 has no point.
+    (ii) The problem with R0 kept (no fix) has the optimum x1 = 1 − M·e = 19/20, cost −19/20.
+    (iii) R0 was redundant over the box x0 ∈ [0, 1], x1 ∈ [0, 1] and is not over the final box.
+    (iv) Over that original box the optimum is (1, 1), cost −1.
+    So the run must be repeated with R0 kept. -/
+theorem restoring_alone_is_not_enough :
+    -- (o)
+    (f3LP (1 + 5/100000000) (1 + 5/100000000)).c 1 ≤ 0 ∧
+    NoUpLock (freeUpperSide (f3LP (1 + 5/100000000) (1 + 5/100000000)) 0) 1 ∧
+    (f3LP (1 + 5/100000000) (1 + 5/100000000)).xu 1 = some 1 ∧
+    MOptimal (setLower (freeUpperSide (f3LP (1 + 5/100000000) (1 + 5/100000000)) 0) 1 1) noInt
+      (pt2 (1 + 5/100000000) 1) ∧
+    obj (f3LP (1 + 5/100000000) (1 + 5/100000000)) (pt2 (1 + 5/100000000) 1) = -1 ∧
+    ¬ Feasible (f3LP (1 + 5/100000000) (1 + 5/100000000)) (pt2 (1 + 5/100000000) 1) ∧
+    -- (i)
+    (¬ ∃ x, Feasible (setLower (f3LP (1 + 5/100000000) (1 + 5/100000000)) 1 1) x) ∧
+    -- (ii)
+    (1 : Rat) - 1000000 * (5/100000000) = 19/20 ∧
+    MOptimal (f3LP (1 + 5/100000000) (1 + 5/100000000)) noInt (pt2 (1 + 5/100000000) (19/20)) ∧
+    obj (f3LP (1 + 5/100000000) (1 + 5/100000000)) (pt2 (1 + 5/100000000) (19/20)) = -(19/20) ∧
+    -- (iii)
+    UpperRedundant (f3LP 0 1) 0 ∧ ¬ UpperRedundant (f3LP (1 + 5/100000000) (1 + 5/100000000)) 0 ∧
+    -- (iv)
+    MOptimal (f3LP 0 1) noInt (pt2 1 1) ∧ obj (f3LP 0 1) (pt2 1 1) = -1 := by
+  have hbE1 : InBox (f3LP (1 + 5/100000000) (1 + 5/100000000)) (pt2 (1 + 5/100000000) 1) :=
+    f3LP_inbox _ _ _ (by rw [pt2_0]; exact Rat.le_refl) (by rw [pt2_0]; exact Rat.le_refl)
+      (by rw [pt2_1]; grind) (by rw [pt2_1]; exact Rat.le_refl)
+  have hbreak : ¬ act (f3LP (1 + 5/100000000) (1 + 5/100000000)) (pt2 (1 + 5/100000000) 1) 0
+      ≤ 1000001 := by
+    rw [f3LP_act, pt2_0, pt2_1]; grind
+  refine ⟨by simp [f3LP] <;> grind, fun i => ⟨fun _ => by simp [freeUpperSide, withRows, updOpt, fin1_eq i],
+      fun h => by simp [freeUpperSide, withRows, f3LP] at h <;> grind⟩, by simp [f3LP], ?_, ?_, fun h => hbreak ((h.1 0).2 _ rfl),
+    ?_, by grind, ?_, ?_, ?_, fun h => ?_, ?_, ?_⟩
+  · -- (o) the freed problem with x1 fixed at 1: (1 + e, 1) is optimal
+    refine ⟨⟨⟨fun i => ⟨fun r hr => ?_, fun u hu => ?_⟩, fun k => ?_⟩, fun k hk => hk.elim⟩,
+      fun z hz => ?_⟩
+    · simp [setLower, freeUpperSide, withCols, withRows, f3LP] at hr
+    · simp [setLower, freeUpperSide, withCols, withRows, updOpt, fin1_eq i] at hu
+    · rcases fin2_cases k with rfl | rfl
+      · refine ⟨fun l hl => ?_, fun u hu => ?_⟩
+        · simp [setLower, freeUpperSide, withCols, withRows, updOpt, f3LP] at hl
+          rw [← hl, pt2_0]; grind
+        · simp [setLower, freeUpperSide, withCols, withRows, f3LP] at hu
+          rw [← hu, pt2_0]; grind
+      · refine ⟨fun l hl => ?_, fun u hu => ?_⟩
+        · simp [setLower, freeUpperSide, withCols, withRows, updOpt] at hl
+          rw [← hl, pt2_1]; grind
+        · simp [setLower, freeUpperSide, withCols, withRows, f3LP] at hu
+          rw [← hu, pt2_1]; grind
+    · have e1 : ∀ y, obj (setLower (freeUpperSide (f3LP (1 + 5/100000000) (1 + 5/100000000)) 0) 1 1) y
+          = obj (f3LP (1 + 5/100000000) (1 + 5/100000000)) y := fun y => rfl
+      rw [e1, e1, f3LP_obj, f3LP_obj, pt2_1]
+      have := (hz.1.2 1).2 1 (by simp [setLower, freeUpperSide, withCols, withRows, f3LP])
+      grind
+  · rw [f3LP_obj, pt2_1]
+  · -- (i)
+    rintro ⟨x, hx⟩
+    have h0 := (hx.2 0).1 (1 + 5/100000000) (by simp [setLower, withCols, updOpt, f3LP])
+    have h1 := (hx.2 1).1 1 (by simp [setLower, withCols, updOpt])
+    have h2 := (hx.1 0).2 1000001 rfl
+    have e : act (setLower (f3LP (1 + 5/100000000) (1 + 5/100000000)) 1 1) x 0 =
+        act (f3LP (1 + 5/100000000) (1 + 5/100000000)) x 0 := rfl
+    rw [e, f3LP_act] at h2
+    grind
+  · -- (ii)
+    refine ⟨⟨⟨fun i => ⟨fun r hr => by simp [f3LP] at hr, fun u hu => ?_⟩, ?_⟩,
+      fun k hk => hk.elim⟩, fun z hz => ?_⟩
+    · simp [f3LP] at hu; rw [← hu, f3LP_act, pt2_0, pt2_1]; grind
+    · exact f3LP_inbox _ _ _ (by rw [pt2_0]; exact Rat.le_refl) (by rw [pt2_0]; exact Rat.le_refl)
+        (by rw [pt2_1]; grind) (by rw [pt2_1]; grind)
+    · rw [f3LP_obj, f3LP_obj, pt2_1]
+      have h0 := (hz.1.2 0).1 (1 + 5/100000000) (by simp [f3LP])
+      have h2 := (hz.1.1 0).2 1000001 rfl
+      rw [f3LP_act] at h2
+      grind
+  · rw [f3LP_obj, pt2_1]
+  · -- (iii) redundant over the original box
+    intro u hu x hx
+    simp [f3LP] at hu
+    rw [← hu, f3LP_act]
+    have h0 := (hx 0).2 1 (by simp [f3LP])
+    have h1 := (hx 1).2 1 (by simp [f3LP])
+    grind
+  · exact hbreak (h 1000001 rfl _ hbE1)
+  · -- (iv)
+    refine ⟨⟨⟨fun i => ⟨fun r hr => by simp [f3LP] at hr, fun u hu => ?_⟩, ?_⟩,
+      fun k hk => hk.elim⟩, fun z hz => ?_⟩
+    · simp [f3LP] at hu; rw [← hu, f3LP_act, pt2_0, pt2_1]; grind
+    · exact f3LP_inbox _ _ _ (by rw [pt2_0]; grind) (by rw [pt2_0]; exact Rat.le_refl)
+        (by rw [pt2_1]; grind) (by rw [pt2_1]; exact Rat.le_refl)
+    · rw [f3LP_obj, f3LP_obj, pt2_1]
+      have := (hz.1.2 1).2 1 (by simp [f3LP])
+      grind
+  · rw [f3LP_obj, pt2_1]
+
+/-! ### F4. Where F1 stops: a point outside the box by a tolerance -/
+
+/-- One column x ∈ [0, 1], one row 10^6·x ≤ 10^6, cost 0. -/
+def tolLP : LP 1 1 where
+  A := fun _ _ => 1000000
+  c := fun _ => 0
+  rl := fun _ => none
+  ru := fun _ => some 1000000
+  xl := fun _ => some 0
+  xu := fun _ => some 1
+
+theorem tolLP_act (x : Fin 1 → Rat) (i : Fin 1) : act tolLP x i = 1000000 * x 0 := by
+  simp [act, dot, sumN, tolLP] <;> grind
+
+/-- F4: F1 speaks of points of the box only.  The upper side of 10^6·x ≤ 10^6 is redundant over
+    x ∈ [0, 1] (P2 frees it); the point x = 1 + t, t = 9/10^8, lies outside the box by t (inside
+    the box widened by t, as an incumbent rule within a bound tolerance admits) and breaks the
+    freed side by |a|·t = 9/100. -/
+theorem point_within_tolerance_of_box_misses_freed_row :
+    UpperRedundant tolLP 0 ∧
+    ¬ InBox tolLP (fun _ => 1 + 9/100000000) ∧
+    InBox (withCols tolLP tolLP.xl (fun _ => some (1 + 9/100000000))) (fun _ => 1 + 9/100000000) ∧
+    Feasible (freeUpperSide (withCols tolLP tolLP.xl (fun _ => some (1 + 9/100000000))) 0)
+      (fun _ => 1 + 9/100000000) ∧
+    act tolLP (fun _ => 1 + 9/100000000) 0 = 1000000 + 1000000 * (9/100000000) ∧
+    (1000000 : Rat) * (9/100000000) = 9/100 ∧
+    ¬ act tolLP (fun _ => 1 + 9/100000000) 0 ≤ 1000000 := by
+  refine ⟨fun u hu x hx => ?_, fun h => ?_, fun k => ?_, ⟨fun i => ?_, fun k => ?_⟩, ?_, by grind, ?_⟩
+  · simp [tolLP] at hu; rw [← hu, tolLP_act]
+    have := (hx 0).2 1 rfl
+    grind
+  · have := (h 0).2 1 rfl
+    grind
+  · exact ⟨fun l hl => by simp [withCols, tolLP] at hl; rw [← hl]; grind,
+      fun u hu => by simp [withCols] at hu; rw [← hu]; exact Rat.le_refl⟩
+  · rw [fin1_eq i]
+    exact ⟨fun r hr => by simp [freeUpperSide, withRows, withCols, tolLP] at hr,
+      fun u hu => by simp [freeUpperSide, withRows, withCols, updOpt] at hu⟩
+  · exact ⟨fun l hl => by simp [freeUpperSide, withRows, withCols, tolLP] at hl; rw [← hl]; grind,
+      fun u hu => by simp [freeUpperSide, withRows, withCols] at hu; rw [← hu]; exact Rat.le_refl⟩
+  · rw [tolLP_act]; grind
+  · rw [tolLP_act]; grind
 end BoundRulesAsBounds
 #print axioms BoundRulesAsBounds.sumN_add
 #print axioms BoundRulesAsBounds.sumN_mul
@@ -1904,3 +2762,56 @@ end BoundRulesAsBounds
 #print axioms BoundRulesAsBounds.steps_keep_opt
 #print axioms BoundRulesAsBounds.steps_keep_feas
 #print axioms BoundRulesAsBounds.bound_rules_keep_optimum
+#print axioms BoundRulesAsBounds.qabs_nonneg
+#print axioms BoundRulesAsBounds.le_qabs
+#print axioms BoundRulesAsBounds.neg_le_qabs
+#print axioms BoundRulesAsBounds.qabs_neg
+#print axioms BoundRulesAsBounds.qabs_lt_of
+#print axioms BoundRulesAsBounds.qabs_mul_of_nonneg
+#print axioms BoundRulesAsBounds.one_le_qabs_int
+#print axioms BoundRulesAsBounds.core_term_le_slack
+#print axioms BoundRulesAsBounds.core_slack_nonneg
+#print axioms BoundRulesAsBounds.core_distance
+#print axioms BoundRulesAsBounds.core_forced_integer
+#print axioms BoundRulesAsBounds.least_terms
+#print axioms BoundRulesAsBounds.greatest_terms
+#print axioms BoundRulesAsBounds.down_as_up
+#print axioms BoundRulesAsBounds.slack_below_step_forces_integer
+#print axioms BoundRulesAsBounds.slack_below_step_forces_integer_down
+#print axioms BoundRulesAsBounds.slack_bounds_distance
+#print axioms BoundRulesAsBounds.slack_bounds_distance_down
+#print axioms BoundRulesAsBounds.negative_slack_no_point
+#print axioms BoundRulesAsBounds.negative_slack_no_point_down
+#print axioms BoundRulesAsBounds.fix_set_same_mfeasible
+#print axioms BoundRulesAsBounds.fixing_forced_integers_same_mfeasible
+#print axioms BoundRulesAsBounds.fixing_forced_integers_exactly_same_mfeasible
+#print axioms BoundRulesAsBounds.fixing_forced_integers_keeps_opt
+#print axioms BoundRulesAsBounds.fixing_forced_integers_down_same_mfeasible
+#print axioms BoundRulesAsBounds.fixing_forced_integers_down_keeps_opt
+#print axioms BoundRulesAsBounds.qabs_one
+#print axioms BoundRulesAsBounds.fixing_forced_needs_consistent_bounds
+#print axioms BoundRulesAsBounds.seen_plus_unseen_bounds_slack
+#print axioms BoundRulesAsBounds.stepLP_act
+#print axioms BoundRulesAsBounds.stepLP_obj
+#print axioms BoundRulesAsBounds.slack_equal_step_not_forced
+#print axioms BoundRulesAsBounds.relax_rows_free_sides
+#print axioms BoundRulesAsBounds.freed_sides_redundant_over_box_same_mfeasible
+#print axioms BoundRulesAsBounds.freed_sides_keeps_opt
+#print axioms BoundRulesAsBounds.end_check_keeps_opt
+#print axioms BoundRulesAsBounds.move_up_safe_of_signs
+#print axioms BoundRulesAsBounds.move_down_safe_of_signs
+#print axioms BoundRulesAsBounds.dominated_fix_holds_with_freed_rows
+#print axioms BoundRulesAsBounds.dominated_fix_holds_with_freed_rows_signs
+#print axioms BoundRulesAsBounds.dominated_fix_keeps_opt_with_freed_rows
+#print axioms BoundRulesAsBounds.dominated_fix_down_holds_with_freed_rows
+#print axioms BoundRulesAsBounds.dominated_fix_down_holds_with_freed_rows_signs
+#print axioms BoundRulesAsBounds.dominated_fix_down_keeps_opt_with_freed_rows
+#print axioms BoundRulesAsBounds.dominated_fix_needs_l_le_u
+#print axioms BoundRulesAsBounds.f3LP_act
+#print axioms BoundRulesAsBounds.f3LP_obj
+#print axioms BoundRulesAsBounds.pt2_0
+#print axioms BoundRulesAsBounds.pt2_1
+#print axioms BoundRulesAsBounds.f3LP_inbox
+#print axioms BoundRulesAsBounds.restoring_alone_is_not_enough
+#print axioms BoundRulesAsBounds.tolLP_act
+#print axioms BoundRulesAsBounds.point_within_tolerance_of_box_misses_freed_row
