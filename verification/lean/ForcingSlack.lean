@@ -7,8 +7,12 @@
   column of the row at its bound `b_j`, is the bound u.  Rule P3 then removes the row and fixes its columns
   at b.  It does so too where the row has a slack, s = u − a·b > 0, that is rounding in the row and in
   each column (σ and ρ of §7.2).  The review found that another row can multiply what the columns lose:
-  `x + y ≤ 1000 + 9e-11` beside `1e12·y − v ≥ 50` was called infeasible.  The repaired rule asks every
-  other row and the objective (`nothingElseTells`, `spares` in PresolveRules+ForcingRows.swift).
+  `x + y ≤ 1000 + 9e-11` beside `1e12·y − v ≥ 50` was called infeasible.  The first repair asked every
+  other row and the objective whether what it loses is within a tolerance (`nothingElseTells`, `spares`).
+  That is no longer the rule: since the third pass of the same day a slack is given up only where it is
+  within what rounding leaves open of the row's own numbers, or where nothing else loses anything
+  (`takesItsColumns`, `openDistance`, `nothingElseLoses` in PresolveRules+ForcingRows.swift;
+  ForcingSlack2.lean; §13.17 item 101).  The theorems below are as they were.
 
   A lower side `g ≤ r·x` of another row is what the theorems speak of.  An upper side `r·x ≤ g` is the
   lower side `−g ≤ −r·x`, a forcing row at its lower side is the negated row at its upper side, and the
@@ -26,7 +30,8 @@
     r_j·s/a_j.  So S2 cannot be sharpened: max_j |r_j|/|a_j| · s is what a side can lose.
   * S4 `the_fixed_point_holds_every_side`: where every side is spared, that is loses no more than t_k or holds
     within t_k with the columns at b, a point of the problem with the row's columns put at b misses no row
-    by more than t_k.  With the t_k of the rule, an engine held to its tolerance still has a point.
+    by more than t_k.  (The first repair took tolerances for the t_k; the rule of the third pass takes
+    t_k = 0, nothing else loses anything: `nothing_is_left_to_multiply` of ForcingSlack2.lean.)
   * S5 `the_slack_is_at_most`: the slack is at most E − d, with d the distance read and E what is not seen of it.
   * S6 `without_slack_no_point_is_lost`: a row that is met exactly, or missed, has every point it has at b.
   * S7 `the_end_moves_by_no_more_than_the_tolerance`: a row left with one column of coefficient a, which has lost
